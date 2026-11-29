@@ -40,8 +40,12 @@ test('slot produk jasa memakai label "Jumlah pengecekan", slot akun tetap "Duras
      | "Jumlah pengecekan" juga cocok dengan keterangan di kepala kartu yang
      | menjelaskan aturan ini — ujinya lulus/gagal karena kalimat yang bukan
      | label.
+     |
+     | Kelasnya dsb-label sejak layar ini disamakan dengan Pesanan Toko
+     | (bahasa rupa dsb-*); yang dijaga tetap sama: tepat SATU slot berlabel
+     | "Jumlah pengecekan", yaitu slot produk jasa.
      */
-    expect(substr_count($html, '<label class="slot-label">Jumlah pengecekan</label>'))->toBe(1);
+    expect(substr_count($html, 'Jumlah pengecekan</label>'))->toBe(1);
 
     /*
      | Pemilih satuan DISEMBUNYIKAN di slot jasa, bukan sekadar diberi pilihan
@@ -51,8 +55,10 @@ test('slot produk jasa memakai label "Jumlah pengecekan", slot akun tetap "Duras
     expect($html)->not->toContain('durations.product_2.type');
 
     // Empat slot sisanya (akun + tiga slot kosong) tidak ikut berubah.
+    // @selected() menambahkan atribut pada option yang terpilih, jadi yang
+    // dihitung awalan tag-nya, bukan tulisan lengkapnya.
     expect($html)->toContain('durations.product_1.type')
-        ->and(substr_count($html, '<option value="tahun">Tahun</option>'))->toBe(4);
+        ->and(substr_count($html, '<option value="tahun"'))->toBe(4);
 });
 
 test('satuan slot jasa dipaksa "bulan" saat disimpan, berapa pun yang tersisa di layar', function () {

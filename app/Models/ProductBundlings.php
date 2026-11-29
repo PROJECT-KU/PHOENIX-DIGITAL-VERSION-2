@@ -61,6 +61,49 @@ class ProductBundlings extends Model
             && (is_null($this->selesai_tayang) || $this->selesai_tayang >= now());
     }
 
+    /**
+     * Keadaan NYATA paket di etalase, bukan sekadar isi kolom `status`.
+     *
+     * Status "active" saja tidak cukup menjawab "apakah pembeli melihatnya
+     * sekarang": paket aktif yang jadwalnya belum mulai atau sudah lewat tetap
+     * tidak tampil. Daftar admin yang hanya menampilkan Active/Non-active
+     * membuat admin mengira paketnya tayang padahal tidak — dan tidak ada yang
+     * menandai selisih itu.
+     *
+     * Kembaliannya sengaja sebentuk dengan Banners::keadaanTayang() supaya
+     * kedua layar bisa memakai peta warna yang sama.
+     *
+     * @return array{0: string, 1: string} [label, warna]
+     */
+    public function keadaanTayang(): array
+    {
+        if ($this->status !== 'active') {
+            return ['Non-Aktif', 'secondary'];
+        }
+
+        if ($this->mulai_tayang && $this->mulai_tayang > now()) {
+            return ['Terjadwal', 'info'];
+        }
+
+        if ($this->selesai_tayang && $this->selesai_tayang < now()) {
+            return ['Berakhir', 'danger'];
+        }
+
+        return ['Tayang', 'success'];
+    }
+
+    /** Berkas gambarnya benar-benar ada di cakram publik? */
+    public function gambarAda(): bool
+    {
+        return (bool) $this->gambar
+            && \Illuminate\Support\Facades\Storage::disk('public')->exists('img/ProductBundlings/'.$this->gambar);
+    }
+
+    public function gambarUrl(): ?string
+    {
+        return $this->gambar ? asset('storage/img/ProductBundlings/'.$this->gambar) : null;
+    }
+
     /** Keterangan jadwal untuk admin, mis. "Berakhir 20 Sep 2026, 23:59". */
     public function jadwalLabel(): ?string
     {

@@ -1,32 +1,33 @@
 @section('title')
 Update Paket Bundling || lemon
 @stop
-<div class="container-fluid">
-    <div class="card border-0 shadow-sm rounded-4 mb-4 fixed-header-card">
-        <div class="card-body p-4 d-flex align-items-center">
-            <div class="d-flex flex-column flex-md-row align-items-center justify-content-between gap-3 header-action w-100">
-                <div class="title-wrapper text-center text-md-start w-100">
-                    <h3 class="gradient-text fw-bold mb-1">Update Data Paket Bundling</h3>
-                    <div class="breadcrumb-custom d-flex justify-content-center justify-content-md-start">
-                        @php
-                        $breadcrumbs = [
-                        ['name' => 'Beranda', 'url' => route('admin.dashboard')],
-                        ['name' => 'Data Bundling', 'url' => route('admin.Bundlings.index')],
-                        ['name' => 'Update Data Bundling'],
-                        ];
-                        @endphp
-                        <x-breadcrumb :items="$breadcrumbs" />
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+<div>
+    @include('livewire.pages.admin.partials.dasbor-gaya')
+    @include('livewire.pages.admin.ProductBundlings.partials.paket-gaya')
 
-    <div class="card border-0 shadow-sm rounded-4">
-        <div class="card-body p-4">
-            <div class="mt-4">
-                <livewire:pages.admin.ProductBundlings.ProductBundlings-form :product_bundlings="$ProductBundlings" />
+    @php
+        [$labelKeadaan, $warnaKeadaan] = $ProductBundlings->keadaanTayang();
+        $lencana = ['success' => 'is-hijau', 'info' => 'is-biru', 'danger' => 'is-merah', 'secondary' => 'is-abu'][$warnaKeadaan] ?? 'is-abu';
+    @endphp
+
+    <div class="dsb">
+        <header class="dsb-hero">
+            <div class="dsb-hero-teks">
+                <h1 class="dsb-salam">{{ $ProductBundlings->nama_paket }}</h1>
+                <p class="dsb-hero-ket">
+                    <span class="d-block">
+                        <span class="dsb-lencana {{ $lencana }}">{{ $labelKeadaan }}</span>
+                        <span class="ms-2">Diperbarui {{ $ProductBundlings->updated_at?->locale('id')->translatedFormat('d M Y, H:i') }}</span>
+                    </span>
+                </p>
             </div>
-        </div>
+            <div class="dsb-hero-aksi">
+                <a wire:navigate href="{{ route('admin.Bundlings.index') }}" class="dsb-tombol is-lembut">
+                    <i class="bi bi-arrow-left"></i><span>Kembali</span>
+                </a>
+            </div>
+        </header>
+
+        <livewire:pages.admin.ProductBundlings.ProductBundlings-form :product_bundlings="$ProductBundlings" />
     </div>
 </div>
