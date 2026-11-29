@@ -76,6 +76,7 @@ class Promo extends Model
     public function bundlings(): BelongsToMany
     {
         return $this->belongsToMany(ProductBundlings::class, 'promo_product_bundling', 'promo_id', 'product_bundling_id')
+            ->withPivot(['tipe_diskon', 'diskon_member', 'diskon_non_member'])
             ->withTimestamps();
     }
 
@@ -228,6 +229,48 @@ class Promo extends Model
         }
 
         return $isMember ? (float) $this->diskon_member_nominal : (float) $this->diskon_non_member_nominal;
+    }
+
+    /**
+     * Nilai diskon untuk SATU paket pada promo ini.
+     *
+     * Satu promo boleh memberi potongan berbeda untuk tiap paket yang
+     * dilampirkannya — "Gebyar 12.12" bisa memotong Rp 30.000 pada satu paket
+     * dan Rp 3.900 pada paket lain. Nilainya disimpan di tabel penghubung.
+     *
+     * Kosong di sana berarti paket itu MENGIKUTI nilai promonya. Itu keadaan
+     * normal, bukan data hilang: seluruh promo lama tidak punya nilai per
+     * paket, dan harus tetap berperilaku persis seperti sebelumnya.
+     *
+     * @return array{tipe: string, nilai: float, khusus: bool}
+     */
+    public function diskonUntukPaket(mixed $paket, bool $isMember): array
+    {
+        $id = is_object($paket) ? $paket->id : $paket;
+
+        $baris = $this->bundlings->firstWhere('id', $id);
+        $pivot = $baris?->pivot;
+
+        $tipe = $pivot?->tipe_diskon;
+
+        if (! $tipe) {
+            return ['tipe' => $this->tipe_diskon, 'nilai' => $this->getDiskonValue($isMember), 'khusus' => false];
+        }
+
+        $nilai = $isMember ? $pivot->diskon_member : $pivot->diskon_non_member;
+
+        /*
+         | Satu sisi yang kosong jatuh ke sisi satunya, bukan ke nol.
+         |
+         | Admin yang hanya mengisi kolom non-member pasti bermaksud
+         | memberi potongan itu kepada semua orang. Membiarkannya nol untuk
+         | member berarti member justru membayar lebih mahal daripada bukan
+         | member — kebalikan dari maksudnya, dan tidak ada galat yang
+         | menandainya.
+         */
+        $nilai ??= $isMember ? $pivot->diskon_non_member : $pivot->diskon_member;
+
+        return ['tipe' => $tipe, 'nilai' => (float) ($nilai ?? 0), 'khusus' => true];
     }
 
     public function incrementUsage(float $discountAmount): void

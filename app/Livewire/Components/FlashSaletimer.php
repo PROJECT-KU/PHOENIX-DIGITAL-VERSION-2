@@ -434,6 +434,34 @@ class FlashSaletimer extends Component
             $nonMemberNominal,
         ];
 
+        /*
+         | Nilai PER PAKET ikut dihitung.
+         |
+         | Satu promo boleh memotong Rp 30.000 pada satu paket dan Rp 3.900
+         | pada paket lain. Tanpa ini, kepala promo membaca nilai promonya
+         | saja — yang pada promo semacam itu sering KOSONG — lalu memajang
+         | "Diskon Rp 0" di atas etalase yang isinya jelas-jelas didiskon.
+         */
+        foreach ($this->flashSale->bundlings as $paket) {
+            $pivot = $paket->pivot;
+
+            if (! $pivot?->tipe_diskon) {
+                continue;
+            }
+
+            foreach ([$pivot->diskon_member, $pivot->diskon_non_member] as $nilai) {
+                if ($nilai === null) {
+                    continue;
+                }
+
+                $vals[] = (float) $nilai;
+
+                if ($pivot->tipe_diskon === 'nominal') {
+                    $nonMemberNominal = max($nonMemberNominal, (float) $nilai);
+                }
+            }
+        }
+
         $max = max($vals);
         if ($max <= 0) {
             return null;

@@ -71,7 +71,46 @@ class PromoForm extends Component
      */
     public $selectedBundlings = [];
 
+    /**
+     * Nilai diskon PER PAKET, dikunci id paket.
+     *
+     * Bentuknya: ['<id paket>' => ['tipe' => 'nominal', 'member' => 30000,
+     * 'non_member' => 30000]].
+     *
+     * Kosong = paket itu mengikuti nilai diskon promonya. Itu keadaan normal
+     * dan harus tetap mungkin: sebagian besar promo memang memberi potongan
+     * yang sama untuk semua sasarannya.
+     */
+    public array $diskonPaket = [];
+
     public $allBundlings = [];
+
+    /**
+     * Bentuk sync() untuk paket: id => nilai diskonnya.
+     *
+     * Paket tanpa nilai khusus disimpan dengan kolom KOSONG, bukan nol.
+     * Nol berarti "potongannya nol rupiah"; kosong berarti "ikut promonya".
+     * Keduanya terlihat sama di layar dan sangat berbeda di kasir.
+     */
+    private function pivotPaket(): array
+    {
+        $hasil = [];
+
+        foreach ($this->selectedBundlings as $id) {
+            $d = $this->diskonPaket[(string) $id] ?? null;
+            $tipe = $d['tipe'] ?? null;
+
+            $hasil[$id] = $tipe
+                ? [
+                    'tipe_diskon' => $tipe,
+                    'diskon_member' => $d['member'] !== null && $d['member'] !== '' ? (float) $d['member'] : null,
+                    'diskon_non_member' => $d['non_member'] !== null && $d['non_member'] !== '' ? (float) $d['non_member'] : null,
+                ]
+                : ['tipe_diskon' => null, 'diskon_member' => null, 'diskon_non_member' => null];
+        }
+
+        return $hasil;
+    }
 
     public function mount($promo = null)
     {
@@ -102,6 +141,16 @@ class PromoForm extends Component
             $this->mode = 'edit';
             $this->selectedProducts = $promo->products->pluck('id')->toArray();
             $this->selectedBundlings = $promo->bundlings->pluck('id')->toArray();
+
+            foreach ($promo->bundlings as $paket) {
+                if ($paket->pivot->tipe_diskon) {
+                    $this->diskonPaket[(string) $paket->id] = [
+                        'tipe' => $paket->pivot->tipe_diskon,
+                        'member' => $paket->pivot->diskon_member !== null ? (int) $paket->pivot->diskon_member : null,
+                        'non_member' => $paket->pivot->diskon_non_member !== null ? (int) $paket->pivot->diskon_non_member : null,
+                    ];
+                }
+            }
         } else {
             $this->mulai_promo = '';
             $this->selesai_promo = '';
@@ -225,7 +274,7 @@ class PromoForm extends Component
 
             // Sync products
             $promo->products()->sync($this->selectedProducts);
-            $promo->bundlings()->sync($this->selectedBundlings);
+            $promo->bundlings()->sync($this->pivotPaket());
 
             session()->flash('successCreated', 'Promo berhasil dibuat');
 
@@ -267,7 +316,7 @@ class PromoForm extends Component
 
             // Sync products
             $this->promo->products()->sync($this->selectedProducts);
-            $this->promo->bundlings()->sync($this->selectedBundlings);
+            $this->promo->bundlings()->sync($this->pivotPaket());
 
             session()->flash('successUpdated', 'Promo berhasil diupdate');
 

@@ -98,6 +98,8 @@ class PromoService
         // Get all active automatic promos (flash_sale + auto_promo)
         $automaticPromos = Promo::active()
             ->automaticPromos()
+            // Pivot paket IKUT dimuat: nilai diskon per paket ada di sana.
+            ->with(['products', 'bundlings'])
             ->orderBy('prioritas', 'desc')
             ->orderBy('tipe_promo', 'desc') // flash_sale prioritas lebih tinggi
             ->get();
@@ -174,7 +176,13 @@ class PromoService
                     ? $this->hargaAwalPaket($item)
                     : $item['subtotal'];
 
-                $discount = $this->calculatePromoDiscount($basis, $promo, $isMember);
+                $d = $iniPaket
+                    ? $promo->diskonUntukPaket((string) $item['product_id'], $isMember)
+                    : ['tipe' => $promo->tipe_diskon, 'nilai' => $promo->getDiskonValue($isMember), 'khusus' => false];
+
+                $discount = $d['tipe'] === 'persen'
+                    ? floor($basis * ($d['nilai'] / 100))
+                    : min($d['nilai'], $basis);
 
                 // Potongan tidak boleh melebihi harga paketnya sendiri — kalau
                 // harga awal jauh di atas harga paket, persentase besar bisa
@@ -183,11 +191,21 @@ class PromoService
                     $discount = min($discount, (float) $item['subtotal']);
                 }
 
-                // Diskon NOMINAL ("potong Rp 50.000") adalah jatah untuk SATU
-                // keranjang, bukan per item — tanpa batas ini, memperbaiki bug di
-                // atas justru membuat potongan nominal berlipat sebanyak itemnya.
-                // Diskon PERSEN memang wajar dihitung per item.
-                if ($promo->tipe_diskon !== 'persen') {
+                /*
+                 | Diskon NOMINAL milik PROMO ("potong Rp 50.000") adalah jatah
+                 | untuk SATU keranjang, bukan per item — tanpa batas ini,
+                 | potongan nominal berlipat sebanyak itemnya. Diskon PERSEN
+                 | memang wajar dihitung per item.
+                 |
+                 | Nilai yang ditetapkan PER PAKET tidak ikut aturan itu.
+                 | Angka itu melekat pada paketnya, bukan pada keranjang:
+                 | admin yang menulis "paket ini potong Rp 30.000" memang
+                 | memaksudkan paket itu. Membuat ketiganya berbagi satu jatah
+                 | akan membuat pembeli yang mengambil tiga paket hanya
+                 | mendapat potongan terbesar dari salah satunya — dan angka
+                 | yang ditagih tidak lagi sama dengan yang tertulis di kartu.
+                 */
+                if ($d['tipe'] !== 'persen' && ! $d['khusus']) {
                     $kuota = (float) $promo->getDiskonValue($isMember, 'nominal');
                     $discount = max(0.0, min($discount, $kuota - $sudahDipakai));
                 }
@@ -205,8 +223,8 @@ class PromoService
                             'kode_promo' => $promo->kode_promo,
                             'nama_promo' => $promo->nama_promo,
                             'tipe_promo' => $promo->tipe_promo,
-                            'tipe_diskon' => $promo->tipe_diskon,
-                            'nilai_diskon' => $promo->getDiskonValue($isMember),
+                            'tipe_diskon' => $d['tipe'],
+                            'nilai_diskon' => $d['nilai'],
                             'jumlah_diskon' => $discount,
                             'is_automatic' => true,
                         ];
@@ -322,15 +340,27 @@ class PromoService
     /**
      * Calculate promo discount
      */
-    private function calculatePromoDiscount(float $amount, Promo $promo, bool $isMember): float
+    private function calculatePromoDiscount(float $amount, Promo $promo, bool $isMember, ?string $paketId = null): float
     {
-        if ($promo->tipe_diskon === 'persen') {
-            $percentage = $promo->getDiskonValue($isMember, 'persen');
+        /*
+         | Untuk PAKET, nilainya boleh berbeda-beda di dalam satu promo yang
+         | sama — lihat Promo::diskonUntukPaket. Tanpa $paketId, yang dipakai
+         | nilai promo seperti biasa.
+         |
+         | Jalur ini yang menentukan apa yang BENAR-BENAR ditagih. Kalau ia
+         | memakai nilai berbeda dari yang dipajang HargaPaket di etalase,
+         | pembeli melihat satu angka dan membayar angka lain — dan yang
+         | menemukannya adalah pembeli, bukan kita.
+         */
+        $d = $paketId !== null
+            ? $promo->diskonUntukPaket($paketId, $isMember)
+            : ['tipe' => $promo->tipe_diskon, 'nilai' => $promo->getDiskonValue($isMember)];
 
-            return floor($amount * ($percentage / 100));
+        if ($d['tipe'] === 'persen') {
+            return floor($amount * ($d['nilai'] / 100));
         }
 
-        return min($promo->getDiskonValue($isMember, 'nominal'), $amount);
+        return min($d['nilai'], $amount);
     }
 
     /**

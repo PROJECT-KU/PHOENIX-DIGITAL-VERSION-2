@@ -53,7 +53,7 @@ class HargaPaket
             return $polos;
         }
 
-        $potongan = self::potongan($promo, $bundling, $awal);
+        $potongan = self::potongan($promo, $bundling, $awal, (string) $paket->id);
 
         if ($potongan <= 0) {
             return $polos;
@@ -92,7 +92,7 @@ class HargaPaket
         }
 
         return $kandidat
-            ->sortByDesc(fn (Promo $p) => self::potongan($p, $bundling, $awal))
+            ->sortByDesc(fn (Promo $p) => self::potongan($p, $bundling, $awal, (string) $paket->id))
             ->first();
     }
 
@@ -108,7 +108,8 @@ class HargaPaket
             return self::$petaPromo;
         }
 
-        $promos = Promo::active()->with('bundlings:id')->get();
+        // Pivot IKUT dimuat: nilai diskon per paket ada di sana.
+        $promos = Promo::active()->with('bundlings')->get();
 
         $peta = collect();
 
@@ -130,13 +131,25 @@ class HargaPaket
      * Basisnya `harga_awal` bila diisi; bila tidak, jatuh ke harga paket supaya
      * perilakunya sama seperti produk biasa, bukan nol.
      */
-    private static function potongan(Promo $promo, int $bundling, int $awal): int
+    private static function potongan(Promo $promo, int $bundling, int $awal, ?string $paketId = null): int
     {
         $basis = $awal > 0 ? $awal : $bundling;
 
-        $potongan = $promo->tipe_diskon === 'persen'
-            ? (int) floor($basis * (float) $promo->getDiskonValue(false, 'persen') / 100)
-            : (int) $promo->getDiskonValue(false, 'nominal');
+        /*
+         | Nilai PER PAKET bila promo ini menetapkannya; kalau tidak, nilai
+         | promonya. Lihat Promo::diskonUntukPaket.
+         |
+         | Harga di kartu etalase, di halaman paket, dan yang ditagih di
+         | keranjang semuanya lewat sini — jadi ketiganya tidak mungkin
+         | berbeda angka.
+         */
+        $d = $paketId !== null
+            ? $promo->diskonUntukPaket($paketId, false)
+            : ['tipe' => $promo->tipe_diskon, 'nilai' => $promo->getDiskonValue(false)];
+
+        $potongan = $d['tipe'] === 'persen'
+            ? (int) floor($basis * $d['nilai'] / 100)
+            : (int) $d['nilai'];
 
         // Batasnya dasar hitung itu sendiri, bukan harga paket: yang
         // dikurangkan memang harga awal (lihat untuk()).
@@ -192,7 +205,15 @@ class HargaPaket
         return $cart;
     }
 
-    /** Dipakai pengujian agar peta tidak terbawa antar-skenario. */
+    /**
+     * Buang peta promo yang tersimpan.
+     *
+     * Dipakai pengujian agar peta tidak terbawa antar-skenario — dan juga
+     * perlu pada proses yang berumur panjang. Petanya dipegang di properti
+     * statis: hemat untuk satu permintaan web, tetapi pekerja antrean hidup
+     * berjam-jam, dan tanpa dilupakan ia terus memakai daftar promo dari
+     * saat proses itu dimulai.
+     */
     public static function lupakan(): void
     {
         self::$petaPromo = null;

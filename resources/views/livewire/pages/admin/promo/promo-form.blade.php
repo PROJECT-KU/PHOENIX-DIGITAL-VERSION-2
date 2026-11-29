@@ -539,9 +539,15 @@
                 <div class="alert alert-warning d-flex align-items-start gap-2 mt-3 mb-3" role="alert">
                     <i class="bi bi-info-circle mt-1"></i>
                     <div style="font-size:.86rem;">
-                        Paket di sini hanya <b>ditampilkan</b> di etalase promo — harganya
-                        <b>tidak dipotong</b> oleh promo ini. Harga paket sudah harga promo
-                        lewat kolom <i>Harga Bundling</i>, jadi memotongnya lagi berarti diskon dua kali.
+                        Paket yang dicentang <b>ikut tampil</b> di etalase promo ini <b>dan
+                        potongannya berlaku</b>. Dasar hitungnya <i>Harga Awal</i> paket, bukan
+                        <i>Harga Bundling</i>.
+                        <br>
+                        Kosongkan isian potongan bila paket itu mengikuti nilai diskon promo di
+                        atas. Isi hanya bila paket ini memang <b>berbeda</b> dari sasaran lain —
+                        misalnya satu promo yang memotong Rp 30.000 pada satu paket dan
+                        Rp 3.900 pada paket lain.
+                        <br>
                         Paket yang jadwal tayangnya sudah lewat otomatis tidak ikut tampil.
                     </div>
                 </div>
@@ -556,16 +562,48 @@
                                     <input class="form-check-input m-0 flex-shrink-0" type="checkbox"
                                         wire:model="selectedBundlings" value="{{ $paket->id }}"
                                         id="paket-{{ $paket->id }}">
-                                    <label class="form-check-label mb-0 flex-grow-1" for="paket-{{ $paket->id }}"
-                                        style="font-size:.9rem; cursor:pointer;">
-                                        {{ $paket->nama_paket }}
-                                        @if (! $paket->sedangTayang())
-                                            <span class="badge bg-secondary ms-1" style="font-size:.65rem;">tidak tayang</span>
+                                    <div class="flex-grow-1">
+                                        <label class="form-check-label mb-0 d-block" for="paket-{{ $paket->id }}"
+                                            style="font-size:.9rem; cursor:pointer;">
+                                            {{ $paket->nama_paket }}
+                                            @if (! $paket->sedangTayang())
+                                                <span class="badge bg-secondary ms-1" style="font-size:.65rem;">tidak tayang</span>
+                                            @endif
+                                            @if ($paket->jadwalLabel())
+                                                <div class="text-muted" style="font-size:.72rem;">{{ $paket->jadwalLabel() }}</div>
+                                            @endif
+                                        </label>
+
+                                        {{-- Isian potongan khusus paket ini. Muncul HANYA setelah
+                                             paketnya dicentang: isian yang tampil untuk paket yang
+                                             tidak dipilih hanya menambah keramaian, dan nilainya
+                                             tidak akan tersimpan ke mana pun. --}}
+                                        @if (in_array($paket->id, $selectedBundlings))
+                                            <div class="row g-1 mt-2">
+                                                <div class="col-4">
+                                                    <select class="form-select form-select-sm"
+                                                        wire:model.live="diskonPaket.{{ $paket->id }}.tipe"
+                                                        style="font-size:.78rem;">
+                                                        <option value="">ikut promo</option>
+                                                        <option value="nominal">Rp</option>
+                                                        <option value="persen">%</option>
+                                                    </select>
+                                                </div>
+                                                <div class="col-4">
+                                                    <input type="number" min="0" class="form-control form-control-sm"
+                                                        wire:model.blur="diskonPaket.{{ $paket->id }}.non_member"
+                                                        placeholder="non-member" style="font-size:.78rem;"
+                                                        @disabled(empty($diskonPaket[$paket->id]['tipe'] ?? null))>
+                                                </div>
+                                                <div class="col-4">
+                                                    <input type="number" min="0" class="form-control form-control-sm"
+                                                        wire:model.blur="diskonPaket.{{ $paket->id }}.member"
+                                                        placeholder="member" style="font-size:.78rem;"
+                                                        @disabled(empty($diskonPaket[$paket->id]['tipe'] ?? null))>
+                                                </div>
+                                            </div>
                                         @endif
-                                        @if ($paket->jadwalLabel())
-                                            <div class="text-muted" style="font-size:.72rem;">{{ $paket->jadwalLabel() }}</div>
-                                        @endif
-                                    </label>
+                                    </div>
                                 </div>
                             </div>
                         @endforeach
