@@ -52,7 +52,11 @@ class KartuPaket
                     'kategori' => $kat['label'] ?? null,
                     'warna' => $kat['warna'] ?? '#f26522',
                     'ikon' => $kat['ikon'] ?? 'bi-box-seam',
-                    'durasi' => $d ? $d['duration_value'].' '.ucfirst($d['duration_type']) : null,
+                    // Satuannya lewat SatuanDurasi, bukan apa yang tersimpan:
+                    // slot produk jasa menyimpan 'bulan' walau angkanya jumlah
+                    // pengecekan, dan mencetaknya apa adanya menjanjikan masa
+                    // aktif sebulan yang tidak dijual.
+                    'durasi' => $d ? $d['duration_value'].' '.SatuanDurasi::label($p, $d['duration_type']) : null,
                 ];
             });
 

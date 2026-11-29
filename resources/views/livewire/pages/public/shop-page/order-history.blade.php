@@ -395,7 +395,9 @@
                                 <span class="rw-produk">{{ $item->product_name }} @if ($item->delivery_status === 'cancelled') <span style="color:#dc2626;font-weight:700;">· Dibatalkan</span> @endif</span>
                                 <span class="rw-baris-meta">
                                     <span class="rw-tanda {{ $kelasItem }}"><i class="bi {{ $ikonItem }}"></i> {{ $tandaItem }}</span>
-                                    <span class="rw-durasi">{{ number_format((int) $item->duration_value, 0, ',', '.') }} {{ ucfirst($item->duration_type) }}</span>
+                                    {{-- Satuan lewat SatuanDurasi: baris jasa dari paket bundling menyimpan
+                                         'bulan' walau angkanya jumlah pengecekan. --}}
+                                    <span class="rw-durasi">{{ number_format((int) $item->duration_value, 0, ',', '.') }} {{ \App\Support\SatuanDurasi::label($prodItem, $item->duration_type) }}</span>
                                     @if ($item->end_date)
                                         <span><i class="bi bi-calendar-event"></i>
                                             {{ $habisItem ? 'Berakhir' : 'Berlaku s.d.' }}
