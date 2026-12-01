@@ -50,6 +50,20 @@ Cuti &amp; Izin Saya || lemon
             </div>
         </div>
 
+        {{-- Pengingat hangus — hanya muncul kalau memang ada yang akan hilang.
+             Menampilkannya sepanjang tahun membuatnya diabaikan justru pada
+             bulan ia paling penting. --}}
+        @if ($ingatHangus)
+            <div class="ct-aturan ct-aturan-ingat" role="status">
+                <i class="bi bi-hourglass-bottom"></i>
+                <span class="ct-aturan-teks">
+                    Sisa cuti Anda <b>{{ $saldo['sisa'] }} hari</b> dan akan
+                    <b>hangus pada 31 Desember {{ $saldo['tahun'] }}</b>.
+                    Sisa yang tidak terpakai tidak dibawa ke tahun berikutnya.
+                </span>
+            </div>
+        @endif
+
         {{-- Belum genap setahun: disebutkan TANGGALNYA, bukan cuma "belum bisa".
              Tanpa tanggal, satu-satunya cara tahu adalah bertanya ke admin. --}}
         @unless ($saldo['berhak'])
@@ -72,8 +86,12 @@ Cuti &amp; Izin Saya || lemon
             <div class="dsb-kartu mt-3">
                 <div class="dsb-kartu-kepala">
                     <div class="dsb-kartu-kepala-kiri">
-                        <h2 class="dsb-kartu-judul">Ajukan Cuti / Izin</h2>
-                        <p class="dsb-kartu-sub">Semua pengajuan menunggu persetujuan admin.</p>
+                        <h2 class="dsb-kartu-judul">{{ $ubahId ? 'Ubah Pengajuan' : 'Ajukan Cuti / Izin' }}</h2>
+                        <p class="dsb-kartu-sub">
+                            {{ $ubahId
+                                ? 'Perubahan hanya bisa dilakukan selama pengajuan belum diputuskan.'
+                                : 'Semua pengajuan menunggu persetujuan admin.' }}
+                        </p>
                     </div>
                     <button type="button" class="dsb-tombol is-lembut" wire:click="tutupFormulir">
                         <i class="bi bi-x-lg"></i><span>Tutup</span>
@@ -138,6 +156,15 @@ Cuti &amp; Izin Saya || lemon
                                         {{ ($aturanTerpilih['satuan'] ?? 'kerja') === 'kerja' ? 'kerja (Sabtu & Minggu tidak dihitung)' : 'kalender' }}
                                     </span>
                                 @endif
+                                {{-- JUMLAHNYA saja, bukan namanya: karyawan tidak perlu
+                                     tahu siapa dan cuti apa, tapi perlu tahu tanggal itu
+                                     padat sebelum terlanjur memesan tiket. --}}
+                                @if ($bentrokOrang > 0)
+                                    <span class="dsb-label-ket ct-padat">
+                                        <i class="bi bi-people-fill"></i>
+                                        <b>{{ $bentrokOrang }} orang lain</b> juga libur di tanggal ini
+                                    </span>
+                                @endif
                             </div>
 
                             <div class="col-12">
@@ -158,7 +185,12 @@ Cuti &amp; Izin Saya || lemon
                                 </label>
                                 <input id="ctLampiran" type="file" class="dsb-isian" wire:model="lampiran"
                                     accept=".pdf,.jpg,.jpeg,.png">
-                                <span class="dsb-label-ket">PDF / JPG / PNG, maksimal 2 MB.</span>
+                                <span class="dsb-label-ket">
+                                    PDF / JPG / PNG, maksimal 2 MB.
+                                    @if ($ubahId)
+                                        Kosongkan untuk mempertahankan lampiran yang sudah dikirim.
+                                    @endif
+                                </span>
                                 @error('lampiran') <span class="dsb-galat">{{ $message }}</span> @enderror
 
                                 {{-- Unggahan Livewire berjalan di latar: tanpa penanda ini,
@@ -176,7 +208,9 @@ Cuti &amp; Izin Saya || lemon
                                  mematikan tombol SESUDAH dikirim, yang sudah terlambat. --}}
                             <button type="submit" class="dsb-tombol is-utama"
                                 wire:loading.attr="disabled" wire:target="ajukan,lampiran">
-                                <span wire:loading.remove.inline-flex wire:target="ajukan"><i class="bi bi-send"></i> Kirim Pengajuan</span>
+                                <span wire:loading.remove.inline-flex wire:target="ajukan">
+                                    <i class="bi bi-send"></i> {{ $ubahId ? 'Simpan Perubahan' : 'Kirim Pengajuan' }}
+                                </span>
                                 <span wire:loading.inline-flex wire:target="ajukan"><span class="dsb-putar is-kecil"></span> Mengirim…</span>
                             </button>
                         </div>
@@ -240,6 +274,9 @@ Cuti &amp; Izin Saya || lemon
                                     </td>
                                     <td class="text-end">
                                         @if ($p->bisaDibatalkan())
+                                            <button type="button" class="dsb-tombol is-lembut" wire:click="bukaUbah({{ $p->id }})">
+                                                <i class="bi bi-pencil"></i><span>Ubah</span>
+                                            </button>
                                             <button type="button" class="dsb-tombol is-bahaya pcek-konfirmasi"
                                                 data-action="batalkan" data-arg="{{ $p->id }}"
                                                 data-title="Batalkan pengajuan?"

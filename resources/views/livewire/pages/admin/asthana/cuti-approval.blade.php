@@ -221,6 +221,21 @@ Persetujuan Cuti &amp; Izin || lemon
                 </div>
             </div>
 
+            @if (count($terpilih) > 0)
+                <div class="ct-massal">
+                    <span><b>{{ count($terpilih) }} pengajuan</b> dipilih.</span>
+                    <span class="ct-massal-aksi">
+                        <button type="button" class="dsb-tombol is-aman" wire:click="setujuiTerpilih"
+                            wire:loading.attr="disabled" wire:target="setujuiTerpilih">
+                            <i class="bi bi-check2-all"></i><span>Setujui semuanya</span>
+                        </button>
+                        <button type="button" class="dsb-tombol is-lembut" wire:click="$set('terpilih', [])">
+                            <span>Batal pilih</span>
+                        </button>
+                    </span>
+                </div>
+            @endif
+
             @if ($daftar->isEmpty())
                 <div class="dsb-kosong">
                     <span class="dsb-kosong-ikon"><i class="bi bi-inbox"></i></span>
@@ -238,6 +253,9 @@ Persetujuan Cuti &amp; Izin || lemon
                     <table class="dsb-tabel">
                         <thead>
                             <tr>
+                                {{-- Centang hanya untuk yang masih menunggu; baris
+                                     yang sudah diputuskan tidak punya kotaknya. --}}
+                                <th style="width:34px"></th>
                                 <th>Karyawan</th>
                                 <th>Jenis</th>
                                 <th>Tanggal</th>
@@ -252,6 +270,13 @@ Persetujuan Cuti &amp; Izin || lemon
                             @foreach ($daftar as $p)
                                 @php $saldo = $saldoPerUser[$p->user_id] ?? null; @endphp
                                 <tr wire:key="acc-{{ $p->id }}">
+                                    <td>
+                                        @if ($p->status === 'diajukan')
+                                            <input type="checkbox" class="form-check-input" value="{{ $p->id }}"
+                                                wire:model.live="terpilih"
+                                                aria-label="Pilih pengajuan {{ $p->user?->name }}">
+                                        @endif
+                                    </td>
                                     <td>
                                         <b>{{ $p->user?->name ?? 'Pengguna terhapus' }}</b>
                                         {{-- Masa kerja ikut ditampilkan: itu dasar hak cuti
@@ -321,7 +346,7 @@ Persetujuan Cuti &amp; Izin || lemon
                                      saldo di baris itu sambil menulis catatannya. --}}
                                 @if ($pilih === $p->id)
                                     <tr wire:key="putus-{{ $p->id }}">
-                                        <td colspan="8">
+                                        <td colspan="9">
                                             <div class="ct-putus">
                                                 <p class="ct-putus-judul">
                                                     @if ($p->status === 'diajukan')
@@ -350,6 +375,32 @@ Persetujuan Cuti &amp; Izin || lemon
                                                             @endforeach
                                                         </span>
                                                     </div>
+                                                @endif
+
+                                                @if ($p->status === 'diajukan')
+                                                    {{-- Setujui SAMBIL menggeser tanggal.
+                                                         Tanpa ini admin hanya punya dua pilihan kasar:
+                                                         tolak seluruhnya, atau setujui tanggal yang
+                                                         sebenarnya tidak ia setujui. --}}
+                                                    <div class="row g-2 mb-2">
+                                                        <div class="col-6 col-md-3">
+                                                            <label class="dsb-label" for="ctGeserMulai{{ $p->id }}">Mulai</label>
+                                                            <input id="ctGeserMulai{{ $p->id }}" type="date" class="dsb-isian"
+                                                                wire:model="geserMulai">
+                                                        </div>
+                                                        <div class="col-6 col-md-3">
+                                                            <label class="dsb-label" for="ctGeserSelesai{{ $p->id }}">Selesai</label>
+                                                            <input id="ctGeserSelesai{{ $p->id }}" type="date" class="dsb-isian"
+                                                                wire:model="geserSelesai">
+                                                        </div>
+                                                        <div class="col-12 col-md-6 d-flex align-items-end">
+                                                            <span class="dsb-label-ket">
+                                                                Ubah tanggal di sini untuk menyetujui dengan pergeseran.
+                                                                Karyawan ikut diberi tahu tanggal barunya.
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                    @error('geserMulai') <span class="dsb-galat">{{ $message }}</span> @enderror
                                                 @endif
 
                                                 <label class="dsb-label" for="ctCatatan{{ $p->id }}">

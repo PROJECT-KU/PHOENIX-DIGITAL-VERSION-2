@@ -49,6 +49,14 @@ class CutiApproval extends Component
 
     public string $catatan = '';
 
+    /** Tanggal pengganti saat menyetujui dengan pergeseran. Kosong = ikut aslinya. */
+    public string $geserMulai = '';
+
+    public string $geserSelesai = '';
+
+    /** Id yang dicentang untuk disetujui sekaligus. */
+    public array $terpilih = [];
+
     /* ----- Pencatatan cuti oleh admin (atas nama karyawan) ----- */
 
     public bool $bukaCatat = false;
@@ -156,8 +164,13 @@ class CutiApproval extends Component
 
     public function buka(int $id): void
     {
+        $p = PengajuanCuti::find($id);
+
         $this->pilih = $id;
         $this->catatan = '';
+        // Tanggal diisi dengan aslinya supaya admin menggeser, bukan mengetik ulang.
+        $this->geserMulai = $p?->tanggal_mulai?->toDateString() ?? '';
+        $this->geserSelesai = $p?->tanggal_selesai?->toDateString() ?? '';
         $this->resetValidation();
     }
 
@@ -165,6 +178,8 @@ class CutiApproval extends Component
     {
         $this->pilih = null;
         $this->catatan = '';
+        $this->geserMulai = '';
+        $this->geserSelesai = '';
         $this->resetValidation();
     }
 
@@ -176,10 +191,85 @@ class CutiApproval extends Component
             return;
         }
 
-        $p->setujui(Auth::user(), $this->catatan !== '' ? $this->catatan : null);
+        /*
+         | Menyetujui SAMBIL menggeser tanggal.
+         |
+         | Keadaan yang sangat sering: cutinya boleh, tapi tidak di minggu itu.
+         | Tanpa jalan ini admin hanya punya dua pilihan kasar — tolak seluruhnya
+         | lalu menyuruh mengajukan ulang, atau setujui tanggal yang sebenarnya
+         | tidak disetujui. Pergeserannya diperiksa dengan aturan yang sama,
+         | mengecualikan pengajuan ini sendiri supaya ia tidak dianggap bentrok
+         | dengan dirinya sendiri.
+         */
+        $geser = $this->geserMulai !== '' && $this->geserSelesai !== ''
+            && ($this->geserMulai !== $p->tanggal_mulai?->toDateString()
+                || $this->geserSelesai !== $p->tanggal_selesai?->toDateString());
+
+        if ($geser) {
+            $mulai = Carbon::parse($this->geserMulai)->startOfDay();
+            $selesai = Carbon::parse($this->geserSelesai)->startOfDay();
+
+            $periksa = PeriksaPengajuan::jalankan($p->user, $p->jenis, $mulai, $selesai, $p);
+
+            if (! $periksa['ok']) {
+                $this->addError('geserMulai', $periksa['pesan']);
+
+                return;
+            }
+
+            $p->update([
+                'tanggal_mulai' => $mulai->toDateString(),
+                'tanggal_selesai' => $selesai->toDateString(),
+                'jumlah_hari' => $periksa['hari'],
+            ]);
+
+            $p->refresh();
+        }
+
+        $catatan = $this->catatan !== '' ? $this->catatan : null;
+
+        if ($geser) {
+            // Pergeserannya DISEBUT di catatan: karyawan harus tahu tanggal
+            // yang disetujui berbeda dari yang ia ajukan.
+            $catatan = trim('Tanggal digeser menjadi '.$p->rentang.'. '.($catatan ?? ''));
+        }
+
+        $p->setujui(Auth::user(), $catatan);
 
         $this->tutup();
         session()->flash('success', 'Pengajuan '.$p->jenis_label.' atas nama '.$p->user?->name.' disetujui.');
+    }
+
+    /**
+     * Setujui beberapa pengajuan sekaligus.
+     *
+     * Yang sudah terlanjur diputuskan orang lain DILEWATI, bukan ditimpa, dan
+     * jumlahnya dilaporkan. Memaksa semuanya akan diam-diam membatalkan
+     * keputusan admin lain di tengah tumpukan.
+     */
+    public function setujuiTerpilih(): void
+    {
+        $berhasil = 0;
+        $dilewati = 0;
+
+        foreach ($this->terpilih as $id) {
+            $p = PengajuanCuti::with('user')->find((int) $id);
+
+            if (! $p || $p->status !== 'diajukan') {
+                $dilewati++;
+
+                continue;
+            }
+
+            $p->setujui(Auth::user(), 'Disetujui bersama pengajuan lain.');
+            $berhasil++;
+        }
+
+        $this->terpilih = [];
+        $this->resetPage();
+
+        session()->flash('success', $berhasil.' pengajuan disetujui.'
+            .($dilewati > 0 ? ' '.$dilewati.' dilewati karena sudah diputuskan orang lain.' : ''));
     }
 
     public function tolak(int $id): void

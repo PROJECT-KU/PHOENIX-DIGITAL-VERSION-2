@@ -40,6 +40,9 @@ class CutiSaya extends Component
 
     public bool $bukaForm = false;
 
+    /** Id pengajuan yang sedang DIUBAH; null berarti membuat baru. */
+    public ?int $ubahId = null;
+
     public function render()
     {
         $user = Auth::user();
@@ -53,6 +56,23 @@ class CutiSaya extends Component
             'daftar' => PengajuanCuti::where('user_id', $user->id)
                 ->latest('tanggal_mulai')
                 ->paginate(10),
+
+            /*
+             | Berapa orang lain yang liburnya bersinggungan dengan tanggal
+             | yang sedang dipilih. JUMLAHNYA saja, bukan namanya — karyawan
+             | tidak perlu tahu siapa dan cuti apa, tapi perlu tahu bahwa
+             | tanggal itu padat sebelum terlanjur memesan tiket.
+             */
+            'bentrokOrang' => $this->hitungBentrokOrang(),
+
+            /*
+             | Pengingat hangus. Hanya muncul kalau memang ada yang akan
+             | hilang: menampilkannya sepanjang tahun membuatnya diabaikan
+             | justru pada bulan ia paling penting.
+             */
+            'ingatHangus' => now()->month >= 11
+                && SaldoCuti::sudahBerhak($user)
+                && SaldoCuti::sisa($user) > 0,
         ])->layout('livewire.layout.templateindex');
     }
 
@@ -79,9 +99,63 @@ class CutiSaya extends Component
         return $selesai->lt($mulai) ? 0 : SaldoCuti::hitungHari($this->jenis, $mulai, $selesai);
     }
 
+    /** Jumlah orang LAIN yang cutinya bersinggungan dengan tanggal terpilih. */
+    public function hitungBentrokOrang(): int
+    {
+        if (! $this->tanggal_mulai || ! $this->tanggal_selesai) {
+            return 0;
+        }
+
+        try {
+            $mulai = Carbon::parse($this->tanggal_mulai);
+            $selesai = Carbon::parse($this->tanggal_selesai);
+        } catch (\Throwable) {
+            return 0;
+        }
+
+        if ($selesai->lt($mulai)) {
+            return 0;
+        }
+
+        return PengajuanCuti::where('user_id', '!=', Auth::id())
+            ->whereIn('status', ['diajukan', 'disetujui'])
+            ->berlakuPada($mulai, $selesai)
+            ->distinct('user_id')
+            ->count('user_id');
+    }
+
     public function bukaFormulir(): void
     {
-        $this->reset(['tanggal_mulai', 'tanggal_selesai', 'alasan', 'lampiran']);
+        $this->reset(['tanggal_mulai', 'tanggal_selesai', 'alasan', 'lampiran', 'ubahId']);
+        $this->resetValidation();
+        $this->bukaForm = true;
+    }
+
+    /**
+     * Buka pengajuan yang masih menunggu untuk DIUBAH.
+     *
+     * Sebelumnya satu-satunya cara memperbaiki salah tanggal adalah
+     * membatalkan lalu mengajukan ulang — dan pengajuan yang dibatalkan tetap
+     * tertinggal di riwayat, sehingga daftarnya penuh baris yang tidak pernah
+     * terjadi.
+     */
+    public function bukaUbah(int $id): void
+    {
+        $p = PengajuanCuti::where('user_id', Auth::id())->findOrFail($id);
+
+        if (! $p->bisaDibatalkan()) {
+            session()->flash('error', 'Pengajuan yang sudah diputuskan tidak bisa diubah.');
+
+            return;
+        }
+
+        $this->ubahId = $p->id;
+        $this->jenis = $p->jenis;
+        $this->tanggal_mulai = $p->tanggal_mulai?->toDateString() ?? '';
+        $this->tanggal_selesai = $p->tanggal_selesai?->toDateString() ?? '';
+        $this->alasan = $p->alasan;
+        $this->lampiran = null;
+
         $this->resetValidation();
         $this->bukaForm = true;
     }
@@ -89,6 +163,7 @@ class CutiSaya extends Component
     public function tutupFormulir(): void
     {
         $this->bukaForm = false;
+        $this->ubahId = null;
         $this->resetValidation();
     }
 
@@ -102,8 +177,14 @@ class CutiSaya extends Component
             'tanggal_mulai' => ['required', 'date'],
             'tanggal_selesai' => ['required', 'date', 'after_or_equal:tanggal_mulai'],
             'alasan' => ['required', 'string', 'min:5', 'max:1000'],
+            /*
+             | Saat MENGUBAH, lampiran tidak wajib diunggah ulang kalau yang
+             | lama masih ada. Mewajibkannya berarti karyawan harus mencari
+             | lagi surat dokter yang sudah dikirimnya hanya untuk membetulkan
+             | satu tanggal.
+             */
             'lampiran' => [
-                $aturan && $aturan['lampiran'] ? 'required' : 'nullable',
+                ($aturan && $aturan['lampiran'] && ! $this->lampiranLamaAda()) ? 'required' : 'nullable',
                 'file', 'mimes:pdf,jpg,jpeg,png', 'max:2048',
             ],
         ], [], [
@@ -120,7 +201,18 @@ class CutiSaya extends Component
         $mulai = Carbon::parse($this->tanggal_mulai)->startOfDay();
         $selesai = Carbon::parse($this->tanggal_selesai)->startOfDay();
 
-        $periksa = PeriksaPengajuan::jalankan($user, $this->jenis, $mulai, $selesai);
+        $lama = $this->ubahId
+            ? PengajuanCuti::where('user_id', $user->id)->find($this->ubahId)
+            : null;
+
+        if ($this->ubahId && (! $lama || ! $lama->bisaDibatalkan())) {
+            session()->flash('error', 'Pengajuan yang sudah diputuskan tidak bisa diubah.');
+            $this->tutupFormulir();
+
+            return;
+        }
+
+        $periksa = PeriksaPengajuan::jalankan($user, $this->jenis, $mulai, $selesai, $lama);
 
         if (! $periksa['ok']) {
             $this->addError($periksa['medan'], $periksa['pesan']);
@@ -130,7 +222,7 @@ class CutiSaya extends Component
 
         $hari = $periksa['hari'];
 
-        $pengajuan = PengajuanCuti::create([
+        $isi = [
             'user_id' => $user->id,
             'jenis' => $this->jenis,
             'tanggal_mulai' => $mulai->toDateString(),
@@ -148,18 +240,39 @@ class CutiSaya extends Component
              | pelamar & bukti bayar keluar dari sana — lihat
              | BerkasPrivatController. Berkas cuti menyusul ke jalur yang sama.
              */
-            'lampiran_path' => $this->lampiran
-                ? $this->lampiran->store('cuti', 'local')
-                : null,
-        ]);
+        ];
 
-        \App\Notifications\PengajuanCutiBaru::kirim($pengajuan);
+        if ($this->lampiran) {
+            $isi['lampiran_path'] = $this->lampiran->store('cuti', 'local');
+        } elseif (! $lama) {
+            $isi['lampiran_path'] = null;
+        }
+
+        if ($lama) {
+            // Lampiran lama DIPERTAHANKAN bila tidak ada yang baru diunggah.
+            $lama->update($isi);
+            $pesan = 'Pengajuan diperbarui. Masih menunggu persetujuan admin.';
+        } else {
+            \App\Notifications\PengajuanCutiBaru::kirim(PengajuanCuti::create($isi));
+            $pesan = 'Pengajuan terkirim. Menunggu persetujuan admin.';
+        }
 
         $this->bukaForm = false;
+        $this->ubahId = null;
         $this->reset(['tanggal_mulai', 'tanggal_selesai', 'alasan', 'lampiran']);
         $this->resetPage();
 
-        session()->flash('success', 'Pengajuan terkirim. Menunggu persetujuan admin.');
+        session()->flash('success', $pesan);
+    }
+
+    /** Pengajuan yang sedang diubah sudah punya lampiran? */
+    protected function lampiranLamaAda(): bool
+    {
+        return $this->ubahId
+            && PengajuanCuti::where('user_id', Auth::id())
+                ->whereKey($this->ubahId)
+                ->whereNotNull('lampiran_path')
+                ->exists();
     }
 
     public function batalkan(int $id): void

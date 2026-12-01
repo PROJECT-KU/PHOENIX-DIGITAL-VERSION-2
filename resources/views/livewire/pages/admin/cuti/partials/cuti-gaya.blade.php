@@ -162,5 +162,39 @@
     }
 
     .ct-bentrok-orang small { display: block; font-weight: 500; color: #9f1239; }
-</style>
 
+    /* ===== Pengingat hangus ===== */
+    .ct-aturan.ct-aturan-ingat {
+        background: #fffbeb;
+        border-color: #fde68a;
+    }
+
+    .ct-aturan.ct-aturan-ingat i.bi { color: #b45309; }
+
+    /* ===== Penanda tanggal padat ===== */
+    .ct-padat {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        margin-top: 4px;
+        color: #b45309;
+    }
+
+    /* ===== Bilah aksi massal ===== */
+    .ct-massal {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 12px 16px;
+        margin-bottom: 12px;
+        border-radius: 16px;
+        background: #ecfdf5;
+        border: 1px solid #a7f3d0;
+        font-size: .88rem;
+        color: #065f46;
+    }
+
+    .ct-massal-aksi { display: flex; flex-wrap: wrap; gap: 8px; }
+</style>
