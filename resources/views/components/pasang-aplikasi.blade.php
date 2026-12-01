@@ -49,10 +49,11 @@
 
         <ol class="lemon-pasang-langkah" data-pasang-langkah></ol>
 
-        <p class="lemon-pasang-catatan">
-            Kalau menu itu tidak ada, biasanya berarti lemon <strong>sudah terpasang</strong>
-            di perangkat ini. Cari ikon lemon di layar utama atau daftar aplikasi.
-        </p>
+        {{-- Catatan penutupnya BERBEDA tiap perangkat. Kalimat "kalau menunya
+             tidak ada berarti sudah terpasang" benar di Chrome komputer, tapi
+             menyesatkan di iPhone: di sana menu Bagikan selalu ada, jadi
+             kalimat itu malah membuat orang mengira langkahnya gagal. --}}
+        <p class="lemon-pasang-catatan" data-pasang-catatan></p>
     </div>
 </div>
 
@@ -167,6 +168,19 @@
                 font-weight: 700;
             }
 
+            /* Ikon Bagikan sebaris dengan tulisannya, seukuran hurufnya. */
+            .lemon-pasang-glif {
+                width: 1.05em;
+                height: 1.05em;
+                vertical-align: -.18em;
+                margin: 0 2px;
+                fill: none;
+                stroke: #4d7c0f;
+                stroke-width: 1.8;
+                stroke-linecap: round;
+                stroke-linejoin: round;
+            }
+
             .lemon-pasang-catatan {
                 margin: 0;
                 font-size: .8rem;
@@ -186,6 +200,20 @@
                  | istilah teknis: pengguna lemon mencari tulisan yang sama persis
                  | dengan yang tertulis di menunya.
                  */
+                /*
+                 | Ikon Bagikan digambar, bukan cuma disebut namanya.
+                 |
+                 | "Ikon kotak dengan panah ke atas" terdengar jelas sampai orang
+                 | menatap bilah penuh ikon dan tidak yakin yang mana. Satu gambar
+                 | kecil di dalam kalimatnya menghapus keraguan itu.
+                 */
+                var IKON_BAGIKAN = '<svg class="lemon-pasang-glif" viewBox="0 0 24 24" aria-hidden="true">'
+                    + '<path d="M12 3.5 8.5 7M12 3.5 15.5 7M12 3.5v11"/>'
+                    + '<path d="M7 11H5.5v8.5h13V11H17"/></svg>';
+
+                var catatanUmum = 'Kalau menu itu tidak ada, biasanya berarti lemon sudah terpasang '
+                    + 'di perangkat ini. Cari ikon lemon di layar utama atau daftar aplikasi.';
+
                 function langkahUntuk() {
                     var ua = navigator.userAgent;
                     var ios = /iPad|iPhone|iPod/.test(ua)
@@ -205,11 +233,13 @@
 
                         return {
                             ket: 'Di iPhone dan iPad, Apple tidak mengizinkan halaman memasang aplikasinya sendiri — tidak ada tombol sekali klik untuk siapa pun. Langkah ini dilakukan sekali saja.',
+                            catatan: 'Sudah pernah ditambahkan? Cari ikon lemon di layar utama — menambahkannya dua kali membuat dua ikon yang sama.',
                             langkah: (chromeIos
                                 ? ['Buka alamat ini di <strong>Safari</strong>. Lewat Chrome, ikon yang jadi sering cuma pintasan biasa — terbuka dengan bilah alamat.']
                                 : []
                             ).concat([
-                                'Ketuk tombol <strong>Bagikan</strong> — ikon kotak dengan panah ke atas, di bilah bawah. Kadang ia di balik tombol <strong>•••</strong>.',
+                                'Ketuk tombol <strong>Bagikan</strong> ' + IKON_BAGIKAN
+                                    + ' di bilah bawah. Kadang ia di balik tombol <strong>•••</strong>.',
                                 'Gulir ke bawah, pilih <strong>Tambahkan ke Layar Utama</strong>.',
                                 'Pastikan sakelar <strong>Buka sebagai Aplikasi Web</strong> menyala (biasanya sudah), lalu ketuk <strong>Tambah</strong>.',
                             ]),
@@ -219,6 +249,7 @@
                     if (/Firefox\//.test(ua)) {
                         return {
                             ket: 'Firefox belum mendukung pemasangan aplikasi web di komputer.',
+                            catatan: 'Lemon tetap bisa dibuka seperti biasa lewat Firefox — yang tidak bisa hanya memasangnya sebagai aplikasi.',
                             langkah: [
                                 'Buka lemon lewat <strong>Google Chrome</strong> atau <strong>Microsoft Edge</strong>.',
                                 'Klik tombol <strong>Pasang Aplikasi</strong> di dasbor — di sana sekali klik langsung jadi.',
@@ -229,6 +260,7 @@
                     if (/Android/.test(ua)) {
                         return {
                             ket: 'Lewat menu peramban, sekali saja.',
+                            catatan: catatanUmum,
                             langkah: [
                                 'Ketuk tombol <strong>titik tiga (⋮)</strong> di pojok kanan atas.',
                                 'Pilih <strong>Instal aplikasi</strong> atau <strong>Tambahkan ke layar Utama</strong>.',
@@ -239,6 +271,7 @@
 
                     return {
                         ket: 'Lewat menu peramban, sekali saja.',
+                        catatan: catatanUmum,
                         langkah: [
                             'Lihat ujung kanan <strong>bilah alamat</strong> — ada ikon kecil layar dengan panah ke bawah.',
                             'Kalau tidak ada, buka menu <strong>titik tiga (⋮)</strong> → <strong>Transmisi, simpan, dan bagikan</strong> → <strong>Instal halaman sebagai aplikasi</strong>.',
@@ -257,7 +290,30 @@
                  | aplikasi. Mengajak memasang sesuatu yang sedang dipakai hanya
                  | membuat orang ragu apakah yang dibukanya sudah benar.
                  */
+                /*
+                 | Lembar panduannya dijadikan anak langsung <body>. PENCEGAHAN,
+                 | bukan perbaikan cacat yang sedang terjadi — diukur 1 Des 2026 di
+                 | lebar 390px, letaknya sudah benar (kotak x20 w350) baik sebelum
+                 | maupun sesudah dipindah.
+                 |
+                 | Sebabnya tetap layak dijaga: position:fixed berhenti relatif ke
+                 | layar begitu ada leluhur ber-backdrop-filter, transform, atau
+                 | filter — dan templateindex punya `.card { backdrop-filter }`.
+                 | Hari ini kartu itu kebetulan bukan leluhur kepala dasbor; sehari
+                 | setelah ada yang membungkusnya, lembar ini akan terkurung di
+                 | dalam kartu. Di layar lebar hasilnya masih tampak benar, jadi
+                 | cacatnya hanya muncul di ponsel — tempat panduan ini justru
+                 | paling dibutuhkan.
+                 */
+                function pindahkanKeBody() {
+                    var tirai = document.querySelector('[data-pasang-tirai]');
+                    if (tirai && tirai.parentNode !== document.body) {
+                        document.body.appendChild(tirai);
+                    }
+                }
+
                 function segarkan() {
+                    pindahkanKeBody();
                     var bungkus = document.querySelector('[data-lemon-pasang]');
                     if (!bungkus) return;
                     bungkus.hidden = sudahJadiAplikasi() || !!(window.lemonPasang && window.lemonPasang.terpasang);
@@ -274,7 +330,9 @@
                     var isi = langkahUntuk();
                     var ket = tirai.querySelector('[data-pasang-ket]');
                     var daftar = tirai.querySelector('[data-pasang-langkah]');
+                    var catatan = tirai.querySelector('[data-pasang-catatan]');
                     if (ket) ket.textContent = isi.ket;
+                    if (catatan) catatan.textContent = isi.catatan || catatanUmum;
                     if (daftar) {
                         daftar.innerHTML = '';
                         isi.langkah.forEach(function (t) {

@@ -122,3 +122,43 @@ test('tombol pasang menunjukkan langkah manual, bukan diam, saat tidak ada jalan
     expect($html)->toContain('Instal aplikasi');
     expect($html)->toContain('data-pasang-langkah');
 });
+
+/*
+ | Panduan iPhone — tiga ketukan, dan ketiganya harus benar.
+ |
+ | Di iPhone tidak ada jalan pintas sama sekali: WebKit tidak punya
+ | beforeinstallprompt dan Apple tidak menyediakan API pemasangan apa pun.
+ | Jadi panduan inilah SATU-SATUNYA jalan bagi pemakai iPhone — kalau satu
+ | kalimatnya meleset, mereka berhenti di tengah dan tidak ada yang tahu.
+ |
+ | Yang dijaga khusus: sakelar "Buka sebagai Aplikasi Web" (iOS 26). Tanpa
+ | menyebutnya, pengguna yang sakelarnya dimatikan mendapat ikon yang cuma
+ | pintasan — terbuka dengan bilah alamat, persis yang ingin dihindari, dan
+ | dari luar terlihat seperti pemasangannya yang gagal.
+ */
+test('panduan iPhone menyebut ketiga ketukan dan sakelar aplikasi web', function () {
+    $user = penggunaPasangAplikasi(['view_dashboard']);
+
+    $html = $this->actingAs($user)->get('/admin/dashboard')->assertOk()->getContent();
+
+    foreach ([
+        'Bagikan',
+        'Tambahkan ke Layar Utama',
+        'Buka sebagai Aplikasi Web',
+        // Chrome di iPhone diarahkan pindah ke Safari lebih dulu.
+        'CriOS',
+    ] as $penggal) {
+        expect(str_contains($html, $penggal))->toBeTrue(
+            "Panduan iPhone kehilangan '{$penggal}'.");
+    }
+});
+
+test('catatan penutup tidak memakai kalimat komputer di iPhone', function () {
+    $isi = file_get_contents(resource_path('views/components/pasang-aplikasi.blade.php'));
+
+    // "Kalau menu itu tidak ada, berarti sudah terpasang" benar di Chrome
+    // komputer, tapi di iPhone menu Bagikan SELALU ada — kalimat itu di sana
+    // membuat orang mengira langkahnya gagal.
+    expect(str_contains($isi, "catatan: 'Sudah pernah ditambahkan?"))->toBeTrue(
+        'Catatan khusus iPhone hilang; kalimat umum akan menyesatkan di sana.');
+});
