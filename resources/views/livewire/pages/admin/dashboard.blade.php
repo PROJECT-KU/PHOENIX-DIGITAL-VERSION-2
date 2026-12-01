@@ -114,6 +114,10 @@ Dashboard || lemon
                     </span>
                 </div>
 
+                {{-- Memasang lemon sebagai aplikasi. Menyembunyikan diri sendiri
+                     kalau lemon memang sudah dibuka sebagai aplikasi. --}}
+                <x-pasang-aplikasi />
+
                 <a href="{{ route('admin.account.profile') }}" wire:navigate class="dsb-tombol is-utama">
                     <i class="bi bi-person-fill"></i><span>Profil</span>
                 </a>

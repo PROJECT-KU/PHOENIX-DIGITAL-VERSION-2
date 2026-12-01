@@ -19,6 +19,34 @@
          browser hrs mengirim cookie sesi agar manifest ter-load (kalau tidak → ikon install tak muncul). --}}
     <link rel="manifest" href="{{ route('pwa.manifest') }}" crossorigin="use-credentials">
     <meta name="vapid-public-key" content="{{ config('services.webpush.public_key') }}">
+
+    {{-- Penangkap peluang "pasang aplikasi" — HARUS di kepala layout.
+         Chrome menembakkan 'beforeinstallprompt' SEKALI, beberapa ratus milidetik
+         setelah halaman dimuat, dan tidak pernah mengulanginya. Kalau tidak ada
+         yang menangkapnya tepat saat itu, peluangnya hangus sampai halaman dimuat
+         ulang — dan tombol yang baru muncul belakangan (dasbor dirender Livewire,
+         berpindah lewat wire:navigate) tidak akan pernah kebagian. Gejalanya:
+         tombol ada, diklik, tidak terjadi apa-apa, tanpa galat.
+         Tombolnya sendiri di resources/views/components/pasang-aplikasi.blade.php --}}
+    <script>
+        window.lemonPasang = { acara: null, siap: false, terpasang: false };
+
+        window.addEventListener('beforeinstallprompt', function (e) {
+            // Dicegah supaya Chrome tidak memunculkan ajakannya sendiri di tempat
+            // yang tidak kita atur; kita yang menentukan kapan ia ditawarkan.
+            e.preventDefault();
+            window.lemonPasang.acara = e;
+            window.lemonPasang.siap = true;
+            window.dispatchEvent(new CustomEvent('lemon-pasang-siap'));
+        });
+
+        window.addEventListener('appinstalled', function () {
+            window.lemonPasang.acara = null;
+            window.lemonPasang.siap = false;
+            window.lemonPasang.terpasang = true;
+            window.dispatchEvent(new CustomEvent('lemon-pasang-selesai'));
+        });
+    </script>
     @endauth
     <meta name="theme-color" content="#84cc16">
     <meta name="mobile-web-app-capable" content="yes">
