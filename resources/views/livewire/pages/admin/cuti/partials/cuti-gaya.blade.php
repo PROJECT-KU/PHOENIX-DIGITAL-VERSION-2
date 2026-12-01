@@ -1,0 +1,147 @@
+{{-- Gaya khas layar Cuti & Izin.
+
+     Hanya yang BELUM ada di dasbor-gaya (bahasa rupa dsb-*): kartu penjelasan
+     aturan jenis terpilih, deret saringan status, dan petak keputusan admin.
+     Kerangka lain — hero, stat, kartu, tabel, lencana, keadaan kosong — memakai
+     kelas dsb-* apa adanya supaya layar ini tidak jadi dialek baru.
+
+     Ditulis sebaris di blade, bukan berkas CSS: isi public/build tidak ikut
+     terbawa saat deploy. --}}
+<style>
+    /* ===== Penjelasan aturan jenis yang sedang dipilih ===== */
+    .ct-aturan {
+        display: flex;
+        gap: 12px;
+        padding: 14px 16px;
+        margin-top: 10px;
+        border-radius: 16px;
+        background: #f6f7fb;
+        border: 1px solid var(--dsb-garis, #e6e8f2);
+    }
+
+    .ct-aturan i.bi {
+        flex: 0 0 auto;
+        font-size: 1.05rem;
+        line-height: 1.5;
+        color: #7c3aed;
+    }
+
+    .ct-aturan-teks {
+        font-size: .86rem;
+        color: #475569;
+        line-height: 1.55;
+    }
+
+    .ct-aturan-teks b {
+        color: #1c1f26;
+    }
+
+    .ct-aturan-dasar {
+        display: inline-block;
+        margin-top: 4px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: #ede9fe;
+        color: #5b21b6;
+        font-size: .72rem;
+        font-weight: 700;
+    }
+
+    /* ===== Deret saringan status ===== */
+    .ct-saring {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 14px;
+    }
+
+    .ct-saring-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 8px 14px;
+        border: 1px solid var(--dsb-garis, #e6e8f2);
+        border-radius: 999px;
+        background: #fff;
+        color: #475569;
+        font-size: .84rem;
+        font-weight: 600;
+        line-height: 1;
+    }
+
+    .ct-saring-btn b {
+        padding: 1px 7px;
+        border-radius: 999px;
+        background: #f1f5f9;
+        color: #334155;
+        font-size: .74rem;
+    }
+
+    .ct-saring-btn.is-aktif {
+        border-color: transparent;
+        background: #7c3aed;
+        color: #fff;
+    }
+
+    .ct-saring-btn.is-aktif b {
+        background: rgba(255, 255, 255, .22);
+        color: #fff;
+    }
+
+    /* ===== Petak keputusan admin ===== */
+    .ct-putus {
+        margin-top: 10px;
+        padding: 14px 16px;
+        border-radius: 16px;
+        background: #fffbeb;
+        border: 1px solid #fde68a;
+    }
+
+    .ct-putus-judul {
+        margin: 0 0 8px;
+        font-size: .9rem;
+        font-weight: 700;
+        color: #78350f;
+    }
+
+    .ct-putus-aksi {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 10px;
+    }
+
+    /* ===== Saldo kecil di dalam baris tabel ===== */
+    .ct-saldo {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 4px;
+        font-size: .78rem;
+        color: #64748b;
+        white-space: nowrap;
+    }
+
+    .ct-saldo b {
+        font-size: .95rem;
+        color: #1c1f26;
+    }
+
+    .ct-saldo.is-habis b {
+        color: #dc2626;
+    }
+
+    /* ===== Alasan panjang tidak boleh meregangkan tabel ===== */
+    .ct-alasan {
+        display: block;
+        max-width: 320px;
+        font-size: .82rem;
+        color: #475569;
+        line-height: 1.5;
+    }
+
+    @media (max-width: 640px) {
+        .ct-alasan {
+            max-width: none;
+        }
+    }
+</style>

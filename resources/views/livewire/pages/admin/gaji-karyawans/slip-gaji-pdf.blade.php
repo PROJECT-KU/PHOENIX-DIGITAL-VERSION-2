@@ -47,6 +47,10 @@
             'BPJS Ketenagakerjaan' => (float) $g->potongan_bpjs_ketenagakerjaan,
             'PPh 21' => (float) $g->pph21,
             'Potongan Pinjaman' => (float) $g->potongan_pinjaman,
+            // Muncul hanya bila ada cuti berupah di bawah 100% pada periode ini.
+            // Disebut namanya di slip, bukan dilebur ke 'Potongan Umum':
+            // karyawan yang gajinya berkurang harus bisa melihat sebabnya.
+            'Potongan Cuti' => (float) $g->potongan_cuti,
         ], fn ($v) => $v > 0);
 
         $totalPendapatan = array_sum($pendapatan);

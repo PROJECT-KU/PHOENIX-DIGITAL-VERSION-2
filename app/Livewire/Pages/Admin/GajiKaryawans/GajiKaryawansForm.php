@@ -88,6 +88,19 @@ class GajiKaryawansForm extends Component
 
     public $potongan_pinjaman;
 
+    /**
+     * Potongan upah karena cuti berupah sebagian.
+     *
+     * Diisi OTOMATIS dari pengajuan cuti yang sudah disetujui, tapi tetap bisa
+     * diubah admin — kesepakatan tertulis dengan karyawan kadang berbeda dari
+     * jatah minimum undang-undang, dan angka yang tidak bisa dikoreksi memaksa
+     * admin menambalnya lewat kolom "potongan" umum, tempat asal-usulnya hilang.
+     */
+    public $potongan_cuti;
+
+    /** Rincian potongan cuti untuk diterangkan di layar. */
+    public array $rincianCuti = [];
+
     public $pph21;
 
     public $total;
@@ -156,6 +169,7 @@ class GajiKaryawansForm extends Component
             $this->potongan_bpjs_kesehatan = $this->formatRupiah($this->gajikaryawan->potongan_bpjs_kesehatan);
             $this->potongan_bpjs_ketenagakerjaan = $this->formatRupiah($this->gajikaryawan->potongan_bpjs_ketenagakerjaan);
             $this->potongan_pinjaman = $this->formatRupiah($this->gajikaryawan->potongan_pinjaman);
+            $this->potongan_cuti = $this->formatRupiah($this->gajikaryawan->potongan_cuti);
             $this->pph21 = $this->formatRupiah($this->gajikaryawan->pph21);
             $this->total = $this->gajikaryawan->total;
             $this->deskripsi = $this->gajikaryawan->deskripsi;
@@ -266,6 +280,40 @@ class GajiKaryawansForm extends Component
 
         $this->hitungUangPresensi();
         $this->hitungUangLembur();
+        $this->muatPotonganCuti();
+        $this->calculateTotal();
+    }
+
+    /**
+     * Tarik potongan upah akibat cuti berupah sebagian, untuk karyawan +
+     * periode terpilih.
+     *
+     * Hampir selalu 0: hanya izin sakit panjang (bulan 5+) dan perpanjangan
+     * cuti melahirkan (bulan 5–6) yang upahnya di bawah 100%. Tanpa ini,
+     * karyawan yang sakit sepuluh bulan tetap dibayar penuh sepuluh bulan dan
+     * tidak ada galat apa pun yang menandainya.
+     *
+     * Dihitung ulang tiap kali karyawan, periode, atau gaji pokoknya berubah —
+     * ketiganya mengubah hasilnya.
+     */
+    private function muatPotonganCuti(): void
+    {
+        $this->rincianCuti = [];
+
+        if (! $this->nama_karyawan || ! $this->periode_bulan || ! $this->periode_tahun) {
+            return;
+        }
+
+        $hasil = \App\Support\Cuti\PotonganCuti::untukPeriode(
+            (int) $this->nama_karyawan,
+            (int) $this->periode_bulan,
+            (int) $this->periode_tahun,
+            (int) $this->toNumber($this->gaji_pokok),
+        );
+
+        $this->potongan_cuti = $this->formatAngka($hasil['potongan']);
+        $this->rincianCuti = $hasil['rincian'];
+
         $this->calculateTotal();
     }
 
@@ -351,6 +399,17 @@ class GajiKaryawansForm extends Component
             $this->bonus_task_otomatis = $this->hitungBonusTaskOtomatis();
         }
 
+        /*
+         | Gaji pokok ikut memicu hitung ulang potongan cuti.
+         |
+         | Potongannya PERSENTASE dari gaji pokok, jadi mengubah gaji pokok
+         | setelah angkanya terisi akan meninggalkan potongan versi gaji lama —
+         | angka yang tampak wajar, tidak memunculkan galat, dan salah.
+         */
+        if ($propertyName === 'gaji_pokok') {
+            $this->muatPotonganCuti();
+        }
+
         if (in_array($propertyName, [
             'gaji_pokok', 'bonus_kinerja', 'bonus_lainnya', 'bonus_penyelesaian_task', 'uang_lembur',
             'jam_lembur', 'tarif_lembur',
@@ -359,7 +418,7 @@ class GajiKaryawansForm extends Component
             'tunjangan_kesehatan', 'tunjangan_thr', 'tunjangan_ketenagakerjaan',
             'tunjangan_lainnya', 'tunjangan_transport', 'tunjangan_makan',
             'potongan', 'potongan_bpjs_kesehatan', 'potongan_bpjs_ketenagakerjaan',
-            'potongan_pinjaman', 'pph21',
+            'potongan_pinjaman', 'potongan_cuti', 'pph21',
         ])) {
             $this->calculateTotal();
         }
@@ -398,6 +457,7 @@ class GajiKaryawansForm extends Component
             $this->toNumber($this->potongan_bpjs_kesehatan) +
             $this->toNumber($this->potongan_bpjs_ketenagakerjaan) +
             $this->toNumber($this->potongan_pinjaman) +
+            $this->toNumber($this->potongan_cuti) +
             $this->toNumber($this->pph21);
 
         $this->total = $pendapatan - $potongan;
@@ -409,6 +469,7 @@ class GajiKaryawansForm extends Component
             + $this->toNumber($this->potongan_bpjs_kesehatan)
             + $this->toNumber($this->potongan_bpjs_ketenagakerjaan)
             + $this->toNumber($this->potongan_pinjaman)
+            + $this->toNumber($this->potongan_cuti)
             + $this->toNumber($this->pph21);
     }
 
@@ -583,6 +644,7 @@ class GajiKaryawansForm extends Component
             'potongan_bpjs_kesehatan' => $this->toNumber($this->potongan_bpjs_kesehatan),
             'potongan_bpjs_ketenagakerjaan' => $this->toNumber($this->potongan_bpjs_ketenagakerjaan),
             'potongan_pinjaman' => $this->toNumber($this->potongan_pinjaman),
+            'potongan_cuti' => $this->toNumber($this->potongan_cuti),
             'pph21' => $this->toNumber($this->pph21),
             'total' => $this->total,
             'deskripsi' => $this->deskripsi ?? '',

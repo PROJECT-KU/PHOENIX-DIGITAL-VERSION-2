@@ -756,6 +756,60 @@
                         @enderror
                     </div>
 
+                    <!-- Potongan Cuti (terhubung ke fitur Cuti & Izin) -->
+                    <div class="col-md-12 mb-3">
+                        <label for="potongan_cuti" class="form-label">
+                            Potongan Cuti Berupah Sebagian
+                            <i class="bi bi-link-45deg text-primary" title="Terhubung ke fitur Cuti &amp; Izin"></i>
+                        </label>
+                        <div class="rp-wrap">
+                            <span class="position-absolute top-50 start-0 translate-middle-y text-secondary fw-bold ps-3"
+                                style="pointer-events: none; z-index: 5;">
+                                Rp
+                            </span>
+                            <input type="text" wire:model="potongan_cuti"
+                                class="form-control @error('potongan_cuti') is-invalid @enderror rupiah" id="potongan_cuti" placeholder="0">
+                        </div>
+
+                        {{-- Rincian WAJIB ditampilkan saat angkanya tidak nol.
+                             Potongan gaji tanpa penjelasan selalu berakhir jadi
+                             pertanyaan karyawan yang harus dijawab dengan
+                             menghitung ulang dari nol. --}}
+                        @if (!empty($rincianCuti))
+                            <div class="form-text mt-2">
+                                <div class="d-flex align-items-start gap-1">
+                                    <i class="bi bi-info-circle text-muted mt-1"></i>
+                                    <div class="text-muted">
+                                        Dihitung dari cuti yang sudah <strong>disetujui</strong> pada periode gaji ini:
+                                        <ul class="mb-0 ps-3">
+                                            @foreach ($rincianCuti as $r)
+                                                <li>
+                                                    <strong>{{ $r['jenis'] }}</strong> ({{ $r['rentang'] }}) —
+                                                    {{ implode(', ', $r['tahap']) }} =
+                                                    <strong>Rp {{ number_format($r['potongan'], 0, ',', '.') }}</strong>
+                                                </li>
+                                            @endforeach
+                                        </ul>
+                                        Pembaginya hari kerja (Senin–Jumat) dalam periode ini. Angkanya boleh diubah bila
+                                        ada kesepakatan tertulis yang berbeda.
+                                    </div>
+                                </div>
+                            </div>
+                        @else
+                            <div class="form-text d-flex align-items-center gap-1 mt-1">
+                                <i class="bi bi-info-circle text-muted"></i>
+                                <span class="text-muted">
+                                    Terisi otomatis bila ada cuti disetujui yang upahnya di bawah 100% pada periode ini
+                                    — izin sakit bulan ke-5 dan seterusnya, atau perpanjangan cuti melahirkan bulan ke-5 dan ke-6.
+                                </span>
+                            </div>
+                        @endif
+
+                        @error('potongan_cuti')
+                        <div class="invalid-feedback d-block">{{ $message }}</div>
+                        @enderror
+                    </div>
+
                     <!-- Total -->
                     <div class="col-md-12 mb-1">
                         <label for="total" class="form-label fw-semibold">Total Gaji Diterima</label>
@@ -881,6 +935,7 @@
             ambil('potongan_bpjs_kesehatan') +
             ambil('potongan_bpjs_ketenagakerjaan') +
             ambil('potongan_pinjaman') +
+            ambil('potongan_cuti') +
             ambil('pph21');
 
         let total = pendapatan - potongan;

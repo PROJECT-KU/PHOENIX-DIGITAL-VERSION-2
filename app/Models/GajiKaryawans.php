@@ -44,6 +44,7 @@ class GajiKaryawans extends Model
         'potongan_bpjs_kesehatan',
         'potongan_bpjs_ketenagakerjaan',
         'potongan_pinjaman',
+        'potongan_cuti',
         'pph21',
         'total',
         'deskripsi',

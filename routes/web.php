@@ -346,6 +346,19 @@ Route::middleware(['permission:akses_asthana', 'permission:view_karyawan'])->gro
     Route::get('/admin/karyawan/{user}/edit', KaryawanEdit::class)->middleware('permission:edit_karyawan')->name('admin.karyawan.edit');
 });
 
+/*
+ | Cuti & Izin Saya — layar milik karyawan sendiri.
+ |
+ | Sengaja HANYA 'auth', tanpa izin per layar: setiap orang yang bekerja di
+ | sini berhak mengajukan cuti, dan menggerbanginya dengan izin berarti tiap
+ | karyawan baru harus diberi izin dulu sebelum bisa minta cuti. Datanya aman
+ | karena komponennya selalu menyaring ke Auth::id(), bukan karena rutenya.
+ */
+Route::middleware('auth')->group(function () {
+    Route::get('/admin/cuti-saya', \App\Livewire\Pages\Admin\Cuti\CutiSaya::class)
+        ->name('admin.cuti.saya');
+});
+
 // Kalender Kegiatan
 Route::middleware('permission:view_kegiatan')->group(function () {
     Route::get('/admin/kegiatan', \App\Livewire\Pages\Admin\Kegiatan\KegiatanKalender::class)->name('admin.kegiatan.index');
@@ -537,6 +550,11 @@ Route::middleware(['permission:akses_asthana', 'permission:view_message'])->grou
 Route::middleware('permission:akses_asthana')
     ->get('/admin/asthana', \App\Livewire\Pages\Admin\Asthana\AsthanaDashboard::class)
     ->name('admin.asthana.dashboard');
+
+// Persetujuan cuti & izin karyawan — di mode Asthana, bersama data karyawan.
+Route::middleware(['permission:akses_asthana', 'permission:approve_cuti'])
+    ->get('/admin/asthana/cuti', \App\Livewire\Pages\Admin\Asthana\CutiApproval::class)
+    ->name('admin.asthana.cuti');
 
 Route::middleware(['permission:akses_asthana', 'permission:kelola_situs_asthana'])->prefix('admin/asthana')->name('admin.asthana.')->group(function () {
     $tulisan = \App\Livewire\Pages\Admin\Asthana\AsthanaTulisanList::class;

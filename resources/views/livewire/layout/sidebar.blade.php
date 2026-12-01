@@ -139,7 +139,7 @@ new class extends Component
                 ? \App\Support\Surat\ModeSurat::perlu($u)
                 : ['surat_baru' => 0, 'disposisi_telat' => 0, 'retensi_habis' => 0],
             'asthanaPerlu' => $login && $u->hasPermission('akses_asthana')
-                ? \App\Support\Asthana\ModeAsthana::perlu($u) : ['pelamar_baru' => 0, 'pesan_belum_dibaca' => 0, 'lowongan_lewat_batas' => 0],
+                ? \App\Support\Asthana\ModeAsthana::perlu($u) : ['pelamar_baru' => 0, 'pesan_belum_dibaca' => 0, 'lowongan_lewat_batas' => 0, 'cuti_menunggu' => 0],
 
             // Badge di judul tab (mis. "(3) lemon") = jumlah hal BARU yang perlu
             // ditindaklanjuti: pesanan toko paid + testimoni + ulasan + helpdesk.
@@ -816,6 +816,7 @@ new class extends Component
                             ],
                             'Kepegawaian' => [
                                 ['admin.karyawan.index', [], 'bi-person-vcard', 'Karyawan', 'view_karyawan', null, null],
+                                ['admin.asthana.cuti', [], 'bi-calendar-check', 'Cuti & Izin', 'approve_cuti', 'cuti_menunggu', null],
                             ],
                             'Kotak Masuk' => [
                                 ['admin.message.index', [], 'bi-envelope', 'Pesan Masuk', 'view_message', 'pesan_belum_dibaca', null],
@@ -831,6 +832,7 @@ new class extends Component
                         ];
                         $judulPenandaAsthana = [
                             'pelamar_baru' => 'lamaran belum ditinjau',
+                            'cuti_menunggu' => 'pengajuan cuti/izin menunggu keputusan',
                             'pesan_belum_dibaca' => 'pesan belum dibaca',
                             'lowongan_lewat_batas' => 'lowongan aktif yang batas lamarannya sudah lewat',
                         ];
@@ -1385,6 +1387,19 @@ new class extends Component
                     </ul>
                 </li>
                 @endif
+
+                {{-- Cuti & Izin Saya.
+                     TANPA @if izin: setiap orang yang bekerja di sini berhak
+                     mengajukan cuti untuk dirinya sendiri, dan menggerbanginya
+                     dengan izin berarti tiap karyawan baru harus diberi izin
+                     dulu sebelum bisa minta cuti. Datanya tetap aman karena
+                     komponennya menyaring ke Auth::id(). --}}
+                <li class="sidebar-item {{ request()->routeIs('admin.cuti.*') ? 'active' : '' }}">
+                    <a href="{{ route('admin.cuti.saya') }}" class="sidebar-link" wire:navigate>
+                        <i class="bi bi-calendar-check {{ request()->routeIs('admin.cuti.*') ? 'text-primary' : '' }}"></i>
+                        <span class="{{ request()->routeIs('admin.cuti.*') ? 'text-primary' : '' }}">Cuti &amp; Izin Saya</span>
+                    </a>
+                </li>
 
                 {{-- Pindah ke Orcha Journey. Hanya tampil bagi yang punya
                      permission — tapi penjaga sebenarnya ada di middleware
