@@ -192,13 +192,27 @@
                         || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
                     if (ios) {
+                        /*
+                         | Di iPhone/iPad SEMUA peramban memakai mesin Safari, tapi
+                         | sakelar "Buka sebagai Aplikasi Web" (iOS 26) sering hanya
+                         | muncul di Safari sendiri. Lewat Chrome, ikon yang jadi
+                         | bisa cuma pintasan biasa: terbuka dengan bilah alamat,
+                         | persis yang ingin dihindari. Jadi pemakai Chrome diarahkan
+                         | pindah ke Safari dulu — satu langkah tambahan yang
+                         | menyelamatkan hasil akhirnya.
+                         */
+                        var chromeIos = /CriOS\//.test(ua);
+
                         return {
-                            ket: 'Di iPhone dan iPad, Apple tidak mengizinkan halaman memasang aplikasinya sendiri. Tiga langkah ini dilakukan sekali saja.',
-                            langkah: [
-                                'Ketuk tombol <strong>Bagikan</strong> di bawah layar — ikon kotak dengan panah ke atas.',
+                            ket: 'Di iPhone dan iPad, Apple tidak mengizinkan halaman memasang aplikasinya sendiri — tidak ada tombol sekali klik untuk siapa pun. Langkah ini dilakukan sekali saja.',
+                            langkah: (chromeIos
+                                ? ['Buka alamat ini di <strong>Safari</strong>. Lewat Chrome, ikon yang jadi sering cuma pintasan biasa — terbuka dengan bilah alamat.']
+                                : []
+                            ).concat([
+                                'Ketuk tombol <strong>Bagikan</strong> — ikon kotak dengan panah ke atas, di bilah bawah. Kadang ia di balik tombol <strong>•••</strong>.',
                                 'Gulir ke bawah, pilih <strong>Tambahkan ke Layar Utama</strong>.',
-                                'Ketuk <strong>Tambah</strong>. Ikon lemon muncul di layar utama.',
-                            ],
+                                'Pastikan sakelar <strong>Buka sebagai Aplikasi Web</strong> menyala (biasanya sudah), lalu ketuk <strong>Tambah</strong>.',
+                            ]),
                         };
                     }
 
