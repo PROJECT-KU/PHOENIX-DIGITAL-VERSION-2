@@ -162,6 +162,29 @@ class PengajuanCuti extends Model
         \App\Notifications\KeputusanCuti::kirim($this->fresh());
     }
 
+    /**
+     * Kembalikan ke keadaan menunggu setelah sempat diputuskan.
+     *
+     * Jejak keputusan lama DISIMPAN di catatan, bukan dihapus: tanpa itu,
+     * cuti yang pernah disetujui lalu dicabut terlihat seperti tidak pernah
+     * diputuskan sama sekali, dan tidak ada yang bisa menjelaskan apa yang
+     * terjadi pada karyawan yang terlanjur mengatur jadwalnya.
+     */
+    public function cabutKeputusan(User $oleh, string $alasan): void
+    {
+        $sebelumnya = $this->status_label;
+
+        $this->forceFill([
+            'status' => 'diajukan',
+            'catatan_admin' => 'Keputusan sebelumnya ('.$sebelumnya.') dicabut oleh '
+                .$oleh->name.': '.$alasan,
+            'diputuskan_oleh' => null,
+            'diputuskan_at' => null,
+        ])->save();
+
+        \App\Notifications\KeputusanCuti::kirim($this->fresh());
+    }
+
     public function batalkan(): void
     {
         $this->forceFill(['status' => 'dibatalkan'])->save();

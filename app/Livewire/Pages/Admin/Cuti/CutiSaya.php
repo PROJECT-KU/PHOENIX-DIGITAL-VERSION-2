@@ -4,6 +4,7 @@ namespace App\Livewire\Pages\Admin\Cuti;
 
 use App\Models\PengajuanCuti;
 use App\Support\Cuti\JenisCuti;
+use App\Support\Cuti\PeriksaPengajuan;
 use App\Support\Cuti\SaldoCuti;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -110,66 +111,24 @@ class CutiSaya extends Component
             'tanggal_selesai' => 'tanggal selesai',
         ]);
 
-        // Pemeriksaan ulang di server — lihat catatan kelas.
-        [$boleh, $alasanTolak] = SaldoCuti::periksaJenis($user, $this->jenis);
-
-        if (! $boleh) {
-            $this->addError('jenis', $alasanTolak);
-
-            return;
-        }
-
+        /*
+         | Pemeriksaan ulang di server, lewat PeriksaPengajuan — kelas yang
+         | sama yang dipakai admin saat mencatatkan cuti orang lain. Dua jalur
+         | masuk yang punya aturannya sendiri-sendiri pasti berbeda pendapat
+         | cepat atau lambat, dan bedanya tidak memunculkan galat apa pun.
+         */
         $mulai = Carbon::parse($this->tanggal_mulai)->startOfDay();
         $selesai = Carbon::parse($this->tanggal_selesai)->startOfDay();
-        $hari = SaldoCuti::hitungHari($this->jenis, $mulai, $selesai);
 
-        if ($hari < 1) {
-            $this->addError('tanggal_mulai', 'Rentang yang dipilih tidak memuat satu hari pun yang bisa dihitung.');
+        $periksa = PeriksaPengajuan::jalankan($user, $this->jenis, $mulai, $selesai);
 
-            return;
-        }
-
-        if ($aturan['maks'] !== null && $hari > $aturan['maks']) {
-            $this->addError('tanggal_selesai',
-                'Jatah '.$aturan['label'].' maksimal '.$aturan['maks'].' hari, Anda mengajukan '.$hari.' hari.');
+        if (! $periksa['ok']) {
+            $this->addError($periksa['medan'], $periksa['pesan']);
 
             return;
         }
 
-        /*
-         | Tumpang tindih ditolak.
-         |
-         | Dua pengajuan untuk hari yang sama membuat saldo terpotong dua kali
-         | untuk satu hari yang sama — dan admin melihat dua baris tanpa tahu
-         | yang mana yang dimaksud.
-         */
-        $bentrok = PengajuanCuti::where('user_id', $user->id)
-            ->whereIn('status', ['diajukan', 'disetujui'])
-            ->berlakuPada($mulai, $selesai)
-            ->first();
-
-        if ($bentrok) {
-            $this->addError('tanggal_mulai',
-                'Tanggal ini bertabrakan dengan pengajuan '.$bentrok->jenis_label.' ('.$bentrok->rentang.').');
-
-            return;
-        }
-
-        // Saldo diperiksa PER TAHUN: cuti yang melintasi pergantian tahun
-        // memotong jatah dua tahun yang berbeda.
-        if (JenisCuti::memotongSaldo($this->jenis)) {
-            foreach (range((int) $mulai->year, (int) $selesai->year) as $tahun) {
-                $pakai = SaldoCuti::hitungHari($this->jenis, $mulai, $selesai, $tahun);
-
-                if ($pakai > 0 && $pakai > SaldoCuti::sisa($user, $tahun)) {
-                    $this->addError('tanggal_selesai',
-                        'Sisa cuti tahun '.$tahun.' tinggal '.SaldoCuti::sisa($user, $tahun)
-                        .' hari, sedangkan pengajuan ini memakai '.$pakai.' hari.');
-
-                    return;
-                }
-            }
-        }
+        $hari = $periksa['hari'];
 
         $pengajuan = PengajuanCuti::create([
             'user_id' => $user->id,

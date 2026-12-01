@@ -51,7 +51,7 @@ class EbookList extends Component
             ->get()
             ->groupBy('product_id')
             ->map(fn ($g) => $g->sortByDesc('n')->first())
-            ->filter(fn ($r) => self::SARAN_MIN <= $r->n);
+            ->filter(fn ($r) => $r->n >= self::SARAN_MIN);
 
         $produk = \App\Models\Product::with('ebookBawaan:id,judul')->whereIn('id', $baris->keys())->get()->keyBy('id');
         $ebook = Ebook::whereIn('id', $baris->pluck('ebook_id'))->get()->keyBy('id');

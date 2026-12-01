@@ -2,13 +2,18 @@
 
 namespace App\Livewire\Pages\Admin\Asthana;
 
+use App\Exports\CutiExport;
 use App\Models\PengajuanCuti;
+use App\Models\User;
 use App\Support\Cuti\JenisCuti;
+use App\Support\Cuti\PeriksaPengajuan;
 use App\Support\Cuti\SaldoCuti;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
+use Maatwebsite\Excel\Facades\Excel;
 
 /**
  * Persetujuan cuti & izin — layar admin, di mode Asthana.
@@ -32,16 +37,42 @@ class CutiApproval extends Component
     #[Url(as: 'cari', except: '')]
     public string $cari = '';
 
+    /** 'pengajuan' = daftar pengajuan, 'saldo' = rekap saldo semua karyawan. */
+    #[Url(as: 'tampil', except: 'pengajuan')]
+    public string $tampil = 'pengajuan';
+
+    #[Url(as: 'tahun', except: null)]
+    public ?int $tahun = null;
+
     /** Pengajuan yang sedang dibuka keputusannya. */
     public ?int $pilih = null;
 
     public string $catatan = '';
 
+    /* ----- Pencatatan cuti oleh admin (atas nama karyawan) ----- */
+
+    public bool $bukaCatat = false;
+
+    public string $catatUser = '';
+
+    public string $catatJenis = 'sakit';
+
+    public string $catatMulai = '';
+
+    public string $catatSelesai = '';
+
+    public string $catatAlasan = '';
+
     public function updated($nama): void
     {
-        if (in_array($nama, ['status', 'jenis', 'cari'], true)) {
+        if (in_array($nama, ['status', 'jenis', 'cari', 'tampil', 'tahun'], true)) {
             $this->resetPage();
         }
+    }
+
+    public function mount(): void
+    {
+        $this->tahun ??= (int) now()->year;
     }
 
     public function render()
@@ -69,7 +100,58 @@ class CutiApproval extends Component
                 ->mapWithKeys(fn ($u) => [$u->id => SaldoCuti::ringkas($u)]),
 
             'jumlahMenunggu' => PengajuanCuti::menunggu()->count(),
+
+            // Daftar karyawan untuk pencatatan oleh admin. Hanya yang punya
+            // data karyawan: tanpa tanggal bergabung, hak cutinya tak terhitung.
+            'karyawan' => $this->bukaCatat
+                ? User::whereHas('detail')->orderBy('name')->get(['id', 'name'])
+                : collect(),
+
+            /*
+             | Siapa lagi yang cuti di tanggal yang sama.
+             |
+             | Dihitung hanya untuk baris yang sedang diputuskan. Tanpa ini
+             | admin menyetujui satu per satu tanpa pernah tahu tiga orang
+             | satu bagian sudah libur di hari yang sama — dan baru ketahuan
+             | pada hari H, saat tidak ada lagi yang bisa diubah.
+             */
+            'bentrok' => $this->pilih ? $this->bentrokLain($this->pilih) : collect(),
+
+            /*
+             | Rekap saldo semua karyawan.
+             |
+             | Hanya dihitung saat tabnya dibuka: ini satu kueri saldo per
+             | orang, dan menghitungnya di tiap render layar persetujuan
+             | berarti pekerjaan yang hampir tidak pernah dipakai.
+             */
+            'rekap' => $this->tampil === 'saldo'
+                ? User::whereHas('detail')->with('detail')->orderBy('name')->get()
+                    ->map(fn (User $u) => ['user' => $u] + SaldoCuti::ringkas($u, $this->tahun))
+                : collect(),
+
+            'tahunPilihan' => range((int) now()->year + 1, (int) now()->year - 3),
         ])->layout('livewire.layout.templateindex');
+    }
+
+    /**
+     * Pengajuan ORANG LAIN yang tanggalnya bersinggungan dengan pengajuan ini.
+     *
+     * Yang dihitung hanya yang 'diajukan' atau 'disetujui' — yang ditolak dan
+     * dibatalkan tidak membuat siapa pun absen.
+     */
+    public function bentrokLain(int $id)
+    {
+        $p = PengajuanCuti::find($id);
+
+        if (! $p) {
+            return collect();
+        }
+
+        return PengajuanCuti::with('user.detail')
+            ->where('user_id', '!=', $p->user_id)
+            ->whereIn('status', ['diajukan', 'disetujui'])
+            ->berlakuPada(Carbon::parse($p->tanggal_mulai), Carbon::parse($p->tanggal_selesai))
+            ->get();
     }
 
     public function buka(int $id): void
@@ -119,6 +201,144 @@ class CutiApproval extends Component
 
         $this->tutup();
         session()->flash('success', 'Pengajuan '.$p->jenis_label.' atas nama '.$p->user?->name.' ditolak.');
+    }
+
+    /* ---------------------------- EKSPOR ---------------------------- */
+
+    /**
+     * Ekspor MENGIKUTI saringan yang sedang dipakai di layar.
+     *
+     * Ekspor yang diam-diam mengeluarkan seluruh isi tabel padahal layarnya
+     * sedang menyaring adalah cara paling halus membuat laporan yang salah:
+     * angkanya rapi, barisnya banyak, dan tidak ada yang curiga.
+     */
+    public function unduh()
+    {
+        $nama = $this->tampil === 'saldo'
+            ? 'rekap-saldo-cuti-'.$this->tahun.'.xlsx'
+            : 'pengajuan-cuti-'.now()->format('Ymd-Hi').'.xlsx';
+
+        return Excel::download(
+            new CutiExport($this->tampil, $this->status, $this->jenis, $this->cari, $this->tahun),
+            $nama,
+        );
+    }
+
+    /* -------------------- PENCATATAN OLEH ADMIN -------------------- */
+
+    public function bukaCatatan(): void
+    {
+        $this->reset(['catatUser', 'catatMulai', 'catatSelesai', 'catatAlasan']);
+        $this->resetValidation();
+        $this->bukaCatat = true;
+        $this->pilih = null;
+    }
+
+    public function tutupCatatan(): void
+    {
+        $this->bukaCatat = false;
+        $this->resetValidation();
+    }
+
+    /**
+     * Catatkan cuti ATAS NAMA karyawan, langsung berstatus disetujui.
+     *
+     * Keadaan yang paling sering terjadi di lapangan: orang sakit mendadak,
+     * mengabari lewat telepon, dan tidak pernah sempat membuka lemon. Tanpa
+     * jalan ini, satu-satunya cara mencatatnya adalah menyuruhnya mengajukan
+     * surut — yang jarang terjadi — atau menyentuh database langsung.
+     *
+     * Aturannya DIPERIKSA SAMA seperti pengajuan karyawan (PeriksaPengajuan):
+     * jalan masuk kedua yang melewati pemeriksaan akan membuat saldo minus
+     * tanpa galat apa pun.
+     */
+    public function catatkan(): void
+    {
+        $this->validate([
+            'catatUser' => ['required', 'exists:users,id'],
+            'catatJenis' => ['required', 'in:'.implode(',', JenisCuti::kunci())],
+            'catatMulai' => ['required', 'date'],
+            'catatSelesai' => ['required', 'date', 'after_or_equal:catatMulai'],
+            'catatAlasan' => ['required', 'string', 'min:5', 'max:1000'],
+        ], [], [
+            'catatUser' => 'karyawan',
+            'catatJenis' => 'jenis',
+            'catatMulai' => 'tanggal mulai',
+            'catatSelesai' => 'tanggal selesai',
+            'catatAlasan' => 'keterangan',
+        ]);
+
+        $pemohon = User::find($this->catatUser);
+
+        if (! $pemohon) {
+            $this->addError('catatUser', 'Karyawan tidak ditemukan.');
+
+            return;
+        }
+
+        $mulai = Carbon::parse($this->catatMulai)->startOfDay();
+        $selesai = Carbon::parse($this->catatSelesai)->startOfDay();
+
+        $periksa = PeriksaPengajuan::jalankan($pemohon, $this->catatJenis, $mulai, $selesai);
+
+        if (! $periksa['ok']) {
+            // Nama isian di layar ini berbeda, jadi medannya dipetakan.
+            $this->addError([
+                'jenis' => 'catatJenis',
+                'tanggal_mulai' => 'catatMulai',
+                'tanggal_selesai' => 'catatSelesai',
+            ][$periksa['medan']] ?? 'catatUser', $periksa['pesan']);
+
+            return;
+        }
+
+        $p = PengajuanCuti::create([
+            'user_id' => $pemohon->id,
+            'jenis' => $this->catatJenis,
+            'tanggal_mulai' => $mulai->toDateString(),
+            'tanggal_selesai' => $selesai->toDateString(),
+            'jumlah_hari' => $periksa['hari'],
+            'alasan' => $this->catatAlasan,
+        ]);
+
+        // Langsung disetujui — adminlah yang mencatatkannya, jadi keputusannya
+        // sudah ada. Pemohon tetap dikabari: ini memotong saldonya.
+        $p->setujui(Auth::user(), 'Dicatatkan oleh '.Auth::user()->name.'.');
+
+        $this->bukaCatat = false;
+        $this->resetPage();
+        session()->flash('success', 'Cuti '.$pemohon->name.' dicatatkan dan langsung disetujui.');
+    }
+
+    /* ----------------------- CABUT KEPUTUSAN ----------------------- */
+
+    /**
+     * Kembalikan pengajuan yang sudah diputuskan ke keadaan menunggu.
+     *
+     * Rencana berubah, dan sebelum ini satu-satunya jalan memperbaikinya
+     * adalah menyentuh database. Catatan alasan WAJIB: cuti yang tadinya
+     * disetujui lalu tiba-tiba menggantung tanpa penjelasan membuat karyawan
+     * tidak tahu harus berbuat apa — dan jatahnya kembali tertahan.
+     */
+    public function cabutKeputusan(int $id): void
+    {
+        $this->validate(
+            ['catatan' => ['required', 'string', 'min:5', 'max:1000']],
+            ['catatan.required' => 'Tulis alasan pencabutan supaya karyawan tahu sebabnya.'],
+        );
+
+        $p = PengajuanCuti::with('user')->find($id);
+
+        if (! $p || $p->status === 'diajukan') {
+            session()->flash('error', 'Pengajuan ini tidak dalam keadaan sudah diputuskan.');
+
+            return;
+        }
+
+        $p->cabutKeputusan(Auth::user(), $this->catatan);
+
+        $this->tutup();
+        session()->flash('success', 'Keputusan dicabut. Pengajuan kembali menunggu.');
     }
 
     /**

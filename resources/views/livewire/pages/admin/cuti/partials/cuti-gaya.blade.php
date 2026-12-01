@@ -134,4 +134,33 @@
             max-width: none;
         }
     }
+
+    /* ===== Peringatan bentrok tanggal ===== */
+    .ct-bentrok {
+        display: flex;
+        gap: 10px;
+        padding: 12px 14px;
+        margin-bottom: 12px;
+        border-radius: 14px;
+        background: #fff1f2;
+        border: 1px solid #fecdd3;
+        font-size: .86rem;
+        color: #881337;
+        line-height: 1.5;
+    }
+
+    .ct-bentrok i.bi { flex: 0 0 auto; color: #e11d48; line-height: 1.5; }
+
+    .ct-bentrok-orang {
+        display: inline-block;
+        margin: 4px 6px 0 0;
+        padding: 3px 10px;
+        border-radius: 999px;
+        background: #fff;
+        border: 1px solid #fecdd3;
+        font-weight: 600;
+    }
+
+    .ct-bentrok-orang small { display: block; font-weight: 500; color: #9f1239; }
 </style>
+

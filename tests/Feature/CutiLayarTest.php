@@ -450,3 +450,243 @@ test('karyawan belum setahun melihat tanggal kapan cutinya terbit', function () 
 
     Carbon::setTestNow();
 });
+
+/* ------------------ PENCATATAN OLEH ADMIN & CABUT KEPUTUSAN ---------------- */
+
+test('admin bisa mencatatkan cuti atas nama karyawan dan langsung disetujui', function () {
+    Carbon::setTestNow('2026-12-01');
+
+    $user = pegawaiLayar('2024-01-01');
+    $admin = penyetujuCuti();
+
+    Livewire::actingAs($admin)->test(CutiApproval::class)
+        ->call('bukaCatatan')
+        ->set('catatUser', $user->id)
+        ->set('catatJenis', 'sakit')
+        ->set('catatMulai', '2026-12-07')
+        ->set('catatSelesai', '2026-12-08')
+        ->set('catatAlasan', 'Menelepon pagi ini, demam, surat menyusul.')
+        ->call('catatkan')
+        ->assertHasNoErrors();
+
+    $p = PengajuanCuti::where('user_id', $user->id)->firstOrFail();
+
+    expect($p->status)->toBe('disetujui');
+    expect($p->diputuskan_oleh)->toBe($admin->id);
+    expect($p->catatan_admin)->toContain('Dicatatkan oleh');
+
+    Carbon::setTestNow();
+});
+
+test('pencatatan oleh admin tetap tunduk pada aturan yang sama', function () {
+    Carbon::setTestNow('2026-12-01');
+
+    // Baru 6 bulan: cuti tahunan belum boleh, lewat jalur mana pun.
+    $user = pegawaiLayar('2026-06-01');
+    $admin = penyetujuCuti();
+
+    Livewire::actingAs($admin)->test(CutiApproval::class)
+        ->call('bukaCatatan')
+        ->set('catatUser', $user->id)
+        ->set('catatJenis', 'tahunan')
+        ->set('catatMulai', '2026-12-07')
+        ->set('catatSelesai', '2026-12-08')
+        ->set('catatAlasan', 'Dicatatkan admin')
+        ->call('catatkan')
+        ->assertHasErrors('catatJenis');
+
+    expect(PengajuanCuti::count())->toBe(0);
+
+    Carbon::setTestNow();
+});
+
+test('pencatatan yang menumpuk tanggal dengan cuti lain ditolak', function () {
+    Carbon::setTestNow('2026-12-01');
+
+    $user = pegawaiLayar('2024-01-01');
+    $admin = penyetujuCuti();
+
+    PengajuanCuti::create([
+        'user_id' => $user->id, 'jenis' => 'tahunan',
+        'tanggal_mulai' => '2026-12-07', 'tanggal_selesai' => '2026-12-09',
+        'jumlah_hari' => 3, 'alasan' => 'Sudah ada',
+    ]);
+
+    Livewire::actingAs($admin)->test(CutiApproval::class)
+        ->call('bukaCatatan')
+        ->set('catatUser', $user->id)
+        ->set('catatJenis', 'sakit')
+        ->set('catatMulai', '2026-12-08')
+        ->set('catatSelesai', '2026-12-10')
+        ->set('catatAlasan', 'Dicatatkan admin')
+        ->call('catatkan')
+        ->assertHasErrors('catatMulai');
+
+    expect(PengajuanCuti::count())->toBe(1);
+
+    Carbon::setTestNow();
+});
+
+test('keputusan bisa dicabut dan pengajuannya kembali menunggu', function () {
+    Carbon::setTestNow('2026-12-01');
+
+    $user = pegawaiLayar('2024-01-01');
+    $admin = penyetujuCuti();
+
+    $p = PengajuanCuti::create([
+        'user_id' => $user->id, 'jenis' => 'tahunan',
+        'tanggal_mulai' => '2026-12-07', 'tanggal_selesai' => '2026-12-11',
+        'jumlah_hari' => 5, 'alasan' => 'Pulang kampung',
+    ]);
+    $p->setujui($admin, 'Silakan');
+
+    expect(SaldoCuti::terpakai($user, 2026))->toBe(5);
+
+    Livewire::actingAs($admin)->test(CutiApproval::class)
+        ->call('buka', $p->id)
+        ->set('catatan', 'Proyek mendadak masuk, mohon digeser')
+        ->call('cabutKeputusan', $p->id)
+        ->assertHasNoErrors();
+
+    $p->refresh();
+
+    expect($p->status)->toBe('diajukan');
+    expect($p->diputuskan_oleh)->toBeNull();
+    // Jejak keputusan lama tetap terbaca.
+    expect($p->catatan_admin)->toContain('dicabut');
+
+    // Harinya pindah dari "terpakai" ke "menunggu" — sisanya tetap sama.
+    expect(SaldoCuti::terpakai($user, 2026))->toBe(0);
+    expect(SaldoCuti::tertunda($user, 2026))->toBe(5);
+    expect(SaldoCuti::sisa($user, 2026))->toBe(7);
+
+    Carbon::setTestNow();
+});
+
+test('cabut keputusan wajib menyertakan alasan', function () {
+    Carbon::setTestNow('2026-12-01');
+
+    $user = pegawaiLayar('2024-01-01');
+    $admin = penyetujuCuti();
+
+    $p = PengajuanCuti::create([
+        'user_id' => $user->id, 'jenis' => 'tahunan',
+        'tanggal_mulai' => '2026-12-07', 'tanggal_selesai' => '2026-12-08',
+        'jumlah_hari' => 2, 'alasan' => 'Keperluan',
+    ]);
+    $p->setujui($admin);
+
+    Livewire::actingAs($admin)->test(CutiApproval::class)
+        ->call('buka', $p->id)
+        ->set('catatan', '')
+        ->call('cabutKeputusan', $p->id)
+        ->assertHasErrors('catatan');
+
+    expect($p->fresh()->status)->toBe('disetujui');
+
+    Carbon::setTestNow();
+});
+
+test('admin melihat siapa lagi yang libur di tanggal bersinggungan', function () {
+    Carbon::setTestNow('2026-12-01');
+
+    $budi = pegawaiLayar('2024-01-01', 'Budi');
+    $siti = pegawaiLayar('2024-01-01', 'Siti');
+    $admin = penyetujuCuti();
+
+    $p = PengajuanCuti::create([
+        'user_id' => $budi->id, 'jenis' => 'tahunan',
+        'tanggal_mulai' => '2026-12-07', 'tanggal_selesai' => '2026-12-11',
+        'jumlah_hari' => 5, 'alasan' => 'Pulang kampung',
+    ]);
+
+    PengajuanCuti::create([
+        'user_id' => $siti->id, 'jenis' => 'tahunan',
+        'tanggal_mulai' => '2026-12-09', 'tanggal_selesai' => '2026-12-10',
+        'jumlah_hari' => 2, 'alasan' => 'Urusan keluarga',
+    ]);
+
+    Livewire::actingAs($admin)->test(CutiApproval::class)
+        ->call('buka', $p->id)
+        // Namanya muncul; tanpa ini admin menyetujui tanpa tahu.
+        ->assertSee('Siti')
+        ->assertSee('orang lain');
+
+    Carbon::setTestNow();
+});
+
+/* ----------------------------- REKAP & EKSPOR ------------------------------ */
+
+test('rekap saldo menampilkan semua karyawan beserta sisanya', function () {
+    Carbon::setTestNow('2026-12-01');
+
+    $budi = pegawaiLayar('2024-01-01', 'Budi Rekap');
+    pegawaiLayar('2026-08-01', 'Rina Baru'); // belum genap setahun
+    $admin = penyetujuCuti();
+
+    $p = PengajuanCuti::create([
+        'user_id' => $budi->id, 'jenis' => 'tahunan',
+        'tanggal_mulai' => '2026-12-07', 'tanggal_selesai' => '2026-12-11',
+        'jumlah_hari' => 5, 'alasan' => 'Pulang kampung',
+    ]);
+    $p->setujui($admin);
+
+    Livewire::actingAs($admin)->test(CutiApproval::class)
+        ->set('tampil', 'saldo')
+        ->assertSee('Budi Rekap')
+        ->assertSee('Rina Baru')
+        // "belum berhak" dan "0" dua hal berbeda; yang baru masuk harus
+        // terbaca sebagai belum terbit haknya, bukan jatahnya habis.
+        ->assertSee('belum berhak');
+
+    Carbon::setTestNow();
+});
+
+test('ekspor memulangkan berkas dan mengikuti saringan yang dipakai', function () {
+    Carbon::setTestNow('2026-12-01');
+
+    \Maatwebsite\Excel\Facades\Excel::fake();
+
+    $user = pegawaiLayar('2024-01-01', 'Budi Ekspor');
+    $admin = penyetujuCuti();
+
+    PengajuanCuti::create([
+        'user_id' => $user->id, 'jenis' => 'tahunan',
+        'tanggal_mulai' => '2026-12-07', 'tanggal_selesai' => '2026-12-11',
+        'jumlah_hari' => 5, 'alasan' => 'Pulang kampung',
+    ]);
+
+    Livewire::actingAs($admin)->test(CutiApproval::class)
+        ->set('status', 'ditolak')
+        ->call('unduh');
+
+    \Maatwebsite\Excel\Facades\Excel::assertDownloaded(
+        'pengajuan-cuti-'.now()->format('Ymd-Hi').'.xlsx',
+        function (\App\Exports\CutiExport $ekspor) {
+            // Saringan 'ditolak' sedang aktif, jadi isinya harus KOSONG —
+            // ekspor yang mengabaikan saringan akan memulangkan 1 baris.
+            return $ekspor->view()->getData()['daftar']->isEmpty();
+        }
+    );
+
+    Carbon::setTestNow();
+});
+
+test('ekspor rekap saldo memakai nama berkas dan bentuk yang benar', function () {
+    Carbon::setTestNow('2026-12-01');
+
+    \Maatwebsite\Excel\Facades\Excel::fake();
+
+    pegawaiLayar('2024-01-01', 'Budi Saldo');
+    $admin = penyetujuCuti();
+
+    Livewire::actingAs($admin)->test(CutiApproval::class)
+        ->set('tampil', 'saldo')
+        ->set('tahun', 2026)
+        ->call('unduh');
+
+    \Maatwebsite\Excel\Facades\Excel::assertDownloaded('rekap-saldo-cuti-2026.xlsx',
+        fn (\App\Exports\CutiExport $ekspor) => $ekspor->view()->getData()['baris']->isNotEmpty());
+
+    Carbon::setTestNow();
+});

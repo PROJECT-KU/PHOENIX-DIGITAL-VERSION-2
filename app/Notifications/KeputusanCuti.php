@@ -41,21 +41,33 @@ class KeputusanCuti extends Notification
 
     public function toArray($notifiable): array
     {
-        $disetujui = $this->pengajuan->status === 'disetujui';
+        /*
+         | TIGA keadaan, bukan dua.
+         |
+         | Keputusan bisa DICABUT — pengajuan yang sudah disetujui kembali
+         | menunggu. Memperlakukannya sebagai "ditolak" akan salah memberi
+         | tahu karyawan bahwa cutinya batal, padahal ia hanya menggantung.
+         */
+        $status = $this->pengajuan->status;
 
-        $isi = $this->pengajuan->jenis_label.' '.$this->pengajuan->rentang
-            .($disetujui ? ' DISETUJUI.' : ' ditolak.');
+        [$judul, $kata, $ikon, $warna] = match ($status) {
+            'disetujui' => ['Cuti disetujui', 'DISETUJUI.', 'bi-calendar-check', 'success'],
+            'ditolak' => ['Cuti ditolak', 'ditolak.', 'bi-calendar-x', 'danger'],
+            default => ['Keputusan cuti dicabut', 'kembali MENUNGGU keputusan.', 'bi-arrow-counterclockwise', 'warning'],
+        };
+
+        $isi = $this->pengajuan->jenis_label.' '.$this->pengajuan->rentang.' '.$kata;
 
         if ($this->pengajuan->catatan_admin) {
             $isi .= ' Catatan: '.$this->pengajuan->catatan_admin;
         }
 
         return [
-            'title' => $disetujui ? 'Cuti disetujui' : 'Cuti ditolak',
+            'title' => $judul,
             'body' => $isi,
             'url' => route('admin.cuti.saya'),
-            'icon' => $disetujui ? 'bi-calendar-check' : 'bi-calendar-x',
-            'color' => $disetujui ? 'success' : 'danger',
+            'icon' => $ikon,
+            'color' => $warna,
         ];
     }
 }
