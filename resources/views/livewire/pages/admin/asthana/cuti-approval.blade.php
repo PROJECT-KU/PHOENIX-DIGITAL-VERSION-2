@@ -112,7 +112,7 @@ Persetujuan Cuti &amp; Izin || lemon
                                     <td>
                                         {{ $p->jenis_label }}
                                         @if ($p->lampiran_path)
-                                            <a href="{{ Storage::url($p->lampiran_path) }}" target="_blank" rel="noopener"
+                                            <a href="{{ route('admin.cuti.lampiran', $p) }}" target="_blank" rel="noopener"
                                                 class="dsb-tautan d-block"><i class="bi bi-paperclip"></i> Lampiran</a>
                                         @endif
                                     </td>

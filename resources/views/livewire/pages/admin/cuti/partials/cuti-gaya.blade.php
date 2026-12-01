@@ -36,16 +36,6 @@
         color: #1c1f26;
     }
 
-    .ct-aturan-dasar {
-        display: inline-block;
-        margin-top: 4px;
-        padding: 2px 8px;
-        border-radius: 999px;
-        background: #ede9fe;
-        color: #5b21b6;
-        font-size: .72rem;
-        font-weight: 700;
-    }
 
     /* ===== Deret saringan status ===== */
     .ct-saring {

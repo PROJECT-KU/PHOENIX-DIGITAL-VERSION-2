@@ -33,7 +33,6 @@ namespace App\Support\Cuti;
  *               ['tahap' => [[4,100],[6,75]]]     — BERTINGKAT menurut bulan
  *               ke berapa cuti itu berjalan: bulan 1–4 100%, bulan 5–6 75%.
  *               Pasangan terakhir boleh [null, x] = "dan seterusnya".
- *   dasar     Rujukan hukum sebagaimana disebutkan pemilik. null = tidak disebut.
  *   catatan   Kalimat yang DITAMPILKAN ke karyawan saat jenis ini dipilih.
  */
 class JenisCuti
@@ -51,7 +50,6 @@ class JenisCuti
             'siklus' => null,
             'lampiran' => false,
             'upah' => ['persen' => 100],
-            'dasar' => 'Pasal 118 dan 123',
             'catatan' => 'Minimal 12 hari kerja per tahun, baru bisa dipakai setelah masa kerja 1 tahun. Sisa yang tidak terpakai hangus di akhir tahun.',
         ],
 
@@ -65,7 +63,6 @@ class JenisCuti
             'siklus' => 5,
             'lampiran' => false,
             'upah' => ['persen' => 100],
-            'dasar' => 'Pasal 118',
             'catatan' => '30 hari kalender setiap 5 tahun masa kerja. Hanya sekali dalam tiap siklus 5 tahun.',
         ],
 
@@ -86,7 +83,6 @@ class JenisCuti
             'siklus' => null,
             'lampiran' => false,
             'upah' => ['persen' => 100],
-            'dasar' => 'Pasal 118',
             'catatan' => 'Sesuai ketetapan pemerintah bila diterapkan perusahaan. Cuti bersama MENGURANGI jatah cuti tahunan Anda.',
         ],
 
@@ -100,7 +96,6 @@ class JenisCuti
             'siklus' => null,
             'lampiran' => false,
             'upah' => ['persen' => 100],
-            'dasar' => 'Pasal 120 dan 149',
             'catatan' => 'Maksimal 2 hari apabila sakit. Tidak mengurangi jatah cuti tahunan.',
         ],
 
@@ -114,7 +109,6 @@ class JenisCuti
             'siklus' => null,
             'lampiran' => true,
             'upah' => ['tahap' => [[4, 100], [6, 75]]],
-            'dasar' => 'Pasal 121 dan 123',
             'catatan' => '3 bulan, dapat diperpanjang hingga total 6 bulan bila ada kondisi khusus dengan surat dokter. Upah: bulan 1–4 dibayar 100%, bulan 5–6 dibayar 75%.',
         ],
 
@@ -128,7 +122,6 @@ class JenisCuti
             'siklus' => null,
             'lampiran' => true,
             'upah' => ['persen' => 100],
-            'dasar' => 'Pasal 121 dan 123',
             'catatan' => '1,5 bulan (45 hari) atau sesuai keterangan medis.',
         ],
 
@@ -142,7 +135,6 @@ class JenisCuti
             'siklus' => null,
             'lampiran' => false,
             'upah' => ['persen' => 100],
-            'dasar' => 'Pasal 124 dan 149',
             'catatan' => '2 hari, dapat ditambah 3 hari atas kesepakatan dengan perusahaan.',
         ],
 
@@ -156,7 +148,6 @@ class JenisCuti
             'siklus' => null,
             'lampiran' => false,
             'upah' => ['persen' => 100],
-            'dasar' => 'Pasal 124 dan 149',
             'catatan' => '2 hari.',
         ],
 
@@ -172,7 +163,6 @@ class JenisCuti
             'siklus' => null,
             'lampiran' => true,
             'upah' => ['tahap' => [[4, 100], [8, 75], [12, 50], [null, 25]]],
-            'dasar' => 'Pasal 149',
             'catatan' => 'Sesuai kondisi medis, wajib melampirkan surat dokter. Upah: 4 bulan pertama 100%, bulan 5–8 75%, bulan 9–12 50%, bulan 13 dan seterusnya 25%.',
         ],
 
@@ -186,7 +176,6 @@ class JenisCuti
             'siklus' => null,
             'lampiran' => false,
             'upah' => ['persen' => 100],
-            'dasar' => 'Pasal 149',
             'catatan' => '3 hari.',
         ],
 
@@ -200,7 +189,6 @@ class JenisCuti
             'siklus' => null,
             'lampiran' => false,
             'upah' => ['persen' => 100],
-            'dasar' => 'Pasal 149',
             'catatan' => '2 hari.',
         ],
 
@@ -214,7 +202,6 @@ class JenisCuti
             'siklus' => null,
             'lampiran' => false,
             'upah' => ['persen' => 100],
-            'dasar' => 'Pasal 149',
             'catatan' => '2 hari.',
         ],
 
@@ -228,7 +215,6 @@ class JenisCuti
             'siklus' => null,
             'lampiran' => false,
             'upah' => ['persen' => 100],
-            'dasar' => 'Pasal 149',
             'catatan' => '2 hari.',
         ],
 
@@ -242,7 +228,6 @@ class JenisCuti
             'siklus' => null,
             'lampiran' => false,
             'upah' => ['persen' => 100],
-            'dasar' => 'Pasal 149',
             'catatan' => '2 hari.',
         ],
 
@@ -256,7 +241,6 @@ class JenisCuti
             'siklus' => null,
             'lampiran' => false,
             'upah' => ['persen' => 100],
-            'dasar' => 'Pasal 149',
             'catatan' => '2 hari.',
         ],
 
@@ -270,7 +254,6 @@ class JenisCuti
             'siklus' => null,
             'lampiran' => false,
             'upah' => ['persen' => 100],
-            'dasar' => 'Pasal 149',
             'catatan' => '1 hari.',
         ],
 
@@ -284,7 +267,6 @@ class JenisCuti
             'siklus' => null,
             'lampiran' => false,
             'upah' => ['persen' => 100],
-            'dasar' => 'Pasal 119 dan 149',
             'catatan' => 'Sesuai kebutuhan dan ketentuan hukum.',
         ],
     ];

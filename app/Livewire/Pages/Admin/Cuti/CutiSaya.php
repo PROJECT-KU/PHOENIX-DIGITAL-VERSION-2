@@ -171,17 +171,30 @@ class CutiSaya extends Component
             }
         }
 
-        PengajuanCuti::create([
+        $pengajuan = PengajuanCuti::create([
             'user_id' => $user->id,
             'jenis' => $this->jenis,
             'tanggal_mulai' => $mulai->toDateString(),
             'tanggal_selesai' => $selesai->toDateString(),
             'jumlah_hari' => $hari,
             'alasan' => $this->alasan,
+            /*
+             | Cakram PRIVAT ('local'), bukan 'public'.
+             |
+             | Lampiran di sini surat dokter — data kesehatan. Di cakram public
+             | ia bisa diunduh siapa pun yang tahu URL-nya, tanpa login,
+             | selamanya; nama berkasnya memang acak, tapi sekali URL bocor
+             | (riwayat peramban, tautan disalin, header referrer) tidak ada
+             | lagi yang menahannya. Repo ini sudah pernah memindahkan CV
+             | pelamar & bukti bayar keluar dari sana — lihat
+             | BerkasPrivatController. Berkas cuti menyusul ke jalur yang sama.
+             */
             'lampiran_path' => $this->lampiran
-                ? $this->lampiran->store('cuti', 'public')
+                ? $this->lampiran->store('cuti', 'local')
                 : null,
         ]);
+
+        \App\Notifications\PengajuanCutiBaru::kirim($pengajuan);
 
         $this->bukaForm = false;
         $this->reset(['tanggal_mulai', 'tanggal_selesai', 'alasan', 'lampiran']);

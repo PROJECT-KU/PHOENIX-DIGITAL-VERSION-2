@@ -113,9 +113,6 @@ Cuti &amp; Izin Saya || lemon
                                             @if ($aturanTerpilih['lampiran'])
                                                 <b>Wajib melampirkan surat.</b>
                                             @endif
-                                            @if ($aturanTerpilih['dasar'])
-                                                <span class="ct-aturan-dasar">{{ $aturanTerpilih['dasar'] }}</span>
-                                            @endif
                                         </span>
                                     </div>
                                 @endif
@@ -222,7 +219,7 @@ Cuti &amp; Izin Saya || lemon
                                     <td>
                                         <b>{{ $p->jenis_label }}</b>
                                         @if ($p->lampiran_path)
-                                            <a href="{{ Storage::url($p->lampiran_path) }}" target="_blank" rel="noopener"
+                                            <a href="{{ route('admin.cuti.lampiran', $p) }}" target="_blank" rel="noopener"
                                                 class="dsb-tautan d-block">
                                                 <i class="bi bi-paperclip"></i> Lampiran
                                             </a>

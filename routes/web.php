@@ -357,6 +357,11 @@ Route::middleware(['permission:akses_asthana', 'permission:view_karyawan'])->gro
 Route::middleware('auth')->group(function () {
     Route::get('/admin/cuti-saya', \App\Livewire\Pages\Admin\Cuti\CutiSaya::class)
         ->name('admin.cuti.saya');
+
+    // Lampiran (surat dokter) — cakram privat, haknya diperiksa di pengendali.
+    Route::get('/admin/cuti/{pengajuan}/lampiran',
+        [\App\Http\Controllers\BerkasPrivatController::class, 'lampiranCuti'])
+        ->name('admin.cuti.lampiran');
 });
 
 // Kalender Kegiatan

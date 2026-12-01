@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\CustomerMessageAttachment;
 use App\Models\JobApplication;
 use App\Models\Order;
+use App\Models\PengajuanCuti;
 use App\Models\Spending;
 use App\Models\Surat\Surat;
 use Illuminate\Support\Facades\Storage;
@@ -120,6 +121,35 @@ class BerkasPrivatController extends Controller
             'berkas_dibuka_oleh' => auth()->user()?->name,
         ])->saveQuietly();
         $pelamar->timestamps = true;
+    }
+
+    /**
+     * Lampiran pengajuan cuti/izin — biasanya SURAT DOKTER.
+     *
+     * Yang boleh membukanya hanya dua pihak: pemiliknya sendiri, dan orang
+     * yang memang memutuskan cuti ('approve_cuti'). Atasan tanpa izin itu pun
+     * tidak bisa, dan itu disengaja — ini data kesehatan, bukan lampiran biasa.
+     *
+     * Pemeriksaannya di SINI, bukan di layar: alamat berkas tidak melewati
+     * komponen Livewire mana pun, jadi penjagaan di tampilan tidak
+     * menyentuhnya sama sekali.
+     */
+    public function lampiranCuti(PengajuanCuti $pengajuan)
+    {
+        $u = auth()->user();
+
+        abort_unless(
+            $u && ($u->id === $pengajuan->user_id || $u->hasPermission('approve_cuti')),
+            403
+        );
+
+        $nama = 'lampiran-'.str($pengajuan->jenis)->slug().'-'.$pengajuan->tanggal_mulai?->format('Y-m-d');
+
+        return $this->sajikan(
+            $pengajuan->lampiran_path,
+            $nama.'.'.pathinfo((string) $pengajuan->lampiran_path, PATHINFO_EXTENSION),
+            request()->boolean('unduh'),
+        );
     }
 
     /** Lampiran tiket helpdesk (kiriman pelanggan maupun tambahan admin). */

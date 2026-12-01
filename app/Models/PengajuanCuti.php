@@ -127,7 +127,16 @@ class PengajuanCuti extends Model
         return $this->status === 'diajukan';
     }
 
-    public function setujui(User $oleh, ?string $catatan = null): void
+    /**
+     * Kabar ke pemohon dikirim DARI SINI, bukan dari layar.
+     *
+     * Keputusan bisa datang dari beberapa jalur — layar persetujuan,
+     * pencatatan oleh admin, dan apa pun yang ditambahkan nanti. Menaruh
+     * pengirimannya di tiap jalur berarti satu jalur baru yang lupa
+     * memanggilnya membuat karyawan tidak pernah dikabari, dan tidak ada
+     * galat apa pun yang menandainya.
+     */
+    public function setujui(User $oleh, ?string $catatan = null, bool $kabari = true): void
     {
         $this->forceFill([
             'status' => 'disetujui',
@@ -135,6 +144,10 @@ class PengajuanCuti extends Model
             'diputuskan_oleh' => $oleh->id,
             'diputuskan_at' => now(),
         ])->save();
+
+        if ($kabari) {
+            \App\Notifications\KeputusanCuti::kirim($this->fresh());
+        }
     }
 
     public function tolak(User $oleh, string $catatan): void
@@ -145,6 +158,8 @@ class PengajuanCuti extends Model
             'diputuskan_oleh' => $oleh->id,
             'diputuskan_at' => now(),
         ])->save();
+
+        \App\Notifications\KeputusanCuti::kirim($this->fresh());
     }
 
     public function batalkan(): void
