@@ -362,6 +362,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/admin/cuti/{pengajuan}/lampiran',
         [\App\Http\Controllers\BerkasPrivatController::class, 'lampiranCuti'])
         ->name('admin.cuti.lampiran');
+
+    // Satu berkas dari tabel lampiran (pengajuan bisa punya beberapa).
+    Route::get('/admin/cuti/berkas/{lampiran}',
+        [\App\Http\Controllers\BerkasPrivatController::class, 'berkasCuti'])
+        ->name('admin.cuti.berkas');
 });
 
 // Kalender Kegiatan

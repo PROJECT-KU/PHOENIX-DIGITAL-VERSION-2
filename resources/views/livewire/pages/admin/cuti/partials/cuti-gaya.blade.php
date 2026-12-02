@@ -443,4 +443,105 @@
     /* Rel kanan ikut setinggi kolom isian: kartunya meregang, jadi tidak ada
        lagi ruang menganggur di bawahnya saat borang panjang. */
     .ct-rel { align-content: start; }
+
+    /* ===== Daftar berkas lampiran ===== */
+    .ct-berkas {
+        display: grid;
+        gap: 6px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .ct-berkas li {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 8px 12px;
+        border-radius: 12px;
+        background: #f8fafc;
+        border: 1px solid var(--dsb-garis, #e6e8f2);
+        font-size: .82rem;
+        color: #334155;
+        min-width: 0;
+    }
+
+    /* Yang baru dipilih dibedakan tegas dari yang sudah tersimpan: tanpa itu
+       pemohon mengira berkasnya sudah aman padahal borangnya belum dikirim. */
+    .ct-berkas li.is-baru {
+        background: #f5f3ff;
+        border-style: dashed;
+        border-color: #ddd6fe;
+        color: #5b21b6;
+    }
+
+    .ct-berkas li > a,
+    .ct-berkas li > span:first-of-type {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .ct-berkas-ukuran { flex: 0 0 auto; font-size: .72rem; color: #94a3b8; }
+
+    .ct-berkas-hapus {
+        flex: 0 0 auto;
+        width: 24px;
+        height: 24px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 0;
+        border-radius: 50%;
+        background: transparent;
+        color: #94a3b8;
+        font-size: .7rem;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .ct-berkas-hapus:hover { background: #fee2e2; color: #dc2626; }
+    }
+
+    /* ===== Panel jatah tahunan di rel kanan ===== */
+    .ct-rel-kartu.is-jatah { background: #fff; border-color: var(--dsb-garis, #e6e8f2); }
+    .ct-rel-kartu.is-jatah .ct-rel-judul { color: #475569; }
+
+    .ct-bilah {
+        display: flex;
+        height: 10px;
+        border-radius: 999px;
+        background: #eef2f7;
+        overflow: hidden;
+    }
+
+    .ct-bilah > span { display: block; height: 100%; }
+    .ct-bilah-pakai { background: #7c3aed; }
+    .ct-bilah-tunggu { background: #f59e0b; }
+
+    /* Rencana bergaris, bukan pekat: ia belum diajukan, jadi tidak boleh
+       terlihat sama tegas dengan yang sudah terpakai. */
+    .ct-bilah-rencana {
+        background: repeating-linear-gradient(45deg, #0d9488, #0d9488 3px, #5eead4 3px, #5eead4 6px);
+    }
+
+    .ct-jatah-kunci {
+        display: grid;
+        gap: 5px;
+        margin: 10px 0 0;
+        padding: 0;
+        list-style: none;
+        font-size: .78rem;
+        color: #64748b;
+    }
+
+    .ct-jatah-kunci li { display: flex; align-items: center; gap: 7px; }
+    .ct-jatah-kunci b { margin-left: auto; color: #1c1f26; font-size: .82rem; }
+
+    .ct-titik { width: 9px; height: 9px; border-radius: 3px; flex: 0 0 auto; }
+    .ct-titik.is-pakai { background: #7c3aed; }
+    .ct-titik.is-tunggu { background: #f59e0b; }
+    .ct-titik.is-rencana { background: #0d9488; }
+    .ct-titik.is-sisa { background: #eef2f7; border: 1px solid #cbd5e1; }
 </style>

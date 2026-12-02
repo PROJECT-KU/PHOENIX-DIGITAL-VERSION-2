@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\CustomerMessageAttachment;
 use App\Models\JobApplication;
+use App\Models\LampiranCuti;
 use App\Models\Order;
 use App\Models\PengajuanCuti;
 use App\Models\Spending;
@@ -150,6 +151,26 @@ class BerkasPrivatController extends Controller
             $nama.'.'.pathinfo((string) $pengajuan->lampiran_path, PATHINFO_EXTENSION),
             request()->boolean('unduh'),
         );
+    }
+
+    /**
+     * Satu berkas lampiran cuti dari tabel lampirannya.
+     *
+     * Haknya diperiksa lewat PENGAJUANNYA, bukan lewat id lampirannya:
+     * menyisipkan id lampiran milik orang lain ke alamat ini akan menyajikan
+     * surat dokter yang berbeda meski alamatnya terlihat wajar.
+     */
+    public function berkasCuti(LampiranCuti $lampiran)
+    {
+        $u = auth()->user();
+        $p = $lampiran->pengajuan;
+
+        abort_unless(
+            $p && $u && ($u->id === $p->user_id || $u->hasPermission('approve_cuti')),
+            403
+        );
+
+        return $this->sajikan($lampiran->jalur, $lampiran->nama_asli, request()->boolean('unduh'));
     }
 
     /** Lampiran tiket helpdesk (kiriman pelanggan maupun tambahan admin). */

@@ -112,7 +112,7 @@ class CutiApproval extends Component
 
     public function render()
     {
-        $daftar = PengajuanCuti::with(['user.detail', 'pemutus'])
+        $daftar = PengajuanCuti::with(['user.detail', 'pemutus', 'lampiran'])
             ->when($this->status !== '', fn ($q) => $q->where('status', $this->status))
             ->when($this->jenis !== '', fn ($q) => $q->where('jenis', $this->jenis))
             ->when($this->cari !== '', fn ($q) => $q->whereHas('user',

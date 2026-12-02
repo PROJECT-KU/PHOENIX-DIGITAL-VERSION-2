@@ -3,6 +3,7 @@
 namespace App\Livewire\Pages\Admin\Cuti;
 
 use App\Models\JejakCuti;
+use App\Models\LampiranCuti;
 use App\Models\PengajuanCuti;
 use App\Models\User;
 use App\Support\Cuti\JenisCuti;
@@ -10,6 +11,7 @@ use App\Support\Cuti\PeriksaPengajuan;
 use App\Support\Cuti\SaldoCuti;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 use Livewire\WithPagination;
@@ -38,7 +40,18 @@ class CutiSaya extends Component
 
     public string $alasan = '';
 
-    public $lampiran;
+    /**
+     * Lampiran — SENARAI, bukan satu berkas.
+     *
+     * Satu pengajuan sakit wajar membawa beberapa: surat dokter, resep,
+     * hasil lab, rujukan. Dengan satu properti tunggal, memilih berkas kedua
+     * MENGGANTIKAN yang pertama tanpa galat apa pun — pemohon mengira
+     * keduanya terkirim.
+     */
+    public array $lampiran = [];
+
+    /** Batas banyaknya berkas per pengajuan. */
+    public const MAKS_LAMPIRAN = 5;
 
     public bool $bukaForm = false;
 
@@ -69,7 +82,13 @@ class CutiSaya extends Component
             'aturanTerpilih' => JenisCuti::aturan($this->jenis),
             'teksUpah' => JenisCuti::teksUpah($this->jenis),
             'rentangBaca' => $this->bacaRentang(),
-            'daftar' => PengajuanCuti::with('jejak.penulis')
+
+            // Lampiran yang SUDAH tersimpan pada pengajuan yang sedang diubah —
+            // dibedakan dari yang baru dipilih dan belum terkirim.
+            'lampiranTersimpan' => $this->ubahId
+                ? LampiranCuti::where('pengajuan_cuti_id', $this->ubahId)->orderBy('id')->get()
+                : collect(),
+            'daftar' => PengajuanCuti::with(['jejak.penulis', 'lampiran', 'pengganti'])
                 ->where('user_id', $user->id)
                 ->latest('tanggal_mulai')
                 ->paginate(10),
@@ -83,7 +102,7 @@ class CutiSaya extends Component
              | dan selama lupa, pengajuan timnya menggantung tanpa ada yang tahu.
              */
             'daftarTim' => $this->tab === 'tim'
-                ? PengajuanCuti::with(['user.detail', 'pengganti'])
+                ? PengajuanCuti::with(['user.detail', 'pengganti', 'lampiran'])
                     ->menungguAtasan($user->id)
                     ->orderBy('tanggal_mulai')
                     ->get()
@@ -241,7 +260,7 @@ class CutiSaya extends Component
         $this->tanggal_mulai = $p->tanggal_mulai?->toDateString() ?? '';
         $this->tanggal_selesai = $p->tanggal_selesai?->toDateString() ?? '';
         $this->alasan = $p->alasan;
-        $this->lampiran = null;
+        $this->lampiran = [];
 
         $this->resetValidation();
         $this->bukaForm = true;
@@ -272,13 +291,26 @@ class CutiSaya extends Component
              | lagi surat dokter yang sudah dikirimnya hanya untuk membetulkan
              | satu tanggal.
              */
+            /*
+             | Dua aturan, bukan satu: senarainya sendiri, lalu tiap berkas
+             | di dalamnya. Tanpa 'lampiran.*', Laravel memeriksa seluruh
+             | senarai sebagai satu berkas dan tidak pernah menolak berkas
+             | kedua yang kebesaran.
+             */
             'lampiran' => [
                 ($aturan && $aturan['lampiran'] && ! $this->lampiranLamaAda()) ? 'required' : 'nullable',
-                'file', 'mimes:pdf,jpg,jpeg,png', 'max:2048',
+                'array', 'max:'.self::MAKS_LAMPIRAN,
             ],
-        ], [], [
+            'lampiran.*' => ['file', 'mimes:pdf,jpg,jpeg,png', 'max:2048'],
+        ], [
+            'lampiran.max' => 'Maksimal '.self::MAKS_LAMPIRAN.' berkas per pengajuan.',
+            'lampiran.*.max' => 'Tiap berkas maksimal 2 MB.',
+            'lampiran.*.mimes' => 'Berkas harus PDF, JPG, atau PNG.',
+        ], [
             'tanggal_mulai' => 'tanggal mulai',
             'tanggal_selesai' => 'tanggal selesai',
+            'lampiran' => 'lampiran',
+            'lampiran.*' => 'lampiran',
         ]);
 
         /*
@@ -328,24 +360,10 @@ class CutiSaya extends Component
                 : null,
         ];
 
-        /*
-         | Lampiran disimpan di cakram PRIVAT ('local'), bukan 'public'.
-         |
-         | Isinya surat dokter — data kesehatan. Di cakram public ia bisa
-         | diunduh siapa pun yang tahu URL-nya, tanpa login, selamanya; nama
-         | berkasnya memang acak, tapi sekali URL bocor (riwayat peramban,
-         | tautan disalin, header referrer) tidak ada lagi yang menahannya.
-         | Lihat BerkasPrivatController.
-         */
-        if ($this->lampiran) {
-            $isi['lampiran_path'] = $this->lampiran->store('cuti', 'local');
-        } elseif (! $lama) {
-            $isi['lampiran_path'] = null;
-        }
-
         if ($lama) {
             // Lampiran lama DIPERTAHANKAN bila tidak ada yang baru diunggah.
             $lama->update($isi);
+            $this->simpanLampiran($lama);
             JejakCuti::catat($lama, 'diubah', ['isi' => 'Tanggal/keterangan diperbarui pemohon.']);
             $pesan = 'Pengajuan diperbarui. Masih menunggu keputusan.';
         } else {
@@ -373,6 +391,8 @@ class CutiSaya extends Component
                     : 'Langsung ke HR (tidak punya atasan langsung).',
             ]);
 
+            $this->simpanLampiran($baru);
+
             \App\Notifications\PengajuanCutiBaru::kirim($baru);
 
             $pesan = $atasanId
@@ -392,11 +412,67 @@ class CutiSaya extends Component
     /** Pengajuan yang sedang diubah sudah punya lampiran? */
     protected function lampiranLamaAda(): bool
     {
-        return $this->ubahId
-            && PengajuanCuti::where('user_id', Auth::id())
-                ->whereKey($this->ubahId)
-                ->whereNotNull('lampiran_path')
-                ->exists();
+        if (! $this->ubahId) {
+            return false;
+        }
+
+        $p = PengajuanCuti::where('user_id', Auth::id())->find($this->ubahId);
+
+        return $p ? $p->punyaLampiran() : false;
+    }
+
+    /**
+     * Simpan berkas yang baru diunggah, MENAMBAH yang sudah ada.
+     *
+     * Menambah, bukan mengganti: pemohon yang menyusulkan satu hasil lab
+     * tidak boleh kehilangan surat dokter yang sudah dikirim kemarin.
+     * Menghapus satu-satu lewat tombol hapus di daftarnya.
+     *
+     * Cakram PRIVAT ('local'), bukan 'public': isinya surat dokter — data
+     * kesehatan. Di cakram public ia bisa diunduh siapa pun yang tahu URL-nya
+     * tanpa login, selamanya. Lihat BerkasPrivatController.
+     */
+    protected function simpanLampiran(PengajuanCuti $p): void
+    {
+        foreach ($this->lampiran as $berkas) {
+            if (! $berkas) {
+                continue;
+            }
+
+            $p->lampiran()->create([
+                'jalur' => $berkas->store('cuti', 'local'),
+                'nama_asli' => $berkas->getClientOriginalName(),
+                'ukuran' => (int) $berkas->getSize(),
+                'mime' => $berkas->getMimeType(),
+            ]);
+        }
+    }
+
+    /**
+     * Hapus satu lampiran milik pengajuan yang masih menunggu.
+     *
+     * Hanya selama 'diajukan': berkas yang sudah jadi dasar keputusan tidak
+     * boleh dicabut pemohonnya — admin menyetujui berdasarkan sesuatu yang
+     * kemudian hilang.
+     */
+    public function hapusLampiran(int $id): void
+    {
+        $l = LampiranCuti::with('pengajuan')->find($id);
+
+        if (! $l || $l->pengajuan?->user_id !== Auth::id()) {
+            return;
+        }
+
+        if (! $l->pengajuan->bisaDibatalkan()) {
+            session()->flash('error', 'Lampiran pengajuan yang sudah diputuskan tidak bisa dihapus.');
+
+            return;
+        }
+
+        Storage::disk('local')->delete($l->jalur);
+        $l->delete();
+
+        session()->flash('success', 'Lampiran dihapus.');
     }
 
     /* ---------------------- KEPUTUSAN SEBAGAI ATASAN ---------------------- */

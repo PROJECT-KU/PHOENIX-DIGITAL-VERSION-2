@@ -83,6 +83,47 @@ class PengajuanCuti extends Model
         return $this->hasMany(JejakCuti::class)->latest('id');
     }
 
+    public function lampiran()
+    {
+        return $this->hasMany(LampiranCuti::class)->orderBy('id');
+    }
+
+    /**
+     * Semua lampiran sebagai satu daftar seragam.
+     *
+     * Menggabungkan tabel baru DAN kolom lampiran_path yang lama. Pengajuan
+     * yang dibuat sebelum lampiran bisa lebih dari satu tetap terbaca; tanpa
+     * penggabungan ini, berkas lama hilang dari layar meski file-nya masih
+     * ada di cakram.
+     *
+     * @return \Illuminate\Support\Collection<int, array{id:?int, nama:string, ukuran:?string, ikon:string}>
+     */
+    public function daftarLampiran(): \Illuminate\Support\Collection
+    {
+        $baru = $this->lampiran->map(fn (LampiranCuti $l) => [
+            'id' => $l->id,
+            'nama' => $l->nama_asli,
+            'ukuran' => $l->ukuran_terbaca,
+            'ikon' => $l->ikon,
+        ]);
+
+        if ($this->lampiran_path) {
+            $baru->prepend([
+                'id' => null, // null = berkas lama, diambil lewat rute pengajuan
+                'nama' => 'Lampiran',
+                'ukuran' => null,
+                'ikon' => 'bi-paperclip',
+            ]);
+        }
+
+        return $baru;
+    }
+
+    public function punyaLampiran(): bool
+    {
+        return (bool) $this->lampiran_path || $this->lampiran()->exists();
+    }
+
     /**
      * Tanggal mulai episode PERTAMA dalam rantai sakit.
      *

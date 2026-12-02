@@ -495,10 +495,17 @@ Persetujuan Cuti &amp; Izin || lemon
                                     </td>
                                     <td data-judul="Jenis">
                                         {{ $p->jenis_label }}
-                                        @if ($p->lampiran_path)
-                                            <a href="{{ route('admin.cuti.lampiran', $p) }}" target="_blank" rel="noopener"
-                                                class="dsb-tautan d-block"><i class="bi bi-paperclip"></i> Lampiran</a>
-                                        @endif
+                                        {{-- SEMUA lampiran, bukan satu. Satu pengajuan sakit
+                                             wajar membawa surat dokter, resep, dan hasil lab —
+                                             menampilkan satu tautan membuat admin memutuskan
+                                             tanpa pernah tahu ada berkas lain. --}}
+                                        @foreach ($p->daftarLampiran() as $l)
+                                            <a class="dsb-tautan d-block"
+                                                href="{{ $l['id'] ? route('admin.cuti.berkas', $l['id']) : route('admin.cuti.lampiran', $p) }}"
+                                                target="_blank" rel="noopener">
+                                                <i class="bi {{ $l['ikon'] }}"></i> {{ $l['nama'] }}
+                                            </a>
+                                        @endforeach
                                     </td>
                                     <td data-judul="Tanggal">
                                         {{ $p->rentang }}

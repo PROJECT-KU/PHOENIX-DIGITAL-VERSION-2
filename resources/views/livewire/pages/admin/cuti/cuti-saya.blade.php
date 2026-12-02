@@ -323,13 +323,18 @@ Cuti &amp; Izin Saya || lemon
                                                 <span class="dsb-label-ket">(opsional)</span>
                                             @endif
                                         </label>
-                                        <input id="ctLampiran" type="file" class="dsb-isian" wire:model="lampiran"
-                                            accept=".pdf,.jpg,.jpeg,.png">
+                                        {{-- multiple: satu pengajuan sakit wajar membawa surat
+                                             dokter, resep, hasil lab, dan rujukan sekaligus.
+                                             Tanpa ini, memilih berkas kedua MENGGANTIKAN yang
+                                             pertama tanpa galat apa pun. --}}
+                                        <input id="ctLampiran" type="file" class="dsb-isian" multiple
+                                            wire:model="lampiran" accept=".pdf,.jpg,.jpeg,.png">
                                         <span class="dsb-label-ket">
-                                            PDF / JPG / PNG, maks 2 MB.
-                                            @if ($ubahId) Kosongkan untuk mempertahankan yang lama. @endif
+                                            PDF / JPG / PNG, maks 2 MB per berkas,
+                                            sampai {{ \App\Livewire\Pages\Admin\Cuti\CutiSaya::MAKS_LAMPIRAN }} berkas.
                                         </span>
                                         @error('lampiran') <span class="dsb-galat">{{ $message }}</span> @enderror
+                                        @error('lampiran.*') <span class="dsb-galat">{{ $message }}</span> @enderror
 
                                         {{-- Unggahan Livewire berjalan di latar: tanpa penanda
                                              ini, orang yang menekan Kirim beberapa detik setelah
@@ -339,6 +344,45 @@ Cuti &amp; Izin Saya || lemon
                                         </span>
                                     </div>
                                 </div>
+
+                                {{-- Daftar berkas. Dua kelompok dibedakan tegas: yang SUDAH
+                                     tersimpan (bisa dibuka & dihapus) dan yang baru dipilih
+                                     tapi belum terkirim. Tanpa pembedaan itu, pemohon
+                                     mengira berkasnya sudah aman padahal borangnya belum
+                                     dikirim. --}}
+                                @if ($lampiranTersimpan->isNotEmpty() || count($lampiran) > 0)
+                                    <ul class="ct-berkas">
+                                        @foreach ($lampiranTersimpan as $l)
+                                            <li wire:key="lamp-{{ $l->id }}">
+                                                <i class="bi {{ $l->ikon }}"></i>
+                                                <a href="{{ route('admin.cuti.berkas', $l) }}" target="_blank" rel="noopener">{{ $l->nama_asli }}</a>
+                                                <span class="ct-berkas-ukuran">{{ $l->ukuran_terbaca }}</span>
+                                                {{-- pcek-konfirmasi, BUKAN wire:confirm: proyek ini
+                                                     memakai satu pembungkus SweetAlert untuk semua
+                                                     aksi merusak, dan dialog bawaan peramban dijaga
+                                                     uji supaya tidak kembali. --}}
+                                                <button type="button" class="ct-berkas-hapus pcek-konfirmasi"
+                                                    title="Hapus lampiran ini"
+                                                    data-action="hapusLampiran" data-arg="{{ $l->id }}"
+                                                    data-title="Hapus lampiran?"
+                                                    data-text="{{ $l->nama_asli }} akan dihapus dan tidak bisa dikembalikan."
+                                                    data-confirm="Ya, hapus">
+                                                    <i class="bi bi-x-lg"></i>
+                                                </button>
+                                            </li>
+                                        @endforeach
+
+                                        @foreach ($lampiran as $i => $baru)
+                                            @if ($baru)
+                                                <li class="is-baru" wire:key="lampbaru-{{ $i }}">
+                                                    <i class="bi bi-upload"></i>
+                                                    <span>{{ $baru->getClientOriginalName() }}</span>
+                                                    <span class="ct-berkas-ukuran">belum terkirim</span>
+                                                </li>
+                                            @endif
+                                        @endforeach
+                                    </ul>
+                                @endif
 
                                 @if ($jenis === 'sakit' && $sakitSebelumnya->isNotEmpty())
                                     <div class="dsb-medan">
@@ -457,6 +501,47 @@ Cuti &amp; Izin Saya || lemon
                                     </div>
                                 @endif
 
+                                {{-- ===== Jatah tahunan =====
+                                     Mengisi sisa tinggi rel kanan, dan memang relevan
+                                     justru di sini: pertanyaan saat memilih tanggal bukan
+                                     "berapa jatah saya" melainkan "cukup tidak". Bilahnya
+                                     menjawab itu sekali lihat — angka di kartu atas
+                                     halaman tidak, karena harus dihitung sendiri. --}}
+                                @if ($saldo['berhak'])
+                                    @php
+                                        $hak = max(1, (int) $saldo['hak']);
+                                        $pakai = (int) $saldo['terpakai'];
+                                        $tunggu = (int) $saldo['tertunda'];
+                                        // Rencana = yang sedang diketik, bila jenisnya memotong jatah.
+                                        $rencana = ($aturanTerpilih['potong'] ?? false) ? (int) $rentangBaca['hari'] : 0;
+                                        $persen = fn ($n) => round(min(100, $n / $hak * 100), 1);
+                                    @endphp
+
+                                    <div class="ct-rel-kartu is-jatah">
+                                        <p class="ct-rel-judul">Jatah {{ $saldo['tahun'] }}</p>
+
+                                        <div class="ct-bilah" role="img"
+                                            aria-label="{{ $pakai }} terpakai, {{ $tunggu }} menunggu, dari {{ $saldo['hak'] }} hari">
+                                            <span class="ct-bilah-pakai" style="width: {{ $persen($pakai) }}%"></span>
+                                            <span class="ct-bilah-tunggu" style="width: {{ $persen($tunggu) }}%"></span>
+                                            {{-- Rencana digambar bergaris: belum diajukan, jadi
+                                                 tidak boleh terlihat sama tegas dengan yang
+                                                 sudah terpakai. --}}
+                                            @if ($rencana > 0)
+                                                <span class="ct-bilah-rencana" style="width: {{ $persen($rencana) }}%"></span>
+                                            @endif
+                                        </div>
+
+                                        <ul class="ct-jatah-kunci">
+                                            <li><i class="ct-titik is-pakai"></i>Terpakai <b>{{ $pakai }}</b></li>
+                                            <li><i class="ct-titik is-tunggu"></i>Menunggu <b>{{ $tunggu }}</b></li>
+                                            @if ($rencana > 0)
+                                                <li><i class="ct-titik is-rencana"></i>Pengajuan ini <b>{{ $rencana }}</b></li>
+                                            @endif
+                                            <li><i class="ct-titik is-sisa"></i>Sisa <b>{{ (int) $saldo['sisa'] }}</b> dari {{ (int) $saldo['hak'] }} hari</li>
+                                        </ul>
+                                    </div>
+                                @endif
                             </aside>
                         </div>
 
@@ -511,12 +596,13 @@ Cuti &amp; Izin Saya || lemon
                                 <tr wire:key="cuti-{{ $p->id }}">
                                     <td data-judul="Jenis">
                                         <b>{{ $p->jenis_label }}</b>
-                                        @if ($p->lampiran_path)
-                                            <a href="{{ route('admin.cuti.lampiran', $p) }}" target="_blank" rel="noopener"
-                                                class="dsb-tautan d-block">
-                                                <i class="bi bi-paperclip"></i> Lampiran
+                                        @foreach ($p->daftarLampiran() as $l)
+                                            <a class="dsb-tautan d-block"
+                                                href="{{ $l['id'] ? route('admin.cuti.berkas', $l['id']) : route('admin.cuti.lampiran', $p) }}"
+                                                target="_blank" rel="noopener">
+                                                <i class="bi {{ $l['ikon'] }}"></i> {{ $l['nama'] }}
                                             </a>
-                                        @endif
+                                        @endforeach
                                     </td>
                                     <td data-judul="Tanggal">{{ $p->rentang }}</td>
                                     <td data-judul="Hari">{{ $p->jumlah_hari }}</td>
