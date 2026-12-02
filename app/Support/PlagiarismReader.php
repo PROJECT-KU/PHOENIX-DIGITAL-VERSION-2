@@ -113,6 +113,45 @@ class PlagiarismReader
             return null;
         }
 
+        return self::bacaAiDariTeks($norm);
+    }
+
+    /**
+     * Apakah PDF ini memuat SATU PUN angka persen yang bisa dibaca?
+     *
+     * Membedakan dua kegagalan yang bagi admin terasa sama tapi tindak
+     * lanjutnya berbeda jauh:
+     *
+     *  - false: halaman ringkasannya tidak bisa diekstrak sama sekali. Laporan
+     *    AI Turnitin digambar dengan pdf-lib memakai font tanpa peta Unicode;
+     *    halaman ringkasannya keluar sebagai 2.246 karakter spasi, tanpa satu
+     *    huruf pun, sementara halaman naskahnya terbaca normal. Mengunggah
+     *    ulang berkas yang sama TIDAK akan pernah berhasil — satu-satunya
+     *    jalan mengetik angkanya dari PDF.
+     *  - true: ada angka persen, hanya penandanya yang tidak dikenali. Di sini
+     *    pola baru memang bisa menolong.
+     *
+     * Memakai teks yang sama dengan bacaAi() lewat memo di teksPdf(), jadi
+     * tidak ada penguraian PDF kedua kali.
+     */
+    public static function adaPersenDiPdf(string $absolutePath): bool
+    {
+        $norm = self::teksPdf($absolutePath);
+
+        return $norm !== null && preg_match('/\d{1,3}\s*%/', $norm) === 1;
+    }
+
+    /**
+     * Inti pembacaan AI, bekerja atas TEKS yang sudah dinormalkan.
+     *
+     * Dipisah dari pembacaan berkas supaya bisa diuji tanpa menyimpan PDF
+     * contoh di repositori.
+     *
+     * @return array{persen:?int, sumber:string, label:string}|null
+     */
+    public static function bacaAiDariTeks(string $norm): ?array
+    {
+
         /*
          | Turnitin menyembunyikan skor AI di bawah ambangnya dan menulis
          | "*% detected as AI", dengan alasannya sendiri: skor sekecil itu
@@ -223,11 +262,27 @@ class PlagiarismReader
         return array_values($nilai);
     }
 
-    /** Ambil teks PDF yang sudah dinormalkan spasinya; null bila gagal. */
+    /**
+     * Teks PDF yang sudah dinormalkan spasinya; null bila gagal.
+     *
+     * Hasilnya DIINGAT per berkas. Satu unggahan dibaca lebih dari sekali
+     * (angka AI, lalu pemeriksaan ada-tidaknya persen untuk memilih pesan),
+     * dan menguraikan PDF 30 MB dua kali memakan waktu berkali-kali lipat
+     * tanpa menghasilkan apa pun yang baru. Kuncinya memuat waktu ubah dan
+     * ukuran, jadi berkas yang berganti isi tidak terbaca dari memo lama.
+     */
+    private static array $memoTeks = [];
+
     private static function teksPdf(string $absolutePath): ?string
     {
         if (! is_file($absolutePath)) {
             return null;
+        }
+
+        $kunci = $absolutePath.'|'.@filemtime($absolutePath).'|'.@filesize($absolutePath);
+
+        if (array_key_exists($kunci, self::$memoTeks)) {
+            return self::$memoTeks[$kunci];
         }
 
         // Lihat catatan di persenDariPdf(): batas 40MB + memori dinaikkan.
@@ -240,10 +295,10 @@ class PlagiarismReader
         try {
             $text = (new Parser)->parseFile($absolutePath)->getText();
         } catch (\Throwable $e) {
-            return null;
+            return self::$memoTeks[$kunci] = null;
         }
 
-        return $text ? preg_replace('/\s+/', ' ', $text) : null;
+        return self::$memoTeks[$kunci] = $text ? preg_replace('/\s+/', ' ', $text) : null;
     }
 
     private static function batasi(int $n): ?int

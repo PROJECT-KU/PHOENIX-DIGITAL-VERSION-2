@@ -1810,6 +1810,21 @@ Detail Pesanan || lemon
                                         </span>
                                     </span>
                                 </div>
+                                @elseif ($persenAiGagalBaca && $aiPdfTanpaAngka)
+                                {{-- Dibedakan dari "pola tak dikenali": di sini PDF-nya
+                                     memang tidak memuat teks yang bisa diekstrak, jadi
+                                     mengunggah ulang berkas yang sama tidak akan pernah
+                                     berhasil. Tanpa keterangan ini admin mencoba berkali-kali. --}}
+                                <div class="pcek-manual">
+                                    <i class="bi bi-file-earmark-x"></i>
+                                    <span>
+                                        Halaman ringkasan di PDF ini <b>tidak memuat teks yang bisa dibaca</b>
+                                        — Turnitin menggambarnya sebagai grafis, jadi angkanya tidak bisa
+                                        diambil otomatis. Mengunggah ulang berkas yang sama tidak akan
+                                        mengubah hasil; <b>ketik angkanya dari PDF</b>.
+                                        Nilai <b>0</b> boleh diisi dan akan tampil sebagai &ldquo;0%&rdquo;.
+                                    </span>
+                                </div>
                                 @elseif ($persenAiGagalBaca)
                                 <div class="pcek-manual"><i class="bi bi-pencil-square"></i><span>Format laporan tak dikenali — isi persen manual dari PDF.</span></div>
                                 @endif

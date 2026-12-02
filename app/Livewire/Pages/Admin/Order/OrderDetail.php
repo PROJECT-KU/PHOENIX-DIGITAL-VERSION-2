@@ -61,6 +61,18 @@ class OrderDetail extends Component
     public bool $persenAiGagalBaca = false;
 
     /**
+     * Gagalnya karena PDF itu tidak memuat SATU PUN angka persen yang bisa
+     * diekstrak — bukan karena polanya asing.
+     *
+     * Laporan AI Turnitin digambar dengan pdf-lib memakai font tanpa peta
+     * Unicode: halaman ringkasannya keluar sebagai ribuan karakter spasi
+     * tanpa satu huruf pun, sementara halaman naskahnya terbaca normal.
+     * Bedanya penting bagi admin — pada keadaan ini mengunggah ulang berkas
+     * yang sama tidak akan pernah berhasil.
+     */
+    public bool $aiPdfTanpaAngka = false;
+
+    /**
      * Turnitin menolak menyebut skor AI karena di bawah ambangnya.
      *
      * Bukan angka yang tersembunyi, melainkan keadaan tersendiri — jadi
@@ -571,6 +583,7 @@ class OrderDetail extends Component
         $this->persenGagalBaca = false;
         $this->persenAiTerbacaOtomatis = false;
         $this->persenAiGagalBaca = false;
+        $this->aiPdfTanpaAngka = false;
         $this->sumberAi = null;
         $this->labelAi = null;
         $this->pilihanAi = [];
@@ -608,6 +621,7 @@ class OrderDetail extends Component
     {
         $this->persenAiTerbacaOtomatis = false;
         $this->persenAiGagalBaca = false;
+        $this->aiPdfTanpaAngka = false;
         $this->aiBawahAmbang = false;
         $this->sumberAi = null;
         $this->labelAi = null;
@@ -654,11 +668,21 @@ class OrderDetail extends Component
             }
         }
 
-        // Gagal dibaca: KOSONGKAN isian. Kalau angka lama dibiarkan, admin
-        // mengira itu hasil berkas yang baru diunggah padahal bukan — persen
-        // yang salah bisa ikut tampil ke customer.
+        /*
+         | Gagal dibaca: KOSONGKAN isian. Kalau angka lama dibiarkan, admin
+         | mengira itu hasil berkas yang baru diunggah padahal bukan — persen
+         | yang salah bisa ikut tampil ke customer.
+         |
+         | Sebabnya dibedakan supaya pesannya tidak menyesatkan: PDF yang
+         | ringkasannya tidak bisa diekstrak sama sekali tidak akan pernah
+         | terbaca berapa kali pun diunggah ulang.
+         */
         $this->persentaseAiInput = null;
         $this->persenAiGagalBaca = true;
+
+        $this->aiPdfTanpaAngka = $this->hasilAiFile
+            && strtolower((string) $this->hasilAiFile->getClientOriginalExtension()) === 'pdf'
+            && ! PlagiarismReader::adaPersenDiPdf($this->hasilAiFile->getRealPath());
     }
 
     /** Simpan file hasil + persen (dikonfirmasi admin) → status selesai. */
