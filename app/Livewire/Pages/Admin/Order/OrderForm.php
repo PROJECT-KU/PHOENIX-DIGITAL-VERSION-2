@@ -732,15 +732,16 @@ class OrderForm extends Component
              | Poin dipotong SESUDAH pesanannya ada, supaya baris riwayat poin
              | bisa menyebut nomor pesanannya. Masih dalam transaksi yang sama.
              |
-             | CATATAN: usePoints() dipanggil TANPA nilai, artinya SELURUH poin
-             | pelanggan dinolkan berapa pun diskon yang benar-benar dipakai —
-             | berbeda dari checkout publik yang hanya memotong senilai
-             | diskonnya. Perilaku lama ini sengaja TIDAK diubah di sini karena
-             | menyangkut alur pesanan non-jasa; sekarang setidaknya tercatat
-             | di riwayat sehingga selisihnya bisa terlihat.
+             | Dipotong SENILAI DISKON YANG DIPAKAI saja, sama seperti checkout
+             | publik. Sebelumnya usePoints() dipanggil tanpa nilai, yang
+             | berarti SELURUH poin pelanggan dinolkan berapa pun diskonnya:
+             | pesanan mencatat potongan Rp 5.000 (10 poin) sementara riwayat
+             | mencatat 40 poin keluar. Dua layar yang semestinya menerangkan
+             | hal yang sama justru saling membantah, dan pelanggan kehilangan
+             | poin yang tidak pernah mereka belanjakan.
              */
             if ($this->usePoints && $customer->status_member === 'active' && $customer->point > 0) {
-                $customer->usePoints(0, $order->id);
+                $customer->usePoints((int) $this->pointsDiscount, $order->id);
             }
 
             foreach ($this->items as $item) {
