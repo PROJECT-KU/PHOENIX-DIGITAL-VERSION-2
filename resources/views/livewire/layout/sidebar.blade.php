@@ -596,6 +596,11 @@ new class extends Component
                                 // Bertetangga dengan Pesan Kontak: keduanya orang yang
                                 // MENUNGGU jawaban kita, bukan pesanan yang sudah berjalan.
                                 ['admin.orcha.daftar-tunggu', 'bi-hourglass-split', 'Daftar Tunggu'],
+                                // Peserta kuis Find Your Journey — calon pelanggan yang
+                                // meninggalkan nomornya di booth pameran. Satu kelompok
+                                // dengan dua di atas: sama-sama orang yang belum jadi
+                                // pesanan dan masih menunggu dihubungi.
+                                ['admin.orcha.find-your-journey', 'bi-compass', 'Find Your Journey'],
                             ],
 
                             'Layanan & Armada' => [

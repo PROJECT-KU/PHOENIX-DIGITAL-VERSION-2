@@ -48,6 +48,7 @@ use App\Livewire\Pages\Admin\Orcha\Dashboard\OrchaDashboard;
 use App\Livewire\Pages\Admin\Orcha\Etalase\OrchaDestinasiForm;
 use App\Livewire\Pages\Admin\Orcha\Etalase\OrchaEtalaseList;
 // Data Order
+use App\Livewire\Pages\Admin\Orcha\FindYourJourney\OrchaFyjList;
 use App\Livewire\Pages\Admin\Orcha\JejakAudit\OrchaJejakAuditList;
 use App\Livewire\Pages\Admin\Orcha\Keuntungan\OrchaKeuntunganList;
 use App\Livewire\Pages\Admin\Orcha\PaketWisata\OrchaPaketForm;
@@ -58,8 +59,8 @@ use App\Livewire\Pages\Admin\Orcha\Pembayaran\OrchaPembayaranCek;
 use App\Livewire\Pages\Admin\Orcha\Pembayaran\OrchaPembayaranList;
 use App\Livewire\Pages\Admin\Orcha\Pendaftaran\OrchaPendaftaranDetail;
 use App\Livewire\Pages\Admin\Orcha\Pendaftaran\OrchaPendaftaranList;
-use App\Livewire\Pages\Admin\Orcha\Pendaftaran\OrchaPesertaForm;
 // Orcha Journey — data dari aplikasi tetangga lewat API
+use App\Livewire\Pages\Admin\Orcha\Pendaftaran\OrchaPesertaForm;
 use App\Livewire\Pages\Admin\Orcha\Pendaftaran\OrchaRiwayatKesehatan;
 use App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaPenyewaanDetail;
 use App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaPenyewaanList;
@@ -757,6 +758,15 @@ Route::middleware('permission:akses_orcha')->group(function () {
     Route::get('/admin/orcha/pembatalan', OrchaPembatalanList::class)->name('admin.orcha.pembatalan');
     Route::get('/admin/orcha/pembatalan/{id}', OrchaPembatalanDetail::class)->name('admin.orcha.pembatalan.detail');
     Route::get('/admin/orcha/pesan', OrchaPesanList::class)->name('admin.orcha.pesan');
+
+    /*
+     | Peserta kuis "Find Your Journey" di website Orcha.
+     |
+     | Hanya MEMBACA — tidak ada rute ubah maupun hapus. Tidak ada keadaan
+     | yang perlu diurus admin di sini: yang dibutuhkan sesudah pameran cuma
+     | melihat siapa saja yang mengisi dan membawa daftarnya keluar.
+     */
+    Route::get('/admin/orcha/find-your-journey', OrchaFyjList::class)->name('admin.orcha.find-your-journey');
 
     /*
      | Jejak audit: siapa mengubah apa, kapan.
