@@ -2314,11 +2314,13 @@ Detail Pesanan || lemon
                                     {{ $poinRow && ! $poinRow->dipulihkan ? '' : '± ' }}{{ $poinDipakai }} poin
                                     × Rp {{ number_format(\App\Models\Customer::NILAI_PER_POIN, 0, ',', '.') }}
                                 </small>
-                                @if ($poinRow?->dipulihkan)
-                                <small class="d-block text-muted fst-italic">
-                                    Rincian dipulihkan — catatan aslinya terbuang saat pesanan dibuat.
-                                </small>
-                                @endif
+                                {{-- Keterangan "rincian dipulihkan" SENGAJA tidak ditulis di
+                                     sini: kalimat sepanjang itu melebarkan kolom kiri sampai
+                                     nominalnya terdorong turun dan pecah dua baris, padahal
+                                     baris ini dibaca orang untuk angkanya. Asal-usul pulihan
+                                     tetap tercatat di kolom `dipulihkan` dan terlihat di
+                                     Riwayat Poin pada data pelanggan; di sini cukup ditandai
+                                     "±", yang memang berarti jumlahnya turunan. --}}
                             </span>
                             <span class="fw-semibold">- Rp {{ number_format($order->points_discount, 0, ',', '.') }}</span>
                         </div>

@@ -40,7 +40,10 @@ Update Pelanggan || lemon
                 <div>
                     <h5 class="fw-bold mb-1">Riwayat Poin</h5>
                     <p class="text-muted small mb-0">
-                        Saldo sekarang <strong>{{ (int) $customer->point }} poin</strong>
+                        {{-- Disebut "masih bisa dipakai" supaya tidak tertukar dengan kolom
+                             Saldo di tabel, yang merekam saldo pada SAAT tiap baris terjadi. --}}
+                        Sisa poin yang masih bisa dipakai:
+                        <strong>{{ (int) $customer->point }} poin</strong>
                         (setara Rp {{ number_format((int) $customer->point * \App\Models\Customer::NILAI_PER_POIN, 0, ',', '.') }}).
                         1 poin = Rp {{ number_format(\App\Models\Customer::NILAI_PER_POIN, 0, ',', '.') }}.
                     </p>
@@ -65,7 +68,14 @@ Update Pelanggan || lemon
                                 <th>Pesanan</th>
                                 <th class="text-end">Poin</th>
                                 <th class="text-end">Nilai</th>
-                                <th class="text-end">Saldo</th>
+                                {{-- "Saldo" saja TERTUKAR dengan sisa poin yang masih bisa
+                                     dipakai. Kolom ini saldo pada SAAT baris itu terjadi —
+                                     catatan sejarah untuk mencocokkan rangkaian. Sisa yang
+                                     masih aktif ada di kepala kartu, "Saldo sekarang". --}}
+                                <th class="text-end">
+                                    Saldo setelahnya
+                                    <small class="d-block fw-normal text-muted" style="font-size:.72rem;">saat itu, bukan sisa sekarang</small>
+                                </th>
                             </tr>
                         </thead>
                         <tbody>

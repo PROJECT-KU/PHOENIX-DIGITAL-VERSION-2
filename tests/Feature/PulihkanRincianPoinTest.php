@@ -182,6 +182,39 @@ test('layar pelanggan menandai baris pulihan dan tidak mencetak saldo nol', func
 test('layar pesanan menyebut rinciannya pulihan, bukan catatan asli', function () {
     $isi = file_get_contents(resource_path('views/livewire/pages/admin/order/order-detail.blade.php'));
 
-    expect(str_contains($isi, '$poinRow?->dipulihkan'))->toBeTrue();
-    expect(str_contains($isi, 'Rincian dipulihkan'))->toBeTrue();
+    /*
+     | Penandanya "±" di depan jumlah poin, BUKAN kalimat keterangan.
+     | Kalimat sepanjang itu melebarkan kolom kiri sampai nominalnya terdorong
+     | turun dan pecah dua baris — padahal baris ini dibaca orang untuk
+     | angkanya. Asal-usul pulihan tetap terlihat di Riwayat Poin pada data
+     | pelanggan.
+     */
+    expect(str_contains($isi, "\$poinRow && ! \$poinRow->dipulihkan ? '' : '± '"))->toBeTrue();
+    expect(str_contains($isi, 'Rincian dipulihkan —'))->toBeFalse();
+});
+
+test('layar pelanggan benar-benar merender baris pulihan', function () {
+    $peran = \App\Models\Role::create(['name' => 'uji-pulih-'.Str::random(6), 'description' => 'uji']);
+    $izin = \App\Models\Permission::firstOrCreate(
+        ['name' => 'view_customer'],
+        ['display_name' => 'view_customer', 'group' => 'uji', 'description' => 'uji']
+    );
+    $peran->permissions()->attach($izin->id);
+    $this->actingAs(\App\Models\User::factory()->create(['role_id' => $peran->id, 'status' => 'active']));
+
+    $c = pulihPelanggan();
+    $o = pulihPesanan($c, 16000);
+
+    $this->artisan('poin:pulihkan-rincian')->assertSuccessful();
+
+    /*
+     | Memeriksa isi berkas blade saja tidak cukup: saldo yang KOSONG baru
+     | benar-benar teruji saat dirender. Baris pulihan adalah satu-satunya
+     | baris dengan saldo null, dan sebelum layarnya ditangani, null itu
+     | tercetak sebagai string kosong di kolom yang semestinya berisi angka.
+     */
+    \Livewire\Livewire::test(\App\Livewire\Pages\Admin\Customer\CustomerEdit::class, ['customer' => $c])
+        ->assertSee('dipulihkan')
+        ->assertSee('32')
+        ->assertSee($o->order_number);
 });
