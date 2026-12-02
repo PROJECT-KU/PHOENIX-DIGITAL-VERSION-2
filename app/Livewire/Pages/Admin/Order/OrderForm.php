@@ -699,8 +699,11 @@ class OrderForm extends Component
 
         DB::beginTransaction();
         try {
-            $customer = Customer::updateOrCreate(
-                ['no_hp' => $this->no_hp],
+            // Dicari lewat SEMUA varian nomornya, bukan cocok persis: pelanggan
+            // lama bernomor "08…" ketemu saat dicari tapi dulu digandakan saat
+            // disimpan, lalu gagal di kunci unik email.
+            $customer = Customer::simpanDariNoHp(
+                $this->no_hp,
                 ['nama' => $this->nama, 'email' => $this->email ?: null]
             );
 

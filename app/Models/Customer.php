@@ -211,6 +211,51 @@ class Customer extends Model
     }
 
     /**
+     * Apakah dua nomor merujuk orang yang SAMA, apa pun formatnya?
+     *
+     * "081400000099" dan "+6281400000099" adalah nomor yang sama, tapi
+     * perbandingan biasa menyatakannya berbeda — dan di layar checkout
+     * perbedaan semu itu muncul sebagai "Email ini sudah terdaftar dengan
+     * nomor HP lain", menuduh pelanggan memakai email orang lain padahal
+     * email dan nomornya memang miliknya sendiri.
+     */
+    public static function nomorSama(?string $a, ?string $b): bool
+    {
+        $a = self::normalisasiNoHp((string) $a);
+        $b = self::normalisasiNoHp((string) $b);
+
+        return $a !== '' && $a === $b;
+    }
+
+    /**
+     * Simpan pelanggan berdasarkan nomornya, APA PUN format tersimpannya.
+     *
+     * Menggantikan updateOrCreate(['no_hp' => $nomor]) di borang pesanan admin
+     * dan checkout publik. Pencocokan persis di sana menjadikan pelanggan lama
+     * bernomor "08…" tidak ketemu — padahal searchCustomer() MENEMUKANNYA —
+     * sehingga penyimpanan mencoba membuat pelanggan BARU dengan email yang
+     * sama dan gagal di kunci unik email. Gejalanya di layar admin berbunyi
+     * "Gagal membuat pesanan: UNIQUE constraint failed: customers.email", yang
+     * sama sekali tidak menyebut sebab aslinya. Per 2 Des 2026 ada 10 dari 283
+     * pelanggan bernomor "08…" — bagi mereka pesanan tidak bisa dibuat sama
+     * sekali.
+     *
+     * Nomor tersimpan DIBIARKAN apa adanya. Menulis ulangnya ke +62 berarti
+     * mengubah data pelanggan lama hanya demi kerapian, sementara pencarian
+     * sudah menangani semua variannya.
+     */
+    public static function simpanDariNoHp(string $nomor, array $data): self
+    {
+        if ($pelanggan = self::cariDariNoHp($nomor)) {
+            $pelanggan->update($data);
+
+            return $pelanggan;
+        }
+
+        return self::create($data + ['no_hp' => $nomor]);
+    }
+
+    /**
      * Jumlah pesanan yang benar-benar SELESAI (bukan paid/pending/cancel).
      * Inilah palang jadi member & angka pada label "Sudah belanja N×".
      */

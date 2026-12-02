@@ -198,7 +198,10 @@ class CheckoutPage extends Component
     {
         $this->isLoadingCustomer = true;
 
-        $customer = Customer::where('no_hp', $this->no_hp)->first();
+        // Semua varian nomornya, bukan cocok persis: pelanggan lama bernomor
+        // "08…" jika tidak ketemu di sini akan tampak seperti pembeli baru —
+        // nama tidak terisi otomatis dan POINNYA tidak muncul sama sekali.
+        $customer = Customer::cariDariNoHp($this->no_hp);
 
         if ($customer) {
             // Pastikan poin tahun lalu sudah kadaluarsa sebelum ditampilkan.
@@ -534,9 +537,12 @@ class CheckoutPage extends Component
 
         // Pelanggan dibaca ulang: saldo poinnya bisa berubah di sela — dipakai
         // di tab lain, atau hangus karena ganti tahun.
-        $pelanggan = Customer::where('no_hp', $this->no_hp)
-            ->orWhere('email', $this->email)
-            ->first();
+        // Nomornya dicocokkan lewat semua variannya; email tetap jadi cadangan
+        // bila nomornya berganti. Tanpa pencocokan varian, pelanggan lama
+        // bernomor "08…" terbaca sebagai bukan-member di sini dan POINNYA
+        // diabaikan tepat pada saat pesanan disimpan.
+        $pelanggan = Customer::cariDariNoHp($this->no_hp)
+            ?? Customer::where('email', $this->email)->first();
 
         $this->foundCustomer = $pelanggan;
 
@@ -626,8 +632,13 @@ class CheckoutPage extends Component
         // jadi bila email yang diketik sudah dipakai pelanggan LAIN (no_hp berbeda),
         // penyimpanan akan gagal diam-diam karena constraint unik — tanpa keterangan.
         // Cegah lebih awal dengan pesan jelas di kolom email.
+        // Nomornya dibandingkan lewat INTI-nya, bukan apa adanya: "081400000099"
+        // dan "+6281400000099" orang yang sama, tapi perbandingan biasa
+        // menyatakannya berbeda — dan pelanggan lama bernomor "08…" lalu
+        // dituduh memakai email orang lain padahal email dan nomornya memang
+        // miliknya sendiri. Per 2 Des 2026 ada 10 pelanggan seperti itu.
         $pemilikEmail = Customer::where('email', $this->email)->first();
-        if ($pemilikEmail && $pemilikEmail->no_hp !== $this->no_hp) {
+        if ($pemilikEmail && ! Customer::nomorSama($pemilikEmail->no_hp, $this->no_hp)) {
             $this->addError('email', 'Email ini sudah terdaftar dengan nomor HP lain. Gunakan email lain, atau isi nomor HP yang terdaftar dengan email ini.');
 
             return;
@@ -697,8 +708,10 @@ class CheckoutPage extends Component
                 }
             }
 
-            $customer = Customer::updateOrCreate(
-                ['no_hp' => $this->no_hp],
+            // Dicari lewat SEMUA varian nomornya, bukan cocok persis — lihat
+            // Customer::simpanDariNoHp().
+            $customer = Customer::simpanDariNoHp(
+                $this->no_hp,
                 [
                     'nama' => $this->nama,
                     'email' => $this->email,
