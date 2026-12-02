@@ -39,6 +39,36 @@ class Order extends Model
         'promo_discount',
         'referral_discount',
         'total_discount',
+
+        /*
+         | Ketiga kolom poin ini SEBELUMNYA TIDAK ADA di sini, dan itulah
+         | sebab potongan yang tidak bisa dijelaskan.
+         |
+         | Checkout publik maupun borang admin sudah lama mengirimnya ke
+         | Order::create() — 'used_points', 'points_discount', dan
+         | 'points_calculated'. Karena tidak terdaftar fillable, Eloquent
+         | MEMBUANGNYA tanpa galat apa pun: dari 459 pesanan di basis data,
+         | nol yang punya used_points = 1 atau points_discount > 0, padahal
+         | promo_discount terisi di 350 pesanan. Pesanan seperti
+         | INV-20260901-0001 tersimpan dengan total_discount 1.000 sementara
+         | ketiga komponennya nol — potongan poinnya nyata, rinciannya yang
+         | hilang. Pembelinya tetap ditagih benar (30.000 − 1.000 + 682 kode
+         | unik), jadi tidak ada uang yang keliru; yang hilang kemampuan
+         | menerangkannya.
+         |
+         | Akibat yang lebih jauh: OrderObserver dan Customer::hitungPoin
+         | memberi poin HANYA untuk pesanan ber-used_points = false. Selama
+         | kolomnya selalu tersimpan false, pelanggan yang MENUKAR poin tetap
+         | menerima poin lagi dari pesanan yang sama. Begitu pula
+         | App\Support\EditPesanan, yang semestinya menolak menyunting
+         | pesanan berpoin, tidak pernah tahu ada poin di sana.
+         |
+         | Bawaan ketiga kolom di migrasi false/0, jadi pesanan yang memang
+         | tidak memakai poin tidak berubah sedikit pun.
+         */
+        'used_points',
+        'points_discount',
+        'points_calculated',
         'guest_token',
         'unique_code',
         'fbp',
@@ -55,6 +85,9 @@ class Order extends Model
         'promo_discount' => 'decimal:0',
         'referral_discount' => 'decimal:0',
         'total_discount' => 'decimal:0',
+        'points_discount' => 'decimal:0',
+        'used_points' => 'boolean',
+        'points_calculated' => 'boolean',
     ];
 
     protected static function booted(): void
