@@ -68,7 +68,7 @@ class CutiSaya extends Component
             'kelompok' => JenisCuti::perKelompok(),
             'aturanTerpilih' => JenisCuti::aturan($this->jenis),
             'teksUpah' => JenisCuti::teksUpah($this->jenis),
-            'perkiraanHari' => $this->perkiraanHari(),
+            'rentangBaca' => $this->bacaRentang(),
             'daftar' => PengajuanCuti::with('jejak.penulis')
                 ->where('user_id', $user->id)
                 ->latest('tanggal_mulai')
@@ -134,18 +134,53 @@ class CutiSaya extends Component
      */
     public function perkiraanHari(): int
     {
+        return $this->bacaRentang()['hari'];
+    }
+
+    /**
+     * Pembacaan hidup atas tanggal yang sedang diketik.
+     *
+     * Memulangkan KEADAAN, bukan cuma angka: layar perlu membedakan "belum
+     * diisi", "terbalik", dan "sudah terbaca" — tiga hal yang semuanya
+     * berjumlah 0 hari tapi menuntut kalimat yang berbeda. Versi sebelumnya
+     * hanya memulangkan int, jadi ketiganya tampil sebagai ketiadaan: tidak
+     * ada apa pun di layar, dan pemohon tidak tahu apakah sistemnya membaca
+     * tanggalnya atau tidak.
+     *
+     * @return array{keadaan:string, hari:int, mulai:?Carbon, selesai:?Carbon, rentang:?string}
+     */
+    public function bacaRentang(): array
+    {
+        $kosong = ['keadaan' => 'kosong', 'hari' => 0, 'mulai' => null, 'selesai' => null, 'rentang' => null];
+
         if (! $this->tanggal_mulai || ! $this->tanggal_selesai) {
-            return 0;
+            return $kosong;
         }
 
         try {
-            $mulai = Carbon::parse($this->tanggal_mulai);
-            $selesai = Carbon::parse($this->tanggal_selesai);
+            $mulai = Carbon::parse($this->tanggal_mulai)->startOfDay();
+            $selesai = Carbon::parse($this->tanggal_selesai)->startOfDay();
         } catch (\Throwable) {
-            return 0;
+            return $kosong;
         }
 
-        return $selesai->lt($mulai) ? 0 : SaldoCuti::hitungHari($this->jenis, $mulai, $selesai);
+        if ($selesai->lt($mulai)) {
+            return ['keadaan' => 'terbalik', 'hari' => 0, 'mulai' => $mulai, 'selesai' => $selesai, 'rentang' => null];
+        }
+
+        $hari = SaldoCuti::hitungHari($this->jenis, $mulai, $selesai);
+
+        return [
+            // 0 hari pada rentang yang sah berarti seluruhnya jatuh di akhir
+            // pekan atau tanggal merah — itu jawaban, bukan ketiadaan jawaban.
+            'keadaan' => $hari > 0 ? 'terbaca' : 'nol',
+            'hari' => $hari,
+            'mulai' => $mulai,
+            'selesai' => $selesai,
+            'rentang' => $mulai->isSameDay($selesai)
+                ? $mulai->locale('id')->translatedFormat('j F Y')
+                : $mulai->locale('id')->translatedFormat('j M').' – '.$selesai->locale('id')->translatedFormat('j M Y'),
+        ];
     }
 
     /** Jumlah orang LAIN yang cutinya bersinggungan dengan tanggal terpilih. */

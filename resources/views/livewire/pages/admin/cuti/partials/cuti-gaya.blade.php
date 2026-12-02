@@ -346,4 +346,79 @@
 
     /* Chip "awas" untuk hal yang mengurangi hak atau menuntut berkas. */
     .dsb-chip.is-awas { background: #fff7ed; color: #b45309; border-color: #fed7aa; }
+
+    /* ===== Pembacaan jumlah hari, tepat di bawah isian tanggal =====
+       SELALU ada selama borang terbuka. Versi sebelumnya hanya muncul setelah
+       kedua tanggal terisi — saat kosong tidak ada apa pun yang memberi tahu
+       bahwa angkanya akan muncul, dan pemohon mengira sistemnya tidak membaca
+       tanggalnya sama sekali. */
+    .ct-baca {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 12px 16px;
+        border-radius: 16px;
+        border: 1px dashed var(--dsb-garis, #e6e8f2);
+        background: #f8fafc;
+        font-size: .84rem;
+        line-height: 1.5;
+        color: #64748b;
+    }
+
+    .ct-baca.is-terbaca {
+        border-style: solid;
+        border-color: #ccf2e6;
+        background: #f0fdf9;
+        color: #0f766e;
+    }
+
+    .ct-baca.is-terbalik {
+        border-style: solid;
+        border-color: #fecdd3;
+        background: #fff1f2;
+        color: #9f1239;
+    }
+
+    .ct-baca.is-nol {
+        border-style: solid;
+        border-color: #fde68a;
+        background: #fffbeb;
+        color: #92400e;
+    }
+
+    /* Angkanya dibuat besar: ini satu-satunya hal di borang yang berubah saat
+       tanggal diketik, dan yang paling sering salah dikira pemohon — "3 hari"
+       versi orang melawan "4 hari kerja" versi sistem. */
+    .ct-baca-angka {
+        display: flex;
+        align-items: baseline;
+        gap: 5px;
+        flex: 0 0 auto;
+        font-size: 1.9rem;
+        font-weight: 800;
+        line-height: 1;
+        color: #0f766e;
+    }
+
+    .ct-baca-angka small { font-size: .8rem; font-weight: 700; }
+
+    .ct-baca-ikon { flex: 0 0 auto; font-size: 1.05rem; line-height: 1; }
+
+    .ct-baca-teks { min-width: 0; }
+
+    .ct-baca-teks b { color: inherit; }
+
+    .ct-baca-lebih { color: #b45309; }
+
+    .ct-baca.is-terbaca .ct-baca-lebih { color: #b45309; }
+
+    /* ===== Kartu "tanggal ini padat" di rel kanan ===== */
+    .ct-rel-kartu.is-padat { background: #fff7ed; border-color: #fed7aa; }
+    .ct-rel-kartu.is-padat .ct-rel-judul { color: #b45309; }
+    .ct-rel-kartu.is-padat .ct-rel-angka,
+    .ct-rel-kartu.is-padat .ct-rel-angka span { color: #b45309; }
+
+    @media (max-width: 575.98px) {
+        .ct-baca { flex-direction: column; align-items: flex-start; gap: 8px; }
+    }
 </style>

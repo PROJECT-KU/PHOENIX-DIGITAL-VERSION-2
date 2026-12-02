@@ -272,14 +272,63 @@ Cuti &amp; Izin Saya || lemon
                                 <div class="ct-tanggal">
                                     <div class="dsb-medan">
                                         <label class="dsb-label" for="ctMulai">Mulai <span class="text-danger">*</span></label>
-                                        <input id="ctMulai" type="date" class="dsb-isian" wire:model.live="tanggal_mulai">
+                                        {{-- x-on:change MENYUSUL wire:model.live, bukan menggantikannya.
+                                             Livewire menyimak 'input', dan <input type="date"> di Safari
+                                             tidak selalu menembakkannya saat tanggalnya dipilih lewat
+                                             pemilih bawaan — akibatnya jumlah hari tidak pernah terbaca
+                                             sampai pemohon mengklik ke tempat lain. --}}
+                                        <input id="ctMulai" type="date" class="dsb-isian"
+                                            wire:model.live="tanggal_mulai" x-on:change="$wire.$refresh()">
                                         @error('tanggal_mulai') <span class="dsb-galat">{{ $message }}</span> @enderror
                                     </div>
                                     <div class="dsb-medan">
                                         <label class="dsb-label" for="ctSelesai">Selesai <span class="text-danger">*</span></label>
-                                        <input id="ctSelesai" type="date" class="dsb-isian" wire:model.live="tanggal_selesai">
+                                        <input id="ctSelesai" type="date" class="dsb-isian"
+                                            wire:model.live="tanggal_selesai" x-on:change="$wire.$refresh()">
                                         @error('tanggal_selesai') <span class="dsb-galat">{{ $message }}</span> @enderror
                                     </div>
+                                </div>
+
+                                {{-- ===== Pembacaan jumlah hari =====
+                                     Di BAWAH isian tanggalnya, bukan di rel kanan: ke
+                                     sinilah mata pemohon tertuju begitu tanggalnya
+                                     selesai diisi. Dan SELALU terlihat selama borang
+                                     terbuka — versi sebelumnya hanya muncul setelah
+                                     kedua tanggal terisi, jadi saat kosong tidak ada
+                                     apa pun yang memberi tahu bahwa angkanya akan
+                                     muncul, dan pemohon mengira sistemnya tidak
+                                     membaca tanggalnya. --}}
+                                <div class="ct-baca is-{{ $rentangBaca['keadaan'] }}" aria-live="polite">
+                                    @if ($rentangBaca['keadaan'] === 'terbaca')
+                                        <span class="ct-baca-angka">{{ $rentangBaca['hari'] }}<small>hari</small></span>
+                                        <span class="ct-baca-teks">
+                                            <b>{{ $rentangBaca['rentang'] }}</b>
+                                            <span class="d-block">
+                                                Dihitung {{ ($aturanTerpilih['satuan'] ?? 'kerja') === 'kerja'
+                                                    ? 'hari kerja — Sabtu, Minggu, dan tanggal merah tidak ikut'
+                                                    : 'hari kalender — akhir pekan ikut dihitung' }}.
+                                                @if ($aturanTerpilih && $aturanTerpilih['maks'] !== null && $rentangBaca['hari'] > $aturanTerpilih['maks'])
+                                                    <b class="ct-baca-lebih">Melebihi jatah {{ $aturanTerpilih['maks'] }} hari.</b>
+                                                @elseif ($aturanTerpilih && $aturanTerpilih['potong'] && $rentangBaca['hari'] > $saldo['sisa'])
+                                                    <b class="ct-baca-lebih">Sisa cuti Anda tinggal {{ $saldo['sisa'] }} hari.</b>
+                                                @endif
+                                            </span>
+                                        </span>
+                                    @elseif ($rentangBaca['keadaan'] === 'terbalik')
+                                        <span class="ct-baca-ikon"><i class="bi bi-exclamation-triangle-fill"></i></span>
+                                        <span class="ct-baca-teks">Tanggal selesai mendahului tanggal mulai.</span>
+                                    @elseif ($rentangBaca['keadaan'] === 'nol')
+                                        <span class="ct-baca-ikon"><i class="bi bi-info-circle-fill"></i></span>
+                                        {{-- 0 hari pada rentang yang sah itu JAWABAN, bukan
+                                             ketiadaan jawaban. --}}
+                                        <span class="ct-baca-teks">
+                                            <b>0 hari kerja.</b>
+                                            <span class="d-block">Seluruh tanggal itu jatuh di akhir pekan atau tanggal merah.</span>
+                                        </span>
+                                    @else
+                                        <span class="ct-baca-ikon"><i class="bi bi-calendar-range"></i></span>
+                                        <span class="ct-baca-teks">Isi tanggal mulai dan selesai — jumlah harinya langsung terbaca di sini.</span>
+                                    @endif
                                 </div>
 
                                 <div class="dsb-medan">
@@ -394,33 +443,24 @@ Cuti &amp; Izin Saya || lemon
                                     </div>
                                 @endif
 
-                                {{-- Ringkasan hidup. Hanya muncul kalau tanggalnya sudah
-                                     diisi — kartu berisi "0 hari" tidak menerangkan apa pun. --}}
-                                @if ($perkiraanHari > 0)
-                                    <div class="ct-rel-kartu is-hitung">
-                                        <p class="ct-rel-judul">Perhitungan</p>
-                                        <p class="ct-rel-angka">{{ $perkiraanHari }}<span>hari</span></p>
-                                        {{-- Jumlah hari versi SISTEM: akhir pekan dan tanggal
-                                             merah tidak dihitung untuk jenis bersatuan hari
-                                             kerja, dan selisihnya baru terasa setelah saldo
-                                             terpotong kalau tidak disebut di sini. --}}
+                                {{-- Rel kanan kini hanya memuat yang tidak muat di bawah
+                                     tanggal. Jumlah hari sudah pindah ke sana; menaruhnya
+                                     di dua tempat membuat pemohon ragu mana yang berlaku. --}}
+                                @if ($bentrokOrang > 0)
+                                    <div class="ct-rel-kartu is-padat">
+                                        <p class="ct-rel-judul">Tanggal ini padat</p>
+                                        {{-- JUMLAHNYA saja, bukan namanya: karyawan tidak
+                                             perlu tahu siapa dan cuti apa, tapi perlu tahu
+                                             tanggalnya padat sebelum memesan tiket. --}}
+                                        <p class="ct-rel-angka">{{ $bentrokOrang }}<span>orang lain</span></p>
                                         <p class="ct-rel-teks">
-                                            {{ ($aturanTerpilih['satuan'] ?? 'kerja') === 'kerja'
-                                                ? 'Hari kerja. Sabtu, Minggu, dan tanggal merah tidak dihitung.'
-                                                : 'Hari kalender, termasuk akhir pekan.' }}
+                                            juga libur di tanggal yang bersinggungan. Atasan melihat ini
+                                            saat memutuskan — pertimbangkan menggeser bila pekerjaannya
+                                            tidak bisa ditinggal bersamaan.
                                         </p>
-
-                                        @if ($bentrokOrang > 0)
-                                            {{-- JUMLAHNYA saja, bukan namanya: karyawan tidak
-                                                 perlu tahu siapa dan cuti apa, tapi perlu tahu
-                                                 tanggal itu padat sebelum memesan tiket. --}}
-                                            <p class="ct-rel-padat">
-                                                <i class="bi bi-people-fill"></i>
-                                                <span><b>{{ $bentrokOrang }} orang lain</b> juga libur di tanggal ini</span>
-                                            </p>
-                                        @endif
                                     </div>
                                 @endif
+
                             </aside>
                         </div>
 

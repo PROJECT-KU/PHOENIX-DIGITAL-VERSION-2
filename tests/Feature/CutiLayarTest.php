@@ -1334,3 +1334,91 @@ test('borang tidak lagi memakai kolom bootstrap yang menyisakan lubang', functio
     expect(str_contains($isi, 'col-12 col-lg-6'))->toBeFalse(
         'Borang kembali memakai kolom Bootstrap; pakai petak .ct-borang / .ct-tanggal.');
 });
+
+/* ------------------- PEMBACAAN JUMLAH HARI SAAT MENGETIK ------------------- */
+
+test('jumlah hari terbaca begitu kedua tanggal diisi', function () {
+    Carbon::setTestNow('2026-12-02');
+
+    $user = pegawaiLayar('2024-01-01');
+
+    $komponen = Livewire::actingAs($user)->test(CutiSaya::class)->call('bukaFormulir');
+
+    // Sebelum diisi: penanda tetap ada, supaya pemohon tahu angkanya akan
+    // muncul di situ — bukan layar kosong yang terbaca seperti tidak jalan.
+    $komponen->assertSee('jumlah harinya langsung terbaca');
+
+    // Sen 21 s/d Kam 24 Desember 2026 = 4 hari kerja.
+    $komponen->set('jenis', 'tahunan')
+        ->set('tanggal_mulai', '2026-12-21')
+        ->set('tanggal_selesai', '2026-12-24')
+        ->assertSee('ct-baca-angka', false)
+        ->assertSee('21 Des – 24 Des 2026');
+
+    expect($komponen->get('rentangBaca')['hari'] ?? null)->toBeNull();
+    expect($komponen->instance()->bacaRentang()['hari'])->toBe(4);
+    expect($komponen->instance()->bacaRentang()['keadaan'])->toBe('terbaca');
+
+    Carbon::setTestNow();
+});
+
+test('tanggal terbalik dikatakan, bukan didiamkan', function () {
+    Carbon::setTestNow('2026-12-02');
+
+    $user = pegawaiLayar('2024-01-01');
+
+    Livewire::actingAs($user)->test(CutiSaya::class)
+        ->call('bukaFormulir')
+        ->set('tanggal_mulai', '2026-12-24')
+        ->set('tanggal_selesai', '2026-12-21')
+        ->assertSee('Tanggal selesai mendahului tanggal mulai');
+
+    Carbon::setTestNow();
+});
+
+test('rentang yang seluruhnya akhir pekan menjawab nol, bukan diam', function () {
+    Carbon::setTestNow('2026-12-02');
+
+    $user = pegawaiLayar('2024-01-01');
+
+    // Sab 5 & Min 6 Desember 2026 — tidak ada hari kerja di dalamnya.
+    $komponen = Livewire::actingAs($user)->test(CutiSaya::class)
+        ->call('bukaFormulir')
+        ->set('jenis', 'tahunan')
+        ->set('tanggal_mulai', '2026-12-05')
+        ->set('tanggal_selesai', '2026-12-06');
+
+    // 0 hari pada rentang yang sah adalah JAWABAN, bukan ketiadaan jawaban.
+    expect($komponen->instance()->bacaRentang()['keadaan'])->toBe('nol');
+    $komponen->assertSee('jatuh di akhir pekan atau tanggal merah');
+
+    Carbon::setTestNow();
+});
+
+test('pembacaan memperingatkan bila melebihi jatah atau sisa', function () {
+    Carbon::setTestNow('2026-12-02');
+
+    // Hari jadi kerja ke-1 jatuh November 2026 → hak tinggal 2 hari.
+    $user = pegawaiLayar('2025-11-10');
+
+    Livewire::actingAs($user)->test(CutiSaya::class)
+        ->call('bukaFormulir')
+        ->set('jenis', 'tahunan')
+        ->set('tanggal_mulai', '2026-12-21')
+        ->set('tanggal_selesai', '2026-12-24')
+        // Diberitahu SEBELUM dikirim, bukan sesudah ditolak.
+        ->assertSee('Sisa cuti Anda tinggal 2 hari');
+
+    Carbon::setTestNow();
+});
+
+test('isian tanggal punya pemicu change untuk peramban yang tidak menembakkan input', function () {
+    $isi = file_get_contents(resource_path('views/livewire/pages/admin/cuti/cuti-saya.blade.php'));
+
+    /*
+     | Livewire menyimak 'input'. <input type="date"> di Safari tidak selalu
+     | menembakkannya saat tanggal dipilih lewat pemilih bawaan — akibatnya
+     | jumlah hari tidak pernah terbaca sampai pemohon mengklik ke tempat lain.
+     */
+    expect(substr_count($isi, 'x-on:change="$wire.$refresh()"'))->toBe(2);
+});
