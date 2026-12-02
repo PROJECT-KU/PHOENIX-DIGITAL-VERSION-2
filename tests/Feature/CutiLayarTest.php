@@ -1422,3 +1422,24 @@ test('isian tanggal punya pemicu change untuk peramban yang tidak menembakkan in
      */
     expect(substr_count($isi, 'x-on:change="$wire.$refresh()"'))->toBe(2);
 });
+
+test('menu bilah samping cuti memakai penanda aktif yang sama dengan menu lain', function () {
+    $isi = file_get_contents(resource_path('views/livewire/layout/sidebar.blade.php'));
+
+    /*
+     | Menu tanpa submenu menandai keadaan aktifnya lewat `active` di <li> saja;
+     | temanya yang mengecat pil hijau berteks putih. `text-primary` hanya untuk
+     | INDUK SUBMENU, yang tidak pernah mendapat pil itu — memakainya di menu
+     | biasa menghasilkan teks ungu gelap di atas latar hijau, nyaris tidak
+     | terbaca. Pernah terjadi pada menu Cuti & Izin Saya.
+     */
+    // Hanya blok <li> menu cuti. Jendela yang lebih lebar ikut menangkap
+    // text-primary milik menu Presensi di sebelahnya — dan ujinya merah
+    // karena tetangganya, bukan karena menu ini.
+    $mulai = strrpos(substr($isi, 0, strpos($isi, 'admin.cuti.saya')), '<li class="sidebar-item');
+    $blok = substr($isi, $mulai, strpos($isi, '</li>', $mulai) - $mulai);
+
+    expect(str_contains($blok, 'admin.cuti.'))->toBeTrue('Blok menu cuti tidak ketemu.');
+    expect(str_contains($blok, 'text-primary'))->toBeFalse(
+        'Menu Cuti & Izin memakai text-primary; itu hanya untuk induk submenu.');
+});

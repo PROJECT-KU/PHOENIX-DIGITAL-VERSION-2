@@ -1394,10 +1394,16 @@ new class extends Component
                      dengan izin berarti tiap karyawan baru harus diberi izin
                      dulu sebelum bisa minta cuti. Datanya tetap aman karena
                      komponennya menyaring ke Auth::id(). --}}
+                {{-- Keadaan aktif cukup lewat `active` di <li>, sama seperti
+                     Kalender Kegiatan, Dashboard, & Task Saya — temanya yang
+                     mengecat pil hijau berteks putih. `text-primary` yang
+                     sempat dipakai di sini disalin dari induk submenu (Presensi),
+                     yang memang tidak pernah mendapat pil itu; hasilnya teks
+                     ungu gelap di atas latar hijau, nyaris tidak terbaca. --}}
                 <li class="sidebar-item {{ request()->routeIs('admin.cuti.*') ? 'active' : '' }}">
-                    <a href="{{ route('admin.cuti.saya') }}" class="sidebar-link" wire:navigate>
-                        <i class="bi bi-calendar-check {{ request()->routeIs('admin.cuti.*') ? 'text-primary' : '' }}"></i>
-                        <span class="{{ request()->routeIs('admin.cuti.*') ? 'text-primary' : '' }}">Cuti &amp; Izin Saya</span>
+                    <a wire:navigate href="{{ route('admin.cuti.saya') }}" class="sidebar-link">
+                        <i class="bi bi-calendar-check"></i>
+                        <span>Cuti &amp; Izin Saya</span>
                     </a>
                 </li>
 
