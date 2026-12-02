@@ -24,13 +24,14 @@ class RiwayatPoin extends Model
 
     protected $fillable = [
         'customer_id', 'order_id', 'jenis',
-        'jumlah', 'saldo_sesudah', 'nilai_rupiah', 'keterangan',
+        'jumlah', 'saldo_sesudah', 'nilai_rupiah', 'keterangan', 'dipulihkan',
     ];
 
     protected $casts = [
         'jumlah' => 'integer',
         'saldo_sesudah' => 'integer',
         'nilai_rupiah' => 'integer',
+        'dipulihkan' => 'boolean',
     ];
 
     public const JENIS = [

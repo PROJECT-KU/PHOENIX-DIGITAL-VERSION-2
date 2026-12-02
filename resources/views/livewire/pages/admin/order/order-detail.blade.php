@@ -2308,9 +2308,17 @@ Detail Pesanan || lemon
                             <span>
                                 <i class="bi bi-coin me-1"></i>Diskon Poin
                                 <small class="d-block text-muted">
-                                    {{ $poinRow ? '' : '± ' }}{{ $poinDipakai }} poin
+                                    {{-- "±" dipakai juga untuk baris PULIHAN: jumlah poinnya
+                                         diturunkan dari rupiah, bukan dibaca dari catatan asli
+                                         yang memang tidak pernah ada. --}}
+                                    {{ $poinRow && ! $poinRow->dipulihkan ? '' : '± ' }}{{ $poinDipakai }} poin
                                     × Rp {{ number_format(\App\Models\Customer::NILAI_PER_POIN, 0, ',', '.') }}
                                 </small>
+                                @if ($poinRow?->dipulihkan)
+                                <small class="d-block text-muted fst-italic">
+                                    Rincian dipulihkan — catatan aslinya terbuang saat pesanan dibuat.
+                                </small>
+                                @endif
                             </span>
                             <span class="fw-semibold">- Rp {{ number_format($order->points_discount, 0, ',', '.') }}</span>
                         </div>

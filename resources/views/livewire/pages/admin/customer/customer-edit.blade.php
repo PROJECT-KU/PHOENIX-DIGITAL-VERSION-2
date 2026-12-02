@@ -74,6 +74,12 @@ Update Pelanggan || lemon
                                     <td class="text-nowrap">{{ $r->created_at?->locale('id')->translatedFormat('j M Y H:i') }}</td>
                                     <td>
                                         <span class="fw-semibold">{{ $r->jenis_label }}</span>
+                                        @if ($r->dipulihkan)
+                                            {{-- Ditandai supaya tidak terbaca sebagai catatan asli:
+                                                 jumlah poinnya diturunkan dari nilai potongan, sebab
+                                                 catatan aslinya memang tidak pernah tersimpan. --}}
+                                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">dipulihkan</span>
+                                        @endif
                                         @if ($r->keterangan)
                                             <small class="d-block text-muted">{{ $r->keterangan }}</small>
                                         @endif
@@ -93,7 +99,16 @@ Update Pelanggan || lemon
                                         {{ $r->tanda }}{{ $r->jumlah }}
                                     </td>
                                     <td class="text-end text-muted">Rp {{ number_format($r->nilai_rupiah, 0, ',', '.') }}</td>
-                                    <td class="text-end">{{ $r->saldo_sesudah }}</td>
+                                    {{-- Saldo baris pulihan KOSONG, bukan nol: saldo poin saat
+                                         transaksi itu tidak tercatat di mana pun dan tidak bisa
+                                         dihitung mundur. "0" akan terbaca sebagai poin habis. --}}
+                                    <td class="text-end">
+                                        @if (is_null($r->saldo_sesudah))
+                                            <span class="text-muted" title="Tidak tercatat">—</span>
+                                        @else
+                                            {{ $r->saldo_sesudah }}
+                                        @endif
+                                    </td>
                                 </tr>
                             @endforeach
                         </tbody>
