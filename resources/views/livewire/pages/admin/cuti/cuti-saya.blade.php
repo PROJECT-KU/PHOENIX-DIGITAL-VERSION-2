@@ -50,6 +50,124 @@ Cuti &amp; Izin Saya || lemon
             </div>
         </div>
 
+        {{-- Tab tim hanya muncul bagi yang MEMANG atasan seseorang.
+             Menampilkannya untuk semua orang berarti tiap karyawan melihat
+             tab kosong yang tidak pernah ada isinya. --}}
+        @if ($jumlahTim > 0 || $tab === 'tim')
+            <nav class="ct-saring" aria-label="Pilih tampilan">
+                <button type="button" class="ct-saring-btn {{ $tab === 'saya' ? 'is-aktif' : '' }}"
+                    wire:click="$set('tab', 'saya')">
+                    <i class="bi bi-person"></i>Pengajuan Saya
+                </button>
+                <button type="button" class="ct-saring-btn {{ $tab === 'tim' ? 'is-aktif' : '' }}"
+                    wire:click="$set('tab', 'tim')">
+                    <i class="bi bi-people"></i>Persetujuan Tim
+                    @if ($jumlahTim > 0)<b>{{ $jumlahTim }}</b>@endif
+                </button>
+            </nav>
+        @endif
+
+        @if ($tab === 'tim')
+            {{-- ================== PERSETUJUAN TIM ==================
+                 Atasan langsung memutuskan dari sini. Tidak butuh izin khusus:
+                 yang menjadikannya atasan adalah data karyawan, bukan peran. --}}
+            <div class="dsb-kartu">
+                <div class="dsb-kartu-kepala">
+                    <div class="dsb-kartu-kepala-kiri">
+                        <h2 class="dsb-kartu-judul">Menunggu Persetujuan Anda</h2>
+                        <p class="dsb-kartu-sub">
+                            Sebagai atasan langsung. Setelah Anda setujui, pengajuannya lanjut ke HR.
+                        </p>
+                    </div>
+                </div>
+
+                @if ($daftarTim->isEmpty())
+                    <div class="dsb-kosong">
+                        <span class="dsb-kosong-ikon"><i class="bi bi-check2-all"></i></span>
+                        <p class="dsb-kosong-judul">Tidak ada yang menunggu</p>
+                        <p class="dsb-kosong-ket">Pengajuan cuti anggota tim Anda akan muncul di sini.</p>
+                    </div>
+                @else
+                    <div class="dsb-tabel-bungkus">
+                        <table class="dsb-tabel">
+                            <thead>
+                                <tr>
+                                    <th>Anggota tim</th>
+                                    <th>Jenis</th>
+                                    <th>Tanggal</th>
+                                    <th>Hari</th>
+                                    <th>Pengganti</th>
+                                    <th>Alasan</th>
+                                    <th class="text-end">Keputusan</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($daftarTim as $t)
+                                    <tr wire:key="tim-{{ $t->id }}">
+                                        <td>
+                                            <b>{{ $t->user?->name }}</b>
+                                            <span class="dsb-label-ket d-block">{{ $t->user?->detail?->jabatan ?? '—' }}</span>
+                                        </td>
+                                        <td>{{ $t->jenis_label }}</td>
+                                        <td>{{ $t->rentang }}</td>
+                                        <td>{{ $t->jumlah_hari }}</td>
+                                        <td>
+                                            {{-- Siapa yang mengambil alih pekerjaannya.
+                                                 Ini yang paling menentukan keputusan atasan. --}}
+                                            {{ $t->pengganti?->name ?? '—' }}
+                                        </td>
+                                        <td><span class="ct-alasan">{{ $t->alasan }}</span></td>
+                                        <td class="text-end">
+                                            @if ($pilihTim === $t->id)
+                                                <span class="dsb-tabel-samar">Lihat kotak di bawah</span>
+                                            @else
+                                                <button type="button" class="dsb-tombol is-utama" wire:click="bukaTim({{ $t->id }})">
+                                                    <i class="bi bi-check2-square"></i><span>Putuskan</span>
+                                                </button>
+                                            @endif
+                                        </td>
+                                    </tr>
+
+                                    @if ($pilihTim === $t->id)
+                                        <tr wire:key="putustim-{{ $t->id }}">
+                                            <td colspan="7">
+                                                <div class="ct-putus">
+                                                    <p class="ct-putus-judul">
+                                                        {{ $t->user?->name }} — {{ $t->jenis_label }}, {{ $t->rentang }}
+                                                    </p>
+                                                    <label class="dsb-label" for="ctTim{{ $t->id }}">
+                                                        Catatan <span class="dsb-label-ket">(wajib bila menolak)</span>
+                                                    </label>
+                                                    <textarea id="ctTim{{ $t->id }}" rows="2" class="dsb-isian"
+                                                        wire:model.defer="catatanTim"
+                                                        placeholder="Mis. silakan, pekerjaan sudah dititipkan."></textarea>
+                                                    @error('catatanTim') <span class="dsb-galat">{{ $message }}</span> @enderror
+
+                                                    <div class="ct-putus-aksi">
+                                                        <button type="button" class="dsb-tombol is-aman" wire:click="setujuiTim({{ $t->id }})"
+                                                            wire:loading.attr="disabled" wire:target="setujuiTim,tolakTim">
+                                                            <i class="bi bi-check2"></i><span>Setujui &amp; teruskan ke HR</span>
+                                                        </button>
+                                                        <button type="button" class="dsb-tombol is-bahaya" wire:click="tolakTim({{ $t->id }})"
+                                                            wire:loading.attr="disabled" wire:target="setujuiTim,tolakTim">
+                                                            <i class="bi bi-x-lg"></i><span>Tolak</span>
+                                                        </button>
+                                                        <button type="button" class="dsb-tombol is-lembut" wire:click="tutupTim">
+                                                            <span>Batal</span>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    @endif
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
+            </div>
+        @else
+
         {{-- Pengingat hangus — hanya muncul kalau memang ada yang akan hilang.
              Menampilkannya sepanjang tahun membuatnya diabaikan justru pada
              bulan ia paling penting. --}}
@@ -174,6 +292,44 @@ Cuti &amp; Izin Saya || lemon
                                 @error('alasan') <span class="dsb-galat">{{ $message }}</span> @enderror
                             </div>
 
+                            <div class="col-12 col-lg-6">
+                                <label class="dsb-label" for="ctPengganti">
+                                    Pengganti selama cuti <span class="dsb-label-ket">(opsional)</span>
+                                </label>
+                                <select id="ctPengganti" class="dsb-isian" wire:model="pengganti_id">
+                                    <option value="">— tidak ada —</option>
+                                    @foreach ($rekan as $r)
+                                        <option value="{{ $r->id }}" @selected((string) $pengganti_id === (string) $r->id)>{{ $r->name }}</option>
+                                    @endforeach
+                                </select>
+                                {{-- Ini yang paling menentukan keputusan atasan:
+                                     bukan apakah jatahnya cukup, melainkan apakah
+                                     pekerjaannya ada yang pegang. --}}
+                                <span class="dsb-label-ket">Siapa yang mengambil alih pekerjaan Anda. Atasan melihat ini saat memutuskan.</span>
+                                @error('pengganti_id') <span class="dsb-galat">{{ $message }}</span> @enderror
+                            </div>
+
+                            @if ($jenis === 'sakit' && $sakitSebelumnya->isNotEmpty())
+                                <div class="col-12 col-lg-6">
+                                    <label class="dsb-label" for="ctLanjutan">
+                                        Sambungan dari <span class="dsb-label-ket">(opsional)</span>
+                                    </label>
+                                    <select id="ctLanjutan" class="dsb-isian" wire:model="lanjutan_dari_id">
+                                        <option value="">— sakit baru, bukan sambungan —</option>
+                                        @foreach ($sakitSebelumnya as $sb)
+                                            <option value="{{ $sb->id }}" @selected((string) $lanjutan_dari_id === (string) $sb->id)>
+                                                {{ $sb->rentang }} ({{ $sb->jumlah_hari }} hari)
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                    {{-- Sakit panjang yang diajukan per bulan akan selalu
+                                         terbaca "bulan ke-1" dan dibayar 100% selamanya.
+                                         Disambungkan supaya tahap upahnya benar. --}}
+                                    <span class="dsb-label-ket">Pilih bila ini kelanjutan sakit yang sama, supaya tahap upahnya dihitung benar.</span>
+                                    @error('lanjutan_dari_id') <span class="dsb-galat">{{ $message }}</span> @enderror
+                                </div>
+                            @endif
+
                             <div class="col-12">
                                 <label class="dsb-label" for="ctLampiran">
                                     Lampiran
@@ -244,6 +400,7 @@ Cuti &amp; Izin Saya || lemon
                                 <th>Hari</th>
                                 <th>Alasan</th>
                                 <th>Status</th>
+                                <th>Menunggu</th>
                                 <th class="text-end">Aksi</th>
                             </tr>
                         </thead>
@@ -271,6 +428,29 @@ Cuti &amp; Izin Saya || lemon
                                     </td>
                                     <td>
                                         <span class="dsb-lencana {{ $p->status_warna }}">{{ $p->status_label }}</span>
+                                        @if ($p->pengganti)
+                                            <span class="dsb-label-ket d-block">Pengganti: {{ $p->pengganti->name }}</span>
+                                        @endif
+                                    </td>
+                                    <td>
+                                        {{-- "Menunggu persetujuan" saja tidak menjawab
+                                             pertanyaan sebenarnya: menunggu SIAPA. --}}
+                                        <span class="dsb-label-ket">{{ $p->menunggu_siapa }}</span>
+                                        @if ($p->jejak->isNotEmpty())
+                                            <details class="ct-jejak">
+                                                <summary>Riwayat ({{ $p->jejak->count() }})</summary>
+                                                <ul>
+                                                    @foreach ($p->jejak as $j)
+                                                        <li>
+                                                            <b>{{ $j->jenis_label }}</b>
+                                                            — {{ $j->nama_penulis ?? 'Sistem' }},
+                                                            {{ $j->created_at?->locale('id')->translatedFormat('j M Y H:i') }}
+                                                            @if ($j->isi)<span class="d-block">{{ $j->isi }}</span>@endif
+                                                        </li>
+                                                    @endforeach
+                                                </ul>
+                                            </details>
+                                        @endif
                                     </td>
                                     <td class="text-end">
                                         @if ($p->bisaDibatalkan())
@@ -297,5 +477,6 @@ Cuti &amp; Izin Saya || lemon
                 <div class="mt-3">{{ $daftar->links() }}</div>
             @endif
         </div>
+        @endif
     </div>
 </div>

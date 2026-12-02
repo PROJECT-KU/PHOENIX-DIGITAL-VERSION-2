@@ -34,9 +34,14 @@ use Illuminate\Support\Carbon;
  *   bulan. Jadi tahap upahnya mengikuti lamanya SATU cuti berjalan, bukan
  *   tanggal di kalender.
  *
- * BELUM DITANGANI: hari libur nasional tidak dikecualikan (lemon belum punya
- * tabel hari libur), dan sakit yang terputus-putus dihitung sebagai beberapa
- * cuti terpisah — masing-masing mulai lagi dari bulan ke-1.
+ * Hari libur nasional dan libur perusahaan TIDAK dipotong — lihat
+ * HariTidakKerja; hari itu memang bukan hari kerja, jadi tidak ada upah
+ * harian yang berkurang karenanya.
+ *
+ * Sakit yang terputus-putus disambungkan lewat kolom 'lanjutan_dari_id':
+ * episode lanjutan menghitung bulannya dari episode PERTAMA dalam rantai,
+ * bukan dari dirinya sendiri. Tanpa itu sakit sepuluh bulan yang diajukan
+ * per bulan akan selalu terbaca "bulan ke-1" dan dibayar 100% selamanya.
  */
 class PotonganCuti
 {
@@ -76,7 +81,9 @@ class PotonganCuti
                 continue; // dibayar 100% — tidak ada yang dipotong.
             }
 
-            $mulaiCuti = Carbon::parse($p->tanggal_mulai)->startOfDay();
+            // Tahap upah dihitung dari episode PERTAMA dalam rantai, bukan
+            // dari episode ini. Lihat catatan di kepala kelas.
+            $mulaiCuti = Carbon::parse($p->awalRantai())->startOfDay();
             $dariHari = $mulaiCuti->copy()->max($awal->copy()->startOfDay());
             $sampaiHari = Carbon::parse($p->tanggal_selesai)->endOfDay()->min($akhir);
 
@@ -84,8 +91,12 @@ class PotonganCuti
             $hariIni = 0;
             $persenTerpakai = [];
 
+            $libur = HariTidakKerja::pada($dariHari, $sampaiHari);
+
             for ($hari = $dariHari->copy(); $hari->lte($sampaiHari); $hari->addDay()) {
-                if ($hari->isWeekend()) {
+                // Hari libur tidak dipotong: memang bukan hari kerja, jadi
+                // tidak ada upah harian yang berkurang karenanya.
+                if ($hari->isWeekend() || isset($libur[$hari->toDateString()])) {
                     continue;
                 }
 
@@ -129,13 +140,20 @@ class PotonganCuti
         ];
     }
 
-    /** Jumlah hari Senin–Jumat dalam satu rentang. */
+    /**
+     * Jumlah hari kerja dalam satu rentang — pembagi upah harian.
+     *
+     * Hari libur ikut dikeluarkan, sama seperti saat memotong. Kalau
+     * pembaginya memakai definisi yang berbeda dari yang dipotong, cuti
+     * sebulan penuh berupah 75% tidak lagi memotong tepat 25%.
+     */
     public static function hariKerja(Carbon $awal, Carbon $akhir): int
     {
+        $libur = HariTidakKerja::pada($awal, $akhir);
         $n = 0;
 
         for ($h = $awal->copy()->startOfDay(); $h->lte($akhir); $h->addDay()) {
-            if (! $h->isWeekend()) {
+            if (! $h->isWeekend() && ! isset($libur[$h->toDateString()])) {
                 $n++;
             }
         }

@@ -180,11 +180,12 @@ test('cuti yang melintasi pergantian tahun dibagi ke tahunnya masing-masing', fu
 
     // Sen 28 Des 2026 s/d Jum 1 Jan 2027.
     // 2026: Sen 28, Sel 29, Rab 30, Kam 31 = 4 hari kerja.
-    // 2027: Jum 1 = 1 hari kerja.
+    // 2027: Jum 1 Januari = Tahun Baru, hari libur nasional — TIDAK dihitung,
+    //       jadi tahun 2027 tidak terpotong sama sekali oleh cuti ini.
     ajukanCuti($user, 'tahunan', '2026-12-28', '2027-01-01');
 
     expect(SaldoCuti::terpakai($user, 2026))->toBe(4);
-    expect(SaldoCuti::terpakai($user, 2027))->toBe(1);
+    expect(SaldoCuti::terpakai($user, 2027))->toBe(0);
 
     Carbon::setTestNow();
 });
@@ -336,6 +337,112 @@ test('gaji pokok nol tidak pernah menghasilkan potongan', function () {
     ajukanCuti($user, 'sakit', '2026-07-01', '2026-12-31');
 
     expect(PotonganCuti::untukPeriode($user->id, 12, 2026, 0)['potongan'])->toBe(0);
+
+    Carbon::setTestNow();
+});
+
+/* ------------------------------ HARI LIBUR --------------------------------- */
+
+/*
+ | Hari libur tidak memotong jatah.
+ |
+ | Sebelum ini cuti 3 hari yang menabrak tanggal merah tetap memotong 3 hari,
+ | padahal kalender di layar sebelah sudah menandainya merah. Dua layar yang
+ | bercerita beda soal hari yang sama, tanpa galat apa pun.
+ */
+test('hari libur nasional tidak memotong jatah cuti', function () {
+    \App\Support\Cuti\HariTidakKerja::lupakan();
+    Carbon::setTestNow('2026-07-01');
+
+    $user = karyawanCuti('2024-01-01');
+
+    // Kam 13 s/d Sen 17 Agustus 2026. Hari kerjanya Kam 13, Jum 14, Sen 17 —
+    // tapi 17 Agustus HUT Kemerdekaan, jadi yang terpotong hanya 2.
+    ajukanCuti($user, 'tahunan', '2026-08-13', '2026-08-17');
+
+    expect(SaldoCuti::terpakai($user, 2026))->toBe(2);
+
+    Carbon::setTestNow();
+});
+
+test('hari peringatan tetap hari kerja dan tetap memotong', function () {
+    \App\Support\Cuti\HariTidakKerja::lupakan();
+    Carbon::setTestNow('2026-04-01');
+
+    $user = karyawanCuti('2024-01-01');
+
+    // 21 April 2026 Hari Kartini — hari PERINGATAN, bukan tanggal merah.
+    // Orang tetap masuk, jadi cuti di hari itu tetap memotong jatah.
+    ajukanCuti($user, 'tahunan', '2026-04-21', '2026-04-21');
+
+    expect(SaldoCuti::terpakai($user, 2026))->toBe(1);
+
+    Carbon::setTestNow();
+});
+
+test('libur yang ditetapkan perusahaan di kalender ikut dikecualikan', function () {
+    \App\Support\Cuti\HariTidakKerja::lupakan();
+    Carbon::setTestNow('2026-03-01');
+
+    $user = karyawanCuti('2024-01-01');
+
+    // Rab 18 s/d Jum 20 Maret 2026 = 3 hari kerja.
+    ajukanCuti($user, 'tahunan', '2026-03-18', '2026-03-20');
+    expect(SaldoCuti::terpakai($user, 2026))->toBe(3);
+
+    // Admin menandai 19 Maret sebagai Libur di Kalender Kegiatan (mis. SKB
+    // yang belum masuk daftar tetap). Jatahnya harus ikut menyesuaikan.
+    \App\Models\Kegiatan::create([
+        'judul' => 'Cuti Bersama Nyepi',
+        'jenis' => 'libur',
+        'mulai' => '2026-03-19 00:00:00',
+        'selesai' => '2026-03-19 23:59:59',
+        'seharian' => true,
+        'dibuat_oleh' => $user->id,
+    ]);
+
+    \App\Support\Cuti\HariTidakKerja::lupakan();
+
+    expect(SaldoCuti::terpakai($user, 2026))->toBe(2);
+
+    Carbon::setTestNow();
+});
+
+test('jenis bersatuan kalender tetap menghitung hari libur', function () {
+    \App\Support\Cuti\HariTidakKerja::lupakan();
+    Carbon::setTestNow('2026-08-01');
+
+    $user = karyawanCuti('2024-01-01');
+
+    // Cuti melahirkan dihitung KALENDER: 90 hari berarti 90 hari, termasuk
+    // akhir pekan dan tanggal merah. Memang begitu bunyi aturannya.
+    expect(SaldoCuti::hitungHari('melahirkan',
+        Carbon::parse('2026-08-15'), Carbon::parse('2026-08-21')))->toBe(7);
+
+    Carbon::setTestNow();
+});
+
+/* --------------------------- SAKIT BERSAMBUNG ------------------------------ */
+
+test('episode sakit lanjutan menghitung bulannya dari episode pertama', function () {
+    \App\Support\Cuti\HariTidakKerja::lupakan();
+    Carbon::setTestNow('2026-12-01');
+
+    $user = karyawanCuti('2020-01-01');
+
+    // Episode pertama: Juli–November. Diajukan terpisah, bukan satu rentang.
+    $pertama = ajukanCuti($user, 'sakit', '2026-07-01', '2026-11-20');
+
+    // Episode kedua menyambung yang pertama.
+    $kedua = ajukanCuti($user, 'sakit', '2026-11-23', '2026-12-31');
+    $kedua->forceFill(['lanjutan_dari_id' => $pertama->id])->save();
+
+    // Tanpa sambungan, episode kedua akan terbaca "bulan ke-1" dan dibayar
+    // 100% — sakit sepuluh bulan yang diajukan per bulan tidak akan pernah
+    // turun ke 75%. Dengan sambungan, bulannya dihitung dari 1 Juli.
+    $hasil = \App\Support\Cuti\PotonganCuti::untukPeriode($user->id, 12, 2026, 5_000_000);
+
+    expect($hasil['potongan'])->toBeGreaterThan(0);
 
     Carbon::setTestNow();
 });

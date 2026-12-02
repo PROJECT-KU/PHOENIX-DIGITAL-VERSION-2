@@ -30,9 +30,8 @@ use Illuminate\Support\Carbon;
  *    semuanya di tahun tanggal mulai membuat jatah tahun berikutnya
  *    terpotong diam-diam — atau tidak terpotong sama sekali.
  *
- * CATATAN YANG BELUM DITANGANI: hari libur nasional TIDAK dikecualikan dari
- * hitungan hari kerja. Lemon belum punya tabel hari libur, dan menebaknya
- * lebih berbahaya daripada menghitung Senin–Jumat apa adanya.
+ * Hari kerja TIDAK termasuk akhir pekan, hari libur nasional, dan libur yang
+ * ditetapkan perusahaan di Kalender Kegiatan — lihat HariTidakKerja.
  */
 class SaldoCuti
 {
@@ -194,10 +193,20 @@ class SaldoCuti
         return [true, null];
     }
 
-    /** Jumlah hari sebuah rentang, menurut satuan jenisnya. */
+    /**
+     * Jumlah hari sebuah rentang, menurut satuan jenisnya.
+     *
+     * Untuk jenis bersatuan 'kerja', akhir pekan DAN hari libur tidak dihitung:
+     * cuti 3 hari yang menabrak tanggal merah tidak boleh memotong 3 hari
+     * jatah, sementara kalender di layar sebelah menandainya merah.
+     *
+     * Jenis bersatuan 'kalender' (melahirkan, keguguran, cuti besar) menghitung
+     * semua hari apa adanya — memang begitu bunyi aturannya.
+     */
     public static function hitungHari(string $jenis, Carbon $mulai, Carbon $selesai, ?int $tahun = null): int
     {
         $satuan = JenisCuti::aturan($jenis)['satuan'] ?? 'kerja';
+        $libur = $satuan === 'kerja' ? HariTidakKerja::pada($mulai, $selesai) : [];
         $jumlah = 0;
 
         for ($hari = $mulai->copy()->startOfDay(); $hari->lte($selesai); $hari->addDay()) {
@@ -205,7 +214,7 @@ class SaldoCuti
                 continue;
             }
 
-            if ($satuan === 'kerja' && $hari->isWeekend()) {
+            if ($satuan === 'kerja' && ($hari->isWeekend() || isset($libur[$hari->toDateString()]))) {
                 continue;
             }
 

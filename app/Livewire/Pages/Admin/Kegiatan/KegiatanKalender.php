@@ -588,6 +588,56 @@ class KegiatanKalender extends Component
      *
      * @return \Illuminate\Support\Collection<int, Kegiatan>
      */
+    /**
+     * Cuti karyawan yang SUDAH DISETUJUI, ditumpangkan ke kalender.
+     *
+     * Ditumpangkan, bukan disalin ke tabel kegiatan — alasannya sama persis
+     * dengan agenda Orcha di bawah: salinan butuh penjadwal untuk tetap
+     * segar, dan penjadwal Phoenix mati karena proc_open dimatikan hosting.
+     * Cuti yang dibatalkan akan meninggalkan baris basi yang tidak ada yang
+     * menghapusnya.
+     *
+     * JENISNYA DISEMBUNYIKAN dari yang tidak berhak memutuskan cuti. Bahwa
+     * seseorang sedang tidak masuk adalah informasi tim; bahwa ia sedang cuti
+     * melahirkan atau izin sakit panjang adalah urusan dirinya sendiri. Yang
+     * memegang 'approve_cuti' tetap melihat jenisnya, karena itu memang
+     * pekerjaannya.
+     */
+    private function agendaCuti(Carbon $awal, Carbon $akhir): \Illuminate\Support\Collection
+    {
+        $bolehRinci = $this->boleh('approve_cuti');
+
+        return \App\Models\PengajuanCuti::with('user:id,name')
+            ->where('status', 'disetujui')
+            ->berlakuPada($awal, $akhir)
+            ->get()
+            ->map(function (\App\Models\PengajuanCuti $c) use ($bolehRinci) {
+                $nama = $c->user?->name ?? 'Karyawan';
+
+                $k = new Kegiatan([
+                    'judul' => $bolehRinci ? $nama.' — '.$c->jenis_label : $nama.' — Cuti',
+                    'deskripsi' => $bolehRinci
+                        ? trim($c->alasan.($c->pengganti ? ' · Pengganti: '.$c->pengganti->name : ''))
+                        : null,
+                    'jenis' => 'cuti_karyawan',
+                    'mulai' => Carbon::parse($c->tanggal_mulai)->startOfDay(),
+                    'selesai' => Carbon::parse($c->tanggal_selesai)->endOfDay(),
+                    'seharian' => true,
+                ]);
+
+                // id diisi walau barisnya tidak pernah disimpan: dipakai
+                // wire:key tiap balok dan pemilih nada warna. Lihat catatan
+                // panjang di agendaOrcha().
+                $k->id = 'cuti-'.$c->id;
+                $k->exists = false;
+                $k->setRelation('peserta', collect());
+
+                return $k;
+            })
+            ->filter(fn (Kegiatan $k) => ! $this->saringJenis || $k->jenis === $this->saringJenis)
+            ->values();
+    }
+
     private function agendaOrcha(Carbon $awal, Carbon $akhir, ?string &$galat): \Illuminate\Support\Collection
     {
         $baris = app(\App\Services\OrchaClient::class)
@@ -768,6 +818,16 @@ class KegiatanKalender extends Component
          | Diambil sesudah kegiatan lemon, dan digabung ke koleksi yang sama,
          | supaya seluruh logika balok lintas-hari di bawah berlaku apa adanya.
          */
+        /*
+         | Cuti ditumpangkan untuk SEMUA yang membuka kalender, tanpa izin
+         | khusus: "siapa tidak masuk minggu ini" justru pertanyaan yang
+         | dipakai orang untuk menjadwalkan rapat. Yang dibatasi hanya
+         | rinciannya — lihat agendaCuti().
+         */
+        if (! $this->hanyaSaya) {
+            $kegiatan = $kegiatan->concat($this->agendaCuti($awalGrid, $akhirGrid));
+        }
+
         $galatOrcha = null;
 
         if ($this->bolehLihatOrcha && ! $this->hanyaSaya) {

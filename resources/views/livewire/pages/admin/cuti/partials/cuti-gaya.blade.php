@@ -197,4 +197,42 @@
     }
 
     .ct-massal-aksi { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    /* ===== Riwayat pengajuan (lipatan) ===== */
+    .ct-jejak { margin-top: 6px; }
+
+    .ct-jejak summary {
+        cursor: pointer;
+        font-size: .76rem;
+        font-weight: 700;
+        color: #7c3aed;
+    }
+
+    .ct-jejak ul {
+        margin: 6px 0 0;
+        padding-left: 14px;
+        font-size: .76rem;
+        color: #64748b;
+        line-height: 1.5;
+    }
+
+    .ct-jejak li { margin-bottom: 5px; }
+    .ct-jejak li b { color: #334155; }
+
+    /* ===== Penanda mendesak di daftar admin ===== */
+    .ct-mendesak {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        margin-top: 3px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: #fff1f2;
+        color: #be123c;
+        font-size: .72rem;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    .ct-mendesak.is-lewat { background: #f1f5f9; color: #475569; }
 </style>

@@ -877,3 +877,250 @@ test('pergeseran yang melanggar aturan ditolak, pengajuannya tetap menunggu', fu
 
     Carbon::setTestNow();
 });
+
+/* -------------------- PERSETUJUAN BERJENJANG & AMBIL ALIH ------------------ */
+
+function pegawaiBeratasan(User $atasan, string $nama = 'Anak Buah'): User
+{
+    $u = pegawaiLayar('2024-01-01', $nama);
+    $u->detail->forceFill(['atasan_id' => $atasan->id])->save();
+
+    return $u->fresh();
+}
+
+test('pengajuan karyawan beratasan berhenti dulu di atasannya', function () {
+    Carbon::setTestNow('2026-12-01');
+
+    $atasan = pegawaiLayar('2020-01-01', 'Pak Atasan');
+    $anak = pegawaiBeratasan($atasan);
+
+    Livewire::actingAs($anak)->test(CutiSaya::class)
+        ->set('jenis', 'tahunan')
+        ->set('tanggal_mulai', '2026-12-07')
+        ->set('tanggal_selesai', '2026-12-08')
+        ->set('alasan', 'Keperluan keluarga')
+        ->call('ajukan')
+        ->assertHasNoErrors();
+
+    $p = PengajuanCuti::firstOrFail();
+
+    expect($p->tahap)->toBe('atasan');
+    expect($p->atasan_id)->toBe($atasan->id);
+    expect($p->status)->toBe('diajukan');
+
+    Carbon::setTestNow();
+});
+
+test('karyawan tanpa atasan langsung ke HR', function () {
+    Carbon::setTestNow('2026-12-01');
+
+    $sendiri = pegawaiLayar('2024-01-01', 'Tanpa Atasan');
+
+    Livewire::actingAs($sendiri)->test(CutiSaya::class)
+        ->set('jenis', 'tahunan')
+        ->set('tanggal_mulai', '2026-12-07')
+        ->set('tanggal_selesai', '2026-12-08')
+        ->set('alasan', 'Keperluan keluarga')
+        ->call('ajukan');
+
+    // Menahannya di tahap yang tidak ada orangnya berarti pengajuannya
+    // tidak akan pernah bisa diputuskan siapa pun.
+    expect(PengajuanCuti::firstOrFail()->tahap)->toBe('hr');
+
+    Carbon::setTestNow();
+});
+
+test('atasan menyetujui lalu pengajuannya pindah ke tahap HR', function () {
+    Carbon::setTestNow('2026-12-01');
+
+    $atasan = pegawaiLayar('2020-01-01', 'Pak Atasan');
+    $anak = pegawaiBeratasan($atasan);
+
+    $p = PengajuanCuti::create([
+        'user_id' => $anak->id, 'atasan_id' => $atasan->id, 'jenis' => 'tahunan',
+        'tanggal_mulai' => '2026-12-07', 'tanggal_selesai' => '2026-12-08',
+        'jumlah_hari' => 2, 'alasan' => 'Keperluan',
+    ]);
+    $p->forceFill(['tahap' => 'atasan'])->save();
+
+    Livewire::actingAs($atasan)->test(CutiSaya::class)
+        ->set('tab', 'tim')
+        ->call('bukaTim', $p->id)
+        ->call('setujuiTim', $p->id)
+        ->assertHasNoErrors();
+
+    $p->refresh();
+
+    expect($p->tahap)->toBe('hr');
+    expect($p->status)->toBe('diajukan');  // belum selesai, baru separuh jalan
+    expect($p->atasan_oleh)->toBe($atasan->id);
+    expect($p->diambil_alih)->toBeFalse();
+
+    Carbon::setTestNow();
+});
+
+test('orang lain tidak bisa memutuskan cuti yang bukan anak buahnya', function () {
+    Carbon::setTestNow('2026-12-01');
+
+    $atasan = pegawaiLayar('2020-01-01', 'Pak Atasan');
+    $anak = pegawaiBeratasan($atasan);
+    $orangLain = pegawaiLayar('2024-01-01', 'Rekan Lain');
+
+    $p = PengajuanCuti::create([
+        'user_id' => $anak->id, 'atasan_id' => $atasan->id, 'jenis' => 'tahunan',
+        'tanggal_mulai' => '2026-12-07', 'tanggal_selesai' => '2026-12-08',
+        'jumlah_hari' => 2, 'alasan' => 'Keperluan',
+    ]);
+    $p->forceFill(['tahap' => 'atasan'])->save();
+
+    // Id-nya datang dari peramban dan bisa diganti siapa pun.
+    Livewire::actingAs($orangLain)->test(CutiSaya::class)->call('setujuiTim', $p->id);
+
+    expect($p->fresh()->tahap)->toBe('atasan');
+
+    Carbon::setTestNow();
+});
+
+test('HR tidak bisa menyetujui yang masih menunggu atasan tanpa mengambil alih', function () {
+    Carbon::setTestNow('2026-12-01');
+
+    $atasan = pegawaiLayar('2020-01-01', 'Pak Atasan');
+    $anak = pegawaiBeratasan($atasan);
+    $admin = penyetujuCuti();
+
+    $p = PengajuanCuti::create([
+        'user_id' => $anak->id, 'atasan_id' => $atasan->id, 'jenis' => 'tahunan',
+        'tanggal_mulai' => '2026-12-07', 'tanggal_selesai' => '2026-12-08',
+        'jumlah_hari' => 2, 'alasan' => 'Keperluan',
+    ]);
+    $p->forceFill(['tahap' => 'atasan'])->save();
+
+    Livewire::actingAs($admin)->test(CutiApproval::class)
+        ->call('buka', $p->id)
+        ->call('setujui', $p->id)
+        ->assertHasErrors('catatan');
+
+    expect($p->fresh()->status)->toBe('diajukan');
+
+    Carbon::setTestNow();
+});
+
+test('administrator bisa mengambil alih tahap atasan dengan alasan tercatat', function () {
+    Carbon::setTestNow('2026-12-01');
+
+    $atasan = pegawaiLayar('2020-01-01', 'Pak Atasan');
+    $anak = pegawaiBeratasan($atasan);
+    $admin = penyetujuCuti();
+
+    $p = PengajuanCuti::create([
+        'user_id' => $anak->id, 'atasan_id' => $atasan->id, 'jenis' => 'tahunan',
+        'tanggal_mulai' => '2026-12-07', 'tanggal_selesai' => '2026-12-08',
+        'jumlah_hari' => 2, 'alasan' => 'Keperluan',
+    ]);
+    $p->forceFill(['tahap' => 'atasan'])->save();
+
+    $komponen = Livewire::actingAs($admin)->test(CutiApproval::class)
+        ->call('buka', $p->id)
+        ->set('catatan', 'Atasan sedang cuti, berangkat lusa')
+        ->call('ambilAlih', $p->id)
+        ->assertHasNoErrors();
+
+    $p->refresh();
+    expect($p->tahap)->toBe('hr');
+    expect($p->diambil_alih)->toBeTrue();
+
+    // Jejaknya wajib ada: "disetujui" yang melompati atasan dan yang tidak
+    // adalah dua hal berbeda, dan bedanya harus bisa dijelaskan.
+    expect(\App\Models\JejakCuti::where('pengajuan_cuti_id', $p->id)
+        ->where('jenis', 'ambil_alih')->exists())->toBeTrue();
+
+    // Sesudah diambil alih, barulah bisa disetujui.
+    $komponen->call('setujui', $p->id)->assertHasNoErrors();
+    expect($p->fresh()->status)->toBe('disetujui');
+
+    Carbon::setTestNow();
+});
+
+test('ambil alih wajib menyertakan alasan', function () {
+    Carbon::setTestNow('2026-12-01');
+
+    $atasan = pegawaiLayar('2020-01-01', 'Pak Atasan');
+    $anak = pegawaiBeratasan($atasan);
+    $admin = penyetujuCuti();
+
+    $p = PengajuanCuti::create([
+        'user_id' => $anak->id, 'atasan_id' => $atasan->id, 'jenis' => 'tahunan',
+        'tanggal_mulai' => '2026-12-07', 'tanggal_selesai' => '2026-12-08',
+        'jumlah_hari' => 2, 'alasan' => 'Keperluan',
+    ]);
+    $p->forceFill(['tahap' => 'atasan'])->save();
+
+    Livewire::actingAs($admin)->test(CutiApproval::class)
+        ->call('buka', $p->id)
+        ->set('catatan', '')
+        ->call('ambilAlih', $p->id)
+        ->assertHasErrors('catatan');
+
+    expect($p->fresh()->diambil_alih)->toBeFalse();
+
+    Carbon::setTestNow();
+});
+
+test('setujui massal melewati yang masih tertahan di atasan', function () {
+    Carbon::setTestNow('2026-12-01');
+
+    $atasan = pegawaiLayar('2020-01-01', 'Pak Atasan');
+    $anak = pegawaiBeratasan($atasan);
+    $bebas = pegawaiLayar('2024-01-01', 'Tanpa Atasan');
+    $admin = penyetujuCuti();
+
+    $tertahan = PengajuanCuti::create([
+        'user_id' => $anak->id, 'atasan_id' => $atasan->id, 'jenis' => 'tahunan',
+        'tanggal_mulai' => '2026-12-07', 'tanggal_selesai' => '2026-12-08',
+        'jumlah_hari' => 2, 'alasan' => 'Keperluan']);
+    $tertahan->forceFill(['tahap' => 'atasan'])->save();
+
+    $siap = PengajuanCuti::create([
+        'user_id' => $bebas->id, 'jenis' => 'tahunan',
+        'tanggal_mulai' => '2026-12-14', 'tanggal_selesai' => '2026-12-15',
+        'jumlah_hari' => 2, 'alasan' => 'Keperluan']);
+
+    Livewire::actingAs($admin)->test(CutiApproval::class)
+        ->set('terpilih', [$tertahan->id, $siap->id])
+        ->call('setujuiTerpilih');
+
+    expect($siap->fresh()->status)->toBe('disetujui');
+    // Dilewati, bukan dilompati diam-diam.
+    expect($tertahan->fresh()->status)->toBe('diajukan');
+
+    Carbon::setTestNow();
+});
+
+test('tolak massal wajib beralasan dan mencatatnya', function () {
+    Carbon::setTestNow('2026-12-01');
+
+    $a = pegawaiLayar('2024-01-01', 'Satu');
+    $admin = penyetujuCuti();
+
+    $p = PengajuanCuti::create(['user_id' => $a->id, 'jenis' => 'tahunan',
+        'tanggal_mulai' => '2026-12-07', 'tanggal_selesai' => '2026-12-08',
+        'jumlah_hari' => 2, 'alasan' => 'Keperluan']);
+
+    Livewire::actingAs($admin)->test(CutiApproval::class)
+        ->set('terpilih', [$p->id])
+        ->set('catatanMassal', '')
+        ->call('tolakTerpilih')
+        ->assertHasErrors('catatanMassal');
+
+    expect($p->fresh()->status)->toBe('diajukan');
+
+    Livewire::actingAs($admin)->test(CutiApproval::class)
+        ->set('terpilih', [$p->id])
+        ->set('catatanMassal', 'Seluruh tim dibutuhkan minggu itu')
+        ->call('tolakTerpilih')
+        ->assertHasNoErrors();
+
+    expect($p->fresh()->status)->toBe('ditolak');
+
+    Carbon::setTestNow();
+});

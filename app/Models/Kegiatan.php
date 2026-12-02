@@ -47,6 +47,18 @@ class Kegiatan extends Model
      * Baris berjenis ini tidak pernah disimpan. Ia dirakit saat halaman
      * digambar, dari API Orcha, lalu dibuang.
      */
+    /**
+     * Cuti karyawan — datang dari tabel pengajuan_cuti, bukan dari tabel ini.
+     *
+     * Terpisah dari JENIS dengan alasan yang sama seperti JENIS_ORCHA: JENIS
+     * dipakai untuk pemilih jenis di borang tambah, dan menggabungkannya
+     * berarti admin bisa membuat "kegiatan" berjenis cuti yang tidak pernah
+     * ikut berubah saat cutinya dibatalkan.
+     */
+    public const JENIS_CUTI = [
+        'cuti_karyawan' => ['label' => 'Cuti Karyawan', 'warna' => '#db2777', 'lembut' => '#fdf0f6', 'ikon' => 'person-walking'],
+    ];
+
     public const JENIS_ORCHA = [
         /*
          | Tiga sumber, tiga warna — dan urutannya bukan kebetulan.
@@ -73,15 +85,16 @@ class Kegiatan extends Model
     ];
 
     /**
-     * JENIS dan JENIS_ORCHA sebagai satu peta, untuk pencarian warna/label.
+     * JENIS, JENIS_ORCHA, dan JENIS_CUTI sebagai satu peta untuk pencarian
+     * warna/label.
      *
      * Dipakai label(), warna(), lembut(), dan ikon() — keempatnya harus bisa
-     * menjawab untuk baris Orcha juga, kalau tidak balok di kisi digambar abu
-     * tanpa nama.
+     * menjawab untuk baris maya juga, kalau tidak baloknya digambar abu tanpa
+     * nama.
      */
     public static function petaJenis(): array
     {
-        return self::JENIS + self::JENIS_ORCHA;
+        return self::JENIS + self::JENIS_ORCHA + self::JENIS_CUTI;
     }
 
     /**
@@ -92,6 +105,18 @@ class Kegiatan extends Model
     public function dariOrcha(): bool
     {
         return array_key_exists($this->jenis, self::JENIS_ORCHA);
+    }
+
+    /**
+     * Baris ini dirakit dari pengajuan cuti, bukan baris kalender sungguhan.
+     *
+     * Sama seperti baris Orcha: tidak boleh disunting atau dihapus dari
+     * kalender — yang berwenang mengubahnya layar cuti, dan menghapusnya di
+     * sini hanya akan membuatnya muncul lagi saat halaman dimuat ulang.
+     */
+    public function dariCuti(): bool
+    {
+        return array_key_exists($this->jenis, self::JENIS_CUTI);
     }
 
     protected $fillable = [

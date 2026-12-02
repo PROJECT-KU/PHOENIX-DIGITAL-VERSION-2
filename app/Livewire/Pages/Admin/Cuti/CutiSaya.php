@@ -2,7 +2,9 @@
 
 namespace App\Livewire\Pages\Admin\Cuti;
 
+use App\Models\JejakCuti;
 use App\Models\PengajuanCuti;
+use App\Models\User;
 use App\Support\Cuti\JenisCuti;
 use App\Support\Cuti\PeriksaPengajuan;
 use App\Support\Cuti\SaldoCuti;
@@ -43,6 +45,20 @@ class CutiSaya extends Component
     /** Id pengajuan yang sedang DIUBAH; null berarti membuat baru. */
     public ?int $ubahId = null;
 
+    /** Siapa yang mengambil alih pekerjaan selama cuti. Opsional. */
+    public string $pengganti_id = '';
+
+    /** Sakit ini sambungan dari episode mana. Opsional, hanya untuk izin sakit. */
+    public string $lanjutan_dari_id = '';
+
+    /** 'saya' = pengajuan sendiri, 'tim' = yang menunggu keputusan saya. */
+    public string $tab = 'saya';
+
+    /** Pengajuan tim yang sedang dibuka keputusannya. */
+    public ?int $pilihTim = null;
+
+    public string $catatanTim = '';
+
     public function render()
     {
         $user = Auth::user();
@@ -53,9 +69,42 @@ class CutiSaya extends Component
             'aturanTerpilih' => JenisCuti::aturan($this->jenis),
             'teksUpah' => JenisCuti::teksUpah($this->jenis),
             'perkiraanHari' => $this->perkiraanHari(),
-            'daftar' => PengajuanCuti::where('user_id', $user->id)
+            'daftar' => PengajuanCuti::with('jejak.penulis')
+                ->where('user_id', $user->id)
                 ->latest('tanggal_mulai')
                 ->paginate(10),
+
+            /*
+             | Pengajuan anak buah yang menunggu keputusan orang ini.
+             |
+             | Atasan tidak butuh izin khusus: yang menjadikannya atasan adalah
+             | data karyawan, bukan peran. Memberi izin tersendiri berarti tiap
+             | pengangkatan atasan baru menuntut admin ingat memberinya izin —
+             | dan selama lupa, pengajuan timnya menggantung tanpa ada yang tahu.
+             */
+            'daftarTim' => $this->tab === 'tim'
+                ? PengajuanCuti::with(['user.detail', 'pengganti'])
+                    ->menungguAtasan($user->id)
+                    ->orderBy('tanggal_mulai')
+                    ->get()
+                : collect(),
+
+            'jumlahTim' => PengajuanCuti::menungguAtasan($user->id)->count(),
+
+            /** Rekan untuk dipilih sebagai pengganti — selain diri sendiri. */
+            'rekan' => $this->bukaForm
+                ? User::whereHas('detail')->where('id', '!=', $user->id)
+                    ->orderBy('name')->get(['id', 'name'])
+                : collect(),
+
+            /** Episode sakit sebelumnya milik sendiri, untuk disambungkan. */
+            'sakitSebelumnya' => $this->bukaForm && $this->jenis === 'sakit'
+                ? PengajuanCuti::where('user_id', $user->id)
+                    ->where('jenis', 'sakit')
+                    ->whereIn('status', ['diajukan', 'disetujui'])
+                    ->when($this->ubahId, fn ($q) => $q->whereKeyNot($this->ubahId))
+                    ->latest('tanggal_mulai')->limit(10)->get()
+                : collect(),
 
             /*
              | Berapa orang lain yang liburnya bersinggungan dengan tanggal
@@ -126,7 +175,8 @@ class CutiSaya extends Component
 
     public function bukaFormulir(): void
     {
-        $this->reset(['tanggal_mulai', 'tanggal_selesai', 'alasan', 'lampiran', 'ubahId']);
+        $this->reset(['tanggal_mulai', 'tanggal_selesai', 'alasan', 'lampiran', 'ubahId',
+            'pengganti_id', 'lanjutan_dari_id']);
         $this->resetValidation();
         $this->bukaForm = true;
     }
@@ -151,6 +201,8 @@ class CutiSaya extends Component
 
         $this->ubahId = $p->id;
         $this->jenis = $p->jenis;
+        $this->pengganti_id = (string) ($p->pengganti_id ?? '');
+        $this->lanjutan_dari_id = (string) ($p->lanjutan_dari_id ?? '');
         $this->tanggal_mulai = $p->tanggal_mulai?->toDateString() ?? '';
         $this->tanggal_selesai = $p->tanggal_selesai?->toDateString() ?? '';
         $this->alasan = $p->alasan;
@@ -177,6 +229,8 @@ class CutiSaya extends Component
             'tanggal_mulai' => ['required', 'date'],
             'tanggal_selesai' => ['required', 'date', 'after_or_equal:tanggal_mulai'],
             'alasan' => ['required', 'string', 'min:5', 'max:1000'],
+            'pengganti_id' => ['nullable', 'exists:users,id'],
+            'lanjutan_dari_id' => ['nullable', 'exists:pengajuan_cuti,id'],
             /*
              | Saat MENGUBAH, lampiran tidak wajib diunggah ulang kalau yang
              | lama masih ada. Mewajibkannya berarti karyawan harus mencari
@@ -229,19 +283,25 @@ class CutiSaya extends Component
             'tanggal_selesai' => $selesai->toDateString(),
             'jumlah_hari' => $hari,
             'alasan' => $this->alasan,
+            'pengganti_id' => $this->pengganti_id !== '' ? (int) $this->pengganti_id : null,
             /*
-             | Cakram PRIVAT ('local'), bukan 'public'.
-             |
-             | Lampiran di sini surat dokter — data kesehatan. Di cakram public
-             | ia bisa diunduh siapa pun yang tahu URL-nya, tanpa login,
-             | selamanya; nama berkasnya memang acak, tapi sekali URL bocor
-             | (riwayat peramban, tautan disalin, header referrer) tidak ada
-             | lagi yang menahannya. Repo ini sudah pernah memindahkan CV
-             | pelamar & bukti bayar keluar dari sana — lihat
-             | BerkasPrivatController. Berkas cuti menyusul ke jalur yang sama.
+             | Sambungan hanya berarti untuk izin sakit: hanya jenis itu yang
+             | tahap upahnya bergantung pada lamanya cuti berjalan.
              */
+            'lanjutan_dari_id' => $this->jenis === 'sakit' && $this->lanjutan_dari_id !== ''
+                ? (int) $this->lanjutan_dari_id
+                : null,
         ];
 
+        /*
+         | Lampiran disimpan di cakram PRIVAT ('local'), bukan 'public'.
+         |
+         | Isinya surat dokter — data kesehatan. Di cakram public ia bisa
+         | diunduh siapa pun yang tahu URL-nya, tanpa login, selamanya; nama
+         | berkasnya memang acak, tapi sekali URL bocor (riwayat peramban,
+         | tautan disalin, header referrer) tidak ada lagi yang menahannya.
+         | Lihat BerkasPrivatController.
+         */
         if ($this->lampiran) {
             $isi['lampiran_path'] = $this->lampiran->store('cuti', 'local');
         } elseif (! $lama) {
@@ -251,15 +311,44 @@ class CutiSaya extends Component
         if ($lama) {
             // Lampiran lama DIPERTAHANKAN bila tidak ada yang baru diunggah.
             $lama->update($isi);
-            $pesan = 'Pengajuan diperbarui. Masih menunggu persetujuan admin.';
+            JejakCuti::catat($lama, 'diubah', ['isi' => 'Tanggal/keterangan diperbarui pemohon.']);
+            $pesan = 'Pengajuan diperbarui. Masih menunggu keputusan.';
         } else {
-            \App\Notifications\PengajuanCutiBaru::kirim(PengajuanCuti::create($isi));
-            $pesan = 'Pengajuan terkirim. Menunggu persetujuan admin.';
+            /*
+             | Atasan DISALIN saat pengajuan dibuat, bukan dibaca ulang nanti.
+             |
+             | Struktur organisasi berubah. Kalau dibaca ulang, pengajuan lama
+             | tiba-tiba "menunggu" orang yang baru menjabat bulan ini, dan
+             | riwayat siapa menyetujui apa ikut tertulis ulang diam-diam.
+             |
+             | Yang tidak punya atasan langsung mulai di tahap HR: menahannya
+             | di tahap yang tidak ada orangnya berarti pengajuannya tidak
+             | akan pernah bisa diputuskan siapa pun.
+             */
+            $atasanId = $user->detail?->atasan_id;
+            $isi['atasan_id'] = $atasanId;
+
+            $baru = PengajuanCuti::create($isi);
+            $baru->forceFill(['tahap' => $atasanId ? 'atasan' : 'hr'])->save();
+
+            JejakCuti::catat($baru, 'diajukan', [
+                'ke_status' => 'diajukan',
+                'isi' => $atasanId
+                    ? 'Menunggu persetujuan atasan.'
+                    : 'Langsung ke HR (tidak punya atasan langsung).',
+            ]);
+
+            \App\Notifications\PengajuanCutiBaru::kirim($baru);
+
+            $pesan = $atasanId
+                ? 'Pengajuan terkirim. Menunggu persetujuan atasan Anda.'
+                : 'Pengajuan terkirim. Menunggu persetujuan admin.';
         }
 
         $this->bukaForm = false;
         $this->ubahId = null;
-        $this->reset(['tanggal_mulai', 'tanggal_selesai', 'alasan', 'lampiran']);
+        $this->reset(['tanggal_mulai', 'tanggal_selesai', 'alasan', 'lampiran',
+            'pengganti_id', 'lanjutan_dari_id']);
         $this->resetPage();
 
         session()->flash('success', $pesan);
@@ -273,6 +362,71 @@ class CutiSaya extends Component
                 ->whereKey($this->ubahId)
                 ->whereNotNull('lampiran_path')
                 ->exists();
+    }
+
+    /* ---------------------- KEPUTUSAN SEBAGAI ATASAN ---------------------- */
+
+    public function bukaTim(int $id): void
+    {
+        $this->pilihTim = $id;
+        $this->catatanTim = '';
+        $this->resetValidation();
+    }
+
+    public function tutupTim(): void
+    {
+        $this->pilihTim = null;
+        $this->catatanTim = '';
+        $this->resetValidation();
+    }
+
+    /**
+     * Ambil pengajuan yang BENAR-BENAR menunggu keputusan orang ini.
+     *
+     * Kepemilikannya diperiksa ulang di sini, bukan dipercayakan pada daftar
+     * yang digambar: id-nya datang dari peramban dan bisa diganti siapa pun.
+     */
+    protected function ambilTim(int $id): ?PengajuanCuti
+    {
+        $p = PengajuanCuti::with('user')
+            ->menungguAtasan((int) Auth::id())
+            ->find($id);
+
+        if (! $p) {
+            $this->tutupTim();
+            session()->flash('error', 'Pengajuan ini sudah tidak menunggu keputusan Anda.');
+        }
+
+        return $p;
+    }
+
+    public function setujuiTim(int $id): void
+    {
+        if (! $p = $this->ambilTim($id)) {
+            return;
+        }
+
+        $p->setujuiAtasan(Auth::user(), $this->catatanTim !== '' ? $this->catatanTim : null);
+
+        $this->tutupTim();
+        session()->flash('success', 'Disetujui dan diteruskan ke HR.');
+    }
+
+    public function tolakTim(int $id): void
+    {
+        $this->validate(
+            ['catatanTim' => ['required', 'string', 'min:5', 'max:1000']],
+            ['catatanTim.required' => 'Tulis alasan penolakan supaya anggota tim Anda tahu sebabnya.'],
+        );
+
+        if (! $p = $this->ambilTim($id)) {
+            return;
+        }
+
+        $p->tolak(Auth::user(), $this->catatanTim);
+
+        $this->tutupTim();
+        session()->flash('success', 'Pengajuan ditolak.');
     }
 
     public function batalkan(int $id): void

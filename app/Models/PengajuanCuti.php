@@ -35,12 +35,17 @@ class PengajuanCuti extends Model
         'jumlah_hari',
         'alasan',
         'lampiran_path',
+        'atasan_id',
+        'pengganti_id',
+        'lanjutan_dari_id',
     ];
 
     protected $casts = [
         'tanggal_mulai' => 'date',
         'tanggal_selesai' => 'date',
         'diputuskan_at' => 'datetime',
+        'atasan_setuju_at' => 'datetime',
+        'diambil_alih' => 'boolean',
     ];
 
     public function user(): BelongsTo
@@ -53,11 +58,74 @@ class PengajuanCuti extends Model
         return $this->belongsTo(User::class, 'diputuskan_oleh');
     }
 
+    public function atasan(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'atasan_id');
+    }
+
+    public function atasanPemutus(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'atasan_oleh');
+    }
+
+    public function pengganti(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'pengganti_id');
+    }
+
+    public function lanjutanDari(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'lanjutan_dari_id');
+    }
+
+    public function jejak()
+    {
+        return $this->hasMany(JejakCuti::class)->latest('id');
+    }
+
+    /**
+     * Tanggal mulai episode PERTAMA dalam rantai sakit.
+     *
+     * Dipakai PotonganCuti untuk menentukan "bulan ke berapa" cuti ini
+     * berjalan. Batas 20 langkah adalah pengaman: rantai yang entah bagaimana
+     * melingkar akan menggantung seluruh perhitungan gaji tanpa galat apa pun.
+     */
+    public function awalRantai(): string
+    {
+        $simpul = $this;
+        $langkah = 0;
+
+        while ($simpul->lanjutan_dari_id && $langkah < 20) {
+            $induk = self::find($simpul->lanjutan_dari_id);
+
+            if (! $induk) {
+                break;
+            }
+
+            $simpul = $induk;
+            $langkah++;
+        }
+
+        return $simpul->tanggal_mulai?->toDateString() ?? $this->tanggal_mulai?->toDateString() ?? '';
+    }
+
     /* ------------------------------- SARINGAN ------------------------------- */
 
     public function scopeMenunggu(Builder $q): Builder
     {
         return $q->where('status', 'diajukan');
+    }
+
+    /** Menunggu TAHAP tertentu: 'atasan' atau 'hr'. */
+    public function scopeTahap(Builder $q, string $tahap): Builder
+    {
+        return $q->where('status', 'diajukan')->where('tahap', $tahap);
+    }
+
+    /** Yang sedang menunggu keputusan ATASAN orang ini. */
+    public function scopeMenungguAtasan(Builder $q, int $atasanId): Builder
+    {
+        return $q->tahap('atasan')->where('atasan_id', $atasanId);
     }
 
     public function scopeBerlakuPada(Builder $q, Carbon $mulai, Carbon $selesai): Builder
@@ -127,6 +195,73 @@ class PengajuanCuti extends Model
         return $this->status === 'diajukan';
     }
 
+    /** Masih menunggu atasan langsung, belum sampai ke HR. */
+    public function butuhAtasanDulu(): bool
+    {
+        return $this->status === 'diajukan' && $this->tahap === 'atasan';
+    }
+
+    /** Kalimat singkat "sedang menunggu siapa", untuk ditampilkan. */
+    public function getMenungguSiapaAttribute(): string
+    {
+        if ($this->status !== 'diajukan') {
+            return '—';
+        }
+
+        return $this->tahap === 'atasan'
+            ? 'Atasan: '.($this->atasan?->name ?? 'belum ditentukan')
+            : 'HR / Administrator';
+    }
+
+    /**
+     * Atasan langsung menyetujui. Belum selesai — berpindah ke tahap HR.
+     *
+     * Persetujuan atasan SENGAJA tidak langsung menyelesaikan pengajuan.
+     * Atasan menilai beban kerja timnya; HR yang menjaga saldo, syarat masa
+     * kerja, dan aturan upah. Menggabungkan keduanya berarti salah satunya
+     * pasti tidak pernah diperiksa.
+     */
+    public function setujuiAtasan(User $oleh, ?string $catatan = null): void
+    {
+        $this->forceFill([
+            'tahap' => 'hr',
+            'atasan_setuju_at' => now(),
+            'atasan_oleh' => $oleh->id,
+        ])->save();
+
+        JejakCuti::catat($this, 'atasan', [
+            'dari_status' => 'diajukan',
+            'ke_status' => 'diajukan',
+            'isi' => $catatan ?: 'Disetujui atasan, diteruskan ke HR.',
+        ]);
+
+        \App\Notifications\PengajuanCutiBaru::kirim($this->fresh());
+    }
+
+    /**
+     * Tahap atasan DILEWATI, dan itu dicatat.
+     *
+     * Dipakai saat administrator mengambil alih karena atasannya tidak kunjung
+     * memutuskan. Hasil akhirnya sama dengan atasan yang menyetujui, tapi
+     * jejaknya berbeda — dan perbedaan itu yang harus bisa dijelaskan kalau
+     * ditanya kenapa atasan tidak pernah dimintai pendapat.
+     */
+    public function ambilAlihAtasan(User $oleh, string $alasan): void
+    {
+        $this->forceFill([
+            'tahap' => 'hr',
+            'atasan_setuju_at' => now(),
+            'atasan_oleh' => $oleh->id,
+            'diambil_alih' => true,
+        ])->save();
+
+        JejakCuti::catat($this, 'ambil_alih', [
+            'dari_status' => 'diajukan',
+            'ke_status' => 'diajukan',
+            'isi' => $alasan,
+        ]);
+    }
+
     /**
      * Kabar ke pemohon dikirim DARI SINI, bukan dari layar.
      *
@@ -138,12 +273,21 @@ class PengajuanCuti extends Model
      */
     public function setujui(User $oleh, ?string $catatan = null, bool $kabari = true): void
     {
+        $dari = $this->status;
+
         $this->forceFill([
             'status' => 'disetujui',
+            'tahap' => 'hr',
             'catatan_admin' => $catatan,
             'diputuskan_oleh' => $oleh->id,
             'diputuskan_at' => now(),
         ])->save();
+
+        JejakCuti::catat($this, 'keputusan', [
+            'dari_status' => $dari,
+            'ke_status' => 'disetujui',
+            'isi' => $catatan,
+        ]);
 
         if ($kabari) {
             \App\Notifications\KeputusanCuti::kirim($this->fresh());
@@ -152,6 +296,11 @@ class PengajuanCuti extends Model
 
     public function tolak(User $oleh, string $catatan): void
     {
+        $dari = $this->status;
+        // Ditolak di tahap atasan atau di tahap HR berakhir sama, tapi
+        // jejaknya harus membedakan siapa yang menolak.
+        $diTahapAtasan = $this->tahap === 'atasan';
+
         $this->forceFill([
             'status' => 'ditolak',
             'catatan_admin' => $catatan,
@@ -159,19 +308,25 @@ class PengajuanCuti extends Model
             'diputuskan_at' => now(),
         ])->save();
 
+        JejakCuti::catat($this, $diTahapAtasan ? 'atasan' : 'keputusan', [
+            'dari_status' => $dari,
+            'ke_status' => 'ditolak',
+            'isi' => $catatan,
+        ]);
+
         \App\Notifications\KeputusanCuti::kirim($this->fresh());
     }
 
     /**
      * Kembalikan ke keadaan menunggu setelah sempat diputuskan.
      *
-     * Jejak keputusan lama DISIMPAN di catatan, bukan dihapus: tanpa itu,
-     * cuti yang pernah disetujui lalu dicabut terlihat seperti tidak pernah
-     * diputuskan sama sekali, dan tidak ada yang bisa menjelaskan apa yang
-     * terjadi pada karyawan yang terlanjur mengatur jadwalnya.
+     * Catatan lama memang tertimpa di kolomnya, tapi TIDAK hilang: seluruh
+     * riwayatnya tersimpan di tabel jejak. Kolom catatan_admin hanya memuat
+     * yang terakhir supaya daftar tetap ringkas.
      */
     public function cabutKeputusan(User $oleh, string $alasan): void
     {
+        $dari = $this->status;
         $sebelumnya = $this->status_label;
 
         $this->forceFill([
@@ -182,11 +337,24 @@ class PengajuanCuti extends Model
             'diputuskan_at' => null,
         ])->save();
 
+        JejakCuti::catat($this, 'cabut', [
+            'dari_status' => $dari,
+            'ke_status' => 'diajukan',
+            'isi' => $alasan,
+        ]);
+
         \App\Notifications\KeputusanCuti::kirim($this->fresh());
     }
 
     public function batalkan(): void
     {
+        $dari = $this->status;
+
         $this->forceFill(['status' => 'dibatalkan'])->save();
+
+        JejakCuti::catat($this, 'batal', [
+            'dari_status' => $dari,
+            'ke_status' => 'dibatalkan',
+        ]);
     }
 }

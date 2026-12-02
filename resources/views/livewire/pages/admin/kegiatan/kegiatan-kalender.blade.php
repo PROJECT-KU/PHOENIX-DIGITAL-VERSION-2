@@ -555,6 +555,19 @@ Kalender Kegiatan || lemon
                             <i class="bi bi-person-check-fill"></i> Saya saja
                         </button>
 
+                        {{-- Cuti karyawan. Tanpa gerbang izin: "siapa tidak masuk
+                             minggu ini" justru pertanyaan yang dipakai orang untuk
+                             menjadwalkan rapat. Yang dibatasi cuma rinciannya —
+                             jenis cutinya hanya terbaca oleh pemegang approve_cuti. --}}
+                        @foreach (\App\Models\Kegiatan::JENIS_CUTI as $kunci => $j)
+                        <button type="button"
+                            class="kg-chip {{ $saringJenis === $kunci ? 'aktif' : '' }}"
+                            style="--kg-warna:{{ $j['warna'] }}; --kg-lembut:{{ $j['lembut'] }};"
+                            wire:click="$set('saringJenis', '{{ $kunci }}')">
+                            <i class="bi bi-{{ $j['ikon'] }}"></i> {{ $j['label'] }}
+                        </button>
+                        @endforeach
+
                         {{-- Saringan Orcha hanya muncul bagi yang berwenang
                              melihatnya — izin yang sama dengan seluruh halaman
                              /admin/orcha/*. Dipisah dari perulangan jenis di
@@ -772,7 +785,17 @@ Kalender Kegiatan || lemon
                                 </div>
                                 @endif
 
-                                @if ($k->dariOrcha())
+                                @if ($k->dariCuti())
+                                {{-- Bayangan dari layar cuti. Menyuntingnya di sini
+                                     tidak mengubah apa pun, dan menghapusnya hanya
+                                     membuatnya muncul lagi saat halaman dimuat ulang. --}}
+                                <div class="mt-3">
+                                    <a href="{{ route('admin.asthana.cuti') }}" wire:navigate
+                                        class="btn btn-sm kg-btn kg-btn-kecil kg-ubah">
+                                        <i class="bi bi-box-arrow-up-right"></i> Buka Persetujuan Cuti
+                                    </a>
+                                </div>
+                                @elseif ($k->dariOrcha())
                                 {{-- Tidak bisa disunting dari sini. Yang berwenang
                                      mengubahnya halaman pendaftaran atau penyewaannya
                                      sendiri — baris ini cuma bayangannya, dan menyunting

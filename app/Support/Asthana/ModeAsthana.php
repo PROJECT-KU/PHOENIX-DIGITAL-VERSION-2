@@ -58,7 +58,10 @@ class ModeAsthana
         return [
             'pelamar_baru' => $boleh('view_pelamar') ? JobApplication::where('status', 'baru')->count() : 0,
             'pesan_belum_dibaca' => $boleh('view_message') ? Message::unread()->count() : 0,
-            'cuti_menunggu' => $boleh('approve_cuti') ? PengajuanCuti::menunggu()->count() : 0,
+            // Hanya yang sudah sampai tahap HR. Yang masih di atasannya belum
+            // jadi urusan layar ini, dan menghitungnya membuat lencana
+            // menunjukkan pekerjaan yang tidak bisa dikerjakan dari sana.
+            'cuti_menunggu' => $boleh('approve_cuti') ? PengajuanCuti::tahap('hr')->count() : 0,
             'lowongan_lewat_batas' => $boleh('view_lowongan')
                 ? Lowongan::active()->whereNotNull('batas_lamaran')->whereDate('batas_lamaran', '<', now()->toDateString())->count()
                 : 0,

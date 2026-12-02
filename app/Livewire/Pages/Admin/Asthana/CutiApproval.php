@@ -54,8 +54,22 @@ class CutiApproval extends Component
 
     public string $geserSelesai = '';
 
-    /** Id yang dicentang untuk disetujui sekaligus. */
+    /** Id yang dicentang untuk diputuskan sekaligus. */
     public array $terpilih = [];
+
+    /** Alasan tolak massal — wajib, sama seperti menolak satu per satu. */
+    public string $catatanMassal = '';
+
+    /** Saringan tahap: '' semua, 'atasan' tertahan di atasan, 'hr' siap diputuskan. */
+    #[Url(as: 'tahap', except: '')]
+    public string $tahapSaring = '';
+
+    /** Saringan rentang tanggal cuti. */
+    #[Url(as: 'dari', except: '')]
+    public string $dari = '';
+
+    #[Url(as: 'sampai', except: '')]
+    public string $sampai = '';
 
     /* ----- Pencatatan cuti oleh admin (atas nama karyawan) ----- */
 
@@ -73,7 +87,7 @@ class CutiApproval extends Component
 
     public function updated($nama): void
     {
-        if (in_array($nama, ['status', 'jenis', 'cari', 'tampil', 'tahun'], true)) {
+        if (in_array($nama, ['status', 'jenis', 'cari', 'tampil', 'tahun', 'tahapSaring', 'dari', 'sampai'], true)) {
             $this->resetPage();
         }
     }
@@ -90,7 +104,22 @@ class CutiApproval extends Component
             ->when($this->jenis !== '', fn ($q) => $q->where('jenis', $this->jenis))
             ->when($this->cari !== '', fn ($q) => $q->whereHas('user',
                 fn ($u) => $u->where('name', 'like', '%'.$this->cari.'%')))
+            ->when($this->tahapSaring !== '', fn ($q) => $q
+                ->where('status', 'diajukan')->where('tahap', $this->tahapSaring))
+            // Rentang: yang BERSINGGUNGAN, bukan yang seluruhnya di dalamnya —
+            // cuti 3 bulan tetap harus muncul saat menyaring satu minggu.
+            ->when($this->dari !== '', fn ($q) => $q->where('tanggal_selesai', '>=', $this->dari))
+            ->when($this->sampai !== '', fn ($q) => $q->where('tanggal_mulai', '<=', $this->sampai))
             ->orderByRaw("CASE WHEN status = 'diajukan' THEN 0 ELSE 1 END")
+            /*
+             | Yang MENDESAK lebih dulu, bukan yang terbaru.
+             |
+             | Pengajuan yang mulai besok dan yang mulai Maret sebelumnya
+             | terlihat sama persis, dan yang tenggatnya paling dekat justru
+             | terkubur di bawah. Di antara yang masih menunggu, yang tanggal
+             | berangkatnya paling dekat naik ke atas.
+             */
+            ->orderByRaw("CASE WHEN status = 'diajukan' THEN tanggal_mulai END ASC")
             ->latest('tanggal_mulai')
             ->paginate(15);
 
@@ -107,7 +136,14 @@ class CutiApproval extends Component
             'saldoPerUser' => $daftar->pluck('user')->filter()->unique('id')
                 ->mapWithKeys(fn ($u) => [$u->id => SaldoCuti::ringkas($u)]),
 
-            'jumlahMenunggu' => PengajuanCuti::menunggu()->count(),
+            'jumlahMenunggu' => PengajuanCuti::tahap('hr')->count(),
+
+            /*
+             | Yang tertahan di atasannya. Angka inilah yang menjawab "kenapa
+             | pengajuan si A belum sampai ke saya" — tanpa itu HR tidak punya
+             | cara tahu bahwa yang menghambat adalah atasan yang lupa.
+             */
+            'jumlahTertahan' => PengajuanCuti::tahap('atasan')->count(),
 
             // Daftar karyawan untuk pencatatan oleh admin. Hanya yang punya
             // data karyawan: tanpa tanggal bergabung, hak cutinya tak terhitung.
@@ -192,6 +228,22 @@ class CutiApproval extends Component
         }
 
         /*
+         | Yang masih menunggu atasan TIDAK bisa langsung disetujui HR.
+         |
+         | Melewatinya diam-diam membuat jenjangnya tidak ada artinya: atasan
+         | tidak pernah tahu anak buahnya cuti, dan tidak ada jejak bahwa
+         | pendapatnya dilewati. Harus lewat "Ambil alih" yang menuntut alasan
+         | dan mencatatnya.
+         */
+        if ($p->butuhAtasanDulu()) {
+            $this->addError('catatan',
+                'Pengajuan ini masih menunggu atasan ('.($p->atasan?->name ?? '—')
+                .'). Pakai tombol "Ambil alih" bila atasannya tidak kunjung memutuskan.');
+
+            return;
+        }
+
+        /*
          | Menyetujui SAMBIL menggeser tanggal.
          |
          | Keadaan yang sangat sering: cutinya boleh, tapi tidak di minggu itu.
@@ -241,6 +293,83 @@ class CutiApproval extends Component
     }
 
     /**
+     * Ambil alih tahap atasan.
+     *
+     * Untuk keadaan yang pasti terjadi: atasannya cuti, sakit, atau sekadar
+     * lupa, sementara tanggal berangkatnya makin dekat. Alasannya WAJIB dan
+     * tercatat di jejak — "disetujui" yang melompati atasannya dan
+     * "disetujui" yang melewati keduanya adalah dua hal berbeda.
+     */
+    public function ambilAlih(int $id): void
+    {
+        $this->validate(
+            ['catatan' => ['required', 'string', 'min:5', 'max:1000']],
+            ['catatan.required' => 'Tulis alasan mengambil alih, supaya bisa dijelaskan kalau ditanya.'],
+        );
+
+        $p = $this->ambilYangMasihMenunggu($id);
+
+        if (! $p) {
+            return;
+        }
+
+        if (! $p->butuhAtasanDulu()) {
+            session()->flash('error', 'Pengajuan ini sudah tidak di tahap atasan.');
+
+            return;
+        }
+
+        $p->ambilAlihAtasan(Auth::user(), $this->catatan);
+
+        // Tetap terbuka: admin biasanya langsung memutuskannya sesudah ini.
+        $this->catatan = '';
+        session()->flash('success', 'Tahap atasan diambil alih. Sekarang bisa Anda putuskan.');
+    }
+
+    /**
+     * Tolak beberapa pengajuan sekaligus.
+     *
+     * Alasannya WAJIB, sama seperti menolak satu per satu — penolakan tanpa
+     * alasan tetap berubah jadi percakapan WhatsApp, berapa pun jumlahnya.
+     */
+    public function tolakTerpilih(): void
+    {
+        $this->validate(
+            ['catatanMassal' => ['required', 'string', 'min:5', 'max:1000']],
+            ['catatanMassal.required' => 'Tulis alasan penolakan untuk semua yang dipilih.'],
+        );
+
+        $berhasil = 0;
+        $dilewati = 0;
+
+        foreach ($this->terpilih as $id) {
+            $p = PengajuanCuti::with('user')->find((int) $id);
+
+            if (! $p || $p->status !== 'diajukan') {
+                $dilewati++;
+
+                continue;
+            }
+
+            $p->tolak(Auth::user(), $this->catatanMassal);
+            $berhasil++;
+        }
+
+        $this->terpilih = [];
+        $this->catatanMassal = '';
+        $this->resetPage();
+
+        session()->flash('success', $berhasil.' pengajuan ditolak.'
+            .($dilewati > 0 ? ' '.$dilewati.' dilewati karena sudah diputuskan orang lain.' : ''));
+    }
+
+    /** Centang semua yang masih menunggu di halaman ini. */
+    public function pilihSemua(array $id): void
+    {
+        $this->terpilih = array_values(array_unique(array_merge($this->terpilih, $id)));
+    }
+
+    /**
      * Setujui beberapa pengajuan sekaligus.
      *
      * Yang sudah terlanjur diputuskan orang lain DILEWATI, bukan ditimpa, dan
@@ -255,7 +384,9 @@ class CutiApproval extends Component
         foreach ($this->terpilih as $id) {
             $p = PengajuanCuti::with('user')->find((int) $id);
 
-            if (! $p || $p->status !== 'diajukan') {
+            // Yang masih menunggu atasan dilewati: menyetujuinya massal akan
+            // melompati jenjangnya tanpa alasan tercatat.
+            if (! $p || $p->status !== 'diajukan' || $p->butuhAtasanDulu()) {
                 $dilewati++;
 
                 continue;
@@ -269,7 +400,7 @@ class CutiApproval extends Component
         $this->resetPage();
 
         session()->flash('success', $berhasil.' pengajuan disetujui.'
-            .($dilewati > 0 ? ' '.$dilewati.' dilewati karena sudah diputuskan orang lain.' : ''));
+            .($dilewati > 0 ? ' '.$dilewati.' dilewati — sudah diputuskan orang lain, atau masih menunggu atasan.' : ''));
     }
 
     public function tolak(int $id): void

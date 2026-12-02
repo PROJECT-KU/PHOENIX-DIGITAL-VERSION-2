@@ -28,6 +28,14 @@ Persetujuan Cuti &amp; Izin || lemon
                         @else
                             Tidak ada pengajuan yang menunggu keputusan.
                         @endif
+                        {{-- Angka inilah yang menjawab "kenapa pengajuan si A belum
+                             sampai ke saya". Tanpa itu HR tidak punya cara tahu bahwa
+                             yang menghambat adalah atasan yang lupa. --}}
+                        @if ($jumlahTertahan > 0)
+                            <span class="d-block">
+                                {{ $jumlahTertahan }} lagi masih tertahan di atasan masing-masing.
+                            </span>
+                        @endif
                     </span>
                 </p>
             </div>
@@ -205,17 +213,32 @@ Persetujuan Cuti &amp; Izin || lemon
             <div class="dsb-kartu-kepala">
                 <div class="dsb-kartu-kepala-kiri" style="flex:1">
                     <div class="row g-2">
-                        <div class="col-12 col-md-6">
+                        <div class="col-12 col-md-3">
                             <input type="search" class="dsb-isian" wire:model.live.debounce.400ms="cari"
                                 placeholder="Cari nama karyawan…" aria-label="Cari nama karyawan">
                         </div>
-                        <div class="col-12 col-md-6">
+                        <div class="col-12 col-md-3">
                             <select class="dsb-isian" wire:model.live="jenis" aria-label="Saring jenis">
                                 <option value="">Semua jenis</option>
                                 @foreach ($jenisSemua as $kunci => $a)
                                     <option value="{{ $kunci }}" @selected($jenis === $kunci)>{{ $a['label'] }}</option>
                                 @endforeach
                             </select>
+                        </div>
+                        <div class="col-12 col-md-3">
+                            <select class="dsb-isian" wire:model.live="tahapSaring" aria-label="Saring tahap">
+                                <option value="">Semua tahap</option>
+                                <option value="hr" @selected($tahapSaring === 'hr')>Siap saya putuskan</option>
+                                <option value="atasan" @selected($tahapSaring === 'atasan')>Tertahan di atasan</option>
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <input type="date" class="dsb-isian" wire:model.live="dari" aria-label="Cuti dari tanggal">
+                            <span class="dsb-label-ket">Bersinggungan sejak</span>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <input type="date" class="dsb-isian" wire:model.live="sampai" aria-label="Cuti sampai tanggal">
+                            <span class="dsb-label-ket">sampai</span>
                         </div>
                     </div>
                 </div>
@@ -225,14 +248,21 @@ Persetujuan Cuti &amp; Izin || lemon
                 <div class="ct-massal">
                     <span><b>{{ count($terpilih) }} pengajuan</b> dipilih.</span>
                     <span class="ct-massal-aksi">
+                        <input type="text" class="dsb-isian" style="min-width:240px"
+                            wire:model.defer="catatanMassal" placeholder="Alasan — wajib bila menolak">
                         <button type="button" class="dsb-tombol is-aman" wire:click="setujuiTerpilih"
-                            wire:loading.attr="disabled" wire:target="setujuiTerpilih">
+                            wire:loading.attr="disabled" wire:target="setujuiTerpilih,tolakTerpilih">
                             <i class="bi bi-check2-all"></i><span>Setujui semuanya</span>
+                        </button>
+                        <button type="button" class="dsb-tombol is-bahaya" wire:click="tolakTerpilih"
+                            wire:loading.attr="disabled" wire:target="setujuiTerpilih,tolakTerpilih">
+                            <i class="bi bi-x-lg"></i><span>Tolak semuanya</span>
                         </button>
                         <button type="button" class="dsb-tombol is-lembut" wire:click="$set('terpilih', [])">
                             <span>Batal pilih</span>
                         </button>
                     </span>
+                    @error('catatanMassal') <span class="dsb-galat w-100">{{ $message }}</span> @enderror
                 </div>
             @endif
 
@@ -255,7 +285,15 @@ Persetujuan Cuti &amp; Izin || lemon
                             <tr>
                                 {{-- Centang hanya untuk yang masih menunggu; baris
                                      yang sudah diputuskan tidak punya kotaknya. --}}
-                                <th style="width:34px"></th>
+                                <th style="width:34px">
+                                    @php $idMenunggu = $daftar->where('status', 'diajukan')->pluck('id')->all(); @endphp
+                                    @if ($idMenunggu)
+                                        <input type="checkbox" class="form-check-input"
+                                            wire:click="pilihSemua({{ json_encode($idMenunggu) }})"
+                                            @checked(count(array_diff($idMenunggu, $terpilih)) === 0)
+                                            aria-label="Pilih semua yang menunggu di halaman ini">
+                                    @endif
+                                </th>
                                 <th>Karyawan</th>
                                 <th>Jenis</th>
                                 <th>Tanggal</th>
@@ -296,7 +334,22 @@ Persetujuan Cuti &amp; Izin || lemon
                                                 class="dsb-tautan d-block"><i class="bi bi-paperclip"></i> Lampiran</a>
                                         @endif
                                     </td>
-                                    <td>{{ $p->rentang }}</td>
+                                    <td>
+                                        {{ $p->rentang }}
+                                        @if ($p->status === 'diajukan' && $p->tanggal_mulai)
+                                            @php $sisaHari = (int) now()->startOfDay()->diffInDays($p->tanggal_mulai, false); @endphp
+                                            {{-- Yang mulai besok dan yang mulai Maret sebelumnya
+                                                 terlihat sama persis. --}}
+                                            @if ($sisaHari < 0)
+                                                <span class="ct-mendesak is-lewat"><i class="bi bi-clock-history"></i> sudah lewat</span>
+                                            @elseif ($sisaHari <= 7)
+                                                <span class="ct-mendesak">
+                                                    <i class="bi bi-exclamation-circle"></i>
+                                                    {{ $sisaHari === 0 ? 'mulai hari ini' : 'mulai '.$sisaHari.' hari lagi' }}
+                                                </span>
+                                            @endif
+                                        @endif
+                                    </td>
                                     <td>{{ $p->jumlah_hari }}</td>
                                     <td>
                                         @if ($saldo)
@@ -310,6 +363,12 @@ Persetujuan Cuti &amp; Izin || lemon
                                     <td><span class="ct-alasan">{{ $p->alasan }}</span></td>
                                     <td>
                                         <span class="dsb-lencana {{ $p->status_warna }}">{{ $p->status_label }}</span>
+                                        @if ($p->status === 'diajukan')
+                                            <span class="dsb-label-ket d-block">{{ $p->menunggu_siapa }}</span>
+                                        @endif
+                                        @if ($p->diambil_alih)
+                                            <span class="dsb-label-ket d-block">Tahap atasan diambil alih.</span>
+                                        @endif
                                         @if ($p->diputuskan_at)
                                             <span class="dsb-label-ket d-block">
                                                 oleh {{ $p->pemutus?->name ?? '—' }},
@@ -411,8 +470,28 @@ Persetujuan Cuti &amp; Izin || lemon
                                                     placeholder="Mis. digeser karena bentrok jadwal proyek, atau surat dokternya belum terbaca."></textarea>
                                                 @error('catatan') <span class="dsb-galat">{{ $message }}</span> @enderror
 
+                                                @if ($p->butuhAtasanDulu())
+                                                    {{-- Jenjangnya tidak boleh dilompati diam-diam:
+                                                         atasan tidak akan pernah tahu anak buahnya
+                                                         cuti, dan tidak ada jejak bahwa pendapatnya
+                                                         dilewati. Mengambil alih menuntut alasan. --}}
+                                                    <div class="ct-bentrok">
+                                                        <i class="bi bi-hourglass-split"></i>
+                                                        <span>
+                                                            Masih menunggu <b>{{ $p->atasan?->name ?? 'atasan' }}</b>.
+                                                            Bila tidak kunjung diputuskan, Anda bisa mengambil alih —
+                                                            alasannya wajib dan tercatat di riwayat.
+                                                        </span>
+                                                    </div>
+                                                @endif
+
                                                 <div class="ct-putus-aksi">
-                                                    @if ($p->status === 'diajukan')
+                                                    @if ($p->butuhAtasanDulu())
+                                                        <button type="button" class="dsb-tombol is-awas" wire:click="ambilAlih({{ $p->id }})"
+                                                            wire:loading.attr="disabled" wire:target="ambilAlih">
+                                                            <i class="bi bi-box-arrow-in-right"></i><span>Ambil alih tahap atasan</span>
+                                                        </button>
+                                                    @elseif ($p->status === 'diajukan')
                                                         <button type="button" class="dsb-tombol is-aman" wire:click="setujui({{ $p->id }})"
                                                             wire:loading.attr="disabled" wire:target="setujui,tolak">
                                                             <i class="bi bi-check2"></i><span>Setujui</span>
