@@ -103,6 +103,28 @@ class CheckoutPage extends Component
 
     public function mount()
     {
+        $this->cart = $this->keranjangDariSesi();
+
+        if (empty($this->cart)) {
+            session()->flash('error', 'Keranjang Anda kosong');
+
+            return redirect()->route('shop.index');
+        }
+
+        $this->calculateTotal();
+    }
+
+    /**
+     * Keranjang dari SESI, sudah dinormalkan.
+     *
+     * Dipakai mount() DAN checkout(). $this->cart adalah properti publik
+     * Livewire: isinya ikut bolak-balik ke peramban dan apa pun yang kembali
+     * dari sana dipercaya begitu saja. Harga yang ditagih tidak boleh
+     * bersumber dari situ — sesi dipegang server dan tidak bisa disentuh
+     * pembeli.
+     */
+    private function keranjangDariSesi(): array
+    {
         $cart = session()->get('cart', []);
 
         // Baris paket disetel ulang mengikuti promo yang berlaku sekarang.
@@ -114,17 +136,10 @@ class CheckoutPage extends Component
             $cart[$key]['quantity'] = 1;
             $cart[$key]['subtotal'] = (int) ($item['price'] ?? $item['subtotal'] ?? 0);
         }
+
         session()->put('cart', $cart);
 
-        $this->cart = $cart;
-
-        if (empty($this->cart)) {
-            session()->flash('error', 'Keranjang Anda kosong');
-
-            return redirect()->route('shop.index');
-        }
-
-        $this->calculateTotal();
+        return $cart;
     }
 
     protected function formatIndonesianPhone(string $value): string
@@ -490,6 +505,94 @@ class CheckoutPage extends Component
         return collect($this->cart)->contains(fn ($i) => ($i['duration_type'] ?? '') === 'kredit');
     }
 
+    /**
+     * Hitung ulang SELURUH uang dari sumber yang dipegang server.
+     *
+     * CATATAN: ini BUKAN sebab potongan tak berinci di INV-20260901-0001 —
+     * sebab itu kolom poin yang tidak terdaftar di Order::$fillable, lihat
+     * keterangannya di app/Models/Order.php. Yang ditutup di sini cacat
+     * terpisah yang ditemukan saat menelusurinya.
+     *
+     * subtotal, totalDiscount, promoDiscount, pointsDiscount, finalTotal,
+     * uniqueCode, cart, promoValid, referralValid — semuanya properti PUBLIK
+     * Livewire. Artinya dikirim ke peramban setiap permintaan dan dipercaya
+     * begitu saja saat kembali. calculateTotal() dipanggil dari sembilan
+     * tempat, tapi TIDAK PERNAH dari checkout(): yang tersimpan adalah angka
+     * yang terakhir dipegang peramban, bukan hasil hitungan server.
+     *
+     * Itu persis bentuk kejadian di Orcha — kursi Rp 5,5 juta terbeli
+     * Rp 2.039 karena harga dari peramban dipakai apa adanya.
+     *
+     * Jadi di sini tiap masukan diambil ulang: keranjang dari sesi, pelanggan
+     * dan poinnya dari basis data, kode promo & referral divalidasi lagi.
+     * Sesudah ini total_discount PASTI sama dengan jumlah komponennya, sebab
+     * ketiganya lahir dari satu perhitungan yang sama.
+     */
+    private function hitungUlangDiServer(): void
+    {
+        $this->cart = $this->keranjangDariSesi();
+
+        // Pelanggan dibaca ulang: saldo poinnya bisa berubah di sela — dipakai
+        // di tab lain, atau hangus karena ganti tahun.
+        $pelanggan = Customer::where('no_hp', $this->no_hp)
+            ->orWhere('email', $this->email)
+            ->first();
+
+        $this->foundCustomer = $pelanggan;
+
+        if ($pelanggan) {
+            $pelanggan->applyYearlyExpiry();
+        }
+
+        if ($pelanggan && $pelanggan->status_member === 'active' && $pelanggan->point > 0) {
+            $this->availablePoints = $pelanggan->point;
+            $this->pointsValue = $pelanggan->getPointValue();
+        } else {
+            // Tidak berhak memakai poin -> permintaannya diabaikan, bukan
+            // dipercaya dari peramban.
+            $this->availablePoints = 0;
+            $this->pointsValue = 0;
+            $this->usePoints = false;
+        }
+
+        $subtotal = array_sum(array_column($this->cart, 'subtotal'));
+
+        // Kode promo divalidasi LAGI: bisa kedaluwarsa atau kuotanya habis
+        // selagi pembeli mengisi borang.
+        $this->promoValid = filled($this->kodePromo)
+            && (bool) ($this->promoService->validateKodePromo(
+                $this->kodePromo,
+                $pelanggan,
+                $subtotal
+            )['valid'] ?? false);
+
+        // Referral: hanya berlaku untuk pembelian PERTAMA, dan perujuknya
+        // harus masih aktif.
+        $perujuk = null;
+
+        if (filled($this->referralCode)) {
+            $perujuk = Customer::where('kode_ref', strtoupper(trim($this->referralCode)))
+                ->where('status_member', 'active')
+                ->first();
+        }
+
+        $this->referralValid = (bool) $perujuk
+            && (! $pelanggan || ! $pelanggan->hasTransactions());
+        $this->referrerId = $this->referralValid ? $perujuk->id : null;
+
+        /*
+         | Kode unik dijaga di rentangnya sendiri (500–999). Angkanya ikut
+         | ditagihkan, jadi nilai dari peramban yang di luar rentang —
+         | termasuk 0, yang membuat tagihan tidak bisa dicocokkan dengan
+         | mutasi bank — diganti dengan yang baru oleh calculateTotal().
+         */
+        if ($this->uniqueCode < 500 || $this->uniqueCode > 999) {
+            $this->uniqueCode = 0;
+        }
+
+        $this->calculateTotal();
+    }
+
     public function checkout()
     {
         $this->validate();
@@ -526,6 +629,50 @@ class CheckoutPage extends Component
         $pemilikEmail = Customer::where('email', $this->email)->first();
         if ($pemilikEmail && $pemilikEmail->no_hp !== $this->no_hp) {
             $this->addError('email', 'Email ini sudah terdaftar dengan nomor HP lain. Gunakan email lain, atau isi nomor HP yang terdaftar dengan email ini.');
+
+            return;
+        }
+
+        /*
+         | SEMUA uang dihitung ulang di sini, sebelum apa pun disimpan.
+         |
+         | Yang disimpan di bawah tidak lagi berasal dari properti yang
+         | dikirim peramban, melainkan dari perhitungan ini. Lihat
+         | hitungUlangDiServer().
+         */
+        /*
+         | Yang dibandingkan adalah harga BERSIH (subtotal − potongan), bukan
+         | finalTotal. finalTotal memuat kode unik acak 500–999, dan kode itu
+         | bisa terbit baru di perhitungan ulang — selisih kode unik akan
+         | terbaca sebagai "harga naik" padahal harganya tidak bergerak
+         | sedikit pun.
+         */
+        $bersihSebelum = max(0, (int) $this->subtotal - (int) $this->totalDiscount);
+
+        $this->hitungUlangDiServer();
+
+        $bersihSesudah = max(0, (int) $this->subtotal - (int) $this->totalDiscount);
+
+        /*
+         | Harganya NAIK sejak halaman dibuka — promo berakhir, kuotanya
+         | habis, atau poinnya sudah terpakai di tempat lain.
+         |
+         | Menagih diam-diam lebih besar daripada yang tertera jauh lebih
+         | buruk daripada cacat yang sedang ditutup ini, jadi pesanannya tidak
+         | dibuat. Angka di halaman sudah diperbarui oleh perhitungan di atas,
+         | sehingga pembeli melihat total yang baru dan bisa memutuskan
+         | sendiri.
+         |
+         | Lewat event, BUKAN session()->flash: halaman checkout tidak
+         | menampilkan flash 'error' sama sekali — pembeli hanya akan melihat
+         | tombol Bayar yang seolah tidak bereaksi.
+         */
+        if ($bersihSesudah > $bersihSebelum) {
+            $this->dispatch(
+                'cart-error',
+                message: 'Harga pesanan berubah sejak halaman ini dibuka — promo atau potongannya sudah tidak berlaku. '
+                    .'Rinciannya sudah diperbarui di atas. Silakan periksa totalnya, lalu tekan Bayar lagi.'
+            );
 
             return;
         }
