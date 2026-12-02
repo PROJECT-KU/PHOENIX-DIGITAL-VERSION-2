@@ -421,4 +421,26 @@
     @media (max-width: 575.98px) {
         .ct-baca { flex-direction: column; align-items: flex-start; gap: 8px; }
     }
+
+    /* ===== Pembacaan hari SAAT berada di dalam kartu aturan =====
+       Di dalam kartu ia tidak lagi butuh bingkainya sendiri — kotak di dalam
+       kotak membuat rel kanan terbaca seperti tumpukan peringatan. Cukup
+       garis pemisah dan latar yang sedikit lebih terang. */
+    .ct-rel-kartu .ct-baca {
+        margin-top: 14px;
+        padding: 12px 0 0;
+        border: 0;
+        border-top: 1px solid #e9e5ff;
+        border-radius: 0;
+        background: transparent;
+    }
+
+    .ct-rel-kartu .ct-baca.is-terbaca { color: #0f766e; }
+    .ct-rel-kartu .ct-baca.is-terbalik { color: #9f1239; }
+    .ct-rel-kartu .ct-baca.is-nol { color: #92400e; }
+    .ct-rel-kartu .ct-baca.is-kosong { color: #6b7280; }
+
+    /* Rel kanan ikut setinggi kolom isian: kartunya meregang, jadi tidak ada
+       lagi ruang menganggur di bawahnya saat borang panjang. */
+    .ct-rel { align-content: start; }
 </style>
