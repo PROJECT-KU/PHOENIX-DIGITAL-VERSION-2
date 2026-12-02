@@ -37,47 +37,6 @@
     }
 
 
-    /* ===== Deret saringan status ===== */
-    .ct-saring {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        margin-bottom: 14px;
-    }
-
-    .ct-saring-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        padding: 8px 14px;
-        border: 1px solid var(--dsb-garis, #e6e8f2);
-        border-radius: 999px;
-        background: #fff;
-        color: #475569;
-        font-size: .84rem;
-        font-weight: 600;
-        line-height: 1;
-    }
-
-    .ct-saring-btn b {
-        padding: 1px 7px;
-        border-radius: 999px;
-        background: #f1f5f9;
-        color: #334155;
-        font-size: .74rem;
-    }
-
-    .ct-saring-btn.is-aktif {
-        border-color: transparent;
-        background: #7c3aed;
-        color: #fff;
-    }
-
-    .ct-saring-btn.is-aktif b {
-        background: rgba(255, 255, 255, .22);
-        color: #fff;
-    }
-
     /* ===== Petak keputusan admin ===== */
     .ct-putus {
         margin-top: 10px;
@@ -266,5 +225,37 @@
         background: #f8fafc;
         border-top: 2px solid var(--dsb-garis, #e6e8f2);
         font-size: .9rem;
+    }
+
+    /* ===== Saringan: PETAK, bukan kolom Bootstrap =====
+       Versi sebelumnya memakai row/col dan menyisakan separuh kartu kosong di
+       layar lebar. Dengan petak, berapa pun jumlah isiannya, lebarnya terbagi
+       habis. Mengikuti .pt-saring milik Pesanan Toko. */
+    .ct-saring-petak {
+        display: grid;
+        gap: 12px;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    @media (max-width: 991.98px) {
+        .ct-saring-petak { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .ct-saring-petak > .dsb-medan:first-child { grid-column: 1 / -1; }
+    }
+
+    @media (max-width: 575.98px) {
+        .ct-saring-petak { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    .ct-saring-kaki {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 12px;
+        padding-top: 12px;
+        border-top: 1px solid var(--dsb-garis, #e6e8f2);
+        font-size: .82rem;
+        color: #64748b;
     }
 </style>

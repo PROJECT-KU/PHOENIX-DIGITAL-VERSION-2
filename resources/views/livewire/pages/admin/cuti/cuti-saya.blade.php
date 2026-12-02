@@ -2,12 +2,15 @@
 Cuti &amp; Izin Saya || lemon
 @stop
 <div>
+    {{-- Kerangka SAMA dengan Pesanan Toko: dasbor (dsb-*) + kartu tab
+         bersama (pt-kartu-tab). Lihat partials/kartu-tab-gaya. --}}
     @include('livewire.pages.admin.partials.dasbor-gaya')
+    @include('livewire.pages.admin.partials.kartu-tab-gaya')
     @include('livewire.pages.admin.cuti.partials.cuti-gaya')
 
     <div class="dsb">
         {{-- ================== KEPALA ================== --}}
-        <header class="dsb-hero">
+        <header class="dsb-hero pt-hero-daftar">
             <div class="dsb-hero-teks">
                 <h1 class="dsb-salam">Cuti &amp; Izin Saya</h1>
                 <p class="dsb-hero-ket">
@@ -54,17 +57,40 @@ Cuti &amp; Izin Saya || lemon
              Menampilkannya untuk semua orang berarti tiap karyawan melihat
              tab kosong yang tidak pernah ada isinya. --}}
         @if ($jumlahTim > 0 || $tab === 'tim')
-            <nav class="ct-saring" aria-label="Pilih tampilan">
-                <button type="button" class="ct-saring-btn {{ $tab === 'saya' ? 'is-aktif' : '' }}"
-                    wire:click="$set('tab', 'saya')">
-                    <i class="bi bi-person"></i>Pengajuan Saya
-                </button>
-                <button type="button" class="ct-saring-btn {{ $tab === 'tim' ? 'is-aktif' : '' }}"
-                    wire:click="$set('tab', 'tim')">
-                    <i class="bi bi-people"></i>Persetujuan Tim
-                    @if ($jumlahTim > 0)<b>{{ $jumlahTim }}</b>@endif
-                </button>
-            </nav>
+            {{-- Kartu tab berangka, sama dengan Pesanan Toko: angkanya membuat
+                 tumpukan yang menunggu keputusan menonjol tanpa harus diklik. --}}
+            <div class="dsb-rak dsb-bagian">
+                <div class="k-12">
+                    <div class="pt-grup-deret" style="--grup-kolom: minmax(0, 1fr)">
+                        <nav class="pt-grup" aria-label="Pilih tampilan">
+                            <div class="pt-grup-kepala">
+                                <span class="pt-grup-judul">Tampilan</span>
+                                <span class="pt-grup-ket">Pengajuan sendiri atau keputusan untuk tim</span>
+                            </div>
+                            <div class="pt-kartu-deret" style="--n: 2">
+                                <button type="button" style="--c: #7c3aed"
+                                    class="pt-kartu-tab {{ $tab === 'saya' ? 'is-aktif' : '' }}"
+                                    wire:click="$set('tab', 'saya')" aria-pressed="{{ $tab === 'saya' ? 'true' : 'false' }}">
+                                    <span class="pt-kartu-ikon"><i class="bi bi-person-fill"></i></span>
+                                    <span class="pt-kartu-teks">
+                                        <span class="pt-kartu-angka">{{ $daftar->total() }}</span>
+                                        <span class="pt-kartu-label">Pengajuan Saya</span>
+                                    </span>
+                                </button>
+                                <button type="button" style="--c: #d97706"
+                                    class="pt-kartu-tab {{ $tab === 'tim' ? 'is-aktif' : '' }} {{ $jumlahTim === 0 ? 'is-nol' : '' }}"
+                                    wire:click="$set('tab', 'tim')" aria-pressed="{{ $tab === 'tim' ? 'true' : 'false' }}">
+                                    <span class="pt-kartu-ikon"><i class="bi bi-people-fill"></i></span>
+                                    <span class="pt-kartu-teks">
+                                        <span class="pt-kartu-angka">{{ $jumlahTim }}</span>
+                                        <span class="pt-kartu-label">Persetujuan Tim</span>
+                                    </span>
+                                </button>
+                            </div>
+                        </nav>
+                    </div>
+                </div>
+            </div>
         @endif
 
         @if ($tab === 'tim')

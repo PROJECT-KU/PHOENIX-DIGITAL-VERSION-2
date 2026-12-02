@@ -1250,3 +1250,46 @@ test('layar cuti memberi label kolom untuk tampilan ponsel', function () {
             $berkas.' kekurangan data-judul; di ponsel selnya jadi angka tanpa label.');
     }
 });
+
+/* --------------------------- RUPA: IKUT PESANAN TOKO ----------------------- */
+
+test('layar cuti memakai kerangka rupa yang sama dengan Pesanan Toko', function () {
+    foreach ([
+        'livewire/pages/admin/cuti/cuti-saya.blade.php',
+        'livewire/pages/admin/asthana/cuti-approval.blade.php',
+    ] as $berkas) {
+        $isi = file_get_contents(resource_path('views/'.$berkas));
+
+        // Kartu tab bersama — partial yang sama dipakai Pesanan Toko, Pelamar,
+        // dan Lowongan. Tanpa include-nya, kartunya digambar tanpa gaya.
+        expect(str_contains($isi, 'partials.kartu-tab-gaya'))->toBeTrue(
+            $berkas.' tidak menyertakan kartu-tab-gaya.');
+
+        expect(str_contains($isi, 'pt-kartu-tab'))->toBeTrue(
+            $berkas.' tidak memakai kartu tab berangka.');
+
+        expect(str_contains($isi, 'pt-hero-daftar'))->toBeTrue(
+            $berkas.' tidak memakai kepala halaman versi daftar.');
+    }
+});
+
+test('tidak ada dua baris saringan status yang berdampingan', function () {
+    $isi = file_get_contents(resource_path('views/livewire/pages/admin/asthana/cuti-approval.blade.php'));
+
+    /*
+     | Deret pil lama sempat berdampingan dengan kartu tab baru: dua baris
+     | saringan status di layar yang sama, dan tidak ada yang bisa memastikan
+     | mana yang sedang berlaku.
+     */
+    expect(str_contains($isi, 'ct-saring-btn'))->toBeFalse(
+        'Deret pil lama masih ada; sudah digantikan kartu tab berangka.');
+});
+
+test('saringan memakai petak, bukan kolom yang menyisakan ruang kosong', function () {
+    $isi = file_get_contents(resource_path('views/livewire/pages/admin/asthana/cuti-approval.blade.php'));
+    $gaya = file_get_contents(resource_path('views/livewire/pages/admin/cuti/partials/cuti-gaya.blade.php'));
+
+    // Versi row/col Bootstrap menyisakan separuh kartu kosong di layar lebar.
+    expect(str_contains($isi, 'ct-saring-petak'))->toBeTrue();
+    expect(str_contains($gaya, 'grid-template-columns'))->toBeTrue();
+});

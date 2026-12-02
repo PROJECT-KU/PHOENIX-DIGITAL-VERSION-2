@@ -2,22 +2,15 @@
 Persetujuan Cuti &amp; Izin || lemon
 @stop
 <div>
+    {{-- Kerangka SAMA dengan Pesanan Toko: dasbor (dsb-*) + kartu tab
+         bersama (pt-kartu-tab). Lihat partials/kartu-tab-gaya. --}}
     @include('livewire.pages.admin.partials.dasbor-gaya')
+    @include('livewire.pages.admin.partials.kartu-tab-gaya')
     @include('livewire.pages.admin.cuti.partials.cuti-gaya')
-
-    @php
-        $saringan = [
-            'diajukan' => ['Menunggu', 'bi-hourglass-split'],
-            'disetujui' => ['Disetujui', 'bi-check2-circle'],
-            'ditolak' => ['Ditolak', 'bi-x-circle'],
-            'dibatalkan' => ['Dibatalkan', 'bi-slash-circle'],
-            '' => ['Semua', 'bi-list-ul'],
-        ];
-    @endphp
 
     <div class="dsb">
         {{-- ================== KEPALA ================== --}}
-        <header class="dsb-hero">
+        <header class="dsb-hero pt-hero-daftar">
             <div class="dsb-hero-teks">
                 <h1 class="dsb-salam">Persetujuan Cuti &amp; Izin</h1>
                 <p class="dsb-hero-ket">
@@ -202,17 +195,88 @@ Persetujuan Cuti &amp; Izin || lemon
             </div>
         @endif
 
-        {{-- ================== TAB ================== --}}
-        <nav class="ct-saring" aria-label="Pilih tampilan">
-            <button type="button" class="ct-saring-btn {{ $tampil === 'pengajuan' ? 'is-aktif' : '' }}"
-                wire:click="$set('tampil', 'pengajuan')" aria-pressed="{{ $tampil === 'pengajuan' ? 'true' : 'false' }}">
-                <i class="bi bi-list-check"></i>Pengajuan
-            </button>
-            <button type="button" class="ct-saring-btn {{ $tampil === 'saldo' ? 'is-aktif' : '' }}"
-                wire:click="$set('tampil', 'saldo')" aria-pressed="{{ $tampil === 'saldo' ? 'true' : 'false' }}">
-                <i class="bi bi-wallet2"></i>Rekap Saldo
-            </button>
-        </nav>
+        {{-- ================== TAB ==================
+             Dua kelompok, mengikuti Pesanan Toko: "cara melihat" di kiri dan
+             "status" di kanan. Kartunya berangka supaya tumpukan yang perlu
+             dikerjakan menonjol tanpa harus diklik satu per satu. --}}
+        @php
+            $tabTampil = [
+                ['pengajuan', 'Pengajuan', 'bi-list-check', '#7c3aed', $hitungSemua],
+                ['saldo', 'Rekap Saldo', 'bi-wallet2', '#0d9488', null],
+            ];
+            $tabStatus = [
+                ['', 'Semua', 'bi-grid-fill', '#7c3aed', $hitungSemua],
+                ['diajukan', 'Menunggu', 'bi-hourglass-split', '#d97706', $hitungStatus['diajukan'] ?? 0],
+                ['disetujui', 'Disetujui', 'bi-check2-circle', '#16a34a', $hitungStatus['disetujui'] ?? 0],
+                ['ditolak', 'Ditolak', 'bi-x-circle', '#e11d48', $hitungStatus['ditolak'] ?? 0],
+                ['dibatalkan', 'Dibatalkan', 'bi-slash-circle', '#64748b', $hitungStatus['dibatalkan'] ?? 0],
+            ];
+        @endphp
+
+        <div class="dsb-rak dsb-bagian">
+            <div class="k-12">
+                <div class="pt-grup-deret">
+                    <nav class="pt-grup" aria-label="Status pengajuan">
+                        <div class="pt-grup-kepala">
+                            <span class="pt-grup-judul">Status pengajuan</span>
+                            <span class="pt-grup-ket">Menurut tahap keputusannya</span>
+                        </div>
+                        <div class="pt-kartu-deret" style="--n: 5">
+                            @foreach ($tabStatus as [$nilai, $label, $ikon, $warna, $angka])
+                                <button type="button" style="--c: {{ $warna }}"
+                                    class="pt-kartu-tab {{ $tampil === 'pengajuan' && $status === $nilai ? 'is-aktif' : '' }} {{ $angka === 0 ? 'is-nol' : '' }}"
+                                    wire:click="$set('tampil', 'pengajuan'); $set('status', '{{ $nilai }}')"
+                                    aria-pressed="{{ $tampil === 'pengajuan' && $status === $nilai ? 'true' : 'false' }}">
+                                    <span class="pt-kartu-ikon"><i class="bi {{ $ikon }}"></i></span>
+                                    <span class="pt-kartu-teks">
+                                        <span class="pt-kartu-angka">{{ number_format($angka, 0, ',', '.') }}</span>
+                                        <span class="pt-kartu-label">{{ $label }}</span>
+                                    </span>
+                                </button>
+                            @endforeach
+                        </div>
+                    </nav>
+
+                    <nav class="pt-grup" aria-label="Perlu ditindaklanjuti">
+                        <div class="pt-grup-kepala">
+                            <span class="pt-grup-judul">Perlu ditindaklanjuti</span>
+                            <span class="pt-grup-ket">Siapa yang sedang ditunggu</span>
+                        </div>
+                        <div class="pt-kartu-deret" style="--n: 3">
+                            <button type="button" style="--c: #0284c7"
+                                class="pt-kartu-tab {{ $tampil === 'pengajuan' && $tahapSaring === 'hr' ? 'is-aktif' : '' }} {{ $jumlahMenunggu === 0 ? 'is-nol' : '' }}"
+                                wire:click="$set('tampil', 'pengajuan'); $set('tahapSaring', 'hr')">
+                                <span class="pt-kartu-ikon"><i class="bi bi-person-check-fill"></i></span>
+                                <span class="pt-kartu-teks">
+                                    <span class="pt-kartu-angka">{{ $jumlahMenunggu }}</span>
+                                    <span class="pt-kartu-label">Siap diputuskan</span>
+                                </span>
+                            </button>
+                            {{-- Angka inilah yang menjawab "kenapa pengajuan si A
+                                 belum sampai ke saya". --}}
+                            <button type="button" style="--c: #ea580c"
+                                class="pt-kartu-tab {{ $tampil === 'pengajuan' && $tahapSaring === 'atasan' ? 'is-aktif' : '' }} {{ $jumlahTertahan === 0 ? 'is-nol' : '' }}"
+                                wire:click="$set('tampil', 'pengajuan'); $set('tahapSaring', 'atasan')">
+                                <span class="pt-kartu-ikon"><i class="bi bi-hourglass-split"></i></span>
+                                <span class="pt-kartu-teks">
+                                    <span class="pt-kartu-angka">{{ $jumlahTertahan }}</span>
+                                    <span class="pt-kartu-label">Tertahan di atasan</span>
+                                </span>
+                            </button>
+                            <button type="button" style="--c: #0d9488"
+                                class="pt-kartu-tab {{ $tampil === 'saldo' ? 'is-aktif' : '' }}"
+                                wire:click="$set('tampil', 'saldo')">
+                                <span class="pt-kartu-ikon"><i class="bi bi-wallet2"></i></span>
+                                <span class="pt-kartu-teks">
+                                    <span class="pt-kartu-angka">{{ $jumlahKaryawan }}</span>
+                                    <span class="pt-kartu-label">Rekap saldo</span>
+                                </span>
+                            </button>
+                        </div>
+                    </nav>
+                </div>
+            </div>
+        </div>
 
         @if ($tampil === 'saldo')
             {{-- ================== REKAP SALDO ==================
@@ -292,52 +356,58 @@ Persetujuan Cuti &amp; Izin || lemon
             </div>
         @else
 
-        {{-- ================== SARINGAN ================== --}}
-        <nav class="ct-saring" aria-label="Saring menurut status">
-            @foreach ($saringan as $nilai => [$label, $ikon])
-                <button type="button" class="ct-saring-btn {{ $status === $nilai ? 'is-aktif' : '' }}"
-                    wire:click="$set('status', '{{ $nilai }}')" aria-pressed="{{ $status === $nilai ? 'true' : 'false' }}">
-                    <i class="bi {{ $ikon }}"></i>{{ $label }}
-                    @if ($nilai === 'diajukan' && $jumlahMenunggu > 0)
-                        <b>{{ $jumlahMenunggu }}</b>
-                    @endif
-                </button>
-            @endforeach
-        </nav>
-
         <div class="dsb-kartu">
-            <div class="dsb-kartu-kepala">
-                <div class="dsb-kartu-kepala-kiri" style="flex:1">
-                    <div class="row g-2">
-                        <div class="col-12 col-md-3">
-                            <input type="search" class="dsb-isian" wire:model.live.debounce.400ms="cari"
-                                placeholder="Cari nama karyawan…" aria-label="Cari nama karyawan">
-                        </div>
-                        <div class="col-12 col-md-3">
-                            <select class="dsb-isian" wire:model.live="jenis" aria-label="Saring jenis">
-                                <option value="">Semua jenis</option>
-                                @foreach ($jenisSemua as $kunci => $a)
-                                    <option value="{{ $kunci }}" @selected($jenis === $kunci)>{{ $a['label'] }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <div class="col-12 col-md-3">
-                            <select class="dsb-isian" wire:model.live="tahapSaring" aria-label="Saring tahap">
-                                <option value="">Semua tahap</option>
-                                <option value="hr" @selected($tahapSaring === 'hr')>Siap saya putuskan</option>
-                                <option value="atasan" @selected($tahapSaring === 'atasan')>Tertahan di atasan</option>
-                            </select>
-                        </div>
-                        <div class="col-6 col-md-3">
-                            <input type="date" class="dsb-isian" wire:model.live="dari" aria-label="Cuti dari tanggal">
-                            <span class="dsb-label-ket">Bersinggungan sejak</span>
-                        </div>
-                        <div class="col-6 col-md-3">
-                            <input type="date" class="dsb-isian" wire:model.live="sampai" aria-label="Cuti sampai tanggal">
-                            <span class="dsb-label-ket">sampai</span>
+            {{-- ================== SARINGAN ==================
+                 Petak, bukan kolom Bootstrap: dengan grid, isian memenuhi
+                 seluruh lebar kartu berapa pun jumlahnya. Versi sebelumnya
+                 memakai row/col dan menyisakan separuh kartu kosong di layar
+                 lebar. Mengikuti .pt-saring milik Pesanan Toko. --}}
+            <div class="dsb-kartu-isi">
+                <div class="ct-saring-petak">
+                    <div class="dsb-medan">
+                        <label class="dsb-label" for="ct-cari">Cari</label>
+                        <div class="dsb-cari">
+                            <i class="bi bi-search"></i>
+                            <input id="ct-cari" type="search" class="dsb-isian"
+                                wire:model.live.debounce.400ms="cari" placeholder="Nama karyawan…">
+                            @if ($cari !== '')
+                                <button type="button" class="dsb-cari-hapus" wire:click="$set('cari', '')" title="Hapus pencarian">
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            @endif
                         </div>
                     </div>
+
+                    <div class="dsb-medan">
+                        <label class="dsb-label" for="ct-jenis">Jenis</label>
+                        <select id="ct-jenis" class="dsb-isian" wire:model.live="jenis">
+                            <option value="">Semua jenis</option>
+                            @foreach ($jenisSemua as $kunci => $a)
+                                <option value="{{ $kunci }}" @selected($jenis === $kunci)>{{ $a['label'] }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="dsb-medan">
+                        <label class="dsb-label" for="ct-dari">Bersinggungan sejak</label>
+                        <input id="ct-dari" type="date" class="dsb-isian" wire:model.live="dari">
+                    </div>
+
+                    <div class="dsb-medan">
+                        <label class="dsb-label" for="ct-sampai">sampai</label>
+                        <input id="ct-sampai" type="date" class="dsb-isian" wire:model.live="sampai">
+                    </div>
                 </div>
+
+                @if ($cari !== '' || $jenis !== '' || $dari !== '' || $sampai !== '' || $tahapSaring !== '')
+                    <div class="ct-saring-kaki">
+                        <span>Saringan sedang aktif.</span>
+                        <button type="button" class="dsb-tombol is-lembut"
+                            wire:click="$set('cari', ''); $set('jenis', ''); $set('dari', ''); $set('sampai', ''); $set('tahapSaring', '')">
+                            <i class="bi bi-arrow-counterclockwise"></i><span>Hapus saringan</span>
+                        </button>
+                    </div>
+                @endif
             </div>
 
             @if (count($terpilih) > 0)

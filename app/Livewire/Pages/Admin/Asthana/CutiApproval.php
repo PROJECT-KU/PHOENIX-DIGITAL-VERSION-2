@@ -152,6 +152,23 @@ class CutiApproval extends Component
             'jumlahMenunggu' => PengajuanCuti::tahap('hr')->count(),
 
             /*
+             | Angka tiap tab, dihitung sekali dengan SATU kueri.
+             |
+             | Kartu tab tanpa angka memaksa admin mengklik satu per satu
+             | untuk tahu mana yang ada isinya — dan tab kosong yang terlihat
+             | sama dengan tab berisi membuat tumpukan yang perlu dikerjakan
+             | tidak pernah menonjol.
+             */
+            'hitungStatus' => PengajuanCuti::selectRaw('status, COUNT(*) as n')
+                ->groupBy('status')->pluck('n', 'status'),
+
+            'hitungSemua' => PengajuanCuti::count(),
+
+            // Angka di kartu "Rekap saldo". Tahun bukan hitungan, dan
+            // kartu berangka yang isinya tahun terbaca seperti jumlah.
+            'jumlahKaryawan' => User::whereHas('detail')->count(),
+
+            /*
              | Yang tertahan di atasannya. Angka inilah yang menjawab "kenapa
              | pengajuan si A belum sampai ke saya" — tanpa itu HR tidak punya
              | cara tahu bahwa yang menghambat adalah atasan yang lupa.
