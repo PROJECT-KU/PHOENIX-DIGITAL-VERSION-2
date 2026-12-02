@@ -544,4 +544,27 @@
     .ct-titik.is-tunggu { background: #f59e0b; }
     .ct-titik.is-rencana { background: #0d9488; }
     .ct-titik.is-sisa { background: #eef2f7; border: 1px solid #cbd5e1; }
+
+    /* ===== Jenis yang belum jadi hak ===== */
+    .ct-rel-kartu.is-tolak { background: #fff1f2; border-color: #fecdd3; }
+    .ct-rel-kartu.is-tolak .ct-rel-judul { color: #9f1239; }
+    .ct-rel-kartu.is-tolak .ct-rel-teks { color: #881337; }
+
+    /* Pilihan yang dimatikan tetap TERBACA, tidak sekadar pudar sampai hilang:
+       karyawan perlu tahu jenis itu ADA dan kelak bisa dipakai — bukan mengira
+       perusahaan tidak punya cuti tahunan sama sekali. */
+    .dsb-isian option:disabled { color: #94a3b8; }
+
+    .ct-kirim-tolak {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-right: auto;
+        font-size: .82rem;
+        font-weight: 600;
+        color: #9f1239;
+    }
+
+    /* Tombol kirim yang dimatikan terlihat mati, bukan cuma tidak bereaksi. */
+    .dsb-tombol:disabled { opacity: .5; cursor: not-allowed; }
 </style>

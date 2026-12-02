@@ -254,15 +254,26 @@ Cuti &amp; Izin Saya || lemon
                             <div class="ct-borang-isi">
                                 <div class="dsb-medan">
                                     <label class="dsb-label" for="ctJenis">Jenis <span class="text-danger">*</span></label>
+                                    {{-- Jenis yang belum jadi hak orang ini DIMATIKAN, dan
+                                         sebabnya ditulis di labelnya sendiri. Spanduk
+                                         peringatan di atas halaman tidak menghentikan siapa
+                                         pun: karyawan awam tetap memilih "Cuti Tahunan",
+                                         mengisi borang, menekan Kirim, lalu ditolak. --}}
                                     <select id="ctJenis" class="dsb-isian" wire:model.live="jenis">
                                         <optgroup label="Cuti">
                                             @foreach ($kelompok['cuti'] as $kunci => $a)
-                                                <option value="{{ $kunci }}" @selected($jenis === $kunci)>{{ $a['label'] }}</option>
+                                                <option value="{{ $kunci }}" @selected($jenis === $kunci)
+                                                    @disabled(! ($izinJenis[$kunci]['boleh'] ?? false))>
+                                                    {{ $a['label'] }}{{ ($izinJenis[$kunci]['boleh'] ?? false) ? '' : ' — belum bisa' }}
+                                                </option>
                                             @endforeach
                                         </optgroup>
                                         <optgroup label="Izin">
                                             @foreach ($kelompok['izin'] as $kunci => $a)
-                                                <option value="{{ $kunci }}" @selected($jenis === $kunci)>{{ $a['label'] }}</option>
+                                                <option value="{{ $kunci }}" @selected($jenis === $kunci)
+                                                    @disabled(! ($izinJenis[$kunci]['boleh'] ?? false))>
+                                                    {{ $a['label'] }}{{ ($izinJenis[$kunci]['boleh'] ?? false) ? '' : ' — belum bisa' }}
+                                                </option>
                                             @endforeach
                                         </optgroup>
                                     </select>
@@ -411,6 +422,20 @@ Cuti &amp; Izin Saya || lemon
                                  memunculkannya hanya sebagai pesan galat sesudah
                                  ditolak memaksa orang menebak dulu. --}}
                             <aside class="ct-rel">
+                                {{-- Jenis terpilih belum jadi hak: sebabnya dinyatakan di
+                                     tempat yang paling terlihat, dan tombol kirim dimatikan.
+                                     Ditolak SEBELUM diisi jauh lebih murah daripada ditolak
+                                     sesudah borangnya penuh. --}}
+                                @if (! $bolehJenisIni)
+                                    <div class="ct-rel-kartu is-tolak">
+                                        <p class="ct-rel-judul"><i class="bi bi-lock-fill"></i> Belum bisa diajukan</p>
+                                        <p class="ct-rel-teks">{{ $alasanTolakJenis ?? 'Jenis ini belum bisa Anda ajukan.' }}</p>
+                                        <p class="ct-rel-teks">
+                                            Pilih jenis lain yang tidak bertanda <b>“belum bisa”</b> di daftar Jenis.
+                                        </p>
+                                    </div>
+                                @endif
+
                                 @if ($aturanTerpilih)
                                     <div class="ct-rel-kartu">
                                         <p class="ct-rel-judul">{{ $aturanTerpilih['label'] }}</p>
@@ -549,7 +574,16 @@ Cuti &amp; Izin Saya || lemon
                             <button type="button" class="dsb-tombol is-lembut" wire:click="tutupFormulir">Batal</button>
                             {{-- 'lampiran' ikut disebut: menyebut 'ajukan' saja baru
                                  mematikan tombol SESUDAH dikirim, yang sudah terlambat. --}}
-                            <button type="submit" class="dsb-tombol is-utama"
+                            @unless ($bolehJenisIni)
+                                <span class="ct-kirim-tolak">
+                                    <i class="bi bi-lock-fill"></i>
+                                    {{ $alasanTolakJenis ?? 'Jenis ini belum bisa Anda ajukan.' }}
+                                </span>
+                            @endunless
+                            {{-- disabled beneran, bukan sekadar diredupkan: tombol yang
+                                 bisa ditekan lalu menolak tetap membuat orang mengisi
+                                 seluruh borang lebih dulu. Server tetap memeriksa ulang. --}}
+                            <button type="submit" class="dsb-tombol is-utama" @disabled(! $bolehJenisIni)
                                 wire:loading.attr="disabled" wire:target="ajukan,lampiran">
                                 <span wire:loading.remove.inline-flex wire:target="ajukan">
                                     <i class="bi bi-send"></i> {{ $ubahId ? 'Simpan Perubahan' : 'Kirim Pengajuan' }}

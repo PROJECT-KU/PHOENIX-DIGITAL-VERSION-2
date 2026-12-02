@@ -1443,3 +1443,140 @@ test('menu bilah samping cuti memakai penanda aktif yang sama dengan menu lain',
     expect(str_contains($blok, 'text-primary'))->toBeFalse(
         'Menu Cuti & Izin memakai text-primary; itu hanya untuk induk submenu.');
 });
+
+/* ------------- JENIS YANG BELUM JADI HAK TIDAK BISA DIAJUKAN --------------- */
+
+/**
+ * Tombol kirim MATI?
+ *
+ * Diperiksa pada TAG tombolnya saja, bukan di seluruh halaman: tombol itu juga
+ * membawa wire:loading.attr="disabled", dan pencarian kata "disabled" apa adanya
+ * selalu cocok — ujinya lalu hijau/merah tanpa ada hubungannya dengan keadaan
+ * yang diuji.
+ */
+function tombolKirimMati(string $html): bool
+{
+    $posisi = strpos($html, 'type="submit"');
+
+    if ($posisi === false) {
+        return false;
+    }
+
+    $mulai = strrpos(substr($html, 0, $posisi), '<button');
+    $tag = substr($html, $mulai, strpos($html, '>', $posisi) - $mulai);
+
+    /*
+     | Isi nilai atribut DIBUANG lebih dulu. @disabled() mencetak kata
+     | `disabled` telanjang, sementara tombol ini selalu membawa
+     | wire:loading.attr="disabled" — mencari katanya apa adanya berarti
+     | selalu cocok, dan ujinya hijau/merah tanpa ada hubungannya dengan
+     | keadaan yang diuji.
+     */
+    $tanpaNilai = preg_replace('/="[^"]*"/', '=""', $tag);
+
+    return (bool) preg_match('/\sdisabled(\s|$)/i', $tanpaNilai);
+}
+
+test('karyawan baru membuka borang dengan jenis yang memang boleh, bukan cuti tahunan', function () {
+    Carbon::setTestNow('2026-12-02');
+
+    // Baru 6 bulan: cuti tahunan belum jadi haknya.
+    $baru = pegawaiLayar('2026-06-01', 'Baru Masuk');
+
+    $komponen = Livewire::actingAs($baru)->test(CutiSaya::class)->call('bukaFormulir');
+
+    /*
+     | Bawaan lama selalu 'tahunan' — satu-satunya jenis yang PASTI ditolak
+     | untuk karyawan baru. Ia mengisi seluruh borang lalu ditolak.
+     */
+    expect($komponen->get('jenis'))->not->toBe('tahunan');
+    expect($komponen->instance()->izinJenis()[$komponen->get('jenis')]['boleh'])->toBeTrue();
+
+    Carbon::setTestNow();
+});
+
+test('jenis yang belum jadi hak dimatikan di daftar pilihan', function () {
+    Carbon::setTestNow('2026-12-02');
+
+    $baru = pegawaiLayar('2026-06-01', 'Baru Masuk');
+
+    $html = Livewire::actingAs($baru)->test(CutiSaya::class)->call('bukaFormulir')->html();
+
+    // Dimatikan DAN diberi keterangan di labelnya — pudar saja tidak cukup.
+    expect($html)->toContain('belum bisa');
+    expect(preg_match('/<option[^>]*value="tahunan"[^>]*disabled/i', $html))->toBe(1);
+
+    // Izin tidak bersyarat masa kerja: tetap bisa dipilih.
+    expect(preg_match('/<option[^>]*value="sakit"[^>]*disabled/i', $html))->toBe(0);
+
+    Carbon::setTestNow();
+});
+
+test('tombol kirim mati saat jenisnya belum jadi hak', function () {
+    Carbon::setTestNow('2026-12-02');
+
+    $baru = pegawaiLayar('2026-06-01', 'Baru Masuk');
+
+    $html = Livewire::actingAs($baru)->test(CutiSaya::class)
+        ->call('bukaFormulir')
+        // Dipaksa dari peramban — nilai <select> bisa diubah siapa pun.
+        ->set('jenis', 'tahunan')
+        ->html();
+
+    expect(tombolKirimMati($html))->toBeTrue();
+    expect($html)->toContain('Belum bisa diajukan');
+    expect($html)->toContain('belum genap 1 tahun');
+
+    Carbon::setTestNow();
+});
+
+test('karyawan yang sudah berhak tetap bisa mengirim seperti biasa', function () {
+    Carbon::setTestNow('2026-12-02');
+
+    $lama = pegawaiLayar('2024-01-01', 'Sudah Lama');
+
+    $html = Livewire::actingAs($lama)->test(CutiSaya::class)
+        ->call('bukaFormulir')
+        ->set('jenis', 'tahunan')
+        ->html();
+
+    // Tidak boleh ada tombol submit yang mati bagi yang memang berhak.
+    expect(tombolKirimMati($html))->toBeFalse();
+    expect($html)->not->toContain('Belum bisa diajukan');
+
+    Carbon::setTestNow();
+});
+
+test('penjagaan di server tetap ada walau tombolnya dipaksa dari peramban', function () {
+    Carbon::setTestNow('2026-12-02');
+
+    $baru = pegawaiLayar('2026-06-01', 'Baru Masuk');
+
+    // Tombol dimatikan hanya di layar; permintaannya tetap bisa dikirim
+    // langsung. Penjagaan sebenarnya ada di PeriksaPengajuan.
+    Livewire::actingAs($baru)->test(CutiSaya::class)
+        ->set('jenis', 'tahunan')
+        ->set('tanggal_mulai', '2026-12-07')
+        ->set('tanggal_selesai', '2026-12-08')
+        ->set('alasan', 'Memaksa dari peramban')
+        ->call('ajukan')
+        ->assertHasErrors('jenis');
+
+    expect(PengajuanCuti::count())->toBe(0);
+
+    Carbon::setTestNow();
+});
+
+test('cuti besar ikut dimatikan sebelum masa kerja lima tahun', function () {
+    Carbon::setTestNow('2026-12-02');
+
+    $empatTahun = pegawaiLayar('2022-06-01', 'Empat Tahun');
+
+    $izin = Livewire::actingAs($empatTahun)->test(CutiSaya::class)->instance()->izinJenis();
+
+    expect($izin['tahunan']['boleh'])->toBeTrue();
+    expect($izin['besar']['boleh'])->toBeFalse();
+    expect($izin['besar']['alasan'])->toContain('5 tahun');
+
+    Carbon::setTestNow();
+});

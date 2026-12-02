@@ -72,13 +72,64 @@ class CutiSaya extends Component
 
     public string $catatanTim = '';
 
+    /**
+     * Jenis apa saja yang BOLEH diajukan orang ini sekarang, beserta alasannya
+     * bila tidak boleh.
+     *
+     * Dihitung sekali per render dan dipakai tiga tempat: mematikan pilihan di
+     * daftar, memilih bawaan yang benar, dan mematikan tombol kirim. Spanduk
+     * peringatan saja tidak menghentikan siapa pun — karyawan awam tetap
+     * memilih "Cuti Tahunan" (bawaan lama), mengisi borangnya, menekan Kirim,
+     * lalu ditolak. Yang menghentikan adalah pilihannya tidak bisa dipilih.
+     *
+     * @return array<string, array{boleh:bool, alasan:?string}>
+     */
+    public function izinJenis(): array
+    {
+        $user = Auth::user();
+        $out = [];
+
+        foreach (JenisCuti::kunci() as $kunci) {
+            [$boleh, $alasan] = SaldoCuti::periksaJenis($user, $kunci);
+            $out[$kunci] = ['boleh' => $boleh, 'alasan' => $alasan];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Jenis pertama yang benar-benar bisa dipakai orang ini.
+     *
+     * Dipakai sebagai bawaan borang, menggantikan 'tahunan' yang ditulis
+     * tetap. Karyawan baru yang membuka borang langsung mendapat jenis yang
+     * memang boleh ia ajukan, bukan yang pasti ditolak.
+     */
+    protected function jenisPertamaYangBoleh(array $izin): string
+    {
+        foreach ($izin as $kunci => $k) {
+            if ($k['boleh']) {
+                return $kunci;
+            }
+        }
+
+        // Tidak mungkin tercapai: jenis izin tidak bersyarat masa kerja.
+        return 'sakit';
+    }
+
     public function render()
     {
         $user = Auth::user();
+        $izinJenis = $this->izinJenis();
 
         return view('livewire.pages.admin.cuti.cuti-saya', [
             'saldo' => SaldoCuti::ringkas($user),
             'kelompok' => JenisCuti::perKelompok(),
+            'izinJenis' => $izinJenis,
+
+            // Jenis yang sedang dipilih boleh diajukan? Dipakai mematikan
+            // tombol kirim beserta alasannya, bukan menolak sesudah ditekan.
+            'bolehJenisIni' => $izinJenis[$this->jenis]['boleh'] ?? false,
+            'alasanTolakJenis' => $izinJenis[$this->jenis]['alasan'] ?? null,
             'aturanTerpilih' => JenisCuti::aturan($this->jenis),
             'teksUpah' => JenisCuti::teksUpah($this->jenis),
             'rentangBaca' => $this->bacaRentang(),
@@ -231,6 +282,20 @@ class CutiSaya extends Component
     {
         $this->reset(['tanggal_mulai', 'tanggal_selesai', 'alasan', 'lampiran', 'ubahId',
             'pengganti_id', 'lanjutan_dari_id']);
+
+        /*
+         | Bawaan dipilih dari yang BOLEH, bukan 'tahunan' yang ditulis tetap.
+         |
+         | Karyawan yang masa kerjanya belum setahun dulu membuka borang dan
+         | langsung mendapat "Cuti Tahunan" terpilih — satu-satunya jenis yang
+         | pasti ditolak untuknya.
+         */
+        $izin = $this->izinJenis();
+
+        if (! ($izin[$this->jenis]['boleh'] ?? false)) {
+            $this->jenis = $this->jenisPertamaYangBoleh($izin);
+        }
+
         $this->resetValidation();
         $this->bukaForm = true;
     }
