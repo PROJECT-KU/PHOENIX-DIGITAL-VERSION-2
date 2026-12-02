@@ -258,4 +258,92 @@
         font-size: .82rem;
         color: #64748b;
     }
+
+    /* ===== Borang pengajuan: dua kolom =====
+       Kiri yang DIISI, kanan yang DIBACA. Versi sebelumnya menaruh kotak
+       aturan di kolom kiri di bawah "Jenis", dan seluruh separuh kanan di
+       sebelahnya kosong di tiap layar lebar. */
+    .ct-borang {
+        display: grid;
+        gap: 18px;
+        grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+        align-items: start;
+    }
+
+    .ct-borang-isi { display: grid; gap: 14px; }
+
+    /* Dua isian berdampingan di dalam kolom kiri (tanggal, pengganti+lampiran).
+       Melipat jadi satu kolom lebih awal daripada borangnya sendiri, karena
+       kolom kiri sudah sempit sebelum layarnya sempit. */
+    .ct-tanggal { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+    @media (max-width: 1199.98px) {
+        .ct-borang { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    @media (max-width: 575.98px) {
+        .ct-tanggal { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    /* ===== Rel kanan ===== */
+    .ct-rel { display: grid; gap: 12px; }
+
+    .ct-rel-kartu {
+        padding: 16px;
+        border-radius: 18px;
+        background: #f8f7ff;
+        border: 1px solid #e9e5ff;
+    }
+
+    .ct-rel-kartu.is-hitung { background: #f0fdf9; border-color: #ccf2e6; }
+
+    .ct-rel-judul {
+        margin: 0 0 10px;
+        font-size: .72rem;
+        font-weight: 800;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+        color: #6d28d9;
+    }
+
+    .ct-rel-kartu.is-hitung .ct-rel-judul { color: #0f766e; }
+
+    .ct-rel-teks {
+        margin: 10px 0 0;
+        font-size: .82rem;
+        line-height: 1.55;
+        color: #475569;
+    }
+
+    /* Angka hari dibuat besar: ini satu-satunya hal di rel kanan yang berubah
+       saat tanggalnya diketik, dan yang paling sering salah dikira pemohon. */
+    .ct-rel-angka {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        margin: 0;
+        font-size: 2rem;
+        font-weight: 800;
+        line-height: 1;
+        color: #0f766e;
+    }
+
+    .ct-rel-angka span { font-size: .85rem; font-weight: 600; color: #0f766e; }
+
+    .ct-rel-padat {
+        display: flex;
+        align-items: flex-start;
+        gap: 7px;
+        margin: 10px 0 0;
+        padding-top: 10px;
+        border-top: 1px solid #ccf2e6;
+        font-size: .8rem;
+        line-height: 1.5;
+        color: #b45309;
+    }
+
+    .ct-rel-padat i.bi { line-height: 1.5; }
+
+    /* Chip "awas" untuk hal yang mengurangi hak atau menuntut berkas. */
+    .dsb-chip.is-awas { background: #fff7ed; color: #b45309; border-color: #fed7aa; }
 </style>

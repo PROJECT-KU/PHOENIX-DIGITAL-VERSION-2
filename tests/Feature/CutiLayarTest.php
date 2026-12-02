@@ -1293,3 +1293,44 @@ test('saringan memakai petak, bukan kolom yang menyisakan ruang kosong', functio
     expect(str_contains($isi, 'ct-saring-petak'))->toBeTrue();
     expect(str_contains($gaya, 'grid-template-columns'))->toBeTrue();
 });
+
+test('borang pengajuan dua kolom, bukan satu tumpukan berlubang', function () {
+    Carbon::setTestNow('2026-12-02');
+
+    $user = pegawaiLayar('2024-01-01');
+
+    $html = Livewire::actingAs($user)->test(CutiSaya::class)
+        ->call('bukaFormulir')
+        ->set('jenis', 'tahunan')
+        ->set('tanggal_mulai', '2026-12-21')
+        ->set('tanggal_selesai', '2026-12-24')
+        ->html();
+
+    /*
+     | Versi sebelumnya menaruh kotak aturan di kolom kiri di bawah "Jenis",
+     | dan seluruh separuh kanan di sebelahnya kosong di tiap layar lebar.
+     | Sekarang kiri berisi yang DIISI, kanan berisi yang DIBACA.
+     */
+    expect($html)->toContain('ct-borang');
+    expect($html)->toContain('ct-rel');
+
+    // Aturan jenis terpilih dirangkum jadi chip, bukan paragraf menganggur.
+    expect($html)->toContain('Maks 12 hari');
+    expect($html)->toContain('Hari kerja');
+    expect($html)->toContain('Memotong jatah tahunan');
+
+    // Perhitungan hidup: 21–24 Des 2026 = Sen–Kam, 4 hari kerja.
+    expect($html)->toContain('ct-rel-angka');
+    expect($html)->toContain('>4<');
+
+    Carbon::setTestNow();
+});
+
+test('borang tidak lagi memakai kolom bootstrap yang menyisakan lubang', function () {
+    $isi = file_get_contents(resource_path('views/livewire/pages/admin/cuti/cuti-saya.blade.php'));
+
+    // col-lg-6 pada medan tunggal adalah pola yang menyisakan separuh kartu
+    // kosong — itu yang baru saja dibongkar; jangan kembali.
+    expect(str_contains($isi, 'col-12 col-lg-6'))->toBeFalse(
+        'Borang kembali memakai kolom Bootstrap; pakai petak .ct-borang / .ct-tanggal.');
+});

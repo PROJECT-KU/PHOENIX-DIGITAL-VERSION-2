@@ -244,144 +244,184 @@ Cuti &amp; Izin Saya || lemon
 
                 <div class="dsb-kartu-isi">
                     <form wire:submit.prevent="ajukan">
-                        <div class="row g-3">
-                            <div class="col-12 col-lg-6">
-                                <label class="dsb-label" for="ctJenis">Jenis <span class="text-danger">*</span></label>
-                                <select id="ctJenis" class="dsb-isian" wire:model.live="jenis">
-                                    <optgroup label="Cuti">
-                                        @foreach ($kelompok['cuti'] as $kunci => $a)
-                                            <option value="{{ $kunci }}" @selected($jenis === $kunci)>{{ $a['label'] }}</option>
-                                        @endforeach
-                                    </optgroup>
-                                    <optgroup label="Izin">
-                                        @foreach ($kelompok['izin'] as $kunci => $a)
-                                            <option value="{{ $kunci }}" @selected($jenis === $kunci)>{{ $a['label'] }}</option>
-                                        @endforeach
-                                    </optgroup>
-                                </select>
-                                @error('jenis') <span class="dsb-galat">{{ $message }}</span> @enderror
+                        {{-- DUA KOLOM, bukan satu tumpukan.
+                             Versi sebelumnya menaruh kotak aturan di kolom kiri
+                             di bawah "Jenis", dan seluruh separuh kanan di
+                             sebelahnya kosong di tiap layar lebar. Sekarang kiri
+                             berisi yang DIISI, kanan berisi yang DIBACA —
+                             keduanya terpakai penuh. --}}
+                        <div class="ct-borang">
+                            <div class="ct-borang-isi">
+                                <div class="dsb-medan">
+                                    <label class="dsb-label" for="ctJenis">Jenis <span class="text-danger">*</span></label>
+                                    <select id="ctJenis" class="dsb-isian" wire:model.live="jenis">
+                                        <optgroup label="Cuti">
+                                            @foreach ($kelompok['cuti'] as $kunci => $a)
+                                                <option value="{{ $kunci }}" @selected($jenis === $kunci)>{{ $a['label'] }}</option>
+                                            @endforeach
+                                        </optgroup>
+                                        <optgroup label="Izin">
+                                            @foreach ($kelompok['izin'] as $kunci => $a)
+                                                <option value="{{ $kunci }}" @selected($jenis === $kunci)>{{ $a['label'] }}</option>
+                                            @endforeach
+                                        </optgroup>
+                                    </select>
+                                    @error('jenis') <span class="dsb-galat">{{ $message }}</span> @enderror
+                                </div>
 
-                                {{-- Aturan jenis terpilih ditampilkan SEBELUM dikirim.
-                                     Menampilkannya hanya sebagai pesan galat sesudah
-                                     ditolak memaksa orang menebak dulu. --}}
-                                @if ($aturanTerpilih)
-                                    <div class="ct-aturan">
-                                        <i class="bi bi-info-circle"></i>
-                                        <span class="ct-aturan-teks">
-                                            {{ $aturanTerpilih['catatan'] }}
-                                            @if (! \App\Support\Cuti\JenisCuti::upahBertingkat($jenis))
-                                                {{ $teksUpah }}
+                                <div class="ct-tanggal">
+                                    <div class="dsb-medan">
+                                        <label class="dsb-label" for="ctMulai">Mulai <span class="text-danger">*</span></label>
+                                        <input id="ctMulai" type="date" class="dsb-isian" wire:model.live="tanggal_mulai">
+                                        @error('tanggal_mulai') <span class="dsb-galat">{{ $message }}</span> @enderror
+                                    </div>
+                                    <div class="dsb-medan">
+                                        <label class="dsb-label" for="ctSelesai">Selesai <span class="text-danger">*</span></label>
+                                        <input id="ctSelesai" type="date" class="dsb-isian" wire:model.live="tanggal_selesai">
+                                        @error('tanggal_selesai') <span class="dsb-galat">{{ $message }}</span> @enderror
+                                    </div>
+                                </div>
+
+                                <div class="dsb-medan">
+                                    <label class="dsb-label" for="ctAlasan">Alasan <span class="text-danger">*</span></label>
+                                    <textarea id="ctAlasan" rows="5" class="dsb-isian" wire:model.defer="alasan"
+                                        placeholder="Tuliskan keperluannya secukupnya — ini yang dibaca admin saat memutuskan."></textarea>
+                                    @error('alasan') <span class="dsb-galat">{{ $message }}</span> @enderror
+                                </div>
+
+                                <div class="ct-tanggal">
+                                    <div class="dsb-medan">
+                                        <label class="dsb-label" for="ctPengganti">
+                                            Pengganti <span class="dsb-label-ket">(opsional)</span>
+                                        </label>
+                                        <select id="ctPengganti" class="dsb-isian" wire:model="pengganti_id">
+                                            <option value="">— tidak ada —</option>
+                                            @foreach ($rekan as $r)
+                                                <option value="{{ $r->id }}" @selected((string) $pengganti_id === (string) $r->id)>{{ $r->name }}</option>
+                                            @endforeach
+                                        </select>
+                                        {{-- Ini yang paling menentukan keputusan atasan:
+                                             bukan cukup-tidaknya jatah, melainkan apakah
+                                             pekerjaannya ada yang pegang. --}}
+                                        <span class="dsb-label-ket">Yang mengambil alih pekerjaan Anda.</span>
+                                        @error('pengganti_id') <span class="dsb-galat">{{ $message }}</span> @enderror
+                                    </div>
+
+                                    <div class="dsb-medan">
+                                        <label class="dsb-label" for="ctLampiran">
+                                            Lampiran
+                                            @if ($aturanTerpilih && $aturanTerpilih['lampiran'])
+                                                <span class="text-danger">*</span>
+                                            @else
+                                                <span class="dsb-label-ket">(opsional)</span>
                                             @endif
-                                            @if ($aturanTerpilih['lampiran'])
-                                                <b>Wajib melampirkan surat.</b>
-                                            @endif
+                                        </label>
+                                        <input id="ctLampiran" type="file" class="dsb-isian" wire:model="lampiran"
+                                            accept=".pdf,.jpg,.jpeg,.png">
+                                        <span class="dsb-label-ket">
+                                            PDF / JPG / PNG, maks 2 MB.
+                                            @if ($ubahId) Kosongkan untuk mempertahankan yang lama. @endif
                                         </span>
+                                        @error('lampiran') <span class="dsb-galat">{{ $message }}</span> @enderror
+
+                                        {{-- Unggahan Livewire berjalan di latar: tanpa penanda
+                                             ini, orang yang menekan Kirim beberapa detik setelah
+                                             memilih berkas mengirim borang TANPA lampirannya. --}}
+                                        <span class="dsb-memuat" wire:loading.flex wire:target="lampiran">
+                                            <span class="dsb-putar is-kecil"></span> Mengunggah berkas…
+                                        </span>
+                                    </div>
+                                </div>
+
+                                @if ($jenis === 'sakit' && $sakitSebelumnya->isNotEmpty())
+                                    <div class="dsb-medan">
+                                        <label class="dsb-label" for="ctLanjutan">
+                                            Sambungan dari <span class="dsb-label-ket">(opsional)</span>
+                                        </label>
+                                        <select id="ctLanjutan" class="dsb-isian" wire:model="lanjutan_dari_id">
+                                            <option value="">— sakit baru, bukan sambungan —</option>
+                                            @foreach ($sakitSebelumnya as $sb)
+                                                <option value="{{ $sb->id }}" @selected((string) $lanjutan_dari_id === (string) $sb->id)>
+                                                    {{ $sb->rentang }} ({{ $sb->jumlah_hari }} hari)
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                        {{-- Sakit panjang yang diajukan per bulan selalu terbaca
+                                             "bulan ke-1" dan dibayar 100% selamanya. --}}
+                                        <span class="dsb-label-ket">Pilih bila ini kelanjutan sakit yang sama, supaya tahap upahnya benar.</span>
+                                        @error('lanjutan_dari_id') <span class="dsb-galat">{{ $message }}</span> @enderror
                                     </div>
                                 @endif
                             </div>
 
-                            <div class="col-6 col-lg-3">
-                                <label class="dsb-label" for="ctMulai">Mulai <span class="text-danger">*</span></label>
-                                <input id="ctMulai" type="date" class="dsb-isian" wire:model.live="tanggal_mulai">
-                                @error('tanggal_mulai') <span class="dsb-galat">{{ $message }}</span> @enderror
-                            </div>
+                            {{-- ===== Rel kanan: yang DIBACA, bukan diisi =====
+                                 Aturan jenis terpilih + ringkasan hidup dari tanggal
+                                 yang sedang diketik. Ditampilkan SEBELUM dikirim;
+                                 memunculkannya hanya sebagai pesan galat sesudah
+                                 ditolak memaksa orang menebak dulu. --}}
+                            <aside class="ct-rel">
+                                @if ($aturanTerpilih)
+                                    <div class="ct-rel-kartu">
+                                        <p class="ct-rel-judul">{{ $aturanTerpilih['label'] }}</p>
 
-                            <div class="col-6 col-lg-3">
-                                <label class="dsb-label" for="ctSelesai">Selesai <span class="text-danger">*</span></label>
-                                <input id="ctSelesai" type="date" class="dsb-isian" wire:model.live="tanggal_selesai">
-                                @error('tanggal_selesai') <span class="dsb-galat">{{ $message }}</span> @enderror
-                                {{-- Jumlah hari versi SISTEM, dihitung hidup.
-                                     Untuk jenis bersatuan hari kerja, akhir pekan tidak
-                                     dihitung — dan selisih itu baru terasa kalau baru
-                                     kelihatan setelah saldo terpotong. --}}
+                                        <div class="dsb-chip-deret">
+                                            <span class="dsb-chip">
+                                                <i class="bi bi-calendar-range"></i>
+                                                {{ $aturanTerpilih['maks'] !== null ? 'Maks '.$aturanTerpilih['maks'].' hari' : 'Tanpa batas hari' }}
+                                            </span>
+                                            <span class="dsb-chip">
+                                                <i class="bi bi-clock"></i>
+                                                {{ $aturanTerpilih['satuan'] === 'kerja' ? 'Hari kerja' : 'Hari kalender' }}
+                                            </span>
+                                            <span class="dsb-chip">
+                                                <i class="bi bi-cash-coin"></i>
+                                                {{ \App\Support\Cuti\JenisCuti::upahBertingkat($jenis) ? 'Upah bertingkat' : 'Upah 100%' }}
+                                            </span>
+                                            @if ($aturanTerpilih['potong'])
+                                                <span class="dsb-chip is-awas"><i class="bi bi-dash-circle"></i>Memotong jatah tahunan</span>
+                                            @endif
+                                            @if ($aturanTerpilih['lampiran'])
+                                                <span class="dsb-chip is-awas"><i class="bi bi-paperclip"></i>Wajib lampiran</span>
+                                            @endif
+                                        </div>
+
+                                        <p class="ct-rel-teks">
+                                            {{ $aturanTerpilih['catatan'] }}
+                                            @if (! \App\Support\Cuti\JenisCuti::upahBertingkat($jenis))
+                                                {{ $teksUpah }}
+                                            @endif
+                                        </p>
+                                    </div>
+                                @endif
+
+                                {{-- Ringkasan hidup. Hanya muncul kalau tanggalnya sudah
+                                     diisi — kartu berisi "0 hari" tidak menerangkan apa pun. --}}
                                 @if ($perkiraanHari > 0)
-                                    <span class="dsb-label-ket">
-                                        Dihitung <b>{{ $perkiraanHari }} hari</b>
-                                        {{ ($aturanTerpilih['satuan'] ?? 'kerja') === 'kerja' ? 'kerja (Sabtu & Minggu tidak dihitung)' : 'kalender' }}
-                                    </span>
+                                    <div class="ct-rel-kartu is-hitung">
+                                        <p class="ct-rel-judul">Perhitungan</p>
+                                        <p class="ct-rel-angka">{{ $perkiraanHari }}<span>hari</span></p>
+                                        {{-- Jumlah hari versi SISTEM: akhir pekan dan tanggal
+                                             merah tidak dihitung untuk jenis bersatuan hari
+                                             kerja, dan selisihnya baru terasa setelah saldo
+                                             terpotong kalau tidak disebut di sini. --}}
+                                        <p class="ct-rel-teks">
+                                            {{ ($aturanTerpilih['satuan'] ?? 'kerja') === 'kerja'
+                                                ? 'Hari kerja. Sabtu, Minggu, dan tanggal merah tidak dihitung.'
+                                                : 'Hari kalender, termasuk akhir pekan.' }}
+                                        </p>
+
+                                        @if ($bentrokOrang > 0)
+                                            {{-- JUMLAHNYA saja, bukan namanya: karyawan tidak
+                                                 perlu tahu siapa dan cuti apa, tapi perlu tahu
+                                                 tanggal itu padat sebelum memesan tiket. --}}
+                                            <p class="ct-rel-padat">
+                                                <i class="bi bi-people-fill"></i>
+                                                <span><b>{{ $bentrokOrang }} orang lain</b> juga libur di tanggal ini</span>
+                                            </p>
+                                        @endif
+                                    </div>
                                 @endif
-                                {{-- JUMLAHNYA saja, bukan namanya: karyawan tidak perlu
-                                     tahu siapa dan cuti apa, tapi perlu tahu tanggal itu
-                                     padat sebelum terlanjur memesan tiket. --}}
-                                @if ($bentrokOrang > 0)
-                                    <span class="dsb-label-ket ct-padat">
-                                        <i class="bi bi-people-fill"></i>
-                                        <b>{{ $bentrokOrang }} orang lain</b> juga libur di tanggal ini
-                                    </span>
-                                @endif
-                            </div>
-
-                            <div class="col-12">
-                                <label class="dsb-label" for="ctAlasan">Alasan <span class="text-danger">*</span></label>
-                                <textarea id="ctAlasan" rows="3" class="dsb-isian" wire:model.defer="alasan"
-                                    placeholder="Tuliskan keperluannya secukupnya — ini yang dibaca admin saat memutuskan."></textarea>
-                                @error('alasan') <span class="dsb-galat">{{ $message }}</span> @enderror
-                            </div>
-
-                            <div class="col-12 col-lg-6">
-                                <label class="dsb-label" for="ctPengganti">
-                                    Pengganti selama cuti <span class="dsb-label-ket">(opsional)</span>
-                                </label>
-                                <select id="ctPengganti" class="dsb-isian" wire:model="pengganti_id">
-                                    <option value="">— tidak ada —</option>
-                                    @foreach ($rekan as $r)
-                                        <option value="{{ $r->id }}" @selected((string) $pengganti_id === (string) $r->id)>{{ $r->name }}</option>
-                                    @endforeach
-                                </select>
-                                {{-- Ini yang paling menentukan keputusan atasan:
-                                     bukan apakah jatahnya cukup, melainkan apakah
-                                     pekerjaannya ada yang pegang. --}}
-                                <span class="dsb-label-ket">Siapa yang mengambil alih pekerjaan Anda. Atasan melihat ini saat memutuskan.</span>
-                                @error('pengganti_id') <span class="dsb-galat">{{ $message }}</span> @enderror
-                            </div>
-
-                            @if ($jenis === 'sakit' && $sakitSebelumnya->isNotEmpty())
-                                <div class="col-12 col-lg-6">
-                                    <label class="dsb-label" for="ctLanjutan">
-                                        Sambungan dari <span class="dsb-label-ket">(opsional)</span>
-                                    </label>
-                                    <select id="ctLanjutan" class="dsb-isian" wire:model="lanjutan_dari_id">
-                                        <option value="">— sakit baru, bukan sambungan —</option>
-                                        @foreach ($sakitSebelumnya as $sb)
-                                            <option value="{{ $sb->id }}" @selected((string) $lanjutan_dari_id === (string) $sb->id)>
-                                                {{ $sb->rentang }} ({{ $sb->jumlah_hari }} hari)
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                    {{-- Sakit panjang yang diajukan per bulan akan selalu
-                                         terbaca "bulan ke-1" dan dibayar 100% selamanya.
-                                         Disambungkan supaya tahap upahnya benar. --}}
-                                    <span class="dsb-label-ket">Pilih bila ini kelanjutan sakit yang sama, supaya tahap upahnya dihitung benar.</span>
-                                    @error('lanjutan_dari_id') <span class="dsb-galat">{{ $message }}</span> @enderror
-                                </div>
-                            @endif
-
-                            <div class="col-12">
-                                <label class="dsb-label" for="ctLampiran">
-                                    Lampiran
-                                    @if ($aturanTerpilih && $aturanTerpilih['lampiran'])
-                                        <span class="text-danger">*</span>
-                                    @else
-                                        <span class="dsb-label-ket">(opsional)</span>
-                                    @endif
-                                </label>
-                                <input id="ctLampiran" type="file" class="dsb-isian" wire:model="lampiran"
-                                    accept=".pdf,.jpg,.jpeg,.png">
-                                <span class="dsb-label-ket">
-                                    PDF / JPG / PNG, maksimal 2 MB.
-                                    @if ($ubahId)
-                                        Kosongkan untuk mempertahankan lampiran yang sudah dikirim.
-                                    @endif
-                                </span>
-                                @error('lampiran') <span class="dsb-galat">{{ $message }}</span> @enderror
-
-                                {{-- Unggahan Livewire berjalan di latar: tanpa penanda ini,
-                                     orang yang menekan Kirim beberapa detik setelah memilih
-                                     berkas mengirim borang TANPA lampirannya. --}}
-                                <span class="dsb-memuat" wire:loading.flex wire:target="lampiran">
-                                    <span class="dsb-putar is-kecil"></span> Mengunggah berkas…
-                                </span>
-                            </div>
+                            </aside>
                         </div>
 
                         <div class="dsb-jendela-aksi mt-3">
