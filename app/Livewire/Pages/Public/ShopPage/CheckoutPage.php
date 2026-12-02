@@ -558,12 +558,6 @@ class CheckoutPage extends Component
                 ]
             );
 
-            if ($this->usePoints && $customer->status_member === 'active' && $customer->point > 0) {
-                // Potong sebesar diskon yang benar-benar dipakai saja — sisa
-                // poin customer tidak ikut hangus.
-                $customer->usePoints((int) $this->pointsDiscount);
-            }
-
             $orderNumber = $this->generateOrderNumber();
 
             // Distribute all discounts to cart
@@ -616,6 +610,23 @@ class CheckoutPage extends Component
                 'referral_code' => $canUseReferral ? $this->referralCode : null,
                 'referrer_id' => $canUseReferral ? $this->referrerId : null,
             ]);
+
+            /*
+             | Poin dipotong SESUDAH pesanannya ada, bukan sebelum.
+             |
+             | Dipindah ke sini supaya baris riwayat poin bisa menyebut nomor
+             | pesanannya — tanpa itu pelanggan melihat "poin berkurang 32"
+             | tanpa keterangan dipakai untuk apa, yaitu persis pertanyaan
+             | yang ingin dijawab riwayat ini.
+             |
+             | Masih di dalam transaksi yang sama, jadi tetap satu kesatuan:
+             | kalau pesanannya gagal disimpan, poinnya juga tidak terpotong.
+             */
+            if ($this->usePoints && $customer->status_member === 'active' && $customer->point > 0) {
+                // Potong sebesar diskon yang benar-benar dipakai saja — sisa
+                // poin customer tidak ikut hangus.
+                $customer->usePoints((int) $this->pointsDiscount, $order->id);
+            }
 
             foreach ($finalCart as $item) {
                 // Paket bundling → satu baris pesanan PER produk penyusunnya.

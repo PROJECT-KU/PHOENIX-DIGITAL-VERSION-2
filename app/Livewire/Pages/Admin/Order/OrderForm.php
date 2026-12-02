@@ -707,10 +707,6 @@ class OrderForm extends Component
             $canUseReferral = $this->referralValid && $this->referrerId
                 && ! $customer->hasTransactions();
 
-            if ($this->usePoints && $customer->status_member === 'active' && $customer->point > 0) {
-                $customer->usePoints();
-            }
-
             $order = Order::create([
                 'order_number' => $this->generateOrderNumber(),
                 'customer_id' => $customer->id,
@@ -731,6 +727,21 @@ class OrderForm extends Component
                 'referral_code' => $canUseReferral ? $this->referralCode : null,
                 'referrer_id' => $canUseReferral ? $this->referrerId : null,
             ]);
+
+            /*
+             | Poin dipotong SESUDAH pesanannya ada, supaya baris riwayat poin
+             | bisa menyebut nomor pesanannya. Masih dalam transaksi yang sama.
+             |
+             | CATATAN: usePoints() dipanggil TANPA nilai, artinya SELURUH poin
+             | pelanggan dinolkan berapa pun diskon yang benar-benar dipakai —
+             | berbeda dari checkout publik yang hanya memotong senilai
+             | diskonnya. Perilaku lama ini sengaja TIDAK diubah di sini karena
+             | menyangkut alur pesanan non-jasa; sekarang setidaknya tercatat
+             | di riwayat sehingga selisihnya bisa terlihat.
+             */
+            if ($this->usePoints && $customer->status_member === 'active' && $customer->point > 0) {
+                $customer->usePoints(0, $order->id);
+            }
 
             foreach ($this->items as $item) {
                 // Paket bundling → pecah jadi 1 order item per produk

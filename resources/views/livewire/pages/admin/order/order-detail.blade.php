@@ -2273,9 +2273,56 @@ Detail Pesanan || lemon
                         </div>
                         @endif
                         @if($order->points_discount > 0)
+                        @php
+                            /*
+                             | Jumlah POIN-nya disebut, bukan cuma rupiahnya.
+                             |
+                             | "Diskon Poin Rp 16.000" tidak menjawab pertanyaan yang
+                             | sebenarnya ditanyakan admin maupun pelanggan: berapa
+                             | poin yang terpakai. Diambil dari riwayat poin bila ada
+                             | (itu catatan yang sebenarnya); kalau belum tercatat,
+                             | dihitung dari nilainya — dan dibedakan "±" supaya
+                             | hitungan tidak terbaca sebagai catatan.
+                             */
+                            $poinRow = \App\Models\RiwayatPoin::where('order_id', $order->id)
+                                ->where('jenis', 'keluar')->first();
+                            $poinDipakai = $poinRow?->jumlah
+                                ?? (int) ceil($order->points_discount / \App\Models\Customer::NILAI_PER_POIN);
+                        @endphp
                         <div class="summary-row text-danger">
-                            <span><i class="bi bi-coin me-1"></i>Diskon Poin</span>
+                            <span>
+                                <i class="bi bi-coin me-1"></i>Diskon Poin
+                                <small class="d-block text-muted">
+                                    {{ $poinRow ? '' : '± ' }}{{ $poinDipakai }} poin
+                                    × Rp {{ number_format(\App\Models\Customer::NILAI_PER_POIN, 0, ',', '.') }}
+                                </small>
+                            </span>
                             <span class="fw-semibold">- Rp {{ number_format($order->points_discount, 0, ',', '.') }}</span>
+                        </div>
+                        @endif
+
+                        {{-- Potongan yang TIDAK bisa dijelaskan oleh promo, poin,
+                             maupun referral. Ditampilkan, bukan disembunyikan:
+                             14 pesanan (Sep–Des 2026) punya total_discount terisi
+                             dengan ketiga komponennya nol, dan selama tidak
+                             disebut, layar ini menampilkan "Tanpa Diskon" dan
+                             "Setelah Diskon" sekaligus tanpa ada yang menyadari
+                             keduanya bertentangan. --}}
+                        @php
+                            $diskonTakTerjelaskan = (int) $order->total_discount
+                                - (int) $order->promo_discount
+                                - (int) $order->points_discount
+                                - (int) $order->referral_discount;
+                        @endphp
+                        @if($diskonTakTerjelaskan > 0)
+                        <div class="summary-row text-warning-emphasis">
+                            <span>
+                                <i class="bi bi-question-circle me-1"></i>Potongan tanpa rincian
+                                <small class="d-block text-muted">
+                                    Tidak tercatat sebagai promo, poin, atau referral.
+                                </small>
+                            </span>
+                            <span class="fw-semibold">- Rp {{ number_format($diskonTakTerjelaskan, 0, ',', '.') }}</span>
                         </div>
                         @endif
                         @if($order->referral_discount > 0)

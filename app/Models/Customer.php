@@ -93,6 +93,12 @@ class Customer extends Model
             'points_year' => now()->year,
         ]);
 
+        // Dicatat SESUDAH saldonya diperbarui: RiwayatPoin menyimpan saldo
+        // sesudah baris ini, dan membaca saldo sebelum update akan mencatat
+        // angka yang tidak pernah benar.
+        RiwayatPoin::catat($this, 'masuk', (int) $calculation['points'], null,
+            'Poin dari belanja tahun '.now()->year);
+
         if ($calculation['total_amount'] > 0) {
             Order::where('customer_id', $this->id)
                 ->whereYear('created_at', now()->year)
@@ -120,7 +126,7 @@ class Customer extends Model
      *                             (perilaku lama, untuk pemanggil yang belum
      *                             mengirim nilainya).
      */
-    public function usePoints(int $nilaiDipakai = 0): bool
+    public function usePoints(int $nilaiDipakai = 0, ?string $orderId = null): bool
     {
         if ($this->point <= 0) {
             return false;
@@ -131,6 +137,16 @@ class Customer extends Model
             : $this->point;
 
         $this->update(['point' => max(0, $this->point - $poinTerpakai)]);
+
+        /*
+         | $orderId OPSIONAL supaya pemanggil lama tidak perlu diubah.
+         |
+         | Tanpa nomor pesanannya baris riwayatnya tetap benar — hanya tidak
+         | bisa ditautkan ke pesanan mana. Lebih baik tercatat tanpa tautan
+         | daripada tidak tercatat sama sekali.
+         */
+        RiwayatPoin::catat($this, 'keluar', $poinTerpakai, $orderId,
+            $orderId ? 'Ditukarkan saat pemesanan' : 'Ditukarkan');
 
         return true;
     }
@@ -265,13 +281,22 @@ class Customer extends Model
 
         // Poin lama (tahun sebelumnya) dianggap kadaluarsa. Untuk data lama yang
         // belum punya points_year (null), adopsi ke tahun berjalan tanpa menolkan.
+        $poinHangus = 0;
+
         if ($this->points_year !== null && (int) $this->points_year < $currentYear) {
+            $poinHangus = (int) $this->point;
             $this->point = 0;
             $this->point_balance = 0;
         }
 
         $this->points_year = $currentYear;
         $this->save();
+
+        // Poin yang hangus ikut dicatat. Inilah penurunan saldo yang paling
+        // sering ditanyakan pelanggan, dan satu-satunya yang tidak disebabkan
+        // tindakan mereka sendiri.
+        RiwayatPoin::catat($this, 'hangus', $poinHangus, null,
+            'Hangus di pergantian tahun '.$currentYear);
 
         return true;
     }
