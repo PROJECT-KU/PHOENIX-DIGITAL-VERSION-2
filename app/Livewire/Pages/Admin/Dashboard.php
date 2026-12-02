@@ -188,6 +188,15 @@ class Dashboard extends Component
             'taskRingkas' => $taskRingkas,
             'presensiHariIni' => $presensiHariIni,
             'agendaSaya' => $this->agendaSaya(),
+
+            /*
+             | Sisa cuti ikut di dasbor.
+             |
+             | Sebelumnya harus masuk ke halaman cuti dulu untuk tahu sisanya —
+             | dan orang yang tidak tahu sisanya tidak pernah merencanakan
+             | cutinya, lalu jatahnya hangus akhir tahun.
+             */
+            'saldoCuti' => \App\Support\Cuti\SaldoCuti::ringkas($user),
         ])->layout('livewire.layout.templateindex');
     }
 

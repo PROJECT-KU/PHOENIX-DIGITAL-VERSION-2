@@ -44,11 +44,92 @@ Persetujuan Cuti &amp; Izin || lemon
                     wire:loading.attr="disabled" wire:target="unduh" style="--ikon:#059669">
                     <i class="bi bi-file-earmark-excel"></i><span>Unduh Excel</span>
                 </button>
+                <button type="button" class="dsb-tombol is-lembut" wire:click="bukaCutiBersama"
+                    style="--ikon:#d97706">
+                    <i class="bi bi-calendar2-week"></i><span>Cuti Bersama</span>
+                </button>
                 <button type="button" class="dsb-tombol is-utama" wire:click="bukaCatatan">
                     <i class="bi bi-journal-plus"></i><span>Catatkan Cuti</span>
                 </button>
             </div>
         </header>
+
+        {{-- ========== CUTI BERSAMA ==========
+             Ditetapkan sekali untuk semua, bukan diminta tiap karyawan.
+             Sebelumnya terbalik: yang lupa mengajukan tetap terhitung masuk
+             dan jatahnya tidak terpotong seperti yang lain. --}}
+        @if ($bukaBersama)
+            <div class="dsb-kartu mt-3">
+                <div class="dsb-kartu-kepala">
+                    <div class="dsb-kartu-kepala-kiri">
+                        <h2 class="dsb-kartu-judul">Tetapkan Cuti Bersama</h2>
+                        <p class="dsb-kartu-sub">
+                            Berlaku untuk <b>semua karyawan</b> sekaligus, dan
+                            <b>mengurangi jatah cuti tahunan</b> mereka.
+                        </p>
+                    </div>
+                    <button type="button" class="dsb-tombol is-lembut" wire:click="tutupCutiBersama">
+                        <i class="bi bi-x-lg"></i><span>Tutup</span>
+                    </button>
+                </div>
+
+                <div class="dsb-kartu-isi">
+                    <form wire:submit.prevent="tetapkanCutiBersama">
+                        <div class="row g-3">
+                            <div class="col-6 col-lg-3">
+                                <label class="dsb-label" for="cbMulai">Mulai <span class="text-danger">*</span></label>
+                                <input id="cbMulai" type="date" class="dsb-isian" wire:model="bersamaMulai">
+                                @error('bersamaMulai') <span class="dsb-galat">{{ $message }}</span> @enderror
+                            </div>
+                            <div class="col-6 col-lg-3">
+                                <label class="dsb-label" for="cbSelesai">Selesai <span class="text-danger">*</span></label>
+                                <input id="cbSelesai" type="date" class="dsb-isian" wire:model="bersamaSelesai">
+                                @error('bersamaSelesai') <span class="dsb-galat">{{ $message }}</span> @enderror
+                            </div>
+                            <div class="col-12 col-lg-6">
+                                <label class="dsb-label" for="cbAlasan">Keterangan <span class="text-danger">*</span></label>
+                                <input id="cbAlasan" type="text" class="dsb-isian" wire:model="bersamaAlasan"
+                                    placeholder="Mis. Cuti bersama Idul Fitri 1448 H">
+                                @error('bersamaAlasan') <span class="dsb-galat">{{ $message }}</span> @enderror
+                            </div>
+                        </div>
+
+                        <div class="ct-aturan">
+                            <i class="bi bi-info-circle"></i>
+                            <span class="ct-aturan-teks">
+                                Yang saldonya tidak cukup, yang belum genap setahun, dan yang tanggalnya
+                                sudah terisi cuti lain akan <b>dilewati</b> — bukan dipaksa sampai saldonya
+                                minus. Namanya dilaporkan setelah dijalankan.
+                            </span>
+                        </div>
+
+                        <div class="dsb-jendela-aksi mt-3">
+                            <button type="button" class="dsb-tombol is-lembut" wire:click="tutupCutiBersama">Batal</button>
+                            <button type="submit" class="dsb-tombol is-utama"
+                                wire:loading.attr="disabled" wire:target="tetapkanCutiBersama">
+                                <i class="bi bi-check2-all"></i><span>Tetapkan untuk semua</span>
+                            </button>
+                        </div>
+                    </form>
+
+                    @if (!empty($hasilBersama))
+                        <div class="ct-massal mt-3" style="background:#f8fafc;border-color:#e2e8f0;color:#334155">
+                            <span>
+                                <b>{{ $hasilBersama['dibuat'] }} karyawan</b> dicatat cuti bersama.
+                                @if (!empty($hasilBersama['dilewati']))
+                                    <span class="d-block mt-1"><b>Dilewati:</b></span>
+                                    <ul class="mb-0 ps-3">
+                                        @foreach ($hasilBersama['dilewati'] as $d)
+                                            <li>{{ $d }}</li>
+                                        @endforeach
+                                    </ul>
+                                @endif
+                            </span>
+                        </div>
+                    @endif
+                </div>
+            </div>
+        @endif
 
         {{-- ========== PENCATATAN OLEH ADMIN ==========
              Untuk keadaan yang paling sering terjadi: orang sakit mendadak,
@@ -142,7 +223,10 @@ Persetujuan Cuti &amp; Izin || lemon
                 <div class="dsb-kartu-kepala">
                     <div class="dsb-kartu-kepala-kiri">
                         <h2 class="dsb-kartu-judul">Rekap Saldo Cuti Tahunan</h2>
-                        <p class="dsb-kartu-sub">Sisa yang tidak terpakai hangus di 31 Desember.</p>
+                        <p class="dsb-kartu-sub">
+                            Sisa yang tidak terpakai hangus di 31 Desember.
+                            Diurutkan dari sisa terbanyak — yang paling berisiko hangus di atas.
+                        </p>
                     </div>
                     <select class="dsb-isian" style="max-width:140px" wire:model.live="tahun" aria-label="Tahun">
                         @foreach ($tahunPilihan as $th)
@@ -166,12 +250,12 @@ Persetujuan Cuti &amp; Izin || lemon
                         <tbody>
                             @foreach ($rekap as $r)
                                 <tr wire:key="rekap-{{ $r['user']->id }}">
-                                    <td>
+                                    <td data-judul="Karyawan">
                                         <b>{{ $r['user']->name }}</b>
                                         <span class="dsb-label-ket d-block">{{ $r['user']->detail?->jabatan ?? '—' }}</span>
                                     </td>
-                                    <td>{{ $r['user']->detail?->masaKerja() ?? '—' }}</td>
-                                    <td>
+                                    <td data-judul="Masa kerja">{{ $r['user']->detail?->masaKerja() ?? '—' }}</td>
+                                    <td data-judul="Hak">
                                         {{-- "0" dan "belum berhak" dua hal berbeda:
                                              yang satu jatahnya habis, yang satu
                                              belum pernah terbit. --}}
@@ -181,9 +265,9 @@ Persetujuan Cuti &amp; Izin || lemon
                                             <span class="dsb-tabel-samar">belum berhak</span>
                                         @endif
                                     </td>
-                                    <td>{{ $r['terpakai'] }}</td>
-                                    <td>{{ $r['tertunda'] }}</td>
-                                    <td>
+                                    <td data-judul="Terpakai">{{ $r['terpakai'] }}</td>
+                                    <td data-judul="Menunggu">{{ $r['tertunda'] }}</td>
+                                    <td data-judul="Sisa">
                                         <span class="ct-saldo {{ $r['berhak'] && $r['sisa'] === 0 ? 'is-habis' : '' }}">
                                             <b>{{ $r['sisa'] }}</b>
                                         </span>
@@ -191,6 +275,18 @@ Persetujuan Cuti &amp; Izin || lemon
                                 </tr>
                             @endforeach
                         </tbody>
+                        {{-- Baris total. Dengan 50 karyawan, angka per baris tidak
+                             menjawab "berapa banyak jatah yang akan hangus tahun ini" —
+                             dan justru itu yang dipakai HR untuk mengambil tindakan. --}}
+                        <tfoot>
+                            <tr class="ct-total">
+                                <td data-judul="Total" colspan="2"><b>Total {{ $rekap->count() }} karyawan</b></td>
+                                <td data-judul="Hak"><b>{{ $rekap->sum('hak') }}</b></td>
+                                <td data-judul="Terpakai"><b>{{ $rekap->sum('terpakai') }}</b></td>
+                                <td data-judul="Menunggu"><b>{{ $rekap->sum('tertunda') }}</b></td>
+                                <td data-judul="Sisa"><b>{{ $rekap->sum('sisa') }}</b> hari akan hangus</td>
+                            </tr>
+                        </tfoot>
                     </table>
                 </div>
             </div>
@@ -315,7 +411,7 @@ Persetujuan Cuti &amp; Izin || lemon
                                                 aria-label="Pilih pengajuan {{ $p->user?->name }}">
                                         @endif
                                     </td>
-                                    <td>
+                                    <td data-judul="Karyawan">
                                         <b>{{ $p->user?->name ?? 'Pengguna terhapus' }}</b>
                                         {{-- Masa kerja ikut ditampilkan: itu dasar hak cuti
                                              tahunan, dan admin tidak harus membuka layar
@@ -327,14 +423,14 @@ Persetujuan Cuti &amp; Izin || lemon
                                             @endif
                                         </span>
                                     </td>
-                                    <td>
+                                    <td data-judul="Jenis">
                                         {{ $p->jenis_label }}
                                         @if ($p->lampiran_path)
                                             <a href="{{ route('admin.cuti.lampiran', $p) }}" target="_blank" rel="noopener"
                                                 class="dsb-tautan d-block"><i class="bi bi-paperclip"></i> Lampiran</a>
                                         @endif
                                     </td>
-                                    <td>
+                                    <td data-judul="Tanggal">
                                         {{ $p->rentang }}
                                         @if ($p->status === 'diajukan' && $p->tanggal_mulai)
                                             @php $sisaHari = (int) now()->startOfDay()->diffInDays($p->tanggal_mulai, false); @endphp
@@ -350,8 +446,8 @@ Persetujuan Cuti &amp; Izin || lemon
                                             @endif
                                         @endif
                                     </td>
-                                    <td>{{ $p->jumlah_hari }}</td>
-                                    <td>
+                                    <td data-judul="Hari">{{ $p->jumlah_hari }}</td>
+                                    <td data-judul="Sisa cuti">
                                         @if ($saldo)
                                             <span class="ct-saldo {{ $saldo['sisa'] === 0 ? 'is-habis' : '' }}">
                                                 <b>{{ $saldo['sisa'] }}</b>/{{ $saldo['hak'] }} hari
@@ -360,8 +456,8 @@ Persetujuan Cuti &amp; Izin || lemon
                                             <span class="dsb-tabel-samar">—</span>
                                         @endif
                                     </td>
-                                    <td><span class="ct-alasan">{{ $p->alasan }}</span></td>
-                                    <td>
+                                    <td data-judul="Alasan"><span class="ct-alasan">{{ $p->alasan }}</span></td>
+                                    <td data-judul="Status">
                                         <span class="dsb-lencana {{ $p->status_warna }}">{{ $p->status_label }}</span>
                                         @if ($p->status === 'diajukan')
                                             <span class="dsb-label-ket d-block">{{ $p->menunggu_siapa }}</span>
@@ -379,7 +475,7 @@ Persetujuan Cuti &amp; Izin || lemon
                                             <span class="ct-alasan mt-1">{{ $p->catatan_admin }}</span>
                                         @endif
                                     </td>
-                                    <td class="text-end">
+                                    <td class="text-end" data-judul="Keputusan">
                                         @if ($p->status === 'diajukan')
                                             @if ($pilih === $p->id)
                                                 <span class="dsb-tabel-samar">Lihat kotak di bawah</span>

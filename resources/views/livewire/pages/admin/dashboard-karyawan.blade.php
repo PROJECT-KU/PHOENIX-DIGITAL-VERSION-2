@@ -199,14 +199,14 @@ Dashboard || lemon
                     </div>
                 </div>
 
-                <article class="dsb-stat k-4" style="--c: {{ $rupaPresensi[0] }}">
+                <article class="dsb-stat k-3" style="--c: {{ $rupaPresensi[0] }}">
                     <span class="dsb-ikon"><i class="bi {{ $rupaPresensi[1] }}"></i></span>
                     <p class="dsb-stat-label">Presensi Hari Ini</p>
                     <p class="dsb-stat-nilai" style="font-size: 1.35rem;">{{ $rupaPresensi[2] }}</p>
                     <p class="dsb-stat-ket"><i class="bi bi-info-circle"></i><span>{{ $rupaPresensi[3] }}</span></p>
                 </article>
 
-                <article class="dsb-stat k-4" style="--c: #7c3aed">
+                <article class="dsb-stat k-3" style="--c: #7c3aed">
                     <span class="dsb-ikon"><i class="bi bi-list-check"></i></span>
                     <p class="dsb-stat-label">Task Belum Selesai</p>
                     <p class="dsb-stat-nilai">{{ $belumSelesai }}<span class="dsb-stat-satuan">task</span></p>
@@ -216,7 +216,34 @@ Dashboard || lemon
                     </p>
                 </article>
 
-                <article class="dsb-stat k-4" style="--c: {{ $taskRingkas['telat'] > 0 ? '#e11d48' : '#16a34a' }}">
+                {{-- Sisa cuti. Lebarnya k-3 bersama tiga kartu lain supaya
+                     barisnya tetap genap; warnanya merah saat habis agar
+                     "0 hari" tidak terbaca sama dengan "masih ada". --}}
+                <article class="dsb-stat k-3" style="--c: {{ $saldoCuti['sisa'] > 0 ? '#0d9488' : '#64748b' }}">
+                    <span class="dsb-ikon"><i class="bi bi-calendar-heart"></i></span>
+                    <p class="dsb-stat-label">Sisa Cuti {{ $saldoCuti['tahun'] }}</p>
+                    <p class="dsb-stat-nilai">
+                        @if ($saldoCuti['berhak'])
+                            {{ $saldoCuti['sisa'] }}<span class="dsb-stat-satuan">hari</span>
+                        @else
+                            <span style="font-size:1.1rem">Belum berhak</span>
+                        @endif
+                    </p>
+                    <p class="dsb-stat-ket">
+                        <i class="bi bi-arrow-right-short"></i>
+                        <span>
+                            @if ($saldoCuti['berhak'])
+                                dari {{ $saldoCuti['hak'] }} hari · hangus 31 Des
+                            @elseif ($saldoCuti['tanggal_berhak'])
+                                terbit {{ $saldoCuti['tanggal_berhak']->locale('id')->translatedFormat('j M Y') }}
+                            @else
+                                tanggal bergabung belum diisi
+                            @endif
+                        </span>
+                    </p>
+                </article>
+
+                <article class="dsb-stat k-3" style="--c: {{ $taskRingkas['telat'] > 0 ? '#e11d48' : '#16a34a' }}">
                     <span class="dsb-ikon"><i class="bi {{ $taskRingkas['telat'] > 0 ? 'bi-clipboard-x-fill' : 'bi-patch-check-fill' }}"></i></span>
                     <p class="dsb-stat-label">Lewat Tenggat</p>
                     <p class="dsb-stat-nilai">{{ $taskRingkas['telat'] }}<span class="dsb-stat-satuan">task</span></p>

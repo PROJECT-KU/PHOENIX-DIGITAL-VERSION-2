@@ -27,7 +27,7 @@ Cuti &amp; Izin Saya || lemon
              yang sisanya 3 tidak tahu apakah 9 hari sudah terpakai atau 9 hari
              masih menunggu keputusan — dua keadaan yang menuntut tindakan
              berbeda sama sekali. --}}
-        <div class="dsb-rak">
+        <div class="dsb-rak ct-saldo-rak">
             <div class="dsb-stat k-3">
                 <span class="dsb-stat-label">Hak {{ $saldo['tahun'] }}</span>
                 <span class="dsb-stat-nilai">{{ $saldo['hak'] }}<span class="dsb-stat-satuan">hari</span></span>
@@ -104,20 +104,20 @@ Cuti &amp; Izin Saya || lemon
                             <tbody>
                                 @foreach ($daftarTim as $t)
                                     <tr wire:key="tim-{{ $t->id }}">
-                                        <td>
+                                        <td data-judul="Anggota tim">
                                             <b>{{ $t->user?->name }}</b>
                                             <span class="dsb-label-ket d-block">{{ $t->user?->detail?->jabatan ?? '—' }}</span>
                                         </td>
-                                        <td>{{ $t->jenis_label }}</td>
-                                        <td>{{ $t->rentang }}</td>
-                                        <td>{{ $t->jumlah_hari }}</td>
-                                        <td>
+                                        <td data-judul="Jenis">{{ $t->jenis_label }}</td>
+                                        <td data-judul="Tanggal">{{ $t->rentang }}</td>
+                                        <td data-judul="Hari">{{ $t->jumlah_hari }}</td>
+                                        <td data-judul="Pengganti">
                                             {{-- Siapa yang mengambil alih pekerjaannya.
                                                  Ini yang paling menentukan keputusan atasan. --}}
                                             {{ $t->pengganti?->name ?? '—' }}
                                         </td>
-                                        <td><span class="ct-alasan">{{ $t->alasan }}</span></td>
-                                        <td class="text-end">
+                                        <td data-judul="Alasan"><span class="ct-alasan">{{ $t->alasan }}</span></td>
+                                        <td class="text-end" data-judul="Keputusan">
                                             @if ($pilihTim === $t->id)
                                                 <span class="dsb-tabel-samar">Lihat kotak di bawah</span>
                                             @else
@@ -407,7 +407,7 @@ Cuti &amp; Izin Saya || lemon
                         <tbody>
                             @foreach ($daftar as $p)
                                 <tr wire:key="cuti-{{ $p->id }}">
-                                    <td>
+                                    <td data-judul="Jenis">
                                         <b>{{ $p->jenis_label }}</b>
                                         @if ($p->lampiran_path)
                                             <a href="{{ route('admin.cuti.lampiran', $p) }}" target="_blank" rel="noopener"
@@ -416,9 +416,9 @@ Cuti &amp; Izin Saya || lemon
                                             </a>
                                         @endif
                                     </td>
-                                    <td>{{ $p->rentang }}</td>
-                                    <td>{{ $p->jumlah_hari }}</td>
-                                    <td>
+                                    <td data-judul="Tanggal">{{ $p->rentang }}</td>
+                                    <td data-judul="Hari">{{ $p->jumlah_hari }}</td>
+                                    <td data-judul="Alasan">
                                         <span class="ct-alasan">{{ $p->alasan }}</span>
                                         @if ($p->catatan_admin)
                                             <span class="ct-alasan mt-1">
@@ -426,13 +426,13 @@ Cuti &amp; Izin Saya || lemon
                                             </span>
                                         @endif
                                     </td>
-                                    <td>
+                                    <td data-judul="Status">
                                         <span class="dsb-lencana {{ $p->status_warna }}">{{ $p->status_label }}</span>
                                         @if ($p->pengganti)
                                             <span class="dsb-label-ket d-block">Pengganti: {{ $p->pengganti->name }}</span>
                                         @endif
                                     </td>
-                                    <td>
+                                    <td data-judul="Menunggu">
                                         {{-- "Menunggu persetujuan" saja tidak menjawab
                                              pertanyaan sebenarnya: menunggu SIAPA. --}}
                                         <span class="dsb-label-ket">{{ $p->menunggu_siapa }}</span>
@@ -452,7 +452,7 @@ Cuti &amp; Izin Saya || lemon
                                             </details>
                                         @endif
                                     </td>
-                                    <td class="text-end">
+                                    <td class="text-end" data-judul="Aksi">
                                         @if ($p->bisaDibatalkan())
                                             <button type="button" class="dsb-tombol is-lembut" wire:click="bukaUbah({{ $p->id }})">
                                                 <i class="bi bi-pencil"></i><span>Ubah</span>

@@ -85,6 +85,19 @@ class CutiApproval extends Component
 
     public string $catatAlasan = '';
 
+    /* ----- Cuti bersama: ditetapkan sekali untuk semua karyawan ----- */
+
+    public bool $bukaBersama = false;
+
+    public string $bersamaMulai = '';
+
+    public string $bersamaSelesai = '';
+
+    public string $bersamaAlasan = '';
+
+    /** Hasil penetapan terakhir, untuk diterangkan setelah dijalankan. */
+    public array $hasilBersama = [];
+
     public function updated($nama): void
     {
         if (in_array($nama, ['status', 'jenis', 'cari', 'tampil', 'tahun', 'tahapSaring', 'dari', 'sampai'], true)) {
@@ -171,6 +184,14 @@ class CutiApproval extends Component
             'rekap' => $this->tampil === 'saldo'
                 ? User::whereHas('detail')->with('detail')->orderBy('name')->get()
                     ->map(fn (User $u) => ['user' => $u] + SaldoCuti::ringkas($u, $this->tahun))
+                    /*
+                     | Diurutkan dari SISA TERBANYAK, bukan abjad.
+                     |
+                     | Yang dicari HR di layar ini bukan "di mana si A", melainkan
+                     | "siapa yang jatahnya akan hangus" — dan urutan abjad
+                     | menyembunyikannya di tengah daftar.
+                     */
+                    ->sortByDesc('sisa')->values()
                 : collect(),
 
             'tahunPilihan' => range((int) now()->year + 1, (int) now()->year - 3),
@@ -422,6 +443,87 @@ class CutiApproval extends Component
 
         $this->tutup();
         session()->flash('success', 'Pengajuan '.$p->jenis_label.' atas nama '.$p->user?->name.' ditolak.');
+    }
+
+    /* ------------------------- CUTI BERSAMA ------------------------- */
+
+    public function bukaCutiBersama(): void
+    {
+        $this->reset(['bersamaMulai', 'bersamaSelesai', 'bersamaAlasan', 'hasilBersama']);
+        $this->resetValidation();
+        $this->bukaBersama = true;
+        $this->bukaCatat = false;
+        $this->pilih = null;
+    }
+
+    public function tutupCutiBersama(): void
+    {
+        $this->bukaBersama = false;
+        $this->resetValidation();
+    }
+
+    /**
+     * Tetapkan cuti bersama untuk SELURUH karyawan sekaligus.
+     *
+     * Sebelumnya tiap orang harus mengajukannya sendiri — terbalik: cuti
+     * bersama ditetapkan perusahaan, bukan diminta karyawan. Akibatnya yang
+     * lupa mengajukan tetap terhitung masuk, dan jatahnya tidak terpotong
+     * seperti yang lain.
+     *
+     * Cuti bersama MENGURANGI jatah tahunan (lihat JenisCuti), jadi
+     * penetapannya tunduk pada aturan yang sama seperti pengajuan biasa:
+     * yang saldonya tidak cukup, yang belum genap setahun, dan yang
+     * tanggalnya sudah terisi cuti lain DILEWATI — bukan dipaksa sampai
+     * saldonya minus. Nama yang dilewati dilaporkan, tidak didiamkan.
+     */
+    public function tetapkanCutiBersama(): void
+    {
+        $this->validate([
+            'bersamaMulai' => ['required', 'date'],
+            'bersamaSelesai' => ['required', 'date', 'after_or_equal:bersamaMulai'],
+            'bersamaAlasan' => ['required', 'string', 'min:3', 'max:255'],
+        ], [], [
+            'bersamaMulai' => 'tanggal mulai',
+            'bersamaSelesai' => 'tanggal selesai',
+            'bersamaAlasan' => 'keterangan',
+        ]);
+
+        $mulai = Carbon::parse($this->bersamaMulai)->startOfDay();
+        $selesai = Carbon::parse($this->bersamaSelesai)->startOfDay();
+
+        $dibuat = 0;
+        $dilewati = [];
+
+        foreach (User::whereHas('detail')->with('detail')->orderBy('name')->get() as $pegawai) {
+            $periksa = PeriksaPengajuan::jalankan($pegawai, 'bersama', $mulai, $selesai);
+
+            if (! $periksa['ok']) {
+                $dilewati[] = $pegawai->name.' — '.$periksa['pesan'];
+
+                continue;
+            }
+
+            $p = PengajuanCuti::create([
+                'user_id' => $pegawai->id,
+                'jenis' => 'bersama',
+                'tanggal_mulai' => $mulai->toDateString(),
+                'tanggal_selesai' => $selesai->toDateString(),
+                'jumlah_hari' => $periksa['hari'],
+                'alasan' => $this->bersamaAlasan,
+            ]);
+
+            // Langsung disetujui: ini ketetapan perusahaan, bukan permintaan
+            // yang perlu dipertimbangkan. Karyawan tetap dikabari — jatahnya
+            // berkurang.
+            $p->setujui(Auth::user(), 'Cuti bersama ditetapkan perusahaan.');
+            $dibuat++;
+        }
+
+        $this->hasilBersama = ['dibuat' => $dibuat, 'dilewati' => $dilewati];
+        $this->resetPage();
+
+        session()->flash('success', 'Cuti bersama ditetapkan untuk '.$dibuat.' karyawan.'
+            .(count($dilewati) > 0 ? ' '.count($dilewati).' dilewati — lihat rinciannya di bawah.' : ''));
     }
 
     /* ---------------------------- EKSPOR ---------------------------- */

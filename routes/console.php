@@ -154,6 +154,18 @@ $jadwalkan('tasks:salin-berulang')->dailyAt('06:30')->withoutOverlapping(30);
  */
 $jadwalkan('bot:ingatkan-terbengkalai')->twiceDaily(8, 16)->withoutOverlapping(30);
 
+/*
+ | Pengingat sisa cuti yang akan hangus.
+ |
+ | Dua kali, bukan sekali: awal November supaya masih sempat diatur bersama
+ | atasan, dan pertengahan Desember sebagai peringatan terakhir. Spanduk di
+ | layar tidak cukup — yang perlu diingatkan justru orang yang tidak pernah
+ | membuka halaman cuti, dan mereka baru sadar di Januari saat jatahnya sudah
+ | hilang.
+ */
+$jadwalkan('cuti:ingatkan-hangus')->yearlyOn(11, 1, '08:00');
+$jadwalkan('cuti:ingatkan-hangus')->yearlyOn(12, 15, '08:00');
+
 $jadwalkan('notifications:prune')->dailyAt('00:05');
 
 /**

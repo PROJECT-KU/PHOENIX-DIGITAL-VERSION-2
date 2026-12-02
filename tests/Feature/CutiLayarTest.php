@@ -1124,3 +1124,129 @@ test('tolak massal wajib beralasan dan mencatatnya', function () {
 
     Carbon::setTestNow();
 });
+
+/* ----------------------------- CUTI BERSAMA -------------------------------- */
+
+test('cuti bersama ditetapkan sekali untuk semua karyawan', function () {
+    Carbon::setTestNow('2026-12-01');
+
+    $a = pegawaiLayar('2024-01-01', 'Pegawai Satu');
+    $b = pegawaiLayar('2024-01-01', 'Pegawai Dua');
+    $admin = penyetujuCuti();
+
+    Livewire::actingAs($admin)->test(CutiApproval::class)
+        ->call('bukaCutiBersama')
+        ->set('bersamaMulai', '2026-12-28')
+        ->set('bersamaSelesai', '2026-12-29')
+        ->set('bersamaAlasan', 'Cuti bersama akhir tahun')
+        ->call('tetapkanCutiBersama')
+        ->assertHasNoErrors();
+
+    foreach ([$a, $b] as $orang) {
+        $p = PengajuanCuti::where('user_id', $orang->id)->where('jenis', 'bersama')->first();
+
+        expect($p)->not->toBeNull();
+        expect($p->status)->toBe('disetujui');
+    }
+
+    // Cuti bersama MENGURANGI jatah tahunan — itu bunyi aturannya.
+    expect(SaldoCuti::sisa($a, 2026))->toBe(10);
+
+    Carbon::setTestNow();
+});
+
+test('cuti bersama melewati yang belum berhak, bukan memaksanya minus', function () {
+    Carbon::setTestNow('2026-12-01');
+
+    $lama = pegawaiLayar('2024-01-01', 'Sudah Lama');
+    $baru = pegawaiLayar('2026-08-01', 'Baru Masuk'); // belum genap setahun
+    $admin = penyetujuCuti();
+
+    $komponen = Livewire::actingAs($admin)->test(CutiApproval::class)
+        ->call('bukaCutiBersama')
+        ->set('bersamaMulai', '2026-12-28')
+        ->set('bersamaSelesai', '2026-12-29')
+        ->set('bersamaAlasan', 'Cuti bersama akhir tahun')
+        ->call('tetapkanCutiBersama');
+
+    expect(PengajuanCuti::where('user_id', $lama->id)->exists())->toBeTrue();
+    expect(PengajuanCuti::where('user_id', $baru->id)->exists())->toBeFalse();
+
+    // Namanya dilaporkan, tidak didiamkan.
+    $hasil = $komponen->get('hasilBersama');
+    expect(collect($hasil['dilewati'])->filter(fn ($d) => str_contains($d, 'Baru Masuk')))->not->toBeEmpty();
+
+    Carbon::setTestNow();
+});
+
+/* ------------------------- PENGINGAT & SAMBUNGAN LAIN ---------------------- */
+
+test('perintah pengingat hangus hanya menyasar yang punya sisa', function () {
+    Carbon::setTestNow('2026-11-01');
+    \Illuminate\Support\Facades\Notification::fake();
+
+    $punyaSisa = pegawaiLayar('2024-01-01', 'Punya Sisa');
+    $belumBerhak = pegawaiLayar('2026-08-01', 'Belum Berhak');
+
+    $this->artisan('cuti:ingatkan-hangus')->assertSuccessful();
+
+    \Illuminate\Support\Facades\Notification::assertSentTo($punyaSisa, \App\Notifications\CutiAkanHangus::class);
+    \Illuminate\Support\Facades\Notification::assertNotSentTo($belumBerhak, \App\Notifications\CutiAkanHangus::class);
+
+    Carbon::setTestNow();
+});
+
+test('rekap presensi menyebutkan hari cuti yang disetujui', function () {
+    Carbon::setTestNow('2026-12-01');
+
+    $user = pegawaiLayar('2024-01-01');
+    $admin = penyetujuCuti();
+
+    // Periode gaji Desember 2026 = 21 Nov s/d 20 Des.
+    $p = PengajuanCuti::create([
+        'user_id' => $user->id, 'jenis' => 'tahunan',
+        'tanggal_mulai' => '2026-12-07', 'tanggal_selesai' => '2026-12-11',
+        'jumlah_hari' => 5, 'alasan' => 'Pulang kampung',
+    ]);
+    $p->setujui($admin);
+
+    $rekap = \App\Models\Presensi::rekapPeriodeGaji($user->id, 12, 2026);
+
+    // Tanpa angka ini, hari cuti cuma terlihat sebagai hari yang hilang.
+    expect($rekap['hari_cuti'])->toBe(5);
+
+    Carbon::setTestNow();
+});
+
+test('sisa cuti tampil di dasbor karyawan', function () {
+    Carbon::setTestNow('2026-12-01');
+
+    $user = pegawaiLayar('2024-01-01');
+
+    // Dasbor digerbangi 'view_dashboard' — izin yang memang dipegang tiap
+    // karyawan di produksi, tapi tidak otomatis ada di peran uji.
+    $izin = Permission::firstOrCreate(['name' => 'view_dashboard'],
+        ['display_name' => 'view_dashboard', 'group' => 'uji', 'description' => 'uji']);
+    $user->role->permissions()->syncWithoutDetaching([$izin->id]);
+
+    $this->actingAs($user->fresh())
+        ->get('/admin/dashboard')
+        ->assertOk()
+        ->assertSee('Sisa Cuti 2026', false);
+
+    Carbon::setTestNow();
+});
+
+test('layar cuti memberi label kolom untuk tampilan ponsel', function () {
+    // Di bawah 768px tabel berubah jadi kartu dan kepala tabelnya disembunyikan;
+    // sel tanpa data-judul tampil sebagai angka telanjang tanpa keterangan.
+    foreach ([
+        'livewire/pages/admin/cuti/cuti-saya.blade.php',
+        'livewire/pages/admin/asthana/cuti-approval.blade.php',
+    ] as $berkas) {
+        $isi = file_get_contents(resource_path('views/'.$berkas));
+
+        expect(substr_count($isi, 'data-judul='))->toBeGreaterThan(5,
+            $berkas.' kekurangan data-judul; di ponsel selnya jadi angka tanpa label.');
+    }
+});

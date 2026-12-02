@@ -152,6 +152,40 @@ class Presensi extends Model
             'menit_lembur' => $menitLembur,
             'jam_kerja' => round($menitKerja / 60, 2),
             'jam_lembur' => round($menitLembur / 60, 2),
+
+            /*
+             | Hari cuti/izin yang SUDAH DISETUJUI pada rentang ini.
+             |
+             | Hari cuti tidak punya baris presensi, jadi tanpa angka ini ia
+             | hanya terlihat sebagai hari yang hilang tanpa keterangan —
+             | "kok cuma hadir 15 hari?" yang jawabannya ada di layar lain.
+             | Ditambahkan, bukan dikurangkan dari apa pun: uang kehadiran
+             | tetap dihitung dari kehadiran yang nyata.
+             */
+            'hari_cuti' => static::hariCuti($userId, $start, $end),
         ];
+    }
+
+    /**
+     * Jumlah hari cuti/izin disetujui milik seseorang pada satu rentang.
+     *
+     * Dibungkus try/catch: rekap presensi dan penggajian TIDAK boleh berhenti
+     * hanya karena tabel cuti bermasalah. Yang hilang cuma keterangannya.
+     */
+    protected static function hariCuti($userId, $start, $end): int
+    {
+        try {
+            return (int) \App\Models\PengajuanCuti::where('user_id', $userId)
+                ->where('status', 'disetujui')
+                ->berlakuPada(\Illuminate\Support\Carbon::parse($start), \Illuminate\Support\Carbon::parse($end))
+                ->get()
+                ->sum(fn ($p) => \App\Support\Cuti\SaldoCuti::hitungHari(
+                    $p->jenis,
+                    \Illuminate\Support\Carbon::parse($start)->max(\Illuminate\Support\Carbon::parse($p->tanggal_mulai)),
+                    \Illuminate\Support\Carbon::parse($end)->min(\Illuminate\Support\Carbon::parse($p->tanggal_selesai)),
+                ));
+        } catch (\Throwable) {
+            return 0;
+        }
     }
 }

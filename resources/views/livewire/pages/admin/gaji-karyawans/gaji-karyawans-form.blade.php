@@ -581,6 +581,23 @@
                         </div>
                     </div>
 
+                    @if ($hariCutiPeriode > 0)
+                        {{-- KETERANGAN, bukan komponen gaji.
+                             Hari cuti tidak punya baris presensi, jadi tanpa angka ini
+                             kehadirannya terlihat kurang tanpa sebab yang terbaca, dan
+                             admin mengira presensinya yang bermasalah. --}}
+                        <div class="col-12 mb-3">
+                            <div class="alert alert-light border d-flex align-items-start gap-2 mb-0 py-2">
+                                <i class="bi bi-calendar-check text-primary mt-1"></i>
+                                <span class="text-muted small">
+                                    Karyawan ini punya <strong>{{ $hariCutiPeriode }} hari cuti/izin disetujui</strong>
+                                    pada periode gaji ini. Hari cuti tidak tercatat sebagai kehadiran, jadi jumlah
+                                    hadir di bawah memang lebih sedikit — bukan presensinya yang bermasalah.
+                                </span>
+                            </div>
+                        </div>
+                    @endif
+
                     <div class="col-md-4 mb-3">
                         <label for="jumlah_hadir_offline" class="form-label">Hadir Offline</label>
                         <div class="input-suffix-wrap">

@@ -101,6 +101,9 @@ class GajiKaryawansForm extends Component
     /** Rincian potongan cuti untuk diterangkan di layar. */
     public array $rincianCuti = [];
 
+    /** Hari cuti/izin pada periode ini — keterangan, bukan komponen gaji. */
+    public int $hariCutiPeriode = 0;
+
     public $pph21;
 
     public $total;
@@ -277,6 +280,15 @@ class GajiKaryawansForm extends Component
         $this->jumlah_hadir_offline = $rekap['hari_offline'];
         $this->jumlah_hadir_online = $rekap['hari_online'];
         $this->jam_lembur = (int) round($rekap['jam_lembur']);
+
+        /*
+         | Hari cuti pada periode ini — KETERANGAN, bukan komponen gaji.
+         |
+         | Hari cuti tidak punya baris presensi, jadi tanpa angka ini
+         | kehadirannya terlihat kurang tanpa sebab yang terbaca, dan admin
+         | mengira presensinya yang bermasalah.
+         */
+        $this->hariCutiPeriode = (int) ($rekap['hari_cuti'] ?? 0);
 
         $this->hitungUangPresensi();
         $this->hitungUangLembur();

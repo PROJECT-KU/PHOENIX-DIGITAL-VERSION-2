@@ -235,4 +235,36 @@
     }
 
     .ct-mendesak.is-lewat { background: #f1f5f9; color: #475569; }
+
+    /* ===== Kartu saldo: DUA per baris di ponsel =====
+       Aturan umum dasbor melebarkan k-3 jadi satu kolom penuh di bawah 768px.
+       Untuk empat kartu angka pendek itu berarti "Sisa" — satu-satunya angka
+       yang dicari orang — jatuh jadi kartu keempat, di bawah lipatan. */
+    @media (max-width: 1199.98px) {
+        /* :last-child HARUS ikut disebut.
+           Aturan bawaan .dsb-rak > .k-3:last-child melebarkan kartu terakhir
+           jadi satu kolom penuh — berguna untuk kartu ganjil, tapi di sini
+           kartunya genap empat, dan akibatnya "Sisa" terlempar sendirian ke
+           baris paling bawah. Penimpa tanpa :last-child kalah khusus dan
+           tidak pernah berlaku. */
+        .ct-saldo-rak > .k-3,
+        .ct-saldo-rak > .k-3:last-child { grid-column: span 6; }
+    }
+
+    @media (max-width: 767.98px) {
+        .ct-saldo-rak > .k-3,
+        .ct-saldo-rak > .k-3:last-child { grid-column: span 6; }
+        .ct-saldo-rak .dsb-stat-nilai { font-size: 1.5rem; }
+        .ct-saldo-rak .dsb-stat-ket { font-size: .7rem; }
+        /* Tinggi kartu disamakan supaya dua kolomnya rata, walau keterangannya
+           ada yang satu baris dan ada yang dua. */
+        .ct-saldo-rak > .k-3 { align-self: stretch; }
+    }
+
+    /* ===== Baris total di rekap saldo ===== */
+    .ct-total td {
+        background: #f8fafc;
+        border-top: 2px solid var(--dsb-garis, #e6e8f2);
+        font-size: .9rem;
+    }
 </style>
