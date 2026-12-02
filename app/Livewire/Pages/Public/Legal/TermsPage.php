@@ -45,7 +45,7 @@ class TermsPage extends Component
 
     /**
      * @return array<int, array{judul: string, ikon: string, warna: string, sorot: bool, isi: array<int, string>}>
-     *                        isi = HTML yang kami tulis sendiri.
+     *                                                                                                             isi = HTML yang kami tulis sendiri.
      */
     public static function pasal(): array
     {

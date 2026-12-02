@@ -31,7 +31,7 @@ class FaqPage extends Component
 
     /**
      * @return array<int, array{ikon: string, warna: string, judul: string, tanya: string, jawab: string}>
-     *                        judul = ringkas untuk daftar isi; jawab = HTML yang kami tulis sendiri.
+     *                                                                                                     judul = ringkas untuk daftar isi; jawab = HTML yang kami tulis sendiri.
      */
     public static function daftar(): array
     {

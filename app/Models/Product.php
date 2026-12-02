@@ -289,7 +289,7 @@ class Product extends Model
         return $this->belongsTo(Ebook::class, 'ebook_bawaan_id');
     }
 
-        public function scopeLatestLimit($query, $limit = 4)
+    public function scopeLatestLimit($query, $limit = 4)
     {
         return $query->latest()->take($limit);
     }
