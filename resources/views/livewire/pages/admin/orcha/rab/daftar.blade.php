@@ -42,7 +42,7 @@ RAB & Itinerary || lemon
          */
         $warnaIkon = [
             'is-abu' => '#64748b', 'is-biru' => '#2b7fb8', 'is-hijau' => '#047857',
-            'is-ungu' => '#6d28d9', 'is-merah' => '#be123c',
+            'is-ungu' => '#6d28d9', 'is-merah' => '#be123c', 'is-kuning' => '#b45309',
         ];
     @endphp
 
@@ -592,37 +592,54 @@ RAB & Itinerary || lemon
                                                 </span>
                                             </td>
                                             <td data-judul="Status">
+                                                {{-- DUA TINGKAT, bukan satu tumpukan rata.
+
+                                                     Empat lencana sebobot yang ditumpuk membuat kolom ini
+                                                     jadi dinding kata dengan tepi kanan bergerigi, dan
+                                                     tidak ada satu pun yang menonjol — mata harus membaca
+                                                     keempatnya sebelum tahu mana yang penting.
+
+                                                     Tingkat pertama menjawab "penawaran ini sampai mana".
+                                                     Tingkat kedua dua keterangan kerja — sudah dijual
+                                                     belum, dan uangnya sudah direkap belum — dicetak
+                                                     lebih kecil dan mengalir mendatar. --}}
                                                 <span class="rb-status-rak">
-                                                    <span class="dsb-lencana {{ $rupa }}">
-                                                        <i class="bi {{ $ikon }}"></i>{{ $baris['status_label'] }}
-                                                    </span>
-                                                    @if ($baris['kedaluwarsa'])
-                                                        <span class="dsb-lencana is-kuning">
-                                                            <i class="bi bi-hourglass-bottom"></i>Lewat masa berlaku
+                                                    <span class="rb-status-utama">
+                                                        <span class="dsb-lencana {{ $rupa }}">
+                                                            <i class="bi {{ $ikon }}"></i>{{ $baris['status_label'] }}
                                                         </span>
-                                                    @endif
-                                                    {{-- Sudah dijual di publik atau belum. Datanya sudah
-                                                         lama dikirim Orcha; yang belum ada cuma yang
-                                                         menggambarnya, jadi selama ini harus dibuka satu
-                                                         per satu. --}}
-                                                    <span class="dsb-lencana {{ $jRupa }}" title="{{ $jKet }}">
-                                                        <i class="bi {{ $jIkon }}"></i>{{ $jLabel }}
+                                                        @if ($baris['kedaluwarsa'])
+                                                            <span class="dsb-lencana is-kuning">
+                                                                <i class="bi bi-hourglass-bottom"></i>Lewat masa berlaku
+                                                            </span>
+                                                        @endif
                                                     </span>
 
-                                                    {{-- Keadaan rekap keuangan. Kosong pada baris yang
-                                                         belum dituntut rekapnya: menandai semua baris
-                                                         sekaligus sama dengan tidak menandai apa pun. --}}
-                                                    @if ($rk)
-                                                        <span class="dsb-lencana {{ $rk[2] }}" title="{{ $rk[3] }}">
-                                                            <i class="bi {{ $rk[1] }}"></i>{{ $rk[0] }}
+                                                    <span class="rb-status-sisip">
+                                                        {{-- Sudah dijual di publik atau belum. Datanya sudah
+                                                             lama dikirim Orcha; yang belum ada cuma yang
+                                                             menggambarnya, jadi selama ini harus dibuka satu
+                                                             per satu. --}}
+                                                        <span class="rb-fakta" style="--c: {{ $warnaIkon[$jRupa] ?? '#64748b' }}" title="{{ $jKet }}">
+                                                            <i class="bi {{ $jIkon }}"></i>{{ $jLabel }}
                                                         </span>
-                                                    @endif
 
-                                                    @if ($baris['kode_pendaftaran'])
-                                                        <span class="dsb-tabel-meta">
-                                                            <i class="bi bi-link-45deg"></i> {{ $baris['kode_pendaftaran'] }}
-                                                        </span>
-                                                    @endif
+                                                        {{-- Keadaan rekap keuangan. Kosong pada baris yang
+                                                             belum dituntut rekapnya: menandai semua baris
+                                                             sekaligus sama dengan tidak menandai apa pun. --}}
+                                                        @if ($rk)
+                                                            <span class="rb-fakta" style="--c: {{ $warnaIkon[$rk[2]] ?? '#64748b' }}" title="{{ $rk[3] }}">
+                                                                <i class="bi {{ $rk[1] }}"></i>{{ $rk[0] }}
+                                                            </span>
+                                                        @endif
+
+                                                        @if ($baris['kode_pendaftaran'])
+                                                            <span class="rb-fakta" style="--c: #94a3b8"
+                                                                title="Sudah dijadikan pendaftaran {{ $baris['kode_pendaftaran'] }}">
+                                                                <i class="bi bi-link-45deg"></i>{{ $baris['kode_pendaftaran'] }}
+                                                            </span>
+                                                        @endif
+                                                    </span>
                                                 </span>
                                             </td>
                                             <td data-judul="Aksi" class="text-end">
@@ -841,7 +858,7 @@ RAB & Itinerary || lemon
            bukan kata: 159px sendirian, lebih lebar daripada kolom mana pun
            yang masuk akal diberikan kepadanya. Hanya di tabel ini — lencana
            di tempat lain memang pendek dan nowrap-nya menolong. */
-        .rb-tabel .rb-status-rak .dsb-lencana { white-space: normal; }
+        .rb-tabel .rb-status-utama .dsb-lencana { white-space: normal; }
 
         /* Lebar yang ditinggalkan kolom tersembunyi diberikan ke sel jati
            diri, bukan dibagi rata: di sanalah isinya paling banyak. */
@@ -911,7 +928,34 @@ RAB & Itinerary || lemon
         }
         .rb-baris-pilih .dsb-isian { width: auto; height: 36px; padding: 0 30px 0 11px; font-size: .8rem; }
         .rb-baru { margin-left: auto; }
-        .rb-status-rak { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+        /* Kolom status dibaca DUA TINGKAT — lihat alasannya di markupnya.
+           Jaraknya dibuat lebih lega daripada jarak antarlencana di dalam
+           satu tingkat (6px lawan 4px): itulah yang membuat keduanya terbaca
+           sebagai dua kelompok, bukan enam benda sederet. */
+        .rb-status-rak { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+        .rb-status-utama { display: flex; flex-wrap: wrap; gap: 4px; }
+        .rb-status-sisip { display: flex; flex-direction: column; gap: 3px; }
+
+        /*
+         | Tingkat kedua BUKAN pil berwarna, dan itu seluruh inti penataan ini.
+         |
+         | Empat pil yang ditumpuk masing-masing selebar tulisannya sendiri
+         | meninggalkan tepi kanan bergerigi, dan empat bidang warna di satu
+         | sel sempit membuat tidak ada satu pun yang menonjol — padahal
+         | hanya satu yang benar-benar perlu menonjol, yaitu status
+         | penawarannya. Kolomnya jadi dinding warna yang harus dibaca habis
+         | sebelum bisa disimpulkan.
+         |
+         | Jadi: SATU pil berwarna di atas, sisanya baris keterangan yang
+         | semuanya bertulisan sama besar, berwarna sama redup, dan mulai dari
+         | garis kiri yang sama. Warnanya pindah ke IKON — artinya tetap
+         | terbaca sekilas, tanpa empat kotak berebut perhatian.
+         */
+        .rb-fakta {
+            display: flex; align-items: flex-start; gap: 5px;
+            font-size: .74rem; line-height: 1.35; color: var(--dsb-redup, #6b7280);
+        }
+        .rb-fakta i { color: var(--c, #64748b); font-size: .82rem; line-height: 1.3; flex-shrink: 0; }
 
         .rb-halaman {
             display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
@@ -954,12 +998,23 @@ RAB & Itinerary || lemon
                lebar isinya mendorong kartunya keluar layar. */
             .rb-tabel tbody td > * { min-width: 0; overflow-wrap: anywhere; }
             .rb-utama, .rb-status-rak { align-items: flex-end; text-align: right; }
+            /* Barisnya ikut rata kanan: tanpa ini kedua tingkat tetap mulai
+               dari kiri sementara kotaknya sudah pindah ke kanan, dan yang
+               terlihat lencana menggantung di tengah sel. */
+            .rb-status-utama { justify-content: flex-end; }
+            /* Tingkat kedua adalah flex KOLOM: yang mengatur kiri/kanan di
+               situ align-items, bukan justify-content. Tanpa ini tiap baris
+               keterangan melar selebar baris terpanjang dan tulisannya
+               kembali mulai dari kiri. */
+            .rb-status-sisip { align-items: flex-end; text-align: right; }
         }
 
         @media (max-width: 575.98px) {
             .rb-tabel tbody td { flex-direction: column; align-items: stretch; gap: 2px; }
             .rb-tabel tbody td .rb-utama,
             .rb-tabel tbody td .rb-status-rak { align-items: flex-start; text-align: left; }
+            .rb-tabel tbody td .rb-status-utama { justify-content: flex-start; }
+            .rb-tabel tbody td .rb-status-sisip { align-items: flex-start; text-align: left; }
         }
     </style>
 

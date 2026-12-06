@@ -120,4 +120,60 @@ class OrchaRabSaringanBerlabelTest extends TestCase
             $this->assertStringContainsString("'$status' => ['is-", $isi, "Status '$status' tidak punya rupa sendiri.");
         }
     }
+
+    /**
+     * Kolom status cuma boleh punya SATU lencana berwarna per baris.
+     *
+     * Sempat ada empat pil bertumpuk di sel selebar ~200px: status, sudah
+     * dijual atau belum, keadaan rekap, lalu kode pendaftaran. Masing-masing
+     * selebar tulisannya sendiri, jadi tepi kanannya bergerigi — dan karena
+     * empat-empatnya berwarna, tidak ada satu pun yang menonjol. Padahal
+     * hanya status penawarannya yang perlu terbaca lebih dulu.
+     *
+     * Penandanya tidak hilang: ia turun jadi baris keterangan (.rb-fakta)
+     * yang warnanya tinggal di ikon. Uji ini menjaga keputusan itu — pil
+     * yang disusupkan kembali ke tingkat kedua tidak akan menggagalkan
+     * apa pun selain uji ini.
+     */
+    public function test_tingkat_kedua_kolom_status_bukan_lencana_berwarna(): void
+    {
+        $isi = $this->sumber();
+
+        $mulai = strpos($isi, '<span class="rb-status-sisip">');
+        $this->assertNotFalse($mulai, 'Tingkat kedua kolom status hilang.');
+
+        $akhir = strpos($isi, '</span>', strpos($isi, 'kode_pendaftaran', $mulai));
+        $sisip = substr($isi, $mulai, $akhir - $mulai);
+
+        $this->assertStringNotContainsString(
+            'dsb-lencana',
+            $sisip,
+            'Tingkat kedua kolom status kembali memakai pil berwarna.'
+        );
+
+        /*
+         | Ketiganya harus seragam: sama besar, sama redup, mulai dari garis
+         | kiri yang sama. Satu saja yang tertinggal memakai rupa lain sudah
+         | cukup untuk mengembalikan tepi bergerigi itu.
+         */
+        $this->assertSame(
+            3,
+            substr_count($sisip, 'class="rb-fakta"'),
+            'Tingkat kedua harus berisi tepat tiga baris keterangan: jualan, rekap, kode pendaftaran.'
+        );
+
+        /*
+         | Warnanya pindah ke ikon lewat --c, dan nilainya diambil dari peta
+         | $warnaIkon supaya tetap satu kosakata dengan lencana status.
+         | 'is-kuning' sempat tidak ada di peta: rekap sebagian dan paket
+         | belum tayang jatuh ke abu, dua keadaan berbeda jadi serupa.
+         */
+        foreach (['is-abu', 'is-biru', 'is-hijau', 'is-ungu', 'is-merah', 'is-kuning'] as $peran) {
+            $this->assertMatchesRegularExpression(
+                "/'".preg_quote($peran, '/')."' => '#/",
+                $isi,
+                "Peta warna ikon kehilangan '$peran'."
+            );
+        }
+    }
 }
