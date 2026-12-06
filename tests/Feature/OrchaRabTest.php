@@ -2099,6 +2099,86 @@ test('biaya manual tanpa vendor mengirim null, bukan string kosong', function ()
         && array_key_exists('vendor_id', $r->data()) && $r['vendor_id'] === null);
 });
 
+test('borang biaya lain-lain hidup di jendela, bukan sebaris di bawah tabel', function () {
+    /*
+     | Tombolnya berdiri di bilah paling ATAS kartu biaya, sedangkan
+     | borangnya dulu muncul sebaris di BAWAH tabel — dan tabel biaya satu
+     | RAB wajar berisi dua puluh baris lebih. Yang terlihat saat tombolnya
+     | ditekan: tidak terjadi apa-apa.
+     */
+    palsukanRab();
+
+    $layar = Livewire::actingAs(adminRab())->test(OrchaRabSusun::class, ['rab' => 3]);
+
+    /*
+     | Yang diperiksa id medannya, BUKAN nama kelas kerangkanya: .ts-modal-card
+     | ikut tertulis di blok gaya bersama yang selalu tergambar, jadi
+     | assertDontSee atasnya merah bahkan saat jendelanya tertutup rapat.
+     */
+    $layar->assertDontSee('rb-jm-nama', false);
+
+    $layar->call('bukaJendelaManual')
+        ->assertSet('bukaManual', true)
+        ->assertSee('rb-jm-nama', false)
+        ->assertSee('Tambah biaya lain-lain', false)
+        // Kerangka jendela bersama, bukan kotak buatan layar ini sendiri.
+        ->assertSee('ts-modal-back', false);
+
+    $layar->call('tutupJendelaManual')
+        ->assertSet('bukaManual', false)
+        ->assertDontSee('rb-jm-nama', false);
+});
+
+test('jendela yang dibuka ulang tidak berdiri dengan galat percobaan sebelumnya', function () {
+    /*
+     | Tanpa resetValidation, tiga kotak bertepi merah sudah menyala sebelum
+     | penggunanya mengetik apa pun — terbaca seperti jendela yang rusak
+     | sejak dibuka.
+     */
+    palsukanRab();
+
+    Livewire::actingAs(adminRab())
+        ->test(OrchaRabSusun::class, ['rab' => 3])
+        ->call('bukaJendelaManual')
+        ->call('tambahManual')
+        ->assertHasErrors(['manual.nama', 'manual.harga_satuan'])
+        ->call('tutupJendelaManual')
+        ->call('bukaJendelaManual')
+        ->assertHasNoErrors();
+});
+
+test('menutup jendela tidak membuang yang sudah diketik', function () {
+    /*
+     | Jendela bisa tertutup karena tirainya tidak sengaja tertekan atau Esc
+     | terpencet. Mengosongkan isian di situ — atau saat dibuka kembali —
+     | berarti ketikan yang hilang itu tidak pernah bisa diselamatkan. Yang
+     | mengosongkan tetap penambahan yang BERHASIL.
+     */
+    palsukanRab();
+
+    Livewire::actingAs(adminRab())
+        ->test(OrchaRabSusun::class, ['rab' => 3])
+        ->call('bukaJendelaManual')
+        ->set('manual.nama', 'Sewa perahu Rawa Jombor')
+        ->set('manual.harga_satuan', '350000')
+        ->call('tutupJendelaManual')
+        ->call('bukaJendelaManual')
+        ->assertSet('manual.nama', 'Sewa perahu Rawa Jombor');
+});
+
+test('penambahan yang berhasil menutup jendelanya dan mengosongkan isiannya', function () {
+    palsukanRab();
+
+    Livewire::actingAs(adminRab())
+        ->test(OrchaRabSusun::class, ['rab' => 3])
+        ->call('bukaJendelaManual')
+        ->set('manual.nama', 'Parkir tambahan')
+        ->set('manual.harga_satuan', '20000')
+        ->call('tambahManual')
+        ->assertSet('bukaManual', false)
+        ->assertSet('manual.nama', '');
+});
+
 test('vendor di master harga dan rincian biaya RAB membawa ke rinciannya', function () {
     // Tiga jalan buntu: nomornya terbaca, tetapi rinciannya hanya bisa
     // dibuka lewat menu lain.

@@ -1490,6 +1490,22 @@ Susun RAB || lemon
         @media (max-width: 575.98px) {
             .rab-kegiatan-aksi { justify-content: flex-end; }
         }
+
+        /* ===== Jendela biaya lain-lain =====
+           Kerangka jendelanya milik bersama (.ts-modal*); yang di sini cuma
+           penataan medannya. Satu kolom, dengan dua pasang yang memang saling
+           menjelaskan berdampingan: kelompok & satuan, lalu harga & kapasitas.
+
+           Enam medan sederet seperti borang sebaris yang lama tidak dipakai
+           lagi: di jendela selebar 560px tiap kotak tinggal selebar 80px, dan
+           label yang ditambahkan justru memaksa teksnya patah dua baris. */
+        .rb-jmanual { display: flex; flex-direction: column; gap: 14px; }
+        .rb-jmanual-rak {
+            display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
+        }
+        @media (max-width: 575.98px) {
+            .rb-jmanual-rak { grid-template-columns: minmax(0, 1fr); }
+        }
     </style>
 
 {{-- Pemisah ribuan SAAT DIKETIK.
@@ -2546,7 +2562,7 @@ Susun RAB || lemon
                                      kiri bawah kartu. Ia sejenis dengan dua tombol di
                                      sebelahnya — sama-sama cara memasukkan biaya — dan
                                      kartunya jadi bisa ditutup oleh angkanya. --}}
-                                <button type="button" wire:click="$set('bukaManual', true)"
+                                <button type="button" wire:click="bukaJendelaManual"
                                     class="dsb-tombol is-lembut" style="--ikon: #b45309"
                                     title="Untuk biaya yang belum ada di master harga">
                                     <i class="bi bi-pencil"></i> Biaya lain-lain
@@ -3069,60 +3085,6 @@ Susun RAB || lemon
                                     <strong>{{ $r['modal_total_teks'] ?? 'Rp 0' }}</strong>
                                 </div>
                             @endif
-
-                            <div class="{{ $bukaManual ? 'mt-3' : '' }}">
-                                @if ($bukaManual)
-                                    <div class="border rounded-4 p-3">
-                                        <div class="fw-semibold small mb-2">Biaya lain-lain</div>
-                                        <div class="row g-2">
-                                            <div class="col-12 col-md-4">
-                                                <input type="text" wire:model="manual.nama" maxlength="150" class="dsb-isian @error('manual.nama') is-galat @enderror" placeholder="Dokumentasi drone">
-                                                @error('manual.nama')<div class="dsb-galat">{{ $message }}</div>@enderror
-                                            </div>
-                                            <div class="col-6 col-md-2">
-                                                <select wire:model="manual.kategori" class="dsb-isian">
-                                                    @foreach ($kosakata['kategori'] ?? [] as $kunci => $label)
-                                                        <option value="{{ $kunci }}" @selected((string) ($this->manual['kategori'] ?? '') === (string) $kunci)>{{ $label }}</option>
-                                                    @endforeach
-                                                </select>
-                                            </div>
-                                            <div class="col-6 col-md-2">
-                                                <select wire:model.live="manual.satuan" class="dsb-isian">
-                                                    @foreach ($kosakata['satuan'] ?? [] as $kunci => $label)
-                                                        <option value="{{ $kunci }}" @selected((string) ($this->manual['satuan'] ?? '') === (string) $kunci)>{{ $label }}</option>
-                                                    @endforeach
-                                                </select>
-                                            </div>
-                                            <div class="col-6 col-md-2">
-                                                <span class="orcha-rupiah orcha-rupiah-kecil rb-uang-sel">
-                                                    <input type="text" inputmode="numeric" data-uang
-                                                        wire:model.blur="manual.harga_satuan"
-                                                        class="dsb-isian @error('manual.harga_satuan') is-galat @enderror" placeholder="Harga">
-                                                </span>
-                                            </div>
-                                            <div class="col-6 col-md-2">
-                                                <input type="number" min="1" wire:model="manual.kapasitas" class="dsb-isian @error('manual.kapasitas') is-galat @enderror"
-                                                    placeholder="{{ $manualBerkapasitas ? 'Kapasitas' : '—' }}" @disabled(! $manualBerkapasitas)>
-                                            </div>
-                                            {{-- Justru di biaya manual vendor dadakan muncul:
-                                                 sewa perahu, jip, pemandu lokal. Tanpa kotak ini
-                                                 biaya manual tidak pernah bisa punya kontak. --}}
-                                            <div class="col-12">
-                                                <select wire:model="manual.vendor_id" class="dsb-isian">
-                                                    <option value="" @selected((string) ($this->manual['vendor_id'] ?? '') === '')>Vendor — belum ditentukan</option>
-                                                    @foreach ($katalog['vendor'] ?? [] as $v)
-                                                        <option value="{{ $v['id'] }}" @selected((string) ($this->manual['vendor_id'] ?? '') === (string) $v['id'])>{{ $v['nama'] }}@if (! empty($v['kontak'])) — {{ $v['kontak'] }}@endif</option>
-                                                    @endforeach
-                                                </select>
-                                            </div>
-                                        </div>
-                                        <div class="d-flex gap-2 justify-content-end mt-2">
-                                            <button type="button" wire:click="$set('bukaManual', false)" class="dsb-tombol is-lembut" style="--ikon: #64748b">Batal</button>
-                                            <button type="button" wire:click="tambahManual" class="dsb-tombol is-lembut" style="--ikon: #4f46e5"><i class="bi bi-plus-lg"></i> Tambahkan</button>
-                                        </div>
-                                    </div>
-                                @endif
-                            </div>
                         </div>
                     </div>
                 </div>
@@ -3903,6 +3865,149 @@ Susun RAB || lemon
             :rab-id="$rabId"
             :versi="(int) ($rab['versi'] ?? 0)"
             :key="'penanda-rab-'.$rabId" />
+    @endif
+
+    {{--
+        ============ JENDELA: BIAYA LAIN-LAIN ============
+
+        Dulu borang ini terbuka SEBARIS di bawah tabel biaya. Tabelnya sendiri
+        sudah panjang — satu RAB wajar berisi dua puluh baris lebih — jadi
+        menekan "Biaya lain-lain" di bilah paling ATAS kartu memunculkan enam
+        kotak isian di luar layar, di bawah segalanya. Yang terlihat: tombol
+        ditekan, tidak terjadi apa-apa.
+
+        Di jendela, borangnya datang ke mata, bukan sebaliknya. Dan karena
+        menambah biaya adalah satu perbuatan yang punya awal dan akhir —
+        diketik, lalu ditambahkan atau dibatalkan — jendela memang bentuk yang
+        tepat untuknya.
+
+        Ditaruh di akar komponen, bukan di dalam .dsb-kartu: kartunya
+        ber-overflow hidden, dan jendela yang lahir di dalamnya ikut terpotong
+        begitu ada leluhur yang membuat blok penampung.
+    --}}
+    @if ($bukaManual)
+        <div class="ts-modal-back" wire:click="tutupJendelaManual"></div>
+        <div class="ts-modal">
+            <form class="ts-modal-card dsb is-datar" role="dialog" aria-modal="true"
+                aria-label="Tambah biaya lain-lain"
+                wire:submit="tambahManual"
+                x-on:keydown.escape.window="$wire.tutupJendelaManual()">
+                <div class="dsb-jendela-kepala">
+                    <span class="dsb-ikon is-kecil" style="--c: #b45309"><i class="bi bi-pencil"></i></span>
+                    <span class="dsb-jendela-teks">
+                        <h5 class="dsb-jendela-judul">Biaya lain-lain</h5>
+                        <span class="dsb-kartu-sub">
+                            Untuk biaya yang belum ada di Master Harga — sewa perahu dadakan,
+                            dokumentasi drone, pemandu lokal.
+                        </span>
+                    </span>
+                    <button type="button" class="dsb-jendela-tutup" wire:click="tutupJendelaManual" title="Tutup">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+
+                <div class="dsb-jendela-isi rb-jmanual">
+                    <div class="dsb-medan">
+                        <label class="dsb-label" for="rb-jm-nama">
+                            Nama biaya <span class="dsb-wajib">*</span>
+                        </label>
+                        <input id="rb-jm-nama" type="text" maxlength="150" wire:model="manual.nama"
+                            class="dsb-isian @error('manual.nama') is-galat @enderror"
+                            placeholder="Dokumentasi drone">
+                        @error('manual.nama')<span class="dsb-galat">{{ $message }}</span>@enderror
+                    </div>
+
+                    <div class="rb-jmanual-rak">
+                        <div class="dsb-medan">
+                            <label class="dsb-label" for="rb-jm-kategori">Masuk kelompok</label>
+                            <select id="rb-jm-kategori" wire:model="manual.kategori" class="dsb-isian">
+                                @foreach ($kosakata['kategori'] ?? [] as $kunci => $label)
+                                    <option value="{{ $kunci }}" @selected((string) ($this->manual['kategori'] ?? '') === (string) $kunci)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="dsb-medan">
+                            <label class="dsb-label" for="rb-jm-satuan">Dihitung per</label>
+                            <select id="rb-jm-satuan" wire:model.live="manual.satuan" class="dsb-isian">
+                                @foreach ($kosakata['satuan'] ?? [] as $kunci => $label)
+                                    <option value="{{ $kunci }}" @selected((string) ($this->manual['satuan'] ?? '') === (string) $kunci)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="rb-jmanual-rak">
+                        <div class="dsb-medan">
+                            <label class="dsb-label" for="rb-jm-harga">
+                                Harga satuan <span class="dsb-wajib">*</span>
+                            </label>
+                            <span class="orcha-rupiah">
+                                <input id="rb-jm-harga" type="text" inputmode="numeric" data-uang
+                                    wire:model.blur="manual.harga_satuan"
+                                    class="dsb-isian @error('manual.harga_satuan') is-galat @enderror"
+                                    placeholder="0">
+                            </span>
+                            @error('manual.harga_satuan')<span class="dsb-galat">{{ $message }}</span>@enderror
+                        </div>
+                        {{-- Bintangnya IKUT satuan: kapasitas cuma wajib pada
+                             satuan yang memang punya daya tampung (unit, kamar).
+                             Bintang yang selalu menyala di kotak yang separuh
+                             waktu mati mengajari orang mengabaikannya. --}}
+                        <div class="dsb-medan">
+                            <label class="dsb-label" for="rb-jm-kapasitas">
+                                Kapasitas @if ($manualBerkapasitas)<span class="dsb-wajib">*</span>@endif
+                            </label>
+                            <input id="rb-jm-kapasitas" type="number" min="1" wire:model="manual.kapasitas"
+                                class="dsb-isian @error('manual.kapasitas') is-galat @enderror"
+                                placeholder="{{ $manualBerkapasitas ? 'Isi daya tampung per unit' : 'Tidak dipakai satuan ini' }}"
+                                @disabled(! $manualBerkapasitas)>
+                            @error('manual.kapasitas')<span class="dsb-galat">{{ $message }}</span>@enderror
+                        </div>
+                    </div>
+
+                    {{-- Justru di biaya manual vendor dadakan muncul: sewa
+                         perahu, jip, pemandu lokal. Tanpa kotak ini biaya
+                         manual tidak pernah bisa punya kontak. --}}
+                    <div class="dsb-medan">
+                        <label class="dsb-label" for="rb-jm-vendor">
+                            Vendor
+                            <span class="dsb-label-ket">boleh dikosongkan</span>
+                        </label>
+                        <select id="rb-jm-vendor" wire:model="manual.vendor_id" class="dsb-isian">
+                            <option value="" @selected((string) ($this->manual['vendor_id'] ?? '') === '')>Vendor — belum ditentukan</option>
+                            @foreach ($katalog['vendor'] ?? [] as $v)
+                                <option value="{{ $v['id'] }}" @selected((string) ($this->manual['vendor_id'] ?? '') === (string) $v['id'])>{{ $v['nama'] }}@if (! empty($v['kontak'])) — {{ $v['kontak'] }}@endif</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
+
+                <div class="dsb-jendela-kaki">
+                    <span class="dsb-jendela-kaki-ket">
+                        <i class="bi bi-info-circle"></i>
+                        Masuk ke tabel biaya, ikut dihitung di modal.
+                    </span>
+                    <span class="dsb-jendela-aksi">
+                        <button type="button" wire:click="tutupJendelaManual"
+                            class="dsb-tombol is-lembut" style="--ikon: #64748b">Batal</button>
+                        {{-- type=submit, bukan wire:click: Enter di kotak nama
+                             adalah cara paling wajar menutup borang sependek
+                             ini, dan tombol yang cuma ber-wire:click tidak
+                             pernah terpanggil olehnya. --}}
+                        {{-- Tandanya ada DI TOMBOL, bukan di bilah "Sedang
+                             menyimpan ke Orcha" di puncak halaman: bilah itu
+                             berdiri di belakang tirai jendela dan tidak pernah
+                             terlihat selama jendelanya terbuka. --}}
+                        <button type="submit" wire:loading.attr="disabled" wire:target="tambahManual"
+                            class="dsb-tombol is-utama" style="--ikon: #4f46e5">
+                            <span wire:loading.remove wire:target="tambahManual"><i class="bi bi-plus-lg"></i></span>
+                            <span class="dsb-putar is-kecil" wire:loading wire:target="tambahManual"></span>
+                            Tambahkan
+                        </button>
+                    </span>
+                </div>
+            </form>
+        </div>
     @endif
 
     @include('livewire.pages.admin.orcha.partials.seret-urut')

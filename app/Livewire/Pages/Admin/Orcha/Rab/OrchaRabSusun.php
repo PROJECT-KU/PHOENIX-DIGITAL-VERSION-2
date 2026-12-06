@@ -1279,6 +1279,31 @@ class OrchaRabSusun extends Component
         return $this->katalog['kosakata']['satuan_berkapasitas'] ?? ['unit', 'unit_hari', 'kamar_malam'];
     }
 
+    /**
+     * Membuka jendela biaya lain-lain.
+     *
+     * Bukan $set('bukaManual', true) lagi: percobaan yang gagal meninggalkan
+     * pesan galatnya di medan, dan jendela yang dibuka ulang akan berdiri
+     * dengan tiga kotak bertepi merah sebelum penggunanya mengetik apa pun —
+     * terbaca seperti jendela yang rusak sejak dibuka.
+     *
+     * Isiannya TIDAK dikosongkan di sini. Jendela bisa tertutup karena
+     * tirainya tidak sengaja tertekan atau Esc terpencet, dan mengosongkan
+     * saat dibuka berarti ketikan yang hilang itu tidak pernah bisa
+     * diselamatkan. Yang mengosongkan tetap penambahan yang berhasil.
+     */
+    public function bukaJendelaManual(): void
+    {
+        $this->resetValidation();
+        $this->bukaManual = true;
+    }
+
+    public function tutupJendelaManual(): void
+    {
+        $this->bukaManual = false;
+        $this->resetValidation();
+    }
+
     public function tambahManual(): void
     {
         $berkapasitas = in_array($this->manual['satuan'], $this->satuanBerkapasitas(), true);
