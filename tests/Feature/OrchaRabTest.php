@@ -114,6 +114,11 @@ function palsukanRab(): void
                 'meta' => ['nama' => 'Tiket Candi Prambanan', 'harga_kini' => 'Rp 60.000'],
             ]),
             str_contains($jalur, '/master-harga') => Http::response(rekamanRab('master')),
+            // Vendor baru yang dibuat dari dalam jendela pilih vendor.
+            str_ends_with($jalur, '/vendor') && $r->method() === 'POST' => Http::response([
+                'pesan' => 'Vendor ditambahkan.',
+                'data' => ['id' => 9, 'nama' => 'Perahu Pak Slamet', 'kontak' => '081200009999'],
+            ], 201),
             default => Http::response(['data' => [], 'meta' => []]),
         };
     });
@@ -2177,6 +2182,102 @@ test('penambahan yang berhasil menutup jendelanya dan mengosongkan isiannya', fu
         ->call('tambahManual')
         ->assertSet('bukaManual', false)
         ->assertSet('manual.nama', '');
+});
+
+test('jendela biaya lain-lain membaca daftar vendor dari katalog Orcha', function () {
+    /*
+     | Bukan cuma "ada kotak vendornya": SELURUH vendor di katalog harus ikut
+     | tergambar, lengkap dengan nomornya. Kotak yang terisi daftar kosong
+     | terlihat persis sama dengan kotak yang terisi penuh selama belum
+     | dibuka — dan yang membukanya menyimpulkan vendornya memang belum ada,
+     | lalu mendaftarkannya lagi.
+     */
+    palsukanRab();
+
+    $html = Livewire::actingAs(adminRab())
+        ->test(OrchaRabSusun::class, ['rab' => 3])
+        ->call('bukaJendelaManual')
+        ->html();
+
+    expect($html)->toContain('data-ke="manual.vendor_id"');
+
+    // Ketiganya datang dari tests/Fixtures/orcha-rab/katalog.json.
+    foreach (['PO Sumber Jaya', 'Hotel Mawar', 'Vendor Tanpa Nomor'] as $nama) {
+        expect($html)->toContain($nama);
+    }
+
+    /*
+     | Nomornya ikut masuk ke kolom yang DICARI, bukan sekadar terbaca:
+     | vendor kerap diingat lewat nomornya, bukan namanya.
+     */
+    expect($html)->toContain('081234000111');
+});
+
+test('jendela pilih vendor berdiri DI ATAS jendela biaya lain-lain', function () {
+    /*
+     | Pemilih vendor digambar SweetAlert, yang menaruh dirinya di z-index
+     | 1060. Kerangka jendela bersama (.ts-modal) duduk di 1056 — di bawahnya,
+     | jadi pemilihnya terlihat.
+     |
+     | Kalau angka .ts-modal kelak dinaikkan, tidak ada yang galat: tombol
+     | vendor tetap bisa ditekan, jendela pilihnya tetap terbuka, cuma
+     | tertutup rapat di belakang jendela biaya. Yang membacanya menyimpulkan
+     | tombolnya rusak.
+     */
+    $gaya = file_get_contents(
+        resource_path('views/livewire/pages/admin/partials/dasbor-gaya.blade.php')
+    );
+
+    preg_match('/\.ts-modal\s*\{[^}]*z-index:\s*(\d+)/s', $gaya, $cocok);
+
+    expect($cocok)->not->toBeEmpty('Kerangka .ts-modal kehilangan z-index-nya.');
+    expect((int) $cocok[1])->toBeLessThan(
+        1060,
+        '.ts-modal naik ke atas SweetAlert — jendela pilih vendor akan tertutup di belakangnya.'
+    );
+});
+
+test('vendor baru bisa dibuat dari dalam jendela biaya lain-lain', function () {
+    /*
+     | Biaya dadakan — sewa perahu, jip, pemandu lokal — hampir selalu dari
+     | vendor yang belum terdaftar. Tanpa jalan ini, satu-satunya cara adalah
+     | meninggalkan RAB ini, dan nama biaya serta harga yang sudah diketik
+     | tidak selamat melewatinya.
+     */
+    palsukanRab();
+
+    $layar = Livewire::actingAs(adminRab())
+        ->test(OrchaRabSusun::class, ['rab' => 3])
+        ->call('bukaJendelaManual')
+        ->set('manual.nama', 'Sewa perahu Rawa Jombor')
+        ->call('tambahVendorManual', 'Perahu Pak Slamet', '081200009999');
+
+    Http::assertSent(fn (Request $r) => $r->method() === 'POST'
+        && str_ends_with(parse_url($r->url(), PHP_URL_PATH), '/vendor')
+        && $r['nama'] === 'Perahu Pak Slamet'
+        && $r['kontak'] === '081200009999');
+
+    // Langsung terpilih — mencarinya lagi adalah pekerjaan yang dikerjakan
+    // dua kali.
+    $layar->assertSet('manual.vendor_id', '9');
+
+    // Dan jendelanya tetap terbuka dengan ketikan yang tadi.
+    $layar->assertSet('bukaManual', true)
+        ->assertSet('manual.nama', 'Sewa perahu Rawa Jombor');
+});
+
+test('nama vendor terlalu pendek ditolak sebelum menyentuh Orcha', function () {
+    palsukanRab();
+
+    Livewire::actingAs(adminRab())
+        ->test(OrchaRabSusun::class, ['rab' => 3])
+        ->call('bukaJendelaManual')
+        ->call('tambahVendorManual', 'P', null)
+        ->assertDispatched('toast-error')
+        ->assertSet('manual.vendor_id', '');
+
+    Http::assertNotSent(fn (Request $r) => $r->method() === 'POST'
+        && str_ends_with(parse_url($r->url(), PHP_URL_PATH), '/vendor'));
 });
 
 test('vendor di master harga dan rincian biaya RAB membawa ke rinciannya', function () {

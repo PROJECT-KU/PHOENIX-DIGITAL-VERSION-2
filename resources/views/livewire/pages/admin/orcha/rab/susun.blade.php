@@ -134,6 +134,39 @@ Susun RAB || lemon
     $hargaNol = array_values(array_filter((array) ($r['harga_nol'] ?? [])));
     // Daftarnya dari kosakata Orcha — lihat OrchaRabSusun::satuanBerkapasitas().
     $manualBerkapasitas = in_array($manual['satuan'] ?? '', $this->satuanBerkapasitas(), true);
+
+    /* Vendor untuk jendela biaya lain-lain.
+       -------------------------------------------------------------------
+       DIHITUNG DI SINI, bukan di sebelah markahnya — dan itu bukan selera.
+
+       Blade mengambil blok PHP dengan satu pola tak rakus yang berjalan dari
+       ATAS berkas: pembuka pertama dipasangkan dengan penutup pertama yang
+       ditemukannya. Berkas ini memakai tiga pembuka SEBARIS berkurung (saran
+       kendaraan, tawaran tiket, sisi master) yang memang tidak punya penutup
+       sendiri. Begitu ada satu blok berpenutup baru DI BAWAHNYA, pembuka
+       sebaris yang pertama mendapat pasangan: seluruh isi di antara keduanya
+       — ribuan baris markah — tertelan jadi satu blok PHP mentah, dan yang
+       muncul cuma "Undefined variable" yang menunjuk variabel tidak bersalah.
+
+       Blok paling atas ini berdiri SEBELUM ketiga pembuka sebaris itu, jadi
+       aman. Nama direktifnya sengaja TIDAK ditulis mentah di komentar ini:
+       penutup yang tertulis di sini pun ikut dihitung polanya, dan komentar
+       yang menjelaskan jebakan itu akan menghidupkannya kembali. Dijaga
+       BladePhpSebarisTest. */
+    $daftarVendor = collect($katalog['vendor'] ?? []);
+    $vendorTerpilih = (string) ($manual['vendor_id'] ?? '');
+    $vendorKiniManual = $daftarVendor->firstWhere('id', (int) $vendorTerpilih);
+
+    $barisVendorManual = $daftarVendor->map(fn ($v) => [
+        'nilai' => (string) $v['id'],
+        'label' => $v['nama'],
+        // Jenis dan nomor ikut DICARI, bukan cuma dibaca: vendor kerap
+        // diingat lewat nomornya, bukan namanya.
+        'ket' => trim(implode(' · ', array_filter([$v['jenis'] ?? null, $v['kontak'] ?? null]))),
+        'lencana' => null,
+        'hapus' => null,
+        'sunting' => null,
+    ])->values();
     // Kedua jenis persen memakai kotak isian bersatuan "%", bukan rupiah.
     $marginPersen = in_array($marginJenis, ['persen', 'persen_harga'], true);
     $marginDariHarga = $marginJenis === 'persen_harga';
@@ -1500,6 +1533,14 @@ Susun RAB || lemon
            lagi: di jendela selebar 560px tiap kotak tinggal selebar 80px, dan
            label yang ditambahkan justru memaksa teksnya patah dua baris. */
         .rb-jmanual { display: flex; flex-direction: column; gap: 14px; }
+        /* Nomor vendor terpilih, dibaca di bawah kotaknya. Bukan disambung ke
+           nama di dalam tombol: nama vendor sudah panjang, dan yang disambung
+           di belakangnya mendorong keduanya jadi satu baris terpotong. */
+        .rb-jm-kontak {
+            display: inline-flex; align-items: center; gap: 6px;
+            color: var(--dsb-redup, #6b7280); font-size: .78rem; font-weight: 600;
+        }
+        .rb-jm-kontak i { color: #94a3b8; }
         .rb-jmanual-rak {
             display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
         }
@@ -3967,18 +4008,54 @@ Susun RAB || lemon
 
                     {{-- Justru di biaya manual vendor dadakan muncul: sewa
                          perahu, jip, pemandu lokal. Tanpa kotak ini biaya
-                         manual tidak pernah bisa punya kontak. --}}
+                         manual tidak pernah bisa punya kontak.
+
+                         Pemilihnya yang SAMA dengan Master Harga, bukan kotak
+                         pilih polos. Dua sebab, dan keduanya justru paling
+                         menggigit di sini:
+
+                         1. Vendor sering diingat lewat NOMORNYA, bukan
+                            namanya. Kotak pilih polos cuma bisa dilompati
+                            dengan mengetik huruf pertama nama.
+                         2. Biaya dadakan hampir selalu dari vendor yang belum
+                            terdaftar. Tanpa "Tambah vendor baru" di dalam
+                            jendela pilihnya, satu-satunya jalan adalah
+                            meninggalkan RAB ini — dan seluruh isian jendela
+                            yang sedang diketik hilang bersamanya. --}}
                     <div class="dsb-medan">
                         <label class="dsb-label" for="rb-jm-vendor">
                             Vendor
                             <span class="dsb-label-ket">boleh dikosongkan</span>
                         </label>
-                        <select id="rb-jm-vendor" wire:model="manual.vendor_id" class="dsb-isian">
-                            <option value="" @selected((string) ($this->manual['vendor_id'] ?? '') === '')>Vendor — belum ditentukan</option>
-                            @foreach ($katalog['vendor'] ?? [] as $v)
-                                <option value="{{ $v['id'] }}" @selected((string) ($this->manual['vendor_id'] ?? '') === (string) $v['id'])>{{ $v['nama'] }}@if (! empty($v['kontak'])) — {{ $v['kontak'] }}@endif</option>
-                            @endforeach
-                        </select>
+                        {{-- wire:key memuat jumlah vendornya: sesudah satu vendor
+                             baru dibuat, tombolnya harus tergambar ulang dengan
+                             daftar yang baru — kalau tidak, vendor yang barusan
+                             ditambahkan tidak ada di jendela pilihnya sendiri. --}}
+                        <div class="op-pilih" wire:key="rb-jm-ven-{{ $vendorTerpilih }}-{{ $daftarVendor->count() }}">
+                            <button type="button" id="rb-jm-vendor"
+                                onclick="pilihPopup(this)"
+                                class="op-pilih-tombol @if (! $vendorKiniManual) is-kosong @endif"
+                                data-ke="manual.vendor_id"
+                                data-terpilih="{{ $vendorTerpilih }}"
+                                data-judul="Pilih Vendor"
+                                data-cari="Cari nama atau nomor vendor…"
+                                data-kosong="Belum ditentukan"
+                                data-tambah-aksi="tambahVendorManual"
+                                data-tambah-label="Tambah vendor baru"
+                                data-tambah-medan="Nama vendor"
+                                {{-- Vendor punya nomor; destinasi tidak. --}}
+                                data-pakai-kontak="1"
+                                data-daftar="{{ $barisVendorManual->toJson(JSON_UNESCAPED_UNICODE) }}">
+                                <i class="bi bi-shop"></i>
+                                <span class="op-pilih-nilai">{{ $vendorKiniManual['nama'] ?? 'Belum ditentukan' }}</span>
+                                <i class="bi bi-chevron-down"></i>
+                            </button>
+                        </div>
+                        @if ($vendorKiniManual && ! empty($vendorKiniManual['kontak']))
+                            <span class="rb-jm-kontak">
+                                <i class="bi bi-telephone"></i>{{ $vendorKiniManual['kontak'] }}
+                            </span>
+                        @endif
                     </div>
                 </div>
 

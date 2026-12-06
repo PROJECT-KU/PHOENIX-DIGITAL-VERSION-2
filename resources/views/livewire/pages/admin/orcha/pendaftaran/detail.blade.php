@@ -898,11 +898,16 @@ Detail Pendaftaran || lemon
                     </div>
 
                     <div class="dsb-kartu-isi">
-                        {{-- Bentuk BLOK, bukan @php(...) sebaris: satu @php(...)
-                             sebaris membuat blok @php berikutnya di berkas ini
-                             tertelan sampai @endphp-nya, dan yang gagal adalah
+                        {{-- Bentuk BLOK, bukan pembuka SEBARIS berkurung: satu
+                             pembuka sebaris membuat blok PHP berikutnya di berkas
+                             ini tertelan sampai penutupnya, dan yang gagal adalah
                              variabel lain yang jauh di bawah — galatnya menyebut
-                             nama yang tidak bersalah. --}}
+                             nama yang tidak bersalah.
+
+                             Nama direktifnya sengaja tidak ditulis mentah di sini:
+                             Blade memanen blok PHP SEBELUM membuang komentar, jadi
+                             penutup yang tertulis di komentar pun ikut dihitung.
+                             Dijaga BladePhpSebarisTest. --}}
                         @php
                             $daftarRab = $this->pilihanRab();
                             $rabAktif = $this->rabDipilih();

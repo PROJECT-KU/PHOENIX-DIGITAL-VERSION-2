@@ -245,9 +245,14 @@
                                      tidak ada, dan itu bukan keadaan yang diberikan atau
                                      dicabut sambil lalu lewat satu tombol. --}}
                                 @foreach (\App\Models\Surat\Surat::STATUS_MANUAL as $kunci)
-                                    {{-- Satu blok @php saja: blok @php yang menyusul @php(...)
-                                         sebaris akan ikut tertelan sampai @endphp, dan galatnya
-                                         menyebut variabel yang tidak bersalah. --}}
+                                    {{-- Bentuk BLOK, satu saja. Blok PHP yang menyusul sebuah
+                                         pembuka SEBARIS berkurung akan ikut tertelan sampai
+                                         penutupnya, dan galatnya menyebut variabel yang tidak
+                                         bersalah. Nama direktifnya sengaja tidak ditulis mentah
+                                         di sini: Blade memanen blok PHP SEBELUM membuang
+                                         komentar, jadi penutup yang tertulis di komentar pun
+                                         ikut dihitung — komentar yang menjelaskan jebakan itu
+                                         menghidupkannya kembali. Dijaga BladePhpSebarisTest. --}}
                                     @php
                                         $label = \App\Models\Surat\Surat::STATUS[$kunci];
                                         $iniStatus = $surat->status === $kunci;

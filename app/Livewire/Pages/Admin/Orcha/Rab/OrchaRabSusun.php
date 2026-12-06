@@ -1304,6 +1304,56 @@ class OrchaRabSusun extends Component
         $this->resetValidation();
     }
 
+    /**
+     * Menambah vendor tanpa meninggalkan jendela biaya lain-lain.
+     *
+     * Dipanggil dari dalam jendela pilih vendor (pilih-popup), bukan lewat
+     * tombol terpisah. Biaya dadakan — sewa perahu, jip, pemandu lokal —
+     * hampir selalu dari vendor yang belum terdaftar, dan satu-satunya jalan
+     * sebelumnya adalah membuka layar Vendor di tab lain lalu kembali ke sini
+     * dan memuat ulang. Nama biaya dan harga yang sudah diketik tidak selamat
+     * melewati itu.
+     *
+     * Katalognya ditarik ULANG sesudahnya, bukan ditambahi di memori: daftar
+     * yang disusun sendiri di sisi lemon akan berselisih dengan milik Orcha
+     * begitu Orcha mengubah cara mengurutkannya.
+     */
+    public function tambahVendorManual(string $nama, ?string $kontak = null): void
+    {
+        $nama = trim(preg_replace('/\s+/', ' ', $nama));
+
+        if (mb_strlen($nama) < 2) {
+            $this->dispatch('toast-error', message: 'Nama vendor minimal 2 huruf.');
+
+            return;
+        }
+
+        try {
+            $balasan = $this->orcha()->kirim('/vendor', [
+                'nama' => $nama,
+                'kontak' => trim((string) $kontak) ?: null,
+            ]);
+
+            // Katalog disimpan sepuluh menit di tempat lain; tanpa dilupakan,
+            // vendor yang baru dibuat tidak muncul di kotak pilihnya sendiri.
+            cache()->forget('orcha.rab.katalog');
+
+            $this->katalog = $this->orcha()->ambil('/rab/katalog', [
+                'provinsi' => $this->dataRab['provinsi'] ?? '',
+            ])['data'] ?? $this->katalog;
+        } catch (OrchaTidakTerjangkau $e) {
+            $this->dispatch('toast-error', message: $e->getMessage());
+
+            return;
+        }
+
+        // Langsung terpilih. Vendor yang dibuat lalu harus dicari lagi di
+        // kotak pilih adalah pekerjaan yang dikerjakan dua kali.
+        $this->manual['vendor_id'] = (string) ($balasan['data']['id'] ?? '');
+
+        $this->dispatch('order-updated', message: $balasan['pesan'] ?? 'Vendor ditambahkan.');
+    }
+
     public function tambahManual(): void
     {
         $berkapasitas = in_array($this->manual['satuan'], $this->satuanBerkapasitas(), true);
