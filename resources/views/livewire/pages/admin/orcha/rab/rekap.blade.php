@@ -546,6 +546,12 @@ Rekap Pengeluaran || lemon
                                                                 class="rk-isian-tipis is-pic"
                                                                 placeholder="+ PIC"
                                                                 aria-label="PIC untuk {{ $b['nama'] }}">
+                                                            <input type="date"
+                                                                wire:model.blur="tempo.{{ $b['biaya_id'] }}"
+                                                                value="{{ $tempo[$b['biaya_id']] ?? '' }}"
+                                                                class="rk-isian-tipis is-tempo"
+                                                                title="Jatuh tempo tagihan"
+                                                                aria-label="Jatuh tempo untuk {{ $b['nama'] }}">
                                                             <input type="text" maxlength="500"
                                                                 wire:model.blur="catatan.{{ $b['biaya_id'] }}"
                                                                 value="{{ $catatan[$b['biaya_id']] ?? '' }}"
@@ -575,6 +581,17 @@ Rekap Pengeluaran || lemon
                                                             placeholder="belum diisi"
                                                             aria-label="Tagihan vendor untuk {{ $b['nama'] }}">
                                                     </div>
+
+                                                    {{-- Dokumen TAGIHANNYA — invoice atau penawaran vendor.
+                                                         Ditaruh tepat di bawah angkanya, bukan di kolom
+                                                         lain: ia satu-satunya hal yang menjelaskan kenapa
+                                                         angka itu segitu, dan jauh dari angkanya ia terbaca
+                                                         sebagai lampiran yang lain lagi. --}}
+                                                    <button type="button" wire:click="bukaDokumen({{ $b['biaya_id'] }})"
+                                                        class="rk-dok {{ ($b['dokumen_jumlah'] ?? 0) > 0 ? 'is-ada' : '' }}"
+                                                        title="Dokumen tagihan — invoice atau penawaran vendor">
+                                                        <i class="bi bi-paperclip"></i>{{ ($b['dokumen_jumlah'] ?? 0) > 0 ? $b['dokumen_jumlah'].' dokumen' : '+ dokumen' }}
+                                                    </button>
                                                 </td>
 
                                                 <td data-judul="Dibayar">
@@ -629,6 +646,19 @@ Rekap Pengeluaran || lemon
                                                              ia membuat baris lunas-dan-hemat punya dua
                                                              lencana hijau yang terbaca seperti dua kabar
                                                              berbeda. --}}
+                                                        {{-- Jatuh tempo hanya terbit saat masih menuntut
+                                                             sesuatu. Orcha mengosongkan sisa_tempo begitu
+                                                             tagihannya lunas — tanggal pada tagihan yang
+                                                             sudah dibayar bukan peringatan, cuma catatan
+                                                             sejarah. --}}
+                                                        @if (($b['sisa_tempo'] ?? null) !== null)
+                                                            <span class="dsb-lencana"
+                                                                style="--c: {{ $b['sisa_tempo'] < 0 ? 'var(--dsb-bahaya)' : ($b['sisa_tempo'] <= 7 ? 'var(--dsb-awas)' : 'var(--dsb-netral)') }}"
+                                                                title="Jatuh tempo {{ $b['jatuh_tempo_teks'] }}">
+                                                                <i class="bi bi-calendar-event"></i>{{ $b['sisa_tempo'] < 0 ? 'lewat '.abs($b['sisa_tempo']).' hari' : 'tempo '.$b['sisa_tempo'].' hari' }}
+                                                            </span>
+                                                        @endif
+
                                                         @if ($b['hemat'] !== null && $b['hemat'] > 0)
                                                             <span class="rk-hemat">
                                                                 <i class="bi bi-piggy-bank"></i>hemat
@@ -1627,6 +1657,129 @@ Rekap Pengeluaran || lemon
         </div>
     @endif
 
+    {{-- ================== JENDELA: DOKUMEN TAGIHAN ================== --}}
+    @if ($dokumenUntuk !== null)
+        @php($barisDok = collect($barisSemua)->firstWhere('biaya_id', $dokumenUntuk) ?? [])
+        <div class="ts-modal-back" wire:click="tutupDokumen"></div>
+        <div class="ts-modal">
+            <form class="ts-modal-card dsb is-datar" role="dialog" aria-modal="true"
+                aria-label="Dokumen tagihan vendor"
+                wire:submit="simpanDokumen"
+                x-on:keydown.escape.window="$wire.tutupDokumen()">
+                <div class="dsb-jendela-kepala">
+                    <span class="dsb-ikon is-kecil" style="--c: #0369a1">
+                        <i class="bi bi-file-earmark-text"></i>
+                    </span>
+                    <span class="dsb-jendela-teks">
+                        <h5 class="dsb-jendela-judul">Dokumen tagihan</h5>
+                        <span class="dsb-kartu-sub">
+                            {{ $barisDok['nama'] ?? '' }} — invoice atau penawaran vendor yang jadi
+                            dasar angka tagihannya.
+                        </span>
+                    </span>
+                    <button type="button" class="dsb-jendela-tutup" wire:click="tutupDokumen" title="Tutup">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+
+                <div class="dsb-jendela-isi">
+                    {{-- Jalur MENTAH ikut dibawa tiap lembar, bukan cuma alamat
+                         tampilnya: yang dipakai saat melepas lembar adalah
+                         jalurnya, dan alamat bertanda tangan berubah tiap kali
+                         dibuat — jadi ia tidak bisa menunjuk berkas. --}}
+                    @php($lembarDok = array_merge(
+                        ($barisDok['dokumen'] ?? null) ? [[
+                            'src' => $barisDok['dokumen'],
+                            'unduh' => $barisDok['dokumen_unduh'] ?? $barisDok['dokumen'],
+                            'jenis' => $barisDok['dokumen_jenis'] ?? 'gambar',
+                            'jalur' => $barisDok['dokumen_jalur'] ?? '',
+                            'judul' => ($barisDok['nama'] ?? 'Tagihan').' · lembar 1',
+                        ]] : [],
+                        collect($barisDok['dokumen_lain'] ?? [])->map(fn ($lb) => [
+                            'src' => $lb['tautan'],
+                            'unduh' => $lb['unduh'] ?? $lb['tautan'],
+                            'jenis' => $lb['jenis'] ?? 'gambar',
+                            'jalur' => $lb['jalur'],
+                            'judul' => ($barisDok['nama'] ?? 'Tagihan').' · lembar '.$lb['urutan'],
+                        ])->all(),
+                    ))
+
+                    @if (count($lembarDok) > 0)
+                        <div class="dsb-medan">
+                            <span class="dsb-label">Yang sudah terlampir</span>
+                            <span @class(['rk-lembar', 'is-jamak' => count($lembarDok) > 1])>
+                                @foreach ($lembarDok as $i => $ld)
+                                    <span class="rk-ubin-bingkai" wire:key="rkd-{{ $dokumenUntuk }}-{{ $i }}">
+                                        <button type="button" class="rk-ubin"
+                                            data-jenis="{{ $ld['jenis'] }}"
+                                            title="Lembar ke-{{ $i + 1 }}"
+                                            x-on:click="window.dispatchEvent(new CustomEvent('rk-lihat', {
+                                                detail: { lembar: @js($lembarDok), i: {{ $i }} },
+                                            }))">
+                                            @if ($ld['jenis'] === 'pdf')
+                                                <span class="rk-ubin-pdf"><i class="bi bi-filetype-pdf"></i></span>
+                                            @else
+                                                <img src="{{ $ld['src'] }}" alt="Lembar {{ $i + 1 }}" loading="lazy">
+                                            @endif
+                                            <span class="rk-ubin-kaca"><i class="bi bi-zoom-in"></i></span>
+                                            <span class="rk-ubin-no">{{ $i + 1 }}</span>
+                                        </button>
+                                        <button type="button" class="rk-ubin-lepas pcek-konfirmasi"
+                                            data-action="lepasDokumen" data-arg="{{ $dokumenUntuk }}"
+                                            data-arg2="{{ $ld['jalur'] }}"
+                                            data-title="Lepas lembar ini?"
+                                            data-text="Berkasnya tetap tersimpan di arsip, hanya tidak lagi tampil di sini."
+                                            data-confirm="Lepas" data-icon="question" title="Lepas lembar">
+                                            <i class="bi bi-x-lg"></i>
+                                        </button>
+                                    </span>
+                                @endforeach
+                            </span>
+                        </div>
+                    @endif
+
+                    <div class="dsb-medan">
+                        <label class="dsb-label" for="rk-dok-berkas">
+                            Tambah lembar
+                            <span class="dsb-label-ket">gambar atau PDF, boleh beberapa sekaligus</span>
+                        </label>
+                        <input id="rk-dok-berkas" type="file" accept="image/*,.pdf" multiple
+                            wire:model="dokumenBaru"
+                            class="dsb-isian @error('dokumenBaru') is-galat @enderror">
+                        @error('dokumenBaru')<span class="dsb-galat">{{ $message }}</span>@enderror
+                        @error('dokumenBaru.*')<span class="dsb-galat">{{ $message }}</span>@enderror
+                    </div>
+
+                    {{-- Dikatakan di jendelanya, karena dua jenis berkas di layar
+                         ini paling mudah tertukar — dan yang tertukar membuat
+                         hitungan "pembayaran tanpa bukti" salah tanpa gejala. --}}
+                    <div class="rk-jluar-guna">
+                        <i class="bi bi-info-circle"></i>
+                        <span>Ini dokumen <strong>tagihannya</strong>, bukan bukti pembayaran.
+                            Bukti transfer menempel pada pembayarannya masing-masing di bawah
+                            baris ini.</span>
+                    </div>
+                </div>
+
+                <div class="dsb-jendela-kaki rk-jluar-kaki">
+                    <span class="dsb-jendela-kaki-ket">
+                        <i class="bi bi-shield-check"></i>
+                        <span>Lembar yang dilepas tetap tersimpan di arsip.</span>
+                    </span>
+                    <span class="dsb-jendela-aksi">
+                        <button type="button" wire:click="tutupDokumen" class="dsb-tombol is-lembut">Tutup</button>
+                        <button type="submit" wire:loading.attr="disabled" wire:target="simpanDokumen,dokumenBaru"
+                            class="dsb-tombol is-utama">
+                            <span wire:loading.remove wire:target="simpanDokumen,dokumenBaru"><i class="bi bi-upload"></i></span>
+                            <span class="dsb-putar is-kecil" wire:loading wire:target="simpanDokumen,dokumenBaru"></span>
+                            <span>Lampirkan</span>
+                        </button>
+                    </span>
+                </div>
+            </form>
+        </div>
+    @endif
+
     {{-- ================== JENDELA: PEMASUKAN LAIN ================== --}}
     @if ($bukaMasuk)
         <div class="ts-modal-back" wire:click="tutupJendelaMasuk"></div>
@@ -2078,6 +2231,21 @@ Rekap Pengeluaran || lemon
             text-transform: uppercase; color: var(--dsb-redup, #94a3b8);
         }
 
+        /* Tombol dokumen tagihan: senyap saat belum ada, biru saat sudah.
+           Ia berdiri tepat di bawah angkanya, jadi warnanya harus cukup
+           pelan untuk tidak merebut perhatian dari angka itu sendiri. */
+        .rk-dok {
+            display: inline-flex; align-items: center; gap: 5px; margin-top: 5px;
+            padding: 2px 8px; border: 1px dashed var(--dsb-tepi, #e9edf3);
+            border-radius: 999px; background: transparent; cursor: pointer;
+            font-size: .7rem; font-weight: 600; color: #94a3b8;
+        }
+        .rk-dok:hover { border-color: #93c5fd; color: #0369a1; }
+        .rk-dok.is-ada {
+            border-style: solid; border-color: #bae6fd;
+            background: #f0f9ff; color: #0369a1;
+        }
+
         /* Pemasukan: hijau, dan nominalnya bertanda plus. Satu-satunya angka
            di layar ini yang arahnya ke dalam, dan tanpa tanda ia terbaca
            sebagai biaya seperti angka lain di sekelilingnya. */
@@ -2157,6 +2325,14 @@ Rekap Pengeluaran || lemon
         .rk-isian-senyap { display: flex; width: 100%; gap: 14px; flex-wrap: nowrap; margin-top: 2px; }
         .rk-isian-senyap .rk-isian-tipis { min-width: 0; }
         .rk-isian-senyap .is-pic { flex: 0 1 92px; }
+        /* Kotak tanggal tidak punya "placeholder": kosong pun ia menampilkan
+           dd/mm/yyyy. Diredupkan sampai disentuh supaya ia tidak terbaca
+           sebagai isian yang menuntut diisi di SETIAP baris. */
+        .rk-isian-senyap .is-tempo {
+            flex: 0 1 124px; color: #cbd5e1; font-size: .72rem;
+        }
+        .rk-isian-senyap .is-tempo:hover, .rk-isian-senyap .is-tempo:focus,
+        .rk-isian-senyap .is-tempo:valid { color: var(--dsb-teks, #1f2937); }
         .rk-isian-senyap .rk-isian-tipis:last-child { flex: 1 1 auto; }
 
         .rk-isian-catatan, .rk-isian-tipis {

@@ -286,7 +286,7 @@ class OrchaClient
             if ($gambar) {
                 $permintaan = $permintaan->attach(
                     $namaBerkas,
-                    file_get_contents($gambar->getRealPath()),
+                    $this->isiBerkas($gambar),
                     $gambar->getClientOriginalName()
                 );
             }
@@ -298,7 +298,7 @@ class OrchaClient
                 foreach ($daftar as $berkas) {
                     $permintaan = $permintaan->attach(
                         $nama.'[]',
-                        file_get_contents($berkas->getRealPath()),
+                        $this->isiBerkas($berkas),
                         $berkas->getClientOriginalName()
                     );
                 }
@@ -309,11 +309,49 @@ class OrchaClient
             // Nilai larik dan boolean harus diratakan dulu: multipart hanya
             // mengenal pasangan nama-nilai berupa teks.
             $balasan = $permintaan->post($jalur, $adaBerkas ? $this->ratakan($data) : $data);
+        } catch (OrchaTidakTerjangkau $e) {
+            /*
+             | Dilempar ulang APA ADANYA. Tanpa cabang ini, penolakan berkas
+             | kosong dari isiBerkas() ikut tertangkap di bawah dan diganti
+             | kalimat "server tidak bisa dihubungi" — persis kebohongan yang
+             | hendak dibereskannya.
+             */
+            throw $e;
         } catch (\Throwable $e) {
             throw new OrchaTidakTerjangkau('Server Orcha tidak bisa dihubungi. Data belum tersimpan.');
         }
 
         return $this->bacaBalasan($balasan);
+    }
+
+    /**
+     * Isi sebuah berkas unggahan, dan menolak yang KOSONG lebih dulu.
+     *
+     * Berkas nol byte membuat Guzzle melempar "A 'contents' key is
+     * required" — galat yang tertangkap sebagai "Server Orcha tidak bisa
+     * dihubungi", padahal tidak ada apa pun yang salah dengan sambungannya.
+     * Admin lalu mencoba lagi berkali-kali dengan berkas yang sama.
+     *
+     * Ukuran yang dilaporkan berkas unggahan Livewire TIDAK bisa dipakai
+     * memeriksanya: ia dibaca dari nama berkas sementara, bukan dari
+     * cakram, jadi berkas yang gagal tersalin tetap mengaku 90 KB.
+     *
+     * @param  \Illuminate\Http\UploadedFile|\Livewire\Features\SupportFileUploads\TemporaryUploadedFile  $berkas
+     *
+     * @throws OrchaTidakTerjangkau
+     */
+    private function isiBerkas($berkas): string
+    {
+        $isi = (string) @file_get_contents((string) $berkas->getRealPath());
+
+        if ($isi === '') {
+            throw new OrchaTidakTerjangkau(
+                'Berkas "'.$berkas->getClientOriginalName().'" kosong atau gagal dibaca. '
+                .'Coba pilih ulang berkasnya.'
+            );
+        }
+
+        return $isi;
     }
 
     /**

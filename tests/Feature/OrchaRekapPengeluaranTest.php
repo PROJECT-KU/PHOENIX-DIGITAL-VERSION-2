@@ -2028,3 +2028,118 @@ test('muatan Orcha lama tanpa pemasukan tidak menjatuhkan layar', function () {
     $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()
         ->assertDontSee('pemasukan lain (');
 });
+
+/* ============ DOKUMEN TAGIHAN & JATUH TEMPO ============ */
+
+test('tombol dokumen tagihan menyebut jumlahnya, dan jendelanya membedakannya dari bukti bayar', function () {
+    /*
+     | Dua jenis berkas di layar ini paling mudah tertukar: dokumen tagihan
+     | membuktikan kenapa angkanya segitu, bukti bayar membuktikan uangnya
+     | keluar. Yang tertukar membuat hitungan "pembayaran tanpa bukti"
+     | salah tanpa satu pun gejala.
+     */
+    palsukanRekap([barisRekap([
+        'dokumen' => 'https://orcha.test/d/1?signature=a',
+        'dokumen_jalur' => '/storage/bukti-bayar/inv.webp',
+        'dokumen_unduh' => 'https://orcha.test/d/1?unduh=1&signature=a',
+        'dokumen_jenis' => 'gambar', 'dokumen_lain' => [], 'dokumen_jumlah' => 1,
+    ])]);
+
+    $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()
+        ->assertSee('1 dokumen');
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaDokumen', 31)
+        ->assertSee('Dokumen tagihan')
+        ->assertSee('bukan bukti pembayaran');
+});
+
+test('baris tanpa dokumen mengajak melampirkannya', function () {
+    palsukanRekap([barisRekap()]);
+
+    $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()
+        ->assertSee('+ dokumen');
+});
+
+test('dokumen dikirim ke jalur dokumen, bukan jalur bukti bayar', function () {
+    palsukanRekap([barisRekap()]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaDokumen', 31)
+        ->set('dokumenBaru', [UploadedFile::fake()->image('invoice.jpg')])
+        ->call('simpanDokumen')
+        ->assertSet('dokumenUntuk', null);
+
+    Http::assertSent(fn ($r) => str_contains($r->url(), '/rekap/biaya/31/dokumen'));
+    Http::assertNotSent(fn ($r) => str_contains($r->url(), '/rekap/biaya/31/bayar'));
+});
+
+test('melepas lembar dokumen membawa jalur mentahnya, bukan alamat bertanda tangan', function () {
+    /*
+     | Alamat bertanda tangan berubah tiap kali dibuat, jadi ia tidak bisa
+     | menunjuk berkas — Orcha akan menolaknya sebagai jalur asing.
+     */
+    palsukanRekap([barisRekap()]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('lepasDokumen', 31, '/storage/bukti-bayar/inv.webp');
+
+    Http::assertSent(fn ($r) => $r->method() === 'DELETE'
+        && str_contains($r->url(), '/rekap/biaya/31/dokumen')
+        && ($r->data()['jalur'] ?? null) === '/storage/bukti-bayar/inv.webp');
+});
+
+test('jatuh tempo ikut tersimpan dan ditandai saat lewat', function () {
+    palsukanRekap([barisRekap(['sisa_tempo' => -3, 'jatuh_tempo' => '2026-12-03',
+        'jatuh_tempo_teks' => '3 Des 2026'])]);
+
+    $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()
+        ->assertSee('lewat 3 hari');
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->set('tempo.31', '2026-12-20')
+        ->call('simpanTagihan', 31);
+
+    Http::assertSent(fn ($r) => str_contains($r->url(), '/rekap/biaya/31')
+        && ($r->data()['jatuh_tempo'] ?? null) === '2026-12-20');
+});
+
+test('jatuh tempo yang baru diketik ikut menandai baris belum disimpan', function () {
+    palsukanRekap([barisRekap()]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->set('tempo.31', '2026-12-20')
+        ->assertSee('Simpan semua (1)');
+});
+
+test('berkas kosong ditolak dengan sebabnya, bukan disalahkan ke jaringan', function () {
+    /*
+     | Berkas nol byte membuat Guzzle melempar "A \'contents\' key is
+     | required" — galat yang dulu tertangkap sebagai "Server Orcha tidak
+     | bisa dihubungi", padahal sambungannya baik-baik saja. Admin lalu
+     | mencoba lagi berkali-kali dengan berkas yang sama.
+     |
+     | Ukuran yang dilaporkan berkas Livewire tidak bisa dipakai
+     | memeriksanya: ia dibaca dari nama berkas sementara, bukan dari
+     | cakram.
+     */
+    palsukanRekap([barisRekap()]);
+
+    $buat = function (string $nama, string $isi) {
+        $tmp = tempnam(sys_get_temp_dir(), 'uji');
+        file_put_contents($tmp, $isi);
+
+        return new Illuminate\Http\UploadedFile($tmp, $nama, null, null, true);
+    };
+
+    $klien = app(App\Services\OrchaClient::class);
+
+    // Berisi: lolos.
+    $klien->kirim('/rab/7/rekap/biaya/31/dokumen', [], null,
+        ['bukti_lain' => [$buat('isi.pdf', "%PDF-1.4\ntrailer<</Root 1 0 R>>\n%%EOF")]]);
+
+    // Kosong: ditolak, dan pesannya menyebut BERKASNYA.
+    expect(fn () => $klien->kirim('/rab/7/rekap/biaya/31/dokumen', [], null,
+        ['bukti_lain' => [$buat('kosong.pdf', '')]]))
+        ->toThrow(App\Exceptions\OrchaTidakTerjangkau::class, 'kosong.pdf');
+});

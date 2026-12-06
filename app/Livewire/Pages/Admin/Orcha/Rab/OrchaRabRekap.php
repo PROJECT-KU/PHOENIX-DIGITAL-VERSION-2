@@ -65,6 +65,21 @@ class OrchaRabRekap extends Component
     public array $pic = [];
 
     /**
+     * Jatuh tempo tagihan per baris biaya.
+     *
+     * Boleh kosong: sebagian vendor memang dibayar di tempat.
+     *
+     * @var array<int, string>
+     */
+    public array $tempo = [];
+
+    /** Baris yang jendela dokumen tagihannya sedang terbuka. */
+    public ?int $dokumenUntuk = null;
+
+    /** Lembar dokumen tagihan yang hendak dilampirkan. @var mixed */
+    public $dokumenBaru;
+
+    /**
      * Catatan per baris biaya.
      *
      * Orcha menerimanya sejak jalur rekap ada, tetapi layar ini tidak pernah
@@ -265,6 +280,7 @@ class OrchaRabRekap extends Component
             'tagihan' => $this->adaAngka($angka) ? $this->angkaDari((string) $angka) : null,
             'pic' => trim((string) ($this->pic[$biayaId] ?? '')) ?: null,
             'catatan' => trim((string) ($this->catatan[$biayaId] ?? '')) ?: null,
+            'jatuh_tempo' => trim((string) ($this->tempo[$biayaId] ?? '')) ?: null,
         ];
     }
 
@@ -285,7 +301,8 @@ class OrchaRabRekap extends Component
 
         return (string) ($this->tagihan[$biayaId] ?? '') !== $asli['tagihan']
             || (string) ($this->pic[$biayaId] ?? '') !== $asli['pic']
-            || (string) ($this->catatan[$biayaId] ?? '') !== $asli['catatan'];
+            || (string) ($this->catatan[$biayaId] ?? '') !== $asli['catatan']
+            || (string) ($this->tempo[$biayaId] ?? '') !== $asli['tempo'];
     }
 
     /** Berapa baris yang ketikannya belum tersimpan. */
@@ -320,6 +337,75 @@ class OrchaRabRekap extends Component
         }
 
         $this->kirim("/rab/{$this->rabId}/rekap/biaya-massal", ['baris' => $muatan]);
+    }
+
+    /*
+     |--------------------------------------------------------------------------
+     | Dokumen tagihan vendor
+     |--------------------------------------------------------------------------
+     |
+     | Invoice atau penawaran yang jadi DASAR angka tagihannya. Beda arti
+     | dari bukti pembayaran: yang satu membuktikan uangnya keluar, yang satu
+     | membuktikan kenapa segitu. Selama hanya ada yang pertama, angka
+     | tagihan tidak punya apa pun di belakangnya selain ingatan orang yang
+     | mengetiknya.
+     |
+     */
+
+    public function bukaDokumen(int $biayaId): void
+    {
+        $this->bayarUntuk = null;
+        $this->gantiUntuk = null;
+        $this->ubahBayarUntuk = null;
+        $this->dokumenBaru = null;
+        $this->dokumenUntuk = $biayaId;
+        $this->resetValidation();
+    }
+
+    public function tutupDokumen(): void
+    {
+        $this->dokumenUntuk = null;
+        $this->dokumenBaru = null;
+        $this->resetValidation();
+    }
+
+    public function simpanDokumen(): void
+    {
+        $this->dokumenBaru = $this->lembarDari($this->dokumenBaru);
+
+        $this->validate([
+            'dokumenBaru' => 'required|array|min:1|max:'.self::BATAS_BUKTI,
+            'dokumenBaru.*' => self::ATURAN_BUKTI,
+        ], [
+            'dokumenBaru.required' => 'Pilih berkas dokumennya dulu.',
+            'dokumenBaru.*.mimes' => 'Dokumennya harus gambar atau PDF.',
+        ], ['dokumenBaru' => 'dokumen tagihan']);
+
+        try {
+            $balasan = $this->orcha()->kirim(
+                "/rab/{$this->rabId}/rekap/biaya/{$this->dokumenUntuk}/dokumen",
+                [],
+                null,
+                ['bukti_lain' => $this->dokumenBaru],
+            );
+            $this->dispatch('order-updated', message: $balasan['pesan'] ?? 'Dokumen ditambahkan.');
+            $this->tutupDokumen();
+        } catch (OrchaTidakTerjangkau $e) {
+            $this->dispatch('toast-error', message: $e->getMessage());
+        }
+    }
+
+    public function lepasDokumen(int $biayaId, string $jalur): void
+    {
+        try {
+            $balasan = $this->orcha()->hapus(
+                "/rab/{$this->rabId}/rekap/biaya/{$biayaId}/dokumen",
+                ['jalur' => $jalur],
+            );
+            $this->dispatch('order-updated', message: $balasan['pesan'] ?? 'Lembar dilepas.');
+        } catch (OrchaTidakTerjangkau $e) {
+            $this->dispatch('toast-error', message: $e->getMessage());
+        }
     }
 
     public function bukaBayar(int $biayaId): void
@@ -1092,6 +1178,7 @@ class OrchaRabRekap extends Component
                     ? '' : number_format((int) $b['tagihan'], 0, ',', '.'),
                 'pic' => (string) ($b['pic'] ?? ''),
                 'catatan' => (string) ($b['catatan'] ?? ''),
+                'tempo' => (string) ($b['jatuh_tempo'] ?? ''),
             ];
 
             foreach ($dariOrcha as $medan => $nilai) {
