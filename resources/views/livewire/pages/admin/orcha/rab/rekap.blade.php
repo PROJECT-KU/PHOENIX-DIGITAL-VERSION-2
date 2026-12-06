@@ -351,15 +351,22 @@ Rekap Pengeluaran || lemon
                                         Sementara ini dihitung sebesar RAB-nya, jadi untung nyata di atas
                                         masih angka sementara.
                                     </span>
-                                    {{-- Peringatan yang menyebut nama tetapi tidak bisa
-                                         membawa ke barisnya menyisakan pekerjaan terakhir
-                                         pada pembacanya: mencarinya satu per satu di tabel
-                                         dua puluh baris. --}}
-                                    <button type="button" wire:click="pakaiSaringan('belum-direkap')"
-                                        class="dsb-tombol is-lembut is-kecil rk-guna-tombol">
-                                        <i class="bi bi-funnel"></i><span>Tampilkan barisnya saja</span>
-                                    </button>
                                 </div>
+                                {{-- Tombolnya SEJAJAR kalimatnya, di luar blok teks.
+
+                                     Di dalam blok teks ia jadi baris keempat dan
+                                     kartunya tumbuh setinggi dua kali lipat untuk
+                                     satu tombol — padahal ruang di kanan kalimat
+                                     itu kosong melompong.
+
+                                     Peringatan yang menyebut nama tetapi tidak bisa
+                                     membawa ke barisnya menyisakan pekerjaan
+                                     terakhir pada pembacanya: mencarinya satu per
+                                     satu di tabel dua puluh baris. --}}
+                                <button type="button" wire:click="pakaiSaringan('belum-direkap')"
+                                    class="dsb-tombol is-lembut is-kecil rk-guna-tombol">
+                                    <i class="bi bi-funnel"></i><span>Tampilkan barisnya saja</span>
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -379,11 +386,11 @@ Rekap Pengeluaran || lemon
                                 <div class="rk-guna-teks">
                                     <strong>{{ $rekap['bayar_tanpa_bukti'] }} pembayaran belum ada buktinya.</strong>
                                     Angkanya tetap terhitung — yang belum ada cuma lampirannya.
-                                    <button type="button" wire:click="pakaiSaringan('tanpa-bukti')"
-                                        class="dsb-tombol is-lembut is-kecil rk-guna-tombol">
-                                        <i class="bi bi-funnel"></i><span>Tampilkan barisnya saja</span>
-                                    </button>
                                 </div>
+                                <button type="button" wire:click="pakaiSaringan('tanpa-bukti')"
+                                    class="dsb-tombol is-lembut is-kecil rk-guna-tombol">
+                                    <i class="bi bi-funnel"></i><span>Tampilkan barisnya saja</span>
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -2522,7 +2529,13 @@ Rekap Pengeluaran || lemon
             border: 0; background: transparent; padding: 0; cursor: pointer;
             color: #4f46e5; font-weight: 700; text-decoration: underline;
         }
-        .rk-guna-tombol { margin-top: 9px; }
+        /* Didorong ke tepi kanan dan disejajarkan ke tengah kalimatnya.
+           flex: 0 0 auto supaya ia tidak ikut melar; di layar sempit
+           .rk-guna yang ber-flex-wrap menurunkannya sendiri. */
+        .rk-guna-tombol { margin-left: auto; align-self: center; flex: 0 0 auto; }
+        @media (max-width: 575.98px) {
+            .rk-guna-tombol { margin-left: 0; }
+        }
 
         /* "Di luar RAB" sebagai SIFAT baris, bukan lencana keadaan — dan
            berdiri di sebelah NAMANYA, karena itu yang pertama dibaca. */

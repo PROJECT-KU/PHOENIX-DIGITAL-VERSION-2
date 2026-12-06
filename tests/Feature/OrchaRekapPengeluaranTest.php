@@ -2393,3 +2393,22 @@ test('tombol bayar borongan ikut mati saat rekapnya terkunci', function () {
     $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()
         ->assertSee('wire:click="bukaBorong" disabled', false);
 });
+
+test('tombol kartu peringatan sejajar kalimatnya, bukan di bawahnya', function () {
+    /*
+     | Di dalam blok teks ia jadi baris keempat dan kartunya tumbuh setinggi
+     | dua kali lipat untuk satu tombol — padahal ruang di kanan kalimat itu
+     | kosong melompong.
+     */
+    palsukanRekap([barisRekap()], [
+        'belum_direkap' => ['depok'], 'lengkap' => false, 'bayar_tanpa_bukti' => 1,
+    ]);
+
+    $html = $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()->getContent();
+    $rapat = preg_replace('/>\s+</', '><', $html);
+
+    // Tombolnya saudara dari blok teks, bukan anaknya: ia berdiri sesudah
+    // </div> penutup .rk-guna-teks.
+    expect(substr_count($rapat, '</div><button type="button" wire:click="pakaiSaringan('))->toBe(2)
+        ->and($html)->toContain('.rk-guna-tombol { margin-left: auto; align-self: center; flex: 0 0 auto; }');
+});
