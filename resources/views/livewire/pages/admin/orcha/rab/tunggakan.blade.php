@@ -1,3 +1,7 @@
+@section('title')
+Tunggakan Rekap || lemon
+@stop
+
 <div class="dsb">
     @include('livewire.pages.admin.partials.dasbor-gaya')
     @include('livewire.pages.admin.orcha.partials.gaya')

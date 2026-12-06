@@ -150,6 +150,32 @@ class OrchaRabRekap extends Component
     /** Jendela "pengeluaran di luar RAB" sedang terbuka. */
     public bool $bukaLuar = false;
 
+    /** Jendela "bayar beberapa tagihan" sedang terbuka. */
+    /*
+     | Dinamai $borongBuka, BUKAN $bukaBorong, dan itu bukan selera.
+     | Pemindai penanda morph Livewire melewatkan penanda pembuka sebuah
+     | syarat yang awalan teksnya sama dengan syarat lain di berkas yang
+     | sama — dan "@if (\$buka..." sudah dipakai dua jendela lain di sini.
+     */
+    public bool $borongBuka = false;
+
+    /**
+     * Nominal yang dibayarkan per baris, hanya yang diisi yang ikut.
+     *
+     * Dipilih lewat ANGKANYA, bukan lewat centang terpisah: centang dan
+     * nominal yang berdiri sendiri-sendiri membuat baris tercentang
+     * bernominal kosong — dan itu keadaan yang harus dijelaskan dengan
+     * pesan galat yang tidak perlu ada.
+     *
+     * @var array<int, string>
+     */
+    public array $borong = [];
+
+    public array $borongBayar = ['jenis' => 'pelunasan', 'tanggal' => '', 'catatan' => ''];
+
+    /** Bukti transfernya — SATU untuk semua baris. @var mixed */
+    public $borongBukti;
+
     /** Jendela "pemasukan lain" sedang terbuka. */
     public bool $bukaMasuk = false;
 
@@ -1016,6 +1042,87 @@ class OrchaRabRekap extends Component
         $this->gantiUntuk = null;
         $this->ubahBayarUntuk = null;
         $this->resetValidation();
+    }
+
+    /*
+     |--------------------------------------------------------------------------
+     | Satu transfer untuk beberapa tagihan
+     |--------------------------------------------------------------------------
+     |
+     | Membayar hotel dan bus dalam satu transfer adalah kejadian biasa.
+     | Tanpa jalur ini ia dicatat sebagai dua pembayaran dengan bukti yang
+     | sama diunggah dua kali — dan yang terjadi: buktinya cuma ditempel di
+     | salah satu.
+     |
+     */
+
+    public function bukaBorong(): void
+    {
+        $this->tutupPanel();
+        $this->borong = [];
+        $this->borongBukti = null;
+        $this->borongBayar = ['jenis' => 'pelunasan', 'tanggal' => '', 'catatan' => ''];
+        $this->borongBuka = true;
+    }
+
+    public function tutupBorong(): void
+    {
+        $this->borongBuka = false;
+        $this->resetValidation();
+    }
+
+    /** Mengisikan sisa kurang bayar ke seluruh baris yang masih menggantung. */
+    public function isiSisaBorong(): void
+    {
+        foreach ($this->muat("/rab/{$this->rabId}/rekap")['data']['baris'] ?? [] as $b) {
+            if (($b['kurang_bayar'] ?? 0) > 0) {
+                $this->borong[$b['biaya_id']] = $this->keRupiah((int) $b['kurang_bayar']);
+            }
+        }
+    }
+
+    public function simpanBorong(): void
+    {
+        $this->borongBukti = $this->lembarDari($this->borongBukti);
+
+        $this->validate([
+            'borongBayar.jenis' => 'required|string',
+            'borongBayar.tanggal' => 'nullable|date',
+            'borongBayar.catatan' => 'nullable|string|max:300',
+            'borongBukti' => 'nullable|array|max:'.self::BATAS_BUKTI,
+            'borongBukti.*' => self::ATURAN_BUKTI,
+        ], ['borongBukti.*.mimes' => 'Buktinya harus gambar atau PDF.'], [
+            'borongBukti' => 'bukti transfer',
+        ]);
+
+        $baris = [];
+
+        foreach ($this->borong as $id => $nilai) {
+            $nominal = $this->adaAngka($nilai) ? $this->angkaDari((string) $nilai) : 0;
+
+            if ($nominal > 0) {
+                $baris[] = ['biaya_id' => (int) $id, 'nominal' => $nominal];
+            }
+        }
+
+        if ($baris === []) {
+            $this->addError('borong', 'Isi dulu nominal pada baris yang mau dibayar.');
+
+            return;
+        }
+
+        $terkirim = $this->kirimBerkas("/rab/{$this->rabId}/rekap/bayar-massal", [
+            'jenis' => $this->borongBayar['jenis'],
+            'tanggal' => $this->borongBayar['tanggal'] ?: null,
+            'catatan' => trim((string) $this->borongBayar['catatan']) ?: null,
+            'baris' => $baris,
+        ], $this->borongBukti);
+
+        if ($terkirim) {
+            $this->tutupBorong();
+            $this->borong = [];
+            $this->borongBukti = null;
+        }
     }
 
     /*

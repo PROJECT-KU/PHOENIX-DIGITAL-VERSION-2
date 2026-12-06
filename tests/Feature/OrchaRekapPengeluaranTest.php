@@ -2301,3 +2301,95 @@ test('baris di luar RAB dikosongkan kolom RAB-nya, bukan ditulis nol', function 
         ->toContain('<td>Lain-lain</td><td>Ban bocor</td><td></td><td></td><td></td><td>350000</td>')
         ->toContain('<td>ya</td>');
 });
+
+/* ============ SATU TRANSFER UNTUK BEBERAPA TAGIHAN ============ */
+
+test('jendela borongan hanya menawarkan tagihan yang masih menggantung', function () {
+    /*
+     | Baris yang belum diisi tagihannya tidak bisa dibayar borongan: tidak
+     | ada angka yang bisa dilunasi, dan menawarkannya cuma mengundang
+     | pembayaran yang nominalnya ditebak.
+     */
+    palsukanRekap([
+        barisRekap(['biaya_id' => 31, 'nama' => 'Hotel Fave', 'vendor' => null,
+            'sudah_direkap' => true, 'kurang_bayar' => 2_000_000]),
+        barisRekap(['biaya_id' => 32, 'nama' => 'Bus Pariwisata', 'vendor' => null,
+            'sudah_direkap' => true, 'lunas' => true, 'kurang_bayar' => 0]),
+        barisRekap(['biaya_id' => 33, 'nama' => 'Guide lokal', 'vendor' => null,
+            'sudah_direkap' => false, 'kurang_bayar' => null]),
+    ]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaBorong')
+        /*
+         | Diperiksa lewat kunci barisnya, bukan lewat namanya: nama biaya
+         | juga berdiri di tabel utama pada halaman yang sama, jadi
+         | assertDontSee('Bus Pariwisata') selalu gagal walau jendelanya
+         | benar.
+         */
+        ->assertSee('rkbg-31')
+        ->assertDontSee('rkbg-32')
+        ->assertDontSee('rkbg-33');
+});
+
+test('mengisikan sisa kurang bayar ke seluruh baris sekaligus', function () {
+    palsukanRekap([
+        barisRekap(['biaya_id' => 31, 'sudah_direkap' => true, 'kurang_bayar' => 2_000_000]),
+        barisRekap(['biaya_id' => 32, 'sudah_direkap' => true, 'kurang_bayar' => 750_000]),
+    ]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaBorong')
+        ->call('isiSisaBorong')
+        ->assertSet('borong.31', '2.000.000')
+        ->assertSet('borong.32', '750.000');
+});
+
+test('baris bernominal kosong dilewati, bukan dikirim sebagai nol', function () {
+    /*
+     | Dipilih lewat ANGKANYA, bukan lewat centang tersendiri: centang dan
+     | nominal yang berdiri sendiri-sendiri membuat baris tercentang
+     | bernominal kosong — keadaan yang harus dijelaskan dengan pesan galat
+     | yang tidak perlu ada.
+     */
+    palsukanRekap([
+        barisRekap(['biaya_id' => 31, 'sudah_direkap' => true, 'kurang_bayar' => 2_000_000]),
+        barisRekap(['biaya_id' => 32, 'sudah_direkap' => true, 'kurang_bayar' => 750_000]),
+    ]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaBorong')
+        ->set('borong.31', '2.000.000')
+        ->set('borong.32', '')
+        ->call('simpanBorong')
+        ->assertSet('borongBuka', false);
+
+    Http::assertSent(function ($r) {
+        if (! str_contains($r->url(), '/rekap/bayar-massal')) {
+            return false;
+        }
+
+        $baris = collect($r->data()['baris']);
+
+        return $baris->count() === 1 && $baris->first()['nominal'] === 2000000;
+    });
+});
+
+test('tidak ada satu pun nominal terisi ditolak sebelum menyentuh Orcha', function () {
+    palsukanRekap([barisRekap(['biaya_id' => 31, 'sudah_direkap' => true, 'kurang_bayar' => 2_000_000])]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaBorong')
+        ->call('simpanBorong')
+        ->assertHasErrors('borong')
+        ->assertSet('borongBuka', true);
+
+    Http::assertNotSent(fn ($r) => str_contains($r->url(), 'bayar-massal'));
+});
+
+test('tombol bayar borongan ikut mati saat rekapnya terkunci', function () {
+    palsukanRekap([barisRekap()], ['terkunci' => true]);
+
+    $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()
+        ->assertSee('wire:click="bukaBorong" disabled', false);
+});

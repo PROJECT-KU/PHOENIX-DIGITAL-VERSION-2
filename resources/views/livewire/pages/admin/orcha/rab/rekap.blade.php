@@ -428,6 +428,14 @@ Rekap Pengeluaran || lemon
                                 <span>Simpan semua ({{ $this->jumlahKotor }})</span>
                             </button>
                         @endif
+                        {{-- Satu transfer untuk beberapa tagihan. Tombolnya di
+                             kepala bagian, bukan di dalam baris: yang membayar
+                             borongan belum tahu baris mana saja yang ikut —
+                             memilihnya justru pekerjaan pertamanya. --}}
+                        <button type="button" wire:click="bukaBorong" @disabled($terkunci)
+                            class="dsb-tombol is-lembut" style="--ikon: #6d28d9">
+                            <i class="bi bi-layers"></i><span>Bayar borongan</span>
+                        </button>
                         <button type="button" wire:click="bukaJendelaLuar" @disabled($terkunci)
                             class="dsb-tombol is-lembut" style="--ikon: #b45309">
                             <i class="bi bi-plus-circle"></i><span>Pengeluaran di luar RAB</span>
@@ -1714,9 +1722,156 @@ Rekap Pengeluaran || lemon
         </div>
     @endif
 
+    {{-- ================== JENDELA: BAYAR BORONGAN ================== --}}
+    {{-- @php DI LUAR @if, dan itu syarat.
+
+         Pemindai penanda morph Livewire membaca teks sesudah sebuah direktif
+         sampai "<" berikutnya; tanda lebih-dari di situ — dan "->filter(...)
+         > 0" penuh dengannya — membuatnya melewatkan penanda PEMBUKA
+         sementara penutupnya tetap dipasang. Halamannya tetap tergambar;
+         yang rusak pembaruan Livewire sesudahnya. --}}
+    @php($bisaBayar = collect($barisSemua)->filter(fn ($b) => ($b['kurang_bayar'] ?? 0) > 0))
+    @if ($borongBuka)
+        <div class="ts-modal-back" wire:click="tutupBorong"></div>
+        <div class="ts-modal">
+            <form class="ts-modal-card dsb is-datar is-lebar" role="dialog" aria-modal="true"
+                aria-label="Bayar beberapa tagihan sekaligus"
+                wire:submit="simpanBorong"
+                x-on:keydown.escape.window="$wire.tutupBorong()">
+                <div class="dsb-jendela-kepala">
+                    <span class="dsb-ikon is-kecil" style="--c: #6d28d9">
+                        <i class="bi bi-layers"></i>
+                    </span>
+                    <span class="dsb-jendela-teks">
+                        <h5 class="dsb-jendela-judul">Bayar beberapa tagihan sekaligus</h5>
+                        <span class="dsb-kartu-sub">
+                            Satu transfer, beberapa vendor. Buktinya diunggah sekali dan menempel
+                            pada tiap pembayarannya.
+                        </span>
+                    </span>
+                    <button type="button" class="dsb-jendela-tutup" wire:click="tutupBorong" title="Tutup">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+
+                <div class="dsb-jendela-isi">
+                    @if ($bisaBayar->isEmpty())
+                        <div class="dsb-kosong">
+                            <span class="dsb-kosong-ikon"><i class="bi bi-check2-circle"></i></span>
+                            <p class="dsb-kosong-judul">Tidak ada tagihan yang menggantung</p>
+                            <p class="dsb-kosong-ket">
+                                Semua baris yang sudah direkap tagihannya lunas. Baris yang belum
+                                diisi tagihannya tidak bisa dibayar borongan — isi tagihannya dulu.
+                            </p>
+                        </div>
+                    @else
+                        <div class="dsb-medan">
+                            <span class="dsb-label">
+                                Tagihan yang ikut dibayar
+                                <span class="dsb-label-ket">kosongkan nominalnya untuk melewati baris itu</span>
+                            </span>
+
+                            {{-- Dipilih lewat ANGKANYA, bukan lewat centang
+                                 tersendiri: centang dan nominal yang berdiri
+                                 sendiri-sendiri membuat baris tercentang
+                                 bernominal kosong, dan itu keadaan yang harus
+                                 dijelaskan dengan pesan galat yang tidak perlu
+                                 ada. --}}
+                            <div class="rk-borong">
+                                @foreach ($bisaBayar as $b)
+                                    <label class="rk-borong-baris" wire:key="rkbg-{{ $b['biaya_id'] }}">
+                                        <span class="rk-borong-nama">
+                                            <strong>{{ $b['nama'] }}</strong>
+                                            <span class="dsb-tabel-meta">
+                                                @if ($b['vendor'])
+                                                    <span>{{ $b['vendor'] }}</span>
+                                                @endif
+                                                <span>kurang {{ 'Rp '.number_format($b['kurang_bayar'], 0, ',', '.') }}</span>
+                                            </span>
+                                        </span>
+                                        <span class="orcha-rupiah rk-borong-isian">
+                                            <input type="text" inputmode="numeric"
+                                                wire:model.blur="borong.{{ $b['biaya_id'] }}"
+                                                value="{{ $borong[$b['biaya_id']] ?? '' }}"
+                                                class="orcha-uang dsb-isian" placeholder="0"
+                                                aria-label="Nominal untuk {{ $b['nama'] }}">
+                                        </span>
+                                    </label>
+                                @endforeach
+                            </div>
+                            @error('borong')<span class="dsb-galat">{{ $message }}</span>@enderror
+
+                            <button type="button" wire:click="isiSisaBorong"
+                                class="dsb-tombol is-lembut is-kecil rk-borong-isi">
+                                <i class="bi bi-magic"></i><span>Isikan sisa kurang bayar semuanya</span>
+                            </button>
+                        </div>
+
+                        <div class="dsb-rak-medan">
+                            <div class="dsb-medan">
+                                <label class="dsb-label" for="rk-bg-jenis">Jenis</label>
+                                <select id="rk-bg-jenis" wire:model="borongBayar.jenis" class="dsb-isian">
+                                    @foreach ($jenisBayar as $kunci => $label)
+                                        <option value="{{ $kunci }}" @selected($this->borongBayar['jenis'] === (string) $kunci)>{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="dsb-medan">
+                                <label class="dsb-label" for="rk-bg-tanggal">Tanggal</label>
+                                <input id="rk-bg-tanggal" type="date" wire:model="borongBayar.tanggal" class="dsb-isian">
+                            </div>
+                        </div>
+
+                        <div class="dsb-medan">
+                            <label class="dsb-label" for="rk-bg-catatan">Catatan</label>
+                            <input id="rk-bg-catatan" type="text" maxlength="300"
+                                wire:model="borongBayar.catatan" class="dsb-isian"
+                                placeholder="mis. satu transfer BCA 10 juta">
+                        </div>
+
+                        <div class="dsb-medan">
+                            <label class="dsb-label" for="rk-bg-bukti">
+                                Bukti transfer
+                                <span class="dsb-label-ket">satu bukti untuk semuanya, boleh beberapa lembar</span>
+                            </label>
+                            <input id="rk-bg-bukti" type="file" accept="image/*,.pdf" multiple
+                                wire:model="borongBukti"
+                                class="dsb-isian @error('borongBukti') is-galat @enderror">
+                            @error('borongBukti')<span class="dsb-galat">{{ $message }}</span>@enderror
+                            @error('borongBukti.*')<span class="dsb-galat">{{ $message }}</span>@enderror
+                        </div>
+
+                        <div class="rk-jluar-guna">
+                            <i class="bi bi-info-circle"></i>
+                            <span>Tiap baris tetap jadi pembayarannya sendiri — bisa diperbaiki
+                                dan dihapus satu per satu nanti. Yang dibagi cuma
+                                <strong>berkas buktinya</strong>, disimpan sekali.</span>
+                        </div>
+                    @endif
+                </div>
+
+                <div class="dsb-jendela-kaki rk-jluar-kaki">
+                    <span class="dsb-jendela-kaki-ket">
+                        <i class="bi bi-shield-check"></i>
+                        <span>Gagal di tengah berarti tidak satu pun tersimpan.</span>
+                    </span>
+                    <span class="dsb-jendela-aksi">
+                        <button type="button" wire:click="tutupBorong" class="dsb-tombol is-lembut">Batal</button>
+                        <button type="submit" wire:loading.attr="disabled" wire:target="simpanBorong,borongBukti"
+                            class="dsb-tombol is-utama" @disabled($bisaBayar->isEmpty())>
+                            <span wire:loading.remove wire:target="simpanBorong,borongBukti"><i class="bi bi-check2-circle"></i></span>
+                            <span class="dsb-putar is-kecil" wire:loading wire:target="simpanBorong,borongBukti"></span>
+                            <span>Catat Pembayaran</span>
+                        </button>
+                    </span>
+                </div>
+            </form>
+        </div>
+    @endif
+
     {{-- ================== JENDELA: DOKUMEN TAGIHAN ================== --}}
+    @php($barisDok = collect($barisSemua)->firstWhere('biaya_id', $dokumenUntuk) ?? [])
     @if ($dokumenUntuk !== null)
-        @php($barisDok = collect($barisSemua)->firstWhere('biaya_id', $dokumenUntuk) ?? [])
         <div class="ts-modal-back" wire:click="tutupDokumen"></div>
         <div class="ts-modal">
             <form class="ts-modal-card dsb is-datar" role="dialog" aria-modal="true"
@@ -2289,6 +2444,22 @@ Rekap Pengeluaran || lemon
         }
 
         .rk-kartu-kunci { border-color: #bbf7d0; background: #f0fdf4; }
+
+        /* Daftar tagihan di jendela bayar borongan. */
+        .rk-borong {
+            display: flex; flex-direction: column; gap: 6px;
+            max-height: 320px; overflow-y: auto;
+            padding: 8px; border: 1px solid var(--dsb-tepi, #e9edf3); border-radius: 12px;
+            background: #f8fafc;
+        }
+        .rk-borong-baris {
+            display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+            padding: 7px 10px; border-radius: 10px; background: #fff;
+            border: 1px solid var(--dsb-tepi, #e9edf3); cursor: text;
+        }
+        .rk-borong-nama { flex: 1 1 220px; min-width: 0; font-size: .84rem; }
+        .rk-borong-isian { flex: 0 0 170px; }
+        .rk-borong-isi { margin-top: 9px; }
 
         /* Tombol dokumen tagihan: senyap saat belum ada, biru saat sudah.
            Ia berdiri tepat di bawah angkanya, jadi warnanya harus cukup
