@@ -66,10 +66,20 @@ Rekap Pengeluaran || lemon
                     class="dsb-tombol is-lembut" style="--ikon: #64748b">
                     <i class="bi bi-arrow-left"></i><span>Kembali ke RAB</span>
                 </a>
+                {{-- Dua cetakan yang berbeda ISINYA, bukan dua tampilan dari
+                     berkas yang sama. "RAB internal" masih rencana belanja;
+                     yang dibawa ke rapat keuangan adalah REALISASI. Selama
+                     satu-satunya tombol di layar ini bernama "PDF Internal",
+                     angka rencana yang dicetak lalu dibacakan sebagai hasil. --}}
+                <a href="{{ route('admin.orcha.rab.pdf', ['rab' => $rabId, 'jenis' => 'rekap']) }}"
+                    class="dsb-tombol is-utama" style="--ikon: #fff"
+                    title="Realisasi: tagihan vendor, pembayaran, untung nyata — internal">
+                    <i class="bi bi-file-earmark-text"></i><span>PDF Rekap</span>
+                </a>
                 <a href="{{ route('admin.orcha.rab.pdf', ['rab' => $rabId, 'jenis' => 'internal']) }}"
                     class="dsb-tombol is-lembut" style="--ikon: #4f46e5"
-                    title="Berisi modal & margin — jangan dikirim ke pelanggan">
-                    <i class="bi bi-lock"></i><span>PDF Internal</span>
+                    title="Rencana belanja, berisi modal & margin — jangan dikirim ke pelanggan">
+                    <i class="bi bi-lock"></i><span>PDF RAB rencana</span>
                 </a>
             </div>
         </header>
@@ -889,6 +899,95 @@ Rekap Pengeluaran || lemon
                 </div>
             </div>
         </section>
+
+        {{-- ================== PER VENDOR ==================
+
+             Per kategori menjawab "uangnya habis ke mana" — pertanyaan
+             laporan. Pertanyaan hariannya lain sama sekali: "siapa yang
+             belum dilunasi, dan berapa". Vendor yang sama bisa muncul di
+             dua kategori (bus dan tambahan armada), jadi selama rekapnya
+             cuma per kategori, utang ke satu orang tidak pernah berdiri
+             sebagai satu angka. --}}
+        @if (! empty($rekap['per_vendor']))
+            <section class="dsb-bagian">
+                <div class="dsb-rak">
+                    <div class="dsb-kepala rk-kepala" style="--c: #b45309">
+                        <span class="dsb-kepala-ikon"><i class="bi bi-shop"></i></span>
+                        <div class="dsb-kepala-teks">
+                            <span class="dsb-kicker">Rekap</span>
+                            <h2 class="dsb-judul">Per vendor</h2>
+                            <div class="dsb-chip-deret">
+                                <span class="dsb-chip is-samar">Diurutkan dari utang terbesar, bukan abjad</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="dsb-kartu k-12">
+                        <div class="dsb-kartu-isi rk-tabel-isi">
+                            <div class="dsb-tabel-bungkus">
+                                <table class="dsb-tabel">
+                                    <thead>
+                                        <tr>
+                                            <th>Vendor</th>
+                                            <th>Tagihan</th>
+                                            <th>Dibayar</th>
+                                            <th>Masih kurang</th>
+                                            <th>Keadaan</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach ($rekap['per_vendor'] as $v)
+                                            <tr wire:key="rkv-{{ $loop->index }}">
+                                                <td data-judul="Vendor">
+                                                    <div class="dsb-tabel-teks">
+                                                        <span class="dsb-tabel-judul">{{ $v['label'] }}</span>
+                                                        <span class="dsb-tabel-meta">
+                                                            <span>{{ $v['jumlah_baris'] }} baris</span>
+                                                            @if ($v['kontak'])
+                                                                <span><i class="bi bi-telephone"></i>{{ $v['kontak'] }}</span>
+                                                            @endif
+                                                            @if ($v['belum_direkap'] > 0)
+                                                                <span>{{ $v['belum_direkap'] }} belum direkap</span>
+                                                            @endif
+                                                        </span>
+                                                    </div>
+                                                </td>
+                                                <td data-judul="Tagihan">
+                                                    <span class="dsb-tabel-angka">{{ $v['tagihan_teks'] }}</span>
+                                                </td>
+                                                <td data-judul="Dibayar">
+                                                    <span class="dsb-tabel-angka">{{ $v['dibayar_teks'] }}</span>
+                                                </td>
+                                                <td data-judul="Masih kurang">
+                                                    <span class="dsb-tabel-angka rk-kuat">
+                                                        {{ $v['kurang_bayar'] === 0 ? '—' : $v['kurang_bayar_teks'] }}
+                                                    </span>
+                                                </td>
+                                                <td data-judul="Keadaan">
+                                                    @if ($v['lunas'])
+                                                        <span class="dsb-lencana" style="--c: var(--dsb-aman)">
+                                                            <i class="bi bi-check2"></i>lunas
+                                                        </span>
+                                                    @elseif ($v['kurang_bayar'] > 0)
+                                                        <span class="dsb-lencana" style="--c: var(--dsb-bahaya)">
+                                                            <i class="bi bi-exclamation-triangle"></i>belum lunas
+                                                        </span>
+                                                    @else
+                                                        <span class="dsb-lencana" style="--c: var(--dsb-netral)">
+                                                            <i class="bi bi-arrow-counterclockwise"></i>lebih bayar
+                                                        </span>
+                                                    @endif
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        @endif
 
         {{-- ================== PER KATEGORI ================== --}}
         @if (! empty($rekap['per_kategori']))

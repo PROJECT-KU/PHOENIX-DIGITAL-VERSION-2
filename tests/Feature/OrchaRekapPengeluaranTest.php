@@ -1523,3 +1523,62 @@ test('beralih dari ubah ke tambah mengosongkan borangnya', function () {
         ->assertSet('luar.nama', '')
         ->assertSet('luar.nominal', '');
 });
+
+/* ========= PER VENDOR & CETAKAN REKAP ========= */
+
+test('layar rekap menggambar daftar per vendor', function () {
+    palsukanRekap([barisRekap()], ['per_vendor' => [
+        ['vendor' => 'PO Sumber Alam', 'label' => 'PO Sumber Alam', 'jumlah_baris' => 2,
+            'tagihan' => 7_000_000, 'tagihan_teks' => 'Rp 7.000.000',
+            'dibayar' => 3_000_000, 'dibayar_teks' => 'Rp 3.000.000',
+            'kurang_bayar' => 4_000_000, 'kurang_bayar_teks' => 'Rp 4.000.000',
+            'lunas' => false, 'belum_direkap' => 0, 'kontak' => '0812-1111'],
+        ['vendor' => null, 'label' => 'Tanpa vendor', 'jumlah_baris' => 1,
+            'tagihan' => 8_000_000, 'tagihan_teks' => 'Rp 8.000.000',
+            'dibayar' => 8_000_000, 'dibayar_teks' => 'Rp 8.000.000',
+            'kurang_bayar' => 0, 'kurang_bayar_teks' => 'Rp 0',
+            'lunas' => true, 'belum_direkap' => 0, 'kontak' => null],
+    ]]);
+
+    $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()
+        ->assertSee('Per vendor')
+        ->assertSee('PO Sumber Alam')
+        // Baris tanpa vendor tidak dibuang: uang yang keluar tanpa nama
+        // penerima justru yang paling perlu kelihatan.
+        ->assertSee('Tanpa vendor')
+        ->assertSee('Rp 4.000.000');
+});
+
+test('muatan Orcha lama tanpa per_vendor tidak menjatuhkan layar', function () {
+    palsukanRekap([barisRekap()]);
+
+    $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()
+        ->assertDontSee('<h2 class="dsb-judul">Per vendor</h2>', false);
+});
+
+test('tombol cetak membedakan rekap realisasi dari RAB rencana', function () {
+    /*
+     | Dua cetakan yang berbeda ISINYA. Selama satu-satunya tombol di layar
+     | rekap bernama "PDF Internal", angka RENCANA yang dicetak lalu
+     | dibacakan sebagai hasil di rapat keuangan.
+     */
+    palsukanRekap([barisRekap()]);
+
+    $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()
+        ->assertSee('PDF Rekap')
+        ->assertSee('PDF RAB rencana')
+        ->assertSee('jenis=rekap', false);
+});
+
+test('jenis pdf yang tidak dikenal jatuh ke penawaran, bukan diteruskan', function () {
+    /*
+     | Daftar putih, bukan diteruskan apa adanya: jenis karangan sendiri akan
+     | membuat Orcha memilihkan berkas yang bukan diminta — dan salah satunya
+     | berisi harga pelanggan.
+     */
+    Http::fake(fn () => Http::response('%PDF-1.4 palsu', 200, ['Content-Type' => 'application/pdf']));
+
+    $this->actingAs(adminRab())->get('/admin/orcha/rab/7/pdf?jenis=bukan-jenis')->assertOk();
+
+    Http::assertSent(fn ($r) => str_contains($r->url(), 'jenis=penawaran'));
+});

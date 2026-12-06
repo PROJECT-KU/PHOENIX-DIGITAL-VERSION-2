@@ -389,7 +389,16 @@ class OrchaEksporController extends Controller
 
     public function rab(Request $request, int $rab)
     {
-        $jenis = $request->query('jenis') === 'internal' ? 'internal' : 'penawaran';
+        /*
+         | Tiga jenis, dan dua di antaranya internal. "rekap" adalah
+         | REALISASI — apa yang benar-benar ditagih dan dibayar — sedangkan
+         | "internal" masih rencana belanja. Daftar putih, bukan diteruskan
+         | apa adanya: jenis karangan sendiri akan membuat Orcha
+         | mengembalikan penawaran yang berisi harga pelanggan di layar yang
+         | orangnya mengira sedang mencetak rekap.
+         */
+        $diminta = (string) $request->query('jenis');
+        $jenis = in_array($diminta, ['internal', 'rekap'], true) ? $diminta : 'penawaran';
 
         /*
          | Dilihat dulu, bukan langsung diunduh.
