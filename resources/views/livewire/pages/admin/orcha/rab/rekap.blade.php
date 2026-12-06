@@ -820,6 +820,12 @@ Rekap Pengeluaran || lemon
                                     <option value="{{ $kunci }}" @selected((string) ($this->luar['kategori'] ?? '') === (string) $kunci)>{{ $label }}</option>
                                 @endforeach
                             </select>
+                            {{-- Daftarnya memang tertutup, dan itu disengaja: kelompok yang
+                                 sama dipakai RAB, Master Harga, dan rekap per kategori, jadi
+                                 kelompok karangan sendiri membuat tiga layar itu berhenti
+                                 bisa dijumlahkan. "Lain-lain" adalah pintunya — yang
+                                 menjelaskan apa persisnya adalah nama di atas. --}}
+                            <span class="dsb-label-ket">Tidak ada yang cocok? Pilih Lain-lain.</span>
                         </div>
                     </div>
 
@@ -835,6 +841,84 @@ Rekap Pengeluaran || lemon
                             class="dsb-isian @error('luar.catatan') is-galat @enderror"
                             placeholder="mis. dibayar tunai Pak Dul, nota ada">
                         @error('luar.catatan')<span class="dsb-galat">{{ $message }}</span>@enderror
+                    </div>
+
+                    {{-- ===== Uangnya sudah keluar belum =====
+
+                         Dimulai dari "sudah", bukan "belum". Pengeluaran tak
+                         terduga hampir selalu sudah dibayar saat dicatat —
+                         sering tunai, sering dari kantong orang. Dimulai dari
+                         "belum", barisnya menggantung sebagai kurang bayar
+                         pada uang yang sebenarnya lunas di tempat.
+
+                         @checked ditulis sendiri: wire:model pada kotak
+                         centang hanya menyalin DOM ke properti saat ditekan,
+                         tidak pernah menggambar balik keadaannya. --}}
+                    <div class="rk-jluar-bayar">
+                        <label class="rk-jluar-centang">
+                            <input type="checkbox" wire:model.live="luarSudahBayar" @checked($luarSudahBayar)>
+                            <span>
+                                <strong>Uangnya sudah dibayar</strong>
+                                <span class="dsb-kartu-sub">Lepas centangnya kalau masih berupa tagihan yang belum dilunasi.</span>
+                            </span>
+                        </label>
+
+                        @if ($luarSudahBayar)
+                            <div class="rk-jluar-rak">
+                                <div class="dsb-medan">
+                                    <label class="dsb-label" for="rk-jl-jenis">Jenis pembayaran</label>
+                                    <select id="rk-jl-jenis" wire:model.live="luar.bayar_jenis" class="dsb-isian">
+                                        {{-- Refund tidak termasuk: uang yang baru saja keluar
+                                             tidak bisa sekaligus kembali. Kalau vendornya
+                                             mengembalikan sebagian, itu peristiwa kedua —
+                                             dicatat lewat tombol bayar di barisnya. --}}
+                                        @foreach ($jenisBayar as $kunci => $label)
+                                            @if ($kunci !== 'refund')
+                                                <option value="{{ $kunci }}" @selected((string) ($this->luar['bayar_jenis'] ?? '') === (string) $kunci)>{{ $label }}</option>
+                                            @endif
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="dsb-medan">
+                                    <label class="dsb-label" for="rk-jl-tanggal">Tanggal bayar</label>
+                                    <input id="rk-jl-tanggal" type="date" wire:model="luar.bayar_tanggal"
+                                        class="dsb-isian @error('luar.bayar_tanggal') is-galat @enderror">
+                                    @error('luar.bayar_tanggal')<span class="dsb-galat">{{ $message }}</span>@enderror
+                                </div>
+                            </div>
+
+                            {{-- Pelunasan tidak punya kotak nominal sendiri: artinya
+                                 SELURUH pengeluarannya. Kotak kedua berisi angka yang
+                                 sama dengan kotak di atasnya cuma menambah satu tempat
+                                 untuk salah ketik — dan salah ketiknya tidak kelihatan:
+                                 barisnya tetap wajar, cuma kurang bayar seratus ribu
+                                 entah dari mana. --}}
+                            @if ($luar['bayar_jenis'] !== 'pelunasan')
+                                <div class="dsb-medan">
+                                    <label class="dsb-label" for="rk-jl-dibayar">
+                                        Baru dibayar <span class="dsb-wajib">*</span>
+                                    </label>
+                                    <div class="orcha-rupiah">
+                                        <input id="rk-jl-dibayar" type="text" inputmode="numeric"
+                                            wire:model.blur="luar.bayar_nominal" data-uang
+                                            class="orcha-uang dsb-isian @error('luar.bayar_nominal') is-galat @enderror"
+                                            placeholder="100.000">
+                                    </div>
+                                    @error('luar.bayar_nominal')<span class="dsb-galat">{{ $message }}</span>@enderror
+                                    <span class="dsb-label-ket">Sisanya tetap terbaca sebagai kurang bayar di barisnya.</span>
+                                </div>
+                            @endif
+
+                            <div class="dsb-medan">
+                                <label class="dsb-label" for="rk-jl-bukti">
+                                    Kwitansi atau bukti transfer
+                                    <span class="dsb-label-ket">boleh menyusul</span>
+                                </label>
+                                <input id="rk-jl-bukti" type="file" accept="image/*" wire:model="luarBukti"
+                                    class="dsb-isian @error('luarBukti') is-galat @enderror">
+                                @error('luarBukti')<span class="dsb-galat">{{ $message }}</span>@enderror
+                            </div>
+                        @endif
                     </div>
 
                     {{-- Disebut di dalam jendelanya, bukan cuma di layar
@@ -853,14 +937,14 @@ Rekap Pengeluaran || lemon
                 <div class="dsb-jendela-kaki rk-jluar-kaki">
                     <span class="dsb-jendela-kaki-ket">
                         <i class="bi bi-info-circle"></i>
-                        <span>Nominalnya langsung jadi tagihan.</span>
+                        <span>Pembayaran lain menyusul dari barisnya.</span>
                     </span>
                     <span class="dsb-jendela-aksi">
                         <button type="button" wire:click="tutupJendelaLuar" class="dsb-tombol is-lembut">Batal</button>
-                        <button type="submit" wire:loading.attr="disabled" wire:target="simpanLuar"
+                        <button type="submit" wire:loading.attr="disabled" wire:target="simpanLuar,luarBukti"
                             class="dsb-tombol is-utama">
-                            <span wire:loading.remove wire:target="simpanLuar"><i class="bi bi-check2-circle"></i></span>
-                            <span class="dsb-putar is-kecil" wire:loading wire:target="simpanLuar"></span>
+                            <span wire:loading.remove wire:target="simpanLuar,luarBukti"><i class="bi bi-check2-circle"></i></span>
+                            <span class="dsb-putar is-kecil" wire:loading wire:target="simpanLuar,luarBukti"></span>
                             <span>Catat</span>
                         </button>
                     </span>
@@ -1076,6 +1160,20 @@ Rekap Pengeluaran || lemon
         @media (max-width: 575.98px) {
             .rk-jluar-rak { grid-template-columns: minmax(0, 1fr); }
         }
+        /* Bagian "sudah dibayar" dipisahkan garis, bukan dibiarkan menyambung
+           dengan medan di atasnya: yang di atas menjelaskan UANG KELUARNYA,
+           yang di bawah menjelaskan UANGNYA SUDAH PINDAH ATAU BELUM — dua
+           pertanyaan berbeda yang kalau menyatu terbaca sebagai satu daftar
+           isian panjang tanpa ujung. */
+        .rk-jluar-bayar {
+            display: flex; flex-direction: column; gap: 14px;
+            padding-top: 14px; border-top: 1px dashed var(--dsb-tepi, #e9edf3);
+        }
+        .rk-jluar-centang { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; margin: 0; }
+        .rk-jluar-centang input { margin-top: 3px; width: 17px; height: 17px; flex-shrink: 0; accent-color: #7c3aed; }
+        .rk-jluar-centang > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+        .rk-jluar-centang strong { font-size: .88rem; color: var(--dsb-tinta, #1c1f26); }
+
         .rk-jluar-guna {
             display: flex; align-items: flex-start; gap: 8px;
             padding: 10px 12px; border-radius: 11px;

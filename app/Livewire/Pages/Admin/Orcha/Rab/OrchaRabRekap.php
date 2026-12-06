@@ -60,7 +60,24 @@ class OrchaRabRekap extends Component
      *
      * @var array<string, string>
      */
-    public array $luar = ['nama' => '', 'kategori' => 'lainnya', 'nominal' => '', 'pic' => '', 'catatan' => ''];
+    public array $luar = [
+        'nama' => '', 'kategori' => 'lainnya', 'nominal' => '', 'pic' => '', 'catatan' => '',
+        'bayar_jenis' => 'pelunasan', 'bayar_nominal' => '', 'bayar_tanggal' => '',
+    ];
+
+    /**
+     * Apakah uangnya SUDAH keluar.
+     *
+     * Dimulai dari "sudah", bukan "belum": pengeluaran tak terduga hampir
+     * selalu sudah dibayar saat dicatat — sering tunai, sering dari kantong
+     * orang. Dimulai dari "belum", barisnya menggantung sebagai kurang bayar
+     * pada uang yang sebenarnya lunas di tempat, dan yang mengetiknya adalah
+     * satu-satunya orang yang masih tahu jawabannya pada detik itu.
+     */
+    public bool $luarSudahBayar = true;
+
+    /** Kwitansi pengeluaran tak terduga. */
+    public $luarBukti;
 
     public function mount(int $rab): void
     {
@@ -87,6 +104,11 @@ class OrchaRabRekap extends Component
     public function updatedLuarNominal(): void
     {
         $this->luar['nominal'] = $this->keRupiah($this->angkaDari($this->luar['nominal']));
+    }
+
+    public function updatedLuarBayarNominal(): void
+    {
+        $this->luar['bayar_nominal'] = $this->keRupiah($this->angkaDari($this->luar['bayar_nominal']));
     }
 
     /**
@@ -243,11 +265,17 @@ class OrchaRabRekap extends Component
             'luar.nominal' => 'required|string',
             'luar.pic' => 'nullable|string|max:120',
             'luar.catatan' => 'nullable|string|max:500',
+            'luar.bayar_tanggal' => 'nullable|date',
+            // Kwitansi boleh menyusul — yang belum berbukti DISEBUT di layar,
+            // jadi ia tidak hilang diam-diam.
+            'luarBukti' => 'nullable|image|max:4096',
         ], [
             'luar.nama.required' => 'Sebut dulu pengeluarannya apa.',
             'luar.nominal.required' => 'Isi nominalnya dulu.',
+            'luarBukti.image' => 'Kwitansinya harus berupa gambar.',
         ], [
             'luar.nama' => 'nama pengeluaran', 'luar.nominal' => 'nominal',
+            'luar.bayar_nominal' => 'nominal yang dibayar', 'luarBukti' => 'kwitansi',
         ]);
 
         $nominal = $this->angkaDari($this->luar['nominal']);
@@ -265,18 +293,60 @@ class OrchaRabRekap extends Component
             return;
         }
 
-        $terkirim = $this->kirim("/rab/{$this->rabId}/rekap/luar", [
+        $muatan = [
             'nama' => trim($this->luar['nama']),
             'kategori' => $this->luar['kategori'],
             'nominal' => $nominal,
             'pic' => trim((string) $this->luar['pic']) ?: null,
             'catatan' => trim((string) $this->luar['catatan']) ?: null,
-        ]);
+        ];
+
+        if ($this->luarSudahBayar) {
+            /*
+             | Pelunasan tidak punya kotak nominal sendiri: artinya SELURUH
+             | pengeluarannya. Kotak kedua berisi angka yang sama dengan
+             | kotak di atasnya cuma menambah satu tempat untuk salah ketik,
+             | dan salah ketiknya tidak kelihatan — barisnya tetap terlihat
+             | wajar, cuma kurang bayar seratus ribu entah dari mana.
+             */
+            $dibayar = $this->luar['bayar_jenis'] === 'pelunasan'
+                ? $nominal
+                : $this->angkaDari($this->luar['bayar_nominal']);
+
+            if ($dibayar < 1) {
+                $this->addError('luar.bayar_nominal', 'Isi berapa yang sudah dibayar.');
+
+                return;
+            }
+
+            $muatan += [
+                'bayar_jenis' => $this->luar['bayar_jenis'],
+                'bayar_nominal' => $dibayar,
+                'bayar_tanggal' => $this->luar['bayar_tanggal'] ?: null,
+            ];
+        }
+
+        $terkirim = $this->kirimBerkas(
+            "/rab/{$this->rabId}/rekap/luar",
+            $muatan,
+            $this->luarSudahBayar ? $this->luarBukti : null,
+        );
 
         if ($terkirim) {
-            $this->bukaLuar = false;
-            $this->luar = ['nama' => '', 'kategori' => 'lainnya', 'nominal' => '', 'pic' => '', 'catatan' => ''];
+            $this->tutupJendelaLuar();
+            $this->kosongkanLuar();
         }
+    }
+
+    /** Borang kosong lagi — hanya sesudah penyimpanan yang berhasil. */
+    private function kosongkanLuar(): void
+    {
+        $this->luar = [
+            'nama' => '', 'kategori' => 'lainnya', 'nominal' => '', 'pic' => '', 'catatan' => '',
+            'bayar_jenis' => 'pelunasan', 'bayar_nominal' => '', 'bayar_tanggal' => '',
+        ];
+        $this->luarSudahBayar = true;
+        $this->luarBukti = null;
     }
 
     public function hapusLuar(int $biayaId): void

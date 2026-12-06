@@ -698,3 +698,196 @@ test('angka besar berdiri di kanan bilah totalnya, bukan di kiri', function () {
     expect(str_contains($aturan, 'grid-column: 2'))->toBeTrue(
         '.rk-total-nilai harus menyebut grid-column, bukan hanya grid-row');
 });
+
+/* ===== PENGELUARAN LUAR RAB: PEMBAYARAN & KWITANSINYA ===== */
+
+test('pembayaran ikut terkirim sekali jalan, lunas penuh sebagai bawaan', function () {
+    palsukanRekap([barisRekap()]);
+
+    /*
+     | Uang tak terduga hampir selalu SUDAH keluar saat dicatat — sering
+     | tunai, sering dari kantong orang. Dimulai dari "belum dibayar",
+     | barisnya menggantung sebagai kurang bayar pada uang yang sebenarnya
+     | lunas di tempat, dan yang mengetiknya satu-satunya orang yang masih
+     | tahu jawabannya pada detik itu.
+     */
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->assertSet('luarSudahBayar', true)
+        ->call('bukaJendelaLuar')
+        ->set('luar.nama', 'Ban bocor di Sapuangin')
+        ->set('luar.nominal', '350.000')
+        ->call('simpanLuar')
+        ->assertHasNoErrors();
+
+    $muatan = collect(Http::recorded())
+        ->first(fn ($p) => str_contains($p[0]->url(), '/rekap/luar'))[0]->data();
+
+    expect($muatan['bayar_jenis'])->toBe('pelunasan')
+        // Pelunasan = SELURUH pengeluarannya. Tidak ada kotak kedua yang
+        // bisa salah ketik seratus ribu tanpa kelihatan.
+        ->and($muatan['bayar_nominal'])->toBe(350000);
+});
+
+test('kotak nominal dibayar hanya muncul kalau bukan pelunasan', function () {
+    palsukanRekap([barisRekap()]);
+
+    $uji = Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaJendelaLuar')
+        ->assertDontSee('rk-jl-dibayar')
+        ->set('luar.bayar_jenis', 'dp')
+        ->assertSee('rk-jl-dibayar');
+
+    $uji->set('luar.nama', 'Sewa perahu dadakan')
+        ->set('luar.nominal', '1.000.000')
+        ->set('luar.bayar_nominal', '400.000')
+        ->call('simpanLuar')
+        ->assertHasNoErrors();
+
+    $muatan = collect(Http::recorded())
+        ->first(fn ($p) => str_contains($p[0]->url(), '/rekap/luar'))[0]->data();
+
+    expect($muatan['nominal'])->toBe(1000000)
+        ->and($muatan['bayar_jenis'])->toBe('dp')
+        ->and($muatan['bayar_nominal'])->toBe(400000);
+});
+
+test('DP tanpa nominal ditolak sebelum menyentuh Orcha', function () {
+    palsukanRekap([barisRekap()]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaJendelaLuar')
+        ->set('luar.nama', 'Sewa perahu')
+        ->set('luar.nominal', '1.000.000')
+        ->set('luar.bayar_jenis', 'dp')
+        ->call('simpanLuar')
+        ->assertHasErrors(['luar.bayar_nominal'])
+        ->assertSet('bukaLuar', true);
+
+    expect(collect(Http::recorded())
+        ->contains(fn ($p) => str_contains($p[0]->url(), '/rekap/luar')))->toBeFalse();
+});
+
+test('centang dilepas berarti tidak ada medan bayar yang terkirim sama sekali', function () {
+    palsukanRekap([barisRekap()]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaJendelaLuar')
+        ->set('luarSudahBayar', false)
+        ->set('luar.nama', 'Tagihan katering tambahan')
+        ->set('luar.nominal', '500.000')
+        ->call('simpanLuar')
+        ->assertHasNoErrors();
+
+    $muatan = collect(Http::recorded())
+        ->first(fn ($p) => str_contains($p[0]->url(), '/rekap/luar'))[0]->data();
+
+    // Bukan nol, bukan null: TIDAK ADA. Orcha hanya membuat pembayaran
+    // kalau medannya memang dikirim.
+    expect($muatan)->not->toHaveKey('bayar_jenis')
+        ->and($muatan)->not->toHaveKey('bayar_nominal');
+});
+
+test('kwitansi dilampirkan dengan nama medan bukti', function () {
+    palsukanRekap([barisRekap()]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaJendelaLuar')
+        ->set('luar.nama', 'Ban bocor')
+        ->set('luar.nominal', '350.000')
+        ->set('luarBukti', UploadedFile::fake()->image('kwitansi.jpg'))
+        ->call('simpanLuar')
+        ->assertHasNoErrors();
+
+    // Orcha memvalidasi medan bernama `bukti`; berkas yang sampai dengan
+    // nama lain membuat galatnya menunjuk ke arah yang salah.
+    Http::assertSent(function (Request $r) {
+        if (! str_contains($r->url(), '/rekap/luar')) {
+            return false;
+        }
+
+        $nama = collect($r->data())->pluck('name')->all();
+
+        return in_array('bukti', $nama, true) && ! in_array('gambar', $nama, true);
+    });
+});
+
+test('kwitansi tidak ikut terkirim kalau centangnya dilepas', function () {
+    palsukanRekap([barisRekap()]);
+
+    /*
+     | Kwitansi menempel pada PEMBAYARAN. Terkirim tanpa pembayaran, Orcha
+     | menolaknya 422 — dan galat itu muncul untuk berkas yang sudah dipilih
+     | lalu medannya disembunyikan, hal yang mustahil dimengerti dari layar.
+     */
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaJendelaLuar')
+        ->set('luarBukti', UploadedFile::fake()->image('kwitansi.jpg'))
+        ->set('luarSudahBayar', false)
+        ->set('luar.nama', 'Tagihan katering')
+        ->set('luar.nominal', '500.000')
+        ->call('simpanLuar')
+        ->assertHasNoErrors();
+
+    Http::assertSent(function (Request $r) {
+        if (! str_contains($r->url(), '/rekap/luar')) {
+            return false;
+        }
+
+        return ! in_array('bukti', collect($r->data())->pluck('name')->all(), true);
+    });
+});
+
+test('refund tidak ditawarkan saat pengeluaran baru lahir', function () {
+    palsukanRekap([barisRekap()]);
+
+    /*
+     | Uang yang baru saja keluar tidak bisa sekaligus kembali. Kalau
+     | vendornya mengembalikan sebagian, itu peristiwa KEDUA — lewat tombol
+     | bayar di barisnya.
+     */
+    $html = Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaJendelaLuar')->html();
+
+    $jendela = \Illuminate\Support\Str::before(
+        \Illuminate\Support\Str::after($html, 'id="rk-jl-jenis"'), '</select>');
+
+    expect($jendela)->toContain('Pelunasan')
+        ->and($jendela)->toContain('DP / Uang muka')
+        ->and($jendela)->not->toContain('Refund');
+});
+
+test('kotak centang sudah-dibayar menggambar keadaannya sendiri', function () {
+    palsukanRekap([barisRekap()]);
+
+    /*
+     | wire:model pada kotak centang hanya menyalin DOM ke properti saat
+     | ditekan — ia tidak pernah menggambar balik keadaannya. Tanpa @checked
+     | yang ditulis sendiri, kotaknya tampil KOSONG padahal propertinya
+     | true, dan pembayarannya diam-diam tidak pernah ikut terkirim.
+     */
+    $uji = Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaJendelaLuar');
+
+    expect($uji->html())->toContain('wire:model.live="luarSudahBayar" checked');
+
+    expect($uji->set('luarSudahBayar', false)->html())
+        ->not->toContain('wire:model.live="luarSudahBayar" checked');
+});
+
+test('kelompok yang tidak ada di daftar diarahkan ke Lain-lain', function () {
+    palsukanRekap([barisRekap()]);
+
+    /*
+     | Daftarnya memang tertutup, dan itu disengaja: kelompok yang sama
+     | dipakai RAB, Master Harga, dan rekap per kategori, jadi kelompok
+     | karangan sendiri membuat tiga layar itu berhenti bisa dijumlahkan.
+     | Yang kurang cuma kalimat yang memberi tahu ke mana harus pergi.
+     */
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaJendelaLuar')
+        ->assertSee('Tidak ada yang cocok? Pilih Lain-lain.')
+        // Dan itu memang pilihan bawaannya: pengeluaran dadakan hampir
+        // selalu di situ, dan membiarkannya "Transportasi" cuma karena
+        // kebetulan berdiri paling atas menyalahkan rekap per kategori.
+        ->assertSet('luar.kategori', 'lainnya');
+});
