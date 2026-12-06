@@ -29,7 +29,14 @@
             "persen_untung": 20,
             "jumlah_biaya": 2,
             "jenis": "private",
-            "jenis_label": "Private Trip"
+            "jenis_label": "Private Trip",
+            "paket": null,
+            "rekap": {
+                "jumlah_biaya": 2,
+                "sudah_direkap": 0,
+                "keadaan": "belum",
+                "perlu": false
+            }
         }
     ],
     "meta": {
@@ -76,7 +83,8 @@
             "dikirim": 0,
             "disetujui": 0,
             "batal": 0,
-            "kedaluwarsa": 0
+            "kedaluwarsa": 0,
+            "belum_direkap": 0
         }
     }
 }

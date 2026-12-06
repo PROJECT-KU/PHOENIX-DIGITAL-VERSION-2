@@ -77,18 +77,19 @@ RAB & Itinerary || lemon
                     'dikirim' => ['Sudah dikirim', 'bi-send', 'var(--dsb-telaah)', $angka('dikirim'), true],
                     'disetujui' => ['Disetujui', 'bi-check2-circle', 'var(--dsb-aman)', $angka('disetujui'), true],
                     'kedaluwarsa' => ['Lewat masa berlaku', 'bi-alarm-fill', 'var(--dsb-awas)', $angka('kedaluwarsa'), true],
+                    'belum_direkap' => ['Keuangan belum direkap', 'bi-clipboard2-x', 'var(--dsb-bahaya)', $angka('belum_direkap'), true],
                 ];
 
                 $grupKartu = [
                     ['Sedang berjalan', 'Penawaran yang masih dikerjakan', ['jumlah', 'draf', 'dikirim']],
-                    ['Perlu ditindaklanjuti', 'Yang menunggu jawaban atau keputusan', ['disetujui', 'kedaluwarsa']],
+                    ['Perlu ditindaklanjuti', 'Yang menunggu jawaban atau keputusan', ['disetujui', 'kedaluwarsa', 'belum_direkap']],
                 ];
             @endphp
 
             <section class="dsb-bagian">
                 <div class="dsb-rak">
                     <div class="k-12">
-                        <div class="pt-grup-deret rb-kartu-status" style="--grup-kolom: minmax(0, 3fr) minmax(0, 2fr)">
+                        <div class="pt-grup-deret rb-kartu-status" style="--grup-kolom: minmax(0, 1fr) minmax(0, 1fr)">
                             @foreach ($grupKartu as [$judulGrup, $ketGrup, $kunciGrup])
                                 <nav class="pt-grup" aria-label="{{ $judulGrup }}">
                                     <div class="pt-grup-kepala">
@@ -186,6 +187,27 @@ RAB & Itinerary || lemon
                                 <option value="" @selected((string) $this->filterJenis === '')>Private &amp; open</option>
                                 <option value="private" @selected((string) $this->filterJenis === 'private')>Private trip</option>
                                 <option value="open" @selected((string) $this->filterJenis === 'open')>Open trip</option>
+                            </select>
+
+                            {{-- Sudah dijual di publik? Patokannya paket yang
+                                 TAYANG, bukan sekadar punya paket: paket draf
+                                 cuma wadah supaya pendaftarannya punya tempat
+                                 bergantung — lihat rupaJualan() di komponennya. --}}
+                            <select class="dsb-isian rb-pilih" wire:model.live="filterJualan" aria-label="Saring menurut keadaan jualan">
+                                <option value="" @selected((string) $this->filterJualan === '')>Jualan: semua</option>
+                                <option value="tayang" @selected((string) $this->filterJualan === 'tayang')>Tayang di publik</option>
+                                <option value="draf" @selected((string) $this->filterJualan === 'draf')>Paketnya belum tayang</option>
+                                <option value="belum" @selected((string) $this->filterJualan === 'belum')>Belum jadi paket</option>
+                            </select>
+
+                            {{-- Keadaan rekap pengeluaran. Satu-satunya cara
+                                 menjawab "mana yang uangnya masih menggantung"
+                                 tanpa membuka tiap RAB satu per satu. --}}
+                            <select class="dsb-isian rb-pilih" wire:model.live="filterRekap" aria-label="Saring menurut keadaan rekap keuangan">
+                                <option value="" @selected((string) $this->filterRekap === '')>Rekap: semua</option>
+                                <option value="belum" @selected((string) $this->filterRekap === 'belum')>Belum direkap</option>
+                                <option value="sebagian" @selected((string) $this->filterRekap === 'sebagian')>Baru sebagian</option>
+                                <option value="lengkap" @selected((string) $this->filterRekap === 'lengkap')>Rekap lengkap</option>
                             </select>
 
                             <select class="dsb-isian rb-pilih" wire:model.live="urut" aria-label="Urutkan daftar">
@@ -417,6 +439,18 @@ RAB & Itinerary || lemon
 
                                                         <span class="dsb-tabel-meta">
                                                             <span class="orcha-kode">{{ $baris['kode'] }}</span>
+
+                                                            {{-- Jenisnya dari KOLOM jenis, bukan dari judul.
+                                                                 Tulisan "Open Trip" / "Private Trip" yang
+                                                                 terbaca di judul diketik tangan, sementara
+                                                                 saringan jenis memakai kolomnya — dua sumber
+                                                                 untuk satu hal. Sekali judulnya keliru, daftarnya
+                                                                 berbohong tanpa galat apa pun dan hasil
+                                                                 saringannya jadi tidak masuk akal. --}}
+                                                            <span class="rb-jenis is-{{ $baris['jenis'] }}">{{ $baris['jenis_label'] }}</span>
+
+                                                            {{-- Atas nama siapa. Open trip berbunyi "Umum" —
+                                                                 diisi sistem, bukan admin yang mengarang. --}}
                                                             <span>{{ $baris['nama_pelanggan'] }}</span>
                                                             <span>{{ $baris['jumlah_peserta'] }} orang</span>
 
@@ -477,6 +511,25 @@ RAB & Itinerary || lemon
                                                             <i class="bi bi-hourglass-bottom"></i>Lewat masa berlaku
                                                         </span>
                                                     @endif
+                                                    {{-- Sudah dijual di publik atau belum. Datanya sudah
+                                                         lama dikirim Orcha; yang belum ada cuma yang
+                                                         menggambarnya, jadi selama ini harus dibuka satu
+                                                         per satu. --}}
+                                                    @php([$jLabel, $jIkon, $jWarna, $jKet] = $this->rupaJualan($baris))
+                                                    <span class="dsb-lencana" style="--c: {{ $jWarna }}" title="{{ $jKet }}">
+                                                        <i class="bi {{ $jIkon }}"></i>{{ $jLabel }}
+                                                    </span>
+
+                                                    {{-- Keadaan rekap keuangan. Kosong pada baris yang
+                                                         belum dituntut rekapnya: menandai semua baris
+                                                         sekaligus sama dengan tidak menandai apa pun. --}}
+                                                    @php($rk = $this->rupaRekap($baris))
+                                                    @if ($rk)
+                                                        <span class="dsb-lencana" style="--c: {{ $rk[2] }}" title="{{ $rk[3] }}">
+                                                            <i class="bi {{ $rk[1] }}"></i>{{ $rk[0] }}
+                                                        </span>
+                                                    @endif
+
                                                     @if ($baris['kode_pendaftaran'])
                                                         <span class="dsb-tabel-meta">
                                                             <i class="bi bi-link-45deg"></i> {{ $baris['kode_pendaftaran'] }}
@@ -598,6 +651,18 @@ RAB & Itinerary || lemon
             background: #eef2ff; color: #4338ca; font-size: .68rem; font-weight: 700;
             letter-spacing: .03em; text-transform: uppercase; vertical-align: 1px;
         }
+        /* Lencana jenis trip: sekecil "nego", karena ia penyerta jati diri
+           baris — bukan keadaan yang menuntut keputusan. Warnanya membedakan
+           dua hal yang alurnya memang berbeda: open trip dijual ke umum,
+           private trip jalan atas nama seseorang. */
+        .rb-jenis {
+            display: inline-block; padding: 0 7px; border-radius: 999px;
+            font-size: .68rem; font-weight: 700; letter-spacing: .02em;
+            text-transform: uppercase; white-space: nowrap;
+        }
+        .rb-jenis.is-open { background: #ecfdf5; color: #047857; }
+        .rb-jenis.is-private { background: #eff6ff; color: #1d4ed8; }
+
         .rb-untung { font-weight: 700; }
         .rb-untung.is-sehat { color: var(--dsb-aman, #047857); }
         .rb-untung.is-tipis { color: var(--dsb-awas, #b45309); }

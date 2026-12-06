@@ -29,6 +29,17 @@ class OrchaRabList extends Component
     #[Url(as: 'jenis', except: '')]
     public string $filterJenis = '';
 
+    /**
+     * Keadaan jualan: sudah tayang di publik, masih draf, atau belum jadi
+     * paket sama sekali.
+     */
+    #[Url(as: 'jualan', except: '')]
+    public string $filterJualan = '';
+
+    /** Keadaan rekap pengeluaran: belum, sebagian, atau lengkap. */
+    #[Url(as: 'rekap', except: '')]
+    public string $filterRekap = '';
+
     /** Hanya yang lewat masa berlaku dan masih menunggu jawaban. */
     #[Url(as: 'basi', except: false)]
     public bool $filterKedaluwarsa = false;
@@ -66,6 +77,16 @@ class OrchaRabList extends Component
         $this->halaman = 1;
     }
 
+    public function updatedFilterJualan(): void
+    {
+        $this->halaman = 1;
+    }
+
+    public function updatedFilterRekap(): void
+    {
+        $this->halaman = 1;
+    }
+
     public function updatedFilterKedaluwarsa(): void
     {
         $this->halaman = 1;
@@ -93,6 +114,8 @@ class OrchaRabList extends Component
         $this->filterStatus = '';
         $this->filterProvinsi = '';
         $this->filterJenis = '';
+        $this->filterJualan = '';
+        $this->filterRekap = '';
         $this->filterKedaluwarsa = false;
         $this->halaman = 1;
     }
@@ -117,6 +140,7 @@ class OrchaRabList extends Component
     {
         return count(array_filter([
             $this->filterStatus, $this->filterProvinsi, $this->filterJenis,
+            $this->filterJualan, $this->filterRekap,
             $this->filterKedaluwarsa ? '1' : '',
         ], fn ($n) => (string) $n !== ''));
     }
@@ -139,15 +163,34 @@ class OrchaRabList extends Component
             return;
         }
 
+        /*
+         | Ubin "belum direkap" memasang DUA saringan sekaligus — rekap belum
+         | dan status yang uangnya sudah bergerak — karena angka di ubinnya
+         | dihitung Orcha dengan kedua syarat itu. Memasang salah satunya
+         | saja membuat daftarnya memulangkan jumlah yang berbeda dari angka
+         | yang baru saja diklik, dan yang pertama dipercaya orang adalah
+         | angka besarnya.
+         */
+        if ($kunci === 'belum_direkap') {
+            $lepas = $this->filterRekap === 'belum';
+
+            $this->filterRekap = $lepas ? '' : 'belum';
+            $this->filterStatus = $lepas ? '' : 'selesai';
+
+            return;
+        }
+
         $this->filterStatus = $this->filterStatus === $kunci ? '' : $kunci;
     }
 
     /** Ubin yang sedang memasang saringan — dipakai menandainya. */
     public function ubinNyala(string $kunci): bool
     {
-        return $kunci === 'kedaluwarsa'
-            ? $this->filterKedaluwarsa
-            : $this->filterStatus === $kunci;
+        return match ($kunci) {
+            'kedaluwarsa' => $this->filterKedaluwarsa,
+            'belum_direkap' => $this->filterRekap === 'belum',
+            default => $this->filterStatus === $kunci,
+        };
     }
 
     /**
@@ -168,6 +211,78 @@ class OrchaRabList extends Component
             $persen < 0 => 'rugi',
             $persen < 10 => 'tipis',
             default => 'sehat',
+        };
+    }
+
+    /**
+     * Lencana "sudah dijual di publik?" untuk satu baris.
+     *
+     * Patokannya paket yang TAYANG, bukan sekadar punya travel_package_id —
+     * dan itu bukan kehati-hatian teori. RAB-2611-MZBF adalah private trip
+     * yang punya paket berstatus draf: paketnya cuma wadah supaya
+     * pendaftarannya punya tempat bergantung, bukan barang yang dipajang.
+     * Menandainya "sudah dijual" menghitung penjualan yang tidak pernah ada.
+     *
+     * Isinya berurutan: label, ikon, warna, dan keterangan saat ditunjuk.
+     *
+     * @return array{0: string, 1: string, 2: string, 3: string}
+     */
+    public function rupaJualan(array $baris): array
+    {
+        $paket = $baris['paket'] ?? null;
+
+        if (! $paket) {
+            return ['Belum jadi paket', 'bi-shop-window', '#64748b',
+                'Belum pernah dijadikan paket — tidak ada tempat orang mendaftar.'];
+        }
+
+        if ($paket['tayang'] ?? false) {
+            return ['Tayang di publik', 'bi-globe2', 'var(--dsb-aman)',
+                'Terbuka di halaman publik: '.$paket['nama']];
+        }
+
+        return ['Paket '.($paket['status'] ?? 'draf'), 'bi-eye-slash', 'var(--dsb-awas)',
+            'Paketnya ada tetapi tidak tampil di halaman publik: '.$paket['nama']];
+    }
+
+    /**
+     * Lencana keadaan rekap pengeluaran, atau null bila belum dituntut.
+     *
+     * Draf dan penawaran yang baru dikirim tidak ditandai: menempelkan
+     * "belum direkap" pada semua baris sekaligus sama dengan tidak menandai
+     * apa pun — peringatan yang menyala di mana-mana berhenti dibaca.
+     *
+     * @return array{0: string, 1: string, 2: string, 3: string}|null
+     */
+    public function rupaRekap(array $baris): ?array
+    {
+        $rekap = $baris['rekap'] ?? null;
+
+        if (! $rekap) {
+            return null;
+        }
+
+        $jumlah = (int) ($rekap['jumlah_biaya'] ?? 0);
+        $sudah = (int) ($rekap['sudah_direkap'] ?? 0);
+
+        /*
+         | Yang sudah lengkap tidak ditandai pada baris yang memang belum
+         | dituntut rekapnya: lencana hijau di baris draf cuma menambah benda
+         | di kolom yang sudah padat, tanpa menjawab apa pun.
+         */
+        if (! ($rekap['perlu'] ?? false) && $sudah === 0) {
+            return null;
+        }
+
+        return match ($rekap['keadaan'] ?? '') {
+            'lengkap' => ['Rekap lengkap', 'bi-clipboard2-check', 'var(--dsb-aman)',
+                'Seluruh '.$jumlah.' baris biaya sudah direkap.'],
+            'sebagian' => ['Rekap '.$sudah.'/'.$jumlah, 'bi-clipboard2-pulse', 'var(--dsb-awas)',
+                $sudah.' dari '.$jumlah.' baris biaya sudah direkap — sisanya belum diperiksa.'],
+            'tanpa_biaya' => ['Tanpa baris biaya', 'bi-clipboard2-x', '#64748b',
+                'Belum ada satu pun baris biaya, jadi tidak ada yang bisa direkap.'],
+            default => ['Belum direkap', 'bi-clipboard2-x', '#be123c',
+                'Uangnya sudah bergerak tetapi belum satu pun dari '.$jumlah.' baris biaya yang direkap.'],
         };
     }
 
@@ -263,6 +378,8 @@ class OrchaRabList extends Component
         $hasil = $this->muat('/rab', $this->parameterDaftar([
             'provinsi' => $this->filterProvinsi,
             'jenis' => $this->filterJenis,
+            'jualan' => $this->filterJualan,
+            'rekap' => $this->filterRekap,
             'kedaluwarsa' => $this->filterKedaluwarsa ? 1 : '',
             'urut' => $this->urut,
         ]));
