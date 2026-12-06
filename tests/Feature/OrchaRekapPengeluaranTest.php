@@ -19,6 +19,7 @@ function barisRekap(array $ubah = []): array
     return array_merge([
         'biaya_id' => 31,
         'realisasi_id' => null,
+        'di_luar_rab' => false,
         'kategori' => 'akomodasi',
         'kategori_label' => 'Akomodasi',
         'nama' => 'Hotel Fave',
@@ -71,6 +72,10 @@ function palsukanRekap(array $baris, array $ringkas = [], string $status = 'sele
                 'jenis_bayar' => [
                     'dp' => 'DP / Uang muka', 'pelunasan' => 'Pelunasan',
                     'cicilan' => 'Cicilan', 'refund' => 'Refund / Uang kembali',
+                ],
+                'kategori' => [
+                    'transportasi' => 'Transportasi', 'akomodasi' => 'Akomodasi',
+                    'konsumsi' => 'Konsumsi', 'lainnya' => 'Lain-lain',
                 ],
             ], $ringkas)], str_contains($jalur, '/bayar') && $r->method() === 'POST' ? 201 : 200);
         }
@@ -392,4 +397,240 @@ test('layar RAB menautkan ke rekap', function () {
 
     // Layar yang tidak bisa ditemukan sama dengan layar yang tidak ada.
     expect($isi)->toContain("route('admin.orcha.rab.rekap'");
+});
+
+/* ============ PENGELUARAN TAK TERDUGA DI LUAR RAB ============ */
+
+test('jendela pengeluaran di luar RAB tertutup sampai tombolnya ditekan', function () {
+    palsukanRekap([barisRekap()]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        // rk-jl-nama hanya ada di dalam jendelanya. Kelasnya tidak dipakai
+        // sebagai penanda: nama kelas juga berdiri di blok <style> yang
+        // SELALU tergambar, jadi pemeriksaannya akan selalu hijau.
+        ->assertDontSee('rk-jl-nama')
+        ->call('bukaJendelaLuar')
+        ->assertSee('rk-jl-nama')
+        ->assertSee('Pengeluaran di luar RAB');
+});
+
+test('mengirim pengeluaran di luar RAB ke jalur tersendiri, bukan ke baris RAB', function () {
+    palsukanRekap([barisRekap()]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaJendelaLuar')
+        ->set('luar.nama', '  Ban bocor di Sapuangin  ')
+        ->set('luar.kategori', 'lainnya')
+        ->set('luar.nominal', '350.000')
+        ->set('luar.pic', 'Hanifah')
+        ->set('luar.catatan', 'dibayar tunai, nota ada')
+        ->call('simpanLuar')
+        ->assertHasNoErrors()
+        // Jendelanya tertutup DAN borangnya bersih: yang berhasil mencatat
+        // satu pengeluaran sering punya dua, dan borang yang masih berisi
+        // yang pertama membuat yang kedua tercatat dengan nama yang salah.
+        ->assertSet('bukaLuar', false)
+        ->assertSet('luar.nama', '')
+        ->assertSet('luar.nominal', '');
+
+    $kirim = collect(Http::recorded())
+        ->first(fn ($p) => str_contains($p[0]->url(), '/rekap/luar') && $p[0]->method() === 'POST');
+
+    expect($kirim)->not->toBeNull();
+
+    $muatan = $kirim[0]->data();
+
+    expect($muatan['nama'])->toBe('Ban bocor di Sapuangin')
+        ->and($muatan['kategori'])->toBe('lainnya')
+        // Angka bulat, bukan untaian bertitik: Orcha memvalidasinya integer.
+        ->and($muatan['nominal'])->toBe(350000)
+        ->and($muatan['pic'])->toBe('Hanifah')
+        ->and($muatan['catatan'])->toBe('dibayar tunai, nota ada');
+
+    // Dan BUKAN lewat jalur baris RAB, yang akan mengubah penawaran.
+    expect(collect(Http::recorded())
+        ->contains(fn ($p) => str_contains($p[0]->url(), '/rekap/biaya')))->toBeFalse();
+});
+
+test('menolak pengeluaran tanpa nama atau tanpa nominal, tanpa menyentuh Orcha', function () {
+    palsukanRekap([barisRekap()]);
+
+    $uji = Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaJendelaLuar')
+        ->set('luar.nama', '')
+        ->set('luar.nominal', '350.000')
+        ->call('simpanLuar')
+        ->assertHasErrors(['luar.nama' => 'required'])
+        // Jendelanya TETAP terbuka: yang tertutup sambil menyimpan galat
+        // menyembunyikan pesannya sendiri.
+        ->assertSet('bukaLuar', true);
+
+    $uji->set('luar.nama', 'Parkir dadakan')->set('luar.nominal', 'Rp ')
+        ->call('simpanLuar')
+        ->assertHasErrors(['luar.nominal'])
+        ->assertSet('bukaLuar', true);
+
+    expect(collect(Http::recorded())
+        ->contains(fn ($p) => str_contains($p[0]->url(), '/rekap/luar')))->toBeFalse();
+});
+
+test('nol ditolak: pengeluaran dicatat justru karena uangnya sudah keluar', function () {
+    palsukanRekap([barisRekap()]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaJendelaLuar')
+        ->set('luar.nama', 'Parkir dadakan')
+        ->set('luar.nominal', '0')
+        ->call('simpanLuar')
+        ->assertHasErrors(['luar.nominal']);
+
+    expect(collect(Http::recorded())
+        ->contains(fn ($p) => str_contains($p[0]->url(), '/rekap/luar')))->toBeFalse();
+});
+
+test('ketikan tidak hilang kalau jendelanya tertutup tak sengaja', function () {
+    palsukanRekap([barisRekap()]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaJendelaLuar')
+        ->set('luar.nama', 'Tip porter Prambanan')
+        ->call('tutupJendelaLuar')
+        ->assertSet('bukaLuar', false)
+        // Latar belakang tersenggol bukan alasan kehilangan kalimat yang
+        // sudah diketik.
+        ->assertSet('luar.nama', 'Tip porter Prambanan')
+        ->call('bukaJendelaLuar')
+        ->assertSet('luar.nama', 'Tip porter Prambanan');
+});
+
+test('baris di luar RAB kolom RAB-nya tidak berlaku, bukan Rp 0', function () {
+    palsukanRekap([
+        barisRekap(),
+        barisRekap([
+            'biaya_id' => 48, 'di_luar_rab' => true, 'nama' => 'Ban bocor di Sapuangin',
+            'kategori' => 'lainnya', 'kategori_label' => 'Lain-lain', 'vendor' => null,
+            'rab' => 0, 'rab_teks' => 'Rp 0', 'tagihan' => 350_000,
+            'tagihan_teks' => 'Rp 350.000', 'hemat' => null, 'kurang_bayar' => 350_000,
+            'sudah_direkap' => true,
+        ]),
+    ]);
+
+    $isi = $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()->getContent();
+
+    expect($isi)->toContain('di luar RAB')
+        ->and($isi)->toContain('Ban bocor di Sapuangin')
+        // Tombol hapusnya ADA untuk baris ini.
+        ->and($isi)->toContain('data-action="hapusLuar" data-arg="48"');
+
+    /*
+     | "Rp 0" di kolom RAB adalah arti yang SALAH: ia berarti biaya yang
+     | direncanakan gratis lalu ditagih 350 ribu — kelalaian mengisi harga.
+     | Yang benar "tidak berlaku": baris ini tidak pernah ada di rencana.
+     */
+    $barisLuar = \Illuminate\Support\Str::after($isi, 'wire:key="rk-48"');
+    $kolomRab = \Illuminate\Support\Str::between($barisLuar, '<span>RAB</span>', 'Tagihan vendor');
+
+    expect($kolomRab)->toContain('—')
+        // "Rp 0" di sini berarti biaya yang direncanakan gratis.
+        ->and($kolomRab)->not->toContain('Rp 0')
+        // Sedangkan kolom DIBAYAR-nya memang boleh Rp 0 — belum dilunasi.
+        ->and($kolomRab)->toContain('is-kosong');
+
+    // Dan baris RAB yang asli TIDAK boleh ikut punya tombol hapus: membuangnya
+    // dari sini berarti mengubah penawaran dari tempat yang tidak
+    // memperlihatkan akibatnya.
+    expect($isi)->not->toContain('data-action="hapusLuar" data-arg="31"');
+});
+
+test('hemat yang turun karena pengeluaran tak terduga disebut sebabnya', function () {
+    palsukanRekap([
+        barisRekap(['tagihan' => 8_000_000, 'dibayar' => 8_000_000, 'hemat' => 0,
+            'kurang_bayar' => 0, 'lunas' => true, 'sudah_direkap' => true]),
+        barisRekap([
+            'biaya_id' => 48, 'di_luar_rab' => true, 'nama' => 'Ban bocor',
+            'rab' => 0, 'rab_teks' => 'Rp 0', 'tagihan' => 350_000,
+            'tagihan_teks' => 'Rp 350.000', 'hemat' => null, 'kurang_bayar' => 350_000,
+            'sudah_direkap' => true,
+        ]),
+    ], ['tagihan_total' => 8_350_000, 'dibayar_total' => 8_000_000,
+        'hemat' => -350_000, 'kurang_bayar' => 350_000, 'untung_nyata' => 1_650_000]);
+
+    /*
+     | Tanpa kalimat ini, "Tagihan Rp 350.000 lebih mahal daripada RAB"
+     | terbaca sebagai vendor yang menagih di atas kesepakatan — salah
+     | menawar. Sebabnya sama sekali berbeda: ban bocor di jalan.
+     */
+    $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()
+        ->assertSee('pengeluaran di luar RAB')
+        ->assertSee('Rp 350.000')
+        ->assertSee('Ia menurunkan untung nyata, bukan untung rencana.', false);
+});
+
+test('cip kepala memisahkan baris dari RAB dengan yang di luarnya', function () {
+    palsukanRekap([
+        barisRekap(),
+        barisRekap(['biaya_id' => 48, 'di_luar_rab' => true, 'nama' => 'Ban bocor',
+            'rab' => 0, 'rab_teks' => 'Rp 0', 'tagihan' => 350_000, 'tagihan_teks' => 'Rp 350.000']),
+    ]);
+
+    /*
+     | "2 baris dari RAB" adalah angka yang salah, dan salahnya tidak
+     | kelihatan: ia cocok dengan jumlah baris di layar, lalu tidak cocok
+     | dengan RAB yang dicetak PDF-nya.
+     */
+    $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()
+        ->assertSee('1 baris dari RAB')
+        ->assertSee('1 di luar RAB');
+});
+
+test('tabel per kategori menyebut baris di luar RAB-nya', function () {
+    palsukanRekap([barisRekap()], ['per_kategori' => [
+        ['kategori' => 'akomodasi', 'label' => 'Akomodasi', 'rab' => 8_000_000,
+            'rab_teks' => 'Rp 8.000.000', 'tagihan' => 8_000_000, 'tagihan_teks' => 'Rp 8.000.000',
+            'dibayar' => 8_000_000, 'dibayar_teks' => 'Rp 8.000.000', 'hemat' => 0,
+            'belum_direkap' => 0, 'di_luar_rab' => 0],
+        ['kategori' => 'lainnya', 'label' => 'Lain-lain', 'rab' => 0,
+            'rab_teks' => 'Rp 0', 'tagihan' => 350_000, 'tagihan_teks' => 'Rp 350.000',
+            'dibayar' => 350_000, 'dibayar_teks' => 'Rp 350.000', 'hemat' => -350_000,
+            'belum_direkap' => 0, 'di_luar_rab' => 1],
+    ]]);
+
+    /*
+     | Barisnya tetap menampilkan selisih merah Rp 350.000 — uangnya memang
+     | keluar. Yang ditambahkan cuma sebabnya: tanpa itu, angka merah di
+     | kategori Lain-lain terbaca sebagai vendor yang menagih di atas
+     | kesepakatan.
+     */
+    $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()
+        ->assertSee('1 baris di luar RAB');
+});
+
+test('menghapus pengeluaran di luar RAB lewat jalurnya sendiri', function () {
+    palsukanRekap([barisRekap()]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('hapusLuar', 48)
+        ->assertHasNoErrors();
+
+    $hapus = collect(Http::recorded())
+        ->first(fn ($p) => $p[0]->method() === 'DELETE');
+
+    expect($hapus)->not->toBeNull()
+        ->and($hapus[0]->url())->toContain('/rab/7/rekap/luar/48');
+});
+
+test('jendela pengeluaran menutup panel bayar yang sedang terbuka', function () {
+    palsukanRekap([barisRekap()]);
+
+    /*
+     | Dua borang terbuka sekaligus — satu di jendela, satu di balik
+     | latarnya — membuat kotak yang terlihat tidak bisa ditekan dan kotak
+     | yang bisa ditekan tidak terlihat.
+     */
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaBayar', 31)
+        ->assertSet('bayarUntuk', 31)
+        ->call('bukaJendelaLuar')
+        ->assertSet('bayarUntuk', null)
+        ->assertSet('bukaLuar', true);
 });

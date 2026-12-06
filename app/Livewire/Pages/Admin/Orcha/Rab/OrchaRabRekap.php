@@ -47,6 +47,21 @@ class OrchaRabRekap extends Component
 
     public $buktiBaru;
 
+    /** Jendela "pengeluaran di luar RAB" sedang terbuka. */
+    public bool $bukaLuar = false;
+
+    /**
+     * Pengeluaran tak terduga yang tidak pernah ada di RAB.
+     *
+     * Kategorinya diawali "lainnya" karena itu yang benar hampir selalu:
+     * ban bocor, parkir dadakan, denda, tip porter. Mengawalinya dengan
+     * "transportasi" membuat separuh pengeluaran dadakan tercatat di
+     * kategori yang kebetulan berdiri paling atas.
+     *
+     * @var array<string, string>
+     */
+    public array $luar = ['nama' => '', 'kategori' => 'lainnya', 'nominal' => '', 'pic' => '', 'catatan' => ''];
+
     public function mount(int $rab): void
     {
         $this->rabId = $rab;
@@ -67,6 +82,11 @@ class OrchaRabRekap extends Component
     public function updatedBayarNominal(): void
     {
         $this->bayar['nominal'] = $this->keRupiah($this->angkaDari($this->bayar['nominal']));
+    }
+
+    public function updatedLuarNominal(): void
+    {
+        $this->luar['nominal'] = $this->keRupiah($this->angkaDari($this->luar['nominal']));
     }
 
     /**
@@ -181,6 +201,95 @@ class OrchaRabRekap extends Component
         }
     }
 
+    /*
+     |--------------------------------------------------------------------------
+     | Pengeluaran tak terduga di luar RAB
+     |--------------------------------------------------------------------------
+     |
+     | Ban bocor, parkir dadakan, denda, tip porter. Sebelum jalur ini ada,
+     | satu-satunya cara mencatatnya adalah menambahkannya ke RAB — yang
+     | menaikkan modal RENCANA dan membuat penawaran yang sudah disetujui
+     | pelanggan terbaca berbeda dari yang ditandatangani. Orang lalu memilih
+     | tidak mencatatnya sama sekali, dan uangnya hilang dari laporan.
+     |
+     */
+
+    public function bukaJendelaLuar(): void
+    {
+        $this->bayarUntuk = null;
+        $this->gantiUntuk = null;
+        $this->resetValidation();
+        $this->bukaLuar = true;
+    }
+
+    /**
+     * Menutup jendelanya TANPA mengosongkan ketikannya.
+     *
+     * Tertutup karena latar belakangnya tersenggol, kalimat "parkir dadakan
+     * di Sapuangin, titip ke Pak Dul" tidak boleh hilang. Yang membersihkan
+     * borangnya cuma penyimpanan yang berhasil.
+     */
+    public function tutupJendelaLuar(): void
+    {
+        $this->bukaLuar = false;
+        $this->resetValidation();
+    }
+
+    public function simpanLuar(): void
+    {
+        $this->validate([
+            'luar.nama' => 'required|string|max:150',
+            'luar.kategori' => 'required|string',
+            'luar.nominal' => 'required|string',
+            'luar.pic' => 'nullable|string|max:120',
+            'luar.catatan' => 'nullable|string|max:500',
+        ], [
+            'luar.nama.required' => 'Sebut dulu pengeluarannya apa.',
+            'luar.nominal.required' => 'Isi nominalnya dulu.',
+        ], [
+            'luar.nama' => 'nama pengeluaran', 'luar.nominal' => 'nominal',
+        ]);
+
+        $nominal = $this->angkaDari($this->luar['nominal']);
+
+        /*
+         | Nol ditolak di sini, bukan dibiarkan Orcha yang menolaknya.
+         |
+         | Berbeda dari tagihan baris RAB — yang boleh kosong, artinya "belum
+         | diperiksa". Pengeluaran tak terduga tidak punya keadaan itu: ia
+         | dicatat justru KARENA uangnya sudah keluar.
+         */
+        if ($nominal < 1) {
+            $this->addError('luar.nominal', 'Nominalnya belum terbaca sebagai angka.');
+
+            return;
+        }
+
+        $terkirim = $this->kirim("/rab/{$this->rabId}/rekap/luar", [
+            'nama' => trim($this->luar['nama']),
+            'kategori' => $this->luar['kategori'],
+            'nominal' => $nominal,
+            'pic' => trim((string) $this->luar['pic']) ?: null,
+            'catatan' => trim((string) $this->luar['catatan']) ?: null,
+        ]);
+
+        if ($terkirim) {
+            $this->bukaLuar = false;
+            $this->luar = ['nama' => '', 'kategori' => 'lainnya', 'nominal' => '', 'pic' => '', 'catatan' => ''];
+        }
+    }
+
+    public function hapusLuar(int $biayaId): void
+    {
+        try {
+            $balasan = $this->orcha()->hapus("/rab/{$this->rabId}/rekap/luar/{$biayaId}");
+            $this->terisi = false;
+            $this->dispatch('order-updated', message: $balasan['pesan'] ?? 'Pengeluaran dihapus.');
+        } catch (OrchaTidakTerjangkau $e) {
+            $this->dispatch('toast-error', message: $e->getMessage());
+        }
+    }
+
     /**
      * Menandai trip selesai supaya rekapnya bisa dimulai.
      *
@@ -195,14 +304,18 @@ class OrchaRabRekap extends Component
     }
 
     /** Satu jalur kirim untuk perubahan tanpa berkas. */
-    private function kirim(string $jalur, array $data): void
+    private function kirim(string $jalur, array $data): bool
     {
         try {
             $balasan = $this->orcha()->kirim($jalur, $data);
             $this->terisi = false;
             $this->dispatch('order-updated', message: $balasan['pesan'] ?? 'Tersimpan.');
+
+            return true;
         } catch (OrchaTidakTerjangkau $e) {
             $this->dispatch('toast-error', message: $e->getMessage());
+
+            return false;
         }
     }
 
@@ -254,6 +367,7 @@ class OrchaRabRekap extends Component
             'baris' => $baris,
             'rab' => $data['rab'] ?? null,
             'jenisBayar' => $data['jenis_bayar'] ?? [],
+            'kategori' => $data['kategori'] ?? [],
         ])->layout('livewire.layout.templateindex');
     }
 }

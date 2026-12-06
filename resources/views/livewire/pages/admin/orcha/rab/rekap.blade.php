@@ -76,6 +76,17 @@ Rekap Pengeluaran || lemon
 
         @include('livewire.pages.admin.orcha.partials.galat-dsb')
 
+        {{-- Dihitung sekali di sini, dipakai di tiga tempat: catatan di kartu
+             untung, cip di kepala rincian, dan rupa barisnya sendiri.
+
+             Dihitung lewat penanda sebaris berkurung, bukan blok bertanda
+             penutup: kepala layar ini sudah memakai penanda sebaris, dan
+             penutup mana pun yang ditambahkan di bawahnya akan dipasangkan
+             dengan pembuka yang salah — seluruh markah di antaranya tertelan
+             jadi kode. --}}
+        @php($luarBaris = collect($baris)->where('di_luar_rab', true))
+        @php($luarTotal = (int) $luarBaris->sum('tagihan'))
+
         {{-- ========= BELUM SELESAI =========
 
              Rekap pada trip yang belum jalan adalah angka yang belum ada.
@@ -141,6 +152,22 @@ Rekap Pengeluaran || lemon
                                 <span>Tagihannya pas dengan RAB.</span>
                             @endif
                         </div>
+
+                        {{-- Kalau ada pengeluaran tak terduga, "hemat" di atas
+                             sudah ikut dikurangi olehnya — dan tanpa disebut,
+                             angka itu terbaca sebagai vendor yang menagih lebih
+                             mahal. Dua sebab yang sama sekali berbeda: yang satu
+                             salah menawar, yang satu ban bocor di jalan. --}}
+                        @if ($luarBaris->count() > 0)
+                            <div class="rk-selisih is-luar">
+                                <i class="bi bi-exclamation-diamond"></i>
+                                <span>Termasuk
+                                    <strong>{{ 'Rp '.number_format($luarTotal, 0, ',', '.') }}</strong>
+                                    pengeluaran di luar RAB
+                                    ({{ $luarBaris->count() }} baris) — tak terduga, jadi tidak pernah
+                                    masuk penawaran. Ia menurunkan untung nyata, bukan untung rencana.</span>
+                            </div>
+                        @endif
                     </div>
                 </div>
 
@@ -241,10 +268,26 @@ Rekap Pengeluaran || lemon
                         <span class="dsb-kicker">Rincian</span>
                         <h2 class="dsb-judul">Rincian per biaya</h2>
                         <div class="dsb-chip-deret">
-                            <span class="dsb-chip"><i class="bi bi-list-ul"></i>{{ $rekap['jumlah_baris'] ?? 0 }} baris dari RAB</span>
+                            <span class="dsb-chip"><i class="bi bi-list-ul"></i>{{ ($rekap['jumlah_baris'] ?? 0) - $luarBaris->count() }} baris dari RAB</span>
+                            @if ($luarBaris->count() > 0)
+                                <span class="dsb-chip" style="--c: var(--dsb-awas)">
+                                    <i class="bi bi-exclamation-diamond"></i>{{ $luarBaris->count() }} di luar RAB
+                                </span>
+                            @endif
                             <span class="dsb-chip is-samar">Isi tagihan vendor, lalu catat tiap pembayarannya</span>
                         </div>
                     </div>
+
+                    {{-- Tombolnya di kepala bagian, bukan di bawah dua puluh
+                         baris: yang baru membayar parkir dadakan membuka layar
+                         ini untuk mencatatnya, dan yang harus digulir dulu
+                         sampai dasar tidak pernah ditemukan. --}}
+                    <span class="rk-kepala-aksi">
+                        <button type="button" wire:click="bukaJendelaLuar"
+                            class="dsb-tombol is-lembut" style="--ikon: #b45309">
+                            <i class="bi bi-plus-circle"></i><span>Pengeluaran di luar RAB</span>
+                        </button>
+                    </span>
                 </div>
 
                 <div class="dsb-kartu k-12">
@@ -262,7 +305,7 @@ Rekap Pengeluaran || lemon
                     @else
                         <div class="dsb-kartu-isi rk-daftar">
                             @foreach ($baris as $b)
-                                <div class="rk-baris {{ $b['sudah_direkap'] ? 'is-direkap' : '' }}"
+                                <div class="rk-baris {{ $b['sudah_direkap'] ? 'is-direkap' : '' }} {{ ! empty($b['di_luar_rab']) ? 'is-luar' : '' }}"
                                     wire:key="rk-{{ $b['biaya_id'] }}">
 
                                     <div class="rk-baris-kepala">
@@ -275,6 +318,16 @@ Rekap Pengeluaran || lemon
                                             </span>
                                         </div>
                                         <div class="rk-baris-lencana">
+                                            {{-- Disebut PALING DULU, sebelum lunas/kurang: baris ini
+                                                 satu-satunya yang RAB-nya tidak berarti apa-apa, dan
+                                                 tanpa penanda ia terbaca sebagai biaya yang
+                                                 direncanakan gratis lalu ditagih sejuta. --}}
+                                            @if (! empty($b['di_luar_rab']))
+                                                <span class="dsb-lencana" style="--c: var(--dsb-awas)">
+                                                    <i class="bi bi-exclamation-diamond"></i>di luar RAB
+                                                </span>
+                                            @endif
+
                                             @if (! $b['sudah_direkap'])
                                                 <span class="dsb-lencana" style="--c: var(--dsb-awas)">
                                                     <i class="bi bi-dash-circle"></i>belum direkap
@@ -306,7 +359,13 @@ Rekap Pengeluaran || lemon
                                     <div class="rk-baris-isian">
                                         <label class="rk-medan">
                                             <span>RAB</span>
-                                            <div class="rk-tetap">{{ $b['rab_teks'] }}</div>
+                                            {{-- "Rp 0" dan "tidak berlaku" adalah dua arti yang
+                                                 berbeda: yang satu lupa diisi harganya, yang satu
+                                                 memang di luar rencana. --}}
+                                            <div class="rk-tetap {{ ! empty($b['di_luar_rab']) ? 'is-kosong' : '' }}"
+                                                @if (! empty($b['di_luar_rab'])) title="Tak terduga — tidak pernah ada di RAB" @endif>
+                                                {{ ! empty($b['di_luar_rab']) ? '—' : $b['rab_teks'] }}
+                                            </div>
                                         </label>
 
                                         <label class="rk-medan">
@@ -342,6 +401,21 @@ Rekap Pengeluaran || lemon
                                                 class="dsb-tombol is-utama is-kecil">
                                                 <i class="bi bi-plus-lg"></i><span>Bayar</span>
                                             </button>
+
+                                            {{-- Hanya baris di luar RAB yang boleh dihapus dari sini.
+                                                 Baris RAB yang sebenarnya dibuang di layar penyusun —
+                                                 menghapusnya dari rekap berarti mengubah penawaran
+                                                 dari tempat yang tidak memperlihatkan akibatnya. --}}
+                                            @if (! empty($b['di_luar_rab']))
+                                                <button type="button"
+                                                    class="dsb-tombol is-bahaya is-kecil pcek-konfirmasi"
+                                                    data-action="hapusLuar" data-arg="{{ $b['biaya_id'] }}"
+                                                    data-title="Hapus pengeluaran ini?"
+                                                    data-text="{{ $b['nama'] }} — {{ $b['tagihan_teks'] ?? 'Rp 0' }}. Pembayaran yang sudah dicatat ikut terhapus; berkas buktinya tetap tersimpan di arsip."
+                                                    data-confirm="Hapus" data-icon="warning" title="Hapus pengeluaran">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            @endif
                                         </div>
                                     </div>
 
@@ -518,6 +592,15 @@ Rekap Pengeluaran || lemon
                                                 @if ($k['belum_direkap'] > 0)
                                                     <span class="dsb-tabel-meta">{{ $k['belum_direkap'] }} belum direkap</span>
                                                 @endif
+                                                {{-- Tanpa baris ini, "RAB Rp 0 → tagihan Rp 350.000 →
+                                                     selisih MERAH" terbaca sebagai vendor menagih di
+                                                     atas kesepakatan. RAB-nya nol karena memang tidak
+                                                     pernah direncanakan. --}}
+                                                @if (! empty($k['di_luar_rab']))
+                                                    <span class="dsb-tabel-meta rk-meta-luar">
+                                                        {{ $k['di_luar_rab'] }} baris di luar RAB
+                                                    </span>
+                                                @endif
                                             </td>
                                             <td data-judul="RAB"><span class="dsb-tabel-meta">{{ $k['rab_teks'] }}</span></td>
                                             <td data-judul="Tagihan"><span class="dsb-tabel-meta">{{ $k['tagihan_teks'] }}</span></td>
@@ -545,6 +628,115 @@ Rekap Pengeluaran || lemon
             </section>
         @endif
     </div>
+
+
+    {{-- ================== JENDELA: PENGELUARAN DI LUAR RAB ==================
+
+         Ditaruh di akar komponen, bukan di dalam .dsb-kartu: kartunya
+         ber-overflow hidden, dan jendela yang lahir di dalamnya ikut
+         terpotong begitu ada leluhur yang membuat blok penampung. --}}
+    @if ($bukaLuar)
+        <div class="ts-modal-back" wire:click="tutupJendelaLuar"></div>
+        <div class="ts-modal">
+            <form class="ts-modal-card dsb is-datar" role="dialog" aria-modal="true"
+                aria-label="Catat pengeluaran di luar RAB"
+                wire:submit="simpanLuar"
+                x-on:keydown.escape.window="$wire.tutupJendelaLuar()">
+                <div class="dsb-jendela-kepala">
+                    <span class="dsb-ikon is-kecil" style="--c: #b45309">
+                        <i class="bi bi-exclamation-diamond"></i>
+                    </span>
+                    <span class="dsb-jendela-teks">
+                        <h5 class="dsb-jendela-judul">Pengeluaran di luar RAB</h5>
+                        <span class="dsb-kartu-sub">
+                            Yang tak terduga di jalan — ban bocor, parkir dadakan, denda,
+                            tip porter. Tidak menyentuh penawaran pelanggan.
+                        </span>
+                    </span>
+                    <button type="button" class="dsb-jendela-tutup" wire:click="tutupJendelaLuar" title="Tutup">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+
+                <div class="dsb-jendela-isi rk-jluar">
+                    <div class="dsb-medan">
+                        <label class="dsb-label" for="rk-jl-nama">
+                            Pengeluarannya apa <span class="dsb-wajib">*</span>
+                        </label>
+                        <input id="rk-jl-nama" type="text" maxlength="150" wire:model="luar.nama"
+                            class="dsb-isian @error('luar.nama') is-galat @enderror"
+                            placeholder="Ban bocor di Sapuangin">
+                        @error('luar.nama')<span class="dsb-galat">{{ $message }}</span>@enderror
+                    </div>
+
+                    <div class="rk-jluar-rak">
+                        <div class="dsb-medan">
+                            <label class="dsb-label" for="rk-jl-nominal">
+                                Nominal <span class="dsb-wajib">*</span>
+                            </label>
+                            <div class="orcha-rupiah">
+                                <input id="rk-jl-nominal" type="text" inputmode="numeric"
+                                    wire:model.blur="luar.nominal" data-uang
+                                    class="orcha-uang dsb-isian @error('luar.nominal') is-galat @enderror"
+                                    placeholder="350.000">
+                            </div>
+                            @error('luar.nominal')<span class="dsb-galat">{{ $message }}</span>@enderror
+                        </div>
+                        <div class="dsb-medan">
+                            <label class="dsb-label" for="rk-jl-kategori">Masuk kelompok</label>
+                            <select id="rk-jl-kategori" wire:model="luar.kategori" class="dsb-isian">
+                                @foreach ($kategori as $kunci => $label)
+                                    <option value="{{ $kunci }}" @selected((string) ($this->luar['kategori'] ?? '') === (string) $kunci)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="dsb-medan">
+                        <label class="dsb-label" for="rk-jl-pic">PIC</label>
+                        <input id="rk-jl-pic" type="text" maxlength="120" wire:model="luar.pic"
+                            class="dsb-isian" placeholder="siapa yang mengeluarkan uangnya">
+                    </div>
+
+                    <div class="dsb-medan">
+                        <label class="dsb-label" for="rk-jl-catatan">Catatan</label>
+                        <input id="rk-jl-catatan" type="text" maxlength="500" wire:model="luar.catatan"
+                            class="dsb-isian @error('luar.catatan') is-galat @enderror"
+                            placeholder="mis. dibayar tunai Pak Dul, nota ada">
+                        @error('luar.catatan')<span class="dsb-galat">{{ $message }}</span>@enderror
+                    </div>
+
+                    {{-- Disebut di dalam jendelanya, bukan cuma di layar
+                         sesudahnya: yang ragu "apakah ini menggeser penawaran
+                         yang sudah disetujui" ragu TEPAT saat hendak menekan
+                         tombolnya. --}}
+                    <div class="rk-jluar-guna">
+                        <i class="bi bi-shield-check"></i>
+                        <span>Tersimpan sebagai pengeluaran nyata: ia menurunkan
+                            <strong>untung nyata</strong>. RAB, harga jual, dan untung rencana
+                            tidak bergeser sedikit pun — penawaran yang sudah disetujui
+                            pelanggan tetap seperti yang ditandatangani.</span>
+                    </div>
+                </div>
+
+                <div class="dsb-jendela-kaki rk-jluar-kaki">
+                    <span class="dsb-jendela-kaki-ket">
+                        <i class="bi bi-info-circle"></i>
+                        <span>Nominalnya langsung jadi tagihan.</span>
+                    </span>
+                    <span class="dsb-jendela-aksi">
+                        <button type="button" wire:click="tutupJendelaLuar" class="dsb-tombol is-lembut">Batal</button>
+                        <button type="submit" wire:loading.attr="disabled" wire:target="simpanLuar"
+                            class="dsb-tombol is-utama">
+                            <span wire:loading.remove wire:target="simpanLuar"><i class="bi bi-check2-circle"></i></span>
+                            <span class="dsb-putar is-kecil" wire:loading wire:target="simpanLuar"></span>
+                            <span>Catat</span>
+                        </button>
+                    </span>
+                </div>
+            </form>
+        </div>
+    @endif
 
     {{-- <style> telanjang: layout templateindex tidak punya stack, jadi gaya
          yang didorong ke sana tidak pernah tergambar. --}}
@@ -657,6 +849,52 @@ Rekap Pengeluaran || lemon
             border-top: 1px dashed var(--dsb-tepi, #e9edf3);
         }
         .rk-tambah-rak { display: flex; flex-wrap: wrap; gap: .5rem; align-items: flex-end; }
+
+        /* Pengeluaran di luar RAB. Dibedakan warnanya karena RAB-nya kosong:
+           dari dua puluh baris yang semuanya berupa, baris yang kolom
+           pertamanya bertanda pisah terbaca sebagai baris rusak kalau tidak
+           ada apa pun yang menjelaskannya. */
+        .rk-kepala-aksi { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
+        @media (max-width: 575.98px) {
+            .rk-kepala-aksi { width: 100%; margin-left: 0; }
+            .rk-kepala-aksi .dsb-tombol { width: 100%; justify-content: center; }
+        }
+
+        .rk-baris.is-luar { background: #fffdf7; border-color: #fcd9a4; }
+        .rk-selisih.is-luar { background: #fffdf7; border-color: #fcd9a4; color: #92400e; }
+        /* Kolom RAB yang TIDAK BERLAKU: tanda pisahnya diredupkan supaya ia
+           terbaca sebagai "tidak ada angkanya", bukan sebagai angka nol yang
+           kebetulan ditulis aneh. */
+        .rk-tetap.is-kosong { color: var(--dsb-redup, #94a3b8); font-weight: 600; }
+        .rk-meta-luar { color: var(--dsb-awas, #b45309); }
+
+        .rk-jluar { display: flex; flex-direction: column; gap: 14px; }
+        .rk-jluar-rak { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+        @media (max-width: 575.98px) {
+            .rk-jluar-rak { grid-template-columns: minmax(0, 1fr); }
+        }
+        .rk-jluar-guna {
+            display: flex; align-items: flex-start; gap: 8px;
+            padding: 10px 12px; border-radius: 11px;
+            background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534;
+            font-size: .8rem; line-height: 1.5;
+        }
+        .rk-jluar-guna i { margin-top: 2px; flex-shrink: 0; }
+
+        /* Kaki jendela: tombolnya tetap di kanan walau keterangannya melipat.
+           .dsb-jendela-kaki ber-flex-wrap, dan anak tunggal yang sudah
+           melipat jatuh ke flex-start — tombol keputusan berakhir di kiri
+           bawah, tempat yang tidak pernah dicari mata. */
+        .rk-jluar-kaki { flex-wrap: nowrap; align-items: center; }
+        .rk-jluar-kaki .dsb-jendela-kaki-ket { flex: 1 1 auto; align-items: flex-start; }
+        .rk-jluar-kaki .dsb-jendela-kaki-ket i { margin-top: 2px; flex-shrink: 0; }
+        .rk-jluar-kaki .dsb-jendela-aksi { flex: 0 0 auto; flex-wrap: nowrap; }
+        .rk-jluar-kaki .dsb-tombol { min-width: 104px; }
+        @media (max-width: 575.98px) {
+            .rk-jluar-kaki { flex-wrap: wrap; }
+            .rk-jluar-kaki .dsb-jendela-aksi { width: 100%; }
+            .rk-jluar-kaki .dsb-tombol { flex: 1 1 0; min-width: 0; }
+        }
     </style>
     @include('livewire.pages.admin.orcha.partials.skrip')
 </div>
