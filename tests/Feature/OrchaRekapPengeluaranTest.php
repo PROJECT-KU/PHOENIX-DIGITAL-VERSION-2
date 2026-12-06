@@ -1820,3 +1820,54 @@ test('PIC tidak lagi jadi kolom sendiri, tetapi tetap bisa diisi', function () {
         ->and(substr_count($kaki[1], '<td'))->toBe(6)
         ->and(substr_count($baris[1], '<td'))->toBe(6);
 });
+
+test('sel biaya dibaca menurun: nama, vendor, keterangan, isian', function () {
+    /*
+     | Enam hal dulu berebut di satu aliran meta yang sama, dan urutan
+     | barisnya berubah-ubah mengikuti panjang nama vendor: kategori
+     | terdorong sendirian ke satu baris penuh, nama vendor membungkus dua
+     | baris, dan satu baris jadi setinggi setengah layar. Sekarang tiap
+     | baris punya perannya.
+     */
+    palsukanRekap([barisRekap([
+        'nama' => 'depok', 'kategori_label' => 'Tiket & Retribusi',
+        'vendor' => 'Rerum cupiditate quibusdam facilis reprehenderit quae',
+    ])]);
+
+    $html = $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()->getContent();
+
+    expect($html)
+        // Kategori berdampingan dengan namanya, bukan jadi keping meta.
+        ->toContain('<span class="rk-kat">Tiket &amp; Retribusi</span>')
+        // Nama vendor dipotong titik tiga, lengkapnya tetap di title —
+        // nama katalog bisa sepanjang apa saja, dan dibiarkan membungkus
+        // satu nama menentukan tinggi seluruh barisnya.
+        ->toContain('class="rk-vendor" title="Rerum cupiditate quibusdam facilis reprehenderit quae"')
+        /*
+         | Dicari sebagai SATU aturan utuh: "text-overflow: ellipsis" juga
+         | dipakai sistem desain di partial lain yang ikut tersisip di
+         | halaman ini, jadi mencarinya sepotong membuat penjaga ini lulus
+         | walau aturan .rk-vendor sendiri sudah dicabut.
+         */
+        ->toContain('white-space: nowrap; overflow: hidden; text-overflow: ellipsis;')
+        // Dan dikembalikan boleh membungkus di kartu ponsel: dipotong,
+        // lebar terkecilnya seluruh nama dalam satu baris, dan kartunya
+        // terdorong melewati tepi layar.
+        ->toContain('.rk-vendor { white-space: normal; overflow: visible; }');
+});
+
+test('Simpan dan Bayar dikunci sebaris, tidak bisa terpisah', function () {
+    /*
+     | Sebagai dua anak lepas dari wadah yang boleh berganti baris, keduanya
+     | bertumpuk begitu kolomnya kurang beberapa piksel — dan "Bayar" di
+     | bawah "Simpan" terbaca seperti lanjutannya, bukan tindakan lain.
+     */
+    palsukanRekap([barisRekap()]);
+
+    $html = $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()->getContent();
+
+    preg_match('#<span class="rk-aksi-utama">(.*?)</span>\s*</span>#s', $html, $m);
+
+    expect($m[1] ?? '')->toContain('simpanTagihan')->toContain('bukaBayar')
+        ->and($html)->toContain('.rk-tabel .dsb-tabel-aksi > .rk-aksi-utama');
+});

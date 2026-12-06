@@ -458,28 +458,41 @@ Rekap Pengeluaran || lemon
                                                 style="--c: #b45309">
                                                 <td data-judul="Biaya">
                                                     <div class="dsb-tabel-teks">
-                                                        <span class="dsb-tabel-judul">{{ $b['nama'] }}</span>
-                                                        <span class="dsb-tabel-meta">
-                                                            {{-- "Di luar RAB" adalah SIFAT barisnya, bukan
-                                                                 keadaan uangnya. Berdiri di kolom Keadaan ia
-                                                                 berebut tempat dengan lunas/kurang/hemat, dan
-                                                                 kolom yang mestinya dibaca sekilas jadi yang
-                                                                 paling ramai di tabel. --}}
+                                                        {{-- Nama, penanda, dan kategori pada SATU baris.
+
+                                                             Kategorinya dulu berdiri sebagai keping
+                                                             pertama di baris meta, dan karena nama vendor
+                                                             bisa sepanjang apa saja, ia terdorong sendirian
+                                                             ke satu baris penuh. Satu baris untuk dua kata
+                                                             yang tidak pernah jadi pertanyaan. --}}
+                                                        <span class="rk-nama-baris">
+                                                            <span class="dsb-tabel-judul">{{ $b['nama'] }}</span>
                                                             @if (! empty($b['di_luar_rab']))
                                                                 <span class="rk-tag-luar">
                                                                     <i class="bi bi-exclamation-diamond"></i>di luar RAB
                                                                 </span>
                                                             @endif
-                                                            <span>{{ $b['kategori_label'] }}</span>
-                                                            @if ($b['vendor'])
-                                                                <span><i class="bi bi-shop"></i>{{ $b['vendor'] }}</span>
-                                                            @endif
+                                                            <span class="rk-kat">{{ $b['kategori_label'] }}</span>
+                                                        </span>
+
+                                                        {{-- Vendor sebarisnya sendiri, DIPOTONG dengan titik
+                                                             tiga kalau kepanjangan. Nama vendor berasal dari
+                                                             katalog dan bisa sepanjang apa saja; dibiarkan
+                                                             membungkus, satu nama panjang menentukan tinggi
+                                                             seluruh barisnya. Lengkapnya tetap terbaca lewat
+                                                             title. --}}
+                                                        @if ($b['vendor'])
+                                                            <span class="rk-vendor" title="{{ $b['vendor'] }}">
+                                                                <i class="bi bi-shop"></i>{{ $b['vendor'] }}
+                                                            </span>
+                                                        @endif
+                                                        <span class="dsb-tabel-meta">
                                                             <span>{{ $b['penjelasan'] }}</span>
                                                             {{-- Siapa yang mengisi tagihannya. Saat angkanya
                                                                  dipersoalkan berminggu kemudian, tanpa baris
                                                                  ini tidak ada yang bisa ditanya. --}}
                                                             @if (! empty($b['oleh']))
-                                                                <span title="Tagihan terakhir disimpan {{ $b['oleh'] }}">
+                                                                <span class="is-ikon" title="Tagihan terakhir disimpan {{ $b['oleh'] }}">
                                                                     {{-- Dirangkai dalam SATU ungkapan, bukan
                                                                          dengan @if: Livewire menyisipkan
                                                                          penanda morph di antara dua keluaran,
@@ -517,7 +530,7 @@ Rekap Pengeluaran || lemon
                                                                 wire:model.blur="catatan.{{ $b['biaya_id'] }}"
                                                                 value="{{ $catatan[$b['biaya_id']] ?? '' }}"
                                                                 class="rk-isian-tipis"
-                                                                placeholder="+ catatan, mis. naik karena extrabed"
+                                                                placeholder="+ catatan"
                                                                 aria-label="Catatan untuk {{ $b['nama'] }}">
                                                         </span>
                                                     </div>
@@ -607,23 +620,28 @@ Rekap Pengeluaran || lemon
 
                                                 <td data-judul="Aksi">
                                                     <span class="dsb-tabel-aksi">
-                                                        {{-- "Simpan" tetap bertulisan, tidak jadi ikon
-                                                             centang. Yang mengetik di kotak tagihan harus
-                                                             tahu ketikannya belum tersimpan, dan centang
-                                                             sendirian bisa berarti apa saja. --}}
-                                                        <button type="button" wire:click="simpanTagihan({{ $b['biaya_id'] }})"
-                                                            wire:loading.attr="disabled" wire:target="simpanTagihan({{ $b['biaya_id'] }})"
-                                                            class="dsb-tombol is-kecil {{ $this->kotor($b['biaya_id']) ? 'is-utama' : 'is-lembut' }}">
-                                                            <i class="bi bi-check2"></i><span>Simpan</span>
-                                                        </button>
-                                                        {{-- Bertulisan, sama seperti "Simpan" di sebelahnya.
-                                                             Dua tombol sebaris yang satu dijelaskan dan satu
-                                                             tidak membuat yang tanpa tulisan ditebak — dan
-                                                             tebakan tentang tombol di baris uang mahal. --}}
-                                                        <button type="button" wire:click="bukaBayar({{ $b['biaya_id'] }})"
-                                                            class="dsb-tombol is-kecil rk-btn-bayar" title="Catat pembayaran">
-                                                            <i class="bi bi-plus-lg"></i><span>Bayar</span>
-                                                        </button>
+                                                        {{-- Kedua tombol bertulisan dibungkus SATU wadah
+                                                             yang tidak bisa dipecah. Sebagai dua anak lepas
+                                                             dari wadah yang boleh berganti baris, keduanya
+                                                             bertumpuk begitu kolomnya kurang beberapa
+                                                             piksel — dan "Bayar" di bawah "Simpan" terbaca
+                                                             seperti lanjutannya, bukan sebagai tindakan
+                                                             yang lain sama sekali. --}}
+                                                        <span class="rk-aksi-utama">
+                                                            {{-- "Simpan" tetap bertulisan, tidak jadi ikon
+                                                                 centang. Yang mengetik di kotak tagihan harus
+                                                                 tahu ketikannya belum tersimpan, dan centang
+                                                                 sendirian bisa berarti apa saja. --}}
+                                                            <button type="button" wire:click="simpanTagihan({{ $b['biaya_id'] }})"
+                                                                wire:loading.attr="disabled" wire:target="simpanTagihan({{ $b['biaya_id'] }})"
+                                                                class="dsb-tombol is-kecil {{ $this->kotor($b['biaya_id']) ? 'is-utama' : 'is-lembut' }}">
+                                                                <i class="bi bi-check2"></i><span>Simpan</span>
+                                                            </button>
+                                                            <button type="button" wire:click="bukaBayar({{ $b['biaya_id'] }})"
+                                                                class="dsb-tombol is-kecil rk-btn-bayar" title="Catat pembayaran">
+                                                                <i class="bi bi-plus-lg"></i><span>Bayar</span>
+                                                            </button>
+                                                        </span>
 
                                                         {{-- Hanya baris di luar RAB yang boleh dihapus dari
                                                              sini. Baris RAB yang sebenarnya dibuang di layar
@@ -1557,7 +1575,7 @@ Rekap Pengeluaran || lemon
         .rk-tabel { min-width: 1060px; table-layout: fixed; }
         /* Konsekuensi fixed: isi yang tidak muat MENJOROK keluar selnya,
            bukan melebarkan kolomnya. Jadi semuanya harus boleh dipatahkan. */
-        .rk-tabel tbody td { overflow-wrap: break-word; }
+        .rk-tabel tbody td { overflow-wrap: break-word; padding-top: 11px; padding-bottom: 11px; }
 
         /* LEBAR KOLOM, dan ini bukan kerapian belaka.
 
@@ -1592,12 +1610,36 @@ Rekap Pengeluaran || lemon
             display: flex; width: 100%; flex-wrap: wrap;
             justify-content: flex-end; gap: 6px;
         }
-        .rk-tabel .dsb-tabel-aksi > .dsb-tombol { padding-left: 11px; padding-right: 11px; }
+        .rk-tabel .dsb-tabel-aksi > .rk-aksi-utama {
+            display: flex; flex: 0 0 auto; gap: 6px;
+        }
+        .rk-tabel .dsb-tabel-aksi .dsb-tombol {
+            padding-left: 10px; padding-right: 10px; font-size: .78rem; white-space: nowrap;
+        }
 
         /* Lencana keadaan boleh berganti baris: "kurang Rp 2.000.000" lebih
            panjang daripada kolomnya, dan angka yang menjorok keluar sel
            menimpa kolom sebelahnya. */
         .rk-keadaan .dsb-lencana { white-space: normal; text-align: left; }
+
+        /* Sel biaya dibaca MENURUN, empat baris dengan peran masing-masing:
+           nama + kategori, vendor, keterangan + jejak, lalu dua isian
+           senyap. Sebelumnya keenam hal itu berebut di satu aliran meta
+           yang sama, dan urutannya berubah-ubah mengikuti panjang nama
+           vendor — jadi tidak ada yang bisa dibaca sekilas. */
+        .rk-tabel .dsb-tabel-teks { gap: 4px; width: 100%; }
+        .rk-nama-baris { display: flex; align-items: baseline; flex-wrap: wrap; gap: 7px; }
+        .rk-kat {
+            padding: 1px 8px; border-radius: 999px; background: #f1f5f9;
+            color: var(--dsb-redup, #64748b); font-size: .68rem; font-weight: 700;
+            letter-spacing: .02em; white-space: nowrap;
+        }
+        .rk-vendor {
+            display: block; max-width: 100%;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            color: var(--dsb-redup, #64748b); font-size: .76rem;
+        }
+        .rk-vendor > i.bi { margin-right: 5px; }
 
         /* Nama biaya hanya dipatahkan kalau SATU KATANYA memang tidak muat.
            Bawaan sistem desain memakai "anywhere", yang memotong "prambanan"
@@ -1634,6 +1676,11 @@ Rekap Pengeluaran || lemon
         .rk-tabel .dsb-tabel-meta > span + span::before {
             content: '·'; margin-right: 6px; color: #cbd5e1;
         }
+        /* Keping yang SUDAH berikon tidak diberi titik pemisah. Dua gunanya:
+           ikonnya sendiri sudah membatasi, dan begitu barisnya membungkus,
+           titik itu berdiri sendirian di awal baris berikutnya seperti
+           tanda baca yang nyasar. */
+        .rk-tabel .dsb-tabel-meta > span.is-ikon::before { content: none; }
         .rk-btn-bayar { color: #6d28d9; border-color: #ddd6fe; background: #f5f3ff; }
         @media (hover: hover) and (pointer: fine) {
             .rk-btn-bayar:hover { background: #7c3aed; color: #fff; border-color: #7c3aed; }
@@ -1663,6 +1710,15 @@ Rekap Pengeluaran || lemon
                bukan sel tabel lagi. */
             .rk-tabel { min-width: 0; table-layout: auto; }
             .rk-tabel .dsb-tabel-aksi > .dsb-tombol { flex: 0 0 auto; }
+            .rk-isian-senyap { flex-wrap: wrap; gap: 4px 14px; }
+            .rk-isian-senyap .is-pic { flex: 1 1 100%; }
+            /* Nama vendor BOLEH membungkus lagi di kartu ponsel.
+
+               Dipotong titik tiga, lebar terkecilnya adalah seluruh nama
+               dalam satu baris — dan di kartu yang melebar mengikuti isinya,
+               satu nama panjang mendorong SELURUH kartu melewati tepi layar.
+               Di tabel ia menolong; di kartu ia merusak. */
+            .rk-vendor { white-space: normal; overflow: visible; }
             /* Label "BIAYA" sejajar baris PERTAMA namanya, bukan melayang di
                tengah blok tiga baris. */
             .rk-tabel tbody td:first-child { align-items: flex-start; }
@@ -1726,9 +1782,11 @@ Rekap Pengeluaran || lemon
         }
         .rk-guna-tombol { margin-top: 9px; }
 
-        /* "Di luar RAB" sebagai SIFAT baris, bukan lencana keadaan. */
+        /* "Di luar RAB" sebagai SIFAT baris, bukan lencana keadaan — dan
+           berdiri di sebelah NAMANYA, karena itu yang pertama dibaca. */
         .rk-tag-luar {
-            padding: 1px 7px; border-radius: 999px; font-weight: 700;
+            padding: 1px 8px; border-radius: 999px; font-weight: 700;
+            font-size: .68rem; white-space: nowrap;
             background: #fff7ed; color: var(--dsb-awas, #b45309);
         }
         /* Hemat: keterangan tentang angkanya, bukan keadaan barisnya. */
@@ -1749,9 +1807,13 @@ Rekap Pengeluaran || lemon
            Dua puluh kotak berbingkai penuh di kolom nama membuat tabel
            terbaca seperti borang kosong, padahal yang terisi biasanya satu
            dua baris. */
-        .rk-isian-senyap { display: flex; width: 100%; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
-        .rk-isian-senyap .is-pic { flex: 0 1 120px; }
-        .rk-isian-senyap .rk-isian-tipis:last-child { flex: 1 1 180px; }
+        /* SATU baris, tidak berganti baris: dua ajakan yang bertumpuk
+           dengan jarak di antaranya terbaca seperti dua bagian borang yang
+           berbeda, padahal keduanya catatan kecil tentang baris yang sama. */
+        .rk-isian-senyap { display: flex; width: 100%; gap: 14px; flex-wrap: nowrap; margin-top: 2px; }
+        .rk-isian-senyap .rk-isian-tipis { min-width: 0; }
+        .rk-isian-senyap .is-pic { flex: 0 1 92px; }
+        .rk-isian-senyap .rk-isian-tipis:last-child { flex: 1 1 auto; }
 
         .rk-isian-catatan, .rk-isian-tipis {
             /* align-self: kolom teksnya ber-align-items: flex-start, jadi
