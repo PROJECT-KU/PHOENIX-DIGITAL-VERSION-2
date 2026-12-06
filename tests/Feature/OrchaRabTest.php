@@ -6008,3 +6008,17 @@ test('destinasi yang provinsinya belum diisi tetap bisa dipilih', function () {
     expect($nama->first())->toBe('Museum Angkut')
         ->and($nama->last())->toBe('Kawah Wurung');
 });
+
+test('daftar RAB punya jalan langsung ke layar rekap pengeluarannya', function () {
+    /*
+     | Keadaan rekap sudah lama dicetak di baris daftar ini, tetapi jalan
+     | menuju layarnya tidak pernah ada: satu-satunya pintu masuk ada di
+     | dalam penyusun RAB, jadi yang mencari pekerjaan rekap harus membuka
+     | penyusunnya dulu untuk sampai ke sana.
+     */
+    palsukanRab();
+
+    $this->actingAs(adminRab())->get('/admin/orcha/rab')->assertOk()
+        ->assertSee('title="Rekap pengeluaran"', false)
+        ->assertSee('/rekap', false);
+});

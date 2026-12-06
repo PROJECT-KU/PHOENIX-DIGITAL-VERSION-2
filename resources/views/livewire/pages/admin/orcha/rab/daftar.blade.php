@@ -648,6 +648,15 @@ RAB & Itinerary || lemon
                                                         class="dsb-tabel-btn" style="--c: #4f46e5" title="Buka penyusun">
                                                         <i class="bi bi-pencil-square"></i>
                                                     </a>
+                                                    {{-- Keadaan rekapnya sudah lama dicetak di baris ini,
+                                                         tetapi jalan menuju layarnya tidak pernah ada:
+                                                         satu-satunya pintu masuk ada di dalam penyusun
+                                                         RAB, dan yang mencari pekerjaan rekap harus
+                                                         membuka penyusunnya dulu untuk sampai ke sana. --}}
+                                                    <a href="{{ route('admin.orcha.rab.rekap', $baris['id']) }}" wire:navigate
+                                                        class="dsb-tabel-btn" style="--c: #16a34a" title="Rekap pengeluaran">
+                                                        <i class="bi bi-receipt"></i>
+                                                    </a>
                                                     <a href="{{ route('admin.orcha.rab.ubah', ['rab' => $baris['id'], 'dari' => 'daftar']) }}" wire:navigate
                                                         class="dsb-tabel-btn" style="--c: var(--dsb-telaah)" title="Ubah data perjalanan">
                                                         <i class="bi bi-sliders"></i>

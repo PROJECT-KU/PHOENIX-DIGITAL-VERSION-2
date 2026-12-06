@@ -823,6 +823,10 @@ Route::middleware('permission:akses_orcha')->group(function () {
     // berlaku menghemat satu pertanyaan tiap kali rutenya dibaca lagi.
     Route::get('/admin/orcha/rab/tambah', \App\Livewire\Pages\Admin\Orcha\Rab\OrchaRabForm::class)
         ->name('admin.orcha.rab.tambah');
+    // Trip selesai yang uangnya masih menggantung. Sama seperti "tambah":
+    // bukan angka, jadi ia tidak tertelan /rab/{rab}.
+    Route::get('/admin/orcha/rab/tunggakan', \App\Livewire\Pages\Admin\Orcha\Rab\OrchaRabTunggakan::class)
+        ->name('admin.orcha.rab.tunggakan');
     Route::get('/admin/orcha/rab/{rab}/ubah', \App\Livewire\Pages\Admin\Orcha\Rab\OrchaRabForm::class)
         ->whereNumber('rab')->name('admin.orcha.rab.ubah');
     Route::get('/admin/orcha/rab/{rab}', \App\Livewire\Pages\Admin\Orcha\Rab\OrchaRabSusun::class)

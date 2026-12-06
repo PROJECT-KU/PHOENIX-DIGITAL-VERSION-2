@@ -611,6 +611,13 @@ new class extends Component
                                 // harga; keduanya bertetangga dengan Keuntungan
                                 // karena sama-sama mengurus angka jualan.
                                 ['admin.orcha.rab', 'bi-calculator', 'RAB & Itinerary'],
+                                // Tepat di bawah RAB: daftar trip yang uangnya
+                                // masih menggantung. Di menu, bukan di dalam
+                                // layar rekap — yang menagih vendor membuka
+                                // panel ini untuk mencari trip mana, dan yang
+                                // harus tahu nomor tripnya lebih dulu tidak
+                                // pernah membukanya.
+                                ['admin.orcha.rab.tunggakan', 'bi-hourglass-split', 'Tunggakan Rekap'],
                                 ['admin.orcha.master-harga', 'bi-tags', 'Master Harga'],
                                 // Tepat di bawah Master Harga karena tidak
                                 // berguna tanpanya: daftar tanggal merah ini
