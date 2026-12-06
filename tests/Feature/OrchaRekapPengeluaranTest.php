@@ -2651,3 +2651,35 @@ test('tombol tidak menempel pada judul bagian berikutnya', function () {
         ->not->toContain('rk-jendela-aksi-medan')
         ->toContain('margin-top: 8px; padding-top: 22px;');
 });
+
+test('baris total pemasukan sejajar dengan kolom di atasnya', function () {
+    /*
+     | Sel kaki tanpa aturan sama sekali tidak mewarisi bantalan sel isi —
+     | baris totalnya lalu melenceng beberapa piksel dari kolom di atasnya,
+     | cukup untuk terbaca salah tanpa cukup untuk terlihat sebagai bug.
+     |
+     | Dan uangnya dirata KANAN: angka rupiah yang rata kiri tidak bisa
+     | dituruni mata, dan totalnya berhenti sejajar dengan angka yang
+     | dijumlahkannya.
+     */
+    $isi = file_get_contents(resource_path('views/livewire/pages/admin/orcha/rab/rekap.blade.php'));
+
+    expect($isi)
+        ->toContain(".rk-tabel tfoot td,\n        .rk-masuk-tabel tfoot td {")
+        ->toContain(".rk-masuk-tabel thead th:nth-child(2),\n        .rk-masuk-tabel tbody td:nth-child(2),\n        .rk-masuk-tabel tfoot td:nth-child(2) { text-align: right; }")
+        // Lebar kolomnya dikunci juga, sama seperti tabel rincian.
+        ->toContain('.rk-masuk-tabel { min-width: 760px; table-layout: fixed; }');
+});
+
+test('tombol yang latarnya berubah saat disentuh ikut memutihkan ikonnya', function () {
+    /*
+     | Bahasa rupa dasbor mewarnai ikon tombol lewat var(--ikon), TERPISAH
+     | dari warna tulisannya. Tombol yang latarnya berubah jadi ungu pekat
+     | sementara ikonnya tetap ungu kehilangan ikonnya sama sekali —
+     | tulisannya tetap terbaca, dan itu yang membuat hilangnya tidak
+     | langsung terasa sebagai cacat.
+     */
+    $isi = file_get_contents(resource_path('views/livewire/pages/admin/orcha/rab/rekap.blade.php'));
+
+    expect($isi)->toContain(".rk-btn-bayar:hover {\n                --ikon: #fff;");
+});

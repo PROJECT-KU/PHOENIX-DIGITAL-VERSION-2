@@ -2531,7 +2531,18 @@ Rekap Pengeluaran || lemon
         .rk-tabel .dsb-tabel-meta > span.is-ikon::before { content: none; }
         .rk-btn-bayar { color: #6d28d9; border-color: #ddd6fe; background: #f5f3ff; }
         @media (hover: hover) and (pointer: fine) {
-            .rk-btn-bayar:hover { background: #7c3aed; color: #fff; border-color: #7c3aed; }
+            /* --ikon ikut diputihkan, bukan cuma color.
+
+               Bahasa rupa dasbor mewarnai ikon tombol lewat var(--ikon),
+               TERPISAH dari warna tulisannya — jadi tombol yang latarnya
+               berubah jadi ungun pekat sementara ikonnya tetap ungu
+               kehilangan ikonnya sama sekali. Tulisannya tetap terbaca, dan
+               itu yang membuat hilangnya tidak langsung terasa sebagai
+               cacat. */
+            .rk-btn-bayar:hover {
+                --ikon: #fff;
+                background: #7c3aed; color: #fff; border-color: #7c3aed;
+            }
         }
 
         /* Baris pembayaran: selebar tabel, berlatar lebih redup supaya ia
@@ -2540,17 +2551,27 @@ Rekap Pengeluaran || lemon
         .rk-tabel tbody tr.rk-subbaris + tr > td { border-top: 1px solid #f2f5f9; }
 
         /* Kaki tabel: jumlah tiap kolom, bentuk yang sama dengan baris
-           ringkasan biaya di Pesanan Toko. */
-        .rk-tabel tfoot td {
+           ringkasan biaya di Pesanan Toko.
+
+           Berlaku untuk KEDUA tabel di layar ini. Sel kaki tanpa aturan
+           sama sekali tidak mewarisi bantalan sel isi — dan baris totalnya
+           lalu melenceng beberapa piksel dari kolom di atasnya, cukup untuk
+           terbaca salah tanpa cukup untuk terlihat sebagai bug. */
+        .rk-tabel tfoot td,
+        .rk-masuk-tabel tfoot td {
             padding: 12px 14px; background: #f8fafc;
             border-top: 2px solid var(--dsb-tepi, #e9edf3);
             font-weight: 800; color: var(--dsb-tinta, #1c1f26); font-size: .86rem;
         }
-        .rk-tabel tfoot td:first-child { color: var(--dsb-redup, #6b7280); font-weight: 700; }
+        .rk-tabel tfoot td:first-child,
+        .rk-masuk-tabel tfoot td:first-child {
+            color: var(--dsb-redup, #6b7280); font-weight: 700;
+            border-bottom-left-radius: 12px;
+        }
+        .rk-tabel tfoot td:last-child,
+        .rk-masuk-tabel tfoot td:last-child { border-bottom-right-radius: 12px; }
         .rk-tabel tfoot td:nth-child(2),
         .rk-tabel tfoot td:nth-child(4) { text-align: right; }
-        .rk-tabel tfoot td:first-child { border-bottom-left-radius: 12px; }
-        .rk-tabel tfoot td:last-child { border-bottom-right-radius: 12px; }
 
         @media (max-width: 767.98px) {
             /* table-layout BERTAHAN sampai ke kartu ponsel kalau tidak
@@ -2643,12 +2664,27 @@ Rekap Pengeluaran || lemon
             display: inline-flex; align-items: flex-start; gap: 5px; margin-top: 3px;
             font-size: .76rem; color: var(--dsb-redup, #6b7280);
         }
-        .rk-masuk-tabel { min-width: 760px; }
-        .rk-masuk-tabel thead th:nth-child(1) { width: 44%; }
+        .rk-masuk-tabel { min-width: 760px; table-layout: fixed; }
+        .rk-masuk-tabel thead th:nth-child(1) { width: 42%; }
         .rk-masuk-tabel thead th:nth-child(2) { width: 18%; }
         .rk-masuk-tabel thead th:nth-child(3) { width: 26%; }
-        .rk-masuk-tabel thead th:nth-child(4) { width: 12%; text-align: right; }
-        .rk-masuk-tabel .dsb-tabel-aksi { justify-content: flex-end; }
+        .rk-masuk-tabel thead th:nth-child(4) { width: 14%; }
+        /* Uang dirata KANAN — kepala, isi, dan totalnya sekaligus. Angka
+           rupiah yang rata kiri tidak bisa dituruni mata: digitnya tidak
+           pernah berdiri di kolom yang sama, dan total di bawah berhenti
+           sejajar dengan angka yang dijumlahkannya. */
+        .rk-masuk-tabel thead th:nth-child(2),
+        .rk-masuk-tabel tbody td:nth-child(2),
+        .rk-masuk-tabel tfoot td:nth-child(2) { text-align: right; }
+        .rk-masuk-tabel thead th:nth-child(4) { text-align: right; }
+        .rk-masuk-tabel tbody td { overflow-wrap: break-word; }
+        .rk-masuk-tabel .dsb-tabel-aksi { display: flex; width: 100%; justify-content: flex-end; }
+        @media (max-width: 767.98px) {
+            .rk-masuk-tabel { table-layout: auto; }
+            .rk-masuk-tabel thead th:nth-child(2),
+            .rk-masuk-tabel tbody td:nth-child(2),
+            .rk-masuk-tabel tfoot td:nth-child(2) { text-align: left; }
+        }
         .rk-jluar-guna.is-masuk { border-color: #bbf7d0; background: #f0fdf4; }
         @media (max-width: 767.98px) {
             .rk-masuk-tabel { min-width: 0; }
