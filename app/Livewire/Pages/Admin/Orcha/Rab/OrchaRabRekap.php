@@ -42,7 +42,36 @@ class OrchaRabRekap extends Component
     /** PIC per baris biaya. @var array<int, string> */
     public array $pic = [];
 
-    public bool $terisi = false;
+    /**
+     * Catatan per baris biaya.
+     *
+     * Orcha menerimanya sejak jalur rekap ada, tetapi layar ini tidak pernah
+     * punya kotaknya — jadi "tagihan naik karena extrabed" tidak punya
+     * tempat tinggal, dan selisihnya tak terjelaskan sebulan kemudian.
+     *
+     * @var array<int, string>
+     */
+    public array $catatan = [];
+
+    /**
+     * Nilai yang TERAKHIR datang dari Orcha, per baris.
+     *
+     * Dua gunanya, dan keduanya tidak bisa dikerjakan satu penanda "sudah
+     * terisi" sederhana:
+     *
+     * 1. Membedakan kotak yang masih perawan dari kotak yang sudah diketik.
+     *    Tanpa itu, tiap tindakan yang berhasil — menyimpan baris LAIN,
+     *    mencatat pembayaran, menambah lembar bukti — mengisi ulang seluruh
+     *    kotak dari jawaban Orcha dan menyapu angka yang belum sempat
+     *    disimpan. Tidak ada galat, tidak ada peringatan: kotaknya cuma
+     *    kosong lagi, persis seperti sebelum diketik.
+     * 2. Menggambar penanda "belum disimpan". Kotak yang memformat dirinya
+     *    sendiri jadi "7.500.000" terbaca seperti kotak yang sudah
+     *    tersimpan.
+     *
+     * @var array<int, array<string, string>>
+     */
+    public array $asli = [];
 
     /** Baris biaya yang panel "tambah pembayaran"-nya sedang terbuka. */
     public ?int $bayarUntuk = null;
@@ -152,11 +181,78 @@ class OrchaRabRekap extends Component
     {
         $angka = $this->tagihan[$biayaId] ?? '';
 
-        $this->kirim("/rab/{$this->rabId}/rekap/biaya/{$biayaId}", [
+        $this->kirim("/rab/{$this->rabId}/rekap/biaya/{$biayaId}", $this->muatanBaris($biayaId));
+    }
+
+    /**
+     * Isi satu baris sebagai muatan kirim.
+     *
+     * @return array<string, mixed>
+     */
+    private function muatanBaris(int $biayaId): array
+    {
+        $angka = $this->tagihan[$biayaId] ?? '';
+
+        return [
             // null mengembalikannya ke "belum direkap"; nol tetap nol.
             'tagihan' => $this->adaAngka($angka) ? $this->angkaDari((string) $angka) : null,
             'pic' => trim((string) ($this->pic[$biayaId] ?? '')) ?: null,
-        ]);
+            'catatan' => trim((string) ($this->catatan[$biayaId] ?? '')) ?: null,
+        ];
+    }
+
+    /**
+     * Apakah baris ini punya ketikan yang belum tersimpan.
+     *
+     * Dibandingkan dengan nilai TERAKHIR dari Orcha, bukan dengan kosong:
+     * baris yang tagihannya memang sudah 7 juta sejak kemarin bukan baris
+     * yang sedang diketik.
+     */
+    public function kotor(int $biayaId): bool
+    {
+        $asli = $this->asli[$biayaId] ?? null;
+
+        if ($asli === null) {
+            return false;
+        }
+
+        return (string) ($this->tagihan[$biayaId] ?? '') !== $asli['tagihan']
+            || (string) ($this->pic[$biayaId] ?? '') !== $asli['pic']
+            || (string) ($this->catatan[$biayaId] ?? '') !== $asli['catatan'];
+    }
+
+    /** Berapa baris yang ketikannya belum tersimpan. */
+    public function getJumlahKotorProperty(): int
+    {
+        return count(array_filter(array_keys($this->asli), fn ($id) => $this->kotor((int) $id)));
+    }
+
+    /**
+     * Menyimpan SEMUA baris yang berubah sekali jalan.
+     *
+     * Mengisi dua puluh baris lalu menekan Simpan dua puluh kali bukan cuma
+     * melelahkan: yang gagal di tengah meninggalkan separuh terisi tanpa ada
+     * yang tahu separuh mana.
+     */
+    public function simpanSemua(): void
+    {
+        $muatan = [];
+
+        foreach (array_keys($this->asli) as $id) {
+            if (! $this->kotor((int) $id)) {
+                continue;
+            }
+
+            $muatan[] = ['biaya_id' => (int) $id] + $this->muatanBaris((int) $id);
+        }
+
+        if ($muatan === []) {
+            $this->dispatch('order-updated', message: 'Tidak ada yang berubah.');
+
+            return;
+        }
+
+        $this->kirim("/rab/{$this->rabId}/rekap/biaya-massal", ['baris' => $muatan]);
     }
 
     public function bukaBayar(int $biayaId): void
@@ -274,7 +370,6 @@ class OrchaRabRekap extends Component
                 null,
                 ['bukti_lain' => $lembar],
             );
-            $this->terisi = false;
             $this->dispatch('order-updated', message: $balasan['pesan'] ?? 'Lembar ditambahkan.');
             $this->tutupBayar();
         } catch (OrchaTidakTerjangkau $e) {
@@ -296,7 +391,6 @@ class OrchaRabRekap extends Component
                 "/rab/{$this->rabId}/rekap/bayar/{$bayarId}/lampiran",
                 ['jalur' => $jalur],
             );
-            $this->terisi = false;
             $this->dispatch('order-updated', message: $balasan['pesan'] ?? 'Lembar dilepas.');
         } catch (OrchaTidakTerjangkau $e) {
             $this->dispatch('toast-error', message: $e->getMessage());
@@ -447,7 +541,6 @@ class OrchaRabRekap extends Component
     {
         try {
             $balasan = $this->orcha()->hapus("/rab/{$this->rabId}/rekap/luar/{$biayaId}");
-            $this->terisi = false;
             $this->dispatch('order-updated', message: $balasan['pesan'] ?? 'Pengeluaran dihapus.');
         } catch (OrchaTidakTerjangkau $e) {
             $this->dispatch('toast-error', message: $e->getMessage());
@@ -472,7 +565,6 @@ class OrchaRabRekap extends Component
     {
         try {
             $balasan = $this->orcha()->kirim($jalur, $data);
-            $this->terisi = false;
             $this->dispatch('order-updated', message: $balasan['pesan'] ?? 'Tersimpan.');
 
             return true;
@@ -525,7 +617,6 @@ class OrchaRabRekap extends Component
                 $lembar === [] ? [] : ['bukti_lain' => $lembar],
                 'bukti',
             );
-            $this->terisi = false;
             $this->dispatch('order-updated', message: $balasan['pesan'] ?? 'Tersimpan.');
 
             return true;
@@ -542,19 +633,33 @@ class OrchaRabRekap extends Component
         $baris = $data['baris'] ?? [];
 
         /*
-         | Kotak diisi SEKALI, bukan tiap render.
+         | Kotak diisi dari Orcha HANYA kalau isinya belum disentuh.
          |
-         | Tiap render menimpanya berarti angka yang baru diketik hilang pada
-         | render berikutnya — dan render berikutnya datang dari mengetik di
-         | kotak lain. Borang yang menghapus isinya sendiri sambil diisi.
+         | Versi sebelumnya mengisi sekali lalu memasang penanda, dan tiap
+         | tindakan yang berhasil melepas penanda itu — jadi menyimpan baris
+         | pertama menyapu ketikan sembilan baris lain tanpa satu pun pesan.
+         | Yang membedakan "belum disentuh" dari "sudah diketik" cuma bisa
+         | nilai terakhir dari Orcha, dan itu yang disimpan di $asli.
          */
-        if (! $this->terisi) {
-            foreach ($baris as $b) {
-                $this->tagihan[$b['biaya_id']] = $b['tagihan'] === null
-                    ? '' : number_format((int) $b['tagihan'], 0, ',', '.');
-                $this->pic[$b['biaya_id']] = (string) ($b['pic'] ?? '');
+        foreach ($baris as $b) {
+            $id = $b['biaya_id'];
+
+            $dariOrcha = [
+                'tagihan' => $b['tagihan'] === null
+                    ? '' : number_format((int) $b['tagihan'], 0, ',', '.'),
+                'pic' => (string) ($b['pic'] ?? ''),
+                'catatan' => (string) ($b['catatan'] ?? ''),
+            ];
+
+            foreach ($dariOrcha as $medan => $nilai) {
+                $sebelumnya = $this->asli[$id][$medan] ?? null;
+
+                if ($sebelumnya === null || (string) ($this->{$medan}[$id] ?? '') === $sebelumnya) {
+                    $this->{$medan}[$id] = $nilai;
+                }
             }
-            $this->terisi = true;
+
+            $this->asli[$id] = $dariOrcha;
         }
 
         return view('livewire.pages.admin.orcha.rab.rekap', [

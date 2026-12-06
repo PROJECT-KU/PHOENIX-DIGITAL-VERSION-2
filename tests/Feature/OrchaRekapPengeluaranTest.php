@@ -1324,3 +1324,114 @@ test('nomor lembar hanya terbit kalau lembarnya memang lebih dari satu', functio
     expect(substr_count($html, 'class="rk-lembar is-jamak"'))->toBe(1)
         ->and(substr_count($html, 'class="rk-ubin-no"'))->toBe(3);
 });
+
+/* ========= KETIKAN YANG BELUM DISIMPAN ========= */
+
+test('menyimpan satu baris tidak menyapu ketikan baris lain', function () {
+    /*
+     | Cacat yang pernah ada, dan bentuknya paling jahat: isi tagihan sepuluh
+     | baris, tekan Simpan di baris pertama, sembilan sisanya kembali kosong.
+     | Tanpa galat, tanpa pesan — kotaknya cuma kosong lagi, persis seperti
+     | sebelum diketik. Sebabnya pengisian ulang dari jawaban Orcha yang
+     | menimpa apa pun yang ada di kotak.
+     */
+    palsukanRekap([
+        barisRekap(['biaya_id' => 31, 'nama' => 'Hotel']),
+        barisRekap(['biaya_id' => 32, 'nama' => 'Bus']),
+    ]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->set('tagihan.31', '7.500.000')
+        ->set('tagihan.32', '3.200.000')
+        ->call('simpanTagihan', 31)
+        ->assertSet('tagihan.32', '3.200.000');
+});
+
+test('mencatat pembayaran tidak menyapu tagihan yang sedang diketik', function () {
+    palsukanRekap([barisRekap(['biaya_id' => 31])]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->set('tagihan.31', '7.500.000')
+        ->call('bukaBayar', 31)
+        ->set('bayar.nominal', '500.000')
+        ->call('simpanBayar')
+        ->assertSet('tagihan.31', '7.500.000');
+});
+
+test('angka yang datang dari Orcha tetap masuk ke kotak yang belum disentuh', function () {
+    /*
+     | Sisi sebaliknya, dan sama pentingnya: menjaga ketikan tidak boleh
+     | berarti layar membeku pada angka lama. Baris yang tidak sedang diketik
+     | harus mengikuti Orcha.
+     */
+    palsukanRekap([barisRekap(['biaya_id' => 31, 'tagihan' => 6_000_000])]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->assertSet('tagihan.31', '6.000.000');
+});
+
+test('baris yang ketikannya belum tersimpan ditandai di layar', function () {
+    palsukanRekap([barisRekap(['biaya_id' => 31])]);
+
+    /*
+     | Dicari lewat markahnya, bukan lewat kalimatnya: <style> di layar ini
+     | sebaris dengan halaman, jadi komentar CSS yang menyebut "belum
+     | disimpan" ikut terkirim sebagai isi halaman dan assertDontSee akan
+     | selalu menemukannya.
+     */
+    $lencana = 'bi-pencil"></i>belum disimpan';
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->assertDontSee($lencana, false)
+        ->set('tagihan.31', '7.500.000')
+        ->assertSee($lencana, false)
+        // Dan tombol borongnya menghitung barisnya.
+        ->assertSee('Simpan semua (1)');
+});
+
+test('simpan semua mengirim hanya baris yang berubah, sekali jalan', function () {
+    palsukanRekap([
+        barisRekap(['biaya_id' => 31, 'nama' => 'Hotel']),
+        barisRekap(['biaya_id' => 32, 'nama' => 'Bus', 'tagihan' => 3_000_000]),
+        barisRekap(['biaya_id' => 33, 'nama' => 'Guide']),
+    ]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->set('tagihan.31', '7.500.000')
+        ->set('catatan.33', 'dibayar tunai di lokasi')
+        ->call('simpanSemua');
+
+    Http::assertSent(function ($r) {
+        if (! str_contains($r->url(), '/rekap/biaya-massal')) {
+            return false;
+        }
+
+        $baris = collect($r->data()['baris']);
+
+        // Baris 32 tidak disentuh, jadi ia tidak ikut dikirim.
+        return $baris->count() === 2
+            && $baris->firstWhere('biaya_id', 31)['tagihan'] === 7500000
+            && $baris->firstWhere('biaya_id', 33)['catatan'] === 'dibayar tunai di lokasi'
+            && $baris->firstWhere('biaya_id', 32) === null;
+    });
+});
+
+test('simpan semua tanpa perubahan tidak menyentuh Orcha', function () {
+    palsukanRekap([barisRekap(['biaya_id' => 31])]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('simpanSemua');
+
+    Http::assertNotSent(fn ($r) => str_contains($r->url(), 'biaya-massal'));
+});
+
+test('catatan baris ikut terkirim saat barisnya disimpan sendiri', function () {
+    palsukanRekap([barisRekap(['biaya_id' => 31])]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->set('catatan.31', 'tagihan naik karena extrabed')
+        ->call('simpanTagihan', 31);
+
+    Http::assertSent(fn ($r) => str_contains($r->url(), '/rekap/biaya/31')
+        && ($r->data()['catatan'] ?? null) === 'tagihan naik karena extrabed');
+});

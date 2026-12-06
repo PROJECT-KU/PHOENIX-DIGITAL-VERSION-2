@@ -316,6 +316,19 @@ Rekap Pengeluaran || lemon
                          ini untuk mencatatnya, dan yang harus digulir dulu
                          sampai dasar tidak pernah ditemukan. --}}
                     <span class="rk-kepala-aksi">
+                        {{-- Terbit hanya saat ADA yang berubah. Tombol simpan
+                             yang selalu ada membuat "sudah saya simpan"
+                             berarti "sudah saya klik", bukan "sudah
+                             tersimpan". --}}
+                        @if ($this->jumlahKotor > 0)
+                            <button type="button" wire:click="simpanSemua"
+                                wire:loading.attr="disabled" wire:target="simpanSemua"
+                                class="dsb-tombol is-utama">
+                                <i class="bi bi-check2-all" wire:loading.remove wire:target="simpanSemua"></i>
+                                <span class="dsb-putar" wire:loading wire:target="simpanSemua"></span>
+                                <span>Simpan semua ({{ $this->jumlahKotor }})</span>
+                            </button>
+                        @endif
                         <button type="button" wire:click="bukaJendelaLuar"
                             class="dsb-tombol is-lembut" style="--ikon: #b45309">
                             <i class="bi bi-plus-circle"></i><span>Pengeluaran di luar RAB</span>
@@ -390,6 +403,19 @@ Rekap Pengeluaran || lemon
                                                                 <span>&middot; PIC {{ $pic[$b['biaya_id']] }}</span>
                                                             @endif
                                                         </span>
+
+                                                        {{-- Catatan baris: kenapa tagihannya jadi
+                                                             begini. Kotaknya SENYAP sampai disentuh —
+                                                             dua puluh kotak berbingkai penuh pada
+                                                             kolom nama membuat tabel terbaca seperti
+                                                             borang, padahal yang diisi biasanya satu
+                                                             dua baris saja. --}}
+                                                        <input type="text" maxlength="500"
+                                                            wire:model.blur="catatan.{{ $b['biaya_id'] }}"
+                                                            value="{{ $catatan[$b['biaya_id']] ?? '' }}"
+                                                            class="rk-isian-catatan"
+                                                            placeholder="+ catatan, mis. naik karena extrabed"
+                                                            aria-label="Catatan untuk {{ $b['nama'] }}">
                                                     </div>
                                                 </td>
 
@@ -408,7 +434,8 @@ Rekap Pengeluaran || lemon
                                                         <input type="text" inputmode="numeric"
                                                             wire:model.blur="tagihan.{{ $b['biaya_id'] }}"
                                                             value="{{ $tagihan[$b['biaya_id']] ?? '' }}"
-                                                            class="orcha-uang dsb-isian" placeholder="belum diisi"
+                                                            class="orcha-uang dsb-isian {{ $this->kotor($b['biaya_id']) ? 'is-kotor' : '' }}"
+                                                            placeholder="belum diisi"
                                                             aria-label="Tagihan vendor untuk {{ $b['nama'] }}">
                                                     </div>
                                                 </td>
@@ -427,6 +454,17 @@ Rekap Pengeluaran || lemon
 
                                                 <td data-judul="Keadaan">
                                                     <span class="rk-keadaan">
+                                                        {{-- Paling depan, mendahului segalanya: selama
+                                                             ketikannya belum tersimpan, semua lencana
+                                                             lain di baris ini menggambarkan angka LAMA
+                                                             dan akan membantah apa yang terbaca di
+                                                             kotaknya. --}}
+                                                        @if ($this->kotor($b['biaya_id']))
+                                                            <span class="dsb-lencana rk-lencana-kotor" style="--c: var(--dsb-awas)">
+                                                                <i class="bi bi-pencil"></i>belum disimpan
+                                                            </span>
+                                                        @endif
+
                                                         {{-- Disebut PALING DULU, sebelum lunas/kurang:
                                                              baris ini satu-satunya yang RAB-nya tidak
                                                              berarti apa-apa, dan tanpa penanda ia
@@ -474,7 +512,7 @@ Rekap Pengeluaran || lemon
                                                              sendirian bisa berarti apa saja. --}}
                                                         <button type="button" wire:click="simpanTagihan({{ $b['biaya_id'] }})"
                                                             wire:loading.attr="disabled" wire:target="simpanTagihan({{ $b['biaya_id'] }})"
-                                                            class="dsb-tombol is-lembut is-kecil">
+                                                            class="dsb-tombol is-kecil {{ $this->kotor($b['biaya_id']) ? 'is-utama' : 'is-lembut' }}">
                                                             <i class="bi bi-check2"></i><span>Simpan</span>
                                                         </button>
                                                         <button type="button" wire:click="bukaBayar({{ $b['biaya_id'] }})"
@@ -1261,6 +1299,33 @@ Rekap Pengeluaran || lemon
         .rk-medan > span:first-child {
             font-size: .66rem; font-weight: 700; letter-spacing: .04em;
             text-transform: uppercase; color: var(--dsb-redup, #94a3b8);
+        }
+
+        /* Catatan baris: garis tipis yang baru jadi kotak saat disentuh.
+           Dua puluh kotak berbingkai penuh di kolom nama membuat tabel
+           terbaca seperti borang kosong, padahal yang terisi biasanya satu
+           dua baris. */
+        .rk-isian-catatan {
+            width: 100%; max-width: 340px; margin-top: 5px; padding: 3px 0;
+            border: 0; border-bottom: 1px dashed transparent; background: transparent;
+            font-size: .76rem; color: var(--dsb-teks, #1f2937); outline: none;
+        }
+        .rk-isian-catatan::placeholder { color: #cbd5e1; font-style: italic; }
+        .rk-isian-catatan:hover { border-bottom-color: var(--dsb-tepi, #e9edf3); }
+        .rk-isian-catatan:focus {
+            border-bottom-color: #818cf8; border-bottom-style: solid;
+        }
+
+        /* Kotak yang ketikannya belum tersimpan. Warnanya sama dengan lencana
+           "belum disimpan" supaya keduanya terbaca sebagai satu peringatan,
+           bukan dua hal yang kebetulan bersamaan. */
+        .dsb-isian.is-kotor {
+            border-color: #fcd34d !important; background: #fffbeb;
+        }
+        .rk-lencana-kotor { animation: rk-kedip 1.6s ease-in-out infinite; }
+        @keyframes rk-kedip { 0%, 100% { opacity: 1 } 50% { opacity: .55 } }
+        @media (prefers-reduced-motion: reduce) {
+            .rk-lencana-kotor { animation: none; }
         }
 
         .rk-bayar-daftar { display: flex; flex-direction: column; gap: 6px; margin-top: 11px; }
