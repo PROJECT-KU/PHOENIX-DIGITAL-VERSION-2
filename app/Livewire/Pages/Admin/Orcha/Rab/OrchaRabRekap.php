@@ -30,6 +30,16 @@ class OrchaRabRekap extends Component
      */
     public const BATAS_BUKTI = 5;
 
+    /**
+     * Aturan satu lembar bukti — sama persis dengan di Orcha.
+     *
+     * BUKAN 'image'. Vendor besar mengirim invoice sebagai PDF, dan
+     * 'image' menolaknya dengan kalimat "harus berupa gambar". Yang
+     * terjadi kemudian: admin memotret layar laptopnya sendiri, dan yang
+     * tersimpan sebagai bukti adalah foto miring sebuah monitor.
+     */
+    public const ATURAN_BUKTI = 'file|mimes:jpg,jpeg,png,webp,pdf|max:4096';
+
     use IsianRupiah;
     use MemanggilOrcha;
     use WithFileUploads;
@@ -307,10 +317,10 @@ class OrchaRabRekap extends Component
             // Opsional: pembayaran yang sudah terjadi tetap harus bisa
             // dicatat walau fotonya masih di ponsel orang lain.
             'bukti' => 'nullable|array|max:'.self::BATAS_BUKTI,
-            'bukti.*' => 'image|max:4096',
+            'bukti.*' => self::ATURAN_BUKTI,
         ], [
             'bayar.nominal.required' => 'Isi nominalnya dulu.',
-            'bukti.*.image' => 'Buktinya harus berupa gambar.',
+            'bukti.*.mimes' => 'Buktinya harus gambar atau PDF.',
             'bukti.max' => 'Satu pembayaran paling banyak '.self::BATAS_BUKTI.' lembar bukti.',
         ], [
             'bayar.nominal' => 'nominal', 'bukti' => 'bukti transfer',
@@ -423,7 +433,7 @@ class OrchaRabRekap extends Component
 
     public function simpanGantiBukti(): void
     {
-        $this->validate(['buktiBaru' => 'required|image|max:4096'], [
+        $this->validate(['buktiBaru' => 'required|'.self::ATURAN_BUKTI], [
             'buktiBaru.required' => 'Pilih berkas buktinya dulu.',
         ], ['buktiBaru' => 'bukti transfer']);
 
@@ -448,10 +458,10 @@ class OrchaRabRekap extends Component
 
         $this->validate([
             'lampiranBaru' => 'required|array|min:1|max:'.(self::BATAS_BUKTI - 1),
-            'lampiranBaru.*' => 'image|max:4096',
+            'lampiranBaru.*' => self::ATURAN_BUKTI,
         ], [
             'lampiranBaru.required' => 'Pilih berkas lembarnya dulu.',
-            'lampiranBaru.*.image' => 'Lembarnya harus berupa gambar.',
+            'lampiranBaru.*.mimes' => 'Lembarnya harus gambar atau PDF.',
         ], ['lampiranBaru' => 'lembar bukti']);
 
         $lembar = $this->lampiranBaru;
@@ -607,11 +617,11 @@ class OrchaRabRekap extends Component
             // Kwitansi boleh menyusul — yang belum berbukti DISEBUT di layar,
             // jadi ia tidak hilang diam-diam.
             'luarBukti' => 'nullable|array|max:'.self::BATAS_BUKTI,
-            'luarBukti.*' => 'image|max:4096',
+            'luarBukti.*' => self::ATURAN_BUKTI,
         ], [
             'luar.nama.required' => 'Sebut dulu pengeluarannya apa.',
             'luar.nominal.required' => 'Isi nominalnya dulu.',
-            'luarBukti.*.image' => 'Kwitansinya harus berupa gambar.',
+            'luarBukti.*.mimes' => 'Kwitansinya harus gambar atau PDF.',
             'luarBukti.max' => 'Paling banyak '.self::BATAS_BUKTI.' lembar kwitansi.',
         ], [
             'luar.nama' => 'nama pengeluaran', 'luar.nominal' => 'nominal',

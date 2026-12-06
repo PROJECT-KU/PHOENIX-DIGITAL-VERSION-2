@@ -613,13 +613,23 @@ Rekap Pengeluaran || lemon
                                                                 x-on:click="window.dispatchEvent(new CustomEvent('rk-lihat', { detail: {
                                                                     src: @js($p['bukti']),
                                                                     unduh: @js($p['bukti_unduh'] ?? $p['bukti']),
+                                                                    jenis: @js($p['bukti_jenis'] ?? 'gambar'),
                                                                     judul: @js($p['jenis_label'].' '.$p['nominal_teks'].' · lembar 1'),
                                                                 } }))">
-                                                                {{-- lazy: layar rekap bisa memuat puluhan
-                                                                     lembar sekaligus, dan semuanya gambar
-                                                                     1920px. Ubinnya terlihat, jadi tidak
-                                                                     kena jebakan lazy di display:none. --}}
-                                                                <img src="{{ $p['bukti'] }}" alt="Lembar 1" loading="lazy">
+                                                                {{-- PDF digambar sebagai ubin dokumen.
+                                                                     <img> yang menunjuk PDF cuma
+                                                                     menghasilkan ikon gambar rusak, dan
+                                                                     deret bukti jadi terlihat seperti
+                                                                     berkasnya hilang. --}}
+                                                                @if (($p['bukti_jenis'] ?? 'gambar') === 'pdf')
+                                                                    <span class="rk-ubin-pdf"><i class="bi bi-filetype-pdf"></i></span>
+                                                                @else
+                                                                    {{-- lazy: layar rekap bisa memuat puluhan
+                                                                         lembar sekaligus, dan semuanya gambar
+                                                                         1920px. Ubinnya terlihat, jadi tidak
+                                                                         kena jebakan lazy di display:none. --}}
+                                                                    <img src="{{ $p['bukti'] }}" alt="Lembar 1" loading="lazy">
+                                                                @endif
                                                                 {{-- Lapis kaca pembesar: satu-satunya petunjuk bahwa
                                                                      ubinnya BISA diklik. Tanpa itu ia terbaca sebagai
                                                                      hiasan, dan tidak ada yang mencoba menekannya. --}}
@@ -640,10 +650,15 @@ Rekap Pengeluaran || lemon
                                                                     x-on:click="window.dispatchEvent(new CustomEvent('rk-lihat', { detail: {
                                                                         src: @js($lb['tautan']),
                                                                         unduh: @js($lb['unduh'] ?? $lb['tautan']),
+                                                                        jenis: @js($lb['jenis'] ?? 'gambar'),
                                                                         judul: @js($p['jenis_label'].' '.$p['nominal_teks'].' · lembar '.$lb['urutan']),
                                                                     } }))">
-                                                                    <img src="{{ $lb['tautan'] }}"
-                                                                        alt="Lembar {{ $lb['urutan'] }}" loading="lazy">
+                                                                    @if (($lb['jenis'] ?? 'gambar') === 'pdf')
+                                                                        <span class="rk-ubin-pdf"><i class="bi bi-filetype-pdf"></i></span>
+                                                                    @else
+                                                                        <img src="{{ $lb['tautan'] }}"
+                                                                            alt="Lembar {{ $lb['urutan'] }}" loading="lazy">
+                                                                    @endif
                                                                     <span class="rk-ubin-kaca"><i class="bi bi-zoom-in"></i></span>
                                                                     <span class="rk-ubin-no">{{ $lb['urutan'] }}</span>
                                                                 </button>
@@ -775,7 +790,7 @@ Rekap Pengeluaran || lemon
                                                                 <span class="dsb-kartu-sub">Kwitansi, nota, atau bukti
                                                                     transfer lain untuk pembayaran yang sama. Yang sudah
                                                                     ada tetap tampil. Boleh pilih beberapa sekaligus.</span>
-                                                                <input type="file" accept="image/*" multiple
+                                                                <input type="file" accept="image/*,.pdf" multiple
                                                                     wire:model="lampiranBaru" class="dsb-isian">
                                                                 @error('lampiranBaru')<span class="dsb-galat">{{ $message }}</span>@enderror
                                                                 @error('lampiranBaru.*')<span class="dsb-galat">{{ $message }}</span>@enderror
@@ -794,7 +809,7 @@ Rekap Pengeluaran || lemon
                                                                 <span class="dsb-kartu-sub">Untuk lembar pertama yang
                                                                     salah foto. Yang lama tetap tersimpan di arsip,
                                                                     tetapi tidak lagi tampil di sini.</span>
-                                                                <input type="file" accept="image/*" wire:model="buktiBaru"
+                                                                <input type="file" accept="image/*,.pdf" wire:model="buktiBaru"
                                                                     class="dsb-isian">
                                                                 @error('buktiBaru')<span class="dsb-galat">{{ $message }}</span>@enderror
                                                                 <div class="rk-unggah-aksi">
@@ -841,8 +856,8 @@ Rekap Pengeluaran || lemon
                                                     <input type="date" wire:model="bayar.tanggal" class="dsb-isian">
                                                 </label>
                                                 <label class="rk-medan is-lebar">
-                                                    <span>Bukti transfer <span class="dsb-label-ket">boleh beberapa lembar, boleh menyusul</span></span>
-                                                    <input type="file" accept="image/*" multiple wire:model="bukti" class="dsb-isian">
+                                                    <span>Bukti transfer <span class="dsb-label-ket">gambar atau PDF, boleh beberapa lembar, boleh menyusul</span></span>
+                                                    <input type="file" accept="image/*,.pdf" multiple wire:model="bukti" class="dsb-isian">
                                                     @error('bukti')<span class="dsb-galat">{{ $message }}</span>@enderror
                                                     @error('bukti.*')<span class="dsb-galat">{{ $message }}</span>@enderror
                                                 </label>
@@ -1230,7 +1245,7 @@ Rekap Pengeluaran || lemon
                                 {{-- Jamak: pengeluaran dadakan justru yang paling sering
                                      berkertas banyak — kwitansi bengkel, nota suku cadang,
                                      dan foto struk parkirnya sekalian. --}}
-                                <input id="rk-jl-bukti" type="file" accept="image/*" multiple
+                                <input id="rk-jl-bukti" type="file" accept="image/*,.pdf" multiple
                                     wire:model="luarBukti"
                                     class="dsb-isian @error('luarBukti') is-galat @enderror">
                                 @error('luarBukti')<span class="dsb-galat">{{ $message }}</span>@enderror
@@ -1281,9 +1296,10 @@ Rekap Pengeluaran || lemon
          Berdiri di luar tabel supaya tidak terperangkap konteks penumpukan
          selnya: position:fixed pun tetap terpotong kalau leluhurnya punya
          transform atau z-index sendiri. --}}
-    <div class="rk-kaca" x-data="{ buka: false, src: '', unduh: '', judul: '', penuh: false }"
+    <div class="rk-kaca" x-data="{ buka: false, src: '', unduh: '', judul: '', jenis: 'gambar', penuh: false }"
         x-on:rk-lihat.window="buka = true; penuh = false; src = $event.detail.src;
-            unduh = $event.detail.unduh; judul = $event.detail.judul"
+            unduh = $event.detail.unduh; judul = $event.detail.judul;
+            jenis = $event.detail.jenis || 'gambar'"
         x-on:keydown.escape.window="buka = false"
         x-show="buka" x-cloak x-on:click.self="buka = false">
         <div class="rk-kaca-kotak" role="dialog" aria-modal="true">
@@ -1294,8 +1310,11 @@ Rekap Pengeluaran || lemon
                          lagi; tanpa kalimat ini tombol "buka di tab baru"
                          dipakai untuk membaca tulisan tangan — dan di tab
                          baru tombol unduhnya hilang. --}}
-                    <span class="rk-kaca-petunjuk">
+                    <span class="rk-kaca-petunjuk" x-show="jenis !== 'pdf'">
                         <i class="bi bi-zoom-in"></i>Klik gambarnya untuk ukuran asli
+                    </span>
+                    <span class="rk-kaca-petunjuk" x-show="jenis === 'pdf'" x-cloak>
+                        <i class="bi bi-filetype-pdf"></i>Lembar PDF
                     </span>
                 </span>
                 <span class="rk-kaca-aksi">
@@ -1317,10 +1336,18 @@ Rekap Pengeluaran || lemon
                     </button>
                 </span>
             </div>
-            <div class="rk-kaca-isi" x-bind:class="penuh ? 'is-penuh' : ''"
+            {{-- PDF dibaca di dalam jendelanya, bukan dipaksa jadi <img>.
+                 Sumbernya baru diisi saat jenisnya memang PDF: iframe
+                 bersumber kosong tetap memuat halaman kosong, dan iframe
+                 yang selalu bersumber memuat berkasnya walau tak pernah
+                 dibuka. --}}
+            <div class="rk-kaca-isi is-pdf" x-show="jenis === 'pdf'" x-cloak>
+                <iframe x-bind:src="jenis === 'pdf' ? src : ''" x-bind:title="judul"></iframe>
+            </div>
+            <div class="rk-kaca-isi" x-show="jenis !== 'pdf'" x-bind:class="penuh ? 'is-penuh' : ''"
                 x-on:click="penuh = ! penuh"
                 title="Klik gambarnya untuk ukuran asli">
-                <img x-bind:src="src" x-bind:alt="judul">
+                <img x-bind:src="jenis === 'pdf' ? '' : src" x-bind:alt="judul">
             </div>
         </div>
     </div>
@@ -1570,6 +1597,15 @@ Rekap Pengeluaran || lemon
             box-shadow: 0 6px 14px rgb(79 70 229 / .22);
         }
 
+        /* Ubin untuk lembar PDF. Bukan gambar, jadi tidak ada yang bisa
+           dilihat sebelum dibuka — yang digambar ikonnya, bukan kotak abu
+           kosong yang terbaca seperti gambar gagal dimuat. */
+        .rk-ubin-pdf {
+            display: flex; align-items: center; justify-content: center;
+            width: 100%; height: 100%;
+            background: #fef2f2; color: #b91c1c; font-size: 1.15rem;
+        }
+
         /* Lapis kaca pembesar. Ubin gambar tidak terlihat seperti tombol;
            tanpa penanda ini ia terbaca sebagai hiasan dan tidak ada yang
            mengkliknya. Ia hanya terbit saat disentuh supaya tidak menutupi
@@ -1672,6 +1708,9 @@ Rekap Pengeluaran || lemon
             background: #fff; border-radius: 10px;
             box-shadow: 0 10px 28px rgb(15 23 42 / .16);
         }
+        .rk-kaca-isi.is-pdf { padding: 0; cursor: default; display: block; }
+        .rk-kaca-isi.is-pdf iframe { width: 100%; height: 72vh; border: 0; display: block; }
+
         /* Ukuran asli: kwitansi tulisan tangan sering tidak terbaca pada
            lebar jendela, dan memperbesarnya di tab baru kehilangan tombol
            unduhnya. */

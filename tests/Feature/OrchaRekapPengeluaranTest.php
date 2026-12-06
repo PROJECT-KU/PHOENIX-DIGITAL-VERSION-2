@@ -1582,3 +1582,66 @@ test('jenis pdf yang tidak dikenal jatuh ke penawaran, bukan diteruskan', functi
 
     Http::assertSent(fn ($r) => str_contains($r->url(), 'jenis=penawaran'));
 });
+
+/* ========= LEMBAR BUKTI BERUPA PDF ========= */
+
+test('lembar PDF digambar sebagai ubin dokumen, bukan gambar rusak', function () {
+    /*
+     | <img> yang menunjuk PDF cuma menghasilkan ikon gambar rusak, dan
+     | deret buktinya jadi terlihat seperti berkasnya hilang.
+     */
+    palsukanRekap([barisRekap(['bayar' => [bayarRekap([
+        ['jalur' => '/storage/bukti-bayar/invoice.pdf', 'tautan' => 'https://orcha.test/b/2?signature=b',
+            'unduh' => 'https://orcha.test/b/2?unduh=1&signature=b', 'urutan' => 2, 'jenis' => 'pdf'],
+    ], ['bukti_jenis' => 'gambar'])]])]);
+
+    $html = $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()->getContent();
+
+    expect($html)
+        ->toContain('rk-ubin-pdf')
+        // Lembar utamanya tetap gambar, jadi <img>-nya masih ada.
+        ->toContain('alt="Lembar 1"')
+        ->not->toContain('alt="Lembar 2"')
+        /*
+         | Jenisnya ikut dikirim ke kaca pembesar supaya ia memilih iframe,
+         | bukan <img>. Kutipnya TUNGGAL: @js menulis nilai di dalam atribut
+         | HTML begitu, bukan dengan kutip ganda.
+         */
+        ->toContain("jenis: 'pdf'");
+});
+
+test('kotak berkas menerima PDF, bukan hanya gambar', function () {
+    palsukanRekap([barisRekap()]);
+
+    $html = Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaBayar', 31)->html();
+
+    expect($html)->toContain('accept="image/*,.pdf"');
+});
+
+test('kwitansi PDF lolos validasi lemon sebelum menyentuh Orcha', function () {
+    palsukanRekap([barisRekap()]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaBayar', 31)
+        ->set('bayar.nominal', '7.000.000')
+        ->set('bukti', [UploadedFile::fake()->create('invoice.pdf', 100, 'application/pdf')])
+        ->call('simpanBayar')
+        ->assertHasNoErrors();
+});
+
+test('berkas yang bukan gambar maupun PDF tetap ditolak di lemon', function () {
+    /*
+     | Ditolak DI SINI, bukan dibiarkan Orcha yang menolaknya: pesan yang
+     | datang sesudah berkas 4 MB terkirim melewati jaringan adalah pesan
+     | yang datang terlambat.
+     */
+    palsukanRekap([barisRekap()]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaBayar', 31)
+        ->set('bayar.nominal', '7.000.000')
+        ->set('bukti', [UploadedFile::fake()->create('rekap.xlsx', 50)])
+        ->call('simpanBayar')
+        ->assertHasErrors('bukti.*');
+});
