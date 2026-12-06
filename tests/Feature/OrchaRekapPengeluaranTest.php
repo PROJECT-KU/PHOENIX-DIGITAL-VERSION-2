@@ -2459,3 +2459,26 @@ test('tombol dokumen berdiri sebaris dengan PIC dan catatan', function () {
         // tidak berarti apa-apa.
         ->and($html)->toContain('flex: 0 0 122px');
 });
+
+test('tombol aksi pembayaran seukuran tombol di kartu pemasukan', function () {
+    /*
+     | Tombol ikon tanpa tulisan yang memakai bantalan tombol BERTULISAN
+     | jadi kotak 44px, dan tiga kotak sebesar itu di baris pembayaran
+     | berteriak lebih keras daripada nominalnya sendiri. Dua tempat yang
+     | mengerjakan hal yang sama — ubah & hapus satu catatan uang — harus
+     | terlihat sama besar.
+     */
+    palsukanRekap([barisRekap(['bayar' => [bayarRekap()]])], [
+        'pemasukan' => [masukRekap()], 'pemasukan_total' => 300_000,
+    ]);
+
+    $html = $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()->getContent();
+    $rapat = preg_replace('/\s+/', ' ', $html);
+
+    expect($rapat)
+        ->toContain('wire:click="bukaUbahBayar(55)" class="dsb-tabel-btn"')
+        ->toContain('wire:click="bukaUbahMasuk(9)" class="dsb-tabel-btn"')
+        // Dan tidak ada lagi tombol ikon berbantalan tombol bertulisan di
+        // baris pembayaran.
+        ->not->toContain('class="dsb-tombol is-lembut is-kecil" title="Perbaiki nominal');
+});

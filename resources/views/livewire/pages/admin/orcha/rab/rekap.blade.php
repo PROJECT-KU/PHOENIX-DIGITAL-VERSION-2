@@ -951,16 +951,23 @@ Rekap Pengeluaran || lemon
                                                              dan buktinya ikut lepas, jadi semua
                                                              kwitansinya harus diunggah ulang. Yang
                                                              terjadi: angkanya dibiarkan salah. --}}
+                                                        {{-- dsb-tabel-btn, BUKAN dsb-tombol is-kecil: tombol
+                                                             ikon tanpa tulisan memakai bantalan tombol
+                                                             bertulisan jadi kotak 44px, dan tiga kotak
+                                                             sebesar itu di baris pembayaran berteriak lebih
+                                                             keras daripada nominalnya sendiri. Ukurannya
+                                                             disamakan dengan tombol di kartu Pemasukan
+                                                             lain. --}}
                                                         <button type="button" wire:click="bukaUbahBayar({{ $p['id'] }})" @disabled($terkunci)
-                                                            class="dsb-tombol is-lembut is-kecil" title="Perbaiki nominal / tanggal">
+                                                            class="dsb-tabel-btn" title="Perbaiki nominal / tanggal">
                                                             <i class="bi bi-pencil"></i>
                                                         </button>
                                                         <button type="button" wire:click="bukaGanti({{ $p['id'] }})" @disabled($terkunci)
-                                                            class="dsb-tombol is-lembut is-kecil"
+                                                            class="dsb-tabel-btn"
                                                             title="{{ $p['bukti'] ? 'Ganti bukti' : 'Unggah bukti' }}">
                                                             <i class="bi bi-upload"></i>
                                                         </button>
-                                                        <button type="button" class="dsb-tombol is-bahaya is-kecil pcek-konfirmasi" @disabled($terkunci)
+                                                        <button type="button" class="dsb-tabel-btn is-bahaya pcek-konfirmasi" @disabled($terkunci)
                                                             data-action="hapusBayar" data-arg="{{ $p['id'] }}"
                                                             data-title="Hapus pembayaran ini?"
                                                             data-text="{{ $p['jenis_label'] }} {{ $p['nominal_teks'] }}. Berkas buktinya tetap tersimpan di arsip."
