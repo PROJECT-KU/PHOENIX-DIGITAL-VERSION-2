@@ -353,8 +353,10 @@ test('tautan bukti dipakai apa adanya dari Orcha, tidak dirakit ulang di lemon',
         'bukti' => $tanda, 'bukti_diganti' => 0, 'bukti_lain' => [], 'bukti_jumlah' => 1, 'oleh' => 'Berto', 'catatan' => null,
     ]]])]);
 
+    // Digambar sebagai PRATINJAU, jadi alamatnya mendarat di src — bukan
+    // href seperti dulu.
     $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()
-        ->assertSee('href="'.e($tanda).'"', false);
+        ->assertSee('src="'.e($tanda).'"', false);
 });
 
 test('biaya lain-lain ikut tergambar di rekap', function () {
@@ -907,6 +909,7 @@ function bayarRekap(array $lain = [], array $ubah = []): array
         'nominal' => 7_000_000, 'nominal_teks' => 'Rp 7.000.000', 'arah' => 1,
         'tanggal' => '2026-11-02', 'tanggal_teks' => '2 Nov 2026',
         'bukti' => 'https://orcha.test/b/1?signature=a',
+        'bukti_unduh' => 'https://orcha.test/b/1?unduh=1&signature=a',
         'bukti_diganti' => 0,
         'bukti_lain' => $lain,
         'bukti_jumlah' => 1 + count($lain),
@@ -979,16 +982,17 @@ test('lembar tambahan digambar bernomor beserta tautannya sendiri', function () 
             'tautan' => 'https://orcha.test/b/2?signature=b', 'urutan' => 2],
     ])]])]);
 
-    $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()
-        // Tautannya milik lembar itu sendiri, bukan lembar utama yang
+    $html = $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()->getContent();
+
+    expect($html)
+        // Pratinjaunya memakai alamat lembar ITU, bukan lembar utama yang
         // digambar dua kali.
-        ->assertSee('href="https://orcha.test/b/2?signature=b"', false)
-        // "lembar 2", bukan "2" telanjang: di sebelahnya ada angka lain yang
-        // artinya "berapa kali lembar utama diganti".
-        ->assertSee('lembar 2')
+        ->toContain('src="https://orcha.test/b/2?signature=b"')
+        ->toContain('alt="Lembar 2"')
         // Jumlahnya disebut, supaya yang membuka rekap tahu ada BERAPA lembar
         // — bukan cuma bahwa buktinya "ada".
-        ->assertSee('Lembar 1 dari 2');
+        ->toContain('Lembar 1 dari 2')
+        ->toContain('Lembar ke-2');
 });
 
 test('tombol lepas membawa pembayaran DAN jalur lembarnya', function () {
@@ -1201,4 +1205,100 @@ test('kwitansi tambahan tidak ikut terkirim kalau centang bayar dilepas', functi
 
         return ! in_array('bukti', $nama, true) && ! in_array('bukti_lain[]', $nama, true);
     });
+});
+
+/* ================ PRATINJAU, KACA PEMBESAR & UNDUH ================ */
+
+test('lembarnya digambar sebagai pratinjau yang dimuat malas', function () {
+    palsukanRekap([barisRekap(['bayar' => [bayarRekap([
+        ['jalur' => '/storage/bukti-bayar/nota.webp', 'tautan' => 'https://orcha.test/b/2?signature=b',
+            'unduh' => 'https://orcha.test/b/2?unduh=1&signature=b', 'urutan' => 2],
+    ])]])]);
+
+    /*
+     | Satu layar rekap bisa memuat puluhan lembar, dan semuanya gambar
+     | 1920px. Tanpa loading="lazy" semuanya diunduh saat halaman dibuka,
+     | dan yang terasa admin adalah layar rekap yang "makin lama makin
+     | berat" tanpa ada satu pun galat.
+     */
+    $html = $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->getContent();
+
+    expect(substr_count($html, 'loading="lazy"'))->toBeGreaterThanOrEqual(2);
+});
+
+test('kaca pembesarnya SATU untuk seluruh layar, bukan satu per lembar', function () {
+    palsukanRekap([barisRekap(['bayar' => [
+        bayarRekap([
+            ['jalur' => '/storage/bukti-bayar/a.webp', 'tautan' => 'https://orcha.test/b/2?signature=b',
+                'unduh' => 'https://orcha.test/b/2?unduh=1&signature=b', 'urutan' => 2],
+            ['jalur' => '/storage/bukti-bayar/c.webp', 'tautan' => 'https://orcha.test/b/3?signature=c',
+                'unduh' => 'https://orcha.test/b/3?unduh=1&signature=c', 'urutan' => 3],
+        ]),
+        bayarRekap([], ['id' => 56, 'jenis' => 'dp', 'jenis_label' => 'DP / Uang muka']),
+    ]])]);
+
+    /*
+     | Lima pembayaran berlembar lima berarti dua puluh lima jendela
+     | tersembunyi di markah, masing-masing memuat gambarnya sendiri — dan
+     | semuanya ikut terunduh walau tak satu pun dibuka.
+     */
+    $html = $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->getContent();
+
+    expect(substr_count($html, 'class="rk-kaca"'))->toBe(1);
+});
+
+test('tombol unduh memakai alamat unduh, bukan alamat tampil', function () {
+    palsukanRekap([barisRekap(['bayar' => [bayarRekap([
+        ['jalur' => '/storage/bukti-bayar/nota.webp', 'tautan' => 'https://orcha.test/b/2?signature=b',
+            'unduh' => 'https://orcha.test/b/2?unduh=1&signature=b', 'urutan' => 2],
+    ])]])]);
+
+    /*
+     | Dua alamat yang berbeda, dan keduanya ditandatangani di Orcha.
+     | Menempelkan "&unduh=1" sendiri di lemon membatalkan tanda tangannya,
+     | dan gejalanya 403 — bukan "unduhan gagal". Atribut download="" juga
+     | tidak menolong: beda asal, jadi peramban mengabaikannya.
+     */
+    $html = $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->getContent();
+
+    expect($html)
+        ->toContain('unduh=1')
+        ->toContain('x-bind:href="unduh"')
+        ->not->toContain('download="');
+});
+
+test('muatan Orcha lama tanpa alamat unduh jatuh balik ke alamat tampil', function () {
+    /*
+     | Urutan deploy-nya Orcha dulu. Kalau terbalik, tombol unduhnya cukup
+     | membuka gambarnya — bukan href kosong yang memuat ulang layar rekap
+     | dan membuang apa pun yang sedang diketik.
+     */
+    palsukanRekap([barisRekap(['bayar' => [[
+        'id' => 55, 'jenis' => 'pelunasan', 'jenis_label' => 'Pelunasan',
+        'nominal' => 7_000_000, 'nominal_teks' => 'Rp 7.000.000', 'arah' => 1,
+        'tanggal' => '2026-11-02', 'tanggal_teks' => '2 Nov 2026',
+        'bukti' => 'https://orcha.test/b/1?signature=a', 'bukti_diganti' => 0,
+        'oleh' => 'Berto', 'catatan' => null,
+    ]]])]);
+
+    $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()
+        ->assertSee('https://orcha.test/b/1?signature=a', false);
+});
+
+test('ubinnya memicu peristiwa DOM, bukan $dispatch Livewire', function () {
+    palsukanRekap([barisRekap(['bayar' => [bayarRekap()]])]);
+
+    /*
+     | Di dalam komponen Livewire 3, $dispatch adalah sihir LIVEWIRE: ia
+     | mengirim peristiwa ke komponen, bukan peristiwa DOM yang bisa
+     | ditangkap x-on:rk-lihat.window milik kaca pembesar. Ubinnya akan diam
+     | saat diklik — tanpa satu pun galat di konsol maupun di log.
+     */
+    $html = $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->getContent();
+
+    expect($html)
+        ->toContain("window.dispatchEvent(new CustomEvent('rk-lihat'")
+        ->not->toContain("\$dispatch('rk-lihat'")
+        // Dan penangkapnya memang dipasang.
+        ->toContain('x-on:rk-lihat.window');
 });

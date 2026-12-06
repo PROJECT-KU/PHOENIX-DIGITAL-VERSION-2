@@ -537,62 +537,79 @@ Rekap Pengeluaran || lemon
                                                     <span class="dsb-tabel-meta">{{ $p['tanggal_teks'] ?? '—' }}</span>
                                                     <span class="dsb-tabel-meta">{{ $p['oleh'] ?? '' }}</span>
 
-                                                    {{-- Lembar buktinya bisa lebih dari satu.
+                                                    {{-- Lembar buktinya bisa lebih dari satu, dan
+                                                         digambar sebagai PRATINJAU, bukan tautan
+                                                         bertulis.
 
-                                                         Satu kali uang keluar sering punya kwitansi
-                                                         vendor, nota, DAN bukti transfer. Semuanya
-                                                         digambar sebagai lembar bernomor, supaya yang
-                                                         membuka rekap tahu ada BERAPA lembar — bukan
-                                                         cuma bahwa buktinya "ada". --}}
+                                                         Yang dicari orang saat membuka rekap bukan
+                                                         "adakah buktinya" melainkan "bukti yang mana" —
+                                                         dan pertanyaan itu dijawab gambarnya sendiri
+                                                         dalam sekejap, sementara deret tautan bertulis
+                                                         sama semua dan harus dibuka satu per satu. --}}
                                                     <span class="rk-lembar">
                                                         @if ($p['bukti'])
-                                                            <a href="{{ $p['bukti'] }}" target="_blank" rel="noopener"
-                                                                class="rk-bukti is-ada"
-                                                                title="Lembar 1 dari {{ $p['bukti_jumlah'] ?? 1 }}">
-                                                                <i class="bi bi-paperclip"></i>bukti
-                                                                @if ($p['bukti_diganti'] > 0)
-                                                                    <span class="rk-diganti"
-                                                                        title="Lembar utamanya pernah diganti {{ $p['bukti_diganti'] }} kali; yang lama tersimpan">
-                                                                        · diganti {{ $p['bukti_diganti'] }}×
-                                                                    </span>
-                                                                @endif
-                                                            </a>
+                                                            <button type="button" class="rk-ubin"
+                                                                title="Lembar 1 dari {{ $p['bukti_jumlah'] ?? 1 }} — klik untuk memperbesar"
+                                                                {{-- window.dispatchEvent, BUKAN $dispatch.
+
+                                                                     Di dalam komponen Livewire 3, $dispatch
+                                                                     adalah sihir Livewire — ia mengirim
+                                                                     peristiwa ke komponen, bukan peristiwa DOM
+                                                                     yang bisa ditangkap x-on:...window di
+                                                                     bawah. Tombolnya akan diam tanpa satu pun
+                                                                     galat. --}}
+                                                                x-on:click="window.dispatchEvent(new CustomEvent('rk-lihat', { detail: {
+                                                                    src: @js($p['bukti']),
+                                                                    unduh: @js($p['bukti_unduh'] ?? $p['bukti']),
+                                                                    judul: @js($p['jenis_label'].' '.$p['nominal_teks'].' · lembar 1'),
+                                                                } }))">
+                                                                {{-- lazy: layar rekap bisa memuat puluhan
+                                                                     lembar sekaligus, dan semuanya gambar
+                                                                     1920px. Ubinnya terlihat, jadi tidak
+                                                                     kena jebakan lazy di display:none. --}}
+                                                                <img src="{{ $p['bukti'] }}" alt="Lembar 1" loading="lazy">
+                                                            </button>
                                                         @else
                                                             <span class="rk-bukti is-kosong">
                                                                 <i class="bi bi-paperclip"></i>belum ada bukti
                                                             </span>
                                                         @endif
 
-                                                        {{-- `?? []`: urutan deploy-nya Orcha dulu, baru
-                                                             lemon. Kalau terbalik — atau kalau lemon naik
-                                                             sendirian untuk perbaikan lain — muatan lama
-                                                             belum punya kunci ini, dan layar rekap akan
-                                                             500 total alih-alih sekadar belum menggambar
-                                                             lembar tambahan. --}}
                                                         @foreach ($p['bukti_lain'] ?? [] as $lb)
-                                                            <span class="rk-bukti is-ada is-lembar"
+                                                            <span class="rk-ubin-bingkai"
                                                                 wire:key="rkl-{{ $p['id'] }}-{{ $lb['urutan'] }}">
-                                                                {{-- "lembar 2", bukan "2" telanjang. Di sebelahnya
-                                                                     sudah ada angka yang artinya lain (berapa kali
-                                                                     lembar utama diganti), dan deret "… 1× 2 3"
-                                                                     tidak bisa dibaca siapa pun. --}}
-                                                                <a href="{{ $lb['tautan'] }}" target="_blank" rel="noopener"
-                                                                    title="Buka lembar ke-{{ $lb['urutan'] }}">lembar {{ $lb['urutan'] }}</a>
+                                                                <button type="button" class="rk-ubin"
+                                                                    title="Lembar ke-{{ $lb['urutan'] }} — klik untuk memperbesar"
+                                                                    x-on:click="window.dispatchEvent(new CustomEvent('rk-lihat', { detail: {
+                                                                        src: @js($lb['tautan']),
+                                                                        unduh: @js($lb['unduh'] ?? $lb['tautan']),
+                                                                        judul: @js($p['jenis_label'].' '.$p['nominal_teks'].' · lembar '.$lb['urutan']),
+                                                                    } }))">
+                                                                    <img src="{{ $lb['tautan'] }}"
+                                                                        alt="Lembar {{ $lb['urutan'] }}" loading="lazy">
+                                                                </button>
                                                                 {{-- Melepas lembar TIDAK menghapus berkasnya dari
                                                                      cakram — ia pindah ke arsip. Kalimat itu ikut
                                                                      di kotak konfirmasinya, karena yang menekan
                                                                      tombol ini sedang memegang catatan uang. --}}
-                                                                <button type="button" class="rk-lembar-lepas pcek-konfirmasi"
+                                                                <button type="button" class="rk-ubin-lepas pcek-konfirmasi"
                                                                     data-action="lepasLampiran" data-arg="{{ $p['id'] }}"
                                                                     data-arg2="{{ $lb['jalur'] }}"
                                                                     data-title="Lepas lembar ke-{{ $lb['urutan'] }}?"
                                                                     data-text="Berkasnya tetap tersimpan di arsip, hanya tidak lagi tampil di sini."
                                                                     data-confirm="Lepas" data-icon="question"
-                                                                    title="Lepas lembar ini">
+                                                                    title="Lepas lembar ke-{{ $lb['urutan'] }}">
                                                                     <i class="bi bi-x"></i>
                                                                 </button>
                                                             </span>
                                                         @endforeach
+
+                                                        @if ($p['bukti_diganti'] > 0)
+                                                            <span class="rk-diganti"
+                                                                title="Lembar utamanya pernah diganti {{ $p['bukti_diganti'] }} kali; yang lama tersimpan di arsip">
+                                                                diganti {{ $p['bukti_diganti'] }}×
+                                                            </span>
+                                                        @endif
                                                     </span>
 
                                                     <div class="rk-bayar-aksi">
@@ -1035,6 +1052,51 @@ Rekap Pengeluaran || lemon
         </div>
     @endif
 
+    {{-- Kaca pembesar lembar bukti.
+
+         SATU di seluruh layar, diisi lewat peristiwa dari ubin mana pun —
+         bukan satu jendela per lembar. Lima pembayaran berlembar lima
+         berarti dua puluh lima jendela tersembunyi di markah, masing-masing
+         memuat gambarnya sendiri.
+
+         Berdiri di luar tabel supaya tidak terperangkap konteks penumpukan
+         selnya: position:fixed pun tetap terpotong kalau leluhurnya punya
+         transform atau z-index sendiri. --}}
+    <div class="rk-kaca" x-data="{ buka: false, src: '', unduh: '', judul: '', penuh: false }"
+        x-on:rk-lihat.window="buka = true; penuh = false; src = $event.detail.src;
+            unduh = $event.detail.unduh; judul = $event.detail.judul"
+        x-on:keydown.escape.window="buka = false"
+        x-show="buka" x-cloak x-on:click.self="buka = false">
+        <div class="rk-kaca-kotak" role="dialog" aria-modal="true">
+            <div class="rk-kaca-kepala">
+                <span class="rk-kaca-judul" x-text="judul"></span>
+                <span class="rk-kaca-aksi">
+                    {{-- Alamat unduhnya DITANDATANGANI sendiri di Orcha.
+                         Atribut download="" tidak dipakai: lemon dan Orcha
+                         beda asal, dan peramban mengabaikan atribut itu
+                         untuk tautan lintas asal — tombolnya akan membuka
+                         gambar, bukan mengunduhnya. --}}
+                    <a class="dsb-tombol is-utama is-kecil" x-bind:href="unduh">
+                        <i class="bi bi-download"></i><span>Unduh</span>
+                    </a>
+                    <a class="dsb-tombol is-lembut is-kecil" x-bind:href="src"
+                        target="_blank" rel="noopener" title="Buka di tab baru">
+                        <i class="bi bi-box-arrow-up-right"></i>
+                    </a>
+                    <button type="button" class="dsb-tombol is-lembut is-kecil"
+                        x-on:click="buka = false" title="Tutup">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </span>
+            </div>
+            <div class="rk-kaca-isi" x-bind:class="penuh ? 'is-penuh' : ''"
+                x-on:click="penuh = ! penuh"
+                title="Klik gambarnya untuk ukuran asli">
+                <img x-bind:src="src" x-bind:alt="judul">
+            </div>
+        </div>
+    </div>
+
     {{-- <style> telanjang: layout templateindex tidak punya stack, jadi gaya
          yang didorong ke sana tidak pernah tergambar. --}}
     <style>
@@ -1205,27 +1267,86 @@ Rekap Pengeluaran || lemon
         .rk-bukti.is-kosong { color: var(--dsb-awas, #b45309); }
         .rk-diganti { font-weight: 700; }
 
-        /* Deret lembar bukti. Nomornya terbaca sebagai nomor, bukan sebagai
-           tautan kedua yang isinya misterius: lembar 1 tetap bertulis "bukti",
-           sisanya cuma angka yang menempel di sebelahnya. */
-        .rk-lembar { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-        .rk-bukti.is-lembar {
-            gap: 2px; padding: 1px 2px 1px 6px; border: 1px solid #c7d2fe;
-            border-radius: 999px; background: #eef2ff; text-decoration: none;
+        /* Deret pratinjau lembar bukti. */
+        .rk-lembar { display: inline-flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+
+        /* Ubin persegi, bukan gambar seukuran aslinya: kwitansi potret dan
+           struk memanjang berdampingan akan membuat tinggi barisnya
+           melompat-lompat, dan deret pembayaran yang tadinya sejajar jadi
+           patah-patah. object-fit menyeragamkan bingkainya tanpa menggepengkan
+           isinya. */
+        .rk-ubin {
+            display: block; width: 42px; height: 42px; padding: 0; overflow: hidden;
+            border: 1px solid var(--dsb-tepi, #e9edf3); border-radius: 9px;
+            background: #f8fafc; cursor: zoom-in; transition: border-color .12s, transform .12s;
         }
-        .rk-bukti.is-lembar a {
-            color: #4338ca; text-decoration: none; font-weight: 600;
-            font-variant-numeric: tabular-nums;
-        }
-        .rk-lembar-lepas {
+        .rk-ubin img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .rk-ubin:hover { border-color: #a5b4fc; transform: translateY(-1px); }
+
+        /* Bingkai hanya untuk lembar TAMBAHAN: tombol lepasnya menempel di
+           pojoknya, dan lembar utama memang tidak punya tombol itu — ia
+           diganti, bukan dilepas. */
+        .rk-ubin-bingkai { position: relative; display: inline-block; line-height: 0; }
+        .rk-ubin-lepas {
+            position: absolute; top: -5px; right: -5px;
             display: inline-flex; align-items: center; justify-content: center;
-            width: 17px; height: 17px; padding: 0; border: 0; border-radius: 50%;
-            background: transparent; color: #818cf8; cursor: pointer; line-height: 1;
+            width: 18px; height: 18px; padding: 0; border: 1px solid #fecaca;
+            border-radius: 50%; background: #fff; color: #dc2626;
+            font-size: .7rem; line-height: 1; cursor: pointer;
+            box-shadow: 0 1px 3px rgb(15 23 42 / .18);
         }
-        /* Merahnya muncul HANYA di tombol lepasnya, dan hanya saat disentuh:
-           deret lembar yang sebagian merah terbaca seperti lembar yang
-           bermasalah, padahal yang merah itu tindakannya. */
-        .rk-lembar-lepas:hover { background: #fee2e2; color: #b91c1c; }
+        /* Terlihat tanpa hover: di layar sentuh tidak ada hover sama sekali,
+           dan tombol yang baru muncul saat disentuh tidak pernah ditemukan. */
+        .rk-ubin-lepas:hover { background: #fee2e2; }
+
+        .rk-diganti {
+            font-size: .72rem; font-weight: 700; color: var(--dsb-redup, #6b7280);
+        }
+
+        /* KACA PEMBESAR. z-index di atas kerai jendela "pengeluaran di luar
+           RAB" (1055/1056) supaya ia tidak pernah terbit di belakangnya, dan
+           di bawah SweetAlert (1060) supaya konfirmasi "lepas lembar" tetap
+           bisa dibaca. */
+        .rk-kaca {
+            position: fixed; inset: 0; z-index: 1058;
+            display: flex; align-items: center; justify-content: center;
+            padding: 18px; background: rgb(15 23 42 / .72);
+            backdrop-filter: blur(2px);
+        }
+        .rk-kaca[x-cloak] { display: none; }
+        .rk-kaca-kotak {
+            display: flex; flex-direction: column; gap: 0;
+            width: min(960px, 100%); max-height: 100%;
+            border-radius: 16px; overflow: hidden; background: #fff;
+            box-shadow: 0 24px 60px rgb(15 23 42 / .4);
+        }
+        .rk-kaca-kepala {
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 12px; flex-wrap: wrap; padding: 12px 14px;
+            border-bottom: 1px solid var(--dsb-tepi, #e9edf3); background: #fff;
+        }
+        .rk-kaca-judul {
+            font-weight: 700; font-size: .9rem; color: var(--dsb-teks, #1f2937);
+            overflow-wrap: anywhere;
+        }
+        .rk-kaca-aksi { display: inline-flex; gap: 7px; flex-wrap: wrap; }
+        .rk-kaca-isi {
+            flex: 1 1 auto; min-height: 0; overflow: auto;
+            display: flex; align-items: center; justify-content: center;
+            padding: 14px; background: #0f172a; cursor: zoom-in;
+        }
+        .rk-kaca-isi img { max-width: 100%; max-height: 72vh; object-fit: contain; }
+        /* Ukuran asli: kwitansi tulisan tangan sering tidak terbaca pada
+           lebar jendela, dan memperbesarnya di tab baru kehilangan tombol
+           unduhnya. */
+        .rk-kaca-isi.is-penuh { cursor: zoom-out; align-items: flex-start; justify-content: flex-start; }
+        .rk-kaca-isi.is-penuh img { max-width: none; max-height: none; }
+
+        @media (max-width: 575.98px) {
+            .rk-kaca { padding: 0; }
+            .rk-kaca-kotak { width: 100%; height: 100%; max-height: 100%; border-radius: 0; }
+            .rk-kaca-isi img { max-height: none; }
+        }
 
         /* Baris sendiri di bawah angkanya, bukan disisipkan di deretnya:
            catatan panjangnya tidak tentu, dan yang disambung di tengah deret
