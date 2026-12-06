@@ -1435,3 +1435,91 @@ test('catatan baris ikut terkirim saat barisnya disimpan sendiri', function () {
     Http::assertSent(fn ($r) => str_contains($r->url(), '/rekap/biaya/31')
         && ($r->data()['catatan'] ?? null) === 'tagihan naik karena extrabed');
 });
+
+/* ========= MEMPERBAIKI YANG SUDAH TERCATAT ========= */
+
+test('panel perbaikan pembayaran terbuka sudah terisi nilainya yang sekarang', function () {
+    /*
+     | Terisi, bukan kosong: yang membukanya hendak membetulkan SATU hal —
+     | biasanya satu digit — dan borang kosong memaksa mengetik ulang tanggal
+     | serta catatan yang sebenarnya sudah benar.
+     */
+    palsukanRekap([barisRekap(['bayar' => [bayarRekap([], [
+        'id' => 55, 'jenis' => 'dp', 'nominal' => 5_000_000,
+        'tanggal' => '2026-11-02', 'catatan' => 'transfer BCA',
+    ])]])]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaUbahBayar', 55)
+        ->assertSet('bayar.jenis', 'dp')
+        ->assertSet('bayar.nominal', '5.000.000')
+        ->assertSet('bayar.tanggal', '2026-11-02')
+        ->assertSet('bayar.catatan', 'transfer BCA');
+});
+
+test('perbaikan pembayaran dikirim lewat PATCH, tanpa menyentuh berkas', function () {
+    palsukanRekap([barisRekap(['bayar' => [bayarRekap()]])]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaUbahBayar', 55)
+        ->set('bayar.nominal', '7.250.000')
+        ->call('simpanUbahBayar')
+        ->assertSet('ubahBayarUntuk', null);
+
+    // PATCH, bukan PUT: OrchaClient::ubah() memakai PATCH, dan rute PUT di
+    // Orcha tidak akan pernah cocok dengannya — gejalanya 405, bukan galat
+    // yang menyebut sebabnya.
+    Http::assertSent(fn ($r) => $r->method() === 'PATCH'
+        && str_contains($r->url(), '/rekap/bayar/55')
+        && $r->data()['nominal'] === 7250000);
+});
+
+test('perbaikan baris di luar RAB tidak ikut mencatat pembayaran kedua', function () {
+    /*
+     | Jendelanya satu untuk dua pekerjaan. Kalau bagian pembayaran ikut
+     | terkirim saat memperbaiki, membetulkan nama yang salah ketik diam-diam
+     | mencatat uang keluar untuk kedua kalinya.
+     */
+    palsukanRekap([barisRekap([
+        'biaya_id' => 44, 'di_luar_rab' => true, 'nama' => 'Ban bocor',
+        'kategori' => 'lainnya', 'tagihan' => 350_000, 'pic' => 'Pak Dul',
+    ])]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaUbahLuar', 44)
+        ->assertSet('luar.nama', 'Ban bocor')
+        ->assertSet('luar.nominal', '350.000')
+        ->assertSet('luar.pic', 'Pak Dul')
+        ->set('luar.nama', 'Ban bocor + tambal')
+        ->call('simpanLuar')
+        ->assertSet('luarUbahId', null);
+
+    Http::assertSent(function ($r) {
+        if ($r->method() !== 'PATCH' || ! str_contains($r->url(), '/rekap/luar/44')) {
+            return false;
+        }
+
+        return $r->data()['nama'] === 'Ban bocor + tambal'
+            && ! array_key_exists('bayar_nominal', $r->data());
+    });
+});
+
+test('beralih dari ubah ke tambah mengosongkan borangnya', function () {
+    /*
+     | Kalau tidak, menekan "Pengeluaran di luar RAB" sesudah membatalkan
+     | perbaikan akan menyimpan SALINAN KEDUA dari baris yang tadi
+     | diperbaiki — dan dua baris kembar itu terbaca seperti pengeluaran
+     | yang benar-benar terjadi dua kali.
+     */
+    palsukanRekap([barisRekap([
+        'biaya_id' => 44, 'di_luar_rab' => true, 'nama' => 'Ban bocor', 'tagihan' => 350_000,
+    ])]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaUbahLuar', 44)
+        ->call('tutupJendelaLuar')
+        ->call('bukaJendelaLuar')
+        ->assertSet('luarUbahId', null)
+        ->assertSet('luar.nama', '')
+        ->assertSet('luar.nominal', '');
+});

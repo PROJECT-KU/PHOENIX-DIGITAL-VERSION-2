@@ -94,6 +94,16 @@ class OrchaRabRekap extends Component
     /** Pembayaran yang berkas buktinya sedang diurus. */
     public ?int $gantiUntuk = null;
 
+    /**
+     * Pembayaran yang ANGKANYA sedang diperbaiki.
+     *
+     * Dipisahkan dari $gantiUntuk: memperbaiki nominal dan mengganti lembar
+     * bukti adalah dua hal yang berbeda, dan menumpuknya pada satu panel
+     * membuat "salah ketik satu digit" diam-diam juga berarti "arsipkan
+     * buktinya".
+     */
+    public ?int $ubahBayarUntuk = null;
+
     /** Pengganti lembar UTAMA; yang lama diarsipkan Orcha. */
     public $buktiBaru;
 
@@ -102,6 +112,15 @@ class OrchaRabRekap extends Component
 
     /** Jendela "pengeluaran di luar RAB" sedang terbuka. */
     public bool $bukaLuar = false;
+
+    /**
+     * Baris di luar RAB yang sedang DIUBAH, bukan dibuat baru.
+     *
+     * Satu jendela untuk dua pekerjaan, karena isiannya sama persis —
+     * yang berbeda cuma bagian pembayaran, yang tidak muncul saat mengubah:
+     * pembayaran punya barisnya sendiri yang bisa diubah di tempatnya.
+     */
+    public ?int $luarUbahId = null;
 
     /**
      * Pengeluaran tak terduga yang tidak pernah ada di RAB.
@@ -259,6 +278,7 @@ class OrchaRabRekap extends Component
     {
         $this->bayarUntuk = $biayaId;
         $this->gantiUntuk = null;
+        $this->ubahBayarUntuk = null;
         $this->bayar = ['jenis' => 'pelunasan', 'nominal' => '', 'tanggal' => '', 'catatan' => ''];
         $this->bukti = null;
         $this->resetValidation();
@@ -268,6 +288,7 @@ class OrchaRabRekap extends Component
     {
         $this->bayarUntuk = null;
         $this->gantiUntuk = null;
+        $this->ubahBayarUntuk = null;
         $this->bukti = null;
         $this->buktiBaru = null;
         $this->lampiranBaru = null;
@@ -319,10 +340,82 @@ class OrchaRabRekap extends Component
         }
     }
 
+    /**
+     * Membuka panel perbaikan satu pembayaran, terisi nilainya yang sekarang.
+     *
+     * Terisi, bukan kosong: yang membuka panel ini hendak memperbaiki SATU
+     * hal — biasanya satu digit — dan borang kosong memaksa mengetik ulang
+     * tanggal serta catatan yang sebenarnya sudah benar.
+     */
+    public function bukaUbahBayar(int $bayarId): void
+    {
+        $this->bayarUntuk = null;
+        $this->gantiUntuk = null;
+        $this->ubahBayarUntuk = $bayarId;
+        $this->resetValidation();
+
+        $p = $this->cariBayar($bayarId);
+
+        $this->bayar = [
+            'jenis' => (string) ($p['jenis'] ?? 'pelunasan'),
+            'nominal' => $this->keRupiah((int) ($p['nominal'] ?? 0)),
+            'tanggal' => (string) ($p['tanggal'] ?? ''),
+            'catatan' => (string) ($p['catatan'] ?? ''),
+        ];
+    }
+
+    /**
+     * Pembayaran yang sedang digambar, dicari dari muatan rekap.
+     *
+     * @return array<string, mixed>
+     */
+    private function cariBayar(int $bayarId): array
+    {
+        foreach ($this->muat("/rab/{$this->rabId}/rekap")['data']['baris'] ?? [] as $b) {
+            foreach ($b['bayar'] ?? [] as $p) {
+                if ((int) $p['id'] === $bayarId) {
+                    return $p;
+                }
+            }
+        }
+
+        return [];
+    }
+
+    public function simpanUbahBayar(): void
+    {
+        $this->validate([
+            'bayar.jenis' => 'required|string',
+            'bayar.nominal' => 'required|string',
+            'bayar.tanggal' => 'nullable|date',
+            'bayar.catatan' => 'nullable|string|max:300',
+        ], ['bayar.nominal.required' => 'Isi nominalnya dulu.'], ['bayar.nominal' => 'nominal']);
+
+        $nominal = $this->angkaDari($this->bayar['nominal']);
+
+        if ($nominal < 1) {
+            $this->addError('bayar.nominal', 'Nominalnya belum terbaca sebagai angka.');
+
+            return;
+        }
+
+        $terkirim = $this->kirimUbah("/rab/{$this->rabId}/rekap/bayar/{$this->ubahBayarUntuk}", [
+            'jenis' => $this->bayar['jenis'],
+            'nominal' => $nominal,
+            'tanggal' => $this->bayar['tanggal'] ?: null,
+            'catatan' => trim((string) $this->bayar['catatan']) ?: null,
+        ]);
+
+        if ($terkirim) {
+            $this->tutupBayar();
+        }
+    }
+
     public function bukaGanti(int $bayarId): void
     {
         $this->gantiUntuk = $bayarId;
         $this->bayarUntuk = null;
+        $this->ubahBayarUntuk = null;
         $this->buktiBaru = null;
         $this->lampiranBaru = null;
         $this->resetValidation();
@@ -425,7 +518,66 @@ class OrchaRabRekap extends Component
         $this->bayarUntuk = null;
         $this->gantiUntuk = null;
         $this->resetValidation();
+
+        /*
+         | Beralih dari "ubah" ke "tambah" WAJIB mengosongkan borangnya.
+         | Kalau tidak, menekan tombol tambah sesudah membatalkan perbaikan
+         | akan menyimpan salinan kedua dari baris yang tadi diperbaiki —
+         | dan dua baris kembar itu terlihat seperti pengeluaran yang
+         | benar-benar terjadi dua kali.
+         */
+        if ($this->luarUbahId !== null) {
+            $this->luarUbahId = null;
+            $this->kosongkanLuar();
+        }
+
         $this->bukaLuar = true;
+    }
+
+    /**
+     * Membuka jendela yang sama untuk MEMPERBAIKI satu baris di luar RAB.
+     *
+     * Ketikan yang sedang berjalan dipertahankan kalau barisnya itu-itu
+     * juga: jendela yang tertutup karena latarnya tersenggol tidak boleh
+     * membuang perbaikan yang baru setengah diketik.
+     */
+    public function bukaUbahLuar(int $biayaId): void
+    {
+        $this->bayarUntuk = null;
+        $this->gantiUntuk = null;
+        $this->resetValidation();
+
+        if ($this->luarUbahId !== $biayaId) {
+            $baris = $this->cariBaris($biayaId);
+
+            $this->luar = [
+                'nama' => (string) ($baris['nama'] ?? ''),
+                'kategori' => (string) ($baris['kategori'] ?? 'lainnya'),
+                'nominal' => $this->keRupiah((int) ($baris['tagihan'] ?? 0)),
+                'pic' => (string) ($baris['pic'] ?? ''),
+                'catatan' => (string) ($baris['catatan'] ?? ''),
+                'bayar_jenis' => 'pelunasan', 'bayar_nominal' => '', 'bayar_tanggal' => '',
+            ];
+            $this->luarUbahId = $biayaId;
+        }
+
+        $this->bukaLuar = true;
+    }
+
+    /**
+     * Baris biaya yang sedang digambar, dicari dari muatan rekap.
+     *
+     * @return array<string, mixed>
+     */
+    private function cariBaris(int $biayaId): array
+    {
+        foreach ($this->muat("/rab/{$this->rabId}/rekap")['data']['baris'] ?? [] as $b) {
+            if ((int) $b['biaya_id'] === $biayaId) {
+                return $b;
+            }
+        }
+
+        return [];
     }
 
     /**
@@ -488,6 +640,24 @@ class OrchaRabRekap extends Component
             'pic' => trim((string) $this->luar['pic']) ?: null,
             'catatan' => trim((string) $this->luar['catatan']) ?: null,
         ];
+
+        /*
+         | Memperbaiki baris yang sudah ada TIDAK menyentuh pembayarannya.
+         |
+         | Pembayaran punya barisnya sendiri yang bisa diperbaiki di
+         | tempatnya; menumpangkannya di sini membuat "nama pengeluarannya
+         | salah ketik" diam-diam juga mencatat pembayaran kedua untuk uang
+         | yang cuma keluar sekali.
+         */
+        if ($this->luarUbahId !== null) {
+            if ($this->kirimUbah("/rab/{$this->rabId}/rekap/luar/{$this->luarUbahId}", $muatan)) {
+                $this->luarUbahId = null;
+                $this->tutupJendelaLuar();
+                $this->kosongkanLuar();
+            }
+
+            return;
+        }
 
         if ($this->luarSudahBayar) {
             /*
@@ -565,6 +735,21 @@ class OrchaRabRekap extends Component
     {
         try {
             $balasan = $this->orcha()->kirim($jalur, $data);
+            $this->dispatch('order-updated', message: $balasan['pesan'] ?? 'Tersimpan.');
+
+            return true;
+        } catch (OrchaTidakTerjangkau $e) {
+            $this->dispatch('toast-error', message: $e->getMessage());
+
+            return false;
+        }
+    }
+
+    /** Satu jalur ubah (PUT) untuk perbaikan tanpa berkas. */
+    private function kirimUbah(string $jalur, array $data): bool
+    {
+        try {
+            $balasan = $this->orcha()->ubah($jalur, $data);
             $this->dispatch('order-updated', message: $balasan['pesan'] ?? 'Tersimpan.');
 
             return true;

@@ -526,6 +526,10 @@ Rekap Pengeluaran || lemon
                                                              mengubah penawaran dari tempat yang tidak
                                                              memperlihatkan akibatnya. --}}
                                                         @if (! empty($b['di_luar_rab']))
+                                                            <button type="button" wire:click="bukaUbahLuar({{ $b['biaya_id'] }})"
+                                                                class="dsb-tabel-btn" title="Ubah pengeluaran ini">
+                                                                <i class="bi bi-pencil"></i>
+                                                            </button>
                                                             <button type="button"
                                                                 class="dsb-tabel-btn is-bahaya pcek-konfirmasi"
                                                                 data-action="hapusLuar" data-arg="{{ $b['biaya_id'] }}"
@@ -658,6 +662,17 @@ Rekap Pengeluaran || lemon
                                                     </span>
 
                                                     <div class="rk-bayar-aksi">
+                                                        {{-- Memperbaiki angka dan mengganti lembar bukti
+                                                             dipisah jadi dua tombol, karena artinya
+                                                             berbeda. Dulu satu-satunya cara membetulkan
+                                                             satu digit adalah MENGHAPUS pembayarannya —
+                                                             dan buktinya ikut lepas, jadi semua
+                                                             kwitansinya harus diunggah ulang. Yang
+                                                             terjadi: angkanya dibiarkan salah. --}}
+                                                        <button type="button" wire:click="bukaUbahBayar({{ $p['id'] }})"
+                                                            class="dsb-tombol is-lembut is-kecil" title="Perbaiki nominal / tanggal">
+                                                            <i class="bi bi-pencil"></i>
+                                                        </button>
                                                         <button type="button" wire:click="bukaGanti({{ $p['id'] }})"
                                                             class="dsb-tombol is-lembut is-kecil"
                                                             title="{{ $p['bukti'] ? 'Ganti bukti' : 'Unggah bukti' }}">
@@ -695,6 +710,54 @@ Rekap Pengeluaran || lemon
                                                          memakainya untuk menambah, dan lembar
                                                          pertamanya hilang tanpa ada yang terasa
                                                          salah. --}}
+                                                    @if ($ubahBayarUntuk === $p['id'])
+                                                        <div class="rk-tambah is-ubah">
+                                                            <div class="rk-tambah-rak">
+                                                                <label class="rk-medan">
+                                                                    <span>Jenis</span>
+                                                                    <select wire:model="bayar.jenis" class="dsb-isian">
+                                                                        @foreach ($jenisBayar as $kunci => $label)
+                                                                            <option value="{{ $kunci }}" @selected($this->bayar['jenis'] === (string) $kunci)>{{ $label }}</option>
+                                                                        @endforeach
+                                                                    </select>
+                                                                </label>
+                                                                <label class="rk-medan">
+                                                                    <span>Nominal</span>
+                                                                    <div class="orcha-rupiah">
+                                                                        <input type="text" inputmode="numeric" wire:model.blur="bayar.nominal"
+                                                                            class="orcha-uang dsb-isian @error('bayar.nominal') is-galat @enderror">
+                                                                    </div>
+                                                                    @error('bayar.nominal')<span class="dsb-galat">{{ $message }}</span>@enderror
+                                                                </label>
+                                                                <label class="rk-medan">
+                                                                    <span>Tanggal</span>
+                                                                    <input type="date" wire:model="bayar.tanggal" class="dsb-isian">
+                                                                </label>
+                                                                <label class="rk-medan is-lebar">
+                                                                    <span>Catatan</span>
+                                                                    <input type="text" maxlength="300" wire:model="bayar.catatan" class="dsb-isian">
+                                                                </label>
+                                                            </div>
+                                                            {{-- Disebut, bukan diandaikan: yang memperbaiki
+                                                                 nominal sering mengira buktinya ikut
+                                                                 terhapus, lalu mengunggah ulang
+                                                                 semuanya. --}}
+                                                            <span class="dsb-kartu-sub">
+                                                                <i class="bi bi-paperclip"></i> Lembar buktinya tidak
+                                                                tersentuh — menggantinya lewat tombol unggah.
+                                                            </span>
+                                                            <div class="rk-unggah-aksi">
+                                                                <button type="button" wire:click="tutupBayar" class="dsb-tombol is-lembut is-kecil">Batal</button>
+                                                                <button type="button" wire:click="simpanUbahBayar"
+                                                                    wire:loading.attr="disabled" wire:target="simpanUbahBayar"
+                                                                    class="dsb-tombol is-utama is-kecil">
+                                                                    <span class="dsb-putar" wire:loading wire:target="simpanUbahBayar"></span>
+                                                                    <span>Simpan Perbaikan</span>
+                                                                </button>
+                                                            </div>
+                                                        </div>
+                                                    @endif
+
                                                     @if ($gantiUntuk === $p['id'])
                                                         <div class="rk-unggah">
                                                             <div class="rk-unggah-bagian">
@@ -917,10 +980,17 @@ Rekap Pengeluaran || lemon
                         <i class="bi bi-exclamation-diamond"></i>
                     </span>
                     <span class="dsb-jendela-teks">
-                        <h5 class="dsb-jendela-judul">Pengeluaran di luar RAB</h5>
+                        <h5 class="dsb-jendela-judul">
+                            {{ $luarUbahId ? 'Perbaiki pengeluaran di luar RAB' : 'Pengeluaran di luar RAB' }}
+                        </h5>
                         <span class="dsb-kartu-sub">
-                            Yang tak terduga di jalan — ban bocor, parkir dadakan, denda,
-                            tip porter. Tidak menyentuh penawaran pelanggan.
+                            @if ($luarUbahId)
+                                Nama, kategori, dan nominalnya. Pembayaran yang sudah tercatat
+                                tidak ikut berubah — ia punya barisnya sendiri.
+                            @else
+                                Yang tak terduga di jalan — ban bocor, parkir dadakan, denda,
+                                tip porter. Tidak menyentuh penawaran pelanggan.
+                            @endif
                         </span>
                     </span>
                     <button type="button" class="dsb-jendela-tutup" wire:click="tutupJendelaLuar" title="Tutup">
@@ -993,7 +1063,12 @@ Rekap Pengeluaran || lemon
                          @checked ditulis sendiri: wire:model pada kotak
                          centang hanya menyalin DOM ke properti saat ditekan,
                          tidak pernah menggambar balik keadaannya. --}}
-                    <div class="rk-jluar-bayar">
+                    {{-- Bagian pembayaran TIDAK terbit saat memperbaiki baris.
+                         Pembayaran punya barisnya sendiri yang bisa diperbaiki di
+                         tempatnya; membiarkannya di sini membuat "namanya salah ketik"
+                         diam-diam juga mencatat pembayaran kedua untuk uang yang cuma
+                         keluar sekali. --}}
+                    <div class="rk-jluar-bayar" @if ($luarUbahId) hidden @endif>
                         <label class="rk-jluar-centang">
                             <input type="checkbox" wire:model.live="luarSudahBayar" @checked($luarSudahBayar)>
                             <span>
@@ -1089,7 +1164,7 @@ Rekap Pengeluaran || lemon
                             class="dsb-tombol is-utama">
                             <span wire:loading.remove wire:target="simpanLuar,luarBukti"><i class="bi bi-check2-circle"></i></span>
                             <span class="dsb-putar is-kecil" wire:loading wire:target="simpanLuar,luarBukti"></span>
-                            <span>Catat</span>
+                            <span>{{ $luarUbahId ? 'Simpan Perbaikan' : 'Catat' }}</span>
                         </button>
                     </span>
                 </div>
@@ -1326,6 +1401,13 @@ Rekap Pengeluaran || lemon
         @keyframes rk-kedip { 0%, 100% { opacity: 1 } 50% { opacity: .55 } }
         @media (prefers-reduced-motion: reduce) {
             .rk-lencana-kotor { animation: none; }
+        }
+
+        /* Panel PERBAIKAN dibedakan dari panel "catat pembayaran": keduanya
+           berisi kotak yang sama persis, dan yang mengira sedang menambah
+           padahal sedang memperbaiki akan mencatat uang keluar dua kali. */
+        .rk-tambah.is-ubah {
+            border-left: 3px solid #818cf8; background: #f5f6ff;
         }
 
         .rk-bayar-daftar { display: flex; flex-direction: column; gap: 6px; margin-top: 11px; }
