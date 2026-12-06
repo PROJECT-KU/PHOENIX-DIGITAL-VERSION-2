@@ -272,7 +272,7 @@ test('mengganti bukti dikirim ke jalur bukti', function () {
         'id' => 55, 'jenis' => 'dp', 'jenis_label' => 'DP / Uang muka',
         'nominal' => 500_000, 'nominal_teks' => 'Rp 500.000', 'arah' => 1,
         'tanggal' => '2026-10-20', 'tanggal_teks' => '20 Okt 2026',
-        'bukti' => '/storage/bukti-bayar/a.webp', 'bukti_diganti' => 0,
+        'bukti' => '/storage/bukti-bayar/a.webp', 'bukti_diganti' => 0, 'bukti_lain' => [], 'bukti_jumlah' => 1,
         'oleh' => 'Berto', 'catatan' => null,
     ]]])]);
 
@@ -292,13 +292,13 @@ test('pembayaran yang sudah tercatat tampil beserta penanda buktinya', function 
             'id' => 55, 'jenis' => 'dp', 'jenis_label' => 'DP / Uang muka',
             'nominal' => 500_000, 'nominal_teks' => 'Rp 500.000', 'arah' => 1,
             'tanggal' => '2026-10-20', 'tanggal_teks' => '20 Okt 2026',
-            'bukti' => null, 'bukti_diganti' => 0, 'oleh' => 'Berto', 'catatan' => null,
+            'bukti' => null, 'bukti_diganti' => 0, 'bukti_lain' => [], 'bukti_jumlah' => 1, 'oleh' => 'Berto', 'catatan' => null,
         ],
         [
             'id' => 56, 'jenis' => 'refund', 'jenis_label' => 'Refund / Uang kembali',
             'nominal' => 1_000_000, 'nominal_teks' => 'Rp 1.000.000', 'arah' => -1,
             'tanggal' => '2026-11-02', 'tanggal_teks' => '2 Nov 2026',
-            'bukti' => '/storage/bukti-bayar/b.webp', 'bukti_diganti' => 2,
+            'bukti' => '/storage/bukti-bayar/b.webp', 'bukti_diganti' => 2, 'bukti_lain' => [], 'bukti_jumlah' => 1,
             'oleh' => 'Berto', 'catatan' => null,
         ],
     ]])]);
@@ -310,7 +310,7 @@ test('pembayaran yang sudah tercatat tampil beserta penanda buktinya', function 
         ->assertSee('− Rp 1.000.000', false)
         // Berapa kali buktinya diganti — pertanyaan yang muncul saat catatan
         // uang dipersoalkan.
-        ->assertSee('(2×)', false);
+        ->assertSee('diganti 2×', false);
 });
 
 test('catatan pembayaran ikut terbaca, bukan hilang sesudah diketik', function () {
@@ -325,7 +325,7 @@ test('catatan pembayaran ikut terbaca, bukan hilang sesudah diketik', function (
         'id' => 55, 'jenis' => 'dp', 'jenis_label' => 'DP / Uang muka',
         'nominal' => 500_000, 'nominal_teks' => 'Rp 500.000', 'arah' => 1,
         'tanggal' => '2026-10-20', 'tanggal_teks' => '20 Okt 2026',
-        'bukti' => null, 'bukti_diganti' => 0, 'oleh' => 'Berto',
+        'bukti' => null, 'bukti_diganti' => 0, 'bukti_lain' => [], 'bukti_jumlah' => 1, 'oleh' => 'Berto',
         'catatan' => 'Transfer dari rekening pribadi, diganti kantor',
     ]]])]);
 
@@ -350,7 +350,7 @@ test('tautan bukti dipakai apa adanya dari Orcha, tidak dirakit ulang di lemon',
         'id' => 56, 'jenis' => 'pelunasan', 'jenis_label' => 'Pelunasan',
         'nominal' => 1_000_000, 'nominal_teks' => 'Rp 1.000.000', 'arah' => 1,
         'tanggal' => '2026-11-02', 'tanggal_teks' => '2 Nov 2026',
-        'bukti' => $tanda, 'bukti_diganti' => 0, 'oleh' => 'Berto', 'catatan' => null,
+        'bukti' => $tanda, 'bukti_diganti' => 0, 'bukti_lain' => [], 'bukti_jumlah' => 1, 'oleh' => 'Berto', 'catatan' => null,
     ]]])]);
 
     $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()
@@ -890,4 +890,315 @@ test('kelompok yang tidak ada di daftar diarahkan ke Lain-lain', function () {
         // selalu di situ, dan membiarkannya "Transportasi" cuma karena
         // kebetulan berdiri paling atas menyalahkan rekap per kategori.
         ->assertSet('luar.kategori', 'lainnya');
+});
+
+/* ============== BEBERAPA LEMBAR BUKTI UNTUK SATU PEMBAYARAN ============== */
+
+/**
+ * Pembayaran palsu, dengan lembar tambahan kalau diminta.
+ *
+ * @param  array<int, array<string, mixed>>  $lain
+ * @return array<string, mixed>
+ */
+function bayarRekap(array $lain = [], array $ubah = []): array
+{
+    return array_merge([
+        'id' => 55, 'jenis' => 'pelunasan', 'jenis_label' => 'Pelunasan',
+        'nominal' => 7_000_000, 'nominal_teks' => 'Rp 7.000.000', 'arah' => 1,
+        'tanggal' => '2026-11-02', 'tanggal_teks' => '2 Nov 2026',
+        'bukti' => 'https://orcha.test/b/1?signature=a',
+        'bukti_diganti' => 0,
+        'bukti_lain' => $lain,
+        'bukti_jumlah' => 1 + count($lain),
+        'oleh' => 'Berto', 'catatan' => null,
+    ], $ubah);
+}
+
+test('beberapa lembar dikirim sekali jalan: yang pertama jadi bukti, sisanya bukti_lain', function () {
+    palsukanRekap([barisRekap()]);
+
+    Livewire::actingAs(adminRab())
+        ->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaBayar', 9)
+        ->set('bayar.nominal', '7.000.000')
+        ->set('bukti', [
+            UploadedFile::fake()->image('kwitansi.jpg'),
+            UploadedFile::fake()->image('nota.jpg'),
+        ])
+        ->call('simpanBayar')
+        ->assertHasNoErrors();
+
+    /*
+     | Orcha memvalidasi `bukti` untuk lembar utama dan `bukti_lain[]` untuk
+     | sisanya. Mengirim semuanya dengan satu nama tanpa kurung siku hanya
+     | menyisakan berkas TERAKHIR — dan yang tersimpan jadi lembar yang
+     | kebetulan dipilih paling belakang, tanpa satu pun galat.
+     */
+    Http::assertSent(function (Request $r) {
+        if (! str_contains($r->url(), '/bayar')) {
+            return false;
+        }
+
+        $nama = collect($r->data())->pluck('name')->all();
+
+        return in_array('bukti', $nama, true) && in_array('bukti_lain[]', $nama, true);
+    });
+});
+
+test('satu berkas tetap terkirim sebagai bukti tunggal, bukan sebagai lembar tambahan', function () {
+    palsukanRekap([barisRekap()]);
+
+    /*
+     | Kotak ber-multiple memberi larik, kotak lama memberi satu berkas. Kalau
+     | berkas tunggal ikut mendarat di bukti_lain[], pembayaran berbukti satu
+     | lembar tersimpan BEDA dari sebelumnya — dan hitungan "bayar tanpa
+     | bukti" di Orcha ikut berubah arti.
+     */
+    Livewire::actingAs(adminRab())
+        ->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaBayar', 9)
+        ->set('bayar.nominal', '7.000.000')
+        ->set('bukti', UploadedFile::fake()->image('kwitansi.jpg'))
+        ->call('simpanBayar')
+        ->assertHasNoErrors();
+
+    Http::assertSent(function (Request $r) {
+        if (! str_contains($r->url(), '/bayar')) {
+            return false;
+        }
+
+        $nama = collect($r->data())->pluck('name')->all();
+
+        return in_array('bukti', $nama, true) && ! in_array('bukti_lain[]', $nama, true);
+    });
+});
+
+test('lembar tambahan digambar bernomor beserta tautannya sendiri', function () {
+    palsukanRekap([barisRekap(['bayar' => [bayarRekap([
+        ['jalur' => '/storage/bukti-bayar/nota.webp',
+            'tautan' => 'https://orcha.test/b/2?signature=b', 'urutan' => 2],
+    ])]])]);
+
+    $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()
+        // Tautannya milik lembar itu sendiri, bukan lembar utama yang
+        // digambar dua kali.
+        ->assertSee('href="https://orcha.test/b/2?signature=b"', false)
+        // "lembar 2", bukan "2" telanjang: di sebelahnya ada angka lain yang
+        // artinya "berapa kali lembar utama diganti".
+        ->assertSee('lembar 2')
+        // Jumlahnya disebut, supaya yang membuka rekap tahu ada BERAPA lembar
+        // — bukan cuma bahwa buktinya "ada".
+        ->assertSee('Lembar 1 dari 2');
+});
+
+test('tombol lepas membawa pembayaran DAN jalur lembarnya', function () {
+    palsukanRekap([barisRekap(['bayar' => [bayarRekap([
+        ['jalur' => '/storage/bukti-bayar/nota.webp',
+            'tautan' => 'https://orcha.test/b/2?signature=b', 'urutan' => 2],
+    ])]])]);
+
+    /*
+     | Dua argumen, dan keduanya wajib: nomor urut saja tidak cukup
+     | menyebutkan lembar mana, dan pembungkus konfirmasi bersama dulu hanya
+     | meneruskan SATU argumen — tombolnya akan memanggil lepasLampiran()
+     | tanpa jalur, lalu galat jauh dari tempat sebabnya.
+     */
+    $html = $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->getContent();
+
+    expect($html)
+        ->toContain('data-action="lepasLampiran"')
+        ->toContain('data-arg="55"')
+        ->toContain('data-arg2="/storage/bukti-bayar/nota.webp"');
+});
+
+test('pembungkus konfirmasi bersama meneruskan argumen kedua', function () {
+    // Penjaga di berkas tata letaknya sendiri: tanpa data-arg2 di sana,
+    // tombol di atas memanggil lepasLampiran() dengan satu argumen.
+    expect(file_get_contents(resource_path('views/livewire/layout/templateindex.blade.php')))
+        ->toContain('dataset.arg2');
+});
+
+test('menambah lembar memakai jalur lampiran, bukan jalur ganti bukti', function () {
+    palsukanRekap([barisRekap(['bayar' => [bayarRekap()]])]);
+
+    /*
+     | Dua jalur yang berbeda ARTI: /bukti mengganti lembar utama dan
+     | mengarsipkan yang lama; /lampiran menambah tanpa membuang apa pun.
+     | Selama cuma ada yang pertama, orang memakainya untuk menambah — dan
+     | lembar pertamanya hilang dari layar tanpa ada yang terasa salah.
+     */
+    Livewire::actingAs(adminRab())
+        ->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaGanti', 55)
+        ->set('lampiranBaru', [UploadedFile::fake()->image('nota.jpg')])
+        ->call('tambahLampiran')
+        ->assertHasNoErrors();
+
+    Http::assertSent(function (Request $r) {
+        if (! str_contains($r->url(), '/rekap/bayar/55/lampiran')) {
+            return false;
+        }
+
+        return in_array('bukti_lain[]', collect($r->data())->pluck('name')->all(), true);
+    });
+});
+
+test('menolak menambah lembar tanpa memilih berkas', function () {
+    palsukanRekap([barisRekap(['bayar' => [bayarRekap()]])]);
+
+    Livewire::actingAs(adminRab())
+        ->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaGanti', 55)
+        ->call('tambahLampiran')
+        ->assertHasErrors('lampiranBaru');
+
+    Http::assertNotSent(fn (Request $r) => str_contains($r->url(), '/lampiran'));
+});
+
+test('melepas lembar mengirim jalurnya di badan permintaan hapus', function () {
+    palsukanRekap([barisRekap(['bayar' => [bayarRekap()]])]);
+
+    Livewire::actingAs(adminRab())
+        ->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('lepasLampiran', 55, '/storage/bukti-bayar/nota.webp');
+
+    /*
+     | DELETE berbadan: yang dihapus BAGIAN dari pembayaran, bukan
+     | pembayarannya. Pembungkus hapus() lemon dulu tidak pernah mengirim
+     | badan — jalurnya hilang di tengah jalan dan Orcha membalas 422 yang
+     | terbaca seperti bug di sana.
+     */
+    Http::assertSent(fn (Request $r) => str_contains($r->url(), '/rekap/bayar/55/lampiran')
+        && $r->method() === 'DELETE'
+        && ($r->data()['jalur'] ?? null) === '/storage/bukti-bayar/nota.webp');
+});
+
+test('menolak lembar yang melewati batas sebelum menyentuh Orcha', function () {
+    palsukanRekap([barisRekap()]);
+
+    Livewire::actingAs(adminRab())
+        ->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaBayar', 9)
+        ->set('bayar.nominal', '7.000.000')
+        ->set('bukti', collect(range(1, 6))
+            ->map(fn ($n) => UploadedFile::fake()->image($n.'.jpg'))->all())
+        ->call('simpanBayar')
+        ->assertHasErrors('bukti');
+
+    // Ditolak DI SINI, bukan sesudah 24 MB terkirim lewat jaringan dan
+    // diputus hosting tanpa pesan yang bisa dibaca admin.
+    Http::assertNotSent(fn (Request $r) => str_contains($r->url(), '/bayar'));
+});
+
+/** Apakah kotak berkas sebuah medan menerima lembar jamak. */
+function kotakJamakRekap(string $html, string $medan): bool
+{
+    $cocok = preg_match(
+        '/<input[^>]*wire:model(?:\.[a-z]+)?="'.preg_quote($medan, '/').'"[^>]*>/',
+        $html,
+        $m,
+    );
+
+    expect($cocok)->toBe(1, "kotak berkas '{$medan}' tidak tergambar sama sekali");
+
+    return str_contains($m[0], 'multiple');
+}
+
+test('kotak berkasnya menerima beberapa lembar sekaligus', function () {
+    palsukanRekap([barisRekap(['bayar' => [bayarRekap()]])]);
+
+    /*
+     | Tanpa atribut multiple, kotaknya hanya pernah memberi SATU berkas —
+     | seluruh jalur jamak di belakangnya benar dan tidak pernah terpakai,
+     | dan tidak ada satu pun galat yang menunjukkannya. Diperiksa dari
+     | MARKAHNYA, bukan dari properti komponennya: properti larik menerima
+     | larik walaupun kotaknya tidak pernah bisa memberi lebih dari satu.
+     */
+    $komponen = fn () => Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7]);
+
+    // 31 = biaya_id baris palsunya; panel bayar hanya tergambar untuk baris
+    // yang dibuka, jadi nomor lain memberi halaman tanpa kotak sama sekali.
+    expect(kotakJamakRekap($komponen()->call('bukaBayar', 31)->html(), 'bukti'))->toBeTrue();
+    expect(kotakJamakRekap($komponen()->call('bukaJendelaLuar')->html(), 'luarBukti'))->toBeTrue();
+
+    $ganti = $komponen()->call('bukaGanti', 55)->html();
+
+    expect(kotakJamakRekap($ganti, 'lampiranBaru'))->toBeTrue();
+    // Lembar UTAMA memang tunggal: jalur itu mengganti satu lembar, dan
+    // kotak jamak di situ menjanjikan hal yang tidak dilakukannya.
+    expect(kotakJamakRekap($ganti, 'buktiBaru'))->toBeFalse();
+});
+
+test('muatan Orcha lama tanpa lembar tambahan tidak menjatuhkan layar', function () {
+    /*
+     | Urutan deploy-nya Orcha dulu, baru lemon. Kalau terbalik — atau kalau
+     | lemon naik sendirian untuk perbaikan lain — muatan lama belum punya
+     | kunci bukti_lain, dan layar rekap 500 TOTAL: bukan sekadar lembar
+     | tambahan yang belum tergambar, tetapi seluruh halamannya hilang.
+     */
+    palsukanRekap([barisRekap(['bayar' => [[
+        'id' => 55, 'jenis' => 'pelunasan', 'jenis_label' => 'Pelunasan',
+        'nominal' => 7_000_000, 'nominal_teks' => 'Rp 7.000.000', 'arah' => 1,
+        'tanggal' => '2026-11-02', 'tanggal_teks' => '2 Nov 2026',
+        'bukti' => 'https://orcha.test/b/1?signature=a', 'bukti_diganti' => 0,
+        'oleh' => 'Berto', 'catatan' => null,
+    ]]])]);
+
+    $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()
+        ->assertSee('Pelunasan');
+});
+
+test('pengeluaran luar RAB boleh berkwitansi beberapa lembar', function () {
+    palsukanRekap([barisRekap()]);
+
+    Livewire::actingAs(adminRab())
+        ->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaJendelaLuar')
+        ->set('luar.nama', 'Ganti ban bocor')
+        ->set('luar.nominal', '350.000')
+        ->set('luarBukti', [
+            UploadedFile::fake()->image('kwitansi.jpg'),
+            UploadedFile::fake()->image('nota-bengkel.jpg'),
+        ])
+        ->call('simpanLuar')
+        ->assertHasNoErrors();
+
+    Http::assertSent(function (Request $r) {
+        if (! str_contains($r->url(), '/rekap/luar')) {
+            return false;
+        }
+
+        $nama = collect($r->data())->pluck('name')->all();
+
+        return in_array('bukti', $nama, true) && in_array('bukti_lain[]', $nama, true);
+    });
+});
+
+test('kwitansi tambahan tidak ikut terkirim kalau centang bayar dilepas', function () {
+    palsukanRekap([barisRekap()]);
+
+    /*
+     | Aturannya sama dengan kwitansi tunggal: bukti menempel pada
+     | PEMBAYARAN. Lembar yang terkirim tanpa pembayaran ditolak Orcha, dan
+     | galatnya menunjuk medan yang tidak terlihat di layar.
+     */
+    Livewire::actingAs(adminRab())
+        ->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaJendelaLuar')
+        ->set('luar.nama', 'Ganti ban bocor')
+        ->set('luar.nominal', '350.000')
+        ->set('luarSudahBayar', false)
+        ->set('luarBukti', [UploadedFile::fake()->image('kwitansi.jpg')])
+        ->call('simpanLuar')
+        ->assertHasNoErrors();
+
+    Http::assertSent(function (Request $r) {
+        if (! str_contains($r->url(), '/rekap/luar')) {
+            return false;
+        }
+
+        $nama = collect($r->data())->pluck('name')->all();
+
+        return ! in_array('bukti', $nama, true) && ! in_array('bukti_lain[]', $nama, true);
+    });
 });

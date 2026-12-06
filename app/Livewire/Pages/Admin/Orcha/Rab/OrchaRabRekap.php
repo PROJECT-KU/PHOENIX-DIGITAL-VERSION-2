@@ -21,6 +21,15 @@ use Livewire\WithFileUploads;
  */
 class OrchaRabRekap extends Component
 {
+    /**
+     * Batas lembar bukti untuk SATU pembayaran, sama dengan di Orcha.
+     *
+     * Ditulis dua kali dengan sengaja: ditolak di sini, admin melihat
+     * pesannya sebelum lima gambar 4 MB dikirim lewat jaringan dan diputus
+     * hosting tanpa pesan yang bisa dibaca.
+     */
+    public const BATAS_BUKTI = 5;
+
     use IsianRupiah;
     use MemanggilOrcha;
     use WithFileUploads;
@@ -40,12 +49,27 @@ class OrchaRabRekap extends Component
 
     public array $bayar = ['jenis' => 'pelunasan', 'nominal' => '', 'tanggal' => '', 'catatan' => ''];
 
+    /**
+     * Lembar bukti pembayaran — BOLEH lebih dari satu.
+     *
+     * Satu kali uang keluar sering punya beberapa kertas: kwitansi vendor,
+     * nota, bukti transfer. Lembar pertama jadi lembar utama, sisanya
+     * menempel padanya. Dulu slotnya satu, jadi lembar kedua hanya bisa
+     * masuk lewat "Ganti bukti" — yang mengarsipkan lembar pertama dan
+     * membuatnya hilang dari layar.
+     *
+     * @var mixed satu berkas atau larik berkas
+     */
     public $bukti;
 
-    /** Pembayaran yang buktinya sedang diganti. */
+    /** Pembayaran yang berkas buktinya sedang diurus. */
     public ?int $gantiUntuk = null;
 
+    /** Pengganti lembar UTAMA; yang lama diarsipkan Orcha. */
     public $buktiBaru;
+
+    /** Lembar yang DITAMBAHKAN ke pembayaran yang sudah ada. @var mixed */
+    public $lampiranBaru;
 
     /** Jendela "pengeluaran di luar RAB" sedang terbuka. */
     public bool $bukaLuar = false;
@@ -76,7 +100,7 @@ class OrchaRabRekap extends Component
      */
     public bool $luarSudahBayar = true;
 
-    /** Kwitansi pengeluaran tak terduga. */
+    /** Kwitansi pengeluaran tak terduga — boleh beberapa lembar. @var mixed */
     public $luarBukti;
 
     public function mount(int $rab): void
@@ -150,11 +174,14 @@ class OrchaRabRekap extends Component
         $this->gantiUntuk = null;
         $this->bukti = null;
         $this->buktiBaru = null;
+        $this->lampiranBaru = null;
         $this->resetValidation();
     }
 
     public function simpanBayar(): void
     {
+        $this->bukti = $this->lembarDari($this->bukti);
+
         $this->validate([
             'bayar.jenis' => 'required|string',
             'bayar.nominal' => 'required|string',
@@ -162,10 +189,12 @@ class OrchaRabRekap extends Component
             'bayar.catatan' => 'nullable|string|max:300',
             // Opsional: pembayaran yang sudah terjadi tetap harus bisa
             // dicatat walau fotonya masih di ponsel orang lain.
-            'bukti' => 'nullable|image|max:4096',
+            'bukti' => 'nullable|array|max:'.self::BATAS_BUKTI,
+            'bukti.*' => 'image|max:4096',
         ], [
             'bayar.nominal.required' => 'Isi nominalnya dulu.',
-            'bukti.image' => 'Buktinya harus berupa gambar.',
+            'bukti.*.image' => 'Buktinya harus berupa gambar.',
+            'bukti.max' => 'Satu pembayaran paling banyak '.self::BATAS_BUKTI.' lembar bukti.',
         ], [
             'bayar.nominal' => 'nominal', 'bukti' => 'bukti transfer',
         ]);
@@ -199,6 +228,7 @@ class OrchaRabRekap extends Component
         $this->gantiUntuk = $bayarId;
         $this->bayarUntuk = null;
         $this->buktiBaru = null;
+        $this->lampiranBaru = null;
         $this->resetValidation();
     }
 
@@ -210,6 +240,66 @@ class OrchaRabRekap extends Component
 
         if ($this->kirimBerkas("/rab/{$this->rabId}/rekap/bayar/{$this->gantiUntuk}/bukti", [], $this->buktiBaru)) {
             $this->tutupBayar();
+        }
+    }
+
+    /**
+     * Menambah lembar pada pembayaran yang sudah ada.
+     *
+     * Dipisahkan dari simpanGantiBukti() di layar maupun di Orcha, karena
+     * dua tombol ini berarti hal yang berlawanan: mengganti = "yang tadi
+     * salah" (yang lama diarsipkan, hilang dari layar), menambah = "ada
+     * lembar lain untuk uang keluar yang sama" (semuanya tetap tampil).
+     * Selama cuma ada tombol ganti, orang memakainya untuk menambah — dan
+     * lembar pertamanya hilang.
+     */
+    public function tambahLampiran(): void
+    {
+        $this->lampiranBaru = $this->lembarDari($this->lampiranBaru);
+
+        $this->validate([
+            'lampiranBaru' => 'required|array|min:1|max:'.(self::BATAS_BUKTI - 1),
+            'lampiranBaru.*' => 'image|max:4096',
+        ], [
+            'lampiranBaru.required' => 'Pilih berkas lembarnya dulu.',
+            'lampiranBaru.*.image' => 'Lembarnya harus berupa gambar.',
+        ], ['lampiranBaru' => 'lembar bukti']);
+
+        $lembar = $this->lampiranBaru;
+
+        try {
+            $balasan = $this->orcha()->kirim(
+                "/rab/{$this->rabId}/rekap/bayar/{$this->gantiUntuk}/lampiran",
+                [],
+                null,
+                ['bukti_lain' => $lembar],
+            );
+            $this->terisi = false;
+            $this->dispatch('order-updated', message: $balasan['pesan'] ?? 'Lembar ditambahkan.');
+            $this->tutupBayar();
+        } catch (OrchaTidakTerjangkau $e) {
+            $this->dispatch('toast-error', message: $e->getMessage());
+        }
+    }
+
+    /**
+     * Melepas satu lembar — berkasnya TIDAK dihapus dari cakram.
+     *
+     * Ditunjuk lewat JALUR, bukan nomor urut: nomor urut pada daftar yang
+     * baru digambar bisa sudah bergeser kalau ada lembar lain yang dilepas
+     * di sela-selanya, dan yang terlepas bukan yang ditunjuk.
+     */
+    public function lepasLampiran(int $bayarId, string $jalur): void
+    {
+        try {
+            $balasan = $this->orcha()->hapus(
+                "/rab/{$this->rabId}/rekap/bayar/{$bayarId}/lampiran",
+                ['jalur' => $jalur],
+            );
+            $this->terisi = false;
+            $this->dispatch('order-updated', message: $balasan['pesan'] ?? 'Lembar dilepas.');
+        } catch (OrchaTidakTerjangkau $e) {
+            $this->dispatch('toast-error', message: $e->getMessage());
         }
     }
 
@@ -259,6 +349,8 @@ class OrchaRabRekap extends Component
 
     public function simpanLuar(): void
     {
+        $this->luarBukti = $this->lembarDari($this->luarBukti);
+
         $this->validate([
             'luar.nama' => 'required|string|max:150',
             'luar.kategori' => 'required|string',
@@ -268,11 +360,13 @@ class OrchaRabRekap extends Component
             'luar.bayar_tanggal' => 'nullable|date',
             // Kwitansi boleh menyusul — yang belum berbukti DISEBUT di layar,
             // jadi ia tidak hilang diam-diam.
-            'luarBukti' => 'nullable|image|max:4096',
+            'luarBukti' => 'nullable|array|max:'.self::BATAS_BUKTI,
+            'luarBukti.*' => 'image|max:4096',
         ], [
             'luar.nama.required' => 'Sebut dulu pengeluarannya apa.',
             'luar.nominal.required' => 'Isi nominalnya dulu.',
-            'luarBukti.image' => 'Kwitansinya harus berupa gambar.',
+            'luarBukti.*.image' => 'Kwitansinya harus berupa gambar.',
+            'luarBukti.max' => 'Paling banyak '.self::BATAS_BUKTI.' lembar kwitansi.',
         ], [
             'luar.nama' => 'nama pengeluaran', 'luar.nominal' => 'nominal',
             'luar.bayar_nominal' => 'nominal yang dibayar', 'luarBukti' => 'kwitansi',
@@ -390,16 +484,47 @@ class OrchaRabRekap extends Component
     }
 
     /**
+     * Menyeragamkan isi kotak berkas jadi larik.
+     *
+     * Kotak ber-`multiple` memberi larik, kotak biasa memberi satu berkas,
+     * dan kotak yang belum disentuh memberi null. Tiga bentuk itu masuk ke
+     * satu aturan validasi `array`, jadi bentuknya diratakan di depan —
+     * bukan dicabangkan di tiap tempat yang membacanya.
+     *
+     * @return list<mixed>
+     */
+    private function lembarDari($nilai): array
+    {
+        return array_values(array_filter(
+            is_array($nilai) ? $nilai : [$nilai],
+            fn ($b) => $b !== null,
+        ));
+    }
+
+    /**
      * Kirim dengan berkas, dengan nama medan 'bukti'.
      *
      * Bukan 'gambar' seperti layar lain: Orcha memvalidasi medan bernama
      * `bukti`, dan berkas yang sampai dengan nama lain membuat validasinya
      * berkata "bukti harus berupa gambar" untuk berkas yang sebenarnya ada.
+     *
+     * Lembar PERTAMA dikirim sebagai `bukti`, sisanya sebagai `bukti_lain[]`
+     * — persis seperti yang divalidasi Orcha. Urutannya dijaga: lembar yang
+     * dipilih admin pertama tetap jadi lembar utama di sana.
      */
     private function kirimBerkas(string $jalur, array $data, $berkas): bool
     {
+        $lembar = $this->lembarDari($berkas);
+        $utama = array_shift($lembar);
+
         try {
-            $balasan = $this->orcha()->kirim($jalur, $data, $berkas, [], 'bukti');
+            $balasan = $this->orcha()->kirim(
+                $jalur,
+                $data,
+                $utama,
+                $lembar === [] ? [] : ['bukti_lain' => $lembar],
+                'bukti',
+            );
             $this->terisi = false;
             $this->dispatch('order-updated', message: $balasan['pesan'] ?? 'Tersimpan.');
 

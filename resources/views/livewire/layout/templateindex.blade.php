@@ -679,13 +679,20 @@
                 e.preventDefault();
 
                 const method = btn.dataset.action;
-                const arg = btn.dataset.arg || null;
+                // Sampai dua argumen: ada tindakan yang menunjuk BAGIAN dari
+                // sebuah baris, mis. satu lembar bukti dari sebuah
+                // pembayaran, jadi barisnya saja tidak cukup untuk
+                // menyebutkan apa yang dihapus.
+                const arg = btn.dataset.arg ?? null;
+                const arg2 = btn.dataset.arg2 ?? null;
                 const component = btn.closest('[wire\\:id]');
                 if (!method || !component) return;
 
                 const jalankan = () => {
                     const lw = Livewire.find(component.getAttribute('wire:id'));
-                    if (lw) arg ? lw.call(method, arg) : lw.call(method);
+                    if (!lw) return;
+                    const argumen = [arg, arg2].filter((a) => a !== null && a !== '');
+                    lw.call(method, ...argumen);
                 };
 
                 // SweetAlert belum termuat — tindakannya tetap jalan.

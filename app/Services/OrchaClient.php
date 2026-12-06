@@ -375,14 +375,20 @@ class OrchaClient
         return $this->bacaBalasan($balasan);
     }
 
-    public function hapus(string $jalur): array
+    /**
+     * @param  array<string, mixed>  $data  Badan permintaan, untuk penghapusan
+     *                                      yang perlu menunjuk BAGIAN dari
+     *                                      sumbernya — mis. satu lembar bukti
+     *                                      dari sebuah pembayaran.
+     */
+    public function hapus(string $jalur, array $data = []): array
     {
         if (! $this->siap()) {
             throw new OrchaTidakTerjangkau('Sambungan ke Orcha belum disetel.');
         }
 
         try {
-            $balasan = $this->permintaan()->delete($jalur);
+            $balasan = $this->permintaan()->delete($jalur, $data);
         } catch (\Throwable $e) {
             throw new OrchaTidakTerjangkau('Server Orcha tidak bisa dihubungi. Data belum dihapus.');
         }

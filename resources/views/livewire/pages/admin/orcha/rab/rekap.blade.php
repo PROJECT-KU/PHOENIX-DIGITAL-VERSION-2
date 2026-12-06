@@ -537,22 +537,63 @@ Rekap Pengeluaran || lemon
                                                     <span class="dsb-tabel-meta">{{ $p['tanggal_teks'] ?? '—' }}</span>
                                                     <span class="dsb-tabel-meta">{{ $p['oleh'] ?? '' }}</span>
 
-                                                    @if ($p['bukti'])
-                                                        <a href="{{ $p['bukti'] }}" target="_blank" rel="noopener"
-                                                            class="rk-bukti is-ada">
-                                                            <i class="bi bi-paperclip"></i>bukti
-                                                            @if ($p['bukti_diganti'] > 0)
-                                                                <span class="rk-diganti"
-                                                                    title="Bukti pernah diganti {{ $p['bukti_diganti'] }} kali; yang lama tersimpan">
-                                                                    ({{ $p['bukti_diganti'] }}×)
-                                                                </span>
-                                                            @endif
-                                                        </a>
-                                                    @else
-                                                        <span class="rk-bukti is-kosong">
-                                                            <i class="bi bi-paperclip"></i>belum ada bukti
-                                                        </span>
-                                                    @endif
+                                                    {{-- Lembar buktinya bisa lebih dari satu.
+
+                                                         Satu kali uang keluar sering punya kwitansi
+                                                         vendor, nota, DAN bukti transfer. Semuanya
+                                                         digambar sebagai lembar bernomor, supaya yang
+                                                         membuka rekap tahu ada BERAPA lembar — bukan
+                                                         cuma bahwa buktinya "ada". --}}
+                                                    <span class="rk-lembar">
+                                                        @if ($p['bukti'])
+                                                            <a href="{{ $p['bukti'] }}" target="_blank" rel="noopener"
+                                                                class="rk-bukti is-ada"
+                                                                title="Lembar 1 dari {{ $p['bukti_jumlah'] ?? 1 }}">
+                                                                <i class="bi bi-paperclip"></i>bukti
+                                                                @if ($p['bukti_diganti'] > 0)
+                                                                    <span class="rk-diganti"
+                                                                        title="Lembar utamanya pernah diganti {{ $p['bukti_diganti'] }} kali; yang lama tersimpan">
+                                                                        · diganti {{ $p['bukti_diganti'] }}×
+                                                                    </span>
+                                                                @endif
+                                                            </a>
+                                                        @else
+                                                            <span class="rk-bukti is-kosong">
+                                                                <i class="bi bi-paperclip"></i>belum ada bukti
+                                                            </span>
+                                                        @endif
+
+                                                        {{-- `?? []`: urutan deploy-nya Orcha dulu, baru
+                                                             lemon. Kalau terbalik — atau kalau lemon naik
+                                                             sendirian untuk perbaikan lain — muatan lama
+                                                             belum punya kunci ini, dan layar rekap akan
+                                                             500 total alih-alih sekadar belum menggambar
+                                                             lembar tambahan. --}}
+                                                        @foreach ($p['bukti_lain'] ?? [] as $lb)
+                                                            <span class="rk-bukti is-ada is-lembar"
+                                                                wire:key="rkl-{{ $p['id'] }}-{{ $lb['urutan'] }}">
+                                                                {{-- "lembar 2", bukan "2" telanjang. Di sebelahnya
+                                                                     sudah ada angka yang artinya lain (berapa kali
+                                                                     lembar utama diganti), dan deret "… 1× 2 3"
+                                                                     tidak bisa dibaca siapa pun. --}}
+                                                                <a href="{{ $lb['tautan'] }}" target="_blank" rel="noopener"
+                                                                    title="Buka lembar ke-{{ $lb['urutan'] }}">lembar {{ $lb['urutan'] }}</a>
+                                                                {{-- Melepas lembar TIDAK menghapus berkasnya dari
+                                                                     cakram — ia pindah ke arsip. Kalimat itu ikut
+                                                                     di kotak konfirmasinya, karena yang menekan
+                                                                     tombol ini sedang memegang catatan uang. --}}
+                                                                <button type="button" class="rk-lembar-lepas pcek-konfirmasi"
+                                                                    data-action="lepasLampiran" data-arg="{{ $p['id'] }}"
+                                                                    data-arg2="{{ $lb['jalur'] }}"
+                                                                    data-title="Lepas lembar ke-{{ $lb['urutan'] }}?"
+                                                                    data-text="Berkasnya tetap tersimpan di arsip, hanya tidak lagi tampil di sini."
+                                                                    data-confirm="Lepas" data-icon="question"
+                                                                    title="Lepas lembar ini">
+                                                                    <i class="bi bi-x"></i>
+                                                                </button>
+                                                            </span>
+                                                        @endforeach
+                                                    </span>
 
                                                     <div class="rk-bayar-aksi">
                                                         <button type="button" wire:click="bukaGanti({{ $p['id'] }})"
@@ -582,20 +623,55 @@ Rekap Pengeluaran || lemon
                                                         </span>
                                                     @endif
 
+                                                    {{-- DUA tindakan, dan labelnya sengaja tidak
+                                                         sama-sama "unggah".
+
+                                                         Menambah lembar membiarkan yang sudah ada tetap
+                                                         tampil; mengganti lembar utama mengarsipkannya —
+                                                         berkasnya aman, tetapi hilang dari layar. Selama
+                                                         yang tersedia cuma tombol ganti, orang
+                                                         memakainya untuk menambah, dan lembar
+                                                         pertamanya hilang tanpa ada yang terasa
+                                                         salah. --}}
                                                     @if ($gantiUntuk === $p['id'])
                                                         <div class="rk-unggah">
-                                                            <input type="file" accept="image/*" wire:model="buktiBaru"
-                                                                class="dsb-isian">
-                                                            @error('buktiBaru')<span class="dsb-galat">{{ $message }}</span>@enderror
-                                                            <div class="rk-unggah-aksi">
-                                                                <button type="button" wire:click="tutupBayar"
-                                                                    class="dsb-tombol is-lembut is-kecil">Batal</button>
-                                                                <button type="button" wire:click="simpanGantiBukti"
-                                                                    wire:loading.attr="disabled" wire:target="simpanGantiBukti,buktiBaru"
-                                                                    class="dsb-tombol is-utama is-kecil">
-                                                                    <span class="dsb-putar" wire:loading wire:target="simpanGantiBukti,buktiBaru"></span>
-                                                                    <span>Simpan Bukti</span>
-                                                                </button>
+                                                            <div class="rk-unggah-bagian">
+                                                                <span class="rk-unggah-judul">Tambah lembar</span>
+                                                                <span class="dsb-kartu-sub">Kwitansi, nota, atau bukti
+                                                                    transfer lain untuk pembayaran yang sama. Yang sudah
+                                                                    ada tetap tampil. Boleh pilih beberapa sekaligus.</span>
+                                                                <input type="file" accept="image/*" multiple
+                                                                    wire:model="lampiranBaru" class="dsb-isian">
+                                                                @error('lampiranBaru')<span class="dsb-galat">{{ $message }}</span>@enderror
+                                                                @error('lampiranBaru.*')<span class="dsb-galat">{{ $message }}</span>@enderror
+                                                                <div class="rk-unggah-aksi">
+                                                                    <button type="button" wire:click="tambahLampiran"
+                                                                        wire:loading.attr="disabled" wire:target="tambahLampiran,lampiranBaru"
+                                                                        class="dsb-tombol is-utama is-kecil">
+                                                                        <span class="dsb-putar" wire:loading wire:target="tambahLampiran,lampiranBaru"></span>
+                                                                        <span>Tambah Lembar</span>
+                                                                    </button>
+                                                                </div>
+                                                            </div>
+
+                                                            <div class="rk-unggah-bagian">
+                                                                <span class="rk-unggah-judul">{{ $p['bukti'] ? 'Ganti lembar utama' : 'Unggah lembar utama' }}</span>
+                                                                <span class="dsb-kartu-sub">Untuk lembar pertama yang
+                                                                    salah foto. Yang lama tetap tersimpan di arsip,
+                                                                    tetapi tidak lagi tampil di sini.</span>
+                                                                <input type="file" accept="image/*" wire:model="buktiBaru"
+                                                                    class="dsb-isian">
+                                                                @error('buktiBaru')<span class="dsb-galat">{{ $message }}</span>@enderror
+                                                                <div class="rk-unggah-aksi">
+                                                                    <button type="button" wire:click="tutupBayar"
+                                                                        class="dsb-tombol is-lembut is-kecil">Batal</button>
+                                                                    <button type="button" wire:click="simpanGantiBukti"
+                                                                        wire:loading.attr="disabled" wire:target="simpanGantiBukti,buktiBaru"
+                                                                        class="dsb-tombol is-lembut is-kecil">
+                                                                        <span class="dsb-putar" wire:loading wire:target="simpanGantiBukti,buktiBaru"></span>
+                                                                        <span>Simpan Lembar Utama</span>
+                                                                    </button>
+                                                                </div>
                                                             </div>
                                                         </div>
                                                     @endif
@@ -630,9 +706,10 @@ Rekap Pengeluaran || lemon
                                                     <input type="date" wire:model="bayar.tanggal" class="dsb-isian">
                                                 </label>
                                                 <label class="rk-medan is-lebar">
-                                                    <span>Bukti transfer <span class="dsb-label-ket">boleh menyusul</span></span>
-                                                    <input type="file" accept="image/*" wire:model="bukti" class="dsb-isian">
+                                                    <span>Bukti transfer <span class="dsb-label-ket">boleh beberapa lembar, boleh menyusul</span></span>
+                                                    <input type="file" accept="image/*" multiple wire:model="bukti" class="dsb-isian">
                                                     @error('bukti')<span class="dsb-galat">{{ $message }}</span>@enderror
+                                                    @error('bukti.*')<span class="dsb-galat">{{ $message }}</span>@enderror
                                                 </label>
                                                 <label class="rk-medan is-lebar">
                                                     <span>Catatan</span>
@@ -912,11 +989,16 @@ Rekap Pengeluaran || lemon
                             <div class="dsb-medan">
                                 <label class="dsb-label" for="rk-jl-bukti">
                                     Kwitansi atau bukti transfer
-                                    <span class="dsb-label-ket">boleh menyusul</span>
+                                    <span class="dsb-label-ket">boleh beberapa lembar, boleh menyusul</span>
                                 </label>
-                                <input id="rk-jl-bukti" type="file" accept="image/*" wire:model="luarBukti"
+                                {{-- Jamak: pengeluaran dadakan justru yang paling sering
+                                     berkertas banyak — kwitansi bengkel, nota suku cadang,
+                                     dan foto struk parkirnya sekalian. --}}
+                                <input id="rk-jl-bukti" type="file" accept="image/*" multiple
+                                    wire:model="luarBukti"
                                     class="dsb-isian @error('luarBukti') is-galat @enderror">
                                 @error('luarBukti')<span class="dsb-galat">{{ $message }}</span>@enderror
+                                @error('luarBukti.*')<span class="dsb-galat">{{ $message }}</span>@enderror
                             </div>
                         @endif
                     </div>
@@ -1123,6 +1205,28 @@ Rekap Pengeluaran || lemon
         .rk-bukti.is-kosong { color: var(--dsb-awas, #b45309); }
         .rk-diganti { font-weight: 700; }
 
+        /* Deret lembar bukti. Nomornya terbaca sebagai nomor, bukan sebagai
+           tautan kedua yang isinya misterius: lembar 1 tetap bertulis "bukti",
+           sisanya cuma angka yang menempel di sebelahnya. */
+        .rk-lembar { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .rk-bukti.is-lembar {
+            gap: 2px; padding: 1px 2px 1px 6px; border: 1px solid #c7d2fe;
+            border-radius: 999px; background: #eef2ff; text-decoration: none;
+        }
+        .rk-bukti.is-lembar a {
+            color: #4338ca; text-decoration: none; font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }
+        .rk-lembar-lepas {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 17px; height: 17px; padding: 0; border: 0; border-radius: 50%;
+            background: transparent; color: #818cf8; cursor: pointer; line-height: 1;
+        }
+        /* Merahnya muncul HANYA di tombol lepasnya, dan hanya saat disentuh:
+           deret lembar yang sebagian merah terbaca seperti lembar yang
+           bermasalah, padahal yang merah itu tindakannya. */
+        .rk-lembar-lepas:hover { background: #fee2e2; color: #b91c1c; }
+
         /* Baris sendiri di bawah angkanya, bukan disisipkan di deretnya:
            catatan panjangnya tidak tentu, dan yang disambung di tengah deret
            mendorong bukti serta tombolnya ke baris berikutnya — deret uang
@@ -1137,6 +1241,17 @@ Rekap Pengeluaran || lemon
 
         .rk-unggah { flex: 1 1 100%; display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
         .rk-unggah-aksi { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
+        /* Dua bagian dipisahkan garis, bukan cuma dijejer: keduanya berisi
+           kotak berkas yang mirip, dan yang dibedakan di sini justru
+           AKIBATNYA — menambah membiarkan semuanya tampil, mengganti
+           mengarsipkan yang lama. */
+        .rk-unggah-bagian { display: flex; flex-direction: column; gap: 5px; }
+        .rk-unggah-bagian + .rk-unggah-bagian {
+            margin-top: 10px; padding-top: 10px;
+            border-top: 1px dashed var(--dsb-tepi, #e9edf3);
+        }
+        .rk-unggah-judul { font-weight: 700; font-size: .8rem; color: var(--dsb-teks, #1f2937); }
 
         .rk-tambah {
             margin-top: 11px; padding-top: 11px;
