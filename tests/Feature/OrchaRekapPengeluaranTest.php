@@ -2426,9 +2426,9 @@ test('tiap jendela memberi jarak antar-medannya', function () {
      */
     $isi = file_get_contents(resource_path('views/livewire/pages/admin/orcha/rab/rekap.blade.php'));
 
-    // Empat jendela di layar ini: luar RAB, bayar borongan, dokumen
-    // tagihan, dan pemasukan lain.
-    expect(substr_count($isi, '<div class="dsb-jendela-isi rk-jendela-isi">'))->toBe(4)
+    // Tujuh jendela di layar ini: luar RAB, catat/perbaiki/unggah
+    // pembayaran, bayar borongan, dokumen tagihan, dan pemasukan lain.
+    expect(substr_count($isi, '<div class="dsb-jendela-isi rk-jendela-isi">'))->toBe(7)
         ->and($isi)->toContain('.rk-jendela-isi { display: flex; flex-direction: column; gap: 18px; }')
         // Jarak label ke kotaknya sendiri harus jelas lebih rapat daripada
         // jarak antar-medan; kalau sama, label terbaca milik keduanya.
@@ -2484,4 +2484,61 @@ test('tombol aksi pembayaran seukuran tombol di kartu pemasukan', function () {
         // Dan tidak ada lagi tombol ikon berbantalan tombol bertulisan di
         // baris pembayaran.
         ->not->toContain('class="dsb-tombol is-lembut is-kecil" title="Perbaiki nominal');
+});
+
+test('catat, perbaiki, dan unggah bukti pembayaran jadi jendela, bukan panel dalam tabel', function () {
+    /*
+     | Ketiganya dulu mekar DI DALAM tabel. Satu panel terbuka mendorong
+     | seluruh baris di bawahnya turun setengah layar, dan yang sedang
+     | dibandingkan orang — baris biaya di atas dan di bawahnya — terdorong
+     | keluar pandangan tepat saat ia mengetik angkanya.
+     */
+    palsukanRekap([barisRekap(['bayar' => [bayarRekap()]])]);
+
+    foreach ([
+        ['bukaBayar', 31, 'Catat pembayaran'],
+        ['bukaUbahBayar', 55, 'Perbaiki pembayaran'],
+        ['bukaGanti', 55, 'Lembar bukti pembayaran'],
+    ] as [$metode, $arg, $judul]) {
+        $html = Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+            ->call($metode, $arg)->html();
+
+        expect($html)
+            ->toContain('<div class="ts-modal">')
+            ->toContain($judul)
+            // Dan memakai pembungkus pemberi jarak yang sama dengan jendela
+            // lain, bukan kelas panelnya sendiri.
+            ->toContain('dsb-jendela-isi rk-jendela-isi');
+    }
+});
+
+test('panel lama di dalam tabel sudah tidak ada', function () {
+    palsukanRekap([barisRekap(['bayar' => [bayarRekap()]])]);
+
+    $isi = file_get_contents(resource_path('views/livewire/pages/admin/orcha/rab/rekap.blade.php'));
+
+    expect($isi)
+        ->not->toContain('<div class="rk-tambah">')
+        ->not->toContain('<div class="rk-tambah is-ubah">')
+        ->not->toContain('<div class="rk-unggah">')
+        /*
+         | Sub-baris tidak lagi perlu terbuka demi panel bayar: ia hanya
+         | terbit kalau memang ADA pembayarannya.
+         */
+        ->toContain("@if (0 < count(\$b['bayar']))");
+});
+
+test('bagian sudah-dibayar memakai jarak yang sama dengan jendela lain', function () {
+    /*
+     | Bagian itu pembungkus tersendiri, jadi jarak antar-medan milik
+     | jendela tidak sampai ke dalamnya — dan selama angkanya berbeda,
+     | separuh bawah jendela terasa lebih rapat daripada separuh atas tanpa
+     | ada yang bisa menunjuk sebabnya.
+     */
+    $isi = file_get_contents(resource_path('views/livewire/pages/admin/orcha/rab/rekap.blade.php'));
+
+    expect($isi)
+        ->toContain('.rk-jendela-isi { display: flex; flex-direction: column; gap: 18px; }')
+        ->toContain("display: flex; flex-direction: column; gap: 18px;\n            padding-top: 18px;")
+        ->and(substr_count($isi, 'gap: 14px'))->toBe(0);
 });

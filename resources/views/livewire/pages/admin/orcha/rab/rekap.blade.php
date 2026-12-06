@@ -795,23 +795,13 @@ Rekap Pengeluaran || lemon
                                                  baris selebar tabel, bukan dijejalkan ke dalam sel:
                                                  isinya punya lebarnya sendiri dan akan meremas
                                                  seluruh kolom kalau dipaksa masuk satu kolom. --}}
-                                            {{-- Dua hal yang keduanya disengaja.
-
-                                                 Pertama: "0 <", bukan tanda lebih-dari. Pemindai
-                                                 penanda morph Livewire membaca teks sesudah direktif
-                                                 sampai "<" berikutnya; tanda lebih-dari di situ
-                                                 membuatnya melewatkan penanda PEMBUKA sementara
-                                                 penutupnya tetap dipasang.
-
-                                                 Kedua: syarat pembayarannya ditaruh BELAKANGAN. Kalau
-                                                 ia di depan, awalan syarat ini sama persis dengan
-                                                 syarat di dalamnya — dan kesamaan awalan itu sendiri
-                                                 sudah cukup membuat pemindainya melewatkan penanda
-                                                 yang di dalam.
-
-                                                 Halamannya tetap tergambar dengan penanda timpang;
-                                                 yang rusak pembaruan Livewire sesudahnya. --}}
-                                            @if ($bayarUntuk === $b['biaya_id'] || 0 < count($b['bayar']))
+                                            {{-- "0 <", bukan tanda lebih-dari. Pemindai penanda morph
+                                                 Livewire membaca teks sesudah direktif sampai "<"
+                                                 berikutnya; tanda lebih-dari di situ membuatnya
+                                                 melewatkan penanda PEMBUKA sementara penutupnya tetap
+                                                 dipasang. Halamannya tetap tergambar dengan penanda
+                                                 timpang; yang rusak pembaruan Livewire sesudahnya. --}}
+                                            @if (0 < count($b['bayar']))
                                                 <tr class="rk-subbaris" wire:key="rks-{{ $b['biaya_id'] }}">
                                                     <td colspan="6">
                                     {{-- Pembayaran yang sudah tercatat --}}
@@ -999,152 +989,13 @@ Rekap Pengeluaran || lemon
                                                          memakainya untuk menambah, dan lembar
                                                          pertamanya hilang tanpa ada yang terasa
                                                          salah. --}}
-                                                    @if ($ubahBayarUntuk === $p['id'])
-                                                        <div class="rk-tambah is-ubah">
-                                                            <div class="rk-tambah-rak">
-                                                                <label class="rk-medan">
-                                                                    <span>Jenis</span>
-                                                                    <select wire:model="bayar.jenis" class="dsb-isian">
-                                                                        @foreach ($jenisBayar as $kunci => $label)
-                                                                            <option value="{{ $kunci }}" @selected($this->bayar['jenis'] === (string) $kunci)>{{ $label }}</option>
-                                                                        @endforeach
-                                                                    </select>
-                                                                </label>
-                                                                <label class="rk-medan">
-                                                                    <span>Nominal</span>
-                                                                    <div class="orcha-rupiah">
-                                                                        <input type="text" inputmode="numeric" wire:model.blur="bayar.nominal"
-                                                                            class="orcha-uang dsb-isian @error('bayar.nominal') is-galat @enderror">
-                                                                    </div>
-                                                                    @error('bayar.nominal')<span class="dsb-galat">{{ $message }}</span>@enderror
-                                                                </label>
-                                                                <label class="rk-medan">
-                                                                    <span>Tanggal</span>
-                                                                    <input type="date" wire:model="bayar.tanggal" class="dsb-isian">
-                                                                </label>
-                                                                <label class="rk-medan is-lebar">
-                                                                    <span>Catatan</span>
-                                                                    <input type="text" maxlength="300" wire:model="bayar.catatan" class="dsb-isian">
-                                                                </label>
-                                                            </div>
-                                                            {{-- Disebut, bukan diandaikan: yang memperbaiki
-                                                                 nominal sering mengira buktinya ikut
-                                                                 terhapus, lalu mengunggah ulang
-                                                                 semuanya. --}}
-                                                            <span class="dsb-kartu-sub">
-                                                                <i class="bi bi-paperclip"></i> Lembar buktinya tidak
-                                                                tersentuh — menggantinya lewat tombol unggah.
-                                                            </span>
-                                                            <div class="rk-unggah-aksi">
-                                                                <button type="button" wire:click="tutupBayar" class="dsb-tombol is-lembut is-kecil">Batal</button>
-                                                                <button type="button" wire:click="simpanUbahBayar"
-                                                                    wire:loading.attr="disabled" wire:target="simpanUbahBayar"
-                                                                    class="dsb-tombol is-utama is-kecil">
-                                                                    <span class="dsb-putar" wire:loading wire:target="simpanUbahBayar"></span>
-                                                                    <span>Simpan Perbaikan</span>
-                                                                </button>
-                                                            </div>
-                                                        </div>
-                                                    @endif
 
-                                                    @if ($gantiUntuk === $p['id'])
-                                                        <div class="rk-unggah">
-                                                            <div class="rk-unggah-bagian">
-                                                                <span class="rk-unggah-judul">Tambah lembar</span>
-                                                                <span class="dsb-kartu-sub">Kwitansi, nota, atau bukti
-                                                                    transfer lain untuk pembayaran yang sama. Yang sudah
-                                                                    ada tetap tampil. Boleh pilih beberapa sekaligus.</span>
-                                                                <input type="file" accept="image/*,.pdf" multiple
-                                                                    wire:model="lampiranBaru" class="dsb-isian">
-                                                                @error('lampiranBaru')<span class="dsb-galat">{{ $message }}</span>@enderror
-                                                                @error('lampiranBaru.*')<span class="dsb-galat">{{ $message }}</span>@enderror
-                                                                <div class="rk-unggah-aksi">
-                                                                    <button type="button" wire:click="tambahLampiran"
-                                                                        wire:loading.attr="disabled" wire:target="tambahLampiran,lampiranBaru"
-                                                                        class="dsb-tombol is-utama is-kecil">
-                                                                        <span class="dsb-putar" wire:loading wire:target="tambahLampiran,lampiranBaru"></span>
-                                                                        <span>Tambah Lembar</span>
-                                                                    </button>
-                                                                </div>
-                                                            </div>
-
-                                                            <div class="rk-unggah-bagian">
-                                                                <span class="rk-unggah-judul">{{ $p['bukti'] ? 'Ganti lembar utama' : 'Unggah lembar utama' }}</span>
-                                                                <span class="dsb-kartu-sub">Untuk lembar pertama yang
-                                                                    salah foto. Yang lama tetap tersimpan di arsip,
-                                                                    tetapi tidak lagi tampil di sini.</span>
-                                                                <input type="file" accept="image/*,.pdf" wire:model="buktiBaru"
-                                                                    class="dsb-isian">
-                                                                @error('buktiBaru')<span class="dsb-galat">{{ $message }}</span>@enderror
-                                                                <div class="rk-unggah-aksi">
-                                                                    <button type="button" wire:click="tutupBayar"
-                                                                        class="dsb-tombol is-lembut is-kecil">Batal</button>
-                                                                    <button type="button" wire:click="simpanGantiBukti"
-                                                                        wire:loading.attr="disabled" wire:target="simpanGantiBukti,buktiBaru"
-                                                                        class="dsb-tombol is-lembut is-kecil">
-                                                                        <span class="dsb-putar" wire:loading wire:target="simpanGantiBukti,buktiBaru"></span>
-                                                                        <span>Simpan Lembar Utama</span>
-                                                                    </button>
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    @endif
                                                 </div>
                                             @endforeach
                                         </div>
                                     @endif
 
                                     {{-- Panel tambah pembayaran --}}
-                                    @if ($bayarUntuk === $b['biaya_id'])
-                                        <div class="rk-tambah">
-                                            <div class="rk-tambah-rak">
-                                                <label class="rk-medan">
-                                                    <span>Jenis</span>
-                                                    <select wire:model="bayar.jenis" class="dsb-isian">
-                                                        @foreach ($jenisBayar as $kunci => $label)
-                                                            <option value="{{ $kunci }}" @selected($this->bayar['jenis'] === (string) $kunci)>{{ $label }}</option>
-                                                        @endforeach
-                                                    </select>
-                                                </label>
-                                                <label class="rk-medan">
-                                                    <span>Nominal</span>
-                                                    <div class="orcha-rupiah">
-                                                        <input type="text" inputmode="numeric" wire:model.blur="bayar.nominal"
-                                                            class="orcha-uang dsb-isian @error('bayar.nominal') is-galat @enderror"
-                                                            placeholder="500.000">
-                                                    </div>
-                                                    @error('bayar.nominal')<span class="dsb-galat">{{ $message }}</span>@enderror
-                                                </label>
-                                                <label class="rk-medan">
-                                                    <span>Tanggal</span>
-                                                    <input type="date" wire:model="bayar.tanggal" class="dsb-isian">
-                                                </label>
-                                                <label class="rk-medan is-lebar">
-                                                    <span>Bukti transfer <span class="dsb-label-ket">gambar atau PDF, boleh beberapa lembar, boleh menyusul</span></span>
-                                                    <input type="file" accept="image/*,.pdf" multiple wire:model="bukti" class="dsb-isian">
-                                                    @error('bukti')<span class="dsb-galat">{{ $message }}</span>@enderror
-                                                    @error('bukti.*')<span class="dsb-galat">{{ $message }}</span>@enderror
-                                                </label>
-                                                <label class="rk-medan is-lebar">
-                                                    <span>Catatan</span>
-                                                    <input type="text" maxlength="300" wire:model="bayar.catatan"
-                                                        class="dsb-isian" placeholder="mis. transfer BCA a.n. Fave">
-                                                </label>
-                                            </div>
-                                            <div class="rk-unggah-aksi">
-                                                <button type="button" wire:click="tutupBayar" class="dsb-tombol is-lembut">
-                                                    <i class="bi bi-x-lg"></i><span>Batal</span>
-                                                </button>
-                                                <button type="button" wire:click="simpanBayar"
-                                                    wire:loading.attr="disabled" wire:target="simpanBayar,bukti"
-                                                    class="dsb-tombol is-utama">
-                                                    <i class="bi bi-check2-circle" wire:loading.remove wire:target="simpanBayar,bukti"></i>
-                                                    <span class="dsb-putar" wire:loading wire:target="simpanBayar,bukti"></span>
-                                                    <span>Catat Pembayaran</span>
-                                                </button>
-                                            </div>
-                                        </div>
-                                    @endif
                                                     </td>
                                                 </tr>
                                             @endif
@@ -1736,6 +1587,279 @@ Rekap Pengeluaran || lemon
                     </span>
                 </div>
             </form>
+        </div>
+    @endif
+
+    {{-- ============ JENDELA: CATAT / PERBAIKI / UNGGAH PEMBAYARAN ============
+
+         Ketiganya dulu panel yang mekar DI DALAM tabel. Satu panel terbuka
+         mendorong seluruh baris di bawahnya turun setengah layar, dan yang
+         sedang dibandingkan orang — baris biaya di atas dan di bawahnya —
+         terdorong keluar pandangan tepat saat ia mengetik angkanya.
+
+         @php DI LUAR @if: pemindai penanda morph membaca teks sesudah
+         direktif sampai "<" berikutnya, dan "->firstWhere(...)" penuh tanda
+         lebih-dari. --}}
+    @php($barisBayar = collect($barisSemua)->firstWhere('biaya_id', $bayarUntuk) ?? [])
+    @php($semuaBayar = collect($barisSemua)->flatMap(fn ($b) => $b['bayar'] ?? []))
+    @php($pUbah = $semuaBayar->firstWhere('id', $ubahBayarUntuk) ?? [])
+    @php($pGanti = $semuaBayar->firstWhere('id', $gantiUntuk) ?? [])
+
+    @if ($bayarUntuk !== null)
+        <div class="ts-modal-back" wire:click="tutupBayar"></div>
+        <div class="ts-modal">
+            <form class="ts-modal-card dsb is-datar" role="dialog" aria-modal="true"
+                aria-label="Catat pembayaran ke vendor"
+                wire:submit="simpanBayar"
+                x-on:keydown.escape.window="$wire.tutupBayar()">
+                <div class="dsb-jendela-kepala">
+                    <span class="dsb-ikon is-kecil" style="--c: #6d28d9">
+                        <i class="bi bi-plus-circle"></i>
+                    </span>
+                    <span class="dsb-jendela-teks">
+                        <h5 class="dsb-jendela-judul">Catat pembayaran</h5>
+                        <span class="dsb-kartu-sub">
+                            {{ $barisBayar['nama'] ?? '' }}@if (! empty($barisBayar['vendor'])) — {{ $barisBayar['vendor'] }}@endif
+                        </span>
+                    </span>
+                    <button type="button" class="dsb-jendela-tutup" wire:click="tutupBayar" title="Tutup">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+
+                <div class="dsb-jendela-isi rk-jendela-isi">
+                    <div class="rk-jendela-rak">
+                        <div class="dsb-medan">
+                            <label class="dsb-label" for="rk-bayar-jenis">Jenis</label>
+                            <select id="rk-bayar-jenis" wire:model="bayar.jenis" class="dsb-isian">
+                                @foreach ($jenisBayar as $kunci => $label)
+                                    <option value="{{ $kunci }}" @selected($this->bayar['jenis'] === (string) $kunci)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="dsb-medan">
+                            <label class="dsb-label" for="rk-bayar-nominal">Nominal</label>
+                            <div class="orcha-rupiah">
+                                <input id="rk-bayar-nominal" type="text" inputmode="numeric"
+                                    wire:model.blur="bayar.nominal"
+                                    class="orcha-uang dsb-isian @error('bayar.nominal') is-galat @enderror"
+                                    placeholder="500.000">
+                            </div>
+                            @error('bayar.nominal')<span class="dsb-galat">{{ $message }}</span>@enderror
+                        </div>
+                    </div>
+
+                    <div class="rk-jendela-rak">
+                        <div class="dsb-medan">
+                            <label class="dsb-label" for="rk-bayar-tanggal">Tanggal</label>
+                            <input id="rk-bayar-tanggal" type="date" wire:model="bayar.tanggal" class="dsb-isian">
+                        </div>
+                        <div class="dsb-medan">
+                            <label class="dsb-label" for="rk-bayar-catatan">Catatan</label>
+                            <input id="rk-bayar-catatan" type="text" maxlength="300" wire:model="bayar.catatan"
+                                class="dsb-isian" placeholder="mis. transfer BCA a.n. Fave">
+                        </div>
+                    </div>
+
+                    <div class="dsb-medan">
+                        <label class="dsb-label" for="rk-bayar-bukti">
+                            Bukti transfer
+                            <span class="dsb-label-ket">gambar atau PDF, boleh beberapa lembar, boleh menyusul</span>
+                        </label>
+                        <input id="rk-bayar-bukti" type="file" accept="image/*,.pdf" multiple
+                            wire:model="bukti" class="dsb-isian @error('bukti') is-galat @enderror">
+                        @error('bukti')<span class="dsb-galat">{{ $message }}</span>@enderror
+                        @error('bukti.*')<span class="dsb-galat">{{ $message }}</span>@enderror
+                    </div>
+                </div>
+
+                <div class="dsb-jendela-kaki rk-jluar-kaki">
+                    <span class="dsb-jendela-kaki-ket">
+                        <i class="bi bi-info-circle"></i>
+                        <span>Buktinya boleh menyusul — yang belum berbukti disebut di layar.</span>
+                    </span>
+                    <span class="dsb-jendela-aksi">
+                        <button type="button" wire:click="tutupBayar" class="dsb-tombol is-lembut">Batal</button>
+                        <button type="submit" wire:loading.attr="disabled" wire:target="simpanBayar,bukti"
+                            class="dsb-tombol is-utama">
+                            <span wire:loading.remove wire:target="simpanBayar,bukti"><i class="bi bi-check2-circle"></i></span>
+                            <span class="dsb-putar is-kecil" wire:loading wire:target="simpanBayar,bukti"></span>
+                            <span>Catat Pembayaran</span>
+                        </button>
+                    </span>
+                </div>
+            </form>
+        </div>
+    @endif
+
+    @if ($ubahBayarUntuk !== null)
+        <div class="ts-modal-back" wire:click="tutupBayar"></div>
+        <div class="ts-modal">
+            <form class="ts-modal-card dsb is-datar" role="dialog" aria-modal="true"
+                aria-label="Perbaiki pembayaran"
+                wire:submit="simpanUbahBayar"
+                x-on:keydown.escape.window="$wire.tutupBayar()">
+                <div class="dsb-jendela-kepala">
+                    <span class="dsb-ikon is-kecil" style="--c: #818cf8">
+                        <i class="bi bi-pencil"></i>
+                    </span>
+                    <span class="dsb-jendela-teks">
+                        <h5 class="dsb-jendela-judul">Perbaiki pembayaran</h5>
+                        <span class="dsb-kartu-sub">
+                            {{ $pUbah['jenis_label'] ?? '' }} {{ $pUbah['nominal_teks'] ?? '' }}
+                            @if (! empty($pUbah['tanggal_teks'])) · {{ $pUbah['tanggal_teks'] }}@endif
+                        </span>
+                    </span>
+                    <button type="button" class="dsb-jendela-tutup" wire:click="tutupBayar" title="Tutup">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+
+                <div class="dsb-jendela-isi rk-jendela-isi">
+                    <div class="rk-jendela-rak">
+                        <div class="dsb-medan">
+                            <label class="dsb-label" for="rk-ubah-jenis">Jenis</label>
+                            <select id="rk-ubah-jenis" wire:model="bayar.jenis" class="dsb-isian">
+                                @foreach ($jenisBayar as $kunci => $label)
+                                    <option value="{{ $kunci }}" @selected($this->bayar['jenis'] === (string) $kunci)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="dsb-medan">
+                            <label class="dsb-label" for="rk-ubah-nominal">Nominal</label>
+                            <div class="orcha-rupiah">
+                                <input id="rk-ubah-nominal" type="text" inputmode="numeric"
+                                    wire:model.blur="bayar.nominal"
+                                    class="orcha-uang dsb-isian @error('bayar.nominal') is-galat @enderror">
+                            </div>
+                            @error('bayar.nominal')<span class="dsb-galat">{{ $message }}</span>@enderror
+                        </div>
+                    </div>
+
+                    <div class="rk-jendela-rak">
+                        <div class="dsb-medan">
+                            <label class="dsb-label" for="rk-ubah-tanggal">Tanggal</label>
+                            <input id="rk-ubah-tanggal" type="date" wire:model="bayar.tanggal" class="dsb-isian">
+                        </div>
+                        <div class="dsb-medan">
+                            <label class="dsb-label" for="rk-ubah-catatan">Catatan</label>
+                            <input id="rk-ubah-catatan" type="text" maxlength="300"
+                                wire:model="bayar.catatan" class="dsb-isian">
+                        </div>
+                    </div>
+
+                    {{-- Disebut, bukan diandaikan: yang memperbaiki nominal sering
+                         mengira buktinya ikut terhapus, lalu mengunggah ulang
+                         semuanya. --}}
+                    <div class="rk-jluar-guna">
+                        <i class="bi bi-paperclip"></i>
+                        <span>Lembar buktinya <strong>tidak tersentuh</strong> — menggantinya lewat
+                            tombol unggah di baris pembayarannya.</span>
+                    </div>
+                </div>
+
+                <div class="dsb-jendela-kaki rk-jluar-kaki">
+                    <span class="dsb-jendela-kaki-ket">
+                        <i class="bi bi-clock-history"></i>
+                        <span>Nilai lamanya ikut tercatat di jejak audit.</span>
+                    </span>
+                    <span class="dsb-jendela-aksi">
+                        <button type="button" wire:click="tutupBayar" class="dsb-tombol is-lembut">Batal</button>
+                        <button type="submit" wire:loading.attr="disabled" wire:target="simpanUbahBayar"
+                            class="dsb-tombol is-utama">
+                            <span wire:loading.remove wire:target="simpanUbahBayar"><i class="bi bi-check2-circle"></i></span>
+                            <span class="dsb-putar is-kecil" wire:loading wire:target="simpanUbahBayar"></span>
+                            <span>Simpan Perbaikan</span>
+                        </button>
+                    </span>
+                </div>
+            </form>
+        </div>
+    @endif
+
+    @if ($gantiUntuk !== null)
+        <div class="ts-modal-back" wire:click="tutupBayar"></div>
+        <div class="ts-modal">
+            <div class="ts-modal-card dsb is-datar" role="dialog" aria-modal="true"
+                aria-label="Lembar bukti pembayaran"
+                x-on:keydown.escape.window="$wire.tutupBayar()">
+                <div class="dsb-jendela-kepala">
+                    <span class="dsb-ikon is-kecil" style="--c: #0369a1">
+                        <i class="bi bi-upload"></i>
+                    </span>
+                    <span class="dsb-jendela-teks">
+                        <h5 class="dsb-jendela-judul">Lembar bukti pembayaran</h5>
+                        <span class="dsb-kartu-sub">
+                            {{ $pGanti['jenis_label'] ?? '' }} {{ $pGanti['nominal_teks'] ?? '' }}
+                        </span>
+                    </span>
+                    <button type="button" class="dsb-jendela-tutup" wire:click="tutupBayar" title="Tutup">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+
+                <div class="dsb-jendela-isi rk-jendela-isi">
+                    {{-- DUA tindakan, dan labelnya sengaja tidak sama-sama
+                         "unggah". Menambah lembar membiarkan yang sudah ada tetap
+                         tampil; mengganti lembar utama mengarsipkannya — berkasnya
+                         aman, tetapi hilang dari layar. Selama yang tersedia cuma
+                         tombol ganti, orang memakainya untuk menambah, dan lembar
+                         pertamanya hilang tanpa ada yang terasa salah. --}}
+                    <div class="dsb-medan">
+                        <label class="dsb-label" for="rk-lampiran">
+                            Tambah lembar
+                            <span class="dsb-label-ket">yang sudah ada tetap tampil</span>
+                        </label>
+                        <span class="dsb-kartu-sub">
+                            Kwitansi, nota, atau bukti transfer lain untuk pembayaran yang sama.
+                            Boleh pilih beberapa sekaligus.
+                        </span>
+                        <input id="rk-lampiran" type="file" accept="image/*,.pdf" multiple
+                            wire:model="lampiranBaru" class="dsb-isian @error('lampiranBaru') is-galat @enderror">
+                        @error('lampiranBaru')<span class="dsb-galat">{{ $message }}</span>@enderror
+                        @error('lampiranBaru.*')<span class="dsb-galat">{{ $message }}</span>@enderror
+                        <span class="rk-jendela-aksi-medan">
+                            <button type="button" wire:click="tambahLampiran"
+                                wire:loading.attr="disabled" wire:target="tambahLampiran,lampiranBaru"
+                                class="dsb-tombol is-utama is-kecil">
+                                <span class="dsb-putar" wire:loading wire:target="tambahLampiran,lampiranBaru"></span>
+                                <span>Tambah Lembar</span>
+                            </button>
+                        </span>
+                    </div>
+
+                    <div class="dsb-medan rk-jendela-pisah">
+                        <label class="dsb-label" for="rk-ganti">
+                            {{ ($pGanti['bukti'] ?? null) ? 'Ganti lembar utama' : 'Unggah lembar utama' }}
+                        </label>
+                        <span class="dsb-kartu-sub">
+                            Untuk lembar pertama yang salah foto. Yang lama tetap tersimpan di arsip,
+                            tetapi tidak lagi tampil di sini.
+                        </span>
+                        <input id="rk-ganti" type="file" accept="image/*,.pdf" wire:model="buktiBaru"
+                            class="dsb-isian @error('buktiBaru') is-galat @enderror">
+                        @error('buktiBaru')<span class="dsb-galat">{{ $message }}</span>@enderror
+                        <span class="rk-jendela-aksi-medan">
+                            <button type="button" wire:click="simpanGantiBukti"
+                                wire:loading.attr="disabled" wire:target="simpanGantiBukti,buktiBaru"
+                                class="dsb-tombol is-lembut is-kecil">
+                                <span class="dsb-putar" wire:loading wire:target="simpanGantiBukti,buktiBaru"></span>
+                                <span>Simpan Lembar Utama</span>
+                            </button>
+                        </span>
+                    </div>
+                </div>
+
+                <div class="dsb-jendela-kaki rk-jluar-kaki">
+                    <span class="dsb-jendela-kaki-ket">
+                        <i class="bi bi-shield-check"></i>
+                        <span>Lembar yang diganti tetap tersimpan di arsip.</span>
+                    </span>
+                    <span class="dsb-jendela-aksi">
+                        <button type="button" wire:click="tutupBayar" class="dsb-tombol is-lembut">Tutup</button>
+                    </span>
+                </div>
+            </div>
         </div>
     @endif
 
@@ -2895,6 +3019,13 @@ Rekap Pengeluaran || lemon
            harus jelas lebih dekat ke kotaknya sendiri daripada ke kotak di
            atasnya, kalau tidak ia terbaca milik keduanya. */
         .rk-jendela-isi .dsb-medan { gap: 10px; }
+        .rk-jendela-aksi-medan { display: flex; justify-content: flex-end; margin-top: 2px; }
+        /* Dua tindakan yang BERLAWANAN arti dipisahkan garis, bukan cuma
+           dijejer: menambah membiarkan semuanya tampil, mengganti
+           mengarsipkan yang lama. */
+        .rk-jendela-pisah {
+            padding-top: 18px; border-top: 1px dashed var(--dsb-tepi, #e9edf3);
+        }
         .rk-jendela-rak { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 16px; }
         @media (max-width: 575.98px) {
             .rk-jendela-rak { grid-template-columns: minmax(0, 1fr); }
@@ -2904,9 +3035,14 @@ Rekap Pengeluaran || lemon
            yang di bawah menjelaskan UANGNYA SUDAH PINDAH ATAU BELUM — dua
            pertanyaan berbeda yang kalau menyatu terbaca sebagai satu daftar
            isian panjang tanpa ujung. */
+        /* Jaraknya HARUS sama dengan .rk-jendela-isi di atasnya.
+           Bagian ini pembungkus tersendiri, jadi jarak antar-medan milik
+           jendela tidak sampai ke dalamnya — dan selama angkanya berbeda,
+           separuh bawah jendela terasa lebih rapat daripada separuh atas
+           tanpa ada yang bisa menunjuk sebabnya. */
         .rk-jluar-bayar {
-            display: flex; flex-direction: column; gap: 14px;
-            padding-top: 14px; border-top: 1px dashed var(--dsb-tepi, #e9edf3);
+            display: flex; flex-direction: column; gap: 18px;
+            padding-top: 18px; border-top: 1px dashed var(--dsb-tepi, #e9edf3);
         }
         .rk-jluar-centang { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; margin: 0; }
         .rk-jluar-centang input { margin-top: 3px; width: 17px; height: 17px; flex-shrink: 0; accent-color: #7c3aed; }
