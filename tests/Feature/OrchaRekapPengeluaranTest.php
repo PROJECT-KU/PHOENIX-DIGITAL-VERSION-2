@@ -1757,3 +1757,66 @@ test('kaca pembesar bisa pindah lembar tanpa ditutup dulu', function () {
         // Panah papan ketik, karena perbandingannya dilakukan berkali-kali.
         ->toContain('x-on:keydown.arrow-right.window');
 });
+
+test('lebar kolom tabel rincian dikunci, bukan diserahkan ke isinya', function () {
+    /*
+     | Dengan tata letak tabel bawaan, kolom yang isinya tidak bisa
+     | dipatahkan — tombol, lencana — merebut lebar lebih dulu, dan
+     | satu-satunya kolom yang isinya BISA dipatahkan, yaitu nama biaya,
+     | diremas sampai seratus piksel: nama vendor menurun enam baris,
+     | "prambanan" patah jadi "prambana/n", satu baris setinggi setengah
+     | layar. Penjaganya di sini karena gejalanya tidak pernah berupa galat.
+     */
+    palsukanRekap([barisRekap()]);
+
+    $html = $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()->getContent();
+
+    /*
+     | Dicari ATURANNYA, bukan kata "table-layout: fixed" saja: komentar CSS
+     | ikut terkirim sebagai isi halaman di layar ini, dan komentar yang
+     | menjelaskan aturannya akan membuat penjaga ini lulus walau aturannya
+     | sendiri sudah dicabut.
+     */
+    expect($html)
+        ->toContain('.rk-tabel { min-width: 1020px; table-layout: fixed; }')
+        ->toContain('.rk-tabel thead th:nth-child(1) { width: 36%; }')
+        // Dan dikembalikan ke auto di kartu ponsel: lebar persen yang
+        // bertahan tetap mengunci sel yang sudah bukan sel tabel lagi.
+        ->toContain('.rk-tabel { min-width: 0; table-layout: auto; }');
+});
+
+test('PIC tidak lagi jadi kolom sendiri, tetapi tetap bisa diisi', function () {
+    /*
+     | Sebagai kolom ia menuntut seratus piksel tetap — diambil dari kolom
+     | nama biaya, satu-satunya kolom yang isinya panjang — padahal sembilan
+     | dari sepuluh baris membiarkannya kosong.
+     */
+    palsukanRekap([barisRekap(['pic' => 'Berto'])]);
+
+    $html = $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()->getContent();
+
+    expect($html)
+        ->toContain('wire:model.blur="pic.31"')
+        ->toContain('value="Berto"')
+        // Kepala kolomnya hilang, jadi jumlah kolomnya harus ikut turun —
+        // <th> yang tertinggal menggeser SELURUH sel satu ke kanan tanpa
+        // satu pun galat.
+        ->not->toContain('<th class="k-lebar">PIC</th>');
+
+    /*
+     | Jumlah kolom kepala, isi, dan kaki HARUS sama. Satu <th> yang
+     | tertinggal saat kolomnya dibuang menggeser seluruh sel satu ke
+     | kanan — angka dibayar terbaca di kolom keadaan — tanpa satu pun
+     | galat di mana pun.
+     */
+    preg_match('#<table class="dsb-tabel rk-tabel">(.*?)</table>#s', $html, $m);
+    $tabel = $m[1] ?? '';
+
+    preg_match('#<thead>(.*?)</thead>#s', $tabel, $kepala);
+    preg_match('#<tfoot>(.*?)</tfoot>#s', $tabel, $kaki);
+    preg_match('#<tbody>.*?<tr[^>]*>(.*?)</tr>#s', $tabel, $baris);
+
+    expect(substr_count($kepala[1], '<th'))->toBe(6)
+        ->and(substr_count($kaki[1], '<td'))->toBe(6)
+        ->and(substr_count($baris[1], '<td'))->toBe(6);
+});

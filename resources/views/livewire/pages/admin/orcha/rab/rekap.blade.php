@@ -443,7 +443,6 @@ Rekap Pengeluaran || lemon
                                             <th>Biaya</th>
                                             <th class="k-sedang">RAB</th>
                                             <th>Tagihan vendor</th>
-                                            <th class="k-lebar">PIC</th>
                                             <th>Dibayar</th>
                                             <th>Keadaan</th>
                                             <th>Aksi</th>
@@ -495,23 +494,32 @@ Rekap Pengeluaran || lemon
                                                              tidak. --}}
                                                         <span class="dsb-tabel-samar">
                                                             <span>RAB {{ ! empty($b['di_luar_rab']) ? '—' : $b['rab_teks'] }}</span>
-                                                            @if (! empty($pic[$b['biaya_id']]))
-                                                                <span>&middot; PIC {{ $pic[$b['biaya_id']] }}</span>
-                                                            @endif
                                                         </span>
 
-                                                        {{-- Catatan baris: kenapa tagihannya jadi
-                                                             begini. Kotaknya SENYAP sampai disentuh —
-                                                             dua puluh kotak berbingkai penuh pada
-                                                             kolom nama membuat tabel terbaca seperti
-                                                             borang, padahal yang diisi biasanya satu
-                                                             dua baris saja. --}}
-                                                        <input type="text" maxlength="500"
-                                                            wire:model.blur="catatan.{{ $b['biaya_id'] }}"
-                                                            value="{{ $catatan[$b['biaya_id']] ?? '' }}"
-                                                            class="rk-isian-catatan"
-                                                            placeholder="+ catatan, mis. naik karena extrabed"
-                                                            aria-label="Catatan untuk {{ $b['nama'] }}">
+                                                        {{-- PIC dan catatan: dua isian SENYAP di sel yang
+                                                             sama dengan namanya, bukan dua kolom sendiri.
+
+                                                             PIC sebagai kolom menuntut seratus piksel
+                                                             tetap — diambil dari kolom nama biaya, satu
+                                                             satunya kolom yang isinya panjang — padahal
+                                                             sembilan dari sepuluh baris membiarkannya
+                                                             kosong. Senyap sampai disentuh karena alasan
+                                                             yang sama: dua puluh kotak berbingkai penuh
+                                                             membuat tabel terbaca seperti borang. --}}
+                                                        <span class="rk-isian-senyap">
+                                                            <input type="text" maxlength="120"
+                                                                wire:model.blur="pic.{{ $b['biaya_id'] }}"
+                                                                value="{{ $pic[$b['biaya_id']] ?? '' }}"
+                                                                class="rk-isian-tipis is-pic"
+                                                                placeholder="+ PIC"
+                                                                aria-label="PIC untuk {{ $b['nama'] }}">
+                                                            <input type="text" maxlength="500"
+                                                                wire:model.blur="catatan.{{ $b['biaya_id'] }}"
+                                                                value="{{ $catatan[$b['biaya_id']] ?? '' }}"
+                                                                class="rk-isian-tipis"
+                                                                placeholder="+ catatan, mis. naik karena extrabed"
+                                                                aria-label="Catatan untuk {{ $b['nama'] }}">
+                                                        </span>
                                                     </div>
                                                 </td>
 
@@ -534,14 +542,6 @@ Rekap Pengeluaran || lemon
                                                             placeholder="belum diisi"
                                                             aria-label="Tagihan vendor untuk {{ $b['nama'] }}">
                                                     </div>
-                                                </td>
-
-                                                <td class="k-lebar" data-judul="PIC">
-                                                    <input type="text" maxlength="120"
-                                                        wire:model.blur="pic.{{ $b['biaya_id'] }}"
-                                                        value="{{ $pic[$b['biaya_id']] ?? '' }}"
-                                                        class="dsb-isian rk-sel-isian" placeholder="siapa yang urus"
-                                                        aria-label="PIC untuk {{ $b['nama'] }}">
                                                 </td>
 
                                                 <td data-judul="Dibayar">
@@ -670,7 +670,7 @@ Rekap Pengeluaran || lemon
                                                  yang rusak pembaruan Livewire sesudahnya. --}}
                                             @if ($bayarUntuk === $b['biaya_id'] || 0 < count($b['bayar']))
                                                 <tr class="rk-subbaris" wire:key="rks-{{ $b['biaya_id'] }}">
-                                                    <td colspan="7">
+                                                    <td colspan="6">
                                     {{-- Pembayaran yang sudah tercatat --}}
                                     @if (0 < count($b['bayar']))
                                         <div class="rk-bayar-daftar">
@@ -1013,7 +1013,6 @@ Rekap Pengeluaran || lemon
                                             <td data-judul="Tagihan vendor">
                                                 <span class="dsb-tabel-angka">{{ 'Rp '.number_format($rekap['tagihan_total'] ?? 0, 0, ',', '.') }}</span>
                                             </td>
-                                            <td class="k-lebar is-kosong"></td>
                                             <td data-judul="Dibayar">
                                                 <span class="dsb-tabel-angka">{{ 'Rp '.number_format($rekap['dibayar_total'] ?? 0, 0, ',', '.') }}</span>
                                             </td>
@@ -1548,20 +1547,74 @@ Rekap Pengeluaran || lemon
            Kartunya tidak diberi bantalan dalam: tabel menempel ke tepi kartu
            supaya pita kepala kolomnya melebar penuh, persis seperti di sana. */
         .rk-tabel-isi { padding: 0 !important; }
-        .rk-tabel { min-width: 1020px; }
+        /* table-layout: fixed, dan itu syarat — bukan pilihan rupa.
+
+           Dengan tata letak bawaan, persen di bawah cuma USULAN: kolom yang
+           isinya tidak bisa dipatahkan (tombol, lencana) tetap merebut lebar
+           lebih dulu, dan kolom PIC yang isinya kotak melar menyusut sampai
+           empat puluh piksel. Fixed membuat pembagian di bawah berlaku apa
+           adanya. */
+        .rk-tabel { min-width: 1020px; table-layout: fixed; }
+        /* Konsekuensi fixed: isi yang tidak muat MENJOROK keluar selnya,
+           bukan melebarkan kolomnya. Jadi semuanya harus boleh dipatahkan. */
+        .rk-tabel tbody td { overflow-wrap: break-word; }
+
+        /* LEBAR KOLOM, dan ini bukan kerapian belaka.
+
+           Dengan tata letak tabel bawaan, kolom yang isinya tidak bisa
+           dipatahkan — tombol "Simpan"/"Bayar", lencana "belum direkap",
+           kotak isian — merebut lebar lebih dulu, dan satu-satunya kolom
+           yang isinya BISA dipatahkan, yaitu nama biaya, diremas sampai
+           seratus piksel. Akibatnya nama vendor menurun enam baris, kata
+           "prambanan" patah jadi "prambana/n", dan satu baris setinggi
+           setengah layar. Lebarnya karena itu dibagi dari depan.
+
+           Diberikan pada <th>, bukan <td>: baris pertama yang menentukan
+           pembagian lebar seluruh tabel, dan <td> baris pertama kebetulan
+           bisa berisi apa saja. */
+        .rk-tabel thead th:nth-child(1) { width: 36%; }
+        .rk-tabel thead th:nth-child(2) { width: 11%; }
+        .rk-tabel thead th:nth-child(3) { width: 15%; }
+        .rk-tabel thead th:nth-child(4) { width: 13%; }
+        .rk-tabel thead th:nth-child(5) { width: 14%; }
+        .rk-tabel thead th:nth-child(6) { width: 11%; }
+
+        /* Tombol bertulisan ditumpuk selebar kolomnya, tombol ikon berderet
+           di bawahnya. Berdampingan, keduanya menuntut dua ratus piksel —
+           dan dua ratus piksel itu diambil dari kolom nama biaya, satu
+           satunya kolom yang isinya panjang. */
+        /* display:flex, bukan inline-flex bawaannya. Sebagai inline-flex
+           lebarnya ditentukan ISINYA, jadi "flex: 1 1 100%" di bawah
+           menghitung 100% dari lebar yang baru saja ditentukan isinya —
+           melingkar, dan hasilnya tombolnya menjorok keluar kolom. */
+        .rk-tabel .dsb-tabel-aksi {
+            display: flex; width: 100%; flex-wrap: wrap;
+            justify-content: flex-end; gap: 6px;
+        }
+        .rk-tabel .dsb-tabel-aksi > .dsb-tombol { flex: 1 1 100%; justify-content: center; }
+
+        /* Lencana keadaan boleh berganti baris: "kurang Rp 2.000.000" lebih
+           panjang daripada kolomnya, dan angka yang menjorok keluar sel
+           menimpa kolom sebelahnya. */
+        .rk-keadaan .dsb-lencana { white-space: normal; text-align: left; }
+
+        /* Nama biaya hanya dipatahkan kalau SATU KATANYA memang tidak muat.
+           Bawaan sistem desain memakai "anywhere", yang memotong "prambanan"
+           di tengah begitu kolomnya sempit — dan nama yang terpotong di
+           tengah terbaca seperti data yang rusak. */
+        .rk-tabel .dsb-tabel-judul { overflow-wrap: break-word; }
+        .rk-tabel .dsb-tabel-meta { row-gap: 2px; }
+        .rk-tabel .dsb-tabel-meta span { overflow-wrap: break-word; min-width: 0; }
         /* Hanya kolom yang isinya ANGKA SAJA yang dirata kanan. Kolom
            tagihan & PIC berisi kotak isian — kotak yang didorong ke kanan
            membuat deret kotaknya bergerigi mengikuti lebar isinya. */
         .rk-tabel thead th:nth-child(2),
-        .rk-tabel thead th:nth-child(5) { text-align: right; }
+        .rk-tabel thead th:nth-child(4) { text-align: right; }
         .rk-tabel tbody td:nth-child(2),
-        .rk-tabel tbody td:nth-child(5) { text-align: right; }
-        /* Kolom angka diberi lebar tetap supaya rupiahnya betul-betul
-           sejajar menurun — satu-satunya alasan memakai tabel di sini. */
-        .rk-tabel tbody td:nth-child(2) { width: 140px; }
-        .rk-tabel tbody td:nth-child(3) { width: 168px; }
-        .rk-tabel tbody td:nth-child(4) { width: 150px; }
-        .rk-tabel tbody td:nth-child(5) { width: 140px; }
+        .rk-tabel tbody td:nth-child(4) { text-align: right; }
+        /* Lebar kolomnya sudah dibagi di <th> di atas. Lebar piksel di sini
+           dulu ikut dipasang, dan karena yang terbesar yang menang, empat
+           kolom sempit itu diam-diam membatalkan pembagian persen tadi. */
         .rk-tabel .rk-kuat { font-weight: 700; color: var(--dsb-tinta, #1c1f26); }
         /* Kolom RAB yang TIDAK BERLAKU: tanda pisahnya diredupkan supaya ia
            terbaca sebagai "tidak ada angkanya", bukan sebagai angka nol yang
@@ -1596,19 +1649,22 @@ Rekap Pengeluaran || lemon
         }
         .rk-tabel tfoot td:first-child { color: var(--dsb-redup, #6b7280); font-weight: 700; }
         .rk-tabel tfoot td:nth-child(2),
-        .rk-tabel tfoot td:nth-child(5) { text-align: right; }
+        .rk-tabel tfoot td:nth-child(4) { text-align: right; }
         .rk-tabel tfoot td:first-child { border-bottom-left-radius: 12px; }
         .rk-tabel tfoot td:last-child { border-bottom-right-radius: 12px; }
 
         @media (max-width: 767.98px) {
-            .rk-tabel { min-width: 0; }
+            /* table-layout BERTAHAN sampai ke kartu ponsel kalau tidak
+               dikembalikan: lebar persen tadi tetap mengunci sel yang sudah
+               bukan sel tabel lagi. */
+            .rk-tabel { min-width: 0; table-layout: auto; }
+            .rk-tabel .dsb-tabel-aksi > .dsb-tombol { flex: 0 0 auto; }
             /* Label "BIAYA" sejajar baris PERTAMA namanya, bukan melayang di
                tengah blok tiga baris. */
             .rk-tabel tbody td:first-child { align-items: flex-start; }
             .rk-tabel tbody td:nth-child(2),
             .rk-tabel tbody td:nth-child(3),
-            .rk-tabel tbody td:nth-child(4),
-            .rk-tabel tbody td:nth-child(5) { width: auto; text-align: left; }
+            .rk-tabel tbody td:nth-child(4) { width: auto; text-align: left; }
             /* Di kartu ponsel isiannya tidak boleh melebar penuh sampai
                menempel ke labelnya. */
             .rk-sel-isian { width: auto; max-width: 190px; }
@@ -1686,14 +1742,21 @@ Rekap Pengeluaran || lemon
            Dua puluh kotak berbingkai penuh di kolom nama membuat tabel
            terbaca seperti borang kosong, padahal yang terisi biasanya satu
            dua baris. */
-        .rk-isian-catatan {
-            width: 100%; max-width: 340px; margin-top: 5px; padding: 3px 0;
+        .rk-isian-senyap { display: flex; width: 100%; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
+        .rk-isian-senyap .is-pic { flex: 0 1 120px; }
+        .rk-isian-senyap .rk-isian-tipis:last-child { flex: 1 1 180px; }
+
+        .rk-isian-catatan, .rk-isian-tipis {
+            /* align-self: kolom teksnya ber-align-items: flex-start, jadi
+               kotak selebar 100% tetap menyusut sampai selebar
+               tulisannya — dan ajakan "+ catatan…" terpotong di tengah. */
+            width: 100%; align-self: stretch; min-width: 0; padding: 3px 0;
             border: 0; border-bottom: 1px dashed transparent; background: transparent;
             font-size: .76rem; color: var(--dsb-teks, #1f2937); outline: none;
         }
-        .rk-isian-catatan::placeholder { color: #cbd5e1; font-style: italic; }
-        .rk-isian-catatan:hover { border-bottom-color: var(--dsb-tepi, #e9edf3); }
-        .rk-isian-catatan:focus {
+        .rk-isian-catatan::placeholder, .rk-isian-tipis::placeholder { color: #cbd5e1; font-style: italic; }
+        .rk-isian-catatan:hover, .rk-isian-tipis:hover { border-bottom-color: var(--dsb-tepi, #e9edf3); }
+        .rk-isian-catatan:focus, .rk-isian-tipis:focus {
             border-bottom-color: #818cf8; border-bottom-style: solid;
         }
 
