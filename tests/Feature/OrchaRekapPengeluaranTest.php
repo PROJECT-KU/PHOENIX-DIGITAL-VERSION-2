@@ -1302,3 +1302,25 @@ test('ubinnya memicu peristiwa DOM, bukan $dispatch Livewire', function () {
         // Dan penangkapnya memang dipasang.
         ->toContain('x-on:rk-lihat.window');
 });
+
+test('nomor lembar hanya terbit kalau lembarnya memang lebih dari satu', function () {
+    /*
+     | Nomornya digambar di SETIAP ubin lalu disembunyikan CSS lewat
+     | `.rk-lembar.is-jamak`. Kalau penanda itu lepas, pembayaran berbukti
+     | selembar ikut bertuliskan angka "1" di pojok fotonya — angka yang
+     | tidak menjawab apa pun dan cuma meramaikan baris.
+     */
+    palsukanRekap([barisRekap(['bayar' => [
+        bayarRekap([
+            ['jalur' => '/storage/bukti-bayar/nota.webp',
+                'tautan' => 'https://orcha.test/b/2?signature=b', 'urutan' => 2],
+        ]),
+        bayarRekap([], ['id' => 56, 'jenis' => 'dp', 'jenis_label' => 'DP / Uang muka']),
+    ]])]);
+
+    $html = $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()->getContent();
+
+    // Satu baki bertanda (yang berlembar dua), satu lagi tanpa tanda.
+    expect(substr_count($html, 'class="rk-lembar is-jamak"'))->toBe(1)
+        ->and(substr_count($html, 'class="rk-ubin-no"'))->toBe(3);
+});

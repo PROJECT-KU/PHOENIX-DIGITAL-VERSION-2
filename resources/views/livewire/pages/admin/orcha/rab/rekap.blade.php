@@ -546,7 +546,7 @@ Rekap Pengeluaran || lemon
                                                          dan pertanyaan itu dijawab gambarnya sendiri
                                                          dalam sekejap, sementara deret tautan bertulis
                                                          sama semua dan harus dibuka satu per satu. --}}
-                                                    <span class="rk-lembar">
+                                                    <span @class(['rk-lembar', 'is-hampa' => ! $p['bukti'], 'is-jamak' => count($p['bukti_lain'] ?? [])])>
                                                         @if ($p['bukti'])
                                                             <button type="button" class="rk-ubin"
                                                                 title="Lembar 1 dari {{ $p['bukti_jumlah'] ?? 1 }} — klik untuk memperbesar"
@@ -568,6 +568,11 @@ Rekap Pengeluaran || lemon
                                                                      1920px. Ubinnya terlihat, jadi tidak
                                                                      kena jebakan lazy di display:none. --}}
                                                                 <img src="{{ $p['bukti'] }}" alt="Lembar 1" loading="lazy">
+                                                                {{-- Lapis kaca pembesar: satu-satunya petunjuk bahwa
+                                                                     ubinnya BISA diklik. Tanpa itu ia terbaca sebagai
+                                                                     hiasan, dan tidak ada yang mencoba menekannya. --}}
+                                                                <span class="rk-ubin-kaca"><i class="bi bi-zoom-in"></i></span>
+                                                                <span class="rk-ubin-no">1</span>
                                                             </button>
                                                         @else
                                                             <span class="rk-bukti is-kosong">
@@ -587,6 +592,8 @@ Rekap Pengeluaran || lemon
                                                                     } }))">
                                                                     <img src="{{ $lb['tautan'] }}"
                                                                         alt="Lembar {{ $lb['urutan'] }}" loading="lazy">
+                                                                    <span class="rk-ubin-kaca"><i class="bi bi-zoom-in"></i></span>
+                                                                    <span class="rk-ubin-no">{{ $lb['urutan'] }}</span>
                                                                 </button>
                                                                 {{-- Melepas lembar TIDAK menghapus berkasnya dari
                                                                      cakram — ia pindah ke arsip. Kalimat itu ikut
@@ -599,7 +606,7 @@ Rekap Pengeluaran || lemon
                                                                     data-text="Berkasnya tetap tersimpan di arsip, hanya tidak lagi tampil di sini."
                                                                     data-confirm="Lepas" data-icon="question"
                                                                     title="Lepas lembar ke-{{ $lb['urutan'] }}">
-                                                                    <i class="bi bi-x"></i>
+                                                                    <i class="bi bi-x-lg"></i>
                                                                 </button>
                                                             </span>
                                                         @endforeach
@@ -1069,7 +1076,16 @@ Rekap Pengeluaran || lemon
         x-show="buka" x-cloak x-on:click.self="buka = false">
         <div class="rk-kaca-kotak" role="dialog" aria-modal="true">
             <div class="rk-kaca-kepala">
-                <span class="rk-kaca-judul" x-text="judul"></span>
+                <span class="rk-kaca-teks">
+                    <span class="rk-kaca-judul" x-text="judul"></span>
+                    {{-- Tidak ada yang menebak bahwa gambarnya bisa diklik
+                         lagi; tanpa kalimat ini tombol "buka di tab baru"
+                         dipakai untuk membaca tulisan tangan — dan di tab
+                         baru tombol unduhnya hilang. --}}
+                    <span class="rk-kaca-petunjuk">
+                        <i class="bi bi-zoom-in"></i>Klik gambarnya untuk ukuran asli
+                    </span>
+                </span>
                 <span class="rk-kaca-aksi">
                     {{-- Alamat unduhnya DITANDATANGANI sendiri di Orcha.
                          Atribut download="" tidak dipakai: lemon dan Orcha
@@ -1256,19 +1272,40 @@ Rekap Pengeluaran || lemon
         /* Uang yang KEMBALI dibedakan warnanya: deretan angka yang semuanya
            terlihat sama membuat refund ikut terbaca sebagai uang keluar. */
         .rk-bayar.is-kembali { background: #f0fdf4; border-color: #bbf7d0; }
-        .rk-bayar-jenis { font-weight: 700; }
-        .rk-bayar-nominal { font-variant-numeric: tabular-nums; font-weight: 600; }
+        /* Jenis pembayaran dijadikan LENCANA, bukan sekadar huruf tebal:
+           deret pembayaran yang semuanya hitam-tebal harus dibaca kata demi
+           kata, sedangkan warnanya terbaca sekilas. Hijaunya menyusul warna
+           baris refund yang sudah ada, supaya dua penanda itu tidak pernah
+           saling membantah. */
+        .rk-bayar-jenis {
+            padding: 3px 9px; border-radius: 999px; background: #eef2ff; color: #4338ca;
+            font-size: .68rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+        }
+        .rk-bayar.is-kembali .rk-bayar-jenis { background: #dcfce7; color: #15803d; }
+        .rk-bayar-nominal { font-variant-numeric: tabular-nums; font-weight: 700; font-size: .9rem; }
         .rk-bayar-aksi { display: inline-flex; gap: 5px; margin-left: auto; }
 
-        .rk-bukti { display: inline-flex; align-items: center; gap: 4px; font-size: .78rem; }
+        .rk-bukti { display: inline-flex; align-items: center; gap: 5px; font-size: .74rem; }
         .rk-bukti.is-ada { color: #4f46e5; text-decoration: underline; }
         /* Yang BELUM ada bukti disebut, bukan dibiarkan kosong: baris tanpa
            penanda terbaca sebagai baris yang lengkap. */
-        .rk-bukti.is-kosong { color: var(--dsb-awas, #b45309); }
-        .rk-diganti { font-weight: 700; }
+        .rk-bukti.is-kosong {
+            padding: 3px 9px; border-radius: 999px; font-weight: 600;
+            background: #fffbeb; color: var(--dsb-awas, #b45309);
+        }
 
-        /* Deret pratinjau lembar bukti. */
-        .rk-lembar { display: inline-flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+        /* Deret pratinjau lembar bukti, dibaki jadi SATU benda. Lima ubin
+           yang berdiri lepas di tengah baris terbaca seperti stiker yang
+           tercecer; begitu dibingkai, ia jadi satu kolom "bukti" yang punya
+           batas awal dan akhir. */
+        .rk-lembar {
+            display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap;
+            padding: 4px; border-radius: 13px;
+            background: #fff; border: 1px solid var(--dsb-tepi, #e9edf3);
+        }
+        /* Tanpa satu pun ubin, bakinya cuma jadi bingkai kedua di sekeliling
+           lencana "belum ada bukti" — dua kotak bertumpuk untuk satu kalimat. */
+        .rk-lembar.is-hampa { padding: 0; background: transparent; border-color: transparent; }
 
         /* Ubin persegi, bukan gambar seukuran aslinya: kwitansi potret dan
            struk memanjang berdampingan akan membuat tinggi barisnya
@@ -1276,31 +1313,71 @@ Rekap Pengeluaran || lemon
            patah-patah. object-fit menyeragamkan bingkainya tanpa menggepengkan
            isinya. */
         .rk-ubin {
-            display: block; width: 42px; height: 42px; padding: 0; overflow: hidden;
-            border: 1px solid var(--dsb-tepi, #e9edf3); border-radius: 9px;
-            background: #f8fafc; cursor: zoom-in; transition: border-color .12s, transform .12s;
+            position: relative; display: block; width: 46px; height: 46px; padding: 0;
+            overflow: hidden; border: 1px solid var(--dsb-tepi, #e9edf3); border-radius: 10px;
+            background: #f1f5f9; cursor: zoom-in;
+            transition: border-color .14s, box-shadow .14s, transform .14s;
         }
         .rk-ubin img { width: 100%; height: 100%; object-fit: cover; display: block; }
-        .rk-ubin:hover { border-color: #a5b4fc; transform: translateY(-1px); }
+        .rk-ubin:hover, .rk-ubin:focus-visible {
+            border-color: #818cf8; transform: translateY(-2px);
+            box-shadow: 0 6px 14px rgb(79 70 229 / .22);
+        }
+
+        /* Lapis kaca pembesar. Ubin gambar tidak terlihat seperti tombol;
+           tanpa penanda ini ia terbaca sebagai hiasan dan tidak ada yang
+           mengkliknya. Ia hanya terbit saat disentuh supaya tidak menutupi
+           gambar yang justru hendak dilihat. */
+        .rk-ubin-kaca {
+            position: absolute; inset: 0; display: flex;
+            align-items: center; justify-content: center;
+            background: rgb(49 46 129 / .55); color: #fff; font-size: .8rem;
+            opacity: 0; transition: opacity .14s; pointer-events: none;
+        }
+        .rk-ubin:hover .rk-ubin-kaca, .rk-ubin:focus-visible .rk-ubin-kaca { opacity: 1; }
+
+        /* Nomor lembar, hanya saat lembarnya lebih dari satu — angka "1"
+           sendirian pada pembayaran berbukti selembar cuma menambah ramai.
+           Nomornya cocok dengan judul di kaca pembesar ("· lembar 3"), jadi
+           yang mengunduh tahu lembar mana yang sedang dipegangnya. */
+        .rk-ubin-no {
+            position: absolute; left: 0; bottom: 0; min-width: 16px; padding: 0 4px;
+            display: none; align-items: center; justify-content: center;
+            background: rgb(15 23 42 / .68); color: #fff; border-top-right-radius: 7px;
+            font-size: .6rem; font-weight: 700; line-height: 15px;
+        }
+        .rk-lembar.is-jamak .rk-ubin-no { display: flex; }
 
         /* Bingkai hanya untuk lembar TAMBAHAN: tombol lepasnya menempel di
            pojoknya, dan lembar utama memang tidak punya tombol itu — ia
            diganti, bukan dilepas. */
         .rk-ubin-bingkai { position: relative; display: inline-block; line-height: 0; }
+        /* Tombol lepasnya DI DALAM ubin, bukan menjorok keluar: lima bulatan
+           merah yang menggantung di pojok saling bertindihan dengan ubin
+           sebelahnya, dan deret buktinya terbaca seperti peringatan padahal
+           tidak ada yang salah. Merahnya disimpan untuk saat tombolnya
+           benar-benar disentuh. */
         .rk-ubin-lepas {
-            position: absolute; top: -5px; right: -5px;
+            position: absolute; top: 3px; right: 3px; z-index: 1;
             display: inline-flex; align-items: center; justify-content: center;
-            width: 18px; height: 18px; padding: 0; border: 1px solid #fecaca;
-            border-radius: 50%; background: #fff; color: #dc2626;
-            font-size: .7rem; line-height: 1; cursor: pointer;
-            box-shadow: 0 1px 3px rgb(15 23 42 / .18);
+            width: 16px; height: 16px; padding: 0; border: 0;
+            border-radius: 50%; background: rgb(15 23 42 / .6); color: #fff;
+            font-size: .55rem; line-height: 1; cursor: pointer;
+            transition: background .14s;
         }
         /* Terlihat tanpa hover: di layar sentuh tidak ada hover sama sekali,
            dan tombol yang baru muncul saat disentuh tidak pernah ditemukan. */
-        .rk-ubin-lepas:hover { background: #fee2e2; }
+        .rk-ubin-lepas:hover, .rk-ubin-lepas:focus-visible { background: #dc2626; }
 
+        /* Garis pemisah supaya hitungan "diganti n×" tidak terbaca sebagai
+           keterangan ubin yang kebetulan berdiri di sebelahnya. */
         .rk-diganti {
-            font-size: .72rem; font-weight: 700; color: var(--dsb-redup, #6b7280);
+            padding: 0 7px; font-size: .68rem; font-weight: 700;
+            color: var(--dsb-redup, #6b7280);
+        }
+        .rk-ubin + .rk-diganti, .rk-ubin-bingkai + .rk-diganti {
+            margin-left: 2px; padding-left: 9px;
+            border-left: 1px solid var(--dsb-tepi, #e9edf3);
         }
 
         /* KACA PEMBESAR. z-index di atas kerai jendela "pengeluaran di luar
@@ -1325,17 +1402,30 @@ Rekap Pengeluaran || lemon
             gap: 12px; flex-wrap: wrap; padding: 12px 14px;
             border-bottom: 1px solid var(--dsb-tepi, #e9edf3); background: #fff;
         }
+        .rk-kaca-teks { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
         .rk-kaca-judul {
             font-weight: 700; font-size: .9rem; color: var(--dsb-teks, #1f2937);
             overflow-wrap: anywhere;
+        }
+        .rk-kaca-petunjuk {
+            display: inline-flex; align-items: center; gap: 5px;
+            font-size: .72rem; color: var(--dsb-redup, #94a3b8);
         }
         .rk-kaca-aksi { display: inline-flex; gap: 7px; flex-wrap: wrap; }
         .rk-kaca-isi {
             flex: 1 1 auto; min-height: 0; overflow: auto;
             display: flex; align-items: center; justify-content: center;
-            padding: 14px; background: #0f172a; cursor: zoom-in;
+            padding: 18px; background: #f1f5f9; cursor: zoom-in;
         }
-        .rk-kaca-isi img { max-width: 100%; max-height: 72vh; object-fit: contain; }
+        /* Kanvasnya KELABU MUDA, bukan hitam. Hitam memang lazim untuk foto,
+           tetapi yang dibuka di sini kwitansi — kertas putih di atas latar
+           hitam menyilaukan, dan jendelanya jadi benda asing di tengah layar
+           yang seluruhnya terang. */
+        .rk-kaca-isi img {
+            max-width: 100%; max-height: 72vh; object-fit: contain;
+            background: #fff; border-radius: 10px;
+            box-shadow: 0 10px 28px rgb(15 23 42 / .16);
+        }
         /* Ukuran asli: kwitansi tulisan tangan sering tidak terbaca pada
            lebar jendela, dan memperbesarnya di tab baru kehilangan tombol
            unduhnya. */
