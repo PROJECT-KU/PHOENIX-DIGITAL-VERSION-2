@@ -2578,3 +2578,25 @@ test('tiap ubin bukti punya kuncinya sendiri', function () {
         ->toContain('wire:key="rkl-55-2"')    // lembar tambahannya
         ->toContain('wire:key="rkmu-9"');     // lembar utama pemasukan
 });
+
+test('ubin bukti punya ukuran yang berlaku tanpa CSS sama sekali', function () {
+    /*
+     | Kalau lembar gaya sampai tidak terpakai — halaman lama yang memegang
+     | markah baru — gambar bukti 1920px akan tergambar sebesar aslinya di
+     | tengah layar, di belakang jendela yang sedang dibuka. Atribut ukuran
+     | tetap berlaku tanpa satu baris CSS pun.
+     */
+    palsukanRekap([barisRekap(['bayar' => [bayarRekap([
+        ['jalur' => '/x/2', 'tautan' => 'https://orcha.test/b/2?signature=b',
+            'unduh' => 'https://orcha.test/b/2?unduh=1&signature=b', 'urutan' => 2],
+    ])]])], ['pemasukan' => [masukRekap(['bukti' => 'https://orcha.test/m/1?signature=a',
+        'bukti_jenis' => 'gambar', 'bukti_jumlah' => 1])], 'pemasukan_total' => 300_000]);
+
+    $html = $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()->getContent();
+
+    // Tiga ubin bergambar di layar ini: lembar utama & tambahan pembayaran,
+    // dan lembar utama pemasukan.
+    expect(substr_count($html, 'loading="lazy" width="46" height="46"'))->toBe(3)
+        // Dan tidak ada satu pun <img> ubin yang lolos tanpa ukuran.
+        ->and($html)->not->toContain('alt="Lembar 1" loading="lazy">');
+});

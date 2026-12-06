@@ -882,7 +882,7 @@ Rekap Pengeluaran || lemon
                                                                          lembar sekaligus, dan semuanya gambar
                                                                          1920px. Ubinnya terlihat, jadi tidak
                                                                          kena jebakan lazy di display:none. --}}
-                                                                    <img src="{{ $p['bukti'] }}" alt="Lembar 1" loading="lazy">
+                                                                    <img src="{{ $p['bukti'] }}" alt="Lembar 1" loading="lazy" width="46" height="46">
                                                                 @endif
                                                                 {{-- Lapis kaca pembesar: satu-satunya petunjuk bahwa
                                                                      ubinnya BISA diklik. Tanpa itu ia terbaca sebagai
@@ -909,7 +909,7 @@ Rekap Pengeluaran || lemon
                                                                         <span class="rk-ubin-pdf"><i class="bi bi-filetype-pdf"></i></span>
                                                                     @else
                                                                         <img src="{{ $lb['tautan'] }}"
-                                                                            alt="Lembar {{ $lb['urutan'] }}" loading="lazy">
+                                                                            alt="Lembar {{ $lb['urutan'] }}" loading="lazy" width="46" height="46">
                                                                     @endif
                                                                     <span class="rk-ubin-kaca"><i class="bi bi-zoom-in"></i></span>
                                                                     <span class="rk-ubin-no">{{ $lb['urutan'] }}</span>
@@ -1146,7 +1146,7 @@ Rekap Pengeluaran || lemon
                                                                 @if (($m['bukti_jenis'] ?? 'gambar') === 'pdf')
                                                                     <span class="rk-ubin-pdf"><i class="bi bi-filetype-pdf"></i></span>
                                                                 @else
-                                                                    <img src="{{ $m['bukti'] }}" alt="Lembar 1" loading="lazy">
+                                                                    <img src="{{ $m['bukti'] }}" alt="Lembar 1" loading="lazy" width="46" height="46">
                                                                 @endif
                                                                 <span class="rk-ubin-kaca"><i class="bi bi-zoom-in"></i></span>
                                                                 <span class="rk-ubin-no">1</span>
@@ -1170,7 +1170,7 @@ Rekap Pengeluaran || lemon
                                                                         <span class="rk-ubin-pdf"><i class="bi bi-filetype-pdf"></i></span>
                                                                     @else
                                                                         <img src="{{ $lb['tautan'] }}"
-                                                                            alt="Lembar {{ $lb['urutan'] }}" loading="lazy">
+                                                                            alt="Lembar {{ $lb['urutan'] }}" loading="lazy" width="46" height="46">
                                                                     @endif
                                                                     <span class="rk-ubin-kaca"><i class="bi bi-zoom-in"></i></span>
                                                                     <span class="rk-ubin-no">{{ $lb['urutan'] }}</span>
@@ -2078,7 +2078,7 @@ Rekap Pengeluaran || lemon
                                             @if ($ld['jenis'] === 'pdf')
                                                 <span class="rk-ubin-pdf"><i class="bi bi-filetype-pdf"></i></span>
                                             @else
-                                                <img src="{{ $ld['src'] }}" alt="Lembar {{ $i + 1 }}" loading="lazy">
+                                                <img src="{{ $ld['src'] }}" alt="Lembar {{ $i + 1 }}" loading="lazy" width="46" height="46">
                                             @endif
                                             <span class="rk-ubin-kaca"><i class="bi bi-zoom-in"></i></span>
                                             <span class="rk-ubin-no">{{ $i + 1 }}</span>
@@ -2831,6 +2831,12 @@ Rekap Pengeluaran || lemon
            melompat-lompat, dan deret pembayaran yang tadinya sejajar jadi
            patah-patah. object-fit menyeragamkan bingkainya tanpa menggepengkan
            isinya. */
+        /* Ukurannya juga ditulis sebagai ATRIBUT width/height pada <img>-nya,
+           dan itu bukan pengulangan yang malas: kalau lembar gaya ini sampai
+           tidak terpakai — halaman lama yang memegang markah baru, misalnya —
+           gambar bukti 1920px akan tergambar sebesar aslinya di tengah
+           layar. Atribut ukuran tetap berlaku tanpa satu baris CSS pun, dan
+           sekalian menahan layar tidak melompat sementara gambarnya dimuat. */
         .rk-ubin {
             position: relative; display: block; width: 46px; height: 46px; padding: 0;
             overflow: hidden; border: 1px solid var(--dsb-tepi, #e9edf3); border-radius: 10px;
