@@ -390,6 +390,19 @@ Rekap Pengeluaran || lemon
                                                         </button>
                                                     </div>
 
+                                                    {{-- Catatan pembayaran: DIKETIK, dikirim, disimpan Orcha —
+                                                         lalu tidak pernah digambar lagi. Kotaknya ada di panel
+                                                         "Bayar" di bawah, jadi yang mengisinya yakin catatannya
+                                                         tersimpan; yang membuka rekap sebulan kemudian tidak
+                                                         pernah tahu ia ada. Justru di situ gunanya: "transfer
+                                                         dari rekening pribadi, diganti kantor" adalah kalimat
+                                                         yang dicari saat uangnya dipersoalkan. --}}
+                                                    @if (! empty($p['catatan']))
+                                                        <span class="rk-bayar-catatan">
+                                                            <i class="bi bi-chat-left-text"></i>{{ $p['catatan'] }}
+                                                        </span>
+                                                    @endif
+
                                                     @if ($gantiUntuk === $p['id'])
                                                         <div class="rk-unggah">
                                                             <input type="file" accept="image/*" wire:model="buktiBaru"
@@ -623,6 +636,18 @@ Rekap Pengeluaran || lemon
            penanda terbaca sebagai baris yang lengkap. */
         .rk-bukti.is-kosong { color: var(--dsb-awas, #b45309); }
         .rk-diganti { font-weight: 700; }
+
+        /* Baris sendiri di bawah angkanya, bukan disisipkan di deretnya:
+           catatan panjangnya tidak tentu, dan yang disambung di tengah deret
+           mendorong bukti serta tombolnya ke baris berikutnya — deret uang
+           yang tadinya sejajar jadi patah-patah. */
+        .rk-bayar-catatan {
+            flex: 1 1 100%; display: flex; align-items: flex-start; gap: 6px;
+            margin-top: 2px; padding-top: 6px; border-top: 1px dashed var(--dsb-tepi, #e9edf3);
+            color: var(--dsb-redup, #6b7280); font-size: .78rem; line-height: 1.45;
+            overflow-wrap: anywhere;
+        }
+        .rk-bayar-catatan i { color: #94a3b8; margin-top: 2px; flex-shrink: 0; }
 
         .rk-unggah { flex: 1 1 100%; display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
         .rk-unggah-aksi { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 10px; }

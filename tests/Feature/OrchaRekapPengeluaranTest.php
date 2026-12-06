@@ -308,6 +308,75 @@ test('pembayaran yang sudah tercatat tampil beserta penanda buktinya', function 
         ->assertSee('(2×)', false);
 });
 
+test('catatan pembayaran ikut terbaca, bukan hilang sesudah diketik', function () {
+    /*
+     | Kotak catatan ada di panel "Bayar", isinya dikirim dan disimpan Orcha —
+     | lalu tidak pernah digambar lagi. Yang mengisinya yakin catatannya
+     | tersimpan; yang membuka rekap sebulan kemudian tidak pernah tahu ia
+     | ada. Justru di situ gunanya: kalimat seperti "transfer dari rekening
+     | pribadi, diganti kantor" adalah yang dicari saat uangnya dipersoalkan.
+     */
+    palsukanRekap([barisRekap(['bayar' => [[
+        'id' => 55, 'jenis' => 'dp', 'jenis_label' => 'DP / Uang muka',
+        'nominal' => 500_000, 'nominal_teks' => 'Rp 500.000', 'arah' => 1,
+        'tanggal' => '2026-10-20', 'tanggal_teks' => '20 Okt 2026',
+        'bukti' => null, 'bukti_diganti' => 0, 'oleh' => 'Berto',
+        'catatan' => 'Transfer dari rekening pribadi, diganti kantor',
+    ]]])]);
+
+    $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()
+        ->assertSee('Transfer dari rekening pribadi, diganti kantor');
+});
+
+test('tautan bukti dipakai apa adanya dari Orcha, tidak dirakit ulang di lemon', function () {
+    /*
+     | Bukti transfer tinggal di cakram rahasia Orcha, dan alamatnya BERTANDA
+     | TANGAN serta kedaluwarsa. Lemon tidak boleh menebak alamatnya sendiri —
+     | satu-satunya yang tahu cara menandatanganinya adalah Orcha.
+     |
+     | Dulu Orcha mengirim jalur mentah "/storage/bukti-bayar/x.webp"; lemon
+     | menggambarnya apa adanya, dan tautannya mati tanpa satu pun galat —
+     | cuma tab baru yang kosong. Yang diperbaiki di Orcha; yang dijaga di
+     | sini adalah bahwa lemon tetap meneruskannya UTUH.
+     */
+    $tanda = 'https://orcha.test/berkas-rahasia/bukti-bayar%2Fb.webp?expires=1&signature=abc';
+
+    palsukanRekap([barisRekap(['bayar' => [[
+        'id' => 56, 'jenis' => 'pelunasan', 'jenis_label' => 'Pelunasan',
+        'nominal' => 1_000_000, 'nominal_teks' => 'Rp 1.000.000', 'arah' => 1,
+        'tanggal' => '2026-11-02', 'tanggal_teks' => '2 Nov 2026',
+        'bukti' => $tanda, 'bukti_diganti' => 0, 'oleh' => 'Berto', 'catatan' => null,
+    ]]])]);
+
+    $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()
+        ->assertSee('href="'.e($tanda).'"', false);
+});
+
+test('biaya lain-lain ikut tergambar di rekap', function () {
+    /*
+     | Biaya yang ditambahkan manual dari jendela "Biaya lain-lain" bukan
+     | catatan tempelan: ia baris biaya yang sama, jadi ia ikut punya tagihan,
+     | PIC, pembayaran, dan ikut dihitung. Layar rekap tidak pernah menyaring
+     | apa pun berdasarkan kategori — uji ini yang menjaganya tetap begitu.
+     */
+    palsukanRekap([
+        barisRekap(['biaya_id' => 11, 'nama' => 'Hotel Fave']),
+        barisRekap([
+            'biaya_id' => 12,
+            'nama' => 'Dokumentasi drone',
+            'kategori' => 'lainnya',
+            'kategori_label' => 'Lain-lain',
+        ]),
+    ]);
+
+    $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()
+        ->assertSee('Dokumentasi drone')
+        ->assertSee('Lain-lain')
+        // Dan ia dapat kotak isian yang sama, bukan cuma dibaca.
+        ->assertSee('tagihan.12', false)
+        ->assertSee('pic.12', false);
+});
+
 /* ============================== PENJAGA ============================== */
 
 test('layar rekap memasang penangan toast-error', function () {
