@@ -2632,3 +2632,22 @@ test('membuka jendela tidak mengubah apa pun di tabel belakangnya', function () 
 
     expect($tutup)->not->toBe('');
 });
+
+test('tombol tidak menempel pada judul bagian berikutnya', function () {
+    /*
+     | Tombol dan judul bagian berikutnya yang cuma berjarak sekian piksel
+     | terbaca sebagai satu kelompok — dan tombol itu lalu tampak milik
+     | judul di bawahnya, padahal artinya berlawanan: yang satu MENAMBAH
+     | lembar, yang satu MENGGANTI lembar utama.
+     |
+     | Kelas tombolnya memakai .rk-unggah-aksi yang sudah lama ada, bukan
+     | nama baru: dua nama untuk satu hal yang sama cuma menambah tempat
+     | yang harus diingat saat jaraknya diubah lagi nanti.
+     */
+    $isi = file_get_contents(resource_path('views/livewire/pages/admin/orcha/rab/rekap.blade.php'));
+
+    expect($isi)
+        ->toContain('<span class="rk-unggah-aksi">')
+        ->not->toContain('rk-jendela-aksi-medan')
+        ->toContain('margin-top: 8px; padding-top: 22px;');
+});

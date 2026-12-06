@@ -1824,7 +1824,7 @@ Rekap Pengeluaran || lemon
                             wire:model="lampiranBaru" class="dsb-isian @error('lampiranBaru') is-galat @enderror">
                         @error('lampiranBaru')<span class="dsb-galat">{{ $message }}</span>@enderror
                         @error('lampiranBaru.*')<span class="dsb-galat">{{ $message }}</span>@enderror
-                        <span class="rk-jendela-aksi-medan">
+                        <span class="rk-unggah-aksi">
                             <button type="button" wire:click="tambahLampiran"
                                 wire:loading.attr="disabled" wire:target="tambahLampiran,lampiranBaru"
                                 class="dsb-tombol is-utama is-kecil">
@@ -1845,7 +1845,7 @@ Rekap Pengeluaran || lemon
                         <input id="rk-ganti" type="file" accept="image/*,.pdf" wire:model="buktiBaru"
                             class="dsb-isian @error('buktiBaru') is-galat @enderror">
                         @error('buktiBaru')<span class="dsb-galat">{{ $message }}</span>@enderror
-                        <span class="rk-jendela-aksi-medan">
+                        <span class="rk-unggah-aksi">
                             <button type="button" wire:click="simpanGantiBukti"
                                 wire:loading.attr="disabled" wire:target="simpanGantiBukti,buktiBaru"
                                 class="dsb-tombol is-lembut is-kecil">
@@ -3042,12 +3042,15 @@ Rekap Pengeluaran || lemon
            harus jelas lebih dekat ke kotaknya sendiri daripada ke kotak di
            atasnya, kalau tidak ia terbaca milik keduanya. */
         .rk-jendela-isi .dsb-medan { gap: 10px; }
-        .rk-jendela-aksi-medan { display: flex; justify-content: flex-end; margin-top: 2px; }
         /* Dua tindakan yang BERLAWANAN arti dipisahkan garis, bukan cuma
            dijejer: menambah membiarkan semuanya tampil, mengganti
-           mengarsipkan yang lama. */
+           mengarsipkan yang lama. Jaraknya dibuat LEBIH lega daripada jarak
+           antar-medan biasa — tombol dan judul bagian berikutnya yang cuma
+           berjarak sekian piksel terbaca sebagai satu kelompok, dan tombol
+           itu lalu tampak milik judul di bawahnya. */
         .rk-jendela-pisah {
-            padding-top: 18px; border-top: 1px dashed var(--dsb-tepi, #e9edf3);
+            margin-top: 8px; padding-top: 22px;
+            border-top: 1px dashed var(--dsb-tepi, #e9edf3);
         }
         .rk-jendela-rak { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 16px; }
         @media (max-width: 575.98px) {
