@@ -1778,8 +1778,8 @@ test('lebar kolom tabel rincian dikunci, bukan diserahkan ke isinya', function (
      | sendiri sudah dicabut.
      */
     expect($html)
-        ->toContain('.rk-tabel { min-width: 1020px; table-layout: fixed; }')
-        ->toContain('.rk-tabel thead th:nth-child(1) { width: 36%; }')
+        ->toContain('.rk-tabel { min-width: 1060px; table-layout: fixed; }')
+        ->toContain('.rk-tabel thead th:nth-child(1) { width: 31%; }')
         // Dan dikembalikan ke auto di kartu ponsel: lebar persen yang
         // bertahan tetap mengunci sel yang sudah bukan sel tabel lagi.
         ->toContain('.rk-tabel { min-width: 0; table-layout: auto; }');

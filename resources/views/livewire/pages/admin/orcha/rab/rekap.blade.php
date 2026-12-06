@@ -1554,7 +1554,7 @@ Rekap Pengeluaran || lemon
            lebih dulu, dan kolom PIC yang isinya kotak melar menyusut sampai
            empat puluh piksel. Fixed membuat pembagian di bawah berlaku apa
            adanya. */
-        .rk-tabel { min-width: 1020px; table-layout: fixed; }
+        .rk-tabel { min-width: 1060px; table-layout: fixed; }
         /* Konsekuensi fixed: isi yang tidak muat MENJOROK keluar selnya,
            bukan melebarkan kolomnya. Jadi semuanya harus boleh dipatahkan. */
         .rk-tabel tbody td { overflow-wrap: break-word; }
@@ -1572,26 +1572,27 @@ Rekap Pengeluaran || lemon
            Diberikan pada <th>, bukan <td>: baris pertama yang menentukan
            pembagian lebar seluruh tabel, dan <td> baris pertama kebetulan
            bisa berisi apa saja. */
-        .rk-tabel thead th:nth-child(1) { width: 36%; }
-        .rk-tabel thead th:nth-child(2) { width: 11%; }
-        .rk-tabel thead th:nth-child(3) { width: 15%; }
+        .rk-tabel thead th:nth-child(1) { width: 31%; }
+        .rk-tabel thead th:nth-child(2) { width: 10%; }
+        .rk-tabel thead th:nth-child(3) { width: 14%; }
         .rk-tabel thead th:nth-child(4) { width: 13%; }
         .rk-tabel thead th:nth-child(5) { width: 14%; }
-        .rk-tabel thead th:nth-child(6) { width: 11%; }
+        .rk-tabel thead th:nth-child(6) { width: 18%; }
 
-        /* Tombol bertulisan ditumpuk selebar kolomnya, tombol ikon berderet
-           di bawahnya. Berdampingan, keduanya menuntut dua ratus piksel —
-           dan dua ratus piksel itu diambil dari kolom nama biaya, satu
-           satunya kolom yang isinya panjang. */
-        /* display:flex, bukan inline-flex bawaannya. Sebagai inline-flex
-           lebarnya ditentukan ISINYA, jadi "flex: 1 1 100%" di bawah
-           menghitung 100% dari lebar yang baru saja ditentukan isinya —
-           melingkar, dan hasilnya tombolnya menjorok keluar kolom. */
+        /* "Simpan" dan "Bayar" SEJAJAR, bukan bertumpuk: keduanya tindakan
+           sederajat pada baris yang sama, dan yang ditaruh di bawah terbaca
+           seperti lanjutan dari yang di atas. Kolomnya karena itu 18% —
+           cukup untuk keduanya berdampingan — sementara tombol ikon
+           (ubah/hapus baris di luar RAB) turun sendiri ke baris kedua.
+
+           display:flex, bukan inline-flex bawaannya: sebagai inline-flex
+           lebarnya ditentukan isinya, dan perataan ke kanan tidak berarti
+           apa-apa pada kotak yang persis selebar isinya. */
         .rk-tabel .dsb-tabel-aksi {
             display: flex; width: 100%; flex-wrap: wrap;
             justify-content: flex-end; gap: 6px;
         }
-        .rk-tabel .dsb-tabel-aksi > .dsb-tombol { flex: 1 1 100%; justify-content: center; }
+        .rk-tabel .dsb-tabel-aksi > .dsb-tombol { padding-left: 11px; padding-right: 11px; }
 
         /* Lencana keadaan boleh berganti baris: "kurang Rp 2.000.000" lebih
            panjang daripada kolomnya, dan angka yang menjorok keluar sel
@@ -1610,6 +1611,9 @@ Rekap Pengeluaran || lemon
            membuat deret kotaknya bergerigi mengikuti lebar isinya. */
         .rk-tabel thead th:nth-child(2),
         .rk-tabel thead th:nth-child(4) { text-align: right; }
+        /* Kepala kolom AKSI ikut ke kanan: tombolnya rata kanan, dan judul
+           yang berdiri sendirian di kiri terbaca seperti judul kolom lain. */
+        .rk-tabel thead th:nth-child(6) { text-align: right; }
         .rk-tabel tbody td:nth-child(2),
         .rk-tabel tbody td:nth-child(4) { text-align: right; }
         /* Lebar kolomnya sudah dibagi di <th> di atas. Lebar piksel di sini
@@ -1707,7 +1711,10 @@ Rekap Pengeluaran || lemon
         }
         .rk-saring-cip:hover { border-color: #c7d2fe; color: #4338ca; }
         .rk-saring-cip.is-nyala { background: #4f46e5; border-color: #4f46e5; color: #fff; }
-        .rk-saring-cari { position: relative; flex: 1 1 220px; max-width: 320px; }
+        /* Tanpa batas lebar: bilah saringnya melebar penuh, dan kotak cari
+           yang berhenti di 320px menyisakan lubang di kanan sementara
+           tulisan di dalamnya justru terpotong. */
+        .rk-saring-cari { position: relative; flex: 1 1 240px; min-width: 0; }
         .rk-saring-cari i {
             position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
             color: var(--dsb-redup, #94a3b8); font-size: .85rem; pointer-events: none;
@@ -1775,8 +1782,14 @@ Rekap Pengeluaran || lemon
         /* Panel PERBAIKAN dibedakan dari panel "catat pembayaran": keduanya
            berisi kotak yang sama persis, dan yang mengira sedang menambah
            padahal sedang memperbaiki akan mencatat uang keluar dua kali. */
+        /* Panel ini duduk di DALAM baris pembayaran, dan baris itu flex —
+           tanpa basis 100% ia selebar isinya saja, dan separuh kanan
+           barisnya tinggal kosong. Sama seperti .rk-unggah. */
         .rk-tambah.is-ubah {
-            border-left: 3px solid #818cf8; background: #f5f6ff;
+            flex: 1 1 100%; width: 100%;
+            margin-top: 9px; padding: 11px 14px;
+            border-top: 0; border-left: 3px solid #818cf8;
+            border-radius: 0 10px 10px 0; background: #f5f6ff;
         }
 
         .rk-bayar-daftar { display: flex; flex-direction: column; gap: 6px; margin-top: 11px; }
@@ -2005,7 +2018,11 @@ Rekap Pengeluaran || lemon
             margin-top: 11px; padding-top: 11px;
             border-top: 1px dashed var(--dsb-tepi, #e9edf3);
         }
-        .rk-tambah-rak { display: flex; flex-wrap: wrap; gap: .5rem; align-items: flex-end; }
+        .rk-tambah-rak { display: flex; flex-wrap: wrap; gap: .6rem; align-items: flex-end; }
+        /* Medannya MELEBAR mengisi barisnya. Dipatok 170px, tiga kotak di
+           panel perbaikan berhenti di sepertiga lebar dan sisanya kosong
+           melompong — borang yang terlihat setengah jadi. */
+        .rk-tambah-rak > .rk-medan { flex: 1 1 170px; }
 
         /* Tombol di kepala bagian didorong ke tepi kanan; di ponsel ia turun
            jadi tombol selebar kartu. */
