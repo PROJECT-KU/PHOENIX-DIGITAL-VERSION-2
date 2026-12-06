@@ -1106,7 +1106,15 @@
         display: inline-flex; align-items: center; gap: 8px;
         color: var(--dsb-redup); font-size: .82rem; line-height: 1.5; min-width: 0;
     }
-    .dsb-jendela-aksi { display: inline-flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+    /* margin-left:auto, BUKAN hanya mengandalkan space-between milik kakinya.
+       Begitu kakinya melipat — keterangan terlalu panjang untuk satu baris —
+       tombolnya berdiri sendirian di barisnya, dan space-between pada satu
+       anak melemparnya ke KIRI. Yang terlihat: dua tombol keputusan nyangkut
+       di pojok kiri bawah jendela, jauh dari tempat mata mencarinya.
+
+       Aman di tempat lain: di dalam badan jendela, elemen ini inline-level,
+       dan margin auto di sana tidak pernah terpakai. */
+    .dsb-jendela-aksi { display: inline-flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-left: auto; }
     /* Tombol tutup: kotak sama dengan tombol aksi baris, jadi sudut kanan atas
        jendela tidak punya ukuran sendiri. */
     .dsb-jendela-tutup {

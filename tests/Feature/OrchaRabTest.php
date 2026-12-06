@@ -2335,6 +2335,63 @@ test('nama vendor yang sudah ada tidak membuat kembaran', function () {
         && $r['nama'] === 'po sumber jaya');
 });
 
+test('tombol keputusan jendela tetap di kanan walau kakinya melipat', function () {
+    /*
+     | Kaki jendela bersama memakai space-between DAN boleh melipat. Begitu
+     | keterangannya tidak muat sebaris dengan tombolnya, kelompok tombol
+     | berdiri sendirian di baris bawah — dan space-between pada satu anak
+     | melemparnya ke KIRI. Dua tombol keputusan lalu nyangkut di pojok kiri
+     | bawah jendela, jauh dari tempat mata mencarinya.
+     |
+     | Tidak ada yang galat saat itu terjadi: tombolnya tetap berfungsi, cuma
+     | letaknya salah. Jadi satu-satunya yang bisa menangkapnya adalah aturan
+     | yang ditulis di sistem desainnya.
+     */
+    $gaya = file_get_contents(
+        resource_path('views/livewire/pages/admin/partials/dasbor-gaya.blade.php')
+    );
+
+    preg_match('/\.dsb-jendela-aksi\s*\{([^}]*)\}/', $gaya, $cocok);
+
+    expect($cocok)->not->toBeEmpty('Kelompok tombol jendela kehilangan aturannya.');
+
+    // Bukan toContain(): argumen keduanya dibaca Pest sebagai kata cari
+    // BERIKUTNYA, bukan pesan — dan ujinya merah dengan alasan yang salah.
+    expect(str_contains($cocok[1], 'margin-left: auto'))->toBeTrue(
+        'Tanpa margin-left:auto, kelompok tombol pindah ke kiri begitu kakinya melipat.'
+    );
+});
+
+test('kaki jendela biaya lain-lain tidak melemparkan tombolnya ke baris bawah', function () {
+    palsukanRab();
+
+    $html = Livewire::actingAs(adminRab())
+        ->test(OrchaRabSusun::class, ['rab' => 3])
+        ->call('bukaJendelaManual')
+        ->html();
+
+    // Kaki berkelas sendiri: di situlah aturan "kalimatnya yang mengalah,
+    // bukan tombolnya" ditulis.
+    expect($html)->toContain('dsb-jendela-kaki rb-jmanual-kaki');
+
+    $sumber = file_get_contents(
+        resource_path('views/livewire/pages/admin/orcha/rab/susun.blade.php')
+    );
+
+    /*
+     | Kalimat keterangannya harus PENDEK. Yang panjang memang tidak lagi
+     | menjatuhkan tombolnya — aturan nowrap menahannya — tetapi ia melipat
+     | jadi dua baris dengan satu kata yatim di baris kedua.
+     */
+    preg_match('/rb-jmanual-kaki.*?<span>([^<]*)<\/span>/s', $sumber, $kalimat);
+
+    expect($kalimat)->not->toBeEmpty('Keterangan kaki jendela hilang.');
+    expect(mb_strlen(trim($kalimat[1])))->toBeLessThanOrEqual(
+        34,
+        'Keterangan kaki terlalu panjang; ia akan melipat dua baris di sebelah tombolnya.'
+    );
+});
+
 test('nama vendor terlalu pendek ditolak sebelum menyentuh Orcha', function () {
     palsukanRab();
 

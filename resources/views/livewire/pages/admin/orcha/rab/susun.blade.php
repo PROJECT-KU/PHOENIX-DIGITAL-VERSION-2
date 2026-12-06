@@ -1541,6 +1541,33 @@ Susun RAB || lemon
             color: var(--dsb-redup, #6b7280); font-size: .78rem; font-weight: 600;
         }
         .rb-jm-kontak i { color: #94a3b8; }
+
+        /* Kaki jendela: keterangan MELIPAT DI TEMPATNYA, tombolnya tidak ikut
+           turun.
+
+           Kaki bersama boleh melipat, dan di jendela selebar 560px kalimat
+           keterangan + dua tombol memang tidak muat satu baris. Yang melipat
+           lalu bukan cuma kalimatnya: seluruh kelompok tombol pindah ke baris
+           bawah. Di sini kalimatnya yang mengalah — ia boleh jadi dua baris di
+           kolomnya sendiri, dan tombol keputusan tetap duduk di kanan, sejajar
+           dengannya. */
+        .rb-jmanual-kaki { flex-wrap: nowrap; align-items: center; }
+        .rb-jmanual-kaki .dsb-jendela-kaki-ket { flex: 1 1 auto; align-items: flex-start; }
+        .rb-jmanual-kaki .dsb-jendela-kaki-ket i { margin-top: 2px; flex-shrink: 0; }
+        .rb-jmanual-kaki .dsb-jendela-aksi { flex: 0 0 auto; flex-wrap: nowrap; }
+        /* Dua tombol keputusan dibaca sebagai PASANGAN. Tanpa lebar minimum,
+           "Batal" tinggal sepertiga lebar "Tambahkan" dan terbaca seperti
+           tombol kelas dua yang kebetulan nyangkut di sebelahnya — padahal
+           membatalkan adalah pilihan yang sah. */
+        .rb-jmanual-kaki .dsb-tombol { min-width: 110px; }
+
+        @media (max-width: 575.98px) {
+            /* Di ponsel kaki bersama sudah menumpuk jadi kolom; yang perlu
+               dijaga tinggal tombolnya mengisi lebar penuh dan terbagi rata. */
+            .rb-jmanual-kaki { flex-wrap: wrap; }
+            .rb-jmanual-kaki .dsb-jendela-aksi { width: 100%; }
+            .rb-jmanual-kaki .dsb-tombol { flex: 1 1 0; min-width: 0; }
+        }
         .rb-jmanual-rak {
             display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
         }
@@ -4059,14 +4086,18 @@ Susun RAB || lemon
                     </div>
                 </div>
 
-                <div class="dsb-jendela-kaki">
+                <div class="dsb-jendela-kaki rb-jmanual-kaki">
                     <span class="dsb-jendela-kaki-ket">
                         <i class="bi bi-info-circle"></i>
-                        Masuk ke tabel biaya, ikut dihitung di modal.
+                        {{-- Pendek, supaya muat satu baris di sebelah tombolnya.
+                             Bahwa barisnya masuk ke tabel biaya sudah terlihat
+                             sendiri begitu jendelanya tertutup; yang TIDAK
+                             terlihat adalah bahwa ia ikut menaikkan modal. --}}
+                        <span>Ikut dihitung ke modal trip.</span>
                     </span>
                     <span class="dsb-jendela-aksi">
                         <button type="button" wire:click="tutupJendelaManual"
-                            class="dsb-tombol is-lembut" style="--ikon: #64748b">Batal</button>
+                            class="dsb-tombol is-lembut">Batal</button>
                         {{-- type=submit, bukan wire:click: Enter di kotak nama
                              adalah cara paling wajar menutup borang sependek
                              ini, dan tombol yang cuma ber-wire:click tidak
@@ -4074,12 +4105,19 @@ Susun RAB || lemon
                         {{-- Tandanya ada DI TOMBOL, bukan di bilah "Sedang
                              menyimpan ke Orcha" di puncak halaman: bilah itu
                              berdiri di belakang tirai jendela dan tidak pernah
-                             terlihat selama jendelanya terbuka. --}}
+                             terlihat selama jendelanya terbuka.
+
+                             Tulisannya dibungkus <span> sendiri, bukan
+                             dibiarkan jadi teks telanjang: anak teks di dalam
+                             flex jadi anak semu, ikut kena gap, dan baris
+                             barunya di sumber ikut terbaca jadi satu spasi —
+                             jarak ikon ke tulisan jadi hampir dua kali lipat
+                             dari tombol lain. --}}
                         <button type="submit" wire:loading.attr="disabled" wire:target="tambahManual"
-                            class="dsb-tombol is-utama" style="--ikon: #4f46e5">
+                            class="dsb-tombol is-utama">
                             <span wire:loading.remove wire:target="tambahManual"><i class="bi bi-plus-lg"></i></span>
                             <span class="dsb-putar is-kecil" wire:loading wire:target="tambahManual"></span>
-                            Tambahkan
+                            <span>Tambahkan</span>
                         </button>
                     </span>
                 </div>
