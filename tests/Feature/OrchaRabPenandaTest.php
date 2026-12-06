@@ -158,10 +158,17 @@ test('paket draf tidak ditandai sudah dijual di publik', function () {
      | saringannya, bukan karena barisnya. Keterangan panjangnya hanya ada
      | di baris.
      */
+    /*
+     | Labelnya menyebut KEADAANNYA, bukan nama status mentahnya: "draf"
+     | adalah kosakata orang yang sudah hafal layar paket, sedangkan yang
+     | dicari pembaca daftar ini jawaban atas "sudah dijual belum". Status
+     | aslinya tetap disebut di keterangan lencananya.
+     */
     Livewire::actingAs(adminRab())->test(OrchaRabList::class)
-        ->assertSee('Paket draf')
-        ->assertSee('tidak tampil di halaman publik')
-        ->assertDontSee('Terbuka di halaman publik');
+        ->assertSee('Paket belum tayang')
+        ->assertSee('belum tampil di halaman publik')
+        ->assertSee('(draf)')
+        ->assertDontSee('Sudah terbuka di halaman publik');
 });
 
 test('paket yang tayang ditandai sudah dijual di publik', function () {

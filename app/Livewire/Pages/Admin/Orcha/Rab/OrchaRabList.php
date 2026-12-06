@@ -223,7 +223,13 @@ class OrchaRabList extends Component
      * pendaftarannya punya tempat bergantung, bukan barang yang dipajang.
      * Menandainya "sudah dijual" menghitung penjualan yang tidak pernah ada.
      *
-     * Isinya berurutan: label, ikon, warna, dan keterangan saat ditunjuk.
+     * Isinya berurutan: label, ikon, KELAS warna, dan keterangan saat
+     * ditunjuk.
+     *
+     * Warnanya dinamai menurut peran (is-hijau / is-kuning / is-abu), bukan
+     * ditulis sebagai kode warna. Kode warna yang ditempel langsung membuat
+     * hijau di layar ini bisa berbeda dari hijau di Pesanan Toko tanpa ada
+     * yang menyadarinya — dan arti warnanya ikut bergeser.
      *
      * @return array{0: string, 1: string, 2: string, 3: string}
      */
@@ -232,17 +238,23 @@ class OrchaRabList extends Component
         $paket = $baris['paket'] ?? null;
 
         if (! $paket) {
-            return ['Belum jadi paket', 'bi-shop-window', '#64748b',
-                'Belum pernah dijadikan paket — tidak ada tempat orang mendaftar.'];
+            return ['Belum jadi paket', 'bi-shop-window', 'is-abu',
+                'Belum pernah dijadikan paket, jadi belum ada tempat orang mendaftar.'];
         }
 
         if ($paket['tayang'] ?? false) {
-            return ['Tayang di publik', 'bi-globe2', 'var(--dsb-aman)',
-                'Terbuka di halaman publik: '.$paket['nama']];
+            return ['Tayang di publik', 'bi-globe2', 'is-hijau',
+                'Sudah terbuka di halaman publik: '.$paket['nama']];
         }
 
-        return ['Paket '.($paket['status'] ?? 'draf'), 'bi-eye-slash', 'var(--dsb-awas)',
-            'Paketnya ada tetapi tidak tampil di halaman publik: '.$paket['nama']];
+        /*
+         | Labelnya menyebut KEADAANNYA ("belum tayang"), bukan nama status
+         | mentahnya ("Paket draf"). Draf adalah kosakata orang yang sudah
+         | hafal layar paket; yang dicari pembaca daftar ini jawaban atas
+         | "sudah dijual belum". Status aslinya tetap disebut di keterangan.
+         */
+        return ['Paket belum tayang', 'bi-eye-slash', 'is-kuning',
+            'Paketnya sudah ada ('.($paket['status'] ?? 'draf').') tetapi belum tampil di halaman publik: '.$paket['nama']];
     }
 
     /**
@@ -275,13 +287,13 @@ class OrchaRabList extends Component
         }
 
         return match ($rekap['keadaan'] ?? '') {
-            'lengkap' => ['Rekap lengkap', 'bi-clipboard2-check', 'var(--dsb-aman)',
+            'lengkap' => ['Rekap lengkap', 'bi-clipboard2-check', 'is-hijau',
                 'Seluruh '.$jumlah.' baris biaya sudah direkap.'],
-            'sebagian' => ['Rekap '.$sudah.'/'.$jumlah, 'bi-clipboard2-pulse', 'var(--dsb-awas)',
+            'sebagian' => ['Rekap '.$sudah.'/'.$jumlah, 'bi-clipboard2-pulse', 'is-kuning',
                 $sudah.' dari '.$jumlah.' baris biaya sudah direkap — sisanya belum diperiksa.'],
-            'tanpa_biaya' => ['Tanpa baris biaya', 'bi-clipboard2-x', '#64748b',
+            'tanpa_biaya' => ['Tanpa baris biaya', 'bi-clipboard2-x', 'is-abu',
                 'Belum ada satu pun baris biaya, jadi tidak ada yang bisa direkap.'],
-            default => ['Belum direkap', 'bi-clipboard2-x', '#be123c',
+            default => ['Belum direkap', 'bi-clipboard2-x', 'is-merah',
                 'Uangnya sudah bergerak tetapi belum satu pun dari '.$jumlah.' baris biaya yang direkap.'],
         };
     }

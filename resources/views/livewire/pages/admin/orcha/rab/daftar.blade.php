@@ -14,16 +14,35 @@ RAB & Itinerary || lemon
         $adaSaringan = $this->adaSaringan();
 
         /*
-         | Warna per status: draf abu, dikirim biru, disetujui hijau, batal
-         | merah. Bukan satu peta warna untuk seluruh Orcha — "baru" di
-         | pendaftaran dan "draf" di RAB bukan keadaan yang sama, dan
-         | menyamakan warnanya menyamakan artinya.
+         | Warna per status, dinamai menurut PERAN — kosakata yang sama dengan
+         | Pesanan Toko dan dasbor. Sebelumnya kode warnanya ditempel langsung
+         | di sini, jadi hijau di layar ini bisa bergeser dari hijau di layar
+         | lain tanpa ada yang menyadarinya.
+         |
+         | Bukan satu peta untuk seluruh Orcha: "baru" di pendaftaran dan
+         | "draf" di RAB bukan keadaan yang sama, dan menyamakan warnanya
+         | menyamakan artinya.
+         |
+         | 'selesai' sempat TIDAK ada di sini, dan akibatnya tidak berbunyi:
+         | tripnya jatuh ke warna cadangan abu dengan ikon lingkaran kosong —
+         | persis sama dengan draf. Padahal justru status inilah yang menuntut
+         | rekap keuangan.
          */
         $rupaStatus = [
-            'draf' => ['#64748b', 'bi-pencil'],
-            'dikirim' => ['#2b7fb8', 'bi-send'],
-            'disetujui' => ['#047857', 'bi-check-circle'],
-            'batal' => ['#be123c', 'bi-x-circle'],
+            'draf' => ['is-abu', 'bi-pencil'],
+            'dikirim' => ['is-biru', 'bi-send'],
+            'disetujui' => ['is-hijau', 'bi-check-circle'],
+            'selesai' => ['is-ungu', 'bi-flag-fill'],
+            'batal' => ['is-merah', 'bi-x-circle'],
+        ];
+
+        /*
+         | Kode warna untuk ikon bulat di sel pertama: .dsb-ikon memakai --c,
+         | bukan kelas peran. Satu peta, satu tempat diubah.
+         */
+        $warnaIkon = [
+            'is-abu' => '#64748b', 'is-biru' => '#2b7fb8', 'is-hijau' => '#047857',
+            'is-ungu' => '#6d28d9', 'is-merah' => '#be123c',
         ];
     @endphp
 
@@ -138,9 +157,14 @@ RAB & Itinerary || lemon
                              dan daftarnya terdorong jauh ke bawah layar. --}}
                         <div x-data="{ buka: {{ $this->jumlahSaringLanjut() ? 'true' : 'false' }} }">
                         <div class="rb-saring rb-saring-utama">
-                            <div class="rb-medan-cari">
+                            {{-- Label dipasang sebagai <span>, bukan <label for>:
+                                 kotak carinya datang dari partial bersama dan
+                                 tidak punya id. Pembacanya tetap terlayani —
+                                 partialnya memasang aria-label sendiri. --}}
+                            <div class="dsb-medan rb-medan-cari">
+                                <span class="dsb-label">Cari</span>
                                 @include('livewire.pages.admin.orcha.partials.cari', [
-                                    'petunjuk' => 'Cari kode, pelanggan, judul, atau WhatsApp…',
+                                    'petunjuk' => 'Kode, nama pelanggan, judul, atau WhatsApp…',
                                     'rupa' => 'dsb',
                                 ])
                             </div>
@@ -157,67 +181,119 @@ RAB & Itinerary || lemon
                                 <i class="bi bi-chevron-down rb-lanjutan-panah" :class="buka && 'is-buka'"></i>
                             </button>
 
-                            @if ($adaSaringan)
-                                <button type="button" wire:click="bersihkanSaringan" class="dsb-tombol is-awas"
-                                    title="Kembali menampilkan seluruh RAB">
-                                    <i class="bi bi-x-circle"></i><span>Tampilkan semua</span>
-                                </button>
-                            @endif
+                            {{-- Tombol pengosong saringan hanya SATU, dan ada di
+                                 kaki kartu ini bersama keterangannya. Dua tombol
+                                 yang mengerjakan hal sama di satu kartu membuat
+                                 orang berhenti menebak bedanya — lalu tidak
+                                 menekan satu pun. --}}
                         </div>
 
                         {{-- Terbuka sendiri bila ada saringan yang aktif: saringan
                              yang bekerja tetapi tersembunyi membuat daftar yang
                              "kurang" terlihat seperti data hilang. --}}
                         <div class="rb-saring rb-saring-lanjut" x-show="buka" x-cloak>
-                            <select class="dsb-isian rb-pilih" wire:model.live="filterStatus" aria-label="Saring menurut status">
-                                <option value="" @selected((string) $this->filterStatus === '')>Semua status</option>
-                                @foreach ($status as $kunci => $label)
-                                    <option value="{{ $kunci }}" @selected((string) $this->filterStatus === (string) $kunci)>{{ $label }}</option>
-                                @endforeach
-                            </select>
+                            {{-- Tiap kotak diberi LABEL, pola yang sama dengan
+                                 Pesanan Toko.
 
-                            <select class="dsb-isian rb-pilih" wire:model.live="filterProvinsi" aria-label="Saring menurut provinsi">
-                                <option value="" @selected((string) $this->filterProvinsi === '')>Semua provinsi</option>
-                                @foreach ($provinsi as $p)
-                                    <option value="{{ $p }}" @selected((string) $this->filterProvinsi === (string) $p)>{{ $p }}</option>
-                                @endforeach
-                            </select>
+                                 Sebelumnya enam kotak berjajar tanpa satu pun
+                                 keterangan, dan yang terbaca hanya pilihan yang
+                                 sedang aktif: "Private & open", "Jualan: semua".
+                                 Siapa pun yang belum hafal layar ini tidak bisa
+                                 tahu kotak mana mengatur apa tanpa membukanya
+                                 satu per satu. --}}
+                            <div class="dsb-medan">
+                                <label class="dsb-label" for="rb-status">Status penawaran</label>
+                                <select id="rb-status" class="dsb-isian rb-pilih" wire:model.live="filterStatus">
+                                    <option value="" @selected((string) $this->filterStatus === '')>Semua status</option>
+                                    @foreach ($status as $kunci => $label)
+                                        <option value="{{ $kunci }}" @selected((string) $this->filterStatus === (string) $kunci)>{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
 
-                            <select class="dsb-isian rb-pilih" wire:model.live="filterJenis" aria-label="Saring menurut jenis trip">
-                                <option value="" @selected((string) $this->filterJenis === '')>Private &amp; open</option>
-                                <option value="private" @selected((string) $this->filterJenis === 'private')>Private trip</option>
-                                <option value="open" @selected((string) $this->filterJenis === 'open')>Open trip</option>
-                            </select>
+                            <div class="dsb-medan">
+                                <label class="dsb-label" for="rb-provinsi">Provinsi</label>
+                                <select id="rb-provinsi" class="dsb-isian rb-pilih" wire:model.live="filterProvinsi">
+                                    <option value="" @selected((string) $this->filterProvinsi === '')>Semua provinsi</option>
+                                    @foreach ($provinsi as $p)
+                                        <option value="{{ $p }}" @selected((string) $this->filterProvinsi === (string) $p)>{{ $p }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div class="dsb-medan">
+                                {{-- Tanpa .dsb-label-ket: keterangan tambahan di
+                                     dalam label didorong ke kanan, dan pada medan
+                                     selebar 180px ia meluber ke kolom sebelahnya
+                                     sambil memecah labelnya jadi dua baris. --}}
+                                <label class="dsb-label" for="rb-jenis">Jenis trip</label>
+                                <select id="rb-jenis" class="dsb-isian rb-pilih" wire:model.live="filterJenis">
+                                    <option value="" @selected((string) $this->filterJenis === '')>Semua jenis</option>
+                                    <option value="private" @selected((string) $this->filterJenis === 'private')>Private trip</option>
+                                    <option value="open" @selected((string) $this->filterJenis === 'open')>Open trip</option>
+                                </select>
+                            </div>
 
                             {{-- Sudah dijual di publik? Patokannya paket yang
                                  TAYANG, bukan sekadar punya paket: paket draf
                                  cuma wadah supaya pendaftarannya punya tempat
                                  bergantung — lihat rupaJualan() di komponennya. --}}
-                            <select class="dsb-isian rb-pilih" wire:model.live="filterJualan" aria-label="Saring menurut keadaan jualan">
-                                <option value="" @selected((string) $this->filterJualan === '')>Jualan: semua</option>
-                                <option value="tayang" @selected((string) $this->filterJualan === 'tayang')>Tayang di publik</option>
-                                <option value="draf" @selected((string) $this->filterJualan === 'draf')>Paketnya belum tayang</option>
-                                <option value="belum" @selected((string) $this->filterJualan === 'belum')>Belum jadi paket</option>
-                            </select>
+                            <div class="dsb-medan">
+                                <label class="dsb-label" for="rb-jualan">Sudah dijual di publik?</label>
+                                <select id="rb-jualan" class="dsb-isian rb-pilih" wire:model.live="filterJualan">
+                                    <option value="" @selected((string) $this->filterJualan === '')>Semua</option>
+                                    <option value="tayang" @selected((string) $this->filterJualan === 'tayang')>Tayang di publik</option>
+                                    <option value="draf" @selected((string) $this->filterJualan === 'draf')>Paket belum tayang</option>
+                                    <option value="belum" @selected((string) $this->filterJualan === 'belum')>Belum jadi paket</option>
+                                </select>
+                            </div>
 
                             {{-- Keadaan rekap pengeluaran. Satu-satunya cara
                                  menjawab "mana yang uangnya masih menggantung"
                                  tanpa membuka tiap RAB satu per satu. --}}
-                            <select class="dsb-isian rb-pilih" wire:model.live="filterRekap" aria-label="Saring menurut keadaan rekap keuangan">
-                                <option value="" @selected((string) $this->filterRekap === '')>Rekap: semua</option>
-                                <option value="belum" @selected((string) $this->filterRekap === 'belum')>Belum direkap</option>
-                                <option value="sebagian" @selected((string) $this->filterRekap === 'sebagian')>Baru sebagian</option>
-                                <option value="lengkap" @selected((string) $this->filterRekap === 'lengkap')>Rekap lengkap</option>
-                            </select>
+                            <div class="dsb-medan">
+                                <label class="dsb-label" for="rb-rekap">Rekap keuangan</label>
+                                <select id="rb-rekap" class="dsb-isian rb-pilih" wire:model.live="filterRekap">
+                                    <option value="" @selected((string) $this->filterRekap === '')>Semua</option>
+                                    <option value="belum" @selected((string) $this->filterRekap === 'belum')>Belum direkap</option>
+                                    <option value="sebagian" @selected((string) $this->filterRekap === 'sebagian')>Baru sebagian</option>
+                                    <option value="lengkap" @selected((string) $this->filterRekap === 'lengkap')>Rekap lengkap</option>
+                                </select>
+                            </div>
 
-                            <select class="dsb-isian rb-pilih" wire:model.live="urut" aria-label="Urutkan daftar">
-                                <option value="" @selected((string) $this->urut === '')>Urut: terbaru</option>
-                                <option value="berangkat" @selected((string) $this->urut === 'berangkat')>Berangkat terdekat</option>
-                                <option value="pelanggan" @selected((string) $this->urut === 'pelanggan')>Nama pelanggan</option>
-                                <option value="lama" @selected((string) $this->urut === 'lama')>Paling lama</option>
-                            </select>
+                            <div class="dsb-medan">
+                                <label class="dsb-label" for="rb-urut">Urutkan</label>
+                                <select id="rb-urut" class="dsb-isian rb-pilih" wire:model.live="urut">
+                                    <option value="" @selected((string) $this->urut === '')>Terbaru di atas</option>
+                                    <option value="berangkat" @selected((string) $this->urut === 'berangkat')>Berangkat terdekat</option>
+                                    <option value="pelanggan" @selected((string) $this->urut === 'pelanggan')>Nama pelanggan</option>
+                                    <option value="lama" @selected((string) $this->urut === 'lama')>Paling lama</option>
+                                </select>
+                            </div>
 
                         </div>{{-- /.rb-saring-lanjut --}}
+
+                        {{-- Kaki saringan, mengikuti Pesanan Toko — tetapi
+                             kalimatnya KEBALIKANNYA, dan itu disengaja.
+
+                             Di Pesanan Toko angka pada kartu ikut saringan. Di
+                             sini tidak: Orcha menghitungnya dari seluruh tabel
+                             (lihat ringkasRab()). Tanpa kalimat ini, admin yang
+                             menyaring lalu melihat "17 Semua penawaran" di atas
+                             tetapi 2 baris di bawah akan mengira datanya hilang
+                             — dan angka besarlah yang biasanya dipercaya. --}}
+                        @if ($adaSaringan)
+                            <div class="rb-saring-kaki">
+                                <span class="dsb-kartu-sub">
+                                    <i class="bi bi-info-circle"></i>
+                                    Daftar di bawah sedang disaring. Angka pada kartu di atas tetap
+                                    menghitung SELURUH RAB, bukan yang tampil.
+                                </span>
+                                <button type="button" wire:click="bersihkanSaringan" class="dsb-tombol is-lembut">
+                                    <i class="bi bi-x-circle"></i><span>Kosongkan saringan</span>
+                                </button>
+                            </div>
+                        @endif
                         </div>{{-- /x-data --}}
                     </div>
                 </div>
@@ -421,21 +497,35 @@ RAB & Itinerary || lemon
                                 <tbody>
                                     @foreach ($daftar as $baris)
                                         @php
-                                            [$warna, $ikon] = $rupaStatus[$baris['status']] ?? ['#64748b', 'bi-circle'];
+                                            [$rupa, $ikon] = $rupaStatus[$baris['status']] ?? ['is-abu', 'bi-circle'];
+                                            $warna = $warnaIkon[$rupa] ?? '#64748b';
+                                            [$jLabel, $jIkon, $jRupa, $jKet] = $this->rupaJualan($baris);
+                                            $rk = $this->rupaRekap($baris);
+                                            // Baris yang uangnya menggantung ditandai garis merah di
+                                            // tepi kiri — pola "is-tanda" dari Pesanan Toko. Daftar
+                                            // yang hanya mengandalkan lencana kecil di kolom kelima
+                                            // menuntut mata membaca tiap baris sampai habis.
+                                            $perluRekap = ($baris['rekap']['perlu'] ?? false)
+                                                && in_array($baris['rekap']['keadaan'] ?? '', ['belum', 'tanpa_biaya'], true);
                                             $bisaDihapus = empty($baris['kode_pendaftaran']);
                                             $tanggal = $baris['tanggal_mulai']
                                                 ? \Illuminate\Support\Carbon::parse($baris['tanggal_mulai'])->locale('id')->translatedFormat('j M Y')
                                                 : 'Tanggal belum pasti';
                                         @endphp
-                                        <tr wire:key="rab-{{ $baris['id'] }}">
+                                        <tr wire:key="rab-{{ $baris['id'] }}" @class(['is-tanda' => $perluRekap]) @if ($perluRekap) style="--c: #be123c" @endif>
                                             <td data-judul="Perjalanan">
-                                                <span class="dsb-tabel-utama">
+                                                {{-- SELURUH sel jadi satu tautan, pola Pesanan Toko.
+                                                     Sebelumnya hanya judulnya yang bisa diklik: sasaran
+                                                     setebal satu baris teks, dan tidak ada apa pun yang
+                                                     memberi tahu bahwa barisnya memang bisa dibuka. --}}
+                                                <a href="{{ route('admin.orcha.rab.susun', $baris['id']) }}" wire:navigate
+                                                    class="dsb-tabel-utama rb-tautan"
+                                                    title="Buka penyusun {{ $baris['kode'] }}">
                                                     <span class="dsb-ikon is-kecil" style="--c: {{ $warna }}">
                                                         <i class="bi {{ $ikon }}"></i>
                                                     </span>
                                                     <span class="dsb-tabel-teks">
-                                                        <a href="{{ route('admin.orcha.rab.susun', $baris['id']) }}" wire:navigate
-                                                            class="dsb-tabel-judul rb-tautan">{{ $baris['judul'] }}</a>
+                                                        <span class="dsb-tabel-judul">{{ $baris['judul'] }}</span>
 
                                                         <span class="dsb-tabel-meta">
                                                             <span class="orcha-kode">{{ $baris['kode'] }}</span>
@@ -465,7 +555,7 @@ RAB & Itinerary || lemon
                                                             </span>
                                                         </span>
                                                     </span>
-                                                </span>
+                                                </a>
                                             </td>
                                             <td class="k-lebar" data-judul="Berangkat ke">
                                                 <span class="rb-utama">
@@ -503,11 +593,11 @@ RAB & Itinerary || lemon
                                             </td>
                                             <td data-judul="Status">
                                                 <span class="rb-status-rak">
-                                                    <span class="dsb-lencana" style="--c: {{ $warna }}">
+                                                    <span class="dsb-lencana {{ $rupa }}">
                                                         <i class="bi {{ $ikon }}"></i>{{ $baris['status_label'] }}
                                                     </span>
                                                     @if ($baris['kedaluwarsa'])
-                                                        <span class="dsb-lencana" style="--c: #b45309">
+                                                        <span class="dsb-lencana is-kuning">
                                                             <i class="bi bi-hourglass-bottom"></i>Lewat masa berlaku
                                                         </span>
                                                     @endif
@@ -515,17 +605,15 @@ RAB & Itinerary || lemon
                                                          lama dikirim Orcha; yang belum ada cuma yang
                                                          menggambarnya, jadi selama ini harus dibuka satu
                                                          per satu. --}}
-                                                    @php([$jLabel, $jIkon, $jWarna, $jKet] = $this->rupaJualan($baris))
-                                                    <span class="dsb-lencana" style="--c: {{ $jWarna }}" title="{{ $jKet }}">
+                                                    <span class="dsb-lencana {{ $jRupa }}" title="{{ $jKet }}">
                                                         <i class="bi {{ $jIkon }}"></i>{{ $jLabel }}
                                                     </span>
 
                                                     {{-- Keadaan rekap keuangan. Kosong pada baris yang
                                                          belum dituntut rekapnya: menandai semua baris
                                                          sekaligus sama dengan tidak menandai apa pun. --}}
-                                                    @php($rk = $this->rupaRekap($baris))
                                                     @if ($rk)
-                                                        <span class="dsb-lencana" style="--c: {{ $rk[2] }}" title="{{ $rk[3] }}">
+                                                        <span class="dsb-lencana {{ $rk[2] }}" title="{{ $rk[3] }}">
                                                             <i class="bi {{ $rk[1] }}"></i>{{ $rk[0] }}
                                                         </span>
                                                     @endif
@@ -620,8 +708,39 @@ RAB & Itinerary || lemon
            Angkanya sama dengan Master Harga, yang kartunya menyempit sampai
            756px pada layar 1200px. */
         .rb-saring-utama > .rb-medan-cari { flex: 1 1 200px; }
-        .rb-saring > .rb-pilih { flex: 0 1 auto; width: auto; min-width: 160px; max-width: 220px; }
         .rb-saring .dsb-tombol { flex: 0 0 auto; }
+
+        /* Tiap kotak saringan berdiri di dalam .dsb-medan bersama labelnya —
+           sama dengan Pesanan Toko. Yang melar sekarang MEDANnya, bukan
+           kotaknya: label dan kotak harus bergerak bersama, kalau tidak
+           labelnya tertinggal di atas kotak yang sudah pindah baris. */
+        .rb-saring-lanjut > .dsb-medan { flex: 1 1 180px; min-width: 160px; max-width: 240px; }
+        .rb-saring-lanjut > .dsb-medan > .rb-pilih { width: 100%; }
+
+        /* Ponsel: DUA kotak sebaris, bukan enam baris bertumpuk.
+           Lebarnya dipatok persis separuh, bukan diserahkan ke flex-basis:
+           180px dua kali plus jarak 10px melebihi lebar kartu sekitar empat
+           piksel, jadi yang kedua melompat ke baris berikutnya dan daftarnya
+           terdorong enam baris ke bawah layar — kurang sedikit, tetapi
+           akibatnya sama dengan kurang banyak. */
+        @media (max-width: 575.98px) {
+            .rb-saring-lanjut > .dsb-medan { flex: 1 1 calc(50% - 5px); min-width: 0; max-width: none; }
+        }
+
+        /* Tombol di baris pertama disejajarkan dengan KOTAK carinya, bukan
+           dengan labelnya: tanpa ini tombol tergeser naik setinggi label dan
+           barisnya terbaca miring. */
+        .rb-saring-utama { align-items: flex-end; }
+
+        /* Kaki saringan: keterangan di kiri, tombol kosongkan di kanan. Di
+           layar sempit keduanya bertumpuk — tombol yang terdorong keluar
+           kartu adalah tombol yang tidak ada. */
+        .rb-saring-kaki {
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+            gap: 10px; margin-top: 14px; padding-top: 12px;
+            border-top: 1px dashed var(--dsb-tepi, #e9edf3);
+        }
+        .rb-saring-kaki .dsb-kartu-sub { flex: 1 1 260px; min-width: 0; }
 
         /* Kotak cari bersama memakai .form-control Bootstrap; yang disamakan
            rupanya saja — markup & perilakunya tetap milik partial. */
