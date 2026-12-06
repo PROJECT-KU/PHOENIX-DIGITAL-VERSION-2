@@ -98,6 +98,14 @@ Rekap Pengeluaran || lemon
                     title="Realisasi: tagihan vendor, pembayaran, untung nyata — internal">
                     <i class="bi bi-file-earmark-text"></i><span>PDF Rekap</span>
                 </a>
+                {{-- Lembar kerja, bukan bacaan. Keuangan menjumlahkan sendiri
+                     dan mencocokkannya dengan mutasi bank; dari PDF itu
+                     dikerjakan dengan menyalin tangan. --}}
+                <a href="{{ route('admin.orcha.rab.rekap.excel', $rabId) }}"
+                    class="dsb-tombol is-lembut" style="--ikon: #15803d"
+                    title="Lembar kerja Excel — angkanya bisa dijumlahkan ulang">
+                    <i class="bi bi-file-earmark-spreadsheet"></i><span>Excel</span>
+                </a>
                 <a href="{{ route('admin.orcha.rab.pdf', ['rab' => $rabId, 'jenis' => 'internal']) }}"
                     class="dsb-tombol is-lembut" style="--ikon: #4f46e5"
                     title="Rencana belanja, berisi modal & margin — jangan dikirim ke pelanggan">

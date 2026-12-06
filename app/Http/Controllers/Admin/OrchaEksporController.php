@@ -6,6 +6,7 @@ use App\Exceptions\OrchaTidakTerjangkau;
 use App\Exports\OrchaManifesExport;
 use App\Exports\OrchaPendaftaranExport;
 use App\Exports\OrchaPendaftaranRekapExport;
+use App\Exports\OrchaRabRekapExport;
 use App\Exports\OrchaTemplatPesertaExport;
 use App\Http\Controllers\Controller;
 use App\Services\OrchaClient;
@@ -411,6 +412,36 @@ class OrchaEksporController extends Controller
             "/rab/{$rab}/pdf",
             ['jenis' => $jenis],
             inline: $request->boolean('pratinjau'),
+        );
+    }
+
+    /**
+     * Rekap pengeluaran satu trip sebagai lembar kerja Excel.
+     *
+     * PDF-nya untuk dibaca; lembar ini untuk DIHITUNG ULANG. Keuangan hampir
+     * selalu menjumlahkan sendiri dan mencocokkannya dengan mutasi bank —
+     * dan dari PDF itu dikerjakan dengan menyalin tangan, satu baris demi
+     * satu baris.
+     *
+     * Dirakit DI SINI dari muatan rekap, bukan diminta ke Orcha: Orcha tidak
+     * punya pustaka lembar kerja, dan menambahkannya di sana berarti satu
+     * ketergantungan baru demi satu berkas.
+     */
+    public function rabRekap(Request $request, int $rab)
+    {
+        try {
+            $data = $this->orcha->ambil("/rab/{$rab}/rekap")['data'] ?? [];
+        } catch (OrchaTidakTerjangkau $e) {
+            abort(503, $e->getMessage());
+        }
+
+        abort_if(($data['baris'] ?? []) === [], 404, 'RAB ini belum punya baris biaya.');
+
+        $kode = $data['rab']['kode'] ?? $rab;
+
+        return Excel::download(
+            new OrchaRabRekapExport($data),
+            'REKAP-'.$kode.'-'.now()->format('Ymd-Hi').'.xlsx'
         );
     }
 

@@ -2229,3 +2229,75 @@ test('membuka kunci mengirim hapus, dan konfirmasinya menyebut jejak', function 
     Http::assertSent(fn ($r) => $r->method() === 'DELETE'
         && str_contains($r->url(), '/rekap/kunci'));
 });
+
+/* ================ LEMBAR KERJA EXCEL ================ */
+
+test('lembar kerja rekap memuat angka mentah dan ringkasannya', function () {
+    palsukanRekap([barisRekap([
+        'nama' => 'Hotel Fave', 'tagihan' => 7_000_000, 'tagihan_teks' => 'Rp 7.000.000',
+        'dibayar' => 5_000_000, 'dibayar_teks' => 'Rp 5.000.000',
+        'kurang_bayar' => 2_000_000, 'hemat' => 1_000_000, 'bayar' => [bayarRekap()],
+    ])], [
+        'rab_total' => 8_000_000, 'tagihan_total' => 7_000_000, 'dibayar_total' => 5_000_000,
+        'pemasukan' => [], 'pemasukan_total' => 0,
+    ]);
+
+    $balasan = $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap-excel');
+
+    $balasan->assertOk();
+    expect($balasan->headers->get('content-disposition'))->toContain('REKAP-RAB-2611-J2UX');
+});
+
+test('lembar kerja menulis angka telanjang, bukan rupiah berformat', function () {
+    $r = [
+        'rab' => ['kode' => 'RAB-A', 'judul' => 'Trip', 'tanggal_mulai' => '2026-11-01', 'jumlah_peserta' => 11],
+        'baris' => [[
+            'kategori_label' => 'Akomodasi', 'nama' => 'Hotel Fave', 'vendor' => 'Fave', 'pic' => 'Berto',
+            'di_luar_rab' => false, 'rab' => 8_000_000, 'tagihan' => 7_000_000, 'dibayar' => 5_000_000,
+            'kurang_bayar' => 2_000_000, 'hemat' => 1_000_000, 'jatuh_tempo' => '2026-12-20',
+            'dokumen_jumlah' => 1, 'catatan' => 'cashback', 'oleh' => 'Berto',
+            'bayar' => [[
+                'jenis_label' => 'DP / Uang muka', 'nominal' => 5_000_000, 'arah' => 1,
+                'tanggal' => '2026-11-02', 'bukti_jumlah' => 2, 'oleh' => 'Berto', 'catatan' => null,
+            ]],
+        ]],
+        'pemasukan' => [], 'pemasukan_total' => 0,
+        'rab_total' => 8_000_000, 'tagihan_total' => 7_000_000, 'dibayar_total' => 5_000_000,
+        'kurang_bayar' => 2_000_000, 'hemat' => 1_000_000, 'harga_jual' => 10_000_000,
+        'untung_rencana' => 2_000_000, 'untung_nyata' => 3_000_000,
+    ];
+
+    $html = view('exports.orcha-rab-rekap', ['r' => $r])->render();
+
+    expect($html)
+        ->toContain('<td>7000000</td>')
+        ->toContain('<td>5000000</td>')
+        // Dan TIDAK ada satu pun angka berformat rupiah.
+        ->not->toContain('Rp 7.000.000');
+});
+
+test('baris di luar RAB dikosongkan kolom RAB-nya, bukan ditulis nol', function () {
+    /*
+     | Nol berarti "direncanakan gratis". Dijumlahkan ia memang tetap nol,
+     | tetapi dibaca manusia ia berbohong — dan lembar kerja dibaca manusia
+     | lebih dulu sebelum dijumlahkan.
+     */
+    $r = [
+        'rab' => [], 'pemasukan' => [], 'baris' => [[
+            'kategori_label' => 'Lain-lain', 'nama' => 'Ban bocor', 'vendor' => null, 'pic' => null,
+            'di_luar_rab' => true, 'rab' => 0, 'tagihan' => 350_000, 'dibayar' => 350_000,
+            'kurang_bayar' => 0, 'hemat' => null, 'jatuh_tempo' => null,
+            'dokumen_jumlah' => 0, 'catatan' => null, 'oleh' => null, 'bayar' => [],
+        ]],
+    ];
+
+    $html = view('exports.orcha-rab-rekap', ['r' => $r])->render();
+
+    // Spasi antar-tag dibuang dulu: yang diperiksa URUTAN selnya, dan
+    // indentasi Blade membuat perbandingan apa adanya rapuh tanpa alasan.
+    $rapat = preg_replace('/>\s+</', '><', $html);
+
+    expect($rapat)
+        ->toContain('<td>Lain-lain</td><td>Ban bocor</td><td></td><td></td><td></td><td>350000</td>')
+        ->toContain('<td>ya</td>');
+});

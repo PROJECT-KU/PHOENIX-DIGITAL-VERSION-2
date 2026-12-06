@@ -833,6 +833,10 @@ Route::middleware('permission:akses_orcha')->group(function () {
         ->whereNumber('rab')->name('admin.orcha.rab.susun');
     Route::get('/admin/orcha/rab/{rab}/pdf', [OrchaEksporController::class, 'rab'])
         ->whereNumber('rab')->name('admin.orcha.rab.pdf');
+    // Lembar kerja rekap: untuk DIHITUNG ULANG, bukan dibaca. PDF-nya sudah
+    // ada untuk yang kedua.
+    Route::get('/admin/orcha/rab/{rab}/rekap-excel', [OrchaEksporController::class, 'rabRekap'])
+        ->whereNumber('rab')->name('admin.orcha.rab.rekap.excel');
     // Rekap pengeluaran sesudah trip jalan: RAB vs tagihan vendor vs yang
     // dibayar. Dua segmen, jadi tidak tertelan /rab/{rab}.
     Route::get('/admin/orcha/rab/{rab}/rekap', \App\Livewire\Pages\Admin\Orcha\Rab\OrchaRabRekap::class)
