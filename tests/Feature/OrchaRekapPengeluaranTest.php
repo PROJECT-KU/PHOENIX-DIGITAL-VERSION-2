@@ -1871,3 +1871,160 @@ test('Simpan dan Bayar dikunci sebaris, tidak bisa terpisah', function () {
     expect($m[1] ?? '')->toContain('simpanTagihan')->toContain('bukaBayar')
         ->and($html)->toContain('.rk-tabel .dsb-tabel-aksi > .rk-aksi-utama');
 });
+
+/* ================ PEMASUKAN LAIN: FEE, KOMISI, CASHBACK ================ */
+
+/**
+ * Nilai satu medan dari permintaan yang terkirim, apa pun bentuknya.
+ *
+ * OrchaClient mengirim multipart hanya kalau ADA berkas; tanpa berkas ia
+ * mengirim borang biasa. Dua bentuk data yang berbeda sama sekali — larik
+ * berkunci 'name'/'contents' versus larik asosiatif — dan uji yang
+ * mengandaikan salah satunya gagal dengan "array offset on null", bukan
+ * dengan kalimat yang menyebut sebabnya.
+ */
+function nilaiKirim($r, string $nama): mixed
+{
+    $data = $r->data();
+
+    if (array_is_list($data)) {
+        return collect($data)->firstWhere('name', $nama)['contents'] ?? null;
+    }
+
+    return $data[$nama] ?? null;
+}
+
+/** @return array<string, mixed> */
+function masukRekap(array $ubah = []): array
+{
+    return array_merge([
+        'id' => 9, 'nama' => 'Fee booking BJ Pool', 'vendor_id' => null, 'vendor' => null,
+        'nominal' => 300_000, 'nominal_teks' => 'Rp 300.000',
+        'tanggal' => '2026-11-03', 'tanggal_teks' => '3 Nov 2026',
+        'catatan' => null, 'oleh' => 'Berto',
+        'bukti' => null, 'bukti_unduh' => null, 'bukti_jenis' => null,
+        'bukti_lain' => [], 'bukti_jumlah' => 0,
+    ], $ubah);
+}
+
+test('layar rekap menggambar daftar pemasukan lain', function () {
+    palsukanRekap([barisRekap()], [
+        'pemasukan' => [masukRekap(['catatan' => 'diterima tunai Pak Dul'])],
+        'pemasukan_total' => 300_000,
+    ]);
+
+    $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()
+        ->assertSee('Pemasukan lain')
+        ->assertSee('Fee booking BJ Pool')
+        ->assertSee('Rp 300.000')
+        ->assertSee('diterima tunai Pak Dul')
+        // Disebut di kartu untung juga: tanpa itu, selisih antara untung
+        // rencana dan untung nyata terbaca seperti salah hitung.
+        ->assertSee('pemasukan lain (1 catatan)');
+});
+
+test('keadaan kosongnya menjelaskan kenapa jalur ini ada', function () {
+    /*
+     | Jalurnya baru, dan yang membuka layar ini belum tentu tahu bahwa fee
+     | vendor punya tempatnya sendiri sekarang — sebelumnya satu-satunya
+     | cara adalah menurunkan tagihan vendornya diam-diam.
+     */
+    palsukanRekap([barisRekap()]);
+
+    $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()
+        ->assertSee('Belum ada pemasukan lain')
+        ->assertSee('bukan dengan menurunkan tagihan');
+});
+
+test('mencatat pemasukan mengirim nominal bersih beserta buktinya', function () {
+    palsukanRekap([barisRekap()]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaJendelaMasuk')
+        ->set('masuk.nama', 'Fee booking BJ Pool')
+        ->set('masuk.nominal', '300.000')
+        ->set('masukBukti', [UploadedFile::fake()->image('kwitansi.jpg')])
+        ->call('simpanMasuk')
+        ->assertSet('bukaMasuk', false)
+        // Borangnya dikosongkan HANYA sesudah penyimpanan berhasil.
+        ->assertSet('masuk.nama', '');
+
+    Http::assertSent(fn ($r) => str_contains($r->url(), '/rekap/pemasukan')
+        && $r->method() === 'POST'
+        && nilaiKirim($r, 'nominal') === '300000');
+});
+
+test('nominal yang tidak terbaca sebagai angka ditolak sebelum menyentuh Orcha', function () {
+    palsukanRekap([barisRekap()]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaJendelaMasuk')
+        ->set('masuk.nama', 'Fee')
+        ->set('masuk.nominal', 'Rp')
+        ->call('simpanMasuk')
+        ->assertHasErrors('masuk.nominal');
+
+    Http::assertNotSent(fn ($r) => str_contains($r->url(), '/rekap/pemasukan'));
+});
+
+test('perbaikan pemasukan terisi nilainya dan dikirim lewat PATCH', function () {
+    palsukanRekap([barisRekap()], [
+        'pemasukan' => [masukRekap(['catatan' => 'dari invoice 2 jt'])],
+        'pemasukan_total' => 300_000,
+    ]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaUbahMasuk', 9)
+        ->assertSet('masuk.nama', 'Fee booking BJ Pool')
+        ->assertSet('masuk.nominal', '300.000')
+        ->assertSet('masuk.catatan', 'dari invoice 2 jt')
+        ->set('masuk.nominal', '350.000')
+        ->call('simpanMasuk')
+        ->assertSet('masukUbahId', null);
+
+    /*
+     | Lewat POST ber-_method=PATCH, bukan PATCH telanjang: badan multipart
+     | tidak bisa dibawa permintaan PATCH biasa, dan berkas yang ikut
+     | terkirim harus bisa menempel sebagai lembar baru.
+     */
+    Http::assertSent(fn ($r) => str_contains($r->url(), '/rekap/pemasukan/9')
+        && nilaiKirim($r, '_method') === 'PATCH');
+});
+
+test('beralih dari ubah ke catat baru mengosongkan borangnya', function () {
+    palsukanRekap([barisRekap()], ['pemasukan' => [masukRekap()], 'pemasukan_total' => 300_000]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaUbahMasuk', 9)
+        ->call('tutupJendelaMasuk')
+        ->call('bukaJendelaMasuk')
+        ->assertSet('masukUbahId', null)
+        ->assertSet('masuk.nama', '');
+});
+
+test('melepas lembar bukti pemasukan membawa jalurnya', function () {
+    palsukanRekap([barisRekap()], ['pemasukan' => [masukRekap([
+        'bukti' => 'https://orcha.test/m/1?signature=a', 'bukti_jenis' => 'gambar', 'bukti_jumlah' => 2,
+        'bukti_lain' => [['jalur' => '/storage/bukti-bayar/n.webp',
+            'tautan' => 'https://orcha.test/m/2?signature=b',
+            'unduh' => 'https://orcha.test/m/2?unduh=1&signature=b', 'jenis' => 'gambar', 'urutan' => 2]],
+    ])], 'pemasukan_total' => 300_000]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('lepasLembarMasuk', 9, '/storage/bukti-bayar/n.webp');
+
+    Http::assertSent(fn ($r) => $r->method() === 'DELETE'
+        && str_contains($r->url(), '/rekap/pemasukan/9/lembar')
+        && ($r->data()['jalur'] ?? null) === '/storage/bukti-bayar/n.webp');
+});
+
+test('muatan Orcha lama tanpa pemasukan tidak menjatuhkan layar', function () {
+    /*
+     | Urutan deploy-nya Orcha dulu. Kalau terbalik, layarnya cuma kehilangan
+     | bagian pemasukan — bukan 500 yang menutup seluruh rekap.
+     */
+    palsukanRekap([barisRekap()]);
+
+    $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()
+        ->assertDontSee('pemasukan lain (');
+});

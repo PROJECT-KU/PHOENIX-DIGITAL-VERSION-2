@@ -96,6 +96,10 @@ Rekap Pengeluaran || lemon
              jadi kode. --}}
         @php($luarBaris = collect($baris)->where('di_luar_rab', true))
         @php($luarTotal = (int) $luarBaris->sum('tagihan'))
+        {{-- Muatan Orcha lama belum punya kuncinya; layar rekap tidak boleh
+             jatuh hanya karena urutan deploy terbalik. --}}
+        @php($pemasukan = $rekap['pemasukan'] ?? [])
+        @php($masukTotal = (int) ($rekap['pemasukan_total'] ?? 0))
 
         {{-- ========= BELUM SELESAI =========
 
@@ -188,6 +192,22 @@ Rekap Pengeluaran || lemon
                              angka itu terbaca sebagai vendor yang menagih lebih
                              mahal. Dua sebab yang sama sekali berbeda: yang satu
                              salah menawar, yang satu ban bocor di jalan. --}}
+                        {{-- Pemasukan lain DISEBUT, karena ia satu-satunya angka
+                             di kartu ini yang menaikkan untung nyata tanpa
+                             pernah ada di penawaran. Tanpa disebut, selisih
+                             antara untung rencana dan untung nyata terbaca
+                             seperti salah hitung. --}}
+                        @if ($masukTotal > 0)
+                            <div class="rk-selisih is-hemat">
+                                <i class="bi bi-arrow-down-left-circle"></i>
+                                <span>Termasuk
+                                    <strong>{{ 'Rp '.number_format($masukTotal, 0, ',', '.') }}</strong>
+                                    pemasukan lain ({{ count($pemasukan) }} catatan) — fee, komisi,
+                                    atau cashback. Ia menaikkan untung nyata; tagihan vendor dan harga
+                                    jual ke pelanggan tidak tersentuh.</span>
+                            </div>
+                        @endif
+
                         @if ($luarBaris->count() > 0)
                             <div class="rk-selisih is-luar">
                                 <i class="bi bi-exclamation-diamond"></i>
@@ -1046,6 +1066,196 @@ Rekap Pengeluaran || lemon
             </div>
         </section>
 
+        {{-- ================== PEMASUKAN LAIN ==================
+
+             Fee booking, komisi resto, cashback vendor. Uang yang MASUK
+             karena trip ini berjalan — satu-satunya angka di layar ini yang
+             arahnya ke dalam, jadi ia berdiri di bagiannya sendiri dan tidak
+             pernah bercampur dengan tabel biaya. --}}
+        <section class="dsb-bagian">
+            <div class="dsb-rak">
+                <div class="dsb-kepala rk-kepala" style="--c: #15803d">
+                    <span class="dsb-kepala-ikon"><i class="bi bi-arrow-down-left-circle"></i></span>
+                    <div class="dsb-kepala-teks">
+                        <span class="dsb-kicker">Rekap</span>
+                        <h2 class="dsb-judul">Pemasukan lain</h2>
+                        <div class="dsb-chip-deret">
+                            @if ($masukTotal > 0)
+                                <span class="dsb-chip" style="--c: var(--dsb-aman)">
+                                    <i class="bi bi-plus-circle"></i>{{ 'Rp '.number_format($masukTotal, 0, ',', '.') }}
+                                </span>
+                            @endif
+                            <span class="dsb-chip is-samar">Fee, komisi, cashback — menaikkan untung nyata</span>
+                        </div>
+                    </div>
+
+                    <span class="rk-kepala-aksi">
+                        <button type="button" wire:click="bukaJendelaMasuk"
+                            class="dsb-tombol is-lembut" style="--ikon: #15803d">
+                            <i class="bi bi-plus-circle"></i><span>Catat pemasukan</span>
+                        </button>
+                    </span>
+                </div>
+
+                <div class="dsb-kartu k-12">
+                    @if (count($pemasukan) === 0)
+                        <div class="dsb-kartu-isi">
+                            {{-- Keadaan kosong yang MENJELASKAN, bukan cuma
+                                 bilang kosong: jalur ini baru, dan yang membuka
+                                 layar ini belum tentu tahu bahwa fee vendor
+                                 punya tempatnya sendiri sekarang. --}}
+                            <div class="dsb-kosong">
+                                <span class="dsb-kosong-ikon"><i class="bi bi-arrow-down-left-circle"></i></span>
+                                <p class="dsb-kosong-judul">Belum ada pemasukan lain</p>
+                                <p class="dsb-kosong-ket">
+                                    Fee booking, komisi resto, cashback vendor — uang yang masuk karena
+                                    trip ini berjalan. Dicatat di sini, bukan dengan menurunkan tagihan
+                                    vendornya: invoice tetap tercatat apa adanya.
+                                </p>
+                            </div>
+                        </div>
+                    @else
+                        <div class="dsb-kartu-isi rk-tabel-isi">
+                            <div class="dsb-tabel-bungkus">
+                                <table class="dsb-tabel rk-masuk-tabel">
+                                    <thead>
+                                        <tr>
+                                            <th>Pemasukan</th>
+                                            <th>Nominal</th>
+                                            <th>Bukti terima</th>
+                                            <th>Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach ($pemasukan as $m)
+                                            <tr wire:key="rkm-{{ $m['id'] }}">
+                                                <td data-judul="Pemasukan">
+                                                    <div class="dsb-tabel-teks">
+                                                        <span class="dsb-tabel-judul">{{ $m['nama'] }}</span>
+                                                        <span class="dsb-tabel-meta">
+                                                            @if ($m['vendor'])
+                                                                <span><i class="bi bi-shop"></i>{{ $m['vendor'] }}</span>
+                                                            @endif
+                                                            <span>{{ $m['tanggal_teks'] ?? '—' }}</span>
+                                                            @if (! empty($m['oleh']))
+                                                                <span class="is-ikon"><i class="bi bi-person"></i>{{ $m['oleh'] }}</span>
+                                                            @endif
+                                                        </span>
+                                                        @if (! empty($m['catatan']))
+                                                            <span class="rk-masuk-catatan">
+                                                                <i class="bi bi-chat-left-text"></i>{{ $m['catatan'] }}
+                                                            </span>
+                                                        @endif
+                                                    </div>
+                                                </td>
+                                                <td data-judul="Nominal">
+                                                    <span class="dsb-tabel-angka rk-masuk-nilai">+ {{ $m['nominal_teks'] }}</span>
+                                                </td>
+                                                <td data-judul="Bukti terima">
+                                                    @php($lembarMasuk = array_merge(
+                                                        $m['bukti'] ? [[
+                                                            'src' => $m['bukti'],
+                                                            'unduh' => $m['bukti_unduh'] ?? $m['bukti'],
+                                                            'jenis' => $m['bukti_jenis'] ?? 'gambar',
+                                                            'judul' => $m['nama'].' · lembar 1',
+                                                        ]] : [],
+                                                        collect($m['bukti_lain'] ?? [])->map(fn ($lb) => [
+                                                            'src' => $lb['tautan'],
+                                                            'unduh' => $lb['unduh'] ?? $lb['tautan'],
+                                                            'jenis' => $lb['jenis'] ?? 'gambar',
+                                                            'judul' => $m['nama'].' · lembar '.$lb['urutan'],
+                                                        ])->all(),
+                                                    ))
+                                                    <span @class(['rk-lembar', 'is-hampa' => ! $m['bukti'], 'is-jamak' => count($m['bukti_lain'] ?? [])])>
+                                                        @if ($m['bukti'])
+                                                            <button type="button" class="rk-ubin"
+                                                                data-jenis="{{ $m['bukti_jenis'] ?? 'gambar' }}"
+                                                                title="Lembar 1 dari {{ $m['bukti_jumlah'] ?? 1 }}"
+                                                                x-on:click="window.dispatchEvent(new CustomEvent('rk-lihat', {
+                                                                    detail: { lembar: @js($lembarMasuk), i: 0 },
+                                                                }))">
+                                                                @if (($m['bukti_jenis'] ?? 'gambar') === 'pdf')
+                                                                    <span class="rk-ubin-pdf"><i class="bi bi-filetype-pdf"></i></span>
+                                                                @else
+                                                                    <img src="{{ $m['bukti'] }}" alt="Lembar 1" loading="lazy">
+                                                                @endif
+                                                                <span class="rk-ubin-kaca"><i class="bi bi-zoom-in"></i></span>
+                                                                <span class="rk-ubin-no">1</span>
+                                                            </button>
+                                                        @else
+                                                            <span class="rk-bukti is-kosong">
+                                                                <i class="bi bi-paperclip"></i>belum ada bukti
+                                                            </span>
+                                                        @endif
+
+                                                        @foreach ($m['bukti_lain'] ?? [] as $lb)
+                                                            <span class="rk-ubin-bingkai"
+                                                                wire:key="rkml-{{ $m['id'] }}-{{ $lb['urutan'] }}">
+                                                                <button type="button" class="rk-ubin"
+                                                                    data-jenis="{{ $lb['jenis'] ?? 'gambar' }}"
+                                                                    title="Lembar ke-{{ $lb['urutan'] }}"
+                                                                    x-on:click="window.dispatchEvent(new CustomEvent('rk-lihat', {
+                                                                        detail: { lembar: @js($lembarMasuk), i: {{ $loop->index + ($m['bukti'] ? 1 : 0) }} },
+                                                                    }))">
+                                                                    @if (($lb['jenis'] ?? 'gambar') === 'pdf')
+                                                                        <span class="rk-ubin-pdf"><i class="bi bi-filetype-pdf"></i></span>
+                                                                    @else
+                                                                        <img src="{{ $lb['tautan'] }}"
+                                                                            alt="Lembar {{ $lb['urutan'] }}" loading="lazy">
+                                                                    @endif
+                                                                    <span class="rk-ubin-kaca"><i class="bi bi-zoom-in"></i></span>
+                                                                    <span class="rk-ubin-no">{{ $lb['urutan'] }}</span>
+                                                                </button>
+                                                                <button type="button" class="rk-ubin-lepas pcek-konfirmasi"
+                                                                    data-action="lepasLembarMasuk" data-arg="{{ $m['id'] }}"
+                                                                    data-arg2="{{ $lb['jalur'] }}"
+                                                                    data-title="Lepas lembar ke-{{ $lb['urutan'] }}?"
+                                                                    data-text="Berkasnya tetap tersimpan di arsip, hanya tidak lagi tampil di sini."
+                                                                    data-confirm="Lepas" data-icon="question"
+                                                                    title="Lepas lembar ke-{{ $lb['urutan'] }}">
+                                                                    <i class="bi bi-x-lg"></i>
+                                                                </button>
+                                                            </span>
+                                                        @endforeach
+                                                    </span>
+                                                </td>
+                                                <td data-judul="Aksi">
+                                                    <span class="dsb-tabel-aksi">
+                                                        <button type="button" wire:click="bukaUbahMasuk({{ $m['id'] }})"
+                                                            class="dsb-tabel-btn" title="Ubah pemasukan ini">
+                                                            <i class="bi bi-pencil"></i>
+                                                        </button>
+                                                        <button type="button"
+                                                            class="dsb-tabel-btn is-bahaya pcek-konfirmasi"
+                                                            data-action="hapusMasuk" data-arg="{{ $m['id'] }}"
+                                                            data-title="Hapus pemasukan ini?"
+                                                            data-text="{{ $m['nama'] }} — {{ $m['nominal_teks'] }}. Berkas buktinya tetap tersimpan di arsip."
+                                                            data-confirm="Hapus" data-icon="warning" title="Hapus pemasukan">
+                                                            <i class="bi bi-trash"></i>
+                                                        </button>
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                    <tfoot>
+                                        <tr>
+                                            <td data-judul="Total">Total {{ count($pemasukan) }} pemasukan</td>
+                                            <td data-judul="Nominal">
+                                                <span class="dsb-tabel-angka rk-masuk-nilai">+ {{ 'Rp '.number_format($masukTotal, 0, ',', '.') }}</span>
+                                            </td>
+                                            <td class="is-kosong"></td>
+                                            <td class="is-kosong"></td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                        </div>
+                    @endif
+                </div>
+            </div>
+        </section>
+
         {{-- ================== PER VENDOR ==================
 
              Per kategori menjawab "uangnya habis ke mana" — pertanyaan
@@ -1417,6 +1627,121 @@ Rekap Pengeluaran || lemon
         </div>
     @endif
 
+    {{-- ================== JENDELA: PEMASUKAN LAIN ================== --}}
+    @if ($bukaMasuk)
+        <div class="ts-modal-back" wire:click="tutupJendelaMasuk"></div>
+        <div class="ts-modal">
+            <form class="ts-modal-card dsb is-datar" role="dialog" aria-modal="true"
+                aria-label="Catat pemasukan lain"
+                wire:submit="simpanMasuk"
+                x-on:keydown.escape.window="$wire.tutupJendelaMasuk()">
+                <div class="dsb-jendela-kepala">
+                    <span class="dsb-ikon is-kecil" style="--c: #15803d">
+                        <i class="bi bi-arrow-down-left-circle"></i>
+                    </span>
+                    <span class="dsb-jendela-teks">
+                        <h5 class="dsb-jendela-judul">
+                            {{ $masukUbahId ? 'Perbaiki pemasukan' : 'Pemasukan lain' }}
+                        </h5>
+                        <span class="dsb-kartu-sub">
+                            Fee booking, komisi resto, cashback vendor — uang yang masuk
+                            karena trip ini berjalan.
+                        </span>
+                    </span>
+                    <button type="button" class="dsb-jendela-tutup" wire:click="tutupJendelaMasuk" title="Tutup">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+
+                <div class="dsb-jendela-isi">
+                    <div class="dsb-medan">
+                        <label class="dsb-label" for="rk-jm-nama">Pemasukan apa</label>
+                        <input id="rk-jm-nama" type="text" maxlength="150" wire:model="masuk.nama"
+                            class="dsb-isian @error('masuk.nama') is-galat @enderror"
+                            placeholder="mis. Fee booking BJ Pool">
+                        @error('masuk.nama')<span class="dsb-galat">{{ $message }}</span>@enderror
+                    </div>
+
+                    <div class="dsb-rak-medan">
+                        <div class="dsb-medan">
+                            <label class="dsb-label" for="rk-jm-nominal">Nominal</label>
+                            <div class="orcha-rupiah">
+                                <input id="rk-jm-nominal" type="text" inputmode="numeric"
+                                    wire:model.blur="masuk.nominal"
+                                    class="orcha-uang dsb-isian @error('masuk.nominal') is-galat @enderror"
+                                    placeholder="300.000">
+                            </div>
+                            @error('masuk.nominal')<span class="dsb-galat">{{ $message }}</span>@enderror
+                        </div>
+
+                        <div class="dsb-medan">
+                            <label class="dsb-label" for="rk-jm-tanggal">Tanggal terima</label>
+                            <input id="rk-jm-tanggal" type="date" wire:model="masuk.tanggal" class="dsb-isian">
+                        </div>
+                    </div>
+
+                    <div class="dsb-medan">
+                        <label class="dsb-label" for="rk-jm-catatan">Catatan</label>
+                        <input id="rk-jm-catatan" type="text" maxlength="500" wire:model="masuk.catatan"
+                            class="dsb-isian @error('masuk.catatan') is-galat @enderror"
+                            placeholder="mis. diterima tunai Pak Dul, dari invoice 2 jt">
+                        @error('masuk.catatan')<span class="dsb-galat">{{ $message }}</span>@enderror
+                    </div>
+
+                    <div class="dsb-medan">
+                        <label class="dsb-label" for="rk-jm-bukti">
+                            Bukti terima
+                            <span class="dsb-label-ket">gambar atau PDF, boleh beberapa lembar, boleh menyusul</span>
+                        </label>
+                        <input id="rk-jm-bukti" type="file" accept="image/*,.pdf" multiple
+                            wire:model="masukBukti"
+                            class="dsb-isian @error('masukBukti') is-galat @enderror">
+                        @error('masukBukti')<span class="dsb-galat">{{ $message }}</span>@enderror
+                        @error('masukBukti.*')<span class="dsb-galat">{{ $message }}</span>@enderror
+                        @if ($masukUbahId)
+                            {{-- Dikatakan, bukan diandaikan: yang memperbaiki
+                                 nominal sering mengira lembar lamanya terbuang
+                                 kalau ia memilih berkas baru di sini. --}}
+                            <span class="dsb-kartu-sub">
+                                Lembar yang sudah ada tetap tersimpan — yang dipilih di sini
+                                DITAMBAHKAN.
+                            </span>
+                        @endif
+                    </div>
+
+                    {{-- Disebut di dalam jendelanya, bukan cuma di layar
+                         sesudahnya. Yang mencatat fee sedang memegang dua angka
+                         sekaligus — invoice vendor dan fee-nya — dan godaan
+                         terbesarnya adalah mengurangkan yang satu dari yang
+                         lain. --}}
+                    <div class="rk-jluar-guna is-masuk">
+                        <i class="bi bi-shield-check"></i>
+                        <span>Tersimpan sebagai pemasukan: ia menaikkan
+                            <strong>untung nyata</strong>. Tagihan vendor TIDAK diturunkan —
+                            invoice tetap tercatat apa adanya — dan harga jual ke pelanggan
+                            tidak bergeser sedikit pun.</span>
+                    </div>
+                </div>
+
+                <div class="dsb-jendela-kaki rk-jluar-kaki">
+                    <span class="dsb-jendela-kaki-ket">
+                        <i class="bi bi-info-circle"></i>
+                        <span>Boleh dari pihak yang tidak punya baris di RAB.</span>
+                    </span>
+                    <span class="dsb-jendela-aksi">
+                        <button type="button" wire:click="tutupJendelaMasuk" class="dsb-tombol is-lembut">Batal</button>
+                        <button type="submit" wire:loading.attr="disabled" wire:target="simpanMasuk,masukBukti"
+                            class="dsb-tombol is-utama">
+                            <span wire:loading.remove wire:target="simpanMasuk,masukBukti"><i class="bi bi-check2-circle"></i></span>
+                            <span class="dsb-putar is-kecil" wire:loading wire:target="simpanMasuk,masukBukti"></span>
+                            <span>{{ $masukUbahId ? 'Simpan Perbaikan' : 'Catat' }}</span>
+                        </button>
+                    </span>
+                </div>
+            </form>
+        </div>
+    @endif
+
     {{-- Kaca pembesar lembar bukti.
 
          SATU di seluruh layar, diisi lewat peristiwa dari ubin mana pun —
@@ -1751,6 +2076,25 @@ Rekap Pengeluaran || lemon
         .rk-medan > span:first-child {
             font-size: .66rem; font-weight: 700; letter-spacing: .04em;
             text-transform: uppercase; color: var(--dsb-redup, #94a3b8);
+        }
+
+        /* Pemasukan: hijau, dan nominalnya bertanda plus. Satu-satunya angka
+           di layar ini yang arahnya ke dalam, dan tanpa tanda ia terbaca
+           sebagai biaya seperti angka lain di sekelilingnya. */
+        .rk-masuk-nilai { color: var(--dsb-aman, #15803d); font-weight: 700; }
+        .rk-masuk-catatan {
+            display: inline-flex; align-items: flex-start; gap: 5px; margin-top: 3px;
+            font-size: .76rem; color: var(--dsb-redup, #6b7280);
+        }
+        .rk-masuk-tabel { min-width: 760px; }
+        .rk-masuk-tabel thead th:nth-child(1) { width: 44%; }
+        .rk-masuk-tabel thead th:nth-child(2) { width: 18%; }
+        .rk-masuk-tabel thead th:nth-child(3) { width: 26%; }
+        .rk-masuk-tabel thead th:nth-child(4) { width: 12%; text-align: right; }
+        .rk-masuk-tabel .dsb-tabel-aksi { justify-content: flex-end; }
+        .rk-jluar-guna.is-masuk { border-color: #bbf7d0; background: #f0fdf4; }
+        @media (max-width: 767.98px) {
+            .rk-masuk-tabel { min-width: 0; }
         }
 
         /* Bilah saringan. */

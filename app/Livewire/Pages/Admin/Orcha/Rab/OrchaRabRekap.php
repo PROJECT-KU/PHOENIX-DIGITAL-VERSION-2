@@ -135,6 +135,27 @@ class OrchaRabRekap extends Component
     /** Jendela "pengeluaran di luar RAB" sedang terbuka. */
     public bool $bukaLuar = false;
 
+    /** Jendela "pemasukan lain" sedang terbuka. */
+    public bool $bukaMasuk = false;
+
+    /** Pemasukan yang sedang DIUBAH, bukan dibuat baru. */
+    public ?int $masukUbahId = null;
+
+    /**
+     * Fee, komisi, cashback — uang yang MASUK karena trip ini berjalan.
+     *
+     * Bukan potongan tagihan vendor. Menurunkan tagihan sebesar fee memang
+     * menghasilkan untung yang sama, tetapi membuat angka di layar berbeda
+     * dari angka di invoice vendor — dan selisih itulah yang paling
+     * menyulitkan saat catatannya dipersoalkan berbulan kemudian.
+     *
+     * @var array<string, string>
+     */
+    public array $masuk = ['nama' => '', 'nominal' => '', 'tanggal' => '', 'catatan' => ''];
+
+    /** Bukti terima — boleh beberapa lembar. @var mixed */
+    public $masukBukti;
+
     /**
      * Baris di luar RAB yang sedang DIUBAH, bukan dibuat baru.
      *
@@ -193,6 +214,11 @@ class OrchaRabRekap extends Component
     public function updatedBayarNominal(): void
     {
         $this->bayar['nominal'] = $this->keRupiah($this->angkaDari($this->bayar['nominal']));
+    }
+
+    public function updatedMasukNominal(): void
+    {
+        $this->masuk['nominal'] = $this->keRupiah($this->angkaDari($this->masuk['nominal']));
     }
 
     public function updatedLuarNominal(): void
@@ -737,6 +763,173 @@ class OrchaRabRekap extends Component
         } catch (OrchaTidakTerjangkau $e) {
             $this->dispatch('toast-error', message: $e->getMessage());
         }
+    }
+
+    /*
+     |--------------------------------------------------------------------------
+     | Pemasukan lain: fee, komisi, cashback
+     |--------------------------------------------------------------------------
+     |
+     | Uang yang MASUK karena trip ini berjalan. Sebelum jalur ini ada,
+     | satu-satunya cara mencatatnya adalah menurunkan tagihan vendor sebesar
+     | fee-nya — dan untuk fee dari pihak yang tidak punya baris di RAB sama
+     | sekali, cara itu pun tidak ada: uangnya hilang dari laporan.
+     |
+     */
+
+    public function bukaJendelaMasuk(): void
+    {
+        $this->tutupPanel();
+
+        if ($this->masukUbahId !== null) {
+            $this->masukUbahId = null;
+            $this->kosongkanMasuk();
+        }
+
+        $this->bukaMasuk = true;
+    }
+
+    public function bukaUbahMasuk(int $masukId): void
+    {
+        $this->tutupPanel();
+
+        if ($this->masukUbahId !== $masukId) {
+            $p = $this->cariPemasukan($masukId);
+
+            $this->masuk = [
+                'nama' => (string) ($p['nama'] ?? ''),
+                'nominal' => $this->keRupiah((int) ($p['nominal'] ?? 0)),
+                'tanggal' => (string) ($p['tanggal'] ?? ''),
+                'catatan' => (string) ($p['catatan'] ?? ''),
+            ];
+            $this->masukBukti = null;
+            $this->masukUbahId = $masukId;
+        }
+
+        $this->bukaMasuk = true;
+    }
+
+    /**
+     * Menutup jendelanya TANPA mengosongkan ketikannya — sama seperti
+     * jendela pengeluaran di luar RAB.
+     */
+    public function tutupJendelaMasuk(): void
+    {
+        $this->bukaMasuk = false;
+        $this->resetValidation();
+    }
+
+    public function simpanMasuk(): void
+    {
+        $this->masukBukti = $this->lembarDari($this->masukBukti);
+
+        $this->validate([
+            'masuk.nama' => 'required|string|max:150',
+            'masuk.nominal' => 'required|string',
+            'masuk.tanggal' => 'nullable|date',
+            'masuk.catatan' => 'nullable|string|max:500',
+            'masukBukti' => 'nullable|array|max:'.self::BATAS_BUKTI,
+            'masukBukti.*' => self::ATURAN_BUKTI,
+        ], [
+            'masuk.nama.required' => 'Sebut dulu pemasukannya apa.',
+            'masuk.nominal.required' => 'Isi nominalnya dulu.',
+            'masukBukti.*.mimes' => 'Bukti terimanya harus gambar atau PDF.',
+            'masukBukti.max' => 'Paling banyak '.self::BATAS_BUKTI.' lembar bukti.',
+        ], [
+            'masuk.nama' => 'nama pemasukan', 'masuk.nominal' => 'nominal',
+            'masukBukti' => 'bukti terima',
+        ]);
+
+        $nominal = $this->angkaDari($this->masuk['nominal']);
+
+        if ($nominal < 1) {
+            $this->addError('masuk.nominal', 'Nominalnya belum terbaca sebagai angka.');
+
+            return;
+        }
+
+        $muatan = [
+            'nama' => trim($this->masuk['nama']),
+            'nominal' => $nominal,
+            'tanggal' => $this->masuk['tanggal'] ?: null,
+            'catatan' => trim((string) $this->masuk['catatan']) ?: null,
+        ];
+
+        $jalur = $this->masukUbahId === null
+            ? "/rab/{$this->rabId}/rekap/pemasukan"
+            : "/rab/{$this->rabId}/rekap/pemasukan/{$this->masukUbahId}";
+
+        /*
+         | Mengubah pun lewat kirimBerkas(), bukan kirimUbah(): berkas yang
+         | ikut terkirim DITAMBAHKAN sebagai lembar baru. Orcha menerimanya
+         | lewat PATCH ber-multipart, dan _method dipakai karena badan
+         | multipart tidak bisa dibawa permintaan PATCH biasa.
+         */
+        $terkirim = $this->kirimBerkas(
+            $jalur,
+            $this->masukUbahId === null ? $muatan : $muatan + ['_method' => 'PATCH'],
+            $this->masukBukti,
+        );
+
+        if ($terkirim) {
+            $this->masukUbahId = null;
+            $this->tutupJendelaMasuk();
+            $this->kosongkanMasuk();
+        }
+    }
+
+    private function kosongkanMasuk(): void
+    {
+        $this->masuk = ['nama' => '', 'nominal' => '', 'tanggal' => '', 'catatan' => ''];
+        $this->masukBukti = null;
+    }
+
+    public function hapusMasuk(int $masukId): void
+    {
+        try {
+            $balasan = $this->orcha()->hapus("/rab/{$this->rabId}/rekap/pemasukan/{$masukId}");
+            $this->dispatch('order-updated', message: $balasan['pesan'] ?? 'Pemasukan dihapus.');
+        } catch (OrchaTidakTerjangkau $e) {
+            $this->dispatch('toast-error', message: $e->getMessage());
+        }
+    }
+
+    public function lepasLembarMasuk(int $masukId, string $jalur): void
+    {
+        try {
+            $balasan = $this->orcha()->hapus(
+                "/rab/{$this->rabId}/rekap/pemasukan/{$masukId}/lembar",
+                ['jalur' => $jalur],
+            );
+            $this->dispatch('order-updated', message: $balasan['pesan'] ?? 'Lembar dilepas.');
+        } catch (OrchaTidakTerjangkau $e) {
+            $this->dispatch('toast-error', message: $e->getMessage());
+        }
+    }
+
+    /**
+     * Pemasukan yang sedang digambar, dicari dari muatan rekap.
+     *
+     * @return array<string, mixed>
+     */
+    private function cariPemasukan(int $masukId): array
+    {
+        foreach ($this->muat("/rab/{$this->rabId}/rekap")['data']['pemasukan'] ?? [] as $p) {
+            if ((int) $p['id'] === $masukId) {
+                return $p;
+            }
+        }
+
+        return [];
+    }
+
+    /** Menutup panel di dalam tabel sebelum jendela mana pun dibuka. */
+    private function tutupPanel(): void
+    {
+        $this->bayarUntuk = null;
+        $this->gantiUntuk = null;
+        $this->ubahBayarUntuk = null;
+        $this->resetValidation();
     }
 
     /**
