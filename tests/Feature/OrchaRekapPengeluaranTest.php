@@ -2412,3 +2412,50 @@ test('tombol kartu peringatan sejajar kalimatnya, bukan di bawahnya', function (
     expect(substr_count($rapat, '</div><button type="button" wire:click="pakaiSaringan('))->toBe(2)
         ->and($html)->toContain('.rk-guna-tombol { margin-left: auto; align-self: center; flex: 0 0 auto; }');
 });
+
+test('tiap jendela memberi jarak antar-medannya', function () {
+    /*
+     | Isi jendela TIDAK punya jarak bawaan: tanpa kelas pemberi jarak,
+     | label baris berikutnya duduk persis di bawah kotak isian baris
+     | sebelumnya dan keduanya terbaca sebagai satu blok.
+     |
+     | Dulu dua jendela memakai "dsb-rak-medan" — kelas yang tidak pernah
+     | ada di bahasa rupa mana pun. Kelas karangan tidak menimbulkan galat
+     | apa pun: ia hanya tidak melakukan apa-apa, dan bentuk yang salah
+     | terbaca sebagai bentuk yang memang begitu.
+     */
+    $isi = file_get_contents(resource_path('views/livewire/pages/admin/orcha/rab/rekap.blade.php'));
+
+    // Empat jendela di layar ini: luar RAB, bayar borongan, dokumen
+    // tagihan, dan pemasukan lain.
+    expect(substr_count($isi, '<div class="dsb-jendela-isi rk-jendela-isi">'))->toBe(4)
+        ->and($isi)->toContain('.rk-jendela-isi { display: flex; flex-direction: column; gap: 14px; }')
+        // Dan kelas karangan itu tidak boleh kembali.
+        ->and($isi)->not->toContain('dsb-rak-medan');
+});
+
+test('tombol dokumen berdiri sebaris dengan PIC dan catatan', function () {
+    /*
+     | Ketiganya satu jenis: hal kecil yang MENERANGKAN barisnya, bukan
+     | angka yang dibaca sekilas. Di bawah kotak tagihan, tombol ini
+     | menambah satu baris sendiri pada kolom yang isinya cuma satu angka.
+     */
+    palsukanRekap([barisRekap(['dokumen_jumlah' => 2])]);
+
+    $html = $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()->getContent();
+    $rapat = preg_replace('/>\s+</', '><', $html);
+
+    expect($rapat)
+        // Di dalam baris isian senyap, sesudah kotak catatan.
+        ->toContain('aria-label="Catatan untuk Hotel Fave"><button type="button" wire:click="bukaDokumen(31)"')
+        ->and($html)->toContain('2 dokumen')
+        /*
+         | Lebar catatan dipilih lewat KELASNYA, bukan :last-child: begitu
+         | tombol dokumen berdiri sesudahnya, catatan berhenti jadi anak
+         | terakhir dan diam-diam kehilangan lebarnya.
+         */
+        ->and($html)->toContain('.rk-isian-senyap .is-catatan { flex: 1 1 140px; min-width: 110px; }')
+        // Dan tanggal tidak boleh menyusut: tanggal setengah ("06/1")
+        // tidak berarti apa-apa.
+        ->and($html)->toContain('flex: 0 0 122px');
+});

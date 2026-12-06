@@ -627,9 +627,22 @@ Rekap Pengeluaran || lemon
                                                             <input type="text" maxlength="500"
                                                                 wire:model.blur="catatan.{{ $b['biaya_id'] }}" @disabled($terkunci)
                                                                 value="{{ $catatan[$b['biaya_id']] ?? '' }}"
-                                                                class="rk-isian-tipis"
+                                                                class="rk-isian-tipis is-catatan"
                                                                 placeholder="+ catatan"
                                                                 aria-label="Catatan untuk {{ $b['nama'] }}">
+
+                                                            {{-- Dokumen TAGIHANNYA — invoice atau penawaran
+                                                                 vendor. Berdiri sebaris dengan PIC dan
+                                                                 catatan karena ketiganya satu jenis: hal
+                                                                 kecil yang MENERANGKAN barisnya, bukan
+                                                                 angka yang dibaca sekilas. Di bawah kotak
+                                                                 tagihan ia menambah satu baris sendiri pada
+                                                                 kolom yang isinya cuma satu angka. --}}
+                                                            <button type="button" wire:click="bukaDokumen({{ $b['biaya_id'] }})" @disabled($terkunci)
+                                                                class="rk-dok {{ ($b['dokumen_jumlah'] ?? 0) > 0 ? 'is-ada' : '' }}"
+                                                                title="Dokumen tagihan — invoice atau penawaran vendor">
+                                                                <i class="bi bi-paperclip"></i>{{ ($b['dokumen_jumlah'] ?? 0) > 0 ? $b['dokumen_jumlah'].' dokumen' : '+ dokumen' }}
+                                                            </button>
                                                         </span>
                                                     </div>
                                                 </td>
@@ -654,16 +667,6 @@ Rekap Pengeluaran || lemon
                                                             aria-label="Tagihan vendor untuk {{ $b['nama'] }}">
                                                     </div>
 
-                                                    {{-- Dokumen TAGIHANNYA — invoice atau penawaran vendor.
-                                                         Ditaruh tepat di bawah angkanya, bukan di kolom
-                                                         lain: ia satu-satunya hal yang menjelaskan kenapa
-                                                         angka itu segitu, dan jauh dari angkanya ia terbaca
-                                                         sebagai lampiran yang lain lagi. --}}
-                                                    <button type="button" wire:click="bukaDokumen({{ $b['biaya_id'] }})" @disabled($terkunci)
-                                                        class="rk-dok {{ ($b['dokumen_jumlah'] ?? 0) > 0 ? 'is-ada' : '' }}"
-                                                        title="Dokumen tagihan — invoice atau penawaran vendor">
-                                                        <i class="bi bi-paperclip"></i>{{ ($b['dokumen_jumlah'] ?? 0) > 0 ? $b['dokumen_jumlah'].' dokumen' : '+ dokumen' }}
-                                                    </button>
                                                 </td>
 
                                                 <td data-judul="Dibayar">
@@ -1555,7 +1558,7 @@ Rekap Pengeluaran || lemon
                     </button>
                 </div>
 
-                <div class="dsb-jendela-isi rk-jluar">
+                <div class="dsb-jendela-isi rk-jendela-isi">
                     <div class="dsb-medan">
                         <label class="dsb-label" for="rk-jl-nama">
                             Pengeluarannya apa <span class="dsb-wajib">*</span>
@@ -1566,7 +1569,7 @@ Rekap Pengeluaran || lemon
                         @error('luar.nama')<span class="dsb-galat">{{ $message }}</span>@enderror
                     </div>
 
-                    <div class="rk-jluar-rak">
+                    <div class="rk-jendela-rak">
                         <div class="dsb-medan">
                             <label class="dsb-label" for="rk-jl-nominal">
                                 Nominal <span class="dsb-wajib">*</span>
@@ -1635,7 +1638,7 @@ Rekap Pengeluaran || lemon
                         </label>
 
                         @if ($luarSudahBayar)
-                            <div class="rk-jluar-rak">
+                            <div class="rk-jendela-rak">
                                 <div class="dsb-medan">
                                     <label class="dsb-label" for="rk-jl-jenis">Jenis pembayaran</label>
                                     <select id="rk-jl-jenis" wire:model.live="luar.bayar_jenis" class="dsb-isian">
@@ -1761,7 +1764,7 @@ Rekap Pengeluaran || lemon
                     </button>
                 </div>
 
-                <div class="dsb-jendela-isi">
+                <div class="dsb-jendela-isi rk-jendela-isi">
                     @if ($bisaBayar->isEmpty())
                         <div class="dsb-kosong">
                             <span class="dsb-kosong-ikon"><i class="bi bi-check2-circle"></i></span>
@@ -1814,7 +1817,7 @@ Rekap Pengeluaran || lemon
                             </button>
                         </div>
 
-                        <div class="dsb-rak-medan">
+                        <div class="rk-jendela-rak">
                             <div class="dsb-medan">
                                 <label class="dsb-label" for="rk-bg-jenis">Jenis</label>
                                 <select id="rk-bg-jenis" wire:model="borongBayar.jenis" class="dsb-isian">
@@ -1901,7 +1904,7 @@ Rekap Pengeluaran || lemon
                     </button>
                 </div>
 
-                <div class="dsb-jendela-isi">
+                <div class="dsb-jendela-isi rk-jendela-isi">
                     {{-- Jalur MENTAH ikut dibawa tiap lembar, bukan cuma alamat
                          tampilnya: yang dipakai saat melepas lembar adalah
                          jalurnya, dan alamat bertanda tangan berubah tiap kali
@@ -2025,7 +2028,7 @@ Rekap Pengeluaran || lemon
                     </button>
                 </div>
 
-                <div class="dsb-jendela-isi">
+                <div class="dsb-jendela-isi rk-jendela-isi">
                     <div class="dsb-medan">
                         <label class="dsb-label" for="rk-jm-nama">Pemasukan apa</label>
                         <input id="rk-jm-nama" type="text" maxlength="150" wire:model="masuk.nama"
@@ -2034,7 +2037,7 @@ Rekap Pengeluaran || lemon
                         @error('masuk.nama')<span class="dsb-galat">{{ $message }}</span>@enderror
                     </div>
 
-                    <div class="dsb-rak-medan">
+                    <div class="rk-jendela-rak">
                         <div class="dsb-medan">
                             <label class="dsb-label" for="rk-jm-nominal">Nominal</label>
                             <div class="orcha-rupiah">
@@ -2472,7 +2475,8 @@ Rekap Pengeluaran || lemon
            Ia berdiri tepat di bawah angkanya, jadi warnanya harus cukup
            pelan untuk tidak merebut perhatian dari angka itu sendiri. */
         .rk-dok {
-            display: inline-flex; align-items: center; gap: 5px; margin-top: 5px;
+            display: inline-flex; align-items: center; gap: 5px;
+            flex: 0 0 auto; align-self: center;
             padding: 2px 8px; border: 1px dashed var(--dsb-tepi, #e9edf3);
             border-radius: 999px; background: transparent; cursor: pointer;
             font-size: .7rem; font-weight: 600; color: #94a3b8;
@@ -2562,21 +2566,34 @@ Rekap Pengeluaran || lemon
            Dua puluh kotak berbingkai penuh di kolom nama membuat tabel
            terbaca seperti borang kosong, padahal yang terisi biasanya satu
            dua baris. */
-        /* SATU baris, tidak berganti baris: dua ajakan yang bertumpuk
-           dengan jarak di antaranya terbaca seperti dua bagian borang yang
-           berbeda, padahal keduanya catatan kecil tentang baris yang sama. */
-        .rk-isian-senyap { display: flex; width: 100%; gap: 14px; flex-wrap: nowrap; margin-top: 2px; }
+        /* Empat benda sebaris — PIC, jatuh tempo, catatan, tombol dokumen —
+           dan di kolom selebar 330px keempatnya tidak muat tanpa dipepet.
+           Dipepet, "Berto" tercetak "Bertc" dan tanggalnya terpotong di
+           tengah: keterangan yang terpotong lebih buruk daripada keterangan
+           yang turun satu baris. Jadi barisnya BOLEH patah sekarang, dengan
+           jarak antar-baris yang rapat supaya keempatnya tetap terbaca
+           sebagai satu kelompok. */
+        .rk-isian-senyap {
+            display: flex; width: 100%; flex-wrap: wrap;
+            gap: 3px 14px; margin-top: 2px;
+        }
         .rk-isian-senyap .rk-isian-tipis { min-width: 0; }
-        .rk-isian-senyap .is-pic { flex: 0 1 92px; }
+        .rk-isian-senyap .is-pic { flex: 0 1 90px; min-width: 64px; }
+        /* Dipilih lewat KELASNYA, bukan lewat :last-child: begitu ada tombol
+           dokumen sesudahnya, catatan berhenti jadi anak terakhir dan
+           diam-diam kehilangan lebarnya. */
+        .rk-isian-senyap .is-catatan { flex: 1 1 140px; min-width: 110px; }
         /* Kotak tanggal tidak punya "placeholder": kosong pun ia menampilkan
            dd/mm/yyyy. Diredupkan sampai disentuh supaya ia tidak terbaca
            sebagai isian yang menuntut diisi di SETIAP baris. */
+        /* flex-shrink NOL: tanggal yang menyusut terpotong di tengah
+           ("06/1"), dan tanggal setengah tidak berarti apa-apa. */
         .rk-isian-senyap .is-tempo {
-            flex: 0 1 124px; color: #cbd5e1; font-size: .72rem;
+            flex: 0 0 122px; color: #cbd5e1; font-size: .72rem;
         }
         .rk-isian-senyap .is-tempo:hover, .rk-isian-senyap .is-tempo:focus,
         .rk-isian-senyap .is-tempo:valid { color: var(--dsb-teks, #1f2937); }
-        .rk-isian-senyap .rk-isian-tipis:last-child { flex: 1 1 auto; }
+
 
         .rk-isian-catatan, .rk-isian-tipis {
             /* align-self: kolom teksnya ber-align-items: flex-start, jadi
@@ -2860,10 +2877,13 @@ Rekap Pengeluaran || lemon
         .rk-selisih.is-luar { background: #fffdf7; border-color: #fcd9a4; color: #92400e; }
         .rk-meta-luar { color: var(--dsb-awas, #b45309); }
 
-        .rk-jluar { display: flex; flex-direction: column; gap: 14px; }
-        .rk-jluar-rak { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+        /* Jarak antar-medan di dalam jendela. Tanpa ini medan-medan menempel
+           satu sama lain: label baris berikutnya duduk persis di bawah kotak
+           isian baris sebelumnya, dan keduanya terbaca sebagai satu blok. */
+        .rk-jendela-isi { display: flex; flex-direction: column; gap: 14px; }
+        .rk-jendela-rak { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
         @media (max-width: 575.98px) {
-            .rk-jluar-rak { grid-template-columns: minmax(0, 1fr); }
+            .rk-jendela-rak { grid-template-columns: minmax(0, 1fr); }
         }
         /* Bagian "sudah dibayar" dipisahkan garis, bukan dibiarkan menyambung
            dengan medan di atasnya: yang di atas menjelaskan UANG KELUARNYA,
