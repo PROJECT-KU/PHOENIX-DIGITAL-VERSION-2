@@ -851,7 +851,12 @@ Rekap Pengeluaran || lemon
                                                     ))
                                                     <span @class(['rk-lembar', 'is-hampa' => ! $p['bukti'], 'is-jamak' => count($p['bukti_lain'] ?? [])])>
                                                         @if ($p['bukti'])
+                                                            {{-- Berkunci: tanpa itu morf Livewire boleh
+                                                                 memasangkan ubin baris ini dengan ubin
+                                                                 baris lain, dan yang berpindah bukan cuma
+                                                                 gambarnya melainkan atribut-atributnya. --}}
                                                             <button type="button" class="rk-ubin"
+                                                                wire:key="rku-{{ $p['id'] }}"
                                                                 title="Lembar 1 dari {{ $p['bukti_jumlah'] ?? 1 }} — klik untuk memperbesar"
                                                                 {{-- window.dispatchEvent, BUKAN $dispatch.
 
@@ -1132,6 +1137,7 @@ Rekap Pengeluaran || lemon
                                                     <span @class(['rk-lembar', 'is-hampa' => ! $m['bukti'], 'is-jamak' => count($m['bukti_lain'] ?? [])])>
                                                         @if ($m['bukti'])
                                                             <button type="button" class="rk-ubin"
+                                                                wire:key="rkmu-{{ $m['id'] }}"
                                                                 data-jenis="{{ $m['bukti_jenis'] ?? 'gambar' }}"
                                                                 title="Lembar 1 dari {{ $m['bukti_jumlah'] ?? 1 }}"
                                                                 x-on:click="window.dispatchEvent(new CustomEvent('rk-lihat', {
@@ -2336,8 +2342,19 @@ Rekap Pengeluaran || lemon
     </div>
 
     {{-- <style> telanjang: layout templateindex tidak punya stack, jadi gaya
-         yang didorong ke sana tidak pernah tergambar. --}}
-    <style>
+         yang didorong ke sana tidak pernah tergambar.
+
+         wire:ignore, dan itu BUKAN penghematan.
+
+         Lembar gaya ini hidup DI DALAM akar komponen, jadi ia ikut dimorf
+         tiap kali Livewire memperbarui layar — dan halaman yang sudah lama
+         terbuka bisa berakhir memegang markah BARU dengan gaya LAMA.
+         Gejalanya tidak terbaca sebagai masalah gaya sama sekali: tombol
+         yang mestinya rata kanan jadi rata kiri, garis pemisah hilang, dan
+         ubin bukti 46px tiba-tiba tergambar sebesar gambar aslinya di
+         belakang jendela. Isinya tidak pernah berubah tanpa deploy, jadi
+         tidak ada yang hilang dengan membiarkannya tak tersentuh. --}}
+    <style wire:ignore>
         /* Kepala bagian & deret lencana kepala: mengikuti layar Pesanan Toko,
            supaya dua layar yang sama-sama membuka satu catatan uang tidak
            perlu dipelajari dua kali. */

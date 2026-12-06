@@ -2542,3 +2542,39 @@ test('bagian sudah-dibayar memakai jarak yang sama dengan jendela lain', functio
         ->toContain("display: flex; flex-direction: column; gap: 18px;\n            padding-top: 18px;")
         ->and(substr_count($isi, 'gap: 14px'))->toBe(0);
 });
+
+test('lembar gaya tidak ikut dimorf Livewire', function () {
+    /*
+     | Lembar gaya hidup DI DALAM akar komponen, jadi ia ikut dimorf tiap
+     | kali Livewire memperbarui layar — dan halaman yang sudah lama terbuka
+     | bisa berakhir memegang markah BARU dengan gaya LAMA. Gejalanya tidak
+     | terbaca sebagai masalah gaya sama sekali: tombol rata kanan jadi rata
+     | kiri, garis pemisah hilang, dan ubin bukti 46px tergambar sebesar
+     | gambar aslinya di belakang jendela.
+     */
+    palsukanRekap([barisRekap(['bayar' => [bayarRekap()]])]);
+
+    $html = $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()->getContent();
+
+    expect($html)->toContain('<style wire:ignore>');
+});
+
+test('tiap ubin bukti punya kuncinya sendiri', function () {
+    /*
+     | Tanpa kunci, morf Livewire boleh memasangkan ubin baris ini dengan
+     | ubin baris lain — dan yang berpindah bukan cuma gambarnya melainkan
+     | atribut-atributnya.
+     */
+    palsukanRekap([barisRekap(['bayar' => [bayarRekap([
+        ['jalur' => '/x/2', 'tautan' => 'https://orcha.test/b/2?signature=b',
+            'unduh' => 'https://orcha.test/b/2?unduh=1&signature=b', 'urutan' => 2],
+    ])]])], ['pemasukan' => [masukRekap(['bukti' => 'https://orcha.test/m/1?signature=a',
+        'bukti_jenis' => 'gambar', 'bukti_jumlah' => 1])], 'pemasukan_total' => 300_000]);
+
+    $html = $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()->getContent();
+
+    expect($html)
+        ->toContain('wire:key="rku-55"')      // lembar utama pembayaran
+        ->toContain('wire:key="rkl-55-2"')    // lembar tambahannya
+        ->toContain('wire:key="rkmu-9"');     // lembar utama pemasukan
+});
