@@ -2429,7 +2429,10 @@ test('tiap jendela memberi jarak antar-medannya', function () {
     // Empat jendela di layar ini: luar RAB, bayar borongan, dokumen
     // tagihan, dan pemasukan lain.
     expect(substr_count($isi, '<div class="dsb-jendela-isi rk-jendela-isi">'))->toBe(4)
-        ->and($isi)->toContain('.rk-jendela-isi { display: flex; flex-direction: column; gap: 14px; }')
+        ->and($isi)->toContain('.rk-jendela-isi { display: flex; flex-direction: column; gap: 18px; }')
+        // Jarak label ke kotaknya sendiri harus jelas lebih rapat daripada
+        // jarak antar-medan; kalau sama, label terbaca milik keduanya.
+        ->and($isi)->toContain('.rk-jendela-isi .dsb-medan { gap: 10px; }')
         // Dan kelas karangan itu tidak boleh kembali.
         ->and($isi)->not->toContain('dsb-rak-medan');
 });

@@ -2887,8 +2887,15 @@ Rekap Pengeluaran || lemon
         /* Jarak antar-medan di dalam jendela. Tanpa ini medan-medan menempel
            satu sama lain: label baris berikutnya duduk persis di bawah kotak
            isian baris sebelumnya, dan keduanya terbaca sebagai satu blok. */
-        .rk-jendela-isi { display: flex; flex-direction: column; gap: 14px; }
-        .rk-jendela-rak { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+        .rk-jendela-isi { display: flex; flex-direction: column; gap: 18px; }
+        /* Jarak label ke kotaknya sendiri. Bawaan bahasa rupa 7px, dan
+           dengan label yang tebal itu membuat keduanya terbaca sebagai satu
+           benda yang menempel. Yang menentukan bukan angka mutlaknya
+           melainkan PERBANDINGANNYA dengan jarak antar-medan di atas: label
+           harus jelas lebih dekat ke kotaknya sendiri daripada ke kotak di
+           atasnya, kalau tidak ia terbaca milik keduanya. */
+        .rk-jendela-isi .dsb-medan { gap: 10px; }
+        .rk-jendela-rak { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 16px; }
         @media (max-width: 575.98px) {
             .rk-jendela-rak { grid-template-columns: minmax(0, 1fr); }
         }
