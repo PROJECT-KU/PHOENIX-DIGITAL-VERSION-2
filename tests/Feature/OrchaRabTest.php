@@ -114,11 +114,23 @@ function palsukanRab(): void
                 'meta' => ['nama' => 'Tiket Candi Prambanan', 'harga_kini' => 'Rp 60.000'],
             ]),
             str_contains($jalur, '/master-harga') => Http::response(rekamanRab('master')),
-            // Vendor baru yang dibuat dari dalam jendela pilih vendor.
-            str_ends_with($jalur, '/vendor') && $r->method() === 'POST' => Http::response([
-                'pesan' => 'Vendor ditambahkan.',
-                'data' => ['id' => 9, 'nama' => 'Perahu Pak Slamet', 'kontak' => '081200009999'],
-            ], 201),
+            /*
+             | Vendor baru yang dibuat dari dalam jendela pilih vendor.
+             |
+             | Orcha MENOLAK membuat kembaran: nama yang (sesudah dirapikan)
+             | sudah ada dipulangkan apa adanya dengan 200, bukan 201 — dan
+             | tanpa baris baru. Dua jalur itu ditiru di sini, karena yang
+             | membedakannya di sisi lemon cuma id yang pulang.
+             */
+            str_ends_with($jalur, '/vendor') && $r->method() === 'POST' => mb_strtolower(trim($r['nama'])) === 'po sumber jaya'
+                ? Http::response([
+                    'pesan' => 'PO Sumber Jaya sudah ada di daftar vendor.',
+                    'data' => ['id' => 1, 'nama' => 'PO Sumber Jaya', 'kontak' => '081234000111 (Pak Budi)'],
+                ])
+                : Http::response([
+                    'pesan' => 'Vendor ditambahkan.',
+                    'data' => ['id' => 9, 'nama' => 'Perahu Pak Slamet', 'kontak' => '081200009999'],
+                ], 201),
             default => Http::response(['data' => [], 'meta' => []]),
         };
     });
@@ -2264,6 +2276,63 @@ test('vendor baru bisa dibuat dari dalam jendela biaya lain-lain', function () {
     // Dan jendelanya tetap terbuka dengan ketikan yang tadi.
     $layar->assertSet('bukaManual', true)
         ->assertSet('manual.nama', 'Sewa perahu Rawa Jombor');
+});
+
+test('vendor yang dibuat dari RAB masuk ke data vendor, dan daftarnya disegarkan', function () {
+    /*
+     | Vendor yang dibuat dari sini BUKAN catatan tempelan milik RAB: ia baris
+     | di tabel vendor yang sama, jadi ikut terbaca di menu Vendor, ikut bisa
+     | dipakai Master Harga, dan nomornya cukup diperbaiki sekali.
+     |
+     | Yang dijaga uji ini bagian keduanya: katalognya harus ditarik ULANG
+     | sesudah vendornya dibuat. Tanpa itu vendor yang barusan ditambahkan
+     | tidak ada di jendela pilihnya sendiri — terbaca persis seperti simpan
+     | yang gagal, dan orang menambahkannya lagi.
+     */
+    palsukanRab();
+
+    Livewire::actingAs(adminRab())
+        ->test(OrchaRabSusun::class, ['rab' => 3])
+        ->call('bukaJendelaManual')
+        ->call('tambahVendorManual', 'Perahu Pak Slamet', '081200009999');
+
+    $urutan = collect(Http::recorded())
+        ->map(fn ($pasang) => $pasang[0]->method().' '.parse_url($pasang[0]->url(), PHP_URL_PATH))
+        ->values();
+
+    $posisiBuat = $urutan->search('POST /api/v1/vendor');
+    expect($posisiBuat)->not->toBeFalse('Vendor tidak pernah dikirim ke Orcha.');
+
+    $katalogSesudah = $urutan->slice($posisiBuat + 1)
+        ->contains(fn (string $panggil) => str_contains($panggil, '/rab/katalog'));
+
+    expect($katalogSesudah)->toBeTrue('Katalog tidak ditarik ulang sesudah vendor dibuat.');
+});
+
+test('nama vendor yang sudah ada tidak membuat kembaran', function () {
+    /*
+     | Vendor ganda membelah kontaknya: separuh harga menunjuk baris pertama,
+     | separuhnya baris kedua, dan memperbarui nomor di salah satunya
+     | meninggalkan nomor lama hidup di yang lain.
+     |
+     | Orcha yang menjaganya, dan lemon harus ikut benar membaca jawabannya:
+     | yang pulang id vendor LAMA, dengan 200, bukan 201.
+     */
+    palsukanRab();
+
+    Livewire::actingAs(adminRab())
+        ->test(OrchaRabSusun::class, ['rab' => 3])
+        ->call('bukaJendelaManual')
+        ->call('tambahVendorManual', '  po sumber   jaya ', null)
+        // Yang lama yang terpilih — bukan kosong, dan bukan baris baru.
+        ->assertSet('manual.vendor_id', '1')
+        ->assertDispatched('order-updated');
+
+    // Nama dirapikan di lemon dulu, jadi pemeriksa kembaran Orcha punya
+    // kesempatan mengenalinya.
+    Http::assertSent(fn (Request $r) => $r->method() === 'POST'
+        && str_ends_with(parse_url($r->url(), PHP_URL_PATH), '/vendor')
+        && $r['nama'] === 'po sumber jaya');
 });
 
 test('nama vendor terlalu pendek ditolak sebelum menyentuh Orcha', function () {
