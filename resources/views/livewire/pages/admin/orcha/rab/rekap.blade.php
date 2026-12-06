@@ -274,6 +274,14 @@ Rekap Pengeluaran || lemon
                                         Sementara ini dihitung sebesar RAB-nya, jadi untung nyata di atas
                                         masih angka sementara.
                                     </span>
+                                    {{-- Peringatan yang menyebut nama tetapi tidak bisa
+                                         membawa ke barisnya menyisakan pekerjaan terakhir
+                                         pada pembacanya: mencarinya satu per satu di tabel
+                                         dua puluh baris. --}}
+                                    <button type="button" wire:click="pakaiSaringan('belum-direkap')"
+                                        class="dsb-tombol is-lembut is-kecil rk-guna-tombol">
+                                        <i class="bi bi-funnel"></i><span>Tampilkan barisnya saja</span>
+                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -294,6 +302,10 @@ Rekap Pengeluaran || lemon
                                 <div class="rk-guna-teks">
                                     <strong>{{ $rekap['bayar_tanpa_bukti'] }} pembayaran belum ada buktinya.</strong>
                                     Angkanya tetap terhitung — yang belum ada cuma lampirannya.
+                                    <button type="button" wire:click="pakaiSaringan('tanpa-bukti')"
+                                        class="dsb-tombol is-lembut is-kecil rk-guna-tombol">
+                                        <i class="bi bi-funnel"></i><span>Tampilkan barisnya saja</span>
+                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -348,13 +360,64 @@ Rekap Pengeluaran || lemon
 
                 <div class="dsb-kartu k-12">
 
-                    @if (count($baris) === 0)
+                    {{-- Bilah saringan. Pertanyaan yang dibawa orang ke layar ini
+                         hampir selalu sempit — "mana yang belum dibayar", "mana
+                         yang belum ada buktinya" — dan menjawabnya dengan
+                         menggulir dua puluh baris berarti yang terlewat selalu
+                         yang di tengah. --}}
+                    @if (count($barisSemua) > 0)
+                        <div class="dsb-kartu-isi rk-saring">
+                            <span class="rk-saring-tombol">
+                                @foreach ([
+                                    'semua' => 'Semua',
+                                    'belum-direkap' => 'Belum direkap',
+                                    'belum-lunas' => 'Belum lunas',
+                                    'tanpa-bukti' => 'Tanpa bukti',
+                                    'luar-rab' => 'Di luar RAB',
+                                ] as $kunci => $label)
+                                    <button type="button" wire:click="pakaiSaringan('{{ $kunci }}')"
+                                        class="rk-saring-cip {{ $saring === $kunci ? 'is-nyala' : '' }}">
+                                        {{ $label }}
+                                    </button>
+                                @endforeach
+                            </span>
+                            <span class="rk-saring-cari">
+                                <i class="bi bi-search"></i>
+                                <input type="search" wire:model.live.debounce.300ms="cari"
+                                    class="dsb-isian" placeholder="cari biaya, vendor, atau PIC"
+                                    aria-label="Cari baris biaya">
+                            </span>
+                        </div>
+                    @endif
+
+                    {{-- Ditulis "=== []", bukan "count(...) === 0". Pemindai
+                         penanda morph Livewire melewatkan penanda PEMBUKA sebuah
+                         syarat yang awalan teksnya sama dengan syarat sebelumnya —
+                         dan "count($barisSemua)" sudah dipakai bilah saringan di
+                         atas. Penutupnya tetap dipasang, jadi halamannya tergambar
+                         utuh dan yang rusak pembaruan Livewire sesudahnya. --}}
+                    @if ($barisSemua === [])
                         <div class="dsb-kartu-isi">
                             <div class="dsb-kosong">
                                 <span class="dsb-kosong-ikon"><i class="bi bi-inbox"></i></span>
                                 <p class="dsb-kosong-judul">RAB ini belum punya baris biaya</p>
                                 <p class="dsb-kosong-ket">
                                     Tidak ada yang bisa direkap sampai biayanya disusun di layar RAB.
+                                </p>
+                            </div>
+                        </div>
+                    @elseif ($baris === [])
+                        {{-- Kosong KARENA saringannya, bukan karena tidak ada
+                             data. Dua keadaan yang terlihat sama persis kalau
+                             kalimatnya satu. --}}
+                        <div class="dsb-kartu-isi">
+                            <div class="dsb-kosong">
+                                <span class="dsb-kosong-ikon"><i class="bi bi-funnel"></i></span>
+                                <p class="dsb-kosong-judul">Tidak ada baris yang cocok</p>
+                                <p class="dsb-kosong-ket">
+                                    {{ count($barisSemua) }} baris disaring keluar.
+                                    <button type="button" wire:click="pakaiSaringan('semua')"
+                                        class="rk-saring-lepas">Tampilkan semua</button>
                                 </p>
                             </div>
                         </div>
@@ -398,11 +461,34 @@ Rekap Pengeluaran || lemon
                                                     <div class="dsb-tabel-teks">
                                                         <span class="dsb-tabel-judul">{{ $b['nama'] }}</span>
                                                         <span class="dsb-tabel-meta">
+                                                            {{-- "Di luar RAB" adalah SIFAT barisnya, bukan
+                                                                 keadaan uangnya. Berdiri di kolom Keadaan ia
+                                                                 berebut tempat dengan lunas/kurang/hemat, dan
+                                                                 kolom yang mestinya dibaca sekilas jadi yang
+                                                                 paling ramai di tabel. --}}
+                                                            @if (! empty($b['di_luar_rab']))
+                                                                <span class="rk-tag-luar">
+                                                                    <i class="bi bi-exclamation-diamond"></i>di luar RAB
+                                                                </span>
+                                                            @endif
                                                             <span>{{ $b['kategori_label'] }}</span>
                                                             @if ($b['vendor'])
                                                                 <span><i class="bi bi-shop"></i>{{ $b['vendor'] }}</span>
                                                             @endif
                                                             <span>{{ $b['penjelasan'] }}</span>
+                                                            {{-- Siapa yang mengisi tagihannya. Saat angkanya
+                                                                 dipersoalkan berminggu kemudian, tanpa baris
+                                                                 ini tidak ada yang bisa ditanya. --}}
+                                                            @if (! empty($b['oleh']))
+                                                                <span title="Tagihan terakhir disimpan {{ $b['oleh'] }}">
+                                                                    {{-- Dirangkai dalam SATU ungkapan, bukan
+                                                                         dengan @if: Livewire menyisipkan
+                                                                         penanda morph di antara dua keluaran,
+                                                                         dan "Berto, 6 Des" jadi terpotong
+                                                                         komentar HTML di tengahnya. --}}
+                                                                    <i class="bi bi-person"></i>{{ $b['oleh'].(empty($b['diperbarui_teks']) ? '' : ', '.$b['diperbarui_teks']) }}
+                                                                </span>
+                                                            @endif
                                                         </span>
                                                         {{-- Salinan kolom yang menghilang di layar
                                                              menengah. Kolomnya boleh hilang, isinya
@@ -460,6 +546,17 @@ Rekap Pengeluaran || lemon
 
                                                 <td data-judul="Dibayar">
                                                     <span class="dsb-tabel-angka rk-kuat">{{ $b['dibayar_teks'] }}</span>
+                                                    {{-- "Rp 7.000.000" sendirian tidak berarti apa-apa tanpa
+                                                         menoleh ke kolom tagihan. Yang dicari mata bukan
+                                                         angkanya melainkan rasionya — dan rasio paling cepat
+                                                         dibaca sebagai panjang, bukan sebagai angka. --}}
+                                                    @if (($b['tagihan'] ?? null) !== null && $b['tagihan'] > 0)
+                                                        <span class="rk-bilah" aria-hidden="true">
+                                                            <span class="rk-bilah-isi {{ $b['dibayar'] > $b['tagihan'] ? 'is-lebih' : '' }}"
+                                                                style="width: {{ min(100, (int) round($b['dibayar'] / $b['tagihan'] * 100)) }}%"></span>
+                                                        </span>
+                                                        <span class="dsb-tabel-meta">dari {{ $b['tagihan_teks'] }}</span>
+                                                    @endif
                                                 </td>
 
                                                 <td data-judul="Keadaan">
@@ -472,17 +569,6 @@ Rekap Pengeluaran || lemon
                                                         @if ($this->kotor($b['biaya_id']))
                                                             <span class="dsb-lencana rk-lencana-kotor" style="--c: var(--dsb-awas)">
                                                                 <i class="bi bi-pencil"></i>belum disimpan
-                                                            </span>
-                                                        @endif
-
-                                                        {{-- Disebut PALING DULU, sebelum lunas/kurang:
-                                                             baris ini satu-satunya yang RAB-nya tidak
-                                                             berarti apa-apa, dan tanpa penanda ia
-                                                             terbaca sebagai biaya yang direncanakan
-                                                             gratis lalu ditagih sejuta. --}}
-                                                        @if (! empty($b['di_luar_rab']))
-                                                            <span class="dsb-lencana" style="--c: var(--dsb-awas)">
-                                                                <i class="bi bi-exclamation-diamond"></i>di luar RAB
                                                             </span>
                                                         @endif
 
@@ -505,8 +591,13 @@ Rekap Pengeluaran || lemon
                                                             </span>
                                                         @endif
 
+                                                        {{-- Hemat bukan KEADAAN baris, melainkan keterangan
+                                                             tentang angkanya — dan sebagai lencana sederajat
+                                                             ia membuat baris lunas-dan-hemat punya dua
+                                                             lencana hijau yang terbaca seperti dua kabar
+                                                             berbeda. --}}
                                                         @if ($b['hemat'] !== null && $b['hemat'] > 0)
-                                                            <span class="dsb-lencana" style="--c: var(--dsb-aman)">
+                                                            <span class="rk-hemat">
                                                                 <i class="bi bi-piggy-bank"></i>hemat
                                                                 {{ 'Rp '.number_format($b['hemat'], 0, ',', '.') }}
                                                             </span>
@@ -525,9 +616,13 @@ Rekap Pengeluaran || lemon
                                                             class="dsb-tombol is-kecil {{ $this->kotor($b['biaya_id']) ? 'is-utama' : 'is-lembut' }}">
                                                             <i class="bi bi-check2"></i><span>Simpan</span>
                                                         </button>
+                                                        {{-- Bertulisan, sama seperti "Simpan" di sebelahnya.
+                                                             Dua tombol sebaris yang satu dijelaskan dan satu
+                                                             tidak membuat yang tanpa tulisan ditebak — dan
+                                                             tebakan tentang tombol di baris uang mahal. --}}
                                                         <button type="button" wire:click="bukaBayar({{ $b['biaya_id'] }})"
-                                                            class="dsb-tabel-btn rk-btn-bayar" title="Catat pembayaran">
-                                                            <i class="bi bi-plus-lg"></i>
+                                                            class="dsb-tombol is-kecil rk-btn-bayar" title="Catat pembayaran">
+                                                            <i class="bi bi-plus-lg"></i><span>Bayar</span>
                                                         </button>
 
                                                         {{-- Hanya baris di luar RAB yang boleh dihapus dari
@@ -598,6 +693,29 @@ Rekap Pengeluaran || lemon
                                                          dan pertanyaan itu dijawab gambarnya sendiri
                                                          dalam sekejap, sementara deret tautan bertulis
                                                          sama semua dan harus dibuka satu per satu. --}}
+                                                    {{-- Daftar lembar dirakit SEKALI untuk pembayaran ini,
+                                                         lalu dibawa utuh oleh tiap ubin. Kaca pembesarnya
+                                                         jadi bisa pindah lembar tanpa ditutup dulu — lima
+                                                         lembar yang harus dibuka-tutup lima kali adalah
+                                                         lima lembar yang tidak pernah dibandingkan.
+
+                                                         @php sebaris, bukan blok: berkas ini dijaga
+                                                         BladePhpSebarisTest, dan blok @php di sini
+                                                         membuat seluruh layar menggantung sampai 500. --}}
+                                                    @php($lembarKaca = array_merge(
+                                                        $p['bukti'] ? [[
+                                                            'src' => $p['bukti'],
+                                                            'unduh' => $p['bukti_unduh'] ?? $p['bukti'],
+                                                            'jenis' => $p['bukti_jenis'] ?? 'gambar',
+                                                            'judul' => $p['jenis_label'].' '.$p['nominal_teks'].' · lembar 1',
+                                                        ]] : [],
+                                                        collect($p['bukti_lain'] ?? [])->map(fn ($lb) => [
+                                                            'src' => $lb['tautan'],
+                                                            'unduh' => $lb['unduh'] ?? $lb['tautan'],
+                                                            'jenis' => $lb['jenis'] ?? 'gambar',
+                                                            'judul' => $p['jenis_label'].' '.$p['nominal_teks'].' · lembar '.$lb['urutan'],
+                                                        ])->all(),
+                                                    ))
                                                     <span @class(['rk-lembar', 'is-hampa' => ! $p['bukti'], 'is-jamak' => count($p['bukti_lain'] ?? [])])>
                                                         @if ($p['bukti'])
                                                             <button type="button" class="rk-ubin"
@@ -610,12 +728,10 @@ Rekap Pengeluaran || lemon
                                                                      yang bisa ditangkap x-on:...window di
                                                                      bawah. Tombolnya akan diam tanpa satu pun
                                                                      galat. --}}
-                                                                x-on:click="window.dispatchEvent(new CustomEvent('rk-lihat', { detail: {
-                                                                    src: @js($p['bukti']),
-                                                                    unduh: @js($p['bukti_unduh'] ?? $p['bukti']),
-                                                                    jenis: @js($p['bukti_jenis'] ?? 'gambar'),
-                                                                    judul: @js($p['jenis_label'].' '.$p['nominal_teks'].' · lembar 1'),
-                                                                } }))">
+                                                                data-jenis="{{ $p['bukti_jenis'] ?? 'gambar' }}"
+                                                                x-on:click="window.dispatchEvent(new CustomEvent('rk-lihat', {
+                                                                    detail: { lembar: @js($lembarKaca), i: 0 },
+                                                                }))">
                                                                 {{-- PDF digambar sebagai ubin dokumen.
                                                                      <img> yang menunjuk PDF cuma
                                                                      menghasilkan ikon gambar rusak, dan
@@ -647,12 +763,10 @@ Rekap Pengeluaran || lemon
                                                                 wire:key="rkl-{{ $p['id'] }}-{{ $lb['urutan'] }}">
                                                                 <button type="button" class="rk-ubin"
                                                                     title="Lembar ke-{{ $lb['urutan'] }} — klik untuk memperbesar"
-                                                                    x-on:click="window.dispatchEvent(new CustomEvent('rk-lihat', { detail: {
-                                                                        src: @js($lb['tautan']),
-                                                                        unduh: @js($lb['unduh'] ?? $lb['tautan']),
-                                                                        jenis: @js($lb['jenis'] ?? 'gambar'),
-                                                                        judul: @js($p['jenis_label'].' '.$p['nominal_teks'].' · lembar '.$lb['urutan']),
-                                                                    } }))">
+                                                                    data-jenis="{{ $lb['jenis'] ?? 'gambar' }}"
+                                                                    x-on:click="window.dispatchEvent(new CustomEvent('rk-lihat', {
+                                                                        detail: { lembar: @js($lembarKaca), i: {{ $loop->index + ($p['bukti'] ? 1 : 0) }} },
+                                                                    }))">
                                                                     @if (($lb['jenis'] ?? 'gambar') === 'pdf')
                                                                         <span class="rk-ubin-pdf"><i class="bi bi-filetype-pdf"></i></span>
                                                                     @else
@@ -1296,16 +1410,25 @@ Rekap Pengeluaran || lemon
          Berdiri di luar tabel supaya tidak terperangkap konteks penumpukan
          selnya: position:fixed pun tetap terpotong kalau leluhurnya punya
          transform atau z-index sendiri. --}}
-    <div class="rk-kaca" x-data="{ buka: false, src: '', unduh: '', judul: '', jenis: 'gambar', penuh: false }"
-        x-on:rk-lihat.window="buka = true; penuh = false; src = $event.detail.src;
-            unduh = $event.detail.unduh; judul = $event.detail.judul;
-            jenis = $event.detail.jenis || 'gambar'"
+    <div class="rk-kaca" x-data="{
+            buka: false, lembar: [], i: 0, penuh: false,
+            get kini() { return this.lembar[this.i] || {}; },
+            get jenis() { return this.kini.jenis || 'gambar'; },
+            geser(n) { this.i = (this.i + n + this.lembar.length) % this.lembar.length; this.penuh = false; },
+        }"
+        x-on:rk-lihat.window="buka = true; penuh = false;
+            lembar = $event.detail.lembar || []; i = $event.detail.i || 0"
         x-on:keydown.escape.window="buka = false"
+        {{-- Panah kiri/kanan: yang membandingkan kwitansi dengan notanya
+             melakukannya berkali-kali, dan menggapai tombol tiap kali
+             membuat perbandingannya berhenti di lembar kedua. --}}
+        x-on:keydown.arrow-left.window="buka && lembar.length > 1 && geser(-1)"
+        x-on:keydown.arrow-right.window="buka && lembar.length > 1 && geser(1)"
         x-show="buka" x-cloak x-on:click.self="buka = false">
         <div class="rk-kaca-kotak" role="dialog" aria-modal="true">
             <div class="rk-kaca-kepala">
                 <span class="rk-kaca-teks">
-                    <span class="rk-kaca-judul" x-text="judul"></span>
+                    <span class="rk-kaca-judul" x-text="kini.judul"></span>
                     {{-- Tidak ada yang menebak bahwa gambarnya bisa diklik
                          lagi; tanpa kalimat ini tombol "buka di tab baru"
                          dipakai untuk membaca tulisan tangan — dan di tab
@@ -1318,15 +1441,27 @@ Rekap Pengeluaran || lemon
                     </span>
                 </span>
                 <span class="rk-kaca-aksi">
+                    {{-- Pindah lembar TANPA menutup jendelanya. --}}
+                    <span class="rk-kaca-geser" x-show="lembar.length > 1" x-cloak>
+                        <button type="button" class="dsb-tombol is-lembut is-kecil"
+                            x-on:click="geser(-1)" title="Lembar sebelumnya">
+                            <i class="bi bi-chevron-left"></i>
+                        </button>
+                        <span class="rk-kaca-hitung" x-text="(i + 1) + ' / ' + lembar.length"></span>
+                        <button type="button" class="dsb-tombol is-lembut is-kecil"
+                            x-on:click="geser(1)" title="Lembar berikutnya">
+                            <i class="bi bi-chevron-right"></i>
+                        </button>
+                    </span>
                     {{-- Alamat unduhnya DITANDATANGANI sendiri di Orcha.
                          Atribut download="" tidak dipakai: lemon dan Orcha
                          beda asal, dan peramban mengabaikan atribut itu
                          untuk tautan lintas asal — tombolnya akan membuka
                          gambar, bukan mengunduhnya. --}}
-                    <a class="dsb-tombol is-utama is-kecil" x-bind:href="unduh">
+                    <a class="dsb-tombol is-utama is-kecil" x-bind:href="kini.unduh">
                         <i class="bi bi-download"></i><span>Unduh</span>
                     </a>
-                    <a class="dsb-tombol is-lembut is-kecil" x-bind:href="src"
+                    <a class="dsb-tombol is-lembut is-kecil" x-bind:href="kini.src"
                         target="_blank" rel="noopener" title="Buka di tab baru">
                         <i class="bi bi-box-arrow-up-right"></i>
                     </a>
@@ -1342,12 +1477,12 @@ Rekap Pengeluaran || lemon
                  yang selalu bersumber memuat berkasnya walau tak pernah
                  dibuka. --}}
             <div class="rk-kaca-isi is-pdf" x-show="jenis === 'pdf'" x-cloak>
-                <iframe x-bind:src="jenis === 'pdf' ? src : ''" x-bind:title="judul"></iframe>
+                <iframe x-bind:src="jenis === 'pdf' ? kini.src : ''" x-bind:title="kini.judul"></iframe>
             </div>
             <div class="rk-kaca-isi" x-show="jenis !== 'pdf'" x-bind:class="penuh ? 'is-penuh' : ''"
                 x-on:click="penuh = ! penuh"
                 title="Klik gambarnya untuk ukuran asli">
-                <img x-bind:src="jenis === 'pdf' ? '' : src" x-bind:alt="judul">
+                <img x-bind:src="jenis === 'pdf' ? '' : kini.src" x-bind:alt="kini.judul">
             </div>
         </div>
     </div>
@@ -1501,6 +1636,51 @@ Rekap Pengeluaran || lemon
             font-size: .66rem; font-weight: 700; letter-spacing: .04em;
             text-transform: uppercase; color: var(--dsb-redup, #94a3b8);
         }
+
+        /* Bilah saringan. */
+        .rk-saring {
+            display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+            border-bottom: 1px solid var(--dsb-tepi, #e9edf3);
+        }
+        .rk-saring-tombol { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+        .rk-saring-cip {
+            padding: 5px 12px; border-radius: 999px; cursor: pointer;
+            border: 1px solid var(--dsb-tepi, #e9edf3); background: #fff;
+            font-size: .78rem; font-weight: 600; color: var(--dsb-redup, #6b7280);
+            transition: background .12s, color .12s, border-color .12s;
+        }
+        .rk-saring-cip:hover { border-color: #c7d2fe; color: #4338ca; }
+        .rk-saring-cip.is-nyala { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+        .rk-saring-cari { position: relative; flex: 1 1 220px; max-width: 320px; }
+        .rk-saring-cari i {
+            position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
+            color: var(--dsb-redup, #94a3b8); font-size: .85rem; pointer-events: none;
+        }
+        .rk-saring-cari .dsb-isian { padding-left: 32px; }
+        .rk-saring-lepas {
+            border: 0; background: transparent; padding: 0; cursor: pointer;
+            color: #4f46e5; font-weight: 700; text-decoration: underline;
+        }
+        .rk-guna-tombol { margin-top: 9px; }
+
+        /* "Di luar RAB" sebagai SIFAT baris, bukan lencana keadaan. */
+        .rk-tag-luar {
+            padding: 1px 7px; border-radius: 999px; font-weight: 700;
+            background: #fff7ed; color: var(--dsb-awas, #b45309);
+        }
+        /* Hemat: keterangan tentang angkanya, bukan keadaan barisnya. */
+        .rk-hemat {
+            display: block; margin-top: 3px;
+            font-size: .72rem; font-weight: 600; color: var(--dsb-aman, #15803d);
+        }
+
+        /* Rasio dibayar/tagihan dibaca sebagai PANJANG, bukan sebagai angka. */
+        .rk-bilah {
+            display: block; width: 100%; max-width: 110px; height: 4px; margin: 5px 0 3px auto;
+            border-radius: 999px; background: var(--dsb-tepi, #e9edf3); overflow: hidden;
+        }
+        .rk-bilah-isi { display: block; height: 100%; background: #4f46e5; border-radius: 999px; }
+        .rk-bilah-isi.is-lebih { background: var(--dsb-awas, #b45309); }
 
         /* Catatan baris: garis tipis yang baru jadi kotak saat disentuh.
            Dua puluh kotak berbingkai penuh di kolom nama membuat tabel
@@ -1693,7 +1873,16 @@ Rekap Pengeluaran || lemon
             display: inline-flex; align-items: center; gap: 5px;
             font-size: .72rem; color: var(--dsb-redup, #94a3b8);
         }
-        .rk-kaca-aksi { display: inline-flex; gap: 7px; flex-wrap: wrap; }
+        .rk-kaca-aksi { display: inline-flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+        .rk-kaca-geser {
+            display: inline-flex; align-items: center; gap: 4px;
+            padding-right: 7px; margin-right: 2px;
+            border-right: 1px solid var(--dsb-tepi, #e9edf3);
+        }
+        .rk-kaca-hitung {
+            min-width: 38px; text-align: center; font-size: .74rem; font-weight: 700;
+            font-variant-numeric: tabular-nums; color: var(--dsb-redup, #6b7280);
+        }
         .rk-kaca-isi {
             flex: 1 1 auto; min-height: 0; overflow: auto;
             display: flex; align-items: center; justify-content: center;

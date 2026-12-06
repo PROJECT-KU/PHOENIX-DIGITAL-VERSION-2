@@ -46,6 +46,18 @@ class OrchaRabRekap extends Component
 
     public int $rabId;
 
+    /**
+     * Saringan baris: semua | belum-direkap | belum-lunas | tanpa-bukti | luar-rab.
+     *
+     * Dua puluh baris yang harus digulir satu per satu membuat pertanyaan
+     * "mana yang belum beres" dijawab dengan membaca semuanya — dan yang
+     * terlewat selalu yang di tengah.
+     */
+    public string $saring = 'semua';
+
+    /** Pencarian nama biaya atau vendor. */
+    public string $cari = '';
+
     /** Tagihan per baris biaya, sebagai teks rupiah. @var array<int, string> */
     public array $tagihan = [];
 
@@ -822,6 +834,49 @@ class OrchaRabRekap extends Component
         }
     }
 
+    /**
+     * Baris yang lolos saringan dan pencarian.
+     *
+     * @param  array<int, array<string, mixed>>  $baris
+     * @return array<int, array<string, mixed>>
+     */
+    private function saringBaris(array $baris): array
+    {
+        $cari = trim(mb_strtolower($this->cari));
+
+        return array_values(array_filter($baris, function ($b) use ($cari) {
+            $cocokSaring = match ($this->saring) {
+                'belum-direkap' => ! $b['sudah_direkap'],
+                // Yang belum direkap belum bisa disebut kurang bayar:
+                // tagihannya belum diketahui, jadi "kurang" apa pun yang
+                // ditampilkan cuma selisih terhadap angka yang belum ada.
+                'belum-lunas' => $b['sudah_direkap'] && ! $b['lunas'],
+                'tanpa-bukti' => ($b['tanpa_bukti'] ?? 0) > 0,
+                'luar-rab' => ! empty($b['di_luar_rab']),
+                default => true,
+            };
+
+            if (! $cocokSaring) {
+                return false;
+            }
+
+            if ($cari === '') {
+                return true;
+            }
+
+            return str_contains(mb_strtolower($b['nama']), $cari)
+                || str_contains(mb_strtolower((string) ($b['vendor'] ?? '')), $cari)
+                || str_contains(mb_strtolower((string) ($b['pic'] ?? '')), $cari);
+        }));
+    }
+
+    /** Menyalakan satu saringan dari kartu peringatan di atas tabel. */
+    public function pakaiSaringan(string $saring): void
+    {
+        $this->saring = $saring;
+        $this->cari = '';
+    }
+
     public function render()
     {
         $data = $this->muat("/rab/{$this->rabId}/rekap")['data'] ?? [];
@@ -859,7 +914,14 @@ class OrchaRabRekap extends Component
 
         return view('livewire.pages.admin.orcha.rab.rekap', [
             'rekap' => $data,
-            'baris' => $baris,
+            /*
+             | Yang digambar adalah baris TERSARING; yang diisi ulang di
+             | atas tetap SELURUHNYA. Menyaring lebih dulu akan membuat
+             | ketikan pada baris yang sedang tersembunyi lenyap dari
+             | $asli — dan "Simpan semua" diam-diam melewatkannya.
+             */
+            'baris' => $this->saringBaris($baris),
+            'barisSemua' => $baris,
             'rab' => $data['rab'] ?? null,
             'jenisBayar' => $data['jenis_bayar'] ?? [],
             'kategori' => $data['kategori'] ?? [],

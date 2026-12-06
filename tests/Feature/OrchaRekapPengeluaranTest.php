@@ -1263,7 +1263,9 @@ test('tombol unduh memakai alamat unduh, bukan alamat tampil', function () {
 
     expect($html)
         ->toContain('unduh=1')
-        ->toContain('x-bind:href="unduh"')
+        // Alamat unduhnya milik lembar yang sedang dibuka, bukan alamat
+        // tampilnya — kaca pembesarnya bisa pindah lembar.
+        ->toContain('x-bind:href="kini.unduh"')
         ->not->toContain('download="');
 });
 
@@ -1604,10 +1606,10 @@ test('lembar PDF digambar sebagai ubin dokumen, bukan gambar rusak', function ()
         ->not->toContain('alt="Lembar 2"')
         /*
          | Jenisnya ikut dikirim ke kaca pembesar supaya ia memilih iframe,
-         | bukan <img>. Kutipnya TUNGGAL: @js menulis nilai di dalam atribut
-         | HTML begitu, bukan dengan kutip ganda.
+         | bukan <img>. Ditandai di atribut ubinnya sendiri, bukan dicari di
+         | dalam muatan JSON yang pengutipannya berubah mengikuti @js.
          */
-        ->toContain("jenis: 'pdf'");
+        ->toContain('data-jenis="pdf"');
 });
 
 test('kotak berkas menerima PDF, bukan hanya gambar', function () {
@@ -1644,4 +1646,114 @@ test('berkas yang bukan gambar maupun PDF tetap ditolak di lemon', function () {
         ->set('bukti', [UploadedFile::fake()->create('rekap.xlsx', 50)])
         ->call('simpanBayar')
         ->assertHasErrors('bukti.*');
+});
+
+/* ========= SARINGAN, JEJAK & RUPA BARIS ========= */
+
+test('saringan menyisakan baris yang dicari saja', function () {
+    palsukanRekap([
+        // Vendor bawaan barisRekap() berbunyi "Hotel Fave Malioboro", jadi
+        // nama barisnya dibuat benar-benar berbeda — kalau tidak,
+        // assertDontSee menemukan namanya di kolom vendor baris lain.
+        barisRekap(['biaya_id' => 31, 'nama' => 'Penginapan', 'vendor' => null, 'sudah_direkap' => true, 'lunas' => true]),
+        barisRekap(['biaya_id' => 32, 'nama' => 'Bus Pariwisata', 'vendor' => null, 'sudah_direkap' => false]),
+        barisRekap(['biaya_id' => 33, 'nama' => 'Guide lokal', 'vendor' => null, 'sudah_direkap' => true,
+            'lunas' => false, 'kurang_bayar' => 500_000]),
+    ]);
+
+    $k = Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->assertSee('Penginapan')->assertSee('Bus Pariwisata')->assertSee('Guide lokal');
+
+    $k->call('pakaiSaringan', 'belum-direkap')
+        ->assertSee('Bus Pariwisata')
+        ->assertDontSee('Penginapan')
+        ->assertDontSee('Guide lokal');
+
+    /*
+     | Yang belum direkap TIDAK ikut "belum lunas": tagihannya belum
+     | diketahui, jadi kurang bayar apa pun yang ditampilkan cuma selisih
+     | terhadap angka yang belum ada.
+     */
+    $k->call('pakaiSaringan', 'belum-lunas')
+        ->assertSee('Guide lokal')
+        ->assertDontSee('Bus Pariwisata')
+        ->assertDontSee('Penginapan');
+});
+
+test('pencarian menyapu nama biaya, vendor, dan PIC', function () {
+    palsukanRekap([
+        barisRekap(['biaya_id' => 31, 'nama' => 'Penginapan', 'vendor' => 'Fave Malioboro']),
+        barisRekap(['biaya_id' => 32, 'nama' => 'Bus Pariwisata', 'vendor' => 'PO Sumber Alam',
+            'pic' => 'Berto']),
+    ]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->set('cari', 'sumber')
+        ->assertSee('Bus Pariwisata')
+        ->assertDontSee('Penginapan')
+        ->set('cari', 'berto')
+        ->assertSee('Bus Pariwisata');
+});
+
+test('ketikan pada baris yang tersaring keluar tetap ikut tersimpan', function () {
+    /*
+     | Menyaring SESUDAH kotaknya diisi ulang, bukan sebelum: kalau barisnya
+     | disaring lebih dulu, ketikan pada baris yang sedang tersembunyi lenyap
+     | dari catatan nilai aslinya — dan "Simpan semua" melewatkannya tanpa
+     | ada yang terasa hilang.
+     */
+    palsukanRekap([
+        barisRekap(['biaya_id' => 31, 'nama' => 'Penginapan', 'vendor' => null, 'sudah_direkap' => false]),
+        barisRekap(['biaya_id' => 32, 'nama' => 'Bus Pariwisata', 'vendor' => null, 'sudah_direkap' => true, 'lunas' => true]),
+    ]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->set('tagihan.32', '3.200.000')
+        ->call('pakaiSaringan', 'belum-direkap')
+        ->assertDontSee('Bus Pariwisata')
+        ->assertSee('Simpan semua (1)')
+        ->call('simpanSemua');
+
+    Http::assertSent(fn ($r) => str_contains($r->url(), 'biaya-massal')
+        && collect($r->data()['baris'])->firstWhere('biaya_id', 32)['tagihan'] === 3200000);
+});
+
+test('kartu peringatan bisa membawa langsung ke barisnya', function () {
+    palsukanRekap([
+        barisRekap(['biaya_id' => 31, 'nama' => 'Penginapan', 'vendor' => null, 'sudah_direkap' => true, 'lunas' => true]),
+        barisRekap(['biaya_id' => 32, 'nama' => 'Bus Pariwisata', 'vendor' => null, 'sudah_direkap' => false]),
+    ], ['belum_direkap' => ['Bus Pariwisata'], 'lengkap' => false]);
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->assertSee('Tampilkan barisnya saja')
+        ->call('pakaiSaringan', 'belum-direkap')
+        ->assertSet('saring', 'belum-direkap')
+        ->assertDontSee('Penginapan');
+});
+
+test('baris menyebut siapa yang mengisi tagihannya', function () {
+    palsukanRekap([barisRekap(['oleh' => 'Berto', 'diperbarui_teks' => '6 Des 2026'])]);
+
+    $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()
+        ->assertSee('Berto, 6 Des 2026');
+});
+
+test('kaca pembesar bisa pindah lembar tanpa ditutup dulu', function () {
+    /*
+     | Lima lembar yang harus dibuka-tutup lima kali adalah lima lembar yang
+     | tidak pernah dibandingkan — padahal membandingkan kwitansi dengan
+     | notanya persis alasan lembarnya lebih dari satu.
+     */
+    palsukanRekap([barisRekap(['bayar' => [bayarRekap([
+        ['jalur' => '/storage/bukti-bayar/b.webp', 'tautan' => 'https://orcha.test/b/2?signature=b',
+            'unduh' => 'https://orcha.test/b/2?unduh=1&signature=b', 'urutan' => 2],
+    ])]])]);
+
+    $html = $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->getContent();
+
+    expect($html)
+        ->toContain('geser(-1)')
+        ->toContain('geser(1)')
+        // Panah papan ketik, karena perbandingannya dilakukan berkali-kali.
+        ->toContain('x-on:keydown.arrow-right.window');
 });
