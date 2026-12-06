@@ -2600,3 +2600,35 @@ test('ubin bukti punya ukuran yang berlaku tanpa CSS sama sekali', function () {
         // Dan tidak ada satu pun <img> ubin yang lolos tanpa ukuran.
         ->and($html)->not->toContain('alt="Lembar 1" loading="lazy">');
 });
+
+test('membuka jendela tidak mengubah apa pun di tabel belakangnya', function () {
+    /*
+     | Dilaporkan: latar belakang "berubah" begitu jendela unggah bukti
+     | dibuka — tabelnya menyempit dan isinya bertumpuk. Markahnya ternyata
+     | SAMA PERSIS; yang berubah keadaan halaman di peramban, bukan yang
+     | dikirim peladen.
+     |
+     | Penjaga ini mengunci kenyataan itu: kalau suatu saat membuka jendela
+     | benar-benar menggambar ulang tabelnya dengan bentuk lain, gejalanya
+     | akan tampak seperti bug rupa yang tidak masuk akal — dan yang dicari
+     | orang pertama kali pasti CSS-nya.
+     */
+    $tabel = function (string $html) {
+        preg_match('#<table class="dsb-tabel rk-tabel">.*?</table>#s', $html, $m);
+
+        return $m[0] ?? '';
+    };
+
+    palsukanRekap([barisRekap(['bayar' => [bayarRekap()]])]);
+    $tutup = $tabel(Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])->html());
+
+    foreach (['bukaGanti', 'bukaUbahBayar'] as $metode) {
+        palsukanRekap([barisRekap(['bayar' => [bayarRekap()]])]);
+        $buka = $tabel(Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+            ->call($metode, 55)->html());
+
+        expect($buka)->toBe($tutup);
+    }
+
+    expect($tutup)->not->toBe('');
+});
