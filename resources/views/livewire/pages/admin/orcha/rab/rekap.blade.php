@@ -125,18 +125,38 @@ Rekap Pengeluaran || lemon
                 <div class="dsb-kartu k-6">
                     <div class="dsb-kartu-isi">
                         <span class="orcha-label-kecil">Untung</span>
-                        <div class="rk-untung">
-                            <div class="rk-untung-kotak">
-                                <span class="dsb-kartu-sub">Rencana (dari RAB)</span>
-                                <strong class="rk-angka">{{ 'Rp '.number_format($rekap['untung_rencana'] ?? 0, 0, ',', '.') }}</strong>
+
+                        {{-- Baris label–nilai bertitik lalu satu bilah total
+                             berwarna: bentuk yang sama dengan ringkasan biaya
+                             di layar Pesanan Toko. Angka yang dicari mata
+                             berdiri sendiri di bawah, bukan berdesakan
+                             sejajar dengan angka antara. --}}
+                        <div class="dsb-data rk-data">
+                            <div class="dsb-data-baris">
+                                <span class="dsb-data-label">Harga jual ke pelanggan</span>
+                                <span class="dsb-data-nilai">{{ 'Rp '.number_format($rekap['harga_jual'] ?? 0, 0, ',', '.') }}</span>
                             </div>
-                            <div class="rk-untung-kotak is-nyata">
-                                <span class="dsb-kartu-sub">Nyata (dari tagihan)</span>
-                                <strong class="rk-angka">{{ 'Rp '.number_format($rekap['untung_nyata'] ?? 0, 0, ',', '.') }}</strong>
+                            <div class="dsb-data-baris">
+                                <span class="dsb-data-label">Modal rencana (RAB)</span>
+                                <span class="dsb-data-nilai">&minus; {{ 'Rp '.number_format($rekap['rab_total'] ?? 0, 0, ',', '.') }}</span>
+                            </div>
+                            <div class="dsb-data-baris">
+                                <span class="dsb-data-label">Untung rencana</span>
+                                <span class="dsb-data-nilai">{{ 'Rp '.number_format($rekap['untung_rencana'] ?? 0, 0, ',', '.') }}</span>
                             </div>
                         </div>
 
-                        {{-- Angka yang dicari orang saat membuka layar ini. --}}
+                        {{-- Yang NYATA ditaruh di bilahnya sendiri. Dua angka
+                             bertumpuk tanpa penanda terbaca sebagai "sebelum &
+                             sesudah pajak", dan yang dipakai orang selalu yang
+                             atas — padahal yang benar justru yang bawah. --}}
+                        @php($untungNyata = (int) ($rekap['untung_nyata'] ?? 0))
+                        <div class="rk-total {{ $untungNyata < 0 ? 'is-rugi' : '' }}">
+                            <span class="rk-total-label">Untung nyata</span>
+                            <span class="rk-total-nilai">{{ 'Rp '.number_format($untungNyata, 0, ',', '.') }}</span>
+                            <span class="rk-total-ket">dari tagihan yang sebenarnya, bukan dari RAB</span>
+                        </div>
+
                         @php($hemat = (int) ($rekap['hemat'] ?? 0))
                         <div class="rk-selisih {{ $hemat > 0 ? 'is-hemat' : ($hemat < 0 ? 'is-rugi' : '') }}">
                             @if ($hemat > 0)
@@ -174,36 +194,49 @@ Rekap Pengeluaran || lemon
                 <div class="dsb-kartu k-6">
                     <div class="dsb-kartu-isi">
                         <span class="orcha-label-kecil">Uang keluar</span>
-                        <div class="rk-uang">
-                            <div><span class="dsb-kartu-sub">RAB</span>
-                                <strong>{{ 'Rp '.number_format($rekap['rab_total'] ?? 0, 0, ',', '.') }}</strong></div>
-                            <div><span class="dsb-kartu-sub">Tagihan</span>
-                                <strong>{{ 'Rp '.number_format($rekap['tagihan_total'] ?? 0, 0, ',', '.') }}</strong></div>
-                            <div><span class="dsb-kartu-sub">Dibayar</span>
-                                <strong>{{ 'Rp '.number_format($rekap['dibayar_total'] ?? 0, 0, ',', '.') }}</strong></div>
+
+                        <div class="dsb-data rk-data">
+                            <div class="dsb-data-baris">
+                                <span class="dsb-data-label">Direncanakan (RAB)</span>
+                                <span class="dsb-data-nilai">{{ 'Rp '.number_format($rekap['rab_total'] ?? 0, 0, ',', '.') }}</span>
+                            </div>
+                            <div class="dsb-data-baris">
+                                <span class="dsb-data-label">Ditagih vendor</span>
+                                <span class="dsb-data-nilai">{{ 'Rp '.number_format($rekap['tagihan_total'] ?? 0, 0, ',', '.') }}</span>
+                            </div>
+                            <div class="dsb-data-baris">
+                                <span class="dsb-data-label">Sudah dibayar</span>
+                                <span class="dsb-data-nilai">&minus; {{ 'Rp '.number_format($rekap['dibayar_total'] ?? 0, 0, ',', '.') }}</span>
+                            </div>
                         </div>
 
                         @php($kurang = (int) ($rekap['kurang_bayar'] ?? 0))
+
+                        {{-- Sisa utang ke vendor, di bilah yang sama bentuknya
+                             dengan untung nyata di sebelah. Nol pun tetap
+                             ditulis: bilah yang hilang saat lunas membuat
+                             kedua kartu jadi tidak sejajar, dan yang membaca
+                             sekilas menyangka angkanya belum dimuat. --}}
+                        <div class="rk-total {{ $kurang > 0 ? 'is-rugi' : 'is-aman' }}">
+                            <span class="rk-total-label">
+                                {{ $kurang < 0 ? 'Kelebihan bayar' : 'Masih kurang bayar' }}
+                            </span>
+                            <span class="rk-total-nilai">{{ 'Rp '.number_format(abs($kurang), 0, ',', '.') }}</span>
+                            <span class="rk-total-ket">
+                                {{ $kurang > 0 ? 'uang yang masih harus keluar' : ($kurang < 0 ? 'catat refundnya kalau sudah kembali' : 'semua tagihan vendor sudah lunas') }}
+                            </span>
+                        </div>
+
+                        {{-- Angkanya sudah berdiri di bilah atas, jadi yang
+                             ditulis di sini cuma ARTINYA — dan arti itulah
+                             seluruh gunanya layar ini. Uang yang masih harus
+                             keluar terbaca sebagai untung kalau tagihannya
+                             tidak dicatat terpisah. --}}
                         @if ($kurang > 0)
-                            {{-- Ini BUKAN hemat, dan itu seluruh gunanya layar ini.
-                                 Uang yang masih harus keluar terbaca sebagai untung
-                                 kalau tagihannya tidak dicatat terpisah. --}}
                             <div class="rk-selisih is-rugi">
                                 <i class="bi bi-exclamation-triangle"></i>
-                                <span>Masih kurang bayar
-                                    <strong>{{ 'Rp '.number_format($kurang, 0, ',', '.') }}</strong>
-                                    ke vendor. Ini utang, bukan untung.</span>
-                            </div>
-                        @elseif ($kurang < 0)
-                            <div class="rk-selisih is-hemat">
-                                <i class="bi bi-info-circle"></i>
-                                <span>Kelebihan bayar
-                                    <strong>{{ 'Rp '.number_format(abs($kurang), 0, ',', '.') }}</strong>
-                                    — catat refundnya kalau sudah kembali.</span>
-                            </div>
-                        @else
-                            <div class="rk-selisih">
-                                <i class="bi bi-check2-circle"></i><span>Semua tagihan sudah lunas.</span>
+                                <span>Ini utang, bukan untung. Selama belum dibayar, untung nyata
+                                    di sebelah belum benar-benar ada di tangan.</span>
                             </div>
                         @endif
                     </div>
@@ -303,124 +336,196 @@ Rekap Pengeluaran || lemon
                             </div>
                         </div>
                     @else
-                        <div class="dsb-kartu-isi rk-daftar">
-                            @foreach ($baris as $b)
-                                <div class="rk-baris {{ $b['sudah_direkap'] ? 'is-direkap' : '' }} {{ ! empty($b['di_luar_rab']) ? 'is-luar' : '' }}"
-                                    wire:key="rk-{{ $b['biaya_id'] }}">
+                        {{-- Tabel, bukan satu kartu per baris.
 
-                                    <div class="rk-baris-kepala">
-                                        <div class="rk-baris-nama">
-                                            <span class="dsb-tabel-judul">{{ $b['nama'] }}</span>
-                                            <span class="dsb-tabel-meta">
-                                                {{ $b['kategori_label'] }}
-                                                @if ($b['vendor']) &middot; {{ $b['vendor'] }} @endif
-                                                &middot; {{ $b['penjelasan'] }}
-                                            </span>
-                                        </div>
-                                        <div class="rk-baris-lencana">
-                                            {{-- Disebut PALING DULU, sebelum lunas/kurang: baris ini
-                                                 satu-satunya yang RAB-nya tidak berarti apa-apa, dan
-                                                 tanpa penanda ia terbaca sebagai biaya yang
-                                                 direncanakan gratis lalu ditagih sejuta. --}}
-                                            @if (! empty($b['di_luar_rab']))
-                                                <span class="dsb-lencana" style="--c: var(--dsb-awas)">
-                                                    <i class="bi bi-exclamation-diamond"></i>di luar RAB
-                                                </span>
-                                            @endif
+                             Dua puluh kartu yang masing-masing mengulang label
+                             RAB / TAGIHAN / PIC / DIBAYAR berarti label itu
+                             terbaca delapan puluh kali, dan angkanya tidak
+                             pernah sejajar — mata tidak bisa menuruni satu
+                             kolom. Bentuknya disamakan dengan Item Pesanan di
+                             layar Pesanan Toko: kepala kolom sekali di atas,
+                             angka rata kanan, aksi jadi tombol ikon.
 
-                                            @if (! $b['sudah_direkap'])
-                                                <span class="dsb-lencana" style="--c: var(--dsb-awas)">
-                                                    <i class="bi bi-dash-circle"></i>belum direkap
-                                                </span>
-                                            @elseif ($b['lunas'])
-                                                <span class="dsb-lencana" style="--c: var(--dsb-aman)">
-                                                    <i class="bi bi-check2"></i>lunas
-                                                </span>
-                                            @elseif ($b['kurang_bayar'] > 0)
-                                                <span class="dsb-lencana" style="--c: var(--dsb-bahaya)">
-                                                    <i class="bi bi-exclamation-triangle"></i>kurang
-                                                    {{ 'Rp '.number_format($b['kurang_bayar'], 0, ',', '.') }}
-                                                </span>
-                                            @else
-                                                <span class="dsb-lencana" style="--c: var(--dsb-netral)">
-                                                    <i class="bi bi-arrow-counterclockwise"></i>lebih bayar
-                                                </span>
-                                            @endif
+                             Di ponsel .dsb-tabel berhenti jadi tabel sendiri —
+                             tiap baris jadi kartu bertumpuk dan data-judul yang
+                             mencetak nama kolomnya. --}}
+                        <div class="dsb-kartu-isi rk-tabel-isi">
+                            <div class="dsb-tabel-bungkus">
+                                <table class="dsb-tabel rk-tabel">
+                                    <thead>
+                                        <tr>
+                                            <th>Biaya</th>
+                                            <th class="k-sedang">RAB</th>
+                                            <th>Tagihan vendor</th>
+                                            <th class="k-lebar">PIC</th>
+                                            <th>Dibayar</th>
+                                            <th>Keadaan</th>
+                                            <th>Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach ($baris as $b)
+                                            {{-- Pita warna di tepi kiri, bukan seluruh barisnya
+                                                 diwarnai: latar berwarna penuh di dalam tabel
+                                                 terbaca sebagai peringatan galat. --}}
+                                            <tr wire:key="rk-{{ $b['biaya_id'] }}"
+                                                class="{{ ! empty($b['di_luar_rab']) ? 'is-tanda' : '' }}"
+                                                style="--c: #b45309">
+                                                <td data-judul="Biaya">
+                                                    <div class="dsb-tabel-teks">
+                                                        <span class="dsb-tabel-judul">{{ $b['nama'] }}</span>
+                                                        <span class="dsb-tabel-meta">
+                                                            <span>{{ $b['kategori_label'] }}</span>
+                                                            @if ($b['vendor'])
+                                                                <span><i class="bi bi-shop"></i>{{ $b['vendor'] }}</span>
+                                                            @endif
+                                                            <span>{{ $b['penjelasan'] }}</span>
+                                                        </span>
+                                                        {{-- Salinan kolom yang menghilang di layar
+                                                             menengah. Kolomnya boleh hilang, isinya
+                                                             tidak. --}}
+                                                        <span class="dsb-tabel-samar">
+                                                            <span>RAB {{ ! empty($b['di_luar_rab']) ? '—' : $b['rab_teks'] }}</span>
+                                                            @if (! empty($pic[$b['biaya_id']]))
+                                                                <span>&middot; PIC {{ $pic[$b['biaya_id']] }}</span>
+                                                            @endif
+                                                        </span>
+                                                    </div>
+                                                </td>
 
-                                            @if ($b['hemat'] !== null && $b['hemat'] > 0)
-                                                <span class="dsb-lencana" style="--c: var(--dsb-aman)">
-                                                    <i class="bi bi-piggy-bank"></i>hemat
-                                                    {{ 'Rp '.number_format($b['hemat'], 0, ',', '.') }}
-                                                </span>
-                                            @endif
-                                        </div>
-                                    </div>
+                                                {{-- "Rp 0" dan "tidak berlaku" adalah dua arti yang
+                                                     berbeda: yang satu lupa diisi harganya, yang satu
+                                                     memang di luar rencana. --}}
+                                                <td class="k-sedang" data-judul="RAB">
+                                                    <span class="dsb-tabel-angka {{ ! empty($b['di_luar_rab']) ? 'rk-nihil' : '' }}"
+                                                        @if (! empty($b['di_luar_rab'])) title="Tak terduga — tidak pernah ada di RAB" @endif>
+                                                        {{ ! empty($b['di_luar_rab']) ? '—' : $b['rab_teks'] }}
+                                                    </span>
+                                                </td>
 
-                                    <div class="rk-baris-isian">
-                                        <label class="rk-medan">
-                                            <span>RAB</span>
-                                            {{-- "Rp 0" dan "tidak berlaku" adalah dua arti yang
-                                                 berbeda: yang satu lupa diisi harganya, yang satu
-                                                 memang di luar rencana. --}}
-                                            <div class="rk-tetap {{ ! empty($b['di_luar_rab']) ? 'is-kosong' : '' }}"
-                                                @if (! empty($b['di_luar_rab'])) title="Tak terduga — tidak pernah ada di RAB" @endif>
-                                                {{ ! empty($b['di_luar_rab']) ? '—' : $b['rab_teks'] }}
-                                            </div>
-                                        </label>
+                                                <td data-judul="Tagihan vendor">
+                                                    <div class="orcha-rupiah rk-sel-isian">
+                                                        <input type="text" inputmode="numeric"
+                                                            wire:model.blur="tagihan.{{ $b['biaya_id'] }}"
+                                                            value="{{ $tagihan[$b['biaya_id']] ?? '' }}"
+                                                            class="orcha-uang dsb-isian" placeholder="belum diisi"
+                                                            aria-label="Tagihan vendor untuk {{ $b['nama'] }}">
+                                                    </div>
+                                                </td>
 
-                                        <label class="rk-medan">
-                                            <span>Tagihan vendor</span>
-                                            <div class="orcha-rupiah">
-                                                <input type="text" inputmode="numeric"
-                                                    wire:model.blur="tagihan.{{ $b['biaya_id'] }}"
-                                                    value="{{ $tagihan[$b['biaya_id']] ?? '' }}"
-                                                    class="orcha-uang dsb-isian" placeholder="belum diisi">
-                                            </div>
-                                        </label>
+                                                <td class="k-lebar" data-judul="PIC">
+                                                    <input type="text" maxlength="120"
+                                                        wire:model.blur="pic.{{ $b['biaya_id'] }}"
+                                                        value="{{ $pic[$b['biaya_id']] ?? '' }}"
+                                                        class="dsb-isian rk-sel-isian" placeholder="siapa yang urus"
+                                                        aria-label="PIC untuk {{ $b['nama'] }}">
+                                                </td>
 
-                                        <label class="rk-medan">
-                                            <span>PIC</span>
-                                            <input type="text" maxlength="120"
-                                                wire:model.blur="pic.{{ $b['biaya_id'] }}"
-                                                value="{{ $pic[$b['biaya_id']] ?? '' }}"
-                                                class="dsb-isian" placeholder="siapa yang urus">
-                                        </label>
+                                                <td data-judul="Dibayar">
+                                                    <span class="dsb-tabel-angka rk-kuat">{{ $b['dibayar_teks'] }}</span>
+                                                </td>
 
-                                        <label class="rk-medan">
-                                            <span>Dibayar</span>
-                                            <div class="rk-tetap">{{ $b['dibayar_teks'] }}</div>
-                                        </label>
+                                                <td data-judul="Keadaan">
+                                                    <span class="rk-keadaan">
+                                                        {{-- Disebut PALING DULU, sebelum lunas/kurang:
+                                                             baris ini satu-satunya yang RAB-nya tidak
+                                                             berarti apa-apa, dan tanpa penanda ia
+                                                             terbaca sebagai biaya yang direncanakan
+                                                             gratis lalu ditagih sejuta. --}}
+                                                        @if (! empty($b['di_luar_rab']))
+                                                            <span class="dsb-lencana" style="--c: var(--dsb-awas)">
+                                                                <i class="bi bi-exclamation-diamond"></i>di luar RAB
+                                                            </span>
+                                                        @endif
 
-                                        <div class="rk-medan-aksi">
-                                            <button type="button" wire:click="simpanTagihan({{ $b['biaya_id'] }})"
-                                                wire:loading.attr="disabled" wire:target="simpanTagihan({{ $b['biaya_id'] }})"
-                                                class="dsb-tombol is-lembut is-kecil">
-                                                <i class="bi bi-check2"></i><span>Simpan</span>
-                                            </button>
-                                            <button type="button" wire:click="bukaBayar({{ $b['biaya_id'] }})"
-                                                class="dsb-tombol is-utama is-kecil">
-                                                <i class="bi bi-plus-lg"></i><span>Bayar</span>
-                                            </button>
+                                                        @if (! $b['sudah_direkap'])
+                                                            <span class="dsb-lencana" style="--c: var(--dsb-awas)">
+                                                                <i class="bi bi-dash-circle"></i>belum direkap
+                                                            </span>
+                                                        @elseif ($b['lunas'])
+                                                            <span class="dsb-lencana" style="--c: var(--dsb-aman)">
+                                                                <i class="bi bi-check2"></i>lunas
+                                                            </span>
+                                                        @elseif ($b['kurang_bayar'] > 0)
+                                                            <span class="dsb-lencana" style="--c: var(--dsb-bahaya)">
+                                                                <i class="bi bi-exclamation-triangle"></i>kurang
+                                                                {{ 'Rp '.number_format($b['kurang_bayar'], 0, ',', '.') }}
+                                                            </span>
+                                                        @else
+                                                            <span class="dsb-lencana" style="--c: var(--dsb-netral)">
+                                                                <i class="bi bi-arrow-counterclockwise"></i>lebih bayar
+                                                            </span>
+                                                        @endif
 
-                                            {{-- Hanya baris di luar RAB yang boleh dihapus dari sini.
-                                                 Baris RAB yang sebenarnya dibuang di layar penyusun —
-                                                 menghapusnya dari rekap berarti mengubah penawaran
-                                                 dari tempat yang tidak memperlihatkan akibatnya. --}}
-                                            @if (! empty($b['di_luar_rab']))
-                                                <button type="button"
-                                                    class="dsb-tombol is-bahaya is-kecil pcek-konfirmasi"
-                                                    data-action="hapusLuar" data-arg="{{ $b['biaya_id'] }}"
-                                                    data-title="Hapus pengeluaran ini?"
-                                                    data-text="{{ $b['nama'] }} — {{ $b['tagihan_teks'] ?? 'Rp 0' }}. Pembayaran yang sudah dicatat ikut terhapus; berkas buktinya tetap tersimpan di arsip."
-                                                    data-confirm="Hapus" data-icon="warning" title="Hapus pengeluaran">
-                                                    <i class="bi bi-trash"></i>
-                                                </button>
-                                            @endif
-                                        </div>
-                                    </div>
+                                                        @if ($b['hemat'] !== null && $b['hemat'] > 0)
+                                                            <span class="dsb-lencana" style="--c: var(--dsb-aman)">
+                                                                <i class="bi bi-piggy-bank"></i>hemat
+                                                                {{ 'Rp '.number_format($b['hemat'], 0, ',', '.') }}
+                                                            </span>
+                                                        @endif
+                                                    </span>
+                                                </td>
 
+                                                <td data-judul="Aksi">
+                                                    <span class="dsb-tabel-aksi">
+                                                        {{-- "Simpan" tetap bertulisan, tidak jadi ikon
+                                                             centang. Yang mengetik di kotak tagihan harus
+                                                             tahu ketikannya belum tersimpan, dan centang
+                                                             sendirian bisa berarti apa saja. --}}
+                                                        <button type="button" wire:click="simpanTagihan({{ $b['biaya_id'] }})"
+                                                            wire:loading.attr="disabled" wire:target="simpanTagihan({{ $b['biaya_id'] }})"
+                                                            class="dsb-tombol is-lembut is-kecil">
+                                                            <i class="bi bi-check2"></i><span>Simpan</span>
+                                                        </button>
+                                                        <button type="button" wire:click="bukaBayar({{ $b['biaya_id'] }})"
+                                                            class="dsb-tabel-btn rk-btn-bayar" title="Catat pembayaran">
+                                                            <i class="bi bi-plus-lg"></i>
+                                                        </button>
+
+                                                        {{-- Hanya baris di luar RAB yang boleh dihapus dari
+                                                             sini. Baris RAB yang sebenarnya dibuang di layar
+                                                             penyusun — menghapusnya dari rekap berarti
+                                                             mengubah penawaran dari tempat yang tidak
+                                                             memperlihatkan akibatnya. --}}
+                                                        @if (! empty($b['di_luar_rab']))
+                                                            <button type="button"
+                                                                class="dsb-tabel-btn is-bahaya pcek-konfirmasi"
+                                                                data-action="hapusLuar" data-arg="{{ $b['biaya_id'] }}"
+                                                                data-title="Hapus pengeluaran ini?"
+                                                                data-text="{{ $b['nama'] }} — {{ $b['tagihan_teks'] ?? 'Rp 0' }}. Pembayaran yang sudah dicatat ikut terhapus; berkas buktinya tetap tersimpan di arsip."
+                                                                data-confirm="Hapus" data-icon="warning" title="Hapus pengeluaran">
+                                                                <i class="bi bi-trash"></i>
+                                                            </button>
+                                                        @endif
+                                                    </span>
+                                                </td>
+                                            </tr>
+
+                                            {{-- Pembayaran & panel "catat pembayaran" berdiri di
+                                                 baris selebar tabel, bukan dijejalkan ke dalam sel:
+                                                 isinya punya lebarnya sendiri dan akan meremas
+                                                 seluruh kolom kalau dipaksa masuk satu kolom. --}}
+                                            {{-- Dua hal yang keduanya disengaja.
+
+                                                 Pertama: "0 <", bukan tanda lebih-dari. Pemindai
+                                                 penanda morph Livewire membaca teks sesudah direktif
+                                                 sampai "<" berikutnya; tanda lebih-dari di situ
+                                                 membuatnya melewatkan penanda PEMBUKA sementara
+                                                 penutupnya tetap dipasang.
+
+                                                 Kedua: syarat pembayarannya ditaruh BELAKANGAN. Kalau
+                                                 ia di depan, awalan syarat ini sama persis dengan
+                                                 syarat di dalamnya — dan kesamaan awalan itu sendiri
+                                                 sudah cukup membuat pemindainya melewatkan penanda
+                                                 yang di dalam.
+
+                                                 Halamannya tetap tergambar dengan penanda timpang;
+                                                 yang rusak pembaruan Livewire sesudahnya. --}}
+                                            @if ($bayarUntuk === $b['biaya_id'] || 0 < count($b['bayar']))
+                                                <tr class="rk-subbaris" wire:key="rks-{{ $b['biaya_id'] }}">
+                                                    <td colspan="7">
                                     {{-- Pembayaran yang sudah tercatat --}}
-                                    @if (count($b['bayar']) > 0)
+                                    @if (0 < count($b['bayar']))
                                         <div class="rk-bayar-daftar">
                                             @foreach ($b['bayar'] as $p)
                                                 <div class="rk-bayar {{ $p['arah'] < 0 ? 'is-kembali' : '' }}"
@@ -549,8 +654,34 @@ Rekap Pengeluaran || lemon
                                             </div>
                                         </div>
                                     @endif
-                                </div>
-                            @endforeach
+                                                    </td>
+                                                </tr>
+                                            @endif
+                                        @endforeach
+                                    </tbody>
+
+                                    {{-- Kaki tabel menjumlahkan kolomnya sendiri. Dua puluh angka
+                                         tanpa jumlah di bawahnya memaksa orang menjumlahkannya di
+                                         kepala untuk mencocokkannya dengan kartu di atas. --}}
+                                    <tfoot>
+                                        <tr>
+                                            <td data-judul="Total">Total {{ count($baris) }} baris</td>
+                                            <td class="k-sedang" data-judul="RAB">
+                                                <span class="dsb-tabel-angka">{{ 'Rp '.number_format($rekap['rab_total'] ?? 0, 0, ',', '.') }}</span>
+                                            </td>
+                                            <td data-judul="Tagihan vendor">
+                                                <span class="dsb-tabel-angka">{{ 'Rp '.number_format($rekap['tagihan_total'] ?? 0, 0, ',', '.') }}</span>
+                                            </td>
+                                            <td class="k-lebar is-kosong"></td>
+                                            <td data-judul="Dibayar">
+                                                <span class="dsb-tabel-angka">{{ 'Rp '.number_format($rekap['dibayar_total'] ?? 0, 0, ',', '.') }}</span>
+                                            </td>
+                                            <td class="is-kosong"></td>
+                                            <td class="is-kosong"></td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
                         </div>
                     @endif
                 </div>
@@ -751,21 +882,40 @@ Rekap Pengeluaran || lemon
         .rk-guna-teks { flex: 1 1 280px; min-width: 0; font-size: .85rem; line-height: 1.55; }
         .rk-kartu-awas { border-color: #fcd9a4; background: #fffdf7; }
 
-        .rk-untung { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
-        .rk-untung-kotak {
-            flex: 1 1 150px; min-width: 0; padding: 10px 12px; border-radius: 12px;
-            background: #f8fafc; border: 1px solid var(--dsb-tepi, #e9edf3);
-            display: flex; flex-direction: column; gap: 2px;
+        /* Baris label–nilai & bilah total: bentuk ringkasan biaya di layar
+           Pesanan Toko. Angka antara mengalir ke bawah dengan tenang, lalu
+           SATU angka berdiri di kotaknya sendiri — yang itulah yang dicari
+           mata saat layar dibuka. */
+        .rk-data { margin-top: 4px; }
+        .rk-total {
+            display: grid; grid-template-columns: minmax(0, 1fr) auto;
+            align-items: baseline; gap: 4px 12px; margin-top: 11px;
+            padding: 12px 14px; border-radius: 13px;
+            background: #f0fdf4; border: 1px solid #bbf7d0;
         }
-        /* Yang NYATA dibedakan: dua angka bertumpuk tanpa penanda terbaca
-           sebagai "sebelum & sesudah pajak", dan yang dipakai orang selalu
-           yang atas. */
-        .rk-untung-kotak.is-nyata { background: #f0fdf4; border-color: #bbf7d0; }
-        .rk-angka { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
-
-        .rk-uang { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 6px; }
-        .rk-uang > div { display: flex; flex-direction: column; gap: 2px; }
-        .rk-uang strong { font-variant-numeric: tabular-nums; }
+        .rk-total.is-rugi { background: #fef2f2; border-color: #fecaca; }
+        .rk-total.is-aman { background: #f0fdf4; border-color: #bbf7d0; }
+        .rk-total-label {
+            font-size: .72rem; font-weight: 800; letter-spacing: .04em;
+            text-transform: uppercase; color: #15803d;
+        }
+        .rk-total.is-rugi .rk-total-label { color: #b91c1c; }
+        .rk-total-nilai {
+            /* grid-column WAJIB disebut. Dengan grid-row saja, petaknya ikut
+               penempatan otomatis dan mendarat di kolom PERTAMA — angkanya
+               pindah ke kiri, labelnya terdorong ke kanan, dan susunannya
+               terbaca terbalik tanpa satu pun galat. */
+            grid-column: 2; grid-row: 1 / span 2;
+            align-self: center; text-align: right;
+            font-size: 1.5rem; font-weight: 800; line-height: 1.15;
+            font-variant-numeric: tabular-nums; color: #15803d;
+        }
+        .rk-total.is-rugi .rk-total-nilai { color: #b91c1c; }
+        .rk-total-ket { font-size: .76rem; line-height: 1.4; color: var(--dsb-redup, #6b7280); }
+        @media (max-width: 575.98px) {
+            .rk-total { grid-template-columns: minmax(0, 1fr); text-align: center; }
+            .rk-total-nilai { grid-column: 1; grid-row: auto; text-align: center; }
+        }
 
         .rk-selisih {
             display: flex; align-items: flex-start; gap: 7px; margin-top: 11px;
@@ -775,39 +925,99 @@ Rekap Pengeluaran || lemon
         .rk-selisih.is-hemat { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
         .rk-selisih.is-rugi { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
 
-        .rk-daftar { display: flex; flex-direction: column; gap: 12px; }
-        .rk-baris {
-            border: 1px solid var(--dsb-tepi, #e9edf3); border-radius: 14px;
-            padding: 13px 14px; background: #fff;
-        }
-        /* Baris yang sudah diperiksa orang dibedakan tipis: dari dua puluh
-           baris, yang belum harus bisa ditemukan tanpa membaca tiap kotak. */
-        .rk-baris.is-direkap { background: #fbfdfb; }
-        .rk-baris-kepala { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-        .rk-baris-nama { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 240px; }
-        .rk-baris-lencana { display: flex; gap: 5px; flex-wrap: wrap; align-items: flex-start; }
+        /* ===== Tabel rincian, sebentuk dengan Item Pesanan di Pesanan Toko =====
 
-        .rk-baris-isian { display: flex; flex-wrap: wrap; gap: .5rem; align-items: flex-end; margin-top: 11px; }
+           Kartunya tidak diberi bantalan dalam: tabel menempel ke tepi kartu
+           supaya pita kepala kolomnya melebar penuh, persis seperti di sana. */
+        .rk-tabel-isi { padding: 0 !important; }
+        .rk-tabel { min-width: 1020px; }
+        /* Hanya kolom yang isinya ANGKA SAJA yang dirata kanan. Kolom
+           tagihan & PIC berisi kotak isian — kotak yang didorong ke kanan
+           membuat deret kotaknya bergerigi mengikuti lebar isinya. */
+        .rk-tabel thead th:nth-child(2),
+        .rk-tabel thead th:nth-child(5) { text-align: right; }
+        .rk-tabel tbody td:nth-child(2),
+        .rk-tabel tbody td:nth-child(5) { text-align: right; }
+        /* Kolom angka diberi lebar tetap supaya rupiahnya betul-betul
+           sejajar menurun — satu-satunya alasan memakai tabel di sini. */
+        .rk-tabel tbody td:nth-child(2) { width: 140px; }
+        .rk-tabel tbody td:nth-child(3) { width: 168px; }
+        .rk-tabel tbody td:nth-child(4) { width: 150px; }
+        .rk-tabel tbody td:nth-child(5) { width: 140px; }
+        .rk-tabel .rk-kuat { font-weight: 700; color: var(--dsb-tinta, #1c1f26); }
+        /* Kolom RAB yang TIDAK BERLAKU: tanda pisahnya diredupkan supaya ia
+           terbaca sebagai "tidak ada angkanya", bukan sebagai angka nol yang
+           kebetulan ditulis aneh. */
+        .rk-tabel .rk-nihil { color: var(--dsb-redup, #94a3b8); }
+        .rk-sel-isian { width: 100%; }
+        .rk-tabel input.dsb-isian { font-variant-numeric: tabular-nums; }
+        .rk-keadaan { display: inline-flex; flex-wrap: wrap; gap: 5px; }
+        /* Pemisah antar-keping di baris meta. Tanpa ini "Lain-lain dicatat
+           setelah trip jalan" terbaca sebagai satu kalimat, bukan sebagai
+           kategori diikuti keterangan. Keping berikon tidak butuh pemisah —
+           ikonnya sendiri sudah membatasi. */
+        .rk-tabel .dsb-tabel-meta > span + span::before {
+            content: '·'; margin-right: 6px; color: #cbd5e1;
+        }
+        .rk-btn-bayar { color: #6d28d9; border-color: #ddd6fe; background: #f5f3ff; }
+        @media (hover: hover) and (pointer: fine) {
+            .rk-btn-bayar:hover { background: #7c3aed; color: #fff; border-color: #7c3aed; }
+        }
+
+        /* Baris pembayaran: selebar tabel, berlatar lebih redup supaya ia
+           terbaca sebagai lampiran barisnya, bukan sebagai baris biaya lain. */
+        .rk-subbaris > td { background: #fbfcfe; padding: 0 14px 13px !important; }
+        .rk-tabel tbody tr.rk-subbaris + tr > td { border-top: 1px solid #f2f5f9; }
+
+        /* Kaki tabel: jumlah tiap kolom, bentuk yang sama dengan baris
+           ringkasan biaya di Pesanan Toko. */
+        .rk-tabel tfoot td {
+            padding: 12px 14px; background: #f8fafc;
+            border-top: 2px solid var(--dsb-tepi, #e9edf3);
+            font-weight: 800; color: var(--dsb-tinta, #1c1f26); font-size: .86rem;
+        }
+        .rk-tabel tfoot td:first-child { color: var(--dsb-redup, #6b7280); font-weight: 700; }
+        .rk-tabel tfoot td:nth-child(2),
+        .rk-tabel tfoot td:nth-child(5) { text-align: right; }
+        .rk-tabel tfoot td:first-child { border-bottom-left-radius: 12px; }
+        .rk-tabel tfoot td:last-child { border-bottom-right-radius: 12px; }
+
+        @media (max-width: 767.98px) {
+            .rk-tabel { min-width: 0; }
+            /* Label "BIAYA" sejajar baris PERTAMA namanya, bukan melayang di
+               tengah blok tiga baris. */
+            .rk-tabel tbody td:first-child { align-items: flex-start; }
+            .rk-tabel tbody td:nth-child(2),
+            .rk-tabel tbody td:nth-child(3),
+            .rk-tabel tbody td:nth-child(4),
+            .rk-tabel tbody td:nth-child(5) { width: auto; text-align: left; }
+            /* Di kartu ponsel isiannya tidak boleh melebar penuh sampai
+               menempel ke labelnya. */
+            .rk-sel-isian { width: auto; max-width: 190px; }
+            .rk-tabel input.dsb-isian { max-width: 190px; }
+            .rk-subbaris > td { padding: 0 0 4px !important; background: transparent; }
+            .rk-subbaris > td::before { content: none; }
+            .rk-tabel tfoot td { padding: 7px 15px; }
+            .rk-tabel tfoot tr { display: block; padding: 6px 0; }
+            .rk-tabel tfoot td {
+                display: flex; justify-content: space-between; gap: 12px;
+                border-top: 0; background: transparent;
+            }
+            .rk-tabel tfoot tr { background: #f8fafc; border-top: 2px solid var(--dsb-tepi, #e9edf3); }
+            .rk-tabel tfoot td[data-judul]::before {
+                content: attr(data-judul); color: var(--dsb-redup, #94a3b8);
+                font-size: .72rem; font-weight: 700; letter-spacing: .03em;
+                text-transform: uppercase;
+            }
+            .rk-tabel tfoot td.is-kosong { display: none; }
+        }
+        /* Masih dipakai panel "catat pembayaran" di dalam sub-baris. */
         .rk-medan { display: flex; flex-direction: column; gap: 3px; flex: 0 1 170px; min-width: 0; }
         .rk-medan.is-lebar { flex: 1 1 280px; }
         .rk-medan > span:first-child {
             font-size: .66rem; font-weight: 700; letter-spacing: .04em;
             text-transform: uppercase; color: var(--dsb-redup, #94a3b8);
         }
-        /* Yang bisa DIKETIK dibedakan dari yang cuma ditampilkan.
-
-           RAB dan Dibayar berdiri tepat di sebelah kotak Tagihan yang
-           memang isian. Diberi rupa yang sama — kotak putih bergaris —
-           keduanya terbaca sebagai isian yang macet, dan yang mencobanya
-           akan menyimpulkan layarnya rusak. Jadi keduanya dibuat rata,
-           tanpa garis, dengan latar yang jelas bukan putih. */
-        .rk-tetap {
-            padding: 7px 2px; background: transparent; border: 0;
-            border-bottom: 1px dashed var(--dsb-tepi, #e9edf3);
-            color: var(--dsb-tinta, #1c1f26);
-            font-weight: 700; font-variant-numeric: tabular-nums; font-size: .92rem;
-        }
-        .rk-medan-aksi { display: flex; gap: 6px; align-items: flex-end; flex-wrap: wrap; }
 
         .rk-bayar-daftar { display: flex; flex-direction: column; gap: 6px; margin-top: 11px; }
         .rk-bayar {
@@ -850,22 +1060,15 @@ Rekap Pengeluaran || lemon
         }
         .rk-tambah-rak { display: flex; flex-wrap: wrap; gap: .5rem; align-items: flex-end; }
 
-        /* Pengeluaran di luar RAB. Dibedakan warnanya karena RAB-nya kosong:
-           dari dua puluh baris yang semuanya berupa, baris yang kolom
-           pertamanya bertanda pisah terbaca sebagai baris rusak kalau tidak
-           ada apa pun yang menjelaskannya. */
+        /* Tombol di kepala bagian didorong ke tepi kanan; di ponsel ia turun
+           jadi tombol selebar kartu. */
         .rk-kepala-aksi { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
         @media (max-width: 575.98px) {
             .rk-kepala-aksi { width: 100%; margin-left: 0; }
             .rk-kepala-aksi .dsb-tombol { width: 100%; justify-content: center; }
         }
 
-        .rk-baris.is-luar { background: #fffdf7; border-color: #fcd9a4; }
         .rk-selisih.is-luar { background: #fffdf7; border-color: #fcd9a4; color: #92400e; }
-        /* Kolom RAB yang TIDAK BERLAKU: tanda pisahnya diredupkan supaya ia
-           terbaca sebagai "tidak ada angkanya", bukan sebagai angka nol yang
-           kebetulan ditulis aneh. */
-        .rk-tetap.is-kosong { color: var(--dsb-redup, #94a3b8); font-weight: 600; }
         .rk-meta-luar { color: var(--dsb-awas, #b45309); }
 
         .rk-jluar { display: flex; flex-direction: column; gap: 14px; }

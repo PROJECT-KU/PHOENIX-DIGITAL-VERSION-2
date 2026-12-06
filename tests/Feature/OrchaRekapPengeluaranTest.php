@@ -528,13 +528,16 @@ test('baris di luar RAB kolom RAB-nya tidak berlaku, bukan Rp 0', function () {
      | Yang benar "tidak berlaku": baris ini tidak pernah ada di rencana.
      */
     $barisLuar = \Illuminate\Support\Str::after($isi, 'wire:key="rk-48"');
-    $kolomRab = \Illuminate\Support\Str::between($barisLuar, '<span>RAB</span>', 'Tagihan vendor');
+    // beforeLast, bukan before: Str::between() memotong di penutup TERAKHIR
+    // di seluruh halaman, jadi irisannya akan memuat hampir seluruh tabel.
+    $kolomRab = \Illuminate\Support\Str::before(
+        \Illuminate\Support\Str::after($barisLuar, 'data-judul="RAB"'), '</td>');
 
     expect($kolomRab)->toContain('—')
         // "Rp 0" di sini berarti biaya yang direncanakan gratis.
         ->and($kolomRab)->not->toContain('Rp 0')
         // Sedangkan kolom DIBAYAR-nya memang boleh Rp 0 — belum dilunasi.
-        ->and($kolomRab)->toContain('is-kosong');
+        ->and($kolomRab)->toContain('rk-nihil');
 
     // Dan baris RAB yang asli TIDAK boleh ikut punya tombol hapus: membuangnya
     // dari sini berarti mengubah penawaran dari tempat yang tidak
@@ -633,4 +636,65 @@ test('jendela pengeluaran menutup panel bayar yang sedang terbuka', function () 
         ->call('bukaJendelaLuar')
         ->assertSet('bayarUntuk', null)
         ->assertSet('bukaLuar', true);
+});
+
+/* ============ RUPA: SEBENTUK DENGAN PESANAN TOKO ============ */
+
+test('rincian digambar sebagai tabel dsb, bukan satu kartu per baris', function () {
+    palsukanRekap([barisRekap()]);
+
+    $isi = $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()->getContent();
+
+    /*
+     | Dua puluh kartu yang masing-masing mengulang label RAB / TAGIHAN /
+     | PIC / DIBAYAR berarti label itu terbaca delapan puluh kali, dan
+     | angkanya tidak pernah sejajar — mata tidak bisa menuruni satu kolom.
+     | Bentuknya karena itu disamakan dengan Item Pesanan di Pesanan Toko.
+     */
+    $rincian = \Illuminate\Support\Str::before(
+        \Illuminate\Support\Str::after($isi, 'Rincian per biaya'), 'Per kategori');
+
+    expect($rincian)->toContain('class="dsb-tabel rk-tabel"')
+        ->and($rincian)->toContain('<thead>')
+        // Kepala kolom ditulis SEKALI di atas, bukan sekali per baris.
+        ->and(substr_count($rincian, 'Tagihan vendor</th>'))->toBe(1)
+        ->and($rincian)->toContain('data-judul="Tagihan vendor"')
+        // Kartu-per-baris yang lama tidak boleh tertinggal.
+        ->and($rincian)->not->toContain('class="rk-baris ');
+});
+
+test('kaki tabel menjumlahkan kolomnya sendiri', function () {
+    palsukanRekap([barisRekap()], ['rab_total' => 11_600_000,
+        'tagihan_total' => 11_750_000, 'dibayar_total' => 10_350_000]);
+
+    /*
+     | Dua puluh angka tanpa jumlah di bawahnya memaksa orang
+     | menjumlahkannya di kepala hanya untuk mencocokkannya dengan kartu
+     | di atas.
+     */
+    $isi = $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()->getContent();
+    $kaki = \Illuminate\Support\Str::before(
+        \Illuminate\Support\Str::after($isi, '<tfoot>'), '</tfoot>');
+
+    expect($kaki)->toContain('Rp 11.600.000')
+        ->and($kaki)->toContain('Rp 11.750.000')
+        ->and($kaki)->toContain('Rp 10.350.000');
+});
+
+test('angka besar berdiri di kanan bilah totalnya, bukan di kiri', function () {
+    palsukanRekap([barisRekap()]);
+
+    $isi = $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()->getContent();
+
+    /*
+     | .rk-total-nilai menempati dua baris petak. Tanpa grid-column yang
+     | disebut tegas, penempatan otomatis menaruhnya di kolom PERTAMA:
+     | angkanya pindah ke kiri, labelnya terdorong ke kanan, dan
+     | susunannya terbaca terbalik — tanpa satu pun galat.
+     */
+    $aturan = \Illuminate\Support\Str::before(
+        \Illuminate\Support\Str::after($isi, '.rk-total-nilai {'), '}');
+
+    expect(str_contains($aturan, 'grid-column: 2'))->toBeTrue(
+        '.rk-total-nilai harus menyebut grid-column, bukan hanya grid-row');
 });
