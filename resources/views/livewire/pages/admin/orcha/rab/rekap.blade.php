@@ -62,6 +62,28 @@ Rekap Pengeluaran || lemon
             </div>
 
             <div class="dsb-hero-aksi">
+                {{-- Tutup buku. Terbit paling kiri karena ia tindakan yang
+                     mengubah ARTI seluruh layar, bukan sekadar satu tombol
+                     lagi di antara tombol cetak. --}}
+                @if ($terkunci)
+                    <button type="button" class="dsb-tombol is-lembut pcek-konfirmasi"
+                        style="--ikon: var(--dsb-awas)"
+                        data-action="bukaKunciRekap"
+                        data-title="Buka kunci rekap?"
+                        data-text="Angkanya bisa diubah lagi, dan setiap perubahan sesudah ini tercatat di jejak audit beserta nama Anda."
+                        data-confirm="Buka kunci" data-icon="warning">
+                        <i class="bi bi-unlock"></i><span>Buka kunci</span>
+                    </button>
+                @else
+                    <button type="button" class="dsb-tombol is-lembut pcek-konfirmasi"
+                        style="--ikon: #15803d"
+                        data-action="kunciRekap"
+                        data-title="Tutup buku rekap ini?"
+                        data-text="Angkanya tidak bisa diubah lagi sampai kuncinya dibuka. Membacanya dan mencetaknya tetap bisa."
+                        data-confirm="Tutup buku" data-icon="question">
+                        <i class="bi bi-lock"></i><span>Tutup buku</span>
+                    </button>
+                @endif
                 <a href="{{ route('admin.orcha.rab.susun', $rabId) }}" wire:navigate
                     class="dsb-tombol is-lembut" style="--ikon: #64748b">
                     <i class="bi bi-arrow-left"></i><span>Kembali ke RAB</span>
@@ -85,6 +107,33 @@ Rekap Pengeluaran || lemon
         </header>
 
         @include('livewire.pages.admin.orcha.partials.galat-dsb')
+
+        {{-- Rekap yang ditutup HARUS mengatakannya di atas, bukan membiarkan
+             orang menemukannya lewat tombol yang hilang. Tombol yang lenyap
+             tanpa penjelasan terbaca sebagai layar yang rusak. --}}
+        @if ($terkunci)
+            <section class="dsb-bagian">
+                <div class="dsb-rak">
+                    <div class="dsb-kartu k-12 rk-kartu-kunci">
+                        <div class="dsb-kartu-isi">
+                            <div class="rk-guna">
+                                <span class="dsb-ikon is-kecil" style="--c: #15803d">
+                                    <i class="bi bi-lock"></i>
+                                </span>
+                                <div class="rk-guna-teks">
+                                    <strong>Buku rekap ini sudah ditutup.</strong>
+                                    Angkanya tidak bisa diubah lagi.
+                                    <span class="dsb-kartu-sub d-block">
+                                        Ditutup {{ $rekap['dikunci_pada_teks'] ?? '—' }}@if (! empty($rekap['dikunci_oleh'])) oleh {{ $rekap['dikunci_oleh'] }}@endif.
+                                        Membacanya, mencetaknya, dan mengunduh buktinya tetap bisa.
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        @endif
 
         {{-- Dihitung sekali di sini, dipakai di tiga tempat: catatan di kartu
              untung, cip di kepala rincian, dan rupa barisnya sendiri.
@@ -363,7 +412,7 @@ Rekap Pengeluaran || lemon
                              berarti "sudah saya klik", bukan "sudah
                              tersimpan". --}}
                         @if ($this->jumlahKotor > 0)
-                            <button type="button" wire:click="simpanSemua"
+                            <button type="button" wire:click="simpanSemua" @disabled($terkunci)
                                 wire:loading.attr="disabled" wire:target="simpanSemua"
                                 class="dsb-tombol is-utama">
                                 <i class="bi bi-check2-all" wire:loading.remove wire:target="simpanSemua"></i>
@@ -371,7 +420,7 @@ Rekap Pengeluaran || lemon
                                 <span>Simpan semua ({{ $this->jumlahKotor }})</span>
                             </button>
                         @endif
-                        <button type="button" wire:click="bukaJendelaLuar"
+                        <button type="button" wire:click="bukaJendelaLuar" @disabled($terkunci)
                             class="dsb-tombol is-lembut" style="--ikon: #b45309">
                             <i class="bi bi-plus-circle"></i><span>Pengeluaran di luar RAB</span>
                         </button>
@@ -541,19 +590,19 @@ Rekap Pengeluaran || lemon
                                                              membuat tabel terbaca seperti borang. --}}
                                                         <span class="rk-isian-senyap">
                                                             <input type="text" maxlength="120"
-                                                                wire:model.blur="pic.{{ $b['biaya_id'] }}"
+                                                                wire:model.blur="pic.{{ $b['biaya_id'] }}" @disabled($terkunci)
                                                                 value="{{ $pic[$b['biaya_id']] ?? '' }}"
                                                                 class="rk-isian-tipis is-pic"
                                                                 placeholder="+ PIC"
                                                                 aria-label="PIC untuk {{ $b['nama'] }}">
                                                             <input type="date"
-                                                                wire:model.blur="tempo.{{ $b['biaya_id'] }}"
+                                                                wire:model.blur="tempo.{{ $b['biaya_id'] }}" @disabled($terkunci)
                                                                 value="{{ $tempo[$b['biaya_id']] ?? '' }}"
                                                                 class="rk-isian-tipis is-tempo"
                                                                 title="Jatuh tempo tagihan"
                                                                 aria-label="Jatuh tempo untuk {{ $b['nama'] }}">
                                                             <input type="text" maxlength="500"
-                                                                wire:model.blur="catatan.{{ $b['biaya_id'] }}"
+                                                                wire:model.blur="catatan.{{ $b['biaya_id'] }}" @disabled($terkunci)
                                                                 value="{{ $catatan[$b['biaya_id']] ?? '' }}"
                                                                 class="rk-isian-tipis"
                                                                 placeholder="+ catatan"
@@ -575,7 +624,7 @@ Rekap Pengeluaran || lemon
                                                 <td data-judul="Tagihan vendor">
                                                     <div class="orcha-rupiah rk-sel-isian">
                                                         <input type="text" inputmode="numeric"
-                                                            wire:model.blur="tagihan.{{ $b['biaya_id'] }}"
+                                                            wire:model.blur="tagihan.{{ $b['biaya_id'] }}" @disabled($terkunci)
                                                             value="{{ $tagihan[$b['biaya_id']] ?? '' }}"
                                                             class="orcha-uang dsb-isian {{ $this->kotor($b['biaya_id']) ? 'is-kotor' : '' }}"
                                                             placeholder="belum diisi"
@@ -587,7 +636,7 @@ Rekap Pengeluaran || lemon
                                                          lain: ia satu-satunya hal yang menjelaskan kenapa
                                                          angka itu segitu, dan jauh dari angkanya ia terbaca
                                                          sebagai lampiran yang lain lagi. --}}
-                                                    <button type="button" wire:click="bukaDokumen({{ $b['biaya_id'] }})"
+                                                    <button type="button" wire:click="bukaDokumen({{ $b['biaya_id'] }})" @disabled($terkunci)
                                                         class="rk-dok {{ ($b['dokumen_jumlah'] ?? 0) > 0 ? 'is-ada' : '' }}"
                                                         title="Dokumen tagihan — invoice atau penawaran vendor">
                                                         <i class="bi bi-paperclip"></i>{{ ($b['dokumen_jumlah'] ?? 0) > 0 ? $b['dokumen_jumlah'].' dokumen' : '+ dokumen' }}
@@ -682,12 +731,12 @@ Rekap Pengeluaran || lemon
                                                                  centang. Yang mengetik di kotak tagihan harus
                                                                  tahu ketikannya belum tersimpan, dan centang
                                                                  sendirian bisa berarti apa saja. --}}
-                                                            <button type="button" wire:click="simpanTagihan({{ $b['biaya_id'] }})"
+                                                            <button type="button" wire:click="simpanTagihan({{ $b['biaya_id'] }})" @disabled($terkunci)
                                                                 wire:loading.attr="disabled" wire:target="simpanTagihan({{ $b['biaya_id'] }})"
                                                                 class="dsb-tombol is-kecil {{ $this->kotor($b['biaya_id']) ? 'is-utama' : 'is-lembut' }}">
                                                                 <i class="bi bi-check2"></i><span>Simpan</span>
                                                             </button>
-                                                            <button type="button" wire:click="bukaBayar({{ $b['biaya_id'] }})"
+                                                            <button type="button" wire:click="bukaBayar({{ $b['biaya_id'] }})" @disabled($terkunci)
                                                                 class="dsb-tombol is-kecil rk-btn-bayar" title="Catat pembayaran">
                                                                 <i class="bi bi-plus-lg"></i><span>Bayar</span>
                                                             </button>
@@ -699,12 +748,12 @@ Rekap Pengeluaran || lemon
                                                              mengubah penawaran dari tempat yang tidak
                                                              memperlihatkan akibatnya. --}}
                                                         @if (! empty($b['di_luar_rab']))
-                                                            <button type="button" wire:click="bukaUbahLuar({{ $b['biaya_id'] }})"
+                                                            <button type="button" wire:click="bukaUbahLuar({{ $b['biaya_id'] }})" @disabled($terkunci)
                                                                 class="dsb-tabel-btn" title="Ubah pengeluaran ini">
                                                                 <i class="bi bi-pencil"></i>
                                                             </button>
                                                             <button type="button"
-                                                                class="dsb-tabel-btn is-bahaya pcek-konfirmasi"
+                                                                class="dsb-tabel-btn is-bahaya pcek-konfirmasi" @disabled($terkunci)
                                                                 data-action="hapusLuar" data-arg="{{ $b['biaya_id'] }}"
                                                                 data-title="Hapus pengeluaran ini?"
                                                                 data-text="{{ $b['nama'] }} — {{ $b['tagihan_teks'] ?? 'Rp 0' }}. Pembayaran yang sudah dicatat ikut terhapus; berkas buktinya tetap tersimpan di arsip."
@@ -848,7 +897,7 @@ Rekap Pengeluaran || lemon
                                                                      cakram — ia pindah ke arsip. Kalimat itu ikut
                                                                      di kotak konfirmasinya, karena yang menekan
                                                                      tombol ini sedang memegang catatan uang. --}}
-                                                                <button type="button" class="rk-ubin-lepas pcek-konfirmasi"
+                                                                <button type="button" class="rk-ubin-lepas pcek-konfirmasi" @disabled($terkunci)
                                                                     data-action="lepasLampiran" data-arg="{{ $p['id'] }}"
                                                                     data-arg2="{{ $lb['jalur'] }}"
                                                                     data-title="Lepas lembar ke-{{ $lb['urutan'] }}?"
@@ -876,16 +925,16 @@ Rekap Pengeluaran || lemon
                                                              dan buktinya ikut lepas, jadi semua
                                                              kwitansinya harus diunggah ulang. Yang
                                                              terjadi: angkanya dibiarkan salah. --}}
-                                                        <button type="button" wire:click="bukaUbahBayar({{ $p['id'] }})"
+                                                        <button type="button" wire:click="bukaUbahBayar({{ $p['id'] }})" @disabled($terkunci)
                                                             class="dsb-tombol is-lembut is-kecil" title="Perbaiki nominal / tanggal">
                                                             <i class="bi bi-pencil"></i>
                                                         </button>
-                                                        <button type="button" wire:click="bukaGanti({{ $p['id'] }})"
+                                                        <button type="button" wire:click="bukaGanti({{ $p['id'] }})" @disabled($terkunci)
                                                             class="dsb-tombol is-lembut is-kecil"
                                                             title="{{ $p['bukti'] ? 'Ganti bukti' : 'Unggah bukti' }}">
                                                             <i class="bi bi-upload"></i>
                                                         </button>
-                                                        <button type="button" class="dsb-tombol is-bahaya is-kecil pcek-konfirmasi"
+                                                        <button type="button" class="dsb-tombol is-bahaya is-kecil pcek-konfirmasi" @disabled($terkunci)
                                                             data-action="hapusBayar" data-arg="{{ $p['id'] }}"
                                                             data-title="Hapus pembayaran ini?"
                                                             data-text="{{ $p['jenis_label'] }} {{ $p['nominal_teks'] }}. Berkas buktinya tetap tersimpan di arsip."
@@ -1120,7 +1169,7 @@ Rekap Pengeluaran || lemon
                     </div>
 
                     <span class="rk-kepala-aksi">
-                        <button type="button" wire:click="bukaJendelaMasuk"
+                        <button type="button" wire:click="bukaJendelaMasuk" @disabled($terkunci)
                             class="dsb-tombol is-lembut" style="--ikon: #15803d">
                             <i class="bi bi-plus-circle"></i><span>Catat pemasukan</span>
                         </button>
@@ -1236,7 +1285,7 @@ Rekap Pengeluaran || lemon
                                                                     <span class="rk-ubin-kaca"><i class="bi bi-zoom-in"></i></span>
                                                                     <span class="rk-ubin-no">{{ $lb['urutan'] }}</span>
                                                                 </button>
-                                                                <button type="button" class="rk-ubin-lepas pcek-konfirmasi"
+                                                                <button type="button" class="rk-ubin-lepas pcek-konfirmasi" @disabled($terkunci)
                                                                     data-action="lepasLembarMasuk" data-arg="{{ $m['id'] }}"
                                                                     data-arg2="{{ $lb['jalur'] }}"
                                                                     data-title="Lepas lembar ke-{{ $lb['urutan'] }}?"
@@ -1251,12 +1300,12 @@ Rekap Pengeluaran || lemon
                                                 </td>
                                                 <td data-judul="Aksi">
                                                     <span class="dsb-tabel-aksi">
-                                                        <button type="button" wire:click="bukaUbahMasuk({{ $m['id'] }})"
+                                                        <button type="button" wire:click="bukaUbahMasuk({{ $m['id'] }})" @disabled($terkunci)
                                                             class="dsb-tabel-btn" title="Ubah pemasukan ini">
                                                             <i class="bi bi-pencil"></i>
                                                         </button>
                                                         <button type="button"
-                                                            class="dsb-tabel-btn is-bahaya pcek-konfirmasi"
+                                                            class="dsb-tabel-btn is-bahaya pcek-konfirmasi" @disabled($terkunci)
                                                             data-action="hapusMasuk" data-arg="{{ $m['id'] }}"
                                                             data-title="Hapus pemasukan ini?"
                                                             data-text="{{ $m['nama'] }} — {{ $m['nominal_teks'] }}. Berkas buktinya tetap tersimpan di arsip."
@@ -1724,7 +1773,7 @@ Rekap Pengeluaran || lemon
                                             <span class="rk-ubin-kaca"><i class="bi bi-zoom-in"></i></span>
                                             <span class="rk-ubin-no">{{ $i + 1 }}</span>
                                         </button>
-                                        <button type="button" class="rk-ubin-lepas pcek-konfirmasi"
+                                        <button type="button" class="rk-ubin-lepas pcek-konfirmasi" @disabled($terkunci)
                                             data-action="lepasDokumen" data-arg="{{ $dokumenUntuk }}"
                                             data-arg2="{{ $ld['jalur'] }}"
                                             data-title="Lepas lembar ini?"
@@ -2230,6 +2279,8 @@ Rekap Pengeluaran || lemon
             font-size: .66rem; font-weight: 700; letter-spacing: .04em;
             text-transform: uppercase; color: var(--dsb-redup, #94a3b8);
         }
+
+        .rk-kartu-kunci { border-color: #bbf7d0; background: #f0fdf4; }
 
         /* Tombol dokumen tagihan: senyap saat belum ada, biru saat sudah.
            Ia berdiri tepat di bawah angkanya, jadi warnanya harus cukup

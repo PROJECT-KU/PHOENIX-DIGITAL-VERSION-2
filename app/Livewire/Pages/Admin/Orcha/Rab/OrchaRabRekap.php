@@ -1018,6 +1018,41 @@ class OrchaRabRekap extends Component
         $this->resetValidation();
     }
 
+    /*
+     |--------------------------------------------------------------------------
+     | Tutup buku rekap
+     |--------------------------------------------------------------------------
+     |
+     | Sesudah trip selesai, angka rekapnya tetap bisa diubah siapa saja
+     | kapan saja — berbulan sesudah laporannya dibacakan. Jejak auditnya
+     | ada, penguncinya tidak.
+     |
+     */
+
+    public function kunciRekap(): void
+    {
+        $this->tutupPanel();
+        $this->kirim("/rab/{$this->rabId}/rekap/kunci", []);
+    }
+
+    /**
+     * Membuka kunci DIIZINKAN, dan itu disengaja.
+     *
+     * Larangan yang tidak bisa ditembus pada akhirnya ditembus lewat basis
+     * data, dan di sana tidak ada jejak sama sekali. Yang dijaga bukan
+     * kemustahilannya melainkan jejaknya — dan kotak konfirmasinya
+     * mengatakan itu terus terang.
+     */
+    public function bukaKunciRekap(): void
+    {
+        try {
+            $balasan = $this->orcha()->hapus("/rab/{$this->rabId}/rekap/kunci");
+            $this->dispatch('order-updated', message: $balasan['pesan'] ?? 'Kunci dibuka.');
+        } catch (OrchaTidakTerjangkau $e) {
+            $this->dispatch('toast-error', message: $e->getMessage());
+        }
+    }
+
     /**
      * Menandai trip selesai supaya rekapnya bisa dimulai.
      *
@@ -1193,6 +1228,9 @@ class OrchaRabRekap extends Component
         }
 
         return view('livewire.pages.admin.orcha.rab.rekap', [
+            // Muatan Orcha lama belum punya kuncinya; layar tidak boleh
+            // menganggap rekap terkunci hanya karena kuncinya tidak ada.
+            'terkunci' => (bool) ($data['terkunci'] ?? false),
             'rekap' => $data,
             /*
              | Yang digambar adalah baris TERSARING; yang diisi ulang di

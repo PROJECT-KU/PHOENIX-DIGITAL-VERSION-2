@@ -2143,3 +2143,89 @@ test('berkas kosong ditolak dengan sebabnya, bukan disalahkan ke jaringan', func
         ['bukti_lain' => [$buat('kosong.pdf', '')]]))
         ->toThrow(App\Exceptions\OrchaTidakTerjangkau::class, 'kosong.pdf');
 });
+
+/* ================ TUTUP BUKU REKAP ================ */
+
+test('rekap yang ditutup mengatakannya di atas, bukan lewat tombol yang hilang', function () {
+    /*
+     | Tombol yang lenyap tanpa penjelasan terbaca sebagai layar yang rusak,
+     | dan orang mengira ia kehilangan izin.
+     */
+    palsukanRekap([barisRekap()], [
+        'terkunci' => true, 'dikunci_oleh' => 'Berto',
+        'dikunci_pada_teks' => '6 Des 2026, 17:40',
+    ]);
+
+    $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()
+        ->assertSee('Buku rekap ini sudah ditutup')
+        ->assertSee('6 Des 2026, 17:40')
+        ->assertSee('Berto')
+        ->assertSee('Buka kunci');
+});
+
+test('isian dan tombol pengubah dimatikan saat terkunci', function () {
+    palsukanRekap([barisRekap(['bayar' => [bayarRekap()]])], ['terkunci' => true]);
+
+    $html = $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()->getContent();
+
+    foreach ([
+        'wire:click="simpanTagihan(31)" disabled',
+        'wire:click="bukaBayar(31)" disabled',
+        'wire:click="bukaDokumen(31)" disabled',
+        'wire:click="bukaUbahBayar(55)" disabled',
+        'wire:click="bukaJendelaLuar" disabled',
+        'wire:click="bukaJendelaMasuk" disabled',
+    ] as $penanda) {
+        expect($html)->toContain($penanda);
+    }
+});
+
+test('tombol pengubah hidup lagi saat rekapnya tidak terkunci', function () {
+    /*
+     | Pasangan dari uji di atas, dan HARUS berkas uji terpisah dari
+     | muatannya: Http::fake yang dipanggil dua kali MENAMBAH stub, bukan
+     | mengganti — stub pertama yang menang, jadi dua keadaan di satu uji
+     | sebenarnya memakai muatan yang sama.
+     */
+    palsukanRekap([barisRekap(['bayar' => [bayarRekap()]])]);
+
+    $html = $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()->getContent();
+
+    expect($html)
+        ->toContain('wire:click="simpanTagihan(31)"')
+        ->not->toContain('wire:click="simpanTagihan(31)" disabled');
+});
+
+test('layar terkunci tetap bisa dibaca dan dicetak', function () {
+    /*
+     | Yang dikunci perubahannya, bukan laporannya — rekap yang ditutup
+     | justru yang paling sering dibuka orang lain.
+     */
+    palsukanRekap([barisRekap(['tagihan' => 7_000_000, 'tagihan_teks' => 'Rp 7.000.000'])],
+        ['terkunci' => true]);
+
+    $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()
+        ->assertSee('Rp 7.000.000')
+        ->assertSee('PDF Rekap');
+});
+
+test('muatan Orcha lama tanpa penanda kunci tidak mengunci layar', function () {
+    palsukanRekap([barisRekap()]);
+
+    $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()
+        ->assertDontSee('Buku rekap ini sudah ditutup')
+        ->assertSee('Tutup buku');
+});
+
+test('membuka kunci mengirim hapus, dan konfirmasinya menyebut jejak', function () {
+    palsukanRekap([barisRekap()], ['terkunci' => true]);
+
+    $this->actingAs(adminRab())->get('/admin/orcha/rab/7/rekap')->assertOk()
+        ->assertSee('tercatat di jejak audit');
+
+    Livewire::actingAs(adminRab())->test(OrchaRabRekap::class, ['rab' => 7])
+        ->call('bukaKunciRekap');
+
+    Http::assertSent(fn ($r) => $r->method() === 'DELETE'
+        && str_contains($r->url(), '/rekap/kunci'));
+});
