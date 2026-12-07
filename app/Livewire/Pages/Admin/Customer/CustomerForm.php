@@ -55,7 +55,43 @@ class CustomerForm extends Component
         $this->validate([
             'name' => 'required|string|max:255',
             'email' => 'nullable|email|unique:customers,email,'.($this->customer->id ?? null),
-            'phone' => 'required|string|regex:/^([0-9\s\-\+\(\)]*)$/|min:10|max:15',
+            'phone' => [
+                'required', 'string', 'regex:/^([0-9\s\-\+\(\)]*)$/', 'min:10', 'max:15',
+                /*
+                 | Nomor kembar ditolak — dan dibandingkan lewat VARIAN-nya,
+                 | bukan huruf demi huruf.
+                 |
+                 | Email sudah lama dijaga unik di sini, nomornya tidak. Padahal
+                 | pelanggan dikenali dari NOMORNYA: dua baris bernomor sama
+                 | berarti satu orang punya dua kantong poin, dan pesanannya
+                 | menumpuk di baris yang kebetulan ditemukan lebih dulu —
+                 | tanpa galat apa pun yang menandainya.
+                 |
+                 | Aturan unik basis data tidak dipakai karena nomor yang sama
+                 | boleh tersimpan dalam bentuk berbeda ("08…" dan "+628…"),
+                 | dan kunci unik hanya melihat hurufnya.
+                 */
+                function ($atribut, $nilai, $gagal) {
+                    /*
+                     | Hanya nomor yang BERUBAH yang diperiksa.
+                     |
+                     | Data kembar yang sudah terlanjur ada tidak boleh ikut
+                     | terkunci: kalau tiap penyuntingan ditolak karena "nomor
+                     | sudah dipakai", yang tertinggal justru kembar yang tidak
+                     | bisa dibereskan siapa pun — aturan yang dipasang untuk
+                     | merapikan data malah mengawetkan kekacauannya.
+                     */
+                    if ($this->customer && Customer::nomorSama($this->customer->no_hp, $nilai)) {
+                        return;
+                    }
+
+                    $pemilik = Customer::cariDariNoHp($nilai);
+
+                    if ($pemilik && $pemilik->id !== ($this->customer->id ?? null)) {
+                        $gagal('Nomor HP ini sudah terdaftar atas nama '.$pemilik->nama.'. Buka data pelanggan itu kalau memang orang yang sama.');
+                    }
+                },
+            ],
             'statusMember' => 'required|string',
         ]);
         if ($this->mode === 'create') {

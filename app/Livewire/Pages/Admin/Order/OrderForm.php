@@ -134,7 +134,7 @@ class OrderForm extends Component
             $this->nama = $c->nama;
             $this->email = $c->email;
             $this->customerFound = true;
-            $this->pointsValue = ($c->status_member === 'active' && $c->point > 0) ? $c->getPointValue() : 0;
+            $this->pointsValue = $this->nilaiPoin($c);
             $this->checkReferralEligibility();
         }
 
@@ -243,6 +243,29 @@ class OrderForm extends Component
         return $value;
     }
 
+    /**
+     * Nilai poin yang BOLEH dipakai pelanggan ini, dalam rupiah.
+     *
+     * Memanggil applyYearlyExpiry() lebih dulu — dan itu bukan kehati-hatian
+     * berlebih. Poin hangus tiap pergantian tahun, penolannya dikerjakan
+     * perintah terjadwal, dan penjadwal Phoenix MATI (hosting mematikan
+     * proc_open). Jadi satu-satunya yang benar-benar menolkan adalah penjaga
+     * malas ini, yang dipanggil di tiap titik baca/pakai poin — persis seperti
+     * yang sudah lama dilakukan checkout publik.
+     *
+     * Ditulis sekali di sini karena aturannya dipakai di DUA layar (pencarian
+     * nomor dan pengisian perpanjangan) dan diperiksa lagi saat menyimpan.
+     * Tiga salinan satu aturan pasti berbeda suatu hari.
+     */
+    private function nilaiPoin(Customer $pelanggan): int
+    {
+        $pelanggan->applyYearlyExpiry();
+
+        return ($pelanggan->status_member === 'active' && $pelanggan->point > 0)
+            ? $pelanggan->getPointValue()
+            : 0;
+    }
+
     public function updatedNoHp($value)
     {
         $this->no_hp = $this->formatIndonesianPhone($value);
@@ -282,8 +305,7 @@ class OrderForm extends Component
             $this->nama = $customer->nama;
             $this->email = $customer->email;
             $this->customerFound = true;
-            $this->pointsValue = ($customer->status_member === 'active' && $customer->point > 0)
-                ? $customer->getPointValue() : 0;
+            $this->pointsValue = $this->nilaiPoin($customer);
         } else {
             $this->resetCustomerData();
         }
@@ -751,6 +773,35 @@ class OrderForm extends Component
                 $this->no_hp,
                 ['nama' => $this->nama, 'email' => $this->email ?: null]
             );
+
+            /*
+             | Poin diperiksa ULANG di sini, sesudah pelanggannya dipastikan.
+             |
+             | Tanpa ini ada lubang yang tidak berbunyi: pesanan DIBUAT dengan
+             | total yang sudah dipotong poin, lalu pemotongan poinnya dilewati
+             | karena syaratnya tidak lagi terpenuhi. Diskonnya nyata, poinnya
+             | tidak pernah keluar, dan toko menanggung selisihnya tanpa satu
+             | pun baris yang menyebutkannya.
+             |
+             | Keadaan yang memicunya bukan karangan: borang yang ditinggalkan
+             | terbuka melewati pergantian tahun. Poin di layar masih tahun
+             | lalu, poin sebenarnya sudah hangus.
+             |
+             | Dibatalkan, bukan diam-diam digratiskan: totalnya dihitung ulang
+             | tanpa poin lalu admin diberi tahu, supaya yang ditagih ke
+             | pelanggan tetap angka yang benar.
+             */
+            if ($this->usePoints && $this->nilaiPoin($customer) <= 0) {
+                DB::rollBack();
+
+                $this->usePoints = false;
+                $this->showBuktiModal = false;
+                $this->calculateTotals();
+
+                $this->dispatch('swal-error', message: 'Poin pelanggan ini sudah hangus di pergantian tahun, jadi potongannya dibatalkan. Totalnya sudah dihitung ulang — silakan periksa lalu simpan lagi.');
+
+                return;
+            }
 
             $canUseReferral = $this->referralValid && $this->referrerId
                 && ! $customer->hasTransactions();

@@ -364,3 +364,119 @@ test('nama pelanggan lama tidak tertimpa karena layarnya gagal menemukannya', fu
     expect($pelanggan->fresh()->nama)->toBe('Pelanggan Lama');
     expect(Customer::count())->toBe(1);
 });
+
+/*
+|--------------------------------------------------------------------------
+| Nomor kembar dicegah di borang Pelanggan
+|--------------------------------------------------------------------------
+|
+| Borang Pelanggan memeriksa email kembar, tetapi TIDAK nomornya. Padahal
+| pelanggan dikenali dari nomornya, bukan emailnya: dua baris bernomor sama
+| berarti satu orang punya dua kantong poin, dan pesanannya menumpuk di baris
+| yang kebetulan ditemukan lebih dulu.
+|
+| Ditemukan 7 Des 2026 — ada satu pasang seperti itu di data toko.
+*/
+test('borang pelanggan menolak nomor yang sudah dipakai orang lain', function () {
+    $this->actingAs(nolDelapanAdmin());
+
+    $lama = nolDelapanPelanggan('+6281500000031');
+
+    $borang = Livewire::test(\App\Livewire\Pages\Admin\Customer\CustomerForm::class)
+        ->set('name', 'Orang Baru')
+        ->set('phone', '081500000031')   // nomor yang SAMA, ditulis berbeda
+        ->set('email', 'baru@contoh.test')
+        ->set('statusMember', 'inactive')
+        ->call('save');
+
+    $borang->assertHasErrors('phone');
+
+    expect(Customer::count())->toBe(1);
+    expect($lama->fresh()->nama)->toBe('Pelanggan Lama');
+});
+
+test('menyunting pelanggan tidak dianggap bentrok dengan dirinya sendiri', function () {
+    $this->actingAs(nolDelapanAdmin());
+
+    $pelanggan = nolDelapanPelanggan('+6281500000032');
+
+    Livewire::test(\App\Livewire\Pages\Admin\Customer\CustomerForm::class, ['customer' => $pelanggan])
+        ->set('name', 'Nama Diperbaiki')
+        ->set('phone', '081500000032')   // nomornya sendiri, ditulis lain
+        ->call('save')
+        ->assertHasNoErrors('phone');
+
+    expect($pelanggan->fresh()->nama)->toBe('Nama Diperbaiki');
+});
+
+/*
+ | Halaman "Tambah Data Pelanggan" sempat mati 500 tanpa ada yang tahu.
+ |
+ | Blok @php yang membangun $breadcrumbs TIDAK pernah ditutup — tidak ada
+ | @endphp sama sekali di berkasnya. Yang tersisa cuma galat yang menunjuk
+ | komponen breadcrumb, bukan blok yang lupa ditutup, dan tidak satu pun uji
+ | pernah membuka halaman ini.
+ |
+ | Dibiarkan sejak 19 Sep 2025.
+ */
+test('halaman tambah pelanggan terbuka, bukan 500', function () {
+    $peran = \App\Models\Role::create(['name' => 'uji-cust-'.\Illuminate\Support\Str::random(6), 'description' => 'uji']);
+
+    foreach (['view_customer', 'create_customer'] as $nama) {
+        $izin = \App\Models\Permission::firstOrCreate(
+            ['name' => $nama],
+            ['display_name' => $nama, 'group' => 'uji', 'description' => 'uji']
+        );
+        $peran->permissions()->attach($izin->id);
+    }
+
+    $pengguna = \App\Models\User::factory()->create(['role_id' => $peran->id, 'status' => 'active']);
+
+    // Tanpa rincian kepegawaian, admin dialihkan sebelum halamannya sempat
+    // digambar — dan ujinya akan lulus/gagal karena alasan yang salah.
+    \App\Models\EmployeeDetail::create([
+        'user_id' => $pengguna->id, 'jabatan' => 'Admin Uji', 'nomor_rekening' => '1234567890',
+        'tanggal_lahir' => '1995-01-01', 'phone' => '081234567890', 'alamat' => 'Yogyakarta',
+    ]);
+
+    $this->actingAs($pengguna->fresh())
+        ->get(route('admin.customer.create'))
+        ->assertOk()
+        ->assertSee('Tambah Data Pelanggan');
+});
+
+test('pelanggan kembar yang sudah terlanjur ada tetap bisa disunting', function () {
+    $this->actingAs(nolDelapanAdmin());
+
+    /*
+     | Dua baris bernomor sama sudah ada di data — itulah yang baru saja
+     | dicegah terjadi lagi. Aturan barunya TIDAK boleh mengunci keduanya:
+     | kalau tiap penyuntingan ditolak karena "nomor sudah dipakai", yang
+     | tertinggal justru data kembar yang tidak bisa dibereskan siapa pun.
+     |
+     | Jadi yang diperiksa hanya nomor yang BERUBAH.
+     */
+    $a = nolDelapanPelanggan('+6281500000041');
+    $b = Customer::create([
+        'nama' => 'Kembaran', 'no_hp' => '+6281500000041',
+        'email' => 'kembar@contoh.test', 'point' => 0, 'point_balance' => 0,
+        'points_year' => (int) now()->year, 'status_member' => 'inactive',
+    ]);
+
+    Livewire::test(\App\Livewire\Pages\Admin\Customer\CustomerForm::class, ['customer' => $b])
+        ->set('name', 'Kembaran Diperbaiki')
+        ->set('phone', $b->no_hp)
+        ->call('save')
+        ->assertHasNoErrors('phone');
+
+    expect($b->fresh()->nama)->toBe('Kembaran Diperbaiki');
+
+    // Tetapi MEMINDAHKAN nomornya ke nomor milik orang lain tetap ditolak.
+    $lain = nolDelapanPelanggan('+6281500000042');
+
+    Livewire::test(\App\Livewire\Pages\Admin\Customer\CustomerForm::class, ['customer' => $a])
+        ->set('name', $a->nama)
+        ->set('phone', $lain->no_hp)
+        ->call('save')
+        ->assertHasErrors('phone');
+});

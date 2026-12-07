@@ -15,6 +15,12 @@ Tambah Pelanggan || lemon
                         ['name' => 'Data Pelanggan', 'url' => route('admin.customer.index')],
                         ['name' => 'Tambah Data Pelanggan'],
                         ];
+                        // Penutup blok ini dulu TIDAK ada sama sekali, jadi
+                        // $breadcrumbs tidak pernah benar-benar terbentuk dan
+                        // halaman ini mati 500 begitu dibuka. Galatnya menunjuk
+                        // komponen breadcrumb, bukan blok yang lupa ditutup.
+                        @endphp
+
                         <x-breadcrumb :items="$breadcrumbs" />
                     </div>
                 </div>
