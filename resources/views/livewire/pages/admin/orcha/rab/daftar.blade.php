@@ -725,7 +725,14 @@ RAB & Itinerary || lemon
         </section>
     </div>
 
-    <style>
+    {{-- wire:ignore, dan itu bukan kehati-hatian teori.
+
+         Lembar gaya ini berdiri di dalam akar komponen, jadi Livewire ikut
+         memorfnya tiap kali layar digambar ulang. Yang terjadi di layar
+         rekap: markah BARU tertinggal dengan gaya LAMA — gambar tiba-tiba
+         ter-zoom, jarak label berubah, tabel menyusun ulang kolomnya — dan
+         tidak satu pun gejalanya menyebut gaya sebagai sebabnya. --}}
+    <style wire:ignore>
         /* Saringan: satu baris di layar lebar, melipat sendiri saat sempit. */
         .rb-saring { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
         .rb-saring > .rb-medan-cari { flex: 1 1 260px; min-width: 0; }
