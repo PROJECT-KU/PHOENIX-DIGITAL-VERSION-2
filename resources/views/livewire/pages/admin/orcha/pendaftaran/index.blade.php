@@ -1074,7 +1074,12 @@ Pendaftaran Trip || lemon
 
         /* Kotak pilih keadaan: selebar isinya, bukan selebar sel — kotak
            sepanjang kolom membuat lencana di bawahnya terlihat menggantung. */
-        .pd-pilih-status { max-width: 170px; font-size: .8rem; padding-top: 5px; padding-bottom: 5px; }
+        /* Tinggi, lekuk, dan isi-dalamnya datang dari partial gaya Orcha —
+           ukuran yang sama dengan pemilih status Sewa Kendaraan. Yang tersisa
+           di sini cuma batas lebarnya; padding sebelumnya ditulis ulang di
+           sini dan sejak itu tidak pernah berlaku, sebab aturan bersamanya
+           memakai !important. */
+        .pd-pilih-status { max-width: 170px; }
         .pd-btn-sehat { color: #be123c; }
 
         /* Kaki kartu: penomoran halaman menempel ke tepi bawah tanpa ini,

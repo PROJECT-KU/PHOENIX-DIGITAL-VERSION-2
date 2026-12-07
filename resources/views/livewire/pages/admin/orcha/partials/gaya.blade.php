@@ -2631,41 +2631,53 @@
         background: linear-gradient(90deg, #0b7a4b, #14c07a);
     }
 
-    /* Pilihan status berwarna.
+    /* Pilihan status berwarna — Pendaftaran Trip (daftar & detail).
 
        Tetap sebuah <select> — status memang perlu bisa diubah dari daftar, dan
        menggantinya dengan menu buatan sendiri berarti bergantung pada JavaScript
        yang belum tentu ada di halaman ini. Yang ditambahkan cuma warnanya,
-       supaya sebaris pesanan bisa dinilai sebelum tulisannya dibaca. */
-    .orcha-pilih-status {
+       supaya sebaris pesanan bisa dinilai sebelum tulisannya dibaca.
+
+       DULU ditulis untuk `.orcha-pilih-status`, dan markahnya sudah lama
+       memakai `.pd-pilih-status`. Tidak ada satu pun elemen yang memakai nama
+       lama, jadi seluruh blok ini tidak pernah terpakai: status pendaftaran
+       tampil abu-abu seragam sementara Sewa Kendaraan berwarna, dan tidak ada
+       galat apa pun yang menyebutkannya — uji yang menjaganya pun hijau, sebab
+       yang diperiksa cuma ADANYA aturan CSS, bukan apakah markah memakainya.
+
+       Warnanya SENGAJA berbeda dari Sewa Kendaraan (.orcha-status-ringkas):
+       daftar statusnya memang bukan daftar yang sama, dan di layar ini yang
+       dicari admin adalah pendaftar yang BELUM dihubungi — itulah sebabnya
+       "Baru" di sini kuning (perlu ditangani), bukan biru seperti di Sewa. */
+    .pd-pilih-status {
         border: 1px solid transparent !important;
     }
 
-    .orcha-pilih-status.status-baru {
+    .pd-pilih-status.status-baru {
         background-color: #fff4e0 !important;
         border-color: #f3ddb0 !important;
         color: #8a5a09 !important;
     }
 
-    .orcha-pilih-status.status-dihubungi {
+    .pd-pilih-status.status-dihubungi {
         background-color: #eef6fb !important;
         border-color: #c7e2f2 !important;
         color: #14618f !important;
     }
 
-    .orcha-pilih-status.status-dp_masuk {
+    .pd-pilih-status.status-dp_masuk {
         background-color: #eef2ff !important;
         border-color: #c7d2fe !important;
         color: #3730a3 !important;
     }
 
-    .orcha-pilih-status.status-lunas {
+    .pd-pilih-status.status-lunas {
         background-color: #eafaf1 !important;
         border-color: #b7e4cd !important;
         color: #0b7a4b !important;
     }
 
-    .orcha-pilih-status.status-batal {
+    .pd-pilih-status.status-batal {
         background-color: #fdecec !important;
         border-color: #f6c9cd !important;
         color: #a12a2a !important;
@@ -3896,13 +3908,20 @@
        layar yang dikerjakan berurutan dengan kendali yang sama gunanya, tetapi
        terlihat dari dua aplikasi berbeda.
 
+       Pasangannya DULU ditulis `.orcha-pilih-status`, nama yang tidak menempel
+       pada satu elemen pun — markah pendaftaran memakai `.pd-pilih-status`.
+       Jadi penyeragaman yang dijanjikan keterangan ini tidak pernah benar-benar
+       terjadi, dan tidak ada galat apa pun yang menyebutkannya. Sekarang
+       namanya yang dipakai markah.
+
        WARNANYA tetap terpisah: status pendaftaran (baru, dihubungi, dp masuk,
        lunas, batal) dan status penyewaan (baru, dikonfirmasi, dp masuk,
        berjalan, selesai, batal) bukan daftar yang sama, dan menyatukan
        warnanya berarti satu status kehilangan warnanya diam-diam begitu daftar
-       yang lain berubah. */
+       yang lain berubah. Warna pendaftaran ada di blok `.pd-pilih-status`
+       di atas. */
     .orcha-status-ringkas,
-    .orcha-pilih-status {
+    .pd-pilih-status {
         height: 34px !important;
         min-height: 34px;
         padding: 0 1.9rem 0 .6rem !important;

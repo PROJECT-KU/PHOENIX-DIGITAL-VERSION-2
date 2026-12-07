@@ -4719,22 +4719,47 @@ test('status tetap terbaca walau daftar pilihannya belum sampai dari orcha', fun
         ->not->toContain('pd-pilih-status');
 });
 
-test('ukuran pemilih status pendaftaran disamakan dengan sewa kendaraan', function () {
+test('ukuran & warna pemilih status pendaftaran memakai kelas yang dipakai markahnya', function () {
     $gaya = file_get_contents(resource_path('views/livewire/pages/admin/orcha/partials/gaya.blade.php'));
+    $daftar = file_get_contents(resource_path('views/livewire/pages/admin/orcha/pendaftaran/index.blade.php'));
+    $detail = file_get_contents(resource_path('views/livewire/pages/admin/orcha/pendaftaran/detail.blade.php'));
 
     /*
-     | Sebelumnya yang di pendaftaran berbentuk pil 999px setinggi bawaan
-     | <select>, sementara yang di sewa kendaraan kotak membulat 34px — dua
-     | layar yang dikerjakan berurutan dengan kendali yang sama gunanya.
+     | KELASNYA DIBACA DARI MARKAH, tidak ditulis ulang di uji ini.
+     |
+     | Uji sebelumnya menulis sendiri nama kelas yang diperiksanya
+     | (`.orcha-pilih-status`) dan hanya memastikan aturan CSS-nya ADA. Nama itu
+     | sudah lama tidak menempel pada satu elemen pun — markahnya memakai
+     | `.pd-pilih-status` — sehingga seluruh warna status pendaftaran tidak
+     | pernah tergambar, dan ujinya tetap hijau sepanjang waktu. Hijau tanpa
+     | menyentuh yang diklaimnya adalah uji yang lebih buruk daripada tidak ada.
+     |
+     | Dengan dibaca dari markah, penggantian nama kelas berikutnya memerahkan
+     | uji ini, bukan memadamkan warnanya diam-diam.
      */
-    preg_match('/\.orcha-status-ringkas,\s*\.orcha-pilih-status\s*\{([^}]*)\}/', $gaya, $ukuran);
+    preg_match('/class="dsb-isian (\S+-pilih-status) status-\{\{/', $daftar, $m);
+    $kelas = $m[1] ?? '';
+
+    expect($kelas)->not->toBe('', 'Pemilih status di daftar pendaftaran tidak ditemukan.');
+
+    // Layar detail memakai kelas yang sama, supaya warnanya tidak hanya ada di
+    // satu dari dua tempat status pendaftaran bisa diubah.
+    expect($detail)->toContain($kelas);
+
+    /*
+     | Ukurannya satu aturan bersama dengan sewa kendaraan. Sebelumnya yang di
+     | pendaftaran berbentuk pil 999px setinggi bawaan <select>, sementara yang
+     | di sewa kendaraan kotak membulat 34px — dua layar yang dikerjakan
+     | berurutan dengan kendali yang sama gunanya.
+     */
+    preg_match('/\.orcha-status-ringkas,\s*\.'.preg_quote($kelas, '/').'\s*\{([^}]*)\}/', $gaya, $ukuran);
 
     expect($ukuran[1] ?? '')->toContain('height: 34px')
         ->toContain('border-radius: 9px')
         ->toContain('min-width: 8.5rem');
 
     // Bentuk pil lamanya benar-benar ditinggalkan
-    expect($gaya)->not->toMatch('/\.orcha-pilih-status\s*\{[^}]*999px/');
+    expect($gaya)->not->toMatch('/\.'.preg_quote($kelas, '/').'\s*\{[^}]*999px/');
 
     /*
      | WARNANYA tetap terpisah: status pendaftaran (baru, dihubungi, dp masuk,
@@ -4742,9 +4767,18 @@ test('ukuran pemilih status pendaftaran disamakan dengan sewa kendaraan', functi
      | berjalan, selesai, batal) bukan daftar yang sama, dan menyatukannya
      | membuat satu status kehilangan warnanya diam-diam begitu daftar yang
      | lain berubah.
+     |
+     | Kelimanya diperiksa satu per satu: status yang terlewat tidak menimbulkan
+     | galat, ia cuma tampil abu-abu di antara yang berwarna.
      */
-    expect($gaya)->toContain('.orcha-pilih-status.status-dihubungi')
-        ->toContain('.orcha-status-ringkas[data-status="berjalan"]');
+    foreach (['baru', 'dihubungi', 'dp_masuk', 'lunas', 'batal'] as $status) {
+        expect($gaya)->toContain('.'.$kelas.'.status-'.$status);
+    }
+
+    expect($gaya)->toContain('.orcha-status-ringkas[data-status="berjalan"]')
+        // Nama matinya tidak boleh hidup lagi sebagai aturan: kalau ada, itu
+        // tanda warnanya kembali menggantung tanpa pemakai.
+        ->not->toMatch('/\.orcha-pilih-status[.\s,{]/');
 });
 
 test('gambar partner diperlakukan sama dengan testimoni, bukan varian sendiri', function () {
