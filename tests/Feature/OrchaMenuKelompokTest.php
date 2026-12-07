@@ -50,6 +50,12 @@ class OrchaMenuKelompokTest extends TestCase
         // 29 sejak Keuangan Trip ditambahkan (7 Des 2026) — menu itu
         // disisipkan hanya untuk pemegang izin, tetapi barisnya tetap
         // tertulis di blok ini, jadi ikut terhitung di sini.
+        //
+        // Tetap 29 sesudah Pendaftaran Trip, Sewa Kendaraan, dan Bukti
+        // Pembayaran dilebur jadi satu menu bertab 'Pemesanan' (7 Des 2026):
+        // yang dihitung di sini TUJUAN, bukan baris menu. Ketiganya masih
+        // bisa dicapai — dua di antaranya lewat unsur keempat butir itu —
+        // dan itulah yang harus dijaga jangan sampai hilang diam-diam.
         $this->assertCount(29, $rute, 'Jumlah menu Orcha berubah: '.implode(', ', $rute));
         $this->assertSame(array_unique($rute), $rute, 'Ada menu Orcha yang tercantum dua kali.');
     }

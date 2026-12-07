@@ -13,6 +13,8 @@ Bukti Pembayaran Orcha || lemon
     @include('livewire.pages.admin.orcha.partials.gaya')
 
     <div class="container-fluid">
+        @include('livewire.pages.admin.orcha.partials.tab-pemesanan')
+
         @include('livewire.pages.admin.orcha.partials.kepala', [
             'judul' => 'Bukti Pembayaran',
             'keterangan' => 'Bukti transfer yang dikirim pelanggan lewat formulir di website.',

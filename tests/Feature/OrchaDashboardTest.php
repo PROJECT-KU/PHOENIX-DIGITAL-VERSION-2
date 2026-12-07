@@ -1852,7 +1852,18 @@ test('detail pelanggan menampilkan tagihan, peserta, dan bukti bayarnya', functi
         ->assertSee('Budi Santoso')
         ->assertSee('Surakarta')
         ->assertSee('Belum mengisi')
-        ->assertSee('Bukti Pembayaran');
+        /*
+         | Tautan kwitansinya, disebut persis seperti yang tertulis di laci
+         | Unduh.
+         |
+         | Dulu yang diperiksa 'Bukti Pembayaran' berhuruf besar — dan kalimat
+         | itu tidak pernah ada di halaman ini: yang cocok adalah NAMA MENU di
+         | bilah samping, yang tergambar di tiap halaman admin. Ujinya hijau
+         | tanpa pernah menyentuh yang diklaimnya, lalu merah pada hari menu
+         | itu berganti nama (jadi 'Pesanan Masuk', 7 Des 2026) meski laci
+         | Unduh tidak disentuh sama sekali.
+         */
+        ->assertSee('Bukti pembayaran (kwitansi)');
 });
 
 function balasanArmada(array $ubah = []): array
@@ -5313,7 +5324,9 @@ test('tombol kwitansi tersedia tanpa izin data kesehatan', function () {
     $this->actingAs(adminOrcha())
         ->get('/admin/orcha/pendaftaran/7')
         ->assertOk()
-        ->assertSee('Bukti Pembayaran');
+        // Kalimat yang benar-benar ada di laci Unduh halaman ini — bukan nama
+        // menu di bilah samping, yang dulu tidak sengaja ikut tercocokkan.
+        ->assertSee('Bukti pembayaran (kwitansi)');
 });
 
 test('detail penyewaan menampilkan jadwal, kerusakan, dan tombol nota', function () {

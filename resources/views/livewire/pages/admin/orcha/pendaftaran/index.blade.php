@@ -19,6 +19,8 @@ Pendaftaran Trip || lemon
     @endphp
 
     <div class="dsb pd-daftar">
+        @include('livewire.pages.admin.orcha.partials.tab-pemesanan')
+
         {{-- ================== KEPALA ================== --}}
         <header class="dsb-hero">
             <div class="dsb-hero-teks">

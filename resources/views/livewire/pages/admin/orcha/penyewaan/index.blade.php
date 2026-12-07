@@ -142,6 +142,8 @@ Sewa Kendaraan Masuk || lemon
     </style>
 
     <div class="dsb">
+        @include('livewire.pages.admin.orcha.partials.tab-pemesanan')
+
         <header class="dsb-hero">
             <div class="dsb-hero-teks">
                 <span class="dsb-kicker"><i class="bi bi-compass"></i> Mode Orcha Journey</span>

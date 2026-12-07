@@ -582,15 +582,37 @@ new class extends Component
                             // semuanya berpenanda angka: semakin ke bawah,
                             // semakin jauh dari uang yang sudah masuk.
                             'Pemesanan' => [
-                                // "Trip", bukan "Open Trip": daftar ini memuat open
-                                // trip, private trip, dan study tour sekaligus —
-                                // yang terakhir dua-duanya dimasukkan admin lewat
-                                // Daftarkan Rombongan. Nama lamanya membuat admin
-                                // mencari halaman lain untuk rombongan sekolah, dan
-                                // halaman itu tidak pernah ada.
-                                ['admin.orcha.pendaftaran', 'bi-clipboard-check', 'Pendaftaran Trip'],
-                                ['admin.orcha.penyewaan', 'bi-truck', 'Sewa Kendaraan'],
-                                ['admin.orcha.pembayaran', 'bi-cash-coin', 'Bukti Pembayaran'],
+                                /*
+                                 | SATU menu untuk tiga daftar: Pendaftaran Trip,
+                                 | Sewa Kendaraan, dan Bukti Pembayaran.
+                                 |
+                                 | Namanya "Pesanan Masuk", bukan "Pemesanan":
+                                 | kelompok yang memuatnya sudah bernama
+                                 | Pemesanan, dan butir yang senama dengan judul
+                                 | kelompoknya terbaca seperti judul yang
+                                 | tercetak dua kali.
+                                 |
+                                 | Ketiganya menjawab satu pertanyaan yang sama —
+                                 | pesanan masuk, uangnya sudah atau belum — dan
+                                 | yang menyambungkannya cuma kode pesanan. Admin
+                                 | yang sedang memeriksa satu kode pasti berpindah
+                                 | di antara ketiganya, dan tiga menu berjauhan
+                                 | berarti tiap perpindahan kembali dulu ke sini.
+                                 |
+                                 | Halamannya TETAP tiga, lengkap dengan saringan
+                                 | khas masing-masing; yang disatukan pintunya.
+                                 | Perpindahan antartab ada di bilah tab di kepala
+                                 | tiap layar (partials/tab-pemesanan).
+                                 |
+                                 | Unsur keempat = rute lain yang ikut menyalakan
+                                 | menu ini. Tanpa itu menu padam begitu admin
+                                 | membuka tab kedua atau ketiga, dan bilah samping
+                                 | berhenti memberi tahu ia sedang berada di mana.
+                                 */
+                                [
+                                    'admin.orcha.pendaftaran', 'bi-clipboard-check', 'Pesanan Masuk',
+                                    ['admin.orcha.penyewaan', 'admin.orcha.pembayaran'],
+                                ],
                                 ['admin.orcha.pembatalan', 'bi-x-circle', 'Pembatalan'],
                                 ['admin.orcha.pesan', 'bi-inbox', 'Pesan Kontak'],
                                 // Bertetangga dengan Pesan Kontak: keduanya orang yang
@@ -720,19 +742,22 @@ new class extends Component
                          menembak Orcha berkali-kali maupun merobohkan halaman
                          ketika Orcha sedang tidak bisa dihubungi. --}}
                     @php
-                        $menungguDicek = \App\Support\OrchaMenungguDicek::jumlah();
-                        $sewaPerhatian = \App\Support\OrchaSewaPerhatian::ambil();
-
-                        // Satu menu, satu angka. Pemecahannya dijelaskan di
-                        // judul tempel dan dirinci di lonceng, yang punya ruang
-                        // untuk kalimat.
-                        $sewaJumlah = $sewaPerhatian['baru'] + $sewaPerhatian['telat'] + $sewaPerhatian['denda'];
-
-                        $judulSewa = collect([
-                            $sewaPerhatian['baru'] > 0 ? $sewaPerhatian['baru'].' pemesanan baru' : null,
-                            $sewaPerhatian['telat'] > 0 ? $sewaPerhatian['telat'].' unit belum kembali, lewat tenggat' : null,
-                            $sewaPerhatian['denda'] > 0 ? $sewaPerhatian['denda'].' denda belum ditetapkan' : null,
-                        ])->filter()->implode(' · ');
+                        /*
+                         | Pendaftaran + sewa + bukti bayar, satu angka.
+                         |
+                         | Aritmatikanya ditulis SEKALI di
+                         | OrchaPemesananPerhatian, karena bilah tab di kepala
+                         | ketiga layar membaca angka yang sama. Dua salinan
+                         | pasti berbeda suatu hari — yang satu disunting saat
+                         | statusnya bertambah, yang satu tertinggal — lalu menu
+                         | berkata "5" sementara tabnya berkata "3".
+                         |
+                         | Judul tempelnya tetap menyebut ketiganya terpisah:
+                         | angka gabungan tanpa rinciannya tidak memberi tahu tab
+                         | mana yang harus dibuka.
+                         */
+                        $pemesanan = \App\Support\OrchaPemesananPerhatian::jumlah();
+                        $judulPemesanan = \App\Support\OrchaPemesananPerhatian::judul();
 
                         $batal = \App\Support\OrchaPembatalanPerhatian::ambil();
                         $batalJumlah = $batal['diajukan'] + $batal['diproses'] + $batal['disetujui'];
@@ -759,18 +784,6 @@ new class extends Component
                             $pesan['lama'] > 0 ? $pesan['lama'].' belum dibaca lewat sehari' : null,
                         ])->filter()->implode(' · ');
 
-                        // Pendaftaran open trip: yang belum disentuh, yang sudah
-                        // dihubungi tetapi belum bayar, dan yang tenggat
-                        // pelunasannya sudah lewat.
-                        $daftarTrip = \App\Support\OrchaPendaftaranPerhatian::ambil();
-                        $tripJumlah = $daftarTrip['baru'] + $daftarTrip['dihubungi'] + $daftarTrip['telat_lunas'];
-
-                        $judulTrip = collect([
-                            $daftarTrip['baru'] > 0 ? $daftarTrip['baru'].' pendaftaran baru' : null,
-                            $daftarTrip['dihubungi'] > 0 ? $daftarTrip['dihubungi'].' sudah dihubungi, belum bayar' : null,
-                            $daftarTrip['telat_lunas'] > 0 ? $daftarTrip['telat_lunas'].' lewat tenggat pelunasan' : null,
-                        ])->filter()->implode(' · ');
-
                         /*
                          | Daftar tunggu: yang dihitung HANYA yang kursinya sudah
                          | terbuka, tanpa surel, dan belum dihubungi siapa pun.
@@ -795,13 +808,8 @@ new class extends Component
                         ])->filter()->implode(' · ');
 
                         $penanda = [
-                            'admin.orcha.pendaftaran' => [$tripJumlah, $judulTrip],
+                            'admin.orcha.pendaftaran' => [$pemesanan, $judulPemesanan],
                             'admin.orcha.daftar-tunggu' => [$tunggu['perlu_dihubungi'], $judulTunggu],
-                            'admin.orcha.pembayaran' => [
-                                $menungguDicek,
-                                $menungguDicek.' bukti transfer menunggu dicek',
-                            ],
-                            'admin.orcha.penyewaan' => [$sewaJumlah, $judulSewa],
                             'admin.orcha.pembatalan' => [$batalJumlah, $judulBatal],
                             'admin.orcha.pesan' => [$pesan['belum_dibaca'], $judulPesan],
                         ];
@@ -814,8 +822,24 @@ new class extends Component
                              seperti judul "Menu" di bilah lemon. --}}
                         <li class="{{ $loop->first ? '' : 'mt-4 ' }}sidebar-title">{{ $judulGrup }}</li>
 
-                        @foreach ($isiGrup as [$rute, $ikon, $label])
-                            <li class="sidebar-item {{ request()->routeIs($rute) || request()->routeIs($rute . '.*') ? 'active' : '' }}">
+                        @foreach ($isiGrup as $butir)
+                            @php
+                                [$rute, $ikon, $label] = $butir;
+
+                                // Unsur keempat boleh tidak ada; yang punya
+                                // dipakai menu bertab (lihat 'Pemesanan').
+                                $rutenya = [$rute, ...($butir[3] ?? [])];
+                                $aktif = false;
+
+                                foreach ($rutenya as $satu) {
+                                    if (request()->routeIs($satu) || request()->routeIs($satu.'.*')) {
+                                        $aktif = true;
+                                        break;
+                                    }
+                                }
+                            @endphp
+
+                            <li class="sidebar-item {{ $aktif ? 'active' : '' }}">
                                 <a href="{{ route($rute) }}" class="sidebar-link" wire:navigate>
                                     <i class="bi {{ $ikon }}"></i>
                                     <span>{{ $label }}</span>
