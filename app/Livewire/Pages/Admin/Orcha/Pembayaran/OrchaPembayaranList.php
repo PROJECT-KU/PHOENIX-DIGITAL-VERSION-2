@@ -39,14 +39,109 @@ class OrchaPembayaranList extends Component
         $this->cari = trim((string) request()->query('cari', ''));
     }
 
+    /**
+     * Hanya bukti yang kodenya tidak menunjuk pesanan mana pun.
+     *
+     * Bukan status, melainkan pertanyaan tersendiri — dan satu-satunya perkara
+     * di layar ini yang uangnya sudah berpindah sementara catatannya belum
+     * menempel ke pesanan siapa pun. Selama ini menemukannya berarti membaca
+     * daftar baris demi baris sampai terlihat tulisan merahnya.
+     */
+    public bool $takDikenal = false;
+
+    public string $tabAktif = 'semua';
+
+    /**
+     | Tab yang tersedia: label, ikon, warna.
+     |
+     | Dikelompokkan dua, sama seperti Pendaftaran Trip dan Sewa Kendaraan:
+     | yang pertama CARA MELIHAT daftar, yang kedua DAFTAR PEKERJAAN. Digabung
+     | begitu saja, "Kode tak dikenal" tenggelam jadi salah satu pilihan
+     | menonton — padahal ia satu-satunya yang uangnya sudah masuk tanpa
+     | tercatat pada pesanan siapa pun.
+     */
+    public const TAB = [
+        'semua' => ['Semua', 'bi-grid-fill', '#7c3aed'],
+        'menunggu' => ['Menunggu dicek', 'bi-hourglass-split', '#d97706'],
+        'diterima' => ['Diterima', 'bi-check-circle-fill', '#16a34a'],
+        'ditolak' => ['Ditolak', 'bi-x-circle-fill', '#e11d48'],
+        'tak_dikenal' => ['Kode tak dikenal', 'bi-patch-question-fill', '#b45309'],
+    ];
+
+    public const GRUP_TAB = [
+        ['Keadaan bukti', 'Sudah diperiksa atau belum', ['semua', 'menunggu', 'diterima', 'ditolak']],
+        ['Perlu dikerjakan hari ini', 'Jangan didiamkan', ['tak_dikenal']],
+    ];
+
+    /**
+     * Pindah tab.
+     *
+     * Menerjemahkan satu pilihan jadi dua keadaan di balik layar. Admin tidak
+     * perlu tahu bahwa "Kode tak dikenal" sebenarnya saringan lain jenisnya
+     * daripada "Diterima".
+     */
+    public function setTab(string $tab): void
+    {
+        $this->tabAktif = array_key_exists($tab, self::TAB) ? $tab : 'semua';
+
+        $this->takDikenal = $this->tabAktif === 'tak_dikenal';
+        $this->filterStatus = in_array($this->tabAktif, ['semua', 'tak_dikenal'], true)
+            ? ''
+            : $this->tabAktif;
+
+        $this->halaman = 1;
+    }
+
+    /**
+     * Saringan ikut dikosongkan, termasuk tabnya.
+     *
+     * Menimpa milik trait: layar ini punya saringan di luar cari & status, dan
+     * tombol yang menyisakan satu saringan hidup justru membingungkan —
+     * daftarnya tetap terpotong padahal admin merasa sudah membersihkan
+     * semuanya.
+     */
+    public function bersihkanSaringan(): void
+    {
+        $this->reset(['cari', 'filterStatus', 'takDikenal']);
+        $this->tabAktif = 'semua';
+        $this->halaman = 1;
+    }
+
+    public function adaSaringan(): bool
+    {
+        return $this->cari !== '' || $this->filterStatus !== '' || $this->takDikenal;
+    }
+
     public function render()
     {
-        $hasil = $this->muat('/pembayaran', $this->parameterDaftar());
+        $hasil = $this->muat('/pembayaran', $this->parameterDaftar(array_filter([
+            // Dikirim hanya saat menyala. Mengirim 0 membuat Orcha membaca
+            // parameternya ada, dan daftar biasa ikut tersaring.
+            'tak_dikenal' => $this->takDikenal ? 1 : null,
+        ], fn ($nilai) => $nilai !== null)));
+
+        $meta = $hasil['meta'] ?? [];
 
         return view('livewire.pages.admin.orcha.pembayaran.index', [
             'daftar' => $hasil['data'] ?? [],
-            'meta' => $hasil['meta'] ?? [],
-            'pilihanStatus' => $this->rujukan('status_pembayaran'),
+            'meta' => $meta,
+            /*
+             | $pilihanStatus TIDAK lagi dikirim.
+             |
+             | Dulu mengisi satu pemilih status di bilah saringan; statusnya
+             | sekarang jadi tab, dan labelnya datang dari self::TAB supaya
+             | ikon serta warnanya hidup di satu tempat yang sama. Membiarkan
+             | kirimannya berarti satu panggilan /rujukan ke Orcha untuk
+             | mengisi sesuatu yang tidak digambar siapa pun.
+             */
+            'tabs' => self::TAB,
+            'grupTab' => self::GRUP_TAB,
+            /*
+             | Angka di tab. Dibaca dengan ?? : Orcha yang belum dideploy tidak
+             | mengirim kunci ini sama sekali, dan tab tanpa angka masih
+             | berguna — sedangkan halaman yang mati karenanya tidak.
+             */
+            'jumlahTab' => $meta['jumlah_tab'] ?? [],
         ])->layout('livewire.layout.templateindex');
     }
 }

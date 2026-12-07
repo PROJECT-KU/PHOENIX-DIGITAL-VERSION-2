@@ -1321,7 +1321,7 @@ test('penomoran halaman bukti pembayaran berupa tautan, bukan tombol', function 
         ->not->toContain('livewire/update?halaman');
 });
 
-test('judul kolom bukti pembayaran ditengahkan', function () {
+test('judul kolom angka rata kanan sama seperti angkanya', function () {
     Cache::forget('orcha.pembayaran.menunggu');
 
     Http::fake([
@@ -1329,16 +1329,37 @@ test('judul kolom bukti pembayaran ditengahkan', function () {
         '*/penyewaan/perhatian' => Http::response(['data' => ['baru' => 0, 'telat' => 0, 'denda' => 0]]),
         '*/pembatalan/perhatian' => Http::response(['data' => ['diajukan' => 0, 'diproses' => 0, 'disetujui' => 0]]),
         '*/rujukan' => Http::response(['data' => ['status_pembayaran' => ['menunggu' => 'Menunggu Dicek']]]),
-        '*' => Http::response(['data' => [], 'meta' => []]),
+        // Harus ada isinya: daftar kosong menggambar keadaan kosong, bukan
+        // tabel — jadi uji yang memeriksa <th> dengan data kosong akan hijau
+        // tanpa pernah melihat satu pun judul kolom.
+        '*' => Http::response(['data' => [[
+            'id' => 9, 'kode' => 'OT-1508-A7K3', 'jenis' => 'dp', 'jenis_label' => 'Uang Muka (DP)',
+            'nominal' => 500000, 'nominal_formatted' => 'Rp 500.000',
+            'tanggal_transfer' => '2026-08-15', 'bank_pengirim' => 'BCA',
+            'atas_nama_pengirim' => 'Budi Santoso', 'bukti' => null, 'catatan' => null,
+            'status' => 'menunggu', 'status_label' => 'Menunggu Dicek', 'catatan_admin' => null,
+            'pesanan' => null, 'dibuat_pada' => '2026-08-15T10:00:00+07:00',
+        ]], 'meta' => ['halaman' => 1, 'halaman_terakhir' => 1, 'total' => 1]]),
     ]);
 
-    $isi = $this->actingAs(adminOrcha())
-        ->get('/admin/orcha/pembayaran')->assertOk()->getContent();
+    $isi = tanpaGaya($this->actingAs(adminOrcha())
+        ->get('/admin/orcha/pembayaran')->assertOk()->getContent());
 
-    // Dua judul memakai .text-end bawaan Bootstrap; tanpa ditimpa, barisnya
-    // setengah tengah setengah kanan.
-    expect(tanpaGaya($isi))->toContain('orcha-tabel-bayar')
-        ->and($isi)->toContain('.orcha-tabel-bayar thead th.text-end');
+    /*
+     | Dulu yang dijaga nama kelasnya (.orcha-tabel-bayar) berikut satu aturan
+     | CSS yang menimpa .text-end bawaan Bootstrap. Tabelnya kini memakai
+     | bahasa rupa dsb-*, dan ratanya dipasang langsung di <th> maupun <td>.
+     |
+     | Yang dijaga tetap hal yang sama, dan itu yang penting: judul kolom
+     | angka tidak boleh melenceng dari angkanya. Kolom nominal yang judulnya
+     | di tengah sementara isinya di kanan membuat mata berhenti mempercayai
+     | barisnya — dan tidak ada galat apa pun yang menyebutkannya.
+     */
+    expect($isi)->toContain('<th style="text-align: right;">Nominal</th>')
+        ->toContain('<td style="text-align: right;" data-judul="Nominal">')
+        // Dan tabelnya memang tabel dsb, bukan sisa kartu Bootstrap yang lama.
+        ->toContain('class="dsb-tabel bb-tabel"')
+        ->not->toContain('orcha-tabel-bayar');
 });
 
 test('tombol cek pembayaran adalah tautan ke lembarnya sendiri', function () {
@@ -1531,11 +1552,14 @@ test('bukti transfer dikelompokkan per kode pesanan', function () {
     // Dua bukti pesanan yang sama berkumpul, dan totalnya sudah dijumlahkan —
     // pertanyaan "pesanan ini sudah masuk berapa" tidak lagi dihitung manual.
     $halaman->assertSee('diterima Rp 1.200.000')
-        ->assertSee('Bukti 1 dari 2')
-        ->assertSee('Bukti 2 dari 2')
+        // Huruf kecil sejak barisnya memakai bahasa rupa dsb-*: penandanya
+        // duduk di baris meta bersama nama bank, dan satu-satunya yang berhuruf
+        // besar di sana terbaca seperti judul kolom yang nyasar.
+        ->assertSee('bukti 1 dari 2')
+        ->assertSee('bukti 2 dari 2')
         // Pesanan lain berdiri sendiri, tidak ikut terjumlah
         ->assertSee('OT-1508-ZZZZ')
-        ->assertSee('Bukti 1 dari 1');
+        ->assertSee('bukti 1 dari 1');
 
     // Yang masih menunggu bukan uang, jadi tidak masuk hitungan diterima
     $halaman->assertSee('belum ada yang diterima');

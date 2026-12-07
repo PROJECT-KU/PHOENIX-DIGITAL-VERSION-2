@@ -52,7 +52,19 @@ Sewa Kendaraan Masuk || lemon
 
            Tanpanya "Avanza 2022 · AB 1234 CD" terbungkus jadi tiga baris
            sementara kolom di sebelahnya menyisakan ruang kosong — nama unit
-           dan nomor polisinya justru yang dicari mata saat menyapu daftar. */
+           dan nomor polisinya justru yang dicari mata saat menyapu daftar.
+
+           165px, dan JANGAN dinaikkan lagi.
+
+           Diukur ulang 7 Des 2026 pada 1440px: 200px membuat tabelnya melebihi
+           kartunya, dan yang terpotong di tepi kanan adalah kolom Aksi —
+           tombol "Catat kembali" tinggal "Catat kembal", judul kolomnya
+           tinggal "AK". Pembungkusnya memang bisa digulir mendatar, jadi tidak
+           ada galat apa pun; tombolnya hanya tidak terlihat sampai ada yang
+           kebetulan menggeser tabelnya.
+
+           Akibatnya nama unit yang panjang turun dua baris. Itu pilihan yang
+           sadar: dua baris nama masih terbaca, tombol yang hilang tidak. */
         .sw-tabel th.k-lebar, .sw-tabel td.k-lebar { min-width: 165px; }
 
         /* Kolom aksi tidak boleh terbungkus.
@@ -84,7 +96,13 @@ Sewa Kendaraan Masuk || lemon
         /* ===== Tabel ===== */
         .sw-kaki { padding-top: 0; }
         .sw-tagihan { font-weight: 800; color: var(--dsb-tinta, #1c1f26); }
-        .sw-denda { display: block; margin-top: 2px; font-size: .74rem; font-weight: 700; color: #b91c1c; }
+        /* nowrap + kolom yang cukup lebar untuk menampungnya.
+
+           Tanpa keduanya angkanya patah di tengah — "+ denda Rp" di satu baris,
+           "150.000" di baris berikutnya — dan itu persis angka yang paling
+           tidak boleh salah dibaca di layar ini. */
+        .sw-denda { display: block; margin-top: 2px; font-size: .74rem; font-weight: 700; color: #b91c1c; white-space: nowrap; }
+        .sw-tabel th.k-tagihan, .sw-tabel td.k-tagihan { min-width: 142px; }
 
         /* Pil status dibuat selebar kolomnya, bukan selebar isinya: sederet
            pil yang panjangnya berbeda-beda terbaca sebagai daftar yang
@@ -144,23 +162,35 @@ Sewa Kendaraan Masuk || lemon
     <div class="dsb">
         @include('livewire.pages.admin.orcha.partials.tab-pemesanan')
 
+        {{-- Kepala persis sebentuk dengan Pendaftaran Trip dan Bukti
+             Pembayaran: judul + tanggal + satu kalimat di kiri, tombolnya di
+             kanan.
+
+             Cip "Mode Orcha Journey" DIBUANG. Bilah samping sudah menyebutnya,
+             bilah tab tepat di atas kepala ini sudah menyebut "Pesanan Masuk",
+             dan label ketiga di antara keduanya cuma menunda mata sampai ke
+             judulnya. Dua tab tetangganya juga tidak memakainya.
+
+             Tombolnya pindah ke .dsb-hero-aksi. Di dalam blok teks ia duduk di
+             bawah kalimat, rata kiri — satu-satunya tombol di seluruh admin
+             yang letaknya begitu, jadi admin yang pindah dari tab sebelah
+             mencarinya di kanan dan tidak menemukannya. --}}
         <header class="dsb-hero">
             <div class="dsb-hero-teks">
-                <span class="dsb-kicker"><i class="bi bi-compass"></i> Mode Orcha Journey</span>
                 <h1 class="dsb-salam">Sewa Kendaraan</h1>
                 <p class="dsb-hero-ket">
-                    {{-- Kalimatnya diperbarui: sejak ada tombol "Catat sewa",
-                         daftar ini tidak lagi hanya berisi pesanan dari
-                         website. Keterangan yang bertahan padahal isinya sudah
-                         berubah membuat admin mengira pesanan teleponnya
-                         hilang. --}}
-                    Pemesanan sewa dari website Orcha, dan yang dicatat sendiri dari telepon atau WhatsApp.
+                    <span class="d-block">
+                        <i class="bi bi-calendar3 me-1"></i>{{ now()->locale('id')->translatedFormat('l, d F Y') }}
+                    </span>
+                    <span class="d-block">
+                        {{-- Kalimatnya diperbarui: sejak ada tombol "Catat sewa",
+                             daftar ini tidak lagi hanya berisi pesanan dari
+                             website. Keterangan yang bertahan padahal isinya sudah
+                             berubah membuat admin mengira pesanan teleponnya
+                             hilang. --}}
+                        Pemesanan sewa dari website Orcha, dan yang dicatat sendiri dari telepon atau WhatsApp.
+                    </span>
                 </p>
-
-                <a href="{{ route('admin.orcha.penyewaan.baru') }}" wire:navigate
-                    class="dsb-tombol mt-3" style="--ikon:#b45309;">
-                    <i class="bi bi-plus-lg"></i> Catat sewa
-                </a>
 
                 {{-- Cip jumlah & telat DIBUANG dari sini.
 
@@ -169,6 +199,13 @@ Sewa Kendaraan Masuk || lemon
                      suatu saat berbeda. Yang di tab lebih benar pula: ia
                      dihitung dari seluruh data, sedangkan cip "telat" di sini
                      hanya menghitung baris di halaman yang sedang tampil. --}}
+            </div>
+
+            <div class="dsb-hero-aksi">
+                <a href="{{ route('admin.orcha.penyewaan.baru') }}" wire:navigate
+                    class="dsb-tombol is-utama">
+                    <i class="bi bi-plus-lg"></i><span>Catat sewa</span>
+                </a>
             </div>
         </header>
 
@@ -302,7 +339,7 @@ Sewa Kendaraan Masuk || lemon
                                         <th>Penyewa</th>
                                         <th class="k-lebar">Kendaraan</th>
                                         <th class="k-sedang">Dipakai</th>
-                                        <th style="text-align: right;">Tagihan</th>
+                                        <th class="k-tagihan" style="text-align: right;">Tagihan</th>
                                         <th>Keadaan</th>
                                         <th style="text-align: right;">Aksi</th>
                                     </tr>
@@ -419,7 +456,7 @@ Sewa Kendaraan Masuk || lemon
                                                 @endif
                                             </td>
 
-                                            <td style="text-align: right;" data-judul="Tagihan">
+                                            <td class="k-tagihan" style="text-align: right;" data-judul="Tagihan">
                                                 <span class="dsb-tabel-angka sw-tagihan">
                                                     {{ $baris['estimasi_biaya'] ? 'Rp '.number_format($baris['estimasi_biaya'], 0, ',', '.') : '—' }}
                                                 </span>

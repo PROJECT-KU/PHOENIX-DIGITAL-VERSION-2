@@ -52,11 +52,29 @@
        menimpa --grup-kolom sendiri. */
     .pt-grup-deret:has(> .pt-grup:only-child) { grid-template-columns: minmax(0, 1fr); }
     @media (max-width: 1199.98px) { .pt-grup-deret { grid-template-columns: minmax(0, 1fr); } }
+    /* Kolom, dan deret kartunya didorong ke bawah lewat margin-top: auto.
+
+       Sejak keterangan kelompok boleh turun baris (lihat .pt-grup-kepala di
+       bawah), kepala kiri bisa setinggi satu baris sementara kepala kanan dua
+       baris — dan kartunya ikut bergeser, jadi dua deret yang berjajar
+       berangkat dari garis yang berbeda. Petaknya sendiri sudah sama tinggi
+       (grid merenggangkannya), jadi cukup kartunya yang dirapatkan ke dasar. */
     .pt-grup {
         min-width: 0; padding: 12px; background: #fff;
         border: 1px solid var(--dsb-tepi, #e9edf3); border-radius: 18px;
+        display: flex; flex-direction: column;
     }
-    .pt-grup-kepala { display: flex; align-items: baseline; gap: 8px; padding: 0 4px 10px; min-width: 0; }
+    .pt-grup > .pt-kartu-deret { margin-top: auto; }
+    /* flex-wrap: keterangannya turun baris sendiri kalau tidak muat, bukan
+       dipotong jadi "Jangan didia…".
+
+       Judul kelompok ("Perlu dikerjakan hari ini") panjang dan tidak boleh
+       menyusut, jadi pada kelompok sempit keterangannya nyaris tidak kebagian
+       ruang — dan yang tersisa cuma elipsis. Keterangan itulah satu-satunya
+       kalimat yang menjelaskan apa bedanya kelompok ini dengan kelompok di
+       sebelahnya; dipotong, ia berhenti menjelaskan apa pun sambil tetap
+       memakan tempat. Elipsisnya tetap ada sebagai jaring terakhir. */
+    .pt-grup-kepala { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 0 4px 10px; min-width: 0; }
     .pt-grup-judul { flex: 0 0 auto; font-size: .7rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #f26522; }
     .pt-grup-ket { min-width: 0; font-size: .74rem; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .pt-kartu-deret { display: grid; gap: 8px; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); }
