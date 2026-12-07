@@ -690,6 +690,37 @@ class OrderForm extends Component
      */
     protected function persistAndRedirect(bool $draft = false)
     {
+        /*
+         | Email yang sudah dipakai pelanggan LAIN dihadang di sini, bukan di
+         | kunci unik basis data.
+         |
+         | Email unik antar pelanggan, sementara pelanggan dikenali lewat
+         | nomornya. Email milik orang lain karena itu MEMANG harus ditolak —
+         | yang tidak boleh adalah cara menolaknya: tanpa ini admin disuguhi
+         | seluruh kalimat SQLSTATE berikut isi barisnya, dan tidak satu pun
+         | katanya memberi tahu apa yang harus ia lakukan.
+         |
+         | Nomornya dibandingkan lewat INTI-nya, bukan apa adanya: "081…" dan
+         | "+6281…" orang yang sama, dan perbandingan harfiah akan menuduh
+         | pelanggan memakai email orang lain padahal itu emailnya sendiri.
+         |
+         | Diletakkan di persistAndRedirect(), bukan di save(): dua jalan lain
+         | menuju penyimpanan — konfirmasiBukti() dan simpanDraft() — tidak
+         | lewat save() sama sekali.
+         |
+         | Kembarannya di checkout publik: CheckoutPage::checkout().
+         */
+        if ($this->email) {
+            $pemilikEmail = Customer::where('email', $this->email)->first();
+
+            if ($pemilikEmail && ! Customer::nomorSama($pemilikEmail->no_hp, $this->no_hp)) {
+                $this->showBuktiModal = false;
+                $this->addError('email', 'Email ini sudah terdaftar atas nomor HP lain. Pakai email lain, atau isi nomor HP yang terdaftar dengan email ini.');
+
+                return;
+            }
+        }
+
         // Simpan file bukti (untuk transfer / qris_statis).
         $buktiPath = null;
         if ($this->bukti) {
@@ -852,6 +883,15 @@ class OrderForm extends Component
         } catch (\Exception $e) {
             DB::rollBack();
             $this->showBuktiModal = false;
+
+            // Lolos pemeriksaan di atas tetapi tetap bentrok — mis. dua admin
+            // menyimpan berbarengan. Tetap kalimat, bukan SQL mentah.
+            if (str_contains($e->getMessage(), 'customers_email_unique')) {
+                $this->addError('email', 'Email ini sudah terdaftar atas nomor HP lain. Pakai email lain, atau isi nomor HP yang terdaftar dengan email ini.');
+
+                return;
+            }
+
             $this->dispatch('swal-error', message: 'Gagal membuat pesanan: '.$e->getMessage());
         }
     }

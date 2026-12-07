@@ -191,3 +191,100 @@ test('nomorSama membandingkan inti nomornya, bukan tulisannya', function () {
     expect(Customer::nomorSama('', ''))->toBeFalse();
     expect(Customer::nomorSama(null, null))->toBeFalse();
 });
+
+/*
+|--------------------------------------------------------------------------
+| Nomor yang tersimpan "+" tetapi BUKAN "+62"
+|--------------------------------------------------------------------------
+|
+| Cacat yang sama persis, lubang yang berbeda — muncul lagi 7 Des 2026.
+|
+| cariDariNoHp() membangun daftar variannya dari INTI nomor: inti, "0"+inti,
+| "62"+inti, "+62"+inti. Nomor yang disimpan sebagai "+66815000099" tidak
+| pernah ada di daftar itu, karena normalisasinya hanya membuang awalan 62/0
+| — "66…" dibiarkan utuh, lalu variannya dirakit ulang seolah-olah nomor
+| Indonesia.
+|
+| Yang membuatnya menipu: searchCustomer() di borang admin memakai aturan
+| LAIN — cocok PERSIS pada nomor yang diketik. Jadi layarnya menemukan
+| pelanggannya (nama dan emailnya terisi sendiri), lalu penyimpanannya tidak
+| menemukannya dan mencoba membuat pelanggan BARU beremail sama.
+|
+| Dua pencari untuk satu pertanyaan, dan yang satu lebih pemaaf daripada yang
+| lain: selama keduanya berbeda, "ketemu saat dicari, hilang saat disimpan"
+| akan terus lahir kembali.
+*/
+test('admin bisa membuatkan pesanan untuk pelanggan bernomor +66', function () {
+    $this->actingAs(nolDelapanAdmin());
+
+    $p = nolDelapanProduk();
+    $pelanggan = nolDelapanPelanggan('+66815000099');
+
+    $borang = Livewire::test(OrderForm::class)
+        ->set('no_hp', $pelanggan->no_hp)
+        ->call('searchCustomer')
+        ->set('items.0.product_id', $p->id)
+        ->set('items.0.duration_value', 1)
+        ->set('payment_method', 'qris_dinamis')
+        ->call('save');
+
+    // Dulu: "Gagal membuat pesanan: SQLSTATE[23000] ... customers_email_unique".
+    $borang->assertNotDispatched('swal-error');
+
+    $order = Order::latest('created_at')->firstOrFail();
+
+    expect($order->customer_id)->toBe($pelanggan->id);
+    expect(Customer::count())->toBe(1);
+});
+
+test('nomor ketemu lewat bentuk tersimpannya apa pun awalannya', function () {
+    $pelanggan = nolDelapanPelanggan('+66815000099');
+
+    // Dicari dengan bentuk yang sama persis seperti tersimpan — kasus yang
+    // paling sering, dan justru itu yang dulu luput.
+    expect(Customer::cariDariNoHp('+66815000099')?->id)->toBe($pelanggan->id);
+
+    // Dan lewat intinya, tanpa tanda plus.
+    expect(Customer::cariDariNoHp('66815000099')?->id)->toBe($pelanggan->id);
+
+    // Nomor Indonesia TIDAK ikut berubah perilakunya.
+    $lama = nolDelapanPelanggan('081500000009');
+
+    expect(Customer::cariDariNoHp('+6281500000009')?->id)->toBe($lama->id);
+    expect(Customer::cariDariNoHp('081500000009')?->id)->toBe($lama->id);
+
+    // Orang lain tetap orang lain.
+    expect(Customer::cariDariNoHp('081500009999'))->toBeNull();
+});
+
+test('email milik orang lain ditolak dengan kalimat, bukan SQL mentah', function () {
+    $this->actingAs(nolDelapanAdmin());
+
+    $p = nolDelapanProduk();
+    $pemilik = nolDelapanPelanggan('081500000011');
+
+    /*
+     | Nomor BARU, email milik pelanggan lain.
+     |
+     | Ini memang harus gagal — email unik antar pelanggan. Yang tidak boleh
+     | adalah cara gagalnya: admin dulu disuguhi seluruh kalimat SQL berikut
+     | isi barisnya, dan tidak satu pun katanya memberi tahu apa yang harus ia
+     | lakukan.
+     */
+    $borang = Livewire::test(OrderForm::class)
+        ->set('no_hp', '081500000012')
+        ->set('nama', 'Pembeli Baru')
+        ->set('email', $pemilik->email)
+        ->set('items.0.product_id', $p->id)
+        ->set('items.0.duration_value', 1)
+        ->set('payment_method', 'qris_dinamis')
+        ->call('save');
+
+    $borang->assertHasErrors('email');
+
+    expect(Order::count())->toBe(0);
+    expect(Customer::count())->toBe(1);
+
+    // Tidak ada SQL yang bocor ke layar.
+    expect($borang->html())->not->toContain('SQLSTATE');
+});

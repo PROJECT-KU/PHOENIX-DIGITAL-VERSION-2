@@ -202,12 +202,35 @@ class Customer extends Model
             return null;
         }
 
-        return self::whereIn('no_hp', [
+        /*
+         | Nomor yang DIKETIK ikut dicari apa adanya.
+         |
+         | Varian di bawahnya dirakit dari inti nomor, dan perakitan itu
+         | diam-diam mengandaikan nomor Indonesia: normalisasi hanya membuang
+         | awalan 62/0, jadi "+66815000099" menjadi "66815000099" lalu dirakit
+         | ulang sebagai "0…", "62…", "+62…" — tak satu pun sama dengan bentuk
+         | tersimpannya sendiri.
+         |
+         | Akibatnya pelanggan yang nomornya tersimpan "+" selain "+62" tidak
+         | pernah ketemu saat disimpan, padahal searchCustomer() di borang
+         | admin MENEMUKANNYA (ia mencocokkan persis). Layar bilang pelanggan
+         | lama, penyimpanan membuat pelanggan baru beremail sama, lalu kunci
+         | unik email menolaknya — dan yang terbaca admin cuma kalimat SQL.
+         |
+         | Jadi bentuk persisnya didahulukan: apa pun yang tersimpan, kalau
+         | ditulis sama ia pasti ketemu.
+         */
+        $apaAdanya = trim((string) $nomor);
+
+        return self::whereIn('no_hp', array_unique(array_filter([
+            $apaAdanya,
             $inti,
             '0'.$inti,
             '62'.$inti,
             '+62'.$inti,
-        ])->first();
+            // Nomor asing yang disimpan berawalan plus, mis. "+66815000099".
+            '+'.$inti,
+        ])))->first();
     }
 
     /**
