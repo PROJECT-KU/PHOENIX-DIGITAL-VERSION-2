@@ -205,19 +205,34 @@
        bawaan bootstrap-icons dinolkan karena geseran itu memang ditujukan
        untuk ikon yang berdampingan dengan teks, bukan yang berdiri sendiri
        di dalam kotak. */
-    .orcha-cek-ikon > i,
     .orcha-ikon-kotak > i,
-    .orcha-cek-tutup > i,
     .orcha-bagian-nomor > i {
         display: block;
         line-height: 1;
     }
 
-    .orcha-cek-ikon > i::before,
     .orcha-ikon-kotak > i::before,
-    .orcha-cek-tutup > i::before,
     .orcha-bagian-nomor > i::before {
         display: block;
+    }
+
+    /* Catatan rencana termin di layar Pendaftaran.
+
+       Aturannya pindah ke sini dari gaya-cek, berkas gaya lembar Cek Bukti
+       Pembayaran. Sejak lembar itu dialihkan ke bahasa rupa dasbor, berkas
+       tersebut tidak ada lagi — tetapi kelas ini sebenarnya sudah tidak
+       bergaya jauh sebelum itu: detail.blade.php memakainya tanpa pernah
+       meng-include gaya-cek, jadi catatannya tampil sebagai teks gelondongan
+       yang menempel ke daftar termin di atasnya. Kelas yang menunjuk aturan
+       yang tidak ikut dimuat tidak melaporkan apa pun — halamannya tetap 200
+       dan tetap terlihat "jadi". */
+    .orcha-cek-catatan {
+        padding: .75rem .9rem;
+        border-radius: .7rem;
+        background: #f7f9fb;
+        border-left: 3px solid #cfdbe6;
+        font-size: .85rem;
+        color: #3c5468;
     }
 
     /* Kotak ikon berlatar gradien (.orcha-ikon di kartu dashboard & kartu

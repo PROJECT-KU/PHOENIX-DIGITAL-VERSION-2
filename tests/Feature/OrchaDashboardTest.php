@@ -1427,8 +1427,12 @@ test('tombol simpan status berganti pemintal selama disimpan', function () {
     $isi = tanpaGaya($this->actingAs(adminOrcha())
         ->get('/admin/orcha/pembayaran/3/cek')->assertOk()->getContent());
 
-    expect($isi)->toContain('spinner-border spinner-border-sm')
-        ->toContain('Menyimpan...')
+    expect($isi)
+        // Pemintal bahasa rupa dasbor, bukan .spinner-border milik Bootstrap:
+        // lembar ini sudah memakai kosakata dsb-* seperti daftarnya.
+        ->toContain('dsb-putar')
+        ->not->toContain('spinner-border')
+        ->toContain('Menyimpan…')
         // Menyasar simpan() secara khusus: tanpa itu, tombolnya ikut memintal
         // setiap kali ada permintaan lain di halaman yang sama.
         ->toContain('wire:target="simpan"');
@@ -1449,6 +1453,59 @@ test('tombol simpan status berganti pemintal selama disimpan', function () {
     // Kelas display Bootstrap memakai !important dan akan mengalahkan aturan
     // itu, jadi pembungkus pemintalnya tidak boleh memakainya.
     expect($isi)->not->toContain('wire:loading wire:target="simpan" class="d-');
+});
+
+test('layar ber-dsb membungkus isinya dengan .dsb, bukan hanya memakai kelas dsb-', function () {
+    /*
+     | Peubah warna bahasa rupa dasbor (--dsb-tepi, --dsb-tinta, --dsb-redup)
+     | ditetapkan PADA kelas .dsb, bukan pada :root.
+     |
+     | Layar yang memakai kelas dsb-* tanpa pembungkus itu tidak gagal dengan
+     | berisik. `border: 1px solid var(--dsb-tepi)` merujuk peubah yang tidak
+     | ada, dan aturan semacam itu DIBUANG seluruhnya — bukan dilemahkan. Kotak
+     | isian kehilangan tepinya sama sekali, sementara kartu di sekelilingnya
+     | tetap benar karena menulis warnanya apa adanya. Halamannya 200, sebagian
+     | besar rupanya betul, dan yang salah cuma satu-dua medan yang "tidak
+     | kelihatan kotaknya" — persis bentuk cacat yang bertahan lama.
+     |
+     | Diperiksa di sumbernya, bukan di halaman jadi.
+     |
+     | Yang dijaga adalah layar utuh, bukan partial: partial menumpang pada
+     | pembungkus layar yang meng-include-nya, jadi isi folder partials/
+     | dilewati. Begitu pula kelas dsb-* yang warnanya ditulis apa adanya —
+     | tetapi itu tidak bisa dibedakan dari berkas layarnya sendiri, sebab
+     | aturannya hidup di sistem desain bersama. Jadi patokannya sederhana dan
+     | tidak bisa ditawar: memakai kosakata dsb-* berarti ikut pembungkusnya.
+     */
+    $akar = resource_path('views/livewire/pages/admin/orcha');
+
+    $pelanggar = [];
+
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($akar)) as $berkas) {
+        $jalur = $berkas->getPathname();
+
+        if (! $berkas->isFile() || ! str_ends_with($berkas->getFilename(), '.blade.php')) {
+            continue;
+        }
+
+        if (str_contains($jalur, '/partials/')) {
+            continue;
+        }
+
+        $isi = file_get_contents($jalur);
+
+        if (! str_contains($isi, 'class="dsb-')) {
+            continue;
+        }
+
+        if (! preg_match('/class="dsb(\s[^"]*)?"/', $isi)) {
+            $pelanggar[] = str_replace(resource_path('views/'), '', $jalur);
+        }
+    }
+
+    sort($pelanggar);
+
+    expect($pelanggar)->toBe([], 'Berkas ini memakai kelas dsb-* tanpa pembungkus .dsb: '.implode(', ', $pelanggar));
 });
 
 test('lembar cek pembayaran mengisi dirinya dari nomor di alamat', function () {

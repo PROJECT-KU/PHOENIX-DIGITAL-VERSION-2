@@ -6,568 +6,858 @@ Cek Bukti Pembayaran || lemon
     // Berkas bukti tersimpan di Orcha, jadi jalurnya dilengkapi asal servernya.
     $asalOrcha = rtrim(str_replace('/api/v1', '', config('orcha.url')), '/');
     $tautanBukti = fn ($jalur) => $jalur
-        ? (str_starts_with($jalur, 'http') ? $jalur : $asalOrcha . $jalur)
+        ? (str_starts_with($jalur, 'http') ? $jalur : $asalOrcha.$jalur)
         : null;
+
+    $tgl = fn ($t, $f = 'j F Y') => $t
+        ? \Carbon\Carbon::parse($t)->locale('id')->translatedFormat($f)
+        : null;
+
+    $lencanaStatus = ['menunggu' => 'is-kuning', 'diterima' => 'is-hijau', 'ditolak' => 'is-merah'];
 @endphp
 
 <div>
+    {{-- Bahasa rupa dsb-* milik dasbor lemon — patokan yang sama dengan daftar
+         yang membawa admin ke sini.
+
+         Lembar ini dulu memakai bahasa rupa orcha-* lama: kartu Bootstrap
+         putih, tombol orcha-btn, dan 508 baris CSS .orcha-cek-* sendiri. Admin
+         menekan satu tombol di daftar ber-dsb lalu tiba di halaman yang
+         terlihat dari aplikasi lain — dan pada halaman yang pekerjaannya
+         memutuskan uang orang, keraguan "apakah saya masih di tempat yang
+         benar" adalah biaya yang tidak perlu dibayar. --}}
+    @include('livewire.pages.admin.partials.dasbor-gaya')
+    {{-- Masih dibutuhkan: jendela pratinjau bukti & penanda WhatsApp hidup di sana. --}}
     @include('livewire.pages.admin.orcha.partials.gaya')
 
-    <div class="container-fluid">
+    <style>
+        /* Gaya khusus lembar cek. Dasarnya bahasa rupa dasbor; di sini hanya
+           yang tidak ada di sana. Inline, bukan lewat Vite: public/build masuk
+           .gitignore dan tidak ikut ter-deploy. */
 
-        @if ($galat)
-            <div class="alert alert-warning border-0 rounded-4">{{ $galat }}</div>
-        @endif
+        /* ===== Angka yang dicocokkan dengan mutasi =====
+           Inilah satu-satunya angka di halaman ini yang salah bacanya berakibat
+           uang. Ia pantas lebih besar daripada apa pun yang lain. */
+        .ck-nominal { border-color: #ddd6fe; background: linear-gradient(135deg, #faf5ff, #fff); }
+        .ck-nominal-angka {
+            font-size: clamp(1.9rem, 1.3rem + 2vw, 2.6rem); font-weight: 800;
+            letter-spacing: -.02em; color: var(--dsb-tinta, #1c1f26); line-height: 1.1;
+        }
+        .ck-nominal-tgl {
+            display: inline-flex; align-items: center; gap: 6px; margin-top: 6px;
+            color: var(--dsb-redup, #94a3b8); font-size: .84rem; font-weight: 600;
+        }
 
-        @if (empty($bukti))
-            <div class="card border-0 shadow-sm rounded-4">
-                <div class="card-body text-center py-5">
-                    <div class="empty-state-icon-wrapper mx-auto mb-2"><i class="bi bi-cash-coin"></i></div>
-                    <p class="text-muted mb-3">Bukti pembayaran ini tidak bisa dibuka.</p>
-                    <a href="{{ route('admin.orcha.pembayaran') }}" class="orcha-btn orcha-btn-utama">
-                        <i class="bi bi-arrow-left"></i> Kembali ke daftar
-                    </a>
+        /* Pecahan nominal gerbang: pokok + kode unik. */
+        .ck-pecahan { margin-top: 14px; border-top: 1px dashed #e9d5ff; padding-top: 10px; }
+        .ck-pecahan-baris {
+            display: flex; justify-content: space-between; gap: 12px;
+            font-size: .82rem; padding: 3px 0; color: #475569;
+        }
+        .ck-pecahan-baris.is-unik { color: var(--dsb-redup, #94a3b8); }
+        .ck-pecahan-baris em { font-style: normal; font-size: .76rem; }
+        .ck-pecahan-tagihan {
+            margin-top: 8px; display: inline-flex; align-items: center; gap: 6px;
+            font-size: .78rem; font-weight: 700; color: #6d28d9;
+        }
+
+        /* ===== Posisi tagihan ===== */
+        .ck-tagihan { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+        .ck-tagihan-sel {
+            border: 1px solid var(--dsb-tepi, #e9edf3); border-radius: 12px;
+            padding: 11px 13px; background: #fff; min-width: 0;
+        }
+        .ck-tagihan-sel.is-masuk { border-color: #bbf7d0; background: #f0fdf4; }
+        .ck-tagihan-sel.is-sisa { border-color: #fde68a; background: #fffbeb; }
+        .ck-tagihan-sel.is-lunas { border-color: #bbf7d0; background: #f0fdf4; }
+        .ck-tagihan-lbl {
+            display: block; color: var(--dsb-redup, #94a3b8);
+            font-size: .68rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+        }
+        .ck-tagihan-nil {
+            display: block; margin-top: 3px; font-weight: 800; font-size: .95rem;
+            color: var(--dsb-tinta, #1c1f26); overflow-wrap: anywhere;
+        }
+        .ck-tagihan-sel.is-masuk .ck-tagihan-nil, .ck-tagihan-sel.is-lunas .ck-tagihan-nil { color: #15803d; }
+        .ck-tagihan-sel.is-sisa .ck-tagihan-nil { color: #b45309; }
+        @media (max-width: 575.98px) { .ck-tagihan { grid-template-columns: 1fr; } }
+
+        /* Keterangan sampingan. Sengaja TIDAK memakai .dsb-tabel-samar:
+           kelas itu display:none di layar lebar — ia memang dibuat untuk
+           menyalin isi kolom tabel yang menghilang di layar sempit, bukan
+           untuk keterangan yang harus selalu terbaca. */
+        .ck-samar { color: var(--dsb-redup, #94a3b8); font-weight: 500; font-size: .78rem; }
+        .dsb-data-nilai .ck-samar { display: block; }
+
+        /* .dsb-label adalah inline-flex, jadi keterangan di sebelah judulnya
+           menjadi butir kisi tersendiri. Tanpa izin membungkus, yang menyerah
+           duluan di layar sempit adalah JUDULNYA — "Catatan / admin" pecah dua
+           baris sementara keterangannya tetap utuh di sebelahnya. */
+        .ck-label-rangkap { flex-wrap: wrap; }
+
+        /* ===== Catatan pelanggan =====
+           Kalimat yang ditulis orang lain, jadi diberi badan sendiri supaya
+           tidak terbaca sebagai keterangan dari aplikasi. */
+        .ck-kutip {
+            border-left: 3px solid #c4b5fd; background: #faf5ff;
+            border-radius: 0 12px 12px 0; padding: 10px 13px;
+            font-size: .88rem; color: #3f3f46; overflow-wrap: anywhere;
+        }
+
+        /* ===== Bukti transfer ===== */
+        .ck-bukti {
+            position: relative; display: block; width: 100%; cursor: zoom-in;
+            border: 1px solid var(--dsb-tepi, #e9edf3); border-radius: 14px;
+            overflow: hidden; background: #f8fafc; padding: 0;
+        }
+        .ck-bukti img { display: block; width: 100%; height: auto; max-height: 420px; object-fit: contain; }
+        .ck-bukti-perbesar {
+            position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%);
+            display: inline-flex; align-items: center; gap: 6px;
+            background: rgba(15, 23, 42, .82); color: #fff;
+            border-radius: 999px; padding: 6px 12px; font-size: .74rem; font-weight: 700;
+        }
+
+        /* ===== Jalur gerbang: tidak ada yang perlu dikerjakan ===== */
+        .ck-beres {
+            display: flex; gap: 12px; align-items: flex-start;
+            border: 1px solid #bbf7d0; background: #f0fdf4;
+            border-radius: 14px; padding: 13px 15px;
+        }
+        .ck-beres-ikon {
+            flex: 0 0 auto; width: 34px; height: 34px; border-radius: 11px;
+            background: #16a34a; color: #fff;
+            display: inline-flex; align-items: center; justify-content: center;
+        }
+        .ck-beres-ikon svg { width: 20px; height: 20px; }
+        .ck-beres-judul { margin: 0 0 3px; font-weight: 800; color: #14532d; font-size: .92rem; }
+        .ck-beres-isi { margin: 0; font-size: .82rem; color: #3f6212; }
+
+        /* ===== Keputusan ===== */
+        .ck-putusan { display: flex; flex-wrap: wrap; gap: 9px; }
+        .ck-putusan label { margin: 0; cursor: pointer; }
+        .ck-putusan input { position: absolute; opacity: 0; pointer-events: none; }
+        .ck-putusan span {
+            display: inline-flex; align-items: center; gap: 7px;
+            border: 1px solid var(--dsb-tepi, #e9edf3); border-radius: 12px;
+            padding: 9px 14px; background: #fff; color: #475569;
+            font-size: .84rem; font-weight: 700;
+            transition: border-color .15s ease, background .15s ease, color .15s ease;
+        }
+        .ck-putusan input:focus-visible + span { outline: 2px solid #7c3aed; outline-offset: 2px; }
+        .ck-putusan input:checked + span { border-width: 1px; }
+        /* Warnanya mengikuti ARTI pilihannya, bukan satu warna sorot seragam:
+           menerima dan menolak adalah dua tindakan yang berbeda akibatnya, dan
+           keduanya sama-sama tidak bisa ditarik kembali. */
+        .ck-pilih-menunggu input:checked + span { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
+        .ck-pilih-diterima input:checked + span { background: #f0fdf4; border-color: #86efac; color: #15803d; }
+        .ck-pilih-ditolak input:checked + span { background: #fef2f2; border-color: #fca5a5; color: #b91c1c; }
+
+        /* ===== Pratayang pesan & bagian lanjutan ===== */
+        .ck-lipat { border: 1px solid var(--dsb-tepi, #e9edf3); border-radius: 12px; padding: 11px 14px; background: #fff; }
+        .ck-lipat > summary {
+            cursor: pointer; list-style: none; font-size: .82rem; font-weight: 700; color: #6d28d9;
+            display: inline-flex; align-items: center; gap: 7px;
+        }
+        .ck-lipat > summary::-webkit-details-marker { display: none; }
+        .ck-lipat pre {
+            margin: 11px 0 9px; padding: 11px 13px; background: #f8fafc;
+            border: 1px solid var(--dsb-tepi, #e9edf3); border-radius: 10px;
+            font-size: .78rem; white-space: pre-wrap; overflow-wrap: anywhere; color: #334155;
+        }
+        .ck-lipat p { margin: 0; font-size: .76rem; color: var(--dsb-redup, #94a3b8); }
+
+        /* ===== Catatan admin ===== */
+        .ck-terbaca {
+            display: inline-flex; align-items: center; gap: 5px;
+            background: #fef2f2; color: #b91c1c; border-radius: 999px;
+            padding: 2px 9px; font-size: .68rem; font-weight: 800;
+            letter-spacing: .04em; text-transform: uppercase;
+        }
+
+        /* ===== Kaki ===== */
+        .ck-kabar {
+            display: flex; align-items: flex-start; gap: 9px;
+            border: 1px solid #bae6fd; background: #f0f9ff; border-radius: 12px;
+            padding: 10px 13px; font-size: .82rem; color: #075985;
+        }
+        .ck-tombol-deret { display: flex; flex-wrap: wrap; gap: 9px; }
+        /* Tombolnya melebar merata di ponsel: empat tombol selebar isinya
+           masing-masing membentuk tangga yang tepi kanannya tidak pernah rata.
+
+           min-width: 0 bukan hiasan. Anak kisi bawaannya min-width:auto —
+           selebar isi terkecilnya — dan .dsb-tombol memakai white-space:
+           nowrap, jadi "Simpan Status" menolak menyusut dan tombolnya menjulur
+           KELUAR kartunya. Tidak ada galat, tidak ada bilah gulir: tulisannya
+           sekadar terpotong di tepi layar. */
+        @media (max-width: 575.98px) {
+            .ck-tombol-deret { display: grid; grid-template-columns: 1fr 1fr; }
+            .ck-tombol-deret > * {
+                width: 100%; min-width: 0; justify-content: center;
+                padding: 0 10px; font-size: .8rem;
+            }
+        }
+        .ck-tombol-wa { background: #16a34a; color: #fff; border-color: transparent; }
+        .ck-tombol-wa i.bi { color: inherit; }
+        @media (hover: hover) and (pointer: fine) {
+            .ck-tombol-wa:hover { background: #15803d; color: #fff; border-color: transparent; }
+        }
+
+        /* Riwayat penggantian bukti. */
+        .ck-riwayat-baris {
+            display: flex; align-items: center; justify-content: space-between; gap: 10px;
+            padding: 6px 0; font-size: .78rem; border-top: 1px solid var(--dsb-tepi, #e9edf3);
+        }
+        .ck-riwayat-baris:first-of-type { border-top: 0; }
+    </style>
+
+    {{-- Pembungkus .dsb WAJIB ada, bukan sekadar penanda.
+
+         Seluruh warna bahasa rupa dasbor — tepi, tinta, dan warna redup —
+         hidup sebagai peubah CSS yang ditetapkan PADA kelas .dsb, bukan pada
+         :root. Tanpa pembungkus ini `border: 1px solid var(--dsb-tepi)` jadi
+         rujukan ke peubah yang tidak ada, dan aturan semacam itu tidak
+         dilemahkan melainkan DIBUANG seluruhnya: kotak isian kehilangan
+         tepinya sama sekali, bukan cuma berubah warna.
+
+         Gejalanya tidak menyebut sebabnya. Halaman tetap 200, sebagian besar
+         kartu tetap benar karena menulis warnanya apa adanya, dan yang
+         tersisa cuma satu-dua isian yang "tidak kelihatan kotaknya". --}}
+    <div class="dsb">
+
+    @include('livewire.pages.admin.orcha.partials.galat-dsb')
+
+    @if (empty($bukti))
+        <section class="dsb-bagian">
+            <div class="dsb-rak">
+                <div class="dsb-kartu k-12">
+                    <div class="dsb-kosong">
+                        <span class="dsb-kosong-ikon"><i class="bi bi-cash-coin"></i></span>
+                        <p class="dsb-kosong-judul">Bukti pembayaran ini tidak bisa dibuka</p>
+                        <p class="dsb-kosong-ket">
+                            Mungkin sudah dihapus di Orcha, atau alamatnya salah ketik.
+                        </p>
+                        <a href="{{ route('admin.orcha.pembayaran') }}" wire:navigate class="dsb-tombol is-utama">
+                            <i class="bi bi-arrow-left"></i><span>Kembali ke daftar</span>
+                        </a>
+                    </div>
                 </div>
             </div>
-        @else
+        </section>
+    @else
 
-            @php
-                // Dihitung sekali, dipakai di seluruh lembar: dua jalur ini butuh
-                // halaman yang berbeda, bukan halaman sama dengan sedikit tempelan.
-                $lewatGerbang = ($bukti['kanal'] ?? 'transfer') === 'doku';
-                $tagihanPesanan = $bukti['pesanan']['tagihan'] ?? [];
-                $rincianAtas = $bukti['rincian'] ?? null;
-            @endphp
+        @php
+            // Dihitung sekali, dipakai di seluruh lembar: dua jalur ini butuh
+            // halaman yang berbeda, bukan halaman sama dengan sedikit tempelan.
+            $lewatGerbang = ($bukti['kanal'] ?? 'transfer') === 'doku';
+            $tagihanPesanan = $bukti['pesanan']['tagihan'] ?? [];
+            $rincianAtas = $bukti['rincian'] ?? null;
+            $waPopup = $this->tautanWa($bukti);
+        @endphp
 
-            <div class="card border-0 shadow-sm rounded-4 mb-4">
-                <div class="card-body p-3 p-lg-4">
-                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
-                        <div>
-                            <a href="{{ route('admin.orcha.pembayaran') }}" wire:navigate class="orcha-tautan-balik mb-2">
-                                <i class="bi bi-arrow-left"></i> Semua bukti pembayaran
-                            </a>
-                            {{-- Judulnya mengikuti pekerjaan yang benar-benar ada.
+        <header class="dsb-hero">
+            <div class="dsb-hero-teks">
+                <a href="{{ route('admin.orcha.pembayaran') }}" wire:navigate class="dsb-tautan">
+                    <i class="bi bi-arrow-left"></i> Semua bukti pembayaran
+                </a>
 
-                                 "Cek Bukti Pembayaran" menyuruh admin memeriksa sesuatu.
-                                 Untuk pembayaran gerbang tidak ada yang perlu diperiksa —
-                                 uangnya sudah dipastikan sebelum barisnya lahir — dan judul
-                                 yang menyuruh memeriksa membuat orang mencari-cari bukti
-                                 yang memang tidak akan pernah ada. --}}
-                            <h1 class="gradient-text fw-bold mb-1" style="font-size:1.5rem">
-                                {{ $lewatGerbang ? 'Pembayaran Online' : 'Cek Bukti Pembayaran' }}
-                            </h1>
-                            <div class="d-flex flex-wrap align-items-center gap-2">
-                                <span class="orcha-kode">{{ $bukti['kode'] }}</span>
-                                <span class="text-muted" style="font-size:.82rem">
-                                    {{ $bukti['jenis_label'] }} · dikirim
-                                    {{ \Carbon\Carbon::parse($bukti['dibuat_pada'])->locale('id')->translatedFormat('j M Y, H:i') }}
+                {{-- Judulnya mengikuti pekerjaan yang benar-benar ada.
+
+                     "Cek Bukti Pembayaran" menyuruh admin memeriksa sesuatu.
+                     Untuk pembayaran gerbang tidak ada yang perlu diperiksa —
+                     uangnya sudah dipastikan sebelum barisnya lahir — dan judul
+                     yang menyuruh memeriksa membuat orang mencari-cari bukti
+                     yang memang tidak akan pernah ada. --}}
+                <h1 class="dsb-salam">
+                    {{ $lewatGerbang ? 'Pembayaran Online' : 'Cek Bukti Pembayaran' }}
+                </h1>
+
+                <p class="dsb-hero-ket">
+                    <span class="d-block">
+                        <i class="bi bi-hash me-1"></i>{{ $bukti['kode'] }}
+                        · {{ $bukti['jenis_label'] }}
+                    </span>
+                    <span class="d-block">
+                        Dikirim {{ $tgl($bukti['dibuat_pada'], 'j F Y, H:i') }}
+                    </span>
+                </p>
+            </div>
+
+            <div class="dsb-hero-aksi">
+                <span class="dsb-lencana {{ $lencanaStatus[$bukti['status']] ?? 'is-abu' }}">
+                    {{ $bukti['status_label'] }}
+                </span>
+            </div>
+        </header>
+
+        <section class="dsb-bagian">
+            <div class="dsb-rak">
+                {{-- Kolomnya melebar penuh saat panel bukti tidak ditampilkan.
+
+                     Membiarkannya tetap 7 dari 12 menyisakan separuh halaman
+                     kosong di kanan — dan ruang kosong sebesar itu terbaca
+                     sebagai sesuatu yang gagal dimuat, bukan sebagai
+                     kelegaan. --}}
+                <div class="{{ $lewatGerbang ? 'k-12' : 'k-7' }}">
+                    <div class="dsb-rak">
+                        {{-- Nominal dibesarkan sendiri. Inilah angka yang
+                             dicocokkan dengan mutasi rekening, dan salah baca
+                             satu digit di sini berarti salah menyatakan pesanan
+                             sudah lunas. --}}
+                        <div class="dsb-kartu k-12 ck-nominal">
+                            <div class="dsb-kartu-isi">
+                                {{-- Angka besarnya adalah uang yang BENAR-BENAR
+                                     MASUK, termasuk kode uniknya — itu yang akan
+                                     dicocokkan admin dengan mutasi atau dashboard
+                                     DOKU. Yang masuk ke tagihan lebih kecil, dan
+                                     dipecah tepat di bawahnya supaya selisihnya
+                                     tidak pernah jadi teka-teki. --}}
+                                <span class="dsb-label">
+                                    {{ $lewatGerbang ? 'Uang yang diterima' : 'Nominal yang dikirim' }}
                                 </span>
+                                <div class="ck-nominal-angka">
+                                    Rp {{ number_format($rincianAtas['total'] ?? $bukti['nominal'], 0, ',', '.') }}
+                                </div>
+                                <span class="ck-nominal-tgl">
+                                    <i class="bi bi-calendar-event"></i>
+                                    {{ $tgl($bukti['tanggal_transfer']) ?: 'tanggal transfer tidak diisi' }}
+                                </span>
+
+                                {{-- Pecahan angkanya, untuk pembayaran yang masuk
+                                     lewat gerbang.
+
+                                     Satu angka gelondongan memaksa admin menerka
+                                     berapa uang mukanya dan berapa yang cuma
+                                     penanda — dan pertanyaan itu muncul persis
+                                     saat ia menghitung sisa tagihan pelanggan.
+                                     Menerkanya menghasilkan sisa yang meleset
+                                     beberapa ratus rupiah, cukup untuk membuat
+                                     dua orang berdebat tentang siapa yang salah
+                                     hitung.
+
+                                     Baris transfer manual tidak punya pecahan,
+                                     dan memang tidak seharusnya dikarang:
+                                     nominalnya apa adanya seperti di mutasi. --}}
+                                @if ($rincian = $bukti['rincian'] ?? null)
+                                    <div class="ck-pecahan">
+                                        <div class="ck-pecahan-baris">
+                                            <span>{{ $bukti['jenis_label'] }} — masuk ke tagihan</span>
+                                            <span>Rp {{ number_format($rincian['pokok'], 0, ',', '.') }}</span>
+                                        </div>
+                                        <div class="ck-pecahan-baris is-unik">
+                                            <span>Kode unik <em>(penanda, tidak mengurangi tagihan)</em></span>
+                                            <span>+ {{ number_format($rincian['kode_unik'], 0, ',', '.') }}</span>
+                                        </div>
+                                        <span class="ck-pecahan-tagihan">
+                                            <i class="bi bi-receipt-cutoff"></i> {{ $rincian['invoice'] }}
+                                        </span>
+                                    </div>
+                                @endif
                             </div>
                         </div>
 
-                        <span class="badge orcha-lencana-bayar-{{ $bukti['status'] }}">
-                            {{ $bukti['status_label'] }}
-                        </span>
+                        {{-- Siapa & pesanan apa --}}
+                        <div class="dsb-kartu k-12">
+                            <div class="dsb-kartu-kepala">
+                                <div class="dsb-kartu-kepala-kiri">
+                                    <span class="dsb-ikon is-kecil" style="--c: #2b7fb8"><i class="bi bi-person-vcard"></i></span>
+                                    <div>
+                                        <h2 class="dsb-kartu-judul">Siapa &amp; pesanan apa</h2>
+                                        <span class="dsb-kartu-sub">Nama pengirim sering beda dengan nama pemesan.</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="dsb-kartu-isi">
+                                <div class="dsb-data">
+                                    @foreach ([
+                                        ['bi-person-badge', 'Pengirim', $bukti['atas_nama_pengirim'], null],
+                                        [
+                                            $lewatGerbang ? 'bi-credit-card-2-front' : 'bi-bank',
+                                            $lewatGerbang ? 'Metode pembayaran' : 'Bank pengirim',
+                                            $bukti['bank_pengirim'],
+                                            null,
+                                        ],
+                                        ['bi-person-circle', 'Pemesan', $bukti['pesanan']['nama'] ?? '—', $bukti['pesanan']['whatsapp'] ?? null],
+                                        ['bi-signpost-split', 'Pesanan', $bukti['pesanan']['keterangan'] ?? '—', null],
+                                    ] as [$ikon, $label, $nilai, $tambahan])
+                                        <div class="dsb-data-baris">
+                                            <span class="dsb-data-label"><i class="bi {{ $ikon }}"></i>{{ $label }}</span>
+                                            <span class="dsb-data-nilai">
+                                                {{ $nilai }}
+                                                @if ($tambahan)
+                                                    <span class="ck-samar">{{ $tambahan }}</span>
+                                                @endif
+                                            </span>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
+                        </div>
+
+                        @if ($lewatGerbang)
+                            {{-- Kalimat yang MENUTUP pekerjaan, bukan yang
+                                 menerangkannya.
+
+                                 Admin yang membuka lembar ini sedang bertanya
+                                 "saya harus apa?". Untuk pembayaran gerbang
+                                 jawabannya "tidak ada", dan jawaban itu harus
+                                 datang lebih dulu daripada rinciannya — kalau
+                                 tidak, ia terlanjur membaca semuanya untuk
+                                 mencari pekerjaan yang tidak ada. --}}
+                            <div class="k-12">
+                                <div class="ck-beres">
+                                    {{-- Centangnya SVG, bukan glif bootstrap-icons.
+
+                                         Glif bi-check-lg digambar di bagian atas
+                                         kotak em-nya, jadi line-height:1
+                                         menengahkan KOTAKNYA sementara tintanya
+                                         tetap duduk tinggi. Terlihat jelas saat
+                                         diperbesar 8x: ruang hijau di bawah
+                                         centang lebih lebar daripada di atasnya.
+
+                                         Menambalnya dengan translateY sekian
+                                         piksel berarti menanam angka sihir yang
+                                         akan meleset lagi begitu ukuran kotak
+                                         atau versi ikonnya berubah. Jalur yang
+                                         digambar sendiri di viewBox simetris
+                                         tidak punya masalah itu. --}}
+                                    <span class="ck-beres-ikon">
+                                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                            <path d="M6 12.5 L10.5 17 L18 8" stroke="currentColor"
+                                                stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+                                        </svg>
+                                    </span>
+                                    <div>
+                                        <p class="ck-beres-judul">Sudah masuk — tidak ada yang perlu dikerjakan</p>
+                                        <p class="ck-beres-isi">
+                                            Uangnya dipastikan gerbang pembayaran sebelum catatan ini dibuat.
+                                            Tidak ada yang perlu dicocokkan dengan mutasi, dan memang tidak ada
+                                            berkas bukti untuk dibuka.
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        @endif
+
+                        @unless ($bukti['pesanan'])
+                            {{-- Kode salah ketik tetap masuk. Yang tidak boleh
+                                 terjadi adalah admin menerimanya seolah
+                                 pesanannya jelas. --}}
+                            <div class="dsb-kartu k-12" style="border-color:#fecaca; background:#fef2f2">
+                                <div class="dsb-kartu-isi">
+                                    <span class="dsb-lencana is-merah">
+                                        <i class="bi bi-exclamation-triangle-fill"></i> Kode tidak dikenal
+                                    </span>
+                                    <p class="dsb-kartu-sub mt-2 mb-0">
+                                        Kode <strong>{{ $bukti['kode'] }}</strong> tidak cocok dengan
+                                        pesanan mana pun. Cocokkan dulu dengan pemesannya sebelum
+                                        menerima — uang yang diakui ke pesanan yang salah lebih sulit
+                                        diurai daripada bukti yang ditunda.
+                                    </p>
+                                </div>
+                            </div>
+                        @endunless
+
+                        {{-- Posisi tagihan pesanannya.
+
+                             Inilah yang sebenarnya dicari admin sesudah tahu
+                             pembayarannya masuk: "berarti kurang berapa lagi?".
+                             Selama angka itu tidak ada di sini, ia membuka
+                             halaman pendaftaran hanya untuk satu baris — dan
+                             sebagian menghitungnya di kepala, lalu meleset. --}}
+                        @if ($tagihanPesanan)
+                            <div class="dsb-kartu k-12">
+                                <div class="dsb-kartu-kepala">
+                                    <div class="dsb-kartu-kepala-kiri">
+                                        <span class="dsb-ikon is-kecil" style="--c: #d97706"><i class="bi bi-receipt"></i></span>
+                                        <div>
+                                            <h2 class="dsb-kartu-judul">Posisi tagihan pesanan ini</h2>
+                                            <span class="dsb-kartu-sub">Angkanya dihitung di Orcha.</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="dsb-kartu-isi">
+                                    <div class="ck-tagihan">
+                                        @foreach ([
+                                            ['Total tagihan', $tagihanPesanan['total_teks'], ''],
+                                            ['Sudah dibayar', $tagihanPesanan['sudah_teks'], 'is-masuk'],
+                                            [$tagihanPesanan['lunas'] ? 'Lunas' : 'Sisa', $tagihanPesanan['sisa_teks'], $tagihanPesanan['lunas'] ? 'is-lunas' : 'is-sisa'],
+                                        ] as [$label, $nilai, $rasa])
+                                            <div class="ck-tagihan-sel {{ $rasa }}">
+                                                <span class="ck-tagihan-lbl">{{ $label }}</span>
+                                                <span class="ck-tagihan-nil">{{ $nilai }}</span>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            </div>
+                        @endif
+
+                        @if ($bukti['catatan'])
+                            <div class="dsb-kartu k-12">
+                                <div class="dsb-kartu-isi">
+                                    <span class="dsb-label">Catatan pelanggan</span>
+                                    <div class="ck-kutip mt-1">{{ $bukti['catatan'] }}</div>
+                                </div>
+                            </div>
+                        @endif
                     </div>
                 </div>
-            </div>
 
-            <div class="card border-0 shadow-sm rounded-4">
-                <div class="card-body p-3 p-lg-4">
-    <div class="row g-4">
-        {{-- Kolomnya melebar penuh saat panel bukti tidak ditampilkan.
+                {{-- Seluruh kolom bukti TIDAK ditampilkan untuk pembayaran
+                     gerbang.
 
-             Membiarkannya tetap 7 dari 12 menyisakan separuh halaman kosong di
-             kanan — dan ruang kosong sebesar itu terbaca sebagai sesuatu yang
-             gagal dimuat, bukan sebagai kelegaan. --}}
-        <div class="{{ $lewatGerbang ? 'col-12' : 'col-12 col-lg-7' }}">
-            {{-- Nominal dibesarkan sendiri. Inilah angka yang dicocokkan
-                 dengan mutasi rekening, dan salah baca satu digit di sini
-                 berarti salah menyatakan pesanan sudah lunas. --}}
-            <div class="orcha-cek-nominal">
-                {{-- Angka besarnya adalah uang yang BENAR-BENAR MASUK, termasuk
-                     kode uniknya — itu yang akan dicocokkan admin dengan mutasi
-                     atau dashboard DOKU. Yang masuk ke tagihan lebih kecil, dan
-                     dipecah tepat di bawahnya supaya selisihnya tidak pernah
-                     jadi teka-teki. --}}
-                <div class="orcha-label-kecil">
-                    {{ $lewatGerbang ? 'Uang yang diterima' : 'Nominal yang dikirim' }}
-                </div>
-                <div class="angka">
-                    Rp {{ number_format($rincianAtas['total'] ?? $bukti['nominal'], 0, ',', '.') }}
-                </div>
-                <div class="orcha-cek-tanggal">
-                    <i class="bi bi-calendar-event"></i>
-                    {{ $bukti['tanggal_transfer']
-                        ? \Carbon\Carbon::parse($bukti['tanggal_transfer'])->locale('id')->translatedFormat('j F Y')
-                        : 'tanggal transfer tidak diisi' }}
-                </div>
+                     Kotak gambar kosong bertuliskan "belum ada berkas bukti"
+                     adalah pertanyaan yang tidak punya jawaban: admin
+                     membacanya sebagai sesuatu yang hilang dan mulai
+                     mencarinya. Isian "lampirkan bukti susulan" di bawahnya
+                     lebih buruk lagi — ia menawarkan pekerjaan yang tidak
+                     seharusnya ada. --}}
+                @unless ($lewatGerbang)
+                    <div class="k-5">
+                        <div class="dsb-kartu">
+                            <div class="dsb-kartu-kepala">
+                                <div class="dsb-kartu-kepala-kiri">
+                                    <span class="dsb-ikon is-kecil" style="--c: #7c3aed"><i class="bi bi-receipt-cutoff"></i></span>
+                                    <div>
+                                        <h2 class="dsb-kartu-judul">Bukti transfer</h2>
+                                        <span class="dsb-kartu-sub">Cocokkan nominalnya dengan mutasi rekening.</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="dsb-kartu-isi">
+                                @if ($bukti['bukti'])
+                                    <button type="button" class="ck-bukti"
+                                        data-bukti="{{ $tautanBukti($bukti['bukti']) }}"
+                                        data-bukti-keterangan="{{ $bukti['kode'] }} · {{ $bukti['nominal_formatted'] }} · {{ $bukti['bank_pengirim'] }} a.n. {{ $bukti['atas_nama_pengirim'] }}">
+                                        <img src="{{ $tautanBukti($bukti['bukti']) }}" alt="Bukti transfer">
+                                        <span class="ck-bukti-perbesar">
+                                            <i class="bi bi-arrows-fullscreen"></i> Klik untuk memperbesar
+                                        </span>
+                                    </button>
+                                @else
+                                    <div class="dsb-kosong">
+                                        <span class="dsb-kosong-ikon"><i class="bi bi-image"></i></span>
+                                        <p class="dsb-kosong-judul">Belum ada berkas bukti</p>
+                                        <p class="dsb-kosong-ket">
+                                            Pelanggan tidak melampirkannya, atau catatan ini dibuat
+                                            admin tanpa gambar.
+                                        </p>
+                                    </div>
+                                @endif
 
-                {{-- Pecahan angkanya, untuk pembayaran yang masuk lewat gerbang.
+                                {{-- Bukti susulan, atau pengganti bukti yang
+                                     sudah ada.
 
-                     Satu angka gelondongan memaksa admin menerka berapa uang
-                     mukanya dan berapa yang cuma penanda — dan pertanyaan itu
-                     muncul persis saat ia menghitung sisa tagihan pelanggan.
-                     Menerkanya menghasilkan sisa yang meleset beberapa ratus
-                     rupiah, cukup untuk membuat dua orang berdebat tentang
-                     siapa yang salah hitung.
+                                     Sebelum ini satu-satunya jalur yang menerima
+                                     berkas adalah pencatatan pembayaran BARU.
+                                     Admin yang lupa melampirkan buktinya tinggal
+                                     punya dua pilihan, dan dua-duanya buruk:
+                                     mencatat ulang — yang menghitung uangnya dua
+                                     kali sehingga tagihannya salah — atau
+                                     membiarkannya tanpa gambar. --}}
+                                <div class="dsb-medan mt-3">
+                                    <label class="dsb-label" for="ck-bukti-baru">
+                                        {{ $bukti['bukti'] ? 'Ganti bukti' : 'Lampirkan bukti susulan' }}
+                                    </label>
 
-                     Baris transfer manual tidak punya pecahan, dan memang tidak
-                     seharusnya dikarang: nominalnya apa adanya seperti di
-                     mutasi. --}}
-                @if ($rincian = $bukti['rincian'] ?? null)
-                    <div class="orcha-cek-pecahan">
-                        <div class="baris">
-                            <span>{{ $bukti['jenis_label'] }} — masuk ke tagihan</span>
-                            <span>Rp {{ number_format($rincian['pokok'], 0, ',', '.') }}</span>
-                        </div>
-                        <div class="baris unik">
-                            <span>Kode unik <em>(penanda, tidak mengurangi tagihan)</em></span>
-                            <span>+ {{ number_format($rincian['kode_unik'], 0, ',', '.') }}</span>
-                        </div>
-                        <div class="tagihan">
-                            <i class="bi bi-receipt-cutoff"></i> {{ $rincian['invoice'] }}
-                        </div>
-                    </div>
-                @endif
-            </div>
+                                    <input type="file" id="ck-bukti-baru" accept="image/*" wire:model="buktiBaru"
+                                        class="dsb-isian @error('buktiBaru') is-galat @enderror">
 
-            <div class="orcha-cek-kartu">
-                <div class="kepala">Siapa &amp; pesanan apa</div>
-            <div class="row g-3">
-                @foreach ([
-                    ['bi-person-badge', 'Pengirim', $bukti['atas_nama_pengirim'], null],
-                    [
-                        ($bukti['kanal'] ?? 'transfer') === 'doku' ? 'bi-credit-card-2-front' : 'bi-bank',
-                        ($bukti['kanal'] ?? 'transfer') === 'doku' ? 'Metode pembayaran' : 'Bank pengirim',
-                        $bukti['bank_pengirim'],
-                        null,
-                    ],
-                    ['bi-person-circle', 'Pemesan', $bukti['pesanan']['nama'] ?? '—', $bukti['pesanan']['whatsapp'] ?? null],
-                    ['bi-signpost-split', 'Pesanan', $bukti['pesanan']['keterangan'] ?? '—', null],
-                ] as [$ikon, $label, $nilai, $tambahan])
-                    <div class="col-6">
-                        <div class="orcha-cek-fakta">
-                            <span class="orcha-cek-ikon"><i class="bi {{ $ikon }}"></i></span>
-                            <div>
-                                <div class="orcha-label-kecil">{{ $label }}</div>
-                                <div class="fw-bold">{{ $nilai }}</div>
-                                @if ($tambahan)
-                                    <div class="text-muted" style="font-size:.76rem">
-                                        {{ $tambahan }}</div>
+                                    <div wire:loading wire:target="buktiBaru,unggahBukti" class="dsb-label-ket">
+                                        <span class="dsb-putar" aria-hidden="true"></span> Mengunggah…
+                                    </div>
+
+                                    @error('buktiBaru')
+                                        <div class="dsb-galat">{{ $message }}</div>
+                                    @else
+                                        <div wire:loading.remove wire:target="buktiBaru,unggahBukti" class="dsb-label-ket">
+                                            {{ $bukti['bukti']
+                                                ? 'Yang lama tetap tersimpan, tidak dihapus.'
+                                                : 'Tangkapan layar mutasi rekening.' }}
+                                        </div>
+                                    @enderror
+
+                                    @if ($buktiBaru)
+                                        <button type="button" wire:click="unggahBukti"
+                                            wire:loading.attr="disabled" wire:target="unggahBukti"
+                                            class="dsb-tombol is-utama mt-2">
+                                            <i class="bi bi-cloud-arrow-up"></i><span>Simpan bukti</span>
+                                        </button>
+                                    @endif
+                                </div>
+
+                                {{-- Riwayat penggantian.
+
+                                     Catatan uang yang buktinya berganti
+                                     diam-diam adalah hal yang paling sulit
+                                     dijelaskan saat dipersoalkan — dan yang
+                                     mempersoalkannya biasanya bukan kita. --}}
+                                @if (! empty($bukti['bukti_riwayat']))
+                                    <div class="mt-3">
+                                        <span class="dsb-label">
+                                            <i class="bi bi-clock-history"></i>
+                                            Bukti sebelumnya ({{ count($bukti['bukti_riwayat']) }})
+                                        </span>
+
+                                        @foreach ($bukti['bukti_riwayat'] as $lama)
+                                            <div class="ck-riwayat-baris">
+                                                <span class="ck-samar">
+                                                    Diganti
+                                                    {{ $lama['diganti_pada']
+                                                        ? \Carbon\Carbon::parse($lama['diganti_pada'])->locale('id')->diffForHumans()
+                                                        : '—' }}
+                                                    @if ($lama['oleh'])
+                                                        · oleh {{ $lama['oleh'] }}
+                                                    @endif
+                                                </span>
+
+                                                @if ($lama['bukti'])
+                                                    <a class="dsb-tautan" href="{{ $tautanBukti($lama['bukti']) }}"
+                                                        target="_blank" rel="noopener">Lihat</a>
+                                                @endif
+                                            </div>
+                                        @endforeach
+                                    </div>
                                 @endif
                             </div>
                         </div>
                     </div>
-                @endforeach
+                @endunless
             </div>
-            </div>
+        </section>
 
-            @if ($lewatGerbang)
-                {{-- Kalimat yang MENUTUP pekerjaan, bukan yang menerangkannya.
+        {{-- Formulir keputusan: pusat perhatian di jalur manual, disembunyikan
+             di jalur gerbang.
 
-                     Admin yang membuka lembar ini sedang bertanya "saya harus
-                     apa?". Untuk pembayaran gerbang jawabannya "tidak ada", dan
-                     jawaban itu harus datang lebih dulu daripada rinciannya —
-                     kalau tidak, ia terlanjur membaca semuanya untuk mencari
-                     pekerjaan yang tidak ada. --}}
-                <div class="orcha-cek-beres">
-                    {{-- Centangnya SVG, bukan glif bootstrap-icons.
-
-                         Glif bi-check-lg digambar di bagian atas kotak em-nya,
-                         jadi line-height:1 menengahkan KOTAKNYA sementara
-                         tintanya tetap duduk tinggi. Terlihat jelas saat
-                         diperbesar 8x: ruang hijau di bawah centang lebih lebar
-                         daripada di atasnya.
-
-                         Menambalnya dengan translateY sekian piksel berarti
-                         menanam angka sihir yang akan meleset lagi begitu ukuran
-                         kotak atau versi ikonnya berubah. Jalur yang digambar
-                         sendiri di viewBox simetris tidak punya masalah itu:
-                         tengahnya benar menurut bentuknya, bukan menurut
-                         metrik fontnya. --}}
-                    <span class="ikon">
-                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                            <path d="M6 12.5 L10.5 17 L18 8" stroke="currentColor"
-                                stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-                        </svg>
-                    </span>
-                    <div>
-                        <p class="judul">Sudah masuk — tidak ada yang perlu dikerjakan</p>
-                        <p class="isi">
-                            Uangnya dipastikan gerbang pembayaran sebelum catatan ini dibuat.
-                            Tidak ada yang perlu dicocokkan dengan mutasi, dan memang tidak ada
-                            berkas bukti untuk dibuka.
-                        </p>
-                    </div>
-                </div>
-            @endif
-
-            @unless ($bukti['pesanan'])
-                {{-- Kode salah ketik tetap masuk. Yang tidak boleh terjadi
-                     adalah admin menerimanya seolah pesanannya jelas. --}}
-                <div class="orcha-alasan orcha-alasan-tinggi mt-3">
-                    <span class="orcha-label-kecil orcha-ikon-teks" style="color:#b91c1c">
-                        <i class="bi bi-exclamation-triangle-fill"></i> Kode tidak dikenal
-                    </span>
-                    <div style="font-size:.84rem" class="mt-1">
-                        Kode <strong>{{ $bukti['kode'] }}</strong> tidak cocok dengan
-                        pesanan mana pun. Cocokkan dulu dengan pemesannya sebelum
-                        menerima — uang yang diakui ke pesanan yang salah lebih sulit
-                        diurai daripada bukti yang ditunda.
-                    </div>
-                </div>
-            @endunless
-
-            {{-- Posisi tagihan pesanannya.
-
-                 Inilah yang sebenarnya dicari admin sesudah tahu pembayarannya
-                 masuk: "berarti kurang berapa lagi?". Selama angka itu tidak ada
-                 di sini, ia membuka halaman pendaftaran hanya untuk satu baris —
-                 dan sebagian menghitungnya di kepala, lalu meleset. --}}
-            @if ($tagihanPesanan)
-                <div class="orcha-cek-kartu orcha-cek-posisi">
-                    <div class="kepala">Posisi tagihan pesanan ini</div>
-                    <div class="kotak">
-                        @foreach ([
-                            ['Total tagihan', $tagihanPesanan['total_teks'], ''],
-                            ['Sudah dibayar', $tagihanPesanan['sudah_teks'], 'masuk'],
-                            [$tagihanPesanan['lunas'] ? 'Lunas' : 'Sisa', $tagihanPesanan['sisa_teks'], $tagihanPesanan['lunas'] ? 'lunas' : 'sisa'],
-                        ] as [$label, $nilai, $rasa])
-                            <div class="sel {{ $rasa }}">
-                                <span class="lbl">{{ $label }}</span>
-                                <span class="nil">{{ $nilai }}</span>
+             Menawarkan "Diterima / Ditolak" untuk uang yang sudah ada di
+             rekening bukan cuma mubazir — ia mengundang admin menolak
+             pembayaran yang nyata, dan akibatnya menimpa pelanggan yang tidak
+             melakukan kesalahan apa pun. Kemampuannya tetap ada untuk keadaan
+             langka (sengketa, dana dikembalikan), tetapi harus dibuka dengan
+             sengaja. --}}
+        <section class="dsb-bagian">
+            <div class="dsb-rak">
+                <div class="dsb-kartu k-12">
+                    @if ($lewatGerbang)
+                        <div class="dsb-kartu-isi">
+                            <details class="ck-lipat">
+                                <summary><i class="bi bi-sliders"></i> Perlu mengubah status pembayaran ini?</summary>
+                                <p class="mt-2">
+                                    Hanya untuk keadaan langka seperti sengketa atau dana yang
+                                    dikembalikan. Dalam keadaan biasa, biarkan apa adanya.
+                                </p>
+                    @else
+                        <div class="dsb-kartu-kepala">
+                            <div class="dsb-kartu-kepala-kiri">
+                                <span class="dsb-ikon is-kecil" style="--c: #16a34a"><i class="bi bi-clipboard-check"></i></span>
+                                <div>
+                                    <h2 class="dsb-kartu-judul">Keputusan</h2>
+                                    <span class="dsb-kartu-sub">Tersimpan ke Orcha, lalu pelanggan dikabari lewat email.</span>
+                                </div>
                             </div>
+                        </div>
+                        <div class="dsb-kartu-isi">
+                    @endif
+
+                    {{-- Ditampilkan sebagai pilihan berdampingan, bukan daftar
+                         turun. Menerima dan menolak adalah dua tindakan yang
+                         berbeda akibatnya, jadi keduanya pantas terlihat
+                         sekaligus — bukan bersembunyi di balik satu klik. --}}
+                    <div class="ck-putusan mt-2">
+                        @foreach ($pilihanStatus as $kunci => $label)
+                            <label class="ck-pilih-{{ $kunci }}">
+                                {{-- @checked ditulis sendiri: tanpa itu tidak ada
+                                     satu pun pilihan yang tersorot saat lembar ini
+                                     dibuka, dan admin tidak bisa melihat status
+                                     yang berlaku sekarang — padahal itu titik
+                                     tolak keputusannya. --}}
+                                <input type="radio" wire:model="statusBaru"
+                                    value="{{ $kunci }}" @checked($statusBaru === $kunci)>
+                                <span>
+                                    <i class="bi {{ ['menunggu' => 'bi-hourglass-split', 'diterima' => 'bi-check-circle-fill', 'ditolak' => 'bi-x-circle-fill'][$kunci] ?? 'bi-circle' }}"></i>
+                                    {{ $label }}
+                                </span>
+                            </label>
                         @endforeach
                     </div>
-                </div>
-            @endif
 
-            @if ($bukti['catatan'])
-                <div class="mt-3">
-                    <div class="orcha-label-kecil mb-1">Catatan pelanggan</div>
-                    <div class="orcha-cek-catatan">{{ $bukti['catatan'] }}</div>
-                </div>
-            @endif
-        </div>
+                    {{-- Pratayang pesan WhatsApp.
 
-        {{-- Seluruh kolom bukti TIDAK ditampilkan untuk pembayaran gerbang.
+                         Ditampilkan langsung di halaman, bukan lewat tautan.
+                         Isinya teks yang sama persis dengan yang akan dikirim,
+                         jadi apa yang terlihat di sini adalah yang benar-benar
+                         dihasilkan server.
 
-             Kotak gambar kosong bertuliskan "belum ada berkas bukti" adalah
-             pertanyaan yang tidak punya jawaban: admin membacanya sebagai
-             sesuatu yang hilang dan mulai mencarinya. Isian "lampirkan bukti
-             susulan" di bawahnya lebih buruk lagi — ia menawarkan pekerjaan
-             yang tidak seharusnya ada. --}}
-        @unless ($lewatGerbang)
-        <div class="col-12 col-lg-5">
-            <div class="orcha-label-kecil mb-1">Bukti transfer</div>
-            @if ($bukti['bukti'])
-                <div class="orcha-cek-bukti"
-                    data-bukti="{{ $tautanBukti($bukti['bukti']) }}"
-                    data-bukti-keterangan="{{ $bukti['kode'] }} · {{ $bukti['nominal_formatted'] }} · {{ $bukti['bank_pengirim'] }} a.n. {{ $bukti['atas_nama_pengirim'] }}">
-                    <img src="{{ $tautanBukti($bukti['bukti']) }}" alt="Bukti transfer">
-                    <span class="orcha-cek-perbesar">
-                        <i class="bi bi-arrows-fullscreen"></i> Klik untuk memperbesar
-                    </span>
-                </div>
-            @else
-                <div class="orcha-cek-kosong">
-                    <div class="empty-state-icon-wrapper mx-auto mb-2">
-                        <i class="bi bi-image"></i>
-                    </div>
-                    <p class="text-muted mb-0" style="font-size:.84rem">
-                        Belum ada berkas bukti — pelanggan tidak melampirkannya,
-                        atau catatan ini dibuat admin tanpa gambar.
-                    </p>
-                </div>
-            @endif
+                         Ini sekaligus alat pembanding: bila emojinya utuh di
+                         sini tetapi berantakan setelah masuk WhatsApp, yang
+                         keliru bukan penyusunan pesannya melainkan cara aplikasi
+                         WhatsApp membaca tautan — dan tombol Salin di bawah
+                         adalah jalan keluarnya. --}}
+                    <details class="ck-lipat mt-3">
+                        <summary><i class="bi bi-eye"></i> Lihat pesan yang akan dikirim</summary>
+                        {{-- Isinya diisi skrip perakit emoji. Cadangannya teks
+                             tanpa emoji, supaya kotak ini tidak pernah kosong
+                             maupun menampilkan penanda mentah. --}}
+                        <pre data-wa-pratayang="{{ $this->pesanWa($bukti) }}">{{ $this->pesanWaPolos($bukti) }}</pre>
+                        <p>
+                            Emoji di atas tampil benar? Berarti pesannya memang benar.
+                            Bila di WhatsApp berubah jadi tanda tanya, pakai
+                            <strong>Salin Pesan</strong> lalu tempel (⌘V) di sana.
+                        </p>
+                    </details>
 
-            {{-- Bukti susulan, atau pengganti bukti yang sudah ada.
+                    <div class="dsb-medan mt-3">
+                        {{-- Labelnya HARUS menyebut siapa yang membacanya, dan
+                             jawabannya berubah menurut keputusan yang dipilih.
 
-                 Sebelum ini satu-satunya jalur yang menerima berkas adalah
-                 pencatatan pembayaran BARU. Admin yang lupa melampirkan
-                 buktinya tinggal punya dua pilihan, dan dua-duanya buruk:
-                 mencatat ulang — yang menghitung uangnya dua kali sehingga
-                 tagihannya salah — atau membiarkannya tanpa gambar. --}}
-            <div class="mt-3">
-                <label class="form-label small fw-semibold">
-                    {{ $bukti['bukti'] ? 'Ganti bukti' : 'Lampirkan bukti susulan' }}
-                </label>
+                             Sebelumnya tertulis "ikut terbaca oleh admin lain" —
+                             kalimat yang mengundang orang menuliskan hal
+                             internal: dugaan, pengingat, nama rekan yang harus
+                             mengecek. Padahal isinya ikut tercetak di kwitansi
+                             pelanggan. Janji yang dilanggar diam-diam seperti itu
+                             baru ketahuan setelah ada pelanggan membaca sesuatu
+                             yang tidak pernah ditujukan padanya.
 
-                <input type="file" accept="image/*" wire:model="buktiBaru"
-                    class="form-control form-control-sm @error('buktiBaru') is-invalid @enderror">
+                             Sekarang catatannya memang internal — kecuali saat
+                             Ditolak, dan di situ peringatannya berdiri terang di
+                             depan mata. --}}
+                        <label class="dsb-label ck-label-rangkap" for="ck-catatan-admin">
+                            Catatan admin
+                            @if ($statusBaru === 'ditolak')
+                                <span class="ck-terbaca">
+                                    <i class="bi bi-exclamation-triangle-fill"></i> dibaca pelanggan
+                                </span>
+                            @else
+                                <span class="ck-samar">(internal — hanya dibaca admin)</span>
+                            @endif
+                        </label>
 
-                <div wire:loading wire:target="buktiBaru,unggahBukti" class="form-text">
-                    <span class="spinner-border spinner-border-sm me-1" role="status"
-                        aria-hidden="true"></span>Mengunggah…
-                </div>
+                        <input type="text" id="ck-catatan-admin" class="dsb-isian" wire:model="catatanAdmin"
+                            placeholder="Mis. cocok dengan mutasi rekening 15 Agu.">
 
-                @error('buktiBaru')
-                    <div class="invalid-feedback d-block">{{ $message }}</div>
-                @else
-                    <div wire:loading.remove wire:target="buktiBaru,unggahBukti" class="form-text">
-                        {{ $bukti['bukti']
-                            ? 'Yang lama tetap tersimpan, tidak dihapus.'
-                            : 'Tangkapan layar mutasi rekening.' }}
-                    </div>
-                @enderror
-
-                @if ($buktiBaru)
-                    <button type="button" wire:click="unggahBukti"
-                        wire:loading.attr="disabled" wire:target="unggahBukti"
-                        class="orcha-btn orcha-btn-utama orcha-btn-kecil mt-2">
-                        <i class="bi bi-cloud-arrow-up"></i>
-                        Simpan bukti
-                    </button>
-                @endif
-            </div>
-
-            {{-- Riwayat penggantian.
-
-                 Catatan uang yang buktinya berganti diam-diam adalah hal yang
-                 paling sulit dijelaskan saat dipersoalkan — dan yang
-                 mempersoalkannya biasanya bukan kita. --}}
-            @if (! empty($bukti['bukti_riwayat']))
-                <div class="mt-3">
-                    <div class="orcha-label-kecil mb-1">
-                        <i class="bi bi-clock-history"></i>
-                        Bukti sebelumnya ({{ count($bukti['bukti_riwayat']) }})
-                    </div>
-
-                    @foreach ($bukti['bukti_riwayat'] as $lama)
-                        <div class="d-flex align-items-center justify-content-between gap-2 py-1"
-                            style="font-size:.78rem">
-                            <span class="text-muted">
-                                Diganti
-                                {{ $lama['diganti_pada']
-                                    ? \Carbon\Carbon::parse($lama['diganti_pada'])->locale('id')->diffForHumans()
-                                    : '—' }}
-                                @if ($lama['oleh'])
-                                    · oleh {{ $lama['oleh'] }}
-                                @endif
-                            </span>
-
-                            @if ($lama['bukti'])
-                                <a href="{{ $tautanBukti($lama['bukti']) }}" target="_blank" rel="noopener">
-                                    Lihat
-                                </a>
+                        <div class="dsb-label-ket">
+                            @if ($statusBaru === 'ditolak')
+                                <strong style="color:#b91c1c">Kalimat ini dikirim ke pelanggan.</strong>
+                                Tuliskan apa yang perlu ia perbaiki, bukan catatan untuk rekan Anda.
+                            @else
+                                Tidak ikut ke kwitansi maupun email pelanggan. Satu-satunya
+                                pengecualian: bila statusnya <strong>Ditolak</strong>, catatan ini
+                                menjadi alasan yang dikirim kepadanya.
                             @endif
                         </div>
-                    @endforeach
-                </div>
-            @endif
-        </div>
-        @endunless
-    </div>
-
-    {{-- Formulir keputusan: pusat perhatian di jalur manual, disembunyikan di
-         jalur gerbang.
-
-         Menawarkan "Diterima / Ditolak" untuk uang yang sudah ada di rekening
-         bukan cuma mubazir — ia mengundang admin menolak pembayaran yang nyata,
-         dan akibatnya menimpa pelanggan yang tidak melakukan kesalahan apa pun.
-         Kemampuannya tetap ada untuk keadaan langka (sengketa, dana
-         dikembalikan), tetapi harus dibuka dengan sengaja. --}}
-    @if ($lewatGerbang)
-        <details class="orcha-cek-lanjut">
-            <summary><i class="bi bi-sliders"></i> Perlu mengubah status pembayaran ini?</summary>
-            <p class="ket">
-                Hanya untuk keadaan langka seperti sengketa atau dana yang dikembalikan.
-                Dalam keadaan biasa, biarkan apa adanya.
-            </p>
-    @endif
-
-    <div class="orcha-cek-putus">
-        <div class="orcha-label-kecil mb-2">Keputusan</div>
-
-        {{-- Ditampilkan sebagai pilihan berdampingan, bukan daftar
-             turun. Menerima dan menolak adalah dua tindakan yang
-             berbeda akibatnya, jadi keduanya pantas terlihat
-             sekaligus — bukan bersembunyi di balik satu klik. --}}
-        <div class="orcha-cek-pilihan">
-            @foreach ($pilihanStatus as $kunci => $label)
-                <label class="orcha-cek-status orcha-cek-status-{{ $kunci }}">
-                    {{-- @checked ditulis sendiri: tanpa itu tidak ada satu
-                         pun pilihan yang tersorot saat lembar ini dibuka,
-                         dan admin tidak bisa melihat status yang berlaku
-                         sekarang — padahal itu titik tolak keputusannya. --}}
-                    <input type="radio" wire:model="statusBaru"
-                        value="{{ $kunci }}" @checked($statusBaru === $kunci)>
-                    <span>
-                        <i
-                            class="bi {{ ['menunggu' => 'bi-hourglass-split', 'diterima' => 'bi-check-circle-fill', 'ditolak' => 'bi-x-circle-fill'][$kunci] ?? 'bi-circle' }}"></i>
-                        {{ $label }}
-                    </span>
-                </label>
-            @endforeach
-        </div>
-
-        {{-- Pratayang pesan WhatsApp.
-
-             Ditampilkan langsung di halaman, bukan lewat tautan. Isinya
-             teks yang sama persis dengan yang akan dikirim, jadi apa yang
-             terlihat di sini adalah yang benar-benar dihasilkan server.
-
-             Ini sekaligus alat pembanding: bila emojinya utuh di sini
-             tetapi berantakan setelah masuk WhatsApp, yang keliru bukan
-             penyusunan pesannya melainkan cara aplikasi WhatsApp membaca
-             tautan — dan tombol Salin di bawah adalah jalan keluarnya. --}}
-        <details class="orcha-cek-pratayang mt-3">
-            <summary>
-                <i class="bi bi-eye"></i> Lihat pesan yang akan dikirim
-            </summary>
-            {{-- Isinya diisi skrip perakit emoji. Cadangannya teks
-                 tanpa emoji, supaya kotak ini tidak pernah kosong
-                 maupun menampilkan penanda mentah. --}}
-            <pre data-wa-pratayang="{{ $this->pesanWa($bukti) }}">{{ $this->pesanWaPolos($bukti) }}</pre>
-            <p class="mb-0">
-                Emoji di atas tampil benar? Berarti pesannya memang benar.
-                Bila di WhatsApp berubah jadi tanda tanya, pakai
-                <strong>Salin Pesan</strong> lalu tempel (⌘V) di sana.
-            </p>
-        </details>
-
-        <div class="mt-3">
-            {{-- Labelnya HARUS menyebut siapa yang membacanya, dan jawabannya
-                 berubah menurut keputusan yang dipilih.
-
-                 Sebelumnya tertulis "ikut terbaca oleh admin lain" — kalimat
-                 yang mengundang orang menuliskan hal internal: dugaan,
-                 pengingat, nama rekan yang harus mengecek. Padahal isinya ikut
-                 tercetak di kwitansi pelanggan. Janji yang dilanggar diam-diam
-                 seperti itu baru ketahuan setelah ada pelanggan membaca sesuatu
-                 yang tidak pernah ditujukan padanya.
-
-                 Sekarang catatannya memang internal — kecuali saat Ditolak,
-                 dan di situ peringatannya berdiri terang di depan mata. --}}
-            <label class="form-label small fw-semibold mb-1">
-                Catatan admin
-                @if ($statusBaru === 'ditolak')
-                    <span class="orcha-catatan-terbaca">
-                        <i class="bi bi-exclamation-triangle-fill"></i> dibaca pelanggan
-                    </span>
-                @else
-                    <span class="text-muted fw-normal">(internal — hanya dibaca admin)</span>
-                @endif
-            </label>
-            <input type="text" class="form-control" wire:model="catatanAdmin"
-                placeholder="Mis. cocok dengan mutasi rekening 15 Agu.">
-            <div class="form-text">
-                @if ($statusBaru === 'ditolak')
-                    <strong class="text-danger">Kalimat ini dikirim ke pelanggan.</strong>
-                    Tuliskan apa yang perlu ia perbaiki, bukan catatan untuk rekan Anda.
-                @else
-                    Tidak ikut ke kwitansi maupun email pelanggan. Satu-satunya
-                    pengecualian: bila statusnya <strong>Ditolak</strong>, catatan ini
-                    menjadi alasan yang dikirim kepadanya.
-                @endif
-            </div>
-        </div>
-    </div>
-
-    @if ($lewatGerbang)
-        </details>
-    @endif
-                </div>
-
-                {{-- Kaki lembar: keputusannya disimpan di sini, dan kabar ke
-                     pelanggan berangkat dari sini juga. --}}
-                <div class="card-footer bg-transparent border-0 p-3 p-lg-4 pt-0">
-                    {{-- Disebutkan sebelum tombolnya ditekan, bukan sesudah: yang
-                         menerima email adalah pelanggan, dan email tidak bisa ditarik. --}}
-                    <div class="orcha-alasan orcha-alasan-tenang mb-3">
-                        <i class="bi bi-envelope"></i>
-                        @if ($lewatGerbang)
-                            Pelanggan sudah menerima tanda terimanya lewat email begitu
-                            pembayaran ini masuk.
-                        @else
-                            Pelanggan otomatis dikabari lewat email setelah status disimpan.
-                        @endif
                     </div>
 
-                    {{-- Kabar WhatsApp bersebelahan dengan Simpan: begitu statusnya
-                         diputuskan, mengabari pelanggan adalah langkah berikutnya yang
-                         wajar — bukan sesuatu yang harus dicari lagi di daftar.
+                    @if ($lewatGerbang)
+                            </details>
+                        </div>
+                    @else
+                        </div>
+                    @endif
 
-                         Isinya mengikuti status yang TERSIMPAN, bukan yang baru dipilih
-                         di layar. Mengabari "sudah diterima" untuk sesuatu yang belum
-                         disimpan berarti menjanjikan yang belum tercatat. --}}
-                    @php $waPopup = $this->tautanWa($bukti); @endphp
-
-                    <div class="row g-2">
-                        <div class="{{ $waPopup ? 'col-6 col-lg-3' : 'col-6' }}">
-                            <a href="{{ route('admin.orcha.pembayaran') }}" wire:navigate
-                                class="orcha-btn orcha-btn-lembut orcha-tombol-lembar">
-                                {{-- "Batal" hanya benar bila ada yang sedang dikerjakan.
-                                     Di lembar yang cuma dibaca, kata itu membuat orang
-                                     mengira ia sedang membatalkan pembayarannya. --}}
-                                <i class="bi bi-arrow-left"></i>
-                                {{ $lewatGerbang ? 'Kembali' : 'Batal' }}
-                            </a>
+                    {{-- Kaki lembar: keputusannya disimpan di sini, dan kabar ke
+                         pelanggan berangkat dari sini juga. --}}
+                    <div class="dsb-kartu-isi" style="padding-top:0">
+                        {{-- Disebutkan sebelum tombolnya ditekan, bukan sesudah:
+                             yang menerima email adalah pelanggan, dan email tidak
+                             bisa ditarik. --}}
+                        <div class="ck-kabar mb-3">
+                            <i class="bi bi-envelope"></i>
+                            <span>
+                                @if ($lewatGerbang)
+                                    Pelanggan sudah menerima tanda terimanya lewat email begitu
+                                    pembayaran ini masuk.
+                                @else
+                                    Pelanggan otomatis dikabari lewat email setelah status disimpan.
+                                @endif
+                            </span>
                         </div>
 
-                        @if ($waPopup)
-                            {{-- Tombol salin berdiri sendiri, tidak hanya menumpang di
-                                 tombol WA. Bila emojinya berantakan di aplikasi WhatsApp,
-                                 inilah jalan yang pasti: menempel memindahkan karakter
-                                 yang sama persis, tanpa sandi yang perlu dibaca ulang. --}}
-                            <div class="col-6 col-lg-3">
-                                <button type="button"
-                                    class="orcha-btn orcha-btn-lembut orcha-tombol-lembar"
+                        {{-- Kabar WhatsApp bersebelahan dengan Simpan: begitu
+                             statusnya diputuskan, mengabari pelanggan adalah
+                             langkah berikutnya yang wajar — bukan sesuatu yang
+                             harus dicari lagi di daftar.
+
+                             Isinya mengikuti status yang TERSIMPAN, bukan yang
+                             baru dipilih di layar. Mengabari "sudah diterima"
+                             untuk sesuatu yang belum disimpan berarti menjanjikan
+                             yang belum tercatat. --}}
+                        <div class="ck-tombol-deret">
+                            <a href="{{ route('admin.orcha.pembayaran') }}" wire:navigate class="dsb-tombol is-lembut">
+                                {{-- "Batal" hanya benar bila ada yang sedang
+                                     dikerjakan. Di lembar yang cuma dibaca, kata
+                                     itu membuat orang mengira ia sedang
+                                     membatalkan pembayarannya. --}}
+                                <i class="bi bi-arrow-left"></i>
+                                <span>{{ $lewatGerbang ? 'Kembali' : 'Batal' }}</span>
+                            </a>
+
+                            @if ($waPopup)
+                                {{-- Tombol salin berdiri sendiri, tidak hanya
+                                     menumpang di tombol WA. Bila emojinya
+                                     berantakan di aplikasi WhatsApp, inilah jalan
+                                     yang pasti: menempel memindahkan karakter yang
+                                     sama persis, tanpa sandi yang perlu dibaca
+                                     ulang. --}}
+                                <button type="button" class="dsb-tombol is-lembut"
                                     data-wa-pesan="{{ $this->pesanWa($bukti) }}"
                                     title="Salin teks pesannya untuk ditempel di WhatsApp">
-                                    <i class="bi bi-clipboard"></i> Salin Pesan
+                                    <i class="bi bi-clipboard"></i><span>Salin Pesan</span>
                                 </button>
-                            </div>
 
-                            <div class="col-6 col-lg-3">
                                 <a href="{{ $waPopup }}" target="_blank" rel="noopener"
-                                    class="orcha-btn orcha-btn-wa orcha-tombol-lembar"
+                                    class="dsb-tombol ck-tombol-wa"
                                     data-wa-pesan="{{ $this->pesanWa($bukti) }}">
-                                    <i class="bi bi-whatsapp"></i> Kabari via WA
+                                    <i class="bi bi-whatsapp"></i><span>Kabari via WA</span>
                                 </a>
-                            </div>
-                        @endif
+                            @endif
 
-                        <div class="{{ $waPopup ? 'col-6 col-lg-3' : 'col-6' }}">
                             {{-- Ikonnya berganti pemintal selama disimpan.
 
-                                 Menyimpan status berarti menembak Orcha, dan Orcha
-                                 sekaligus mengirim email ke pelanggan — jadi jedanya
-                                 terasa. Tombol yang tidak berubah apa-apa selama itu
-                                 membuat admin mengira tekanannya tidak masuk lalu
-                                 menekannya lagi, dan email keduanya sudah berangkat
-                                 sebelum ia sempat menyesal.
+                                 Menyimpan status berarti menembak Orcha, dan
+                                 Orcha sekaligus mengirim email ke pelanggan —
+                                 jadi jedanya terasa. Tombol yang tidak berubah
+                                 apa-apa selama itu membuat admin mengira
+                                 tekanannya tidak masuk lalu menekannya lagi, dan
+                                 email keduanya sudah berangkat sebelum ia sempat
+                                 menyesal.
 
-                                 Menyasar simpan() secara khusus: tanpa itu, tombol ini
-                                 ikut memintal setiap kali ada permintaan lain di
-                                 halaman yang sama. --}}
-                            <button type="button" class="orcha-btn orcha-btn-utama orcha-tombol-lembar"
+                                 Menyasar simpan() secara khusus: tanpa itu,
+                                 tombol ini ikut memintal setiap kali ada
+                                 permintaan lain di halaman yang sama. --}}
+                            <button type="button" class="dsb-tombol is-utama"
                                 wire:click="simpan" wire:target="simpan" wire:loading.attr="disabled">
-                                <span wire:loading.remove wire:target="simpan">
+                                <span wire:loading.remove wire:target="simpan" class="orcha-ikon-teks">
                                     <i class="bi bi-save"></i> Simpan Status
                                 </span>
-                                {{-- Tanpa kelas display apa pun.
+                                {{-- .orcha-ikon-teks, BUKAN .d-inline-flex
+                                     milik Bootstrap.
 
-                                     .d-inline-flex milik Bootstrap memakai !important,
-                                     dan itu mengalahkan aturan penyembunyi di partial
-                                     gaya — pemintalnya akan tergambar dari awal justru
-                                     karena kelas tata letaknya. Jaraknya diatur margin,
-                                     yang tidak menyentuh display sama sekali. --}}
-                                <span wire:loading wire:target="simpan">
-                                    <span class="spinner-border spinner-border-sm me-2"
-                                        role="status" aria-hidden="true"></span>Menyimpan...
+                                     Keduanya sama-sama menjajarkan ikon dengan
+                                     teksnya, tetapi kelas Bootstrap memakai
+                                     !important. Itu mengalahkan aturan
+                                     penyembunyi [wire:loading]{display:none} di
+                                     partial gaya, dan pemintalnya tergambar dari
+                                     awal — justru karena kelas tata letaknya.
+
+                                     .orcha-ikon-teks tidak ber-!important dan
+                                     ditulis lebih awal di berkas gaya yang sama,
+                                     jadi penyembunyinya tetap menang sampai
+                                     Livewire sendiri yang menampilkannya. --}}
+                                <span wire:loading wire:target="simpan" class="orcha-ikon-teks">
+                                    <span class="dsb-putar is-kecil" aria-hidden="true"></span> Menyimpan…
                                 </span>
                             </button>
                         </div>
                     </div>
                 </div>
             </div>
-        @endif
+        </section>
+    @endif
     </div>
+
 
     @include('livewire.pages.admin.orcha.partials.salin-wa')
     @include('livewire.pages.admin.orcha.partials.pratinjau-bukti')
-    @include('livewire.pages.admin.orcha.pembayaran.partials.gaya-cek')
     @include('livewire.pages.admin.orcha.partials.skrip')
 </div>
