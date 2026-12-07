@@ -2574,11 +2574,13 @@ test('detail pembatalan memakai bahasa rupa dasbor, dengan urutan kartu yang tet
         ->toContain('dsb-kartu')
         ->toContain('dsb-data-baris')
         ->not->toContain('orcha-bagian-nomor')
-        // Tombol WhatsApp berdiri di kartunya sendiri, tidak menumpang di kepala
-        // halaman: keduanya perbuatan, bukan keterangan, dan berdesakan di pojok
-        // kanan nama pemohon membuat keduanya terbaca sebagai hiasan judul.
+        // Dua tombol WhatsApp, dan keterangan sasarannya tetap terbaca.
         ->toContain('Kirimkan perhitungan pengembaliannya ke pemohon lewat WhatsApp')
         ->and(substr_count($isi, 'data-wa-pesan='))->toBe(2)
+        // Lencana keadaan pengajuan duduk DI BAWAH judul, bukan sendirian di
+        // pojok kanan: ia hal pertama yang menentukan apakah halaman ini masih
+        // perlu dikerjakan, bukan hiasan sudut. Sama dengan detail Pesanan Toko.
+        ->and($isi)->toContain('pb-lencana-kepala')
         // Empat angka perhitungan berdiri di kartunya sendiri
         ->and($isi)->toContain('Perhitungan Pengembalian')
         ->and($isi)->toContain('Berapa yang harus dikirim balik, dan atas dasar apa')
@@ -2595,6 +2597,19 @@ test('detail pembatalan memakai bahasa rupa dasbor, dengan urutan kartu yang tet
      | urutan bacanya tidak boleh.
      */
     $urut = fn (string $judul) => strpos($isi, '<h2 class="dsb-kartu-judul">'.$judul);
+
+    /*
+     | Tombol perbuatan duduk di kepala halaman, sejajar tombol Kembali, sama
+     | seperti detail Pesanan Toko — jadi keduanya terbit SEBELUM kartu mana
+     | pun.
+     |
+     | Sebelumnya keduanya berdiri di kartu "Tindakan" sendiri di tengah
+     | halaman: satu pita setinggi kartu yang isinya cuma dua tombol, menyela
+     | antara empat angka perhitungan dan data pemohon yang justru harus dibaca
+     | berurutan.
+     */
+    expect(strrpos($isi, 'data-wa-pesan='))
+        ->toBeLessThan($urut('Perhitungan Pengembalian'));
 
     expect($urut('Perhitungan Pengembalian'))->toBeLessThan($urut('Pemohon'))
         ->and($urut('Pemohon'))->toBeLessThan($urut('Rekening Pengembalian'))

@@ -174,13 +174,34 @@ Detail Pembatalan || lemon
             .pb-tombol-wa:hover { background: #15803d; color: #fff; border-color: transparent; }
         }
 
-        .pb-tindakan { display: flex; flex-wrap: wrap; gap: 9px; }
-        @media (max-width: 575.98px) {
-            .pb-tindakan { display: grid; grid-template-columns: 1fr 1fr; }
-            /* min-width:0 bukan hiasan: anak kisi bawaannya selebar isi
-               terkecilnya, dan .dsb-tombol memakai white-space:nowrap, jadi
-               tulisannya menjulur keluar kartu tanpa galat apa pun. */
-            .pb-tindakan > * { width: 100%; min-width: 0; justify-content: center; padding: 0 10px; font-size: .8rem; }
+        /* ===== Kepala halaman =====
+           Deret lencana di bawah judul, sebangun dengan .pt-lencana-kepala di
+           detail Pesanan Toko. Aturan ini bukan hiasan: tanpa display:flex
+           ketiga lencana jadi anak sebaris biasa, dan .dsb-hero-ket hanya
+           mengatur jarak antar BARIS keterangan, bukan antar lencana — jadi
+           ketiganya menempel tanpa sela. */
+        .pb-lencana-kepala { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+
+        @media (max-width: 767.98px) {
+            /* Di bawah 768px dasbor memaksa tombol kepala berbagi satu baris
+               lewat flex: 1 1 0. Anak flex bawaannya selebar isi terkecilnya,
+               dan .dsb-tombol memakai white-space:nowrap — dengan tiga tombol,
+               "Kirim Perhitungan" menjulur keluar kepala tanpa galat apa pun.
+               Kisi dua lajur + min-width:0 memaksanya mengalah. */
+            .pb-aksi-kepala { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+            .pb-aksi-kepala > * {
+                width: 100%; min-width: 0; justify-content: center;
+                padding: 8px 9px; font-size: .78rem;
+                /* .dsb-tombol dikunci height:44px + white-space:nowrap. Pada
+                   lajur selebar separuh layar 390px, "Salin Perhitungan"
+                   menyembul melewati tepi tombolnya sendiri — terbaca utuh,
+                   tapi hurufnya duduk di luar kotak. Dibiarkan melipat dua
+                   baris: tulisannya tetap utuh, dan tingginya ikut. */
+                height: auto; min-height: 44px; white-space: normal; line-height: 1.2;
+            }
+            /* Perbuatan utamanya melebar penuh di baris bawah: sasaran
+               sentuhnya paling besar, dan urutan bacanya tetap. */
+            .pb-aksi-kepala > :last-child { grid-column: 1 / -1; }
         }
     </style>
 
@@ -206,38 +227,78 @@ Detail Pembatalan || lemon
             </section>
         @else
 
+            {{-- Kepala halaman disusun persis seperti detail Pesanan Toko:
+                 judul, satu baris waktu, lalu deret lencana DI BAWAH judul —
+                 bukan satu lencana yang berdiri sendirian di pojok kanan — dan
+                 tombol perbuatan berjajar di sisi kanan kepala.
+
+                 Lencana di pojok kanan membuat keadaan pengajuan terbaca
+                 sebagai hiasan sudut, padahal ia hal pertama yang menentukan
+                 apakah halaman ini masih perlu dikerjakan. --}}
             <header class="dsb-hero">
                 <div class="dsb-hero-teks">
-                    <a href="{{ route('admin.orcha.pembatalan') }}" wire:navigate class="dsb-tautan">
-                        <i class="bi bi-arrow-left"></i> Semua pengajuan
-                    </a>
-
                     <h1 class="dsb-salam">{{ $pembatalan['nama_pemohon'] }}</h1>
 
                     <p class="dsb-hero-ket">
                         <span class="d-block">
-                            <i class="bi bi-hash me-1"></i>{{ $pembatalan['kode_pendaftaran'] }}
-                            · {{ $pembatalan['jenis_label'] }}
+                            <i class="bi bi-calendar3 me-1"></i>Diajukan
+                            {{ \Carbon\Carbon::parse($pembatalan['dibuat_pada'])->locale('id')->translatedFormat('l, d F Y · H:i') }}
                         </span>
-                        <span class="d-block">
-                            Diajukan
-                            {{ \Carbon\Carbon::parse($pembatalan['dibuat_pada'])->locale('id')->translatedFormat('j F Y, H:i') }}
+                        <span class="d-block pb-lencana-kepala">
+                            {{-- Warnanya mengikuti statusnya sendiri, bukan dipetakan
+                                 paksa ke tiga warna milik bukti pembayaran. Lima status
+                                 pembatalan yang diperas jadi tiga membuat "Sedang
+                                 Diproses" dan "Dana Dikirim" tampil dengan warna yang
+                                 sama, padahal yang satu masih menunggu dikerjakan dan
+                                 yang satu lagi sudah selesai. Aturannya hidup di partial
+                                 gaya bersama; kelasnya sama dengan daftarnya supaya
+                                 keduanya sewarna. --}}
+                            <span class="dsb-lencana pb-status" data-status="{{ $pembatalan['status'] }}">
+                                <i class="bi {{ $ikonStatus[$pembatalan['status']] ?? 'bi-circle' }}"></i>
+                                {{ $pembatalan['status_label'] }}
+                            </span>
+                            <span class="dsb-lencana is-abu">
+                                <i class="bi bi-hash"></i>{{ $pembatalan['kode_pendaftaran'] }}
+                            </span>
+                            <span class="dsb-lencana is-abu">
+                                <i class="bi {{ ($pembatalan['jenis'] ?? '') === 'sewa_kendaraan' ? 'bi-truck' : 'bi-signpost-split' }}"></i>
+                                {{ $pembatalan['jenis_label'] }}
+                            </span>
                         </span>
                     </p>
                 </div>
 
-                <div class="dsb-hero-aksi">
-                    {{-- Warnanya mengikuti statusnya sendiri, bukan dipetakan
-                         paksa ke tiga warna milik bukti pembayaran. Lima status
-                         pembatalan yang diperas jadi tiga membuat "Sedang
-                         Diproses" dan "Dana Dikirim" tampil dengan warna yang
-                         sama, padahal yang satu masih menunggu dikerjakan dan
-                         yang satu lagi sudah selesai. Aturannya hidup di layar
-                         daftar; kelasnya sama supaya keduanya sewarna. --}}
-                    <span class="dsb-lencana pb-status" data-status="{{ $pembatalan['status'] }}">
-                        <i class="bi {{ $ikonStatus[$pembatalan['status']] ?? 'bi-circle' }}"></i>
-                        {{ $pembatalan['status_label'] }}
-                    </span>
+                {{-- Perbuatan, bukan keterangan — jadi tempatnya di kepala,
+                     sejajar dengan tombol Kembali, sama seperti Pesanan Toko.
+
+                     Sebelumnya keduanya berdiri di kartu "Tindakan" sendiri di
+                     tengah halaman: satu pita setinggi kartu yang isinya cuma
+                     dua tombol, menyela antara angka perhitungan dan data
+                     pemohon yang seharusnya dibaca berurutan. --}}
+                <div class="dsb-hero-aksi pb-aksi-kepala">
+                    <a href="{{ route('admin.orcha.pembatalan') }}" wire:navigate
+                        class="dsb-tombol is-lembut" style="--ikon: #64748b">
+                        <i class="bi bi-arrow-left"></i><span>Kembali</span>
+                    </a>
+
+                    @if ($this->tautanWa())
+                        {{-- Tombol salin berdiri sendiri, tidak hanya menumpang
+                             di tombol WA. Bila emojinya berantakan di aplikasi
+                             WhatsApp, inilah jalan yang pasti: menempel
+                             memindahkan karakter yang sama persis. --}}
+                        <button type="button" class="dsb-tombol is-lembut"
+                            data-wa-pesan="{{ $this->pesanWa() }}"
+                            title="Salin teks perhitungannya untuk ditempel di WhatsApp">
+                            <i class="bi bi-clipboard"></i><span>Salin Perhitungan</span>
+                        </button>
+
+                        <a href="{{ $this->tautanWa() }}" target="_blank" rel="noopener"
+                            class="dsb-tombol pb-tombol-wa"
+                            title="Kirimkan perhitungan pengembaliannya ke pemohon lewat WhatsApp"
+                            data-wa-pesan="{{ $this->pesanWa() }}">
+                            <i class="bi bi-whatsapp"></i><span>Kirim Perhitungan</span>
+                        </a>
+                    @endif
                 </div>
             </header>
 
@@ -308,49 +369,6 @@ Detail Pembatalan || lemon
                 </div>
             </section>
 
-            {{-- ============ TINDAKAN ============
-                 Berdiri sendiri, tidak menumpang di kepala.
-
-                 Keduanya bukan keterangan melainkan perbuatan — satu menyalin
-                 teks, satu membuka WhatsApp — dan berdesakan di pojok kanan
-                 nama pemohon membuat keduanya terbaca sebagai hiasan judul. --}}
-            @if ($this->tautanWa())
-                <section class="dsb-bagian">
-                    <div class="dsb-rak">
-                        <div class="dsb-kartu k-12">
-                            <div class="dsb-kartu-kepala">
-                                <div class="dsb-kartu-kepala-kiri">
-                                    <span class="dsb-ikon is-kecil" style="--c: #16a34a"><i class="bi bi-lightning-charge"></i></span>
-                                    <div>
-                                        <h2 class="dsb-kartu-judul">Tindakan</h2>
-                                        <span class="dsb-kartu-sub">
-                                            Kirimkan perhitungan pengembaliannya ke pemohon lewat WhatsApp.
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <div class="pb-tindakan">
-                                    {{-- Tombol salin berdiri sendiri, tidak hanya menumpang
-                                         di tombol WA. Bila emojinya berantakan di aplikasi
-                                         WhatsApp, inilah jalan yang pasti: menempel
-                                         memindahkan karakter yang sama persis. --}}
-                                    <button type="button" class="dsb-tombol is-lembut"
-                                        data-wa-pesan="{{ $this->pesanWa() }}"
-                                        title="Salin teks perhitungannya untuk ditempel di WhatsApp">
-                                        <i class="bi bi-clipboard"></i><span>Salin Perhitungan</span>
-                                    </button>
-
-                                    <a href="{{ $this->tautanWa() }}" target="_blank" rel="noopener"
-                                        class="dsb-tombol pb-tombol-wa"
-                                        data-wa-pesan="{{ $this->pesanWa() }}">
-                                        <i class="bi bi-whatsapp"></i><span>Kirim Perhitungan</span>
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </section>
-            @endif
 
             <section class="dsb-bagian">
                 <div class="dsb-rak">
