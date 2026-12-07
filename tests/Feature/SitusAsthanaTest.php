@@ -456,6 +456,23 @@ it('surel status dan tanda terima menyisipkan logo sebagai lampiran sebaris', fu
 });
 
 it('ekspor pelamar mengikuti saringan tahap', function () {
+    /*
+     | Waktu dibekukan, dan itu BUKAN kerapian belaka.
+     |
+     | Nama berkas ekspor dirakit PelamarKerjaList dengan now()->format(
+     | 'Ymd-His') pada saat tombolnya ditekan, sedangkan uji ini merakit nama
+     | yang diharapkannya dengan now() miliknya sendiri beberapa baris
+     | kemudian. Begitu batas detik jatuh di antara keduanya, nama yang
+     | dibandingkan berbeda satu detik dan ujinya merah — pada kode yang
+     | sepenuhnya benar.
+     |
+     | Terjadi 7 Des 2026: merah di rangkaian penuh, hijau saat berkasnya
+     | dijalankan sendirian, dan berpindah-pindah mengikuti berapa uji lain
+     | yang kebetulan berjalan lebih dulu. Merah yang tidak bisa diulang
+     | adalah merah yang lama-lama diabaikan orang.
+     */
+    $this->freezeTime();
+
     Storage::fake('local');
     Mail::fake();
     \Maatwebsite\Excel\Facades\Excel::fake();
