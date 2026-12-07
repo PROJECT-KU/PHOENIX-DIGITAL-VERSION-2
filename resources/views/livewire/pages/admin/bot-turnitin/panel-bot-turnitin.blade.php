@@ -293,6 +293,13 @@
                             </button>
                         @endif
                         @if ($bolehAtur)
+                            {{-- Satu-satunya jalan ke setelan saringan. Halaman
+                                 tersendiri, bukan kartu di sini: panel ini
+                                 ber-wire:poll 30 detik dan akan membuang isian
+                                 admin di tengah mengetik. --}}
+                            <a class="bt-btn" href="{{ route('admin.bot-turnitin.saringan') }}" wire:navigate>
+                                <i class="bi bi-sliders"></i> Saringan
+                            </a>
                             <a class="bt-btn" href="{{ $urlSkrip }}" target="_blank" rel="noopener"><i class="bi bi-download"></i> Pasang skrip</a>
                             @if ($dipasang)
                                 <button type="button" class="bt-btn pcek-konfirmasi" data-action="buatToken"

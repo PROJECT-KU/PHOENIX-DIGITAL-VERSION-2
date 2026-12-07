@@ -5,6 +5,7 @@ namespace App\Livewire\Pages\Public\ShopPage;
 use App\Models\Order;
 use App\Models\OrderUpload;
 use App\Support\LanguageDetector;
+use App\Support\SetelanFilterTurnitin;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Layout;
@@ -40,7 +41,17 @@ class JasaCekPage extends Component
      */
     public string $namaAsliDokumen = '';
 
-    // Setelan exclude Turnitin (default aman).
+    /*
+     | Setelan exclude Turnitin.
+     |
+     | Nilai awalnya DITENTUKAN ADMIN lewat Saringan Turnitin
+     | (App\Support\SetelanFilterTurnitin), bukan ditulis keras di sini.
+     | Angka-angka di deklarasi ini hanya ada supaya tipenya jelas; yang
+     | benar-benar dipakai diisi di mount(). Saringan yang dimatikan admin
+     | tidak pernah tampil di halaman ini dan tidak pernah tersimpan —
+     | penjaganya ada DUA, di sini dan di saat menyimpan, karena properti
+     | Livewire bisa diubah dari peramban.
+     */
     public bool $exclude_bibliografi = true;
 
     public bool $exclude_kutipan = true;
@@ -56,6 +67,17 @@ class JasaCekPage extends Component
     public bool $exclude_kecocokan_kecil = false;
 
     public $ambang_kecocokan = '';
+
+    /**
+     * Keadaan tiap saringan menurut admin: kode => mati|pilihan|nyala.
+     *
+     * Dibawa sebagai properti, bukan dibaca ulang dari basis data tiap render:
+     * halaman ini ber-polling tiap beberapa detik, dan satu kueri per render
+     * dikalikan setiap pelanggan yang membuka halamannya.
+     *
+     * @var array<string, string>
+     */
+    public array $saringan = [];
 
     public string $catatan = '';
 
@@ -80,6 +102,80 @@ class JasaCekPage extends Component
 
         $this->order = $order;
         $this->segarkanJenisPilihan();
+        $this->terapkanSetelanSaringan();
+    }
+
+    /**
+     * Setelan saringan dari admin, dipasang sebagai keadaan awal halaman.
+     *
+     * Dibaca SEKALI per pemuatan halaman, bukan tiap render: halaman ini
+     * ber-polling, dan membaca ulang setiap kali berarti centang yang baru
+     * saja dilepas pelanggan dipasang kembali oleh setelan admin beberapa
+     * detik kemudian — tanpa satu pun tanda bahwa itu yang terjadi.
+     */
+    private function terapkanSetelanSaringan(): void
+    {
+        $this->saringan = SetelanFilterTurnitin::filter();
+
+        $this->exclude_bibliografi = $this->saringanNyala('bibliografi');
+        $this->exclude_kutipan = $this->saringanNyala('kutipan');
+        $this->exclude_sumber_kecil = $this->saringanNyala('sumber_kecil');
+        $this->exclude_kecocokan_kecil = $this->saringanNyala('kecocokan_kecil');
+
+        // Angka ambang ikut setelan admin, supaya saringan yang menyala sejak
+        // awal tidak menjatuhkan validasi dengan isian kosong.
+        $ambang = SetelanFilterTurnitin::semua()['ambang'];
+
+        if ($this->exclude_sumber_kecil) {
+            $this->ambang_nilai = (int) $ambang['sumber_nilai'];
+            $this->ambang_satuan = (string) $ambang['sumber_satuan'];
+        }
+
+        if ($this->exclude_kecocokan_kecil) {
+            $this->ambang_kecocokan = (int) $ambang['kecocokan_nilai'];
+        }
+    }
+
+    /** Saringan ini boleh dipakai pelanggan? */
+    public function saringanBoleh(string $kode): bool
+    {
+        return ($this->saringan[$kode] ?? SetelanFilterTurnitin::MATI) !== SetelanFilterTurnitin::MATI;
+    }
+
+    /**
+     * Saringan ini benar-benar dipakai untuk dokumen yang sedang disimpan?
+     *
+     * TIGA syarat sekaligus, dan ketiganya pernah jadi sebab data salah:
+     *   - jenisnya memang pengecekan kemiripan (cek AI menilai teks utuh);
+     *   - admin mengizinkan saringannya;
+     *   - pelanggan mencentangnya.
+     *
+     * Dirangkum di satu metode karena ketiganya harus dipakai di SETIAP
+     * tempat yang menyentuh saringan — validasi dan penyimpanan. Dua tempat
+     * yang menghitung syarat yang sama sendiri-sendiri adalah dua jawaban
+     * yang suatu saat berbeda, dan yang terlihat cuma hasil Turnitin yang
+     * ambangnya bukan seperti yang dipesan.
+     */
+    private function pakaiSaringan(string $kode, bool $dicentang): bool
+    {
+        return $this->perluExclude() && $this->saringanBoleh($kode) && $dicentang;
+    }
+
+    private function saringanNyala(string $kode): bool
+    {
+        return ($this->saringan[$kode] ?? SetelanFilterTurnitin::MATI) === SetelanFilterTurnitin::NYALA;
+    }
+
+    /** Masih ada saringan yang boleh dipakai? Penentu tampilnya panel. */
+    private function adaSaringan(): bool
+    {
+        foreach (array_keys(SetelanFilterTurnitin::FILTER) as $kode) {
+            if ($this->saringanBoleh($kode)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -109,17 +205,32 @@ class JasaCekPage extends Component
      */
     public function updatedExcludeSumberKecil($value): void
     {
+        // Saringan yang dimatikan admin tidak bisa dinyalakan dari sini, walau
+        // kotaknya dipaksa muncul lewat peramban.
+        if ($value && ! $this->saringanBoleh('sumber_kecil')) {
+            $this->exclude_sumber_kecil = false;
+
+            return;
+        }
+
         if ($value && $this->ambang_nilai === '') {
-            $this->ambang_nilai = 5;
-            $this->ambang_satuan = 'persen';
+            $ambang = SetelanFilterTurnitin::semua()['ambang'];
+            $this->ambang_nilai = (int) $ambang['sumber_nilai'];
+            $this->ambang_satuan = (string) $ambang['sumber_satuan'];
         }
     }
 
     /** Sama seperti Exclude Source: langsung isi angka yang disarankan. */
     public function updatedExcludeKecocokanKecil($value): void
     {
+        if ($value && ! $this->saringanBoleh('kecocokan_kecil')) {
+            $this->exclude_kecocokan_kecil = false;
+
+            return;
+        }
+
         if ($value && $this->ambang_kecocokan === '') {
-            $this->ambang_kecocokan = 10;
+            $this->ambang_kecocokan = (int) SetelanFilterTurnitin::semua()['ambang']['kecocokan_nilai'];
         }
     }
 
@@ -214,14 +325,16 @@ class JasaCekPage extends Component
             'catatan' => ['nullable', 'string', 'max:500'],
         ];
 
-        // Ambang hanya wajib bila "exclude source" dipilih. Batas atas ikut satuan:
-        // persen maksimal 100, kata boleh lebih besar.
-        if ($this->exclude_sumber_kecil) {
+        // Ambang hanya wajib bila "exclude source" dipilih DAN saringannya
+        // memang diizinkan admin. Tanpa syarat kedua, saringan yang baru saja
+        // dimatikan admin masih bisa menahan unggahan pelanggan dengan pesan
+        // "isi dulu angka ambangnya" untuk kotak yang sudah tidak ada di layar.
+        if ($this->pakaiSaringan('sumber_kecil', $this->exclude_sumber_kecil)) {
             $rules['ambang_satuan'] = ['required', 'in:persen,kata'];
             $rules['ambang_nilai'] = ['required', 'integer', 'min:1', $this->ambang_satuan === 'persen' ? 'max:100' : 'max:9999'];
         }
 
-        if ($this->exclude_kecocokan_kecil) {
+        if ($this->pakaiSaringan('kecocokan_kecil', $this->exclude_kecocokan_kecil)) {
             $rules['ambang_kecocokan'] = ['required', 'integer', 'min:1', 'max:9999'];
         }
 
@@ -295,11 +408,11 @@ class JasaCekPage extends Component
                 // Pengecekan yang tak memakai exclude (mis. cek AI tanpa add-on
                 // plagiasi) disimpan tanpa pengecualian apa pun — panelnya memang
                 // tidak ditampilkan, jadi nilainya tidak boleh ikut terbawa.
-                'exclude_bibliografi' => $this->perluExclude() && $this->exclude_bibliografi,
-                'exclude_kutipan' => $this->perluExclude() && $this->exclude_kutipan,
-                'exclude_sumber_kecil' => $this->perluExclude() && $this->exclude_sumber_kecil,
+                'exclude_bibliografi' => $this->pakaiSaringan('bibliografi', $this->exclude_bibliografi),
+                'exclude_kutipan' => $this->pakaiSaringan('kutipan', $this->exclude_kutipan),
+                'exclude_sumber_kecil' => $this->pakaiSaringan('sumber_kecil', $this->exclude_sumber_kecil),
                 // Simpan sebagai teks siap tampil, mis. "5%" atau "10 kata".
-                'ambang_sumber_kecil' => $this->perluExclude() && $this->exclude_sumber_kecil
+                'ambang_sumber_kecil' => $this->pakaiSaringan('sumber_kecil', $this->exclude_sumber_kecil)
                     ? (int) $this->ambang_nilai.($this->ambang_satuan === 'persen' ? '%' : ' kata')
                     : null,
                 'catatan' => $this->catatan ?: null,
@@ -307,8 +420,8 @@ class JasaCekPage extends Component
                 // Kolomnya datang bersama bot Turnitin. Selama SQL deploy belum
                 // dijalankan, kolom ini dilewati — unggahan customer tetap jalan.
                 \App\Support\BotTurnitin::skemaSiap() ? [
-                    'exclude_kecocokan_kecil' => $this->perluExclude() && $this->exclude_kecocokan_kecil,
-                    'ambang_kecocokan_kecil' => $this->perluExclude() && $this->exclude_kecocokan_kecil
+                    'exclude_kecocokan_kecil' => $this->pakaiSaringan('kecocokan_kecil', $this->exclude_kecocokan_kecil),
+                    'ambang_kecocokan_kecil' => $this->pakaiSaringan('kecocokan_kecil', $this->exclude_kecocokan_kecil)
                         ? (int) $this->ambang_kecocokan
                         : null,
                 ] : []
@@ -328,13 +441,16 @@ class JasaCekPage extends Component
         }
 
         $this->reset('dokumen', 'catatan');
-        $this->exclude_bibliografi = true;
-        $this->exclude_kutipan = true;
-        $this->exclude_sumber_kecil = false;
+
+        // Dokumen berikutnya berangkat dari setelan admin lagi, bukan dari
+        // nilai yang ditulis keras di sini. Sebelumnya blok ini memasang
+        // ulang true/true/false — dan itu akan menghidupkan kembali saringan
+        // yang baru saja dimatikan admin, hanya karena pelanggan mengunggah
+        // dokumen kedua di halaman yang sama.
         $this->ambang_nilai = '';
         $this->ambang_satuan = 'persen';
-        $this->exclude_kecocokan_kecil = false;
         $this->ambang_kecocokan = '';
+        $this->terapkanSetelanSaringan();
 
         $this->order->load('uploads');
         $this->segarkanJenisPilihan();
@@ -441,7 +557,15 @@ class JasaCekPage extends Component
             'terpakai' => $this->order->terpakaiPengecekan(),
             'sisa' => $this->order->sisaUnggahan(),
             'pengecekan' => $this->order->uploads->sortByDesc('created_at')->values(),
-            'perluExclude' => $this->perluExclude(),
+            /*
+             | Panel saringan tampil hanya bila jenisnya memang pengecekan
+             | kemiripan DAN masih ada saringan yang diizinkan admin. Kalau
+             | admin mematikan keempatnya, panelnya hilang seluruhnya — judul
+             | "Kecualikan dari perhitungan kemiripan" di atas kotak kosong
+             | lebih membingungkan daripada tidak ada apa-apa.
+             */
+            'perluExclude' => $this->perluExclude() && $this->adaSaringan(),
+            'saringan' => $this->saringan,
             'jenisTersisa' => $jenisTersisa,
             // Batas akhir link bisa diakses bila kuota sudah habis (utk peringatan).
             'kadaluarsaAt' => $this->order->cekLinkKadaluarsaAt(),

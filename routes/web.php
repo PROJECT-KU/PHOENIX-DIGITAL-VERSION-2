@@ -301,6 +301,18 @@ Route::middleware('permission:view_pemesanantoko')->group(function () {
     Route::get('/admin/pesanantoko/{order}', OrderDetail::class)->name('admin.pesanantoko.detail');
 });
 
+/*
+ * Setelan saringan Turnitin — berlaku global untuk semua pengecekan baru.
+ *
+ * DI LUAR grup /admin/pesanantoko, dan itu disengaja: baris terakhir grup itu
+ * adalah /admin/pesanantoko/{order}, yang menangkap apa pun yang datang
+ * sesudahnya. Alamat bersaudara di bawahnya akan terbaca sebagai nomor pesanan
+ * dan berakhir 404 — tanpa satu pun tanda bahwa sebabnya urutan rute.
+ */
+Route::get('/admin/bot-turnitin/saringan', \App\Livewire\Pages\Admin\BotTurnitin\SetelanFilterTurnitinPage::class)
+    ->middleware('permission:edit_pemesanantoko')
+    ->name('admin.bot-turnitin.saringan');
+
 // Data Customer
 Route::middleware('permission:view_customer')->group(function () {
     Route::get('/admin/customer', CustomerList::class)->name('admin.customer.index');

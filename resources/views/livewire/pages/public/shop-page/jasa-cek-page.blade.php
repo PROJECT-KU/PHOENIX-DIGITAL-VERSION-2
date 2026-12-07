@@ -440,37 +440,57 @@
                                     <span class="cek-set-label">Kecualikan dari perhitungan kemiripan</span>
                                     <span class="cek-set-hint">Bagian yang dicentang tidak dihitung sebagai kemiripan. Biarkan apa adanya bila ragu.</span>
 
+                                    {{-- Hanya saringan yang diizinkan admin di
+                                         Saringan Turnitin (lihat
+                                         App\Support\SetelanFilterTurnitin).
+                                         Yang dimatikan HILANG, bukan sekadar
+                                         dinonaktifkan: kotak abu-abu yang tak
+                                         bisa ditekan membuat pelanggan mencari
+                                         cara menyalakannya, padahal memang
+                                         bukan haknya. --}}
+                                    @php
+                                        $bolehSaringan = fn ($kode) => ($saringan[$kode] ?? 'mati') !== 'mati';
+                                    @endphp
+
                                     <div class="cek-chips">
+                                        @if ($bolehSaringan('bibliografi'))
                                         <label class="cek-chip">
                                             <input type="checkbox" wire:model="exclude_bibliografi">
                                             <span class="cek-chip-box"><i class="bi bi-check-lg"></i></span>
                                             <i class="bi bi-journal-bookmark cek-chip-ic"></i>
                                             <span>Exclude Daftar Pustaka</span>
                                         </label>
+                                        @endif
 
+                                        @if ($bolehSaringan('kutipan'))
                                         <label class="cek-chip">
                                             <input type="checkbox" wire:model="exclude_kutipan">
                                             <span class="cek-chip-box"><i class="bi bi-check-lg"></i></span>
                                             <i class="bi bi-quote cek-chip-ic"></i>
                                             <span>Exclude Kutipan</span>
                                         </label>
+                                        @endif
 
+                                        @if ($bolehSaringan('sumber_kecil'))
                                         <label class="cek-chip">
                                             <input type="checkbox" wire:model.live="exclude_sumber_kecil">
                                             <span class="cek-chip-box"><i class="bi bi-check-lg"></i></span>
                                             <i class="bi bi-funnel cek-chip-ic"></i>
                                             <span>Exclude Source</span>
                                         </label>
+                                        @endif
 
+                                        @if ($bolehSaringan('kecocokan_kecil'))
                                         <label class="cek-chip">
                                             <input type="checkbox" wire:model.live="exclude_kecocokan_kecil">
                                             <span class="cek-chip-box"><i class="bi bi-check-lg"></i></span>
                                             <i class="bi bi-text-paragraph cek-chip-ic"></i>
                                             <span>Exclude Matches</span>
                                         </label>
+                                        @endif
                                     </div>
 
-                                    @if ($exclude_sumber_kecil)
+                                    @if ($exclude_sumber_kecil && $bolehSaringan('sumber_kecil'))
                                     {{-- Ambang exclude source — pilihan siap pakai, ramah orang awam --}}
                                     @php $ambNilai = (int) $ambang_nilai; @endphp
                                     <div class="cek-amb">
@@ -508,7 +528,7 @@
                                     </div>
                                     @endif
 
-                                    @if ($exclude_kecocokan_kecil)
+                                    @if ($exclude_kecocokan_kecil && $bolehSaringan('kecocokan_kecil'))
                                     {{-- Ambang exclude matches — selalu dalam jumlah kata --}}
                                     @php $ambKata = (int) $ambang_kecocokan; @endphp
                                     <div class="cek-amb">
