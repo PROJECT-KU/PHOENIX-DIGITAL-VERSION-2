@@ -3,282 +3,486 @@ Detail Pembatalan || lemon
 @stop
 
 @php
-    $rp = fn ($angka) => 'Rp ' . number_format((int) $angka, 0, ',', '.');
+    $rp = fn ($angka) => 'Rp '.number_format((int) $angka, 0, ',', '.');
     $asalOrcha = rtrim(str_replace('/api/v1', '', config('orcha.url')), '/');
     $tautanBukti = fn ($jalur) => $jalur
-        ? (str_starts_with($jalur, 'http') ? $jalur : $asalOrcha . $jalur)
+        ? (str_starts_with($jalur, 'http') ? $jalur : $asalOrcha.$jalur)
         : null;
 
     $p = $pembatalan['perkiraan'] ?? null;
     $pesanan = $pembatalan['pesanan'] ?? null;
     $rekening = $pembatalan['rekening'] ?? [];
+
+    $tgl = fn ($t, $f = 'j M Y') => $t
+        ? \Carbon\Carbon::parse($t)->locale('id')->translatedFormat($f)
+        : null;
+
+    $ikonStatus = [
+        'diajukan' => 'bi-hourglass-split',
+        'diproses' => 'bi-arrow-repeat',
+        'disetujui' => 'bi-check2-circle',
+        'dana_dikirim' => 'bi-send-check',
+        'ditolak' => 'bi-x-circle',
+    ];
 @endphp
 
 <div>
+    {{-- Bahasa rupa dsb-* milik dasbor lemon, patokan yang sama dengan Pesanan
+         Toko — dan dengan daftar pembatalan yang membawa admin ke sini.
+
+         Halaman ini memutuskan berapa uang orang yang dikirim balik. Datang
+         dari daftar ber-dsb lalu tiba di kartu Bootstrap putih bernomor
+         bagian membuat admin membaca ulang bentuk yang sebenarnya sudah ia
+         kenal, persis saat ia harusnya memeriksa angka. --}}
+    @include('livewire.pages.admin.partials.dasbor-gaya')
+    {{-- Masih dibutuhkan: awalan "Rp" di isian potongan, jendela pratinjau
+         bukti, dan penanda WhatsApp semuanya hidup di sana. --}}
     @include('livewire.pages.admin.orcha.partials.gaya')
 
-    <div class="container-fluid">
+    <style>
+        /* Gaya khusus lembar Tindak Lanjut Pembatalan.
 
-        @if ($galat)
-            <div class="alert alert-warning border-0 rounded-4">{{ $galat }}</div>
-        @endif
+           Dasarnya bahasa rupa dasbor; di sini hanya yang tidak ada di sana.
+           Inline, bukan lewat Vite: public/build masuk .gitignore dan tidak
+           ikut ter-deploy. */
+
+        /* ===== Empat angka perhitungan =====
+           Inilah yang dibuka admin: berapa yang harus dikirim balik. Bentuknya
+           sengaja sama dengan petak "Posisi tagihan" di lembar Cek Bukti
+           Pembayaran — satu keluarga, satu cara membacanya. */
+        .pb-ringkas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+        .pb-sel {
+            border: 1px solid var(--dsb-tepi, #e9edf3); border-radius: 12px;
+            padding: 11px 13px; background: #fff; min-width: 0;
+        }
+        .pb-sel.is-potong { border-color: #fecaca; background: #fef2f2; }
+        .pb-sel.is-kembali { border-color: #bbf7d0; background: #f0fdf4; }
+        .pb-sel.is-habis { border-color: #fecaca; background: #fef2f2; }
+        .pb-sel-lbl {
+            display: flex; align-items: center; gap: 6px;
+            color: var(--dsb-redup, #94a3b8);
+            font-size: .68rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+        }
+        .pb-sel-lbl i.bi { font-size: .78rem; line-height: 1; }
+        .pb-sel-nil {
+            display: block; margin-top: 4px; font-weight: 800; font-size: 1rem;
+            color: var(--dsb-tinta, #1c1f26); overflow-wrap: anywhere;
+        }
+        .pb-sel.is-potong .pb-sel-nil, .pb-sel.is-habis .pb-sel-nil { color: #b91c1c; }
+        .pb-sel.is-kembali .pb-sel-nil { color: #15803d; }
+        @media (max-width: 991.98px) { .pb-ringkas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (max-width: 479.98px) { .pb-ringkas { grid-template-columns: 1fr; } }
+
+        /* ===== Kotak keterangan =====
+           Kalimat, bukan angka: dasar perhitungan, penjelasan pemohon, catatan
+           di bawah rekening. Diberi badan sendiri supaya tidak terbaca sebagai
+           keterangan sambil lalu di bawah kartu. */
+        .pb-kotak {
+            border: 1px solid var(--dsb-tepi, #e9edf3); border-radius: 12px;
+            padding: 11px 14px; background: #f8fafc; font-size: .86rem; color: #334155;
+        }
+        .pb-kotak.is-awas { border-color: #fde68a; background: #fffbeb; color: #92400e; }
+        .pb-kotak.is-bahaya { border-color: #fecaca; background: #fef2f2; color: #991b1b; }
+        .pb-kotak.is-kabar { border-color: #bae6fd; background: #f0f9ff; color: #075985; }
+        .pb-kotak-baris { display: flex; align-items: flex-start; gap: 9px; }
+        .pb-kotak-baris > i.bi { line-height: 1.5; flex: 0 0 auto; }
+
+        /* Kalimat yang ditulis pemohon. Dikutip, bukan diterangkan. */
+        .pb-kutip {
+            border-left: 3px solid #c4b5fd; background: #faf5ff;
+            border-radius: 0 12px 12px 0; padding: 10px 13px;
+            font-size: .88rem; color: #3f3f46; overflow-wrap: anywhere;
+        }
+
+        /* ===== Riwayat pembayaran ===== */
+        .pb-bayar {
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+            gap: 10px; border: 1px solid var(--dsb-tepi, #e9edf3); border-radius: 12px;
+            padding: 11px 13px; background: #fff;
+        }
+        .pb-bayar + .pb-bayar { margin-top: 9px; }
+        /* Bukti yang masih menunggu ditandai: memutuskannya akan MENGUBAH
+           angka pengembalian di atas, jadi ia bukan sekadar baris riwayat. */
+        .pb-bayar.is-menunggu { border-color: #fde68a; background: #fffbeb; }
+        .pb-bayar-nominal { font-weight: 800; color: var(--dsb-tinta, #1c1f26); font-size: .95rem; }
+        .pb-bayar-ket { display: block; color: var(--dsb-redup, #94a3b8); font-size: .78rem; }
+        .pb-bayar-kanan { display: inline-flex; align-items: center; gap: 8px; }
+
+        /* ===== Tindak lanjut ===== */
+        .pb-usulan {
+            display: flex; flex-wrap: wrap; align-items: center;
+            justify-content: space-between; gap: 8px; margin-top: 9px;
+        }
+        .pb-usulan-teks { color: var(--dsb-redup, #94a3b8); font-size: .78rem; }
+
+        /* Angka pengembalian yang berubah sambil admin mengetik. Nama kelas
+           lunas/sisa dipertahankan: skrip di bawah halaman menyalakannya
+           dengan classList.toggle('lunas') — mengganti namanya di sini saja
+           membuat warnanya berhenti mengikuti ketikan, tanpa galat apa pun. */
+        .pb-kembali-kotak {
+            margin-top: 12px; border: 1px solid var(--dsb-tepi, #e9edf3);
+            border-radius: 14px; padding: 13px 15px; background: #fff;
+        }
+        .pb-kembali-kotak.lunas { border-color: #bbf7d0; background: #f0fdf4; }
+        .pb-kembali-kotak.sisa { border-color: #fecaca; background: #fef2f2; }
+        .pb-kembali-angka {
+            display: block; margin-top: 4px; font-weight: 800;
+            font-size: clamp(1.4rem, 1rem + 1.6vw, 1.9rem); letter-spacing: -.02em;
+            color: var(--dsb-tinta, #1c1f26); line-height: 1.15;
+        }
+        .pb-kembali-kotak.lunas .pb-kembali-angka { color: #15803d; }
+        .pb-kembali-kotak.sisa .pb-kembali-angka { color: #b91c1c; }
+        .pb-belum-simpan {
+            display: inline-flex; align-items: center; gap: 5px;
+            background: #fef2f2; color: #b91c1c; border-radius: 999px;
+            padding: 2px 9px; font-size: .66rem; font-weight: 800;
+            letter-spacing: .04em; text-transform: uppercase;
+        }
+        .pb-belum-simpan[hidden] { display: none; }
+
+        /* Pilihan status berdampingan, bukan daftar turun: menyetujui dan
+           menolak adalah dua tindakan yang berbeda akibatnya, dan yang
+           disetujui ikut membatalkan pesanannya. */
+        .pb-pilihan { display: flex; flex-wrap: wrap; gap: 9px; }
+        .pb-pil { margin: 0; cursor: pointer; }
+        .pb-pil input { position: absolute; opacity: 0; pointer-events: none; }
+        .pb-pil span {
+            display: inline-flex; align-items: center; gap: 7px;
+            border: 1px solid var(--dsb-tepi, #e9edf3); border-radius: 12px;
+            padding: 9px 14px; background: #fff; color: #475569;
+            font-size: .84rem; font-weight: 700;
+            transition: border-color .15s ease, background .15s ease, color .15s ease;
+        }
+        .pb-pil input:focus-visible + span { outline: 2px solid #7c3aed; outline-offset: 2px; }
+        /* Warna baru muncul saat dipilih; sebelum admin memutuskan, tidak ada
+           pilihan yang pantas terlihat seperti sudah dipilih. */
+        .pb-pil-diajukan input:checked + span,
+        .pb-pil-diproses input:checked + span { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
+        .pb-pil-disetujui input:checked + span,
+        .pb-pil-dana_dikirim input:checked + span { background: #f0fdf4; border-color: #86efac; color: #15803d; }
+        .pb-pil-ditolak input:checked + span { background: #fef2f2; border-color: #fca5a5; color: #b91c1c; }
+        @media (max-width: 575.98px) {
+            .pb-pilihan { display: grid; grid-template-columns: 1fr; }
+            .pb-pil span { justify-content: center; width: 100%; }
+        }
+
+        /* Tombol WhatsApp: hijaunya terlihat tanpa harus di-hover, sama dengan
+           lembar Cek Bukti Pembayaran. */
+        .pb-tombol-wa { background: #16a34a; color: #fff; border-color: transparent; }
+        .pb-tombol-wa i.bi { color: inherit; }
+        @media (hover: hover) and (pointer: fine) {
+            .pb-tombol-wa:hover { background: #15803d; color: #fff; border-color: transparent; }
+        }
+
+        .pb-tindakan { display: flex; flex-wrap: wrap; gap: 9px; }
+        @media (max-width: 575.98px) {
+            .pb-tindakan { display: grid; grid-template-columns: 1fr 1fr; }
+            /* min-width:0 bukan hiasan: anak kisi bawaannya selebar isi
+               terkecilnya, dan .dsb-tombol memakai white-space:nowrap, jadi
+               tulisannya menjulur keluar kartu tanpa galat apa pun. */
+            .pb-tindakan > * { width: 100%; min-width: 0; justify-content: center; padding: 0 10px; font-size: .8rem; }
+        }
+    </style>
+
+    <div class="dsb">
+        @include('livewire.pages.admin.orcha.partials.galat-dsb')
 
         @if (empty($pembatalan))
-            <div class="card border-0 shadow-sm rounded-4">
-                <div class="card-body text-center py-5">
-                    <div class="empty-state-icon-wrapper mx-auto mb-2"><i class="bi bi-x-circle"></i></div>
-                    <p class="text-muted mb-3">Data pengajuan pembatalan tidak bisa ditampilkan.</p>
-                    <a href="{{ route('admin.orcha.pembatalan') }}" class="orcha-btn orcha-btn-utama">
-                        <i class="bi bi-arrow-left"></i> Kembali ke daftar
-                    </a>
-                </div>
-            </div>
-        @else
-
-            <div class="card border-0 shadow-sm rounded-4 mb-4">
-                <div class="card-body p-3 p-lg-4">
-                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
-                        <div>
-                            <a href="{{ route('admin.orcha.pembatalan') }}" class="orcha-tautan-balik mb-2">
-                                <i class="bi bi-arrow-left"></i> Semua pengajuan
+            <section class="dsb-bagian">
+                <div class="dsb-rak">
+                    <div class="dsb-kartu k-12">
+                        <div class="dsb-kosong">
+                            <span class="dsb-kosong-ikon"><i class="bi bi-x-circle"></i></span>
+                            <p class="dsb-kosong-judul">Data pengajuan pembatalan tidak bisa ditampilkan.</p>
+                            <p class="dsb-kosong-ket">
+                                Mungkin sudah dihapus di Orcha, atau alamatnya salah ketik.
+                            </p>
+                            <a href="{{ route('admin.orcha.pembatalan') }}" wire:navigate class="dsb-tombol is-utama">
+                                <i class="bi bi-arrow-left"></i><span>Kembali ke daftar</span>
                             </a>
-                            <h1 class="gradient-text fw-bold mb-1" style="font-size:1.6rem">
-                                {{ $pembatalan['nama_pemohon'] }}
-                            </h1>
-                            <div class="d-flex flex-wrap align-items-center gap-2">
-                                <span class="orcha-kode">{{ $pembatalan['kode_pendaftaran'] }}</span>
-                                <span class="text-muted" style="font-size:.82rem">
-                                    {{ $pembatalan['jenis_label'] }} ·
-                                    diajukan
-                                    {{ \Carbon\Carbon::parse($pembatalan['dibuat_pada'])->locale('id')->translatedFormat('j F Y, H:i') }}
-                                </span>
-                                {{-- Warnanya mengikuti statusnya sendiri, bukan dipetakan
-                                     paksa ke tiga warna milik bukti pembayaran. Lima status
-                                     pembatalan yang diperas jadi tiga membuat "Sedang
-                                     Diproses" dan "Dana Dikirim" tampil dengan warna yang
-                                     sama, padahal yang satu masih menunggu dikerjakan dan
-                                     yang satu lagi sudah selesai. --}}
-                                <span class="orcha-status-batal" data-status="{{ $pembatalan['status'] }}">
-                                    <i class="bi {{ [
-                                        'diajukan' => 'bi-hourglass-split',
-                                        'diproses' => 'bi-arrow-repeat',
-                                        'disetujui' => 'bi-check2-circle',
-                                        'dana_dikirim' => 'bi-send-check',
-                                        'ditolak' => 'bi-x-circle',
-                                    ][$pembatalan['status']] ?? 'bi-circle' }}"></i>
-                                    {{ $pembatalan['status_label'] }}
-                                </span>
-                            </div>
                         </div>
-
                     </div>
                 </div>
-            </div>
+            </section>
+        @else
+
+            <header class="dsb-hero">
+                <div class="dsb-hero-teks">
+                    <a href="{{ route('admin.orcha.pembatalan') }}" wire:navigate class="dsb-tautan">
+                        <i class="bi bi-arrow-left"></i> Semua pengajuan
+                    </a>
+
+                    <h1 class="dsb-salam">{{ $pembatalan['nama_pemohon'] }}</h1>
+
+                    <p class="dsb-hero-ket">
+                        <span class="d-block">
+                            <i class="bi bi-hash me-1"></i>{{ $pembatalan['kode_pendaftaran'] }}
+                            · {{ $pembatalan['jenis_label'] }}
+                        </span>
+                        <span class="d-block">
+                            Diajukan
+                            {{ \Carbon\Carbon::parse($pembatalan['dibuat_pada'])->locale('id')->translatedFormat('j F Y, H:i') }}
+                        </span>
+                    </p>
+                </div>
+
+                <div class="dsb-hero-aksi">
+                    {{-- Warnanya mengikuti statusnya sendiri, bukan dipetakan
+                         paksa ke tiga warna milik bukti pembayaran. Lima status
+                         pembatalan yang diperas jadi tiga membuat "Sedang
+                         Diproses" dan "Dana Dikirim" tampil dengan warna yang
+                         sama, padahal yang satu masih menunggu dikerjakan dan
+                         yang satu lagi sudah selesai. Aturannya hidup di layar
+                         daftar; kelasnya sama supaya keduanya sewarna. --}}
+                    <span class="dsb-lencana pb-status" data-status="{{ $pembatalan['status'] }}">
+                        <i class="bi {{ $ikonStatus[$pembatalan['status']] ?? 'bi-circle' }}"></i>
+                        {{ $pembatalan['status_label'] }}
+                    </span>
+                </div>
+            </header>
 
             {{-- ============ PERHITUNGAN PENGEMBALIAN ============
-                 Kartu tersendiri, bukan menumpang di bawah nama pemohon.
+                 Kartu tersendiri, dan yang pertama.
 
                  Inilah yang dibuka admin: berapa yang harus dikirim balik.
                  Berbagi kartu dengan identitas pengajuan membuat empat angka
                  terpenting di halaman ini terbaca sebagai keterangan tambahan
                  di bawah judul. --}}
-            <div class="card border-0 shadow-sm rounded-4 mb-4">
-                <div class="card-body p-3 p-lg-4">
-                    <div class="orcha-bagian-kepala">
-                        <div class="orcha-bagian-nomor"><i class="bi bi-calculator"></i></div>
-                        <div>
-                            <div class="orcha-bagian-judul">Perhitungan Pengembalian</div>
-                            <div class="orcha-bagian-sub">
-                                Berapa yang harus dikirim balik, dan atas dasar apa.
+            <section class="dsb-bagian">
+                <div class="dsb-rak">
+                    <div class="dsb-kartu k-12">
+                        <div class="dsb-kartu-kepala">
+                            <div class="dsb-kartu-kepala-kiri">
+                                <span class="dsb-ikon is-kecil" style="--c: #7c3aed"><i class="bi bi-calculator"></i></span>
+                                <div>
+                                    <h2 class="dsb-kartu-judul">Perhitungan Pengembalian</h2>
+                                    <span class="dsb-kartu-sub">Berapa yang harus dikirim balik, dan atas dasar apa.</span>
+                                </div>
                             </div>
                         </div>
-                    </div>
 
-                    {{-- Tiga angka yang menentukan keputusan, sebelum keterangan apa pun.
-                         Admin membuka halaman ini untuk mengetahui berapa yang harus
-                         dikirim balik. --}}
-                    @if ($p)
-                        <div class="row g-3 mt-1">
-                            @foreach ([
-                                ['Sudah dibayar', $p['dibayar_teks'], '', 'bi-cash-stack'],
-                                [$p['ditetapkan'] ? 'Potongan ditetapkan' : 'Potongan ' . $p['persen'] . '%',
-                                    '− ' . $p['potongan_teks'], 'sisa', 'bi-scissors'],
-                                ['Dikembalikan', $p['kembali_teks'], $p['kembali'] > 0 ? 'lunas' : 'sisa', 'bi-arrow-return-left'],
-                                ['Total biaya', $p['total_teks'], '', 'bi-receipt'],
-                            ] as [$label, $nilai, $kelas, $ikon])
-                                <div class="col-6 col-lg-3">
-                                    <div class="orcha-ringkas {{ $kelas }}">
-                                        <div class="orcha-label-kecil orcha-ikon-teks">
-                                            <i class="bi {{ $ikon }}"></i> {{ $label }}
+                        <div class="dsb-kartu-isi">
+                            @if ($p)
+                                <div class="pb-ringkas">
+                                    @foreach ([
+                                        ['Sudah dibayar', $p['dibayar_teks'], '', 'bi-cash-stack'],
+                                        [$p['ditetapkan'] ? 'Potongan ditetapkan' : 'Potongan '.$p['persen'].'%',
+                                            '− '.$p['potongan_teks'], 'is-potong', 'bi-scissors'],
+                                        ['Dikembalikan', $p['kembali_teks'], $p['kembali'] > 0 ? 'is-kembali' : 'is-habis', 'bi-arrow-return-left'],
+                                        ['Total biaya', $p['total_teks'], '', 'bi-receipt'],
+                                    ] as [$label, $nilai, $rasa, $ikon])
+                                        <div class="pb-sel {{ $rasa }}">
+                                            <span class="pb-sel-lbl"><i class="bi {{ $ikon }}"></i>{{ $label }}</span>
+                                            <span class="pb-sel-nil">{{ $nilai }}</span>
                                         </div>
-                                        <div class="angka">{{ $nilai }}</div>
+                                    @endforeach
+                                </div>
+
+                                <div class="pb-kotak mt-3">
+                                    <span class="dsb-label">
+                                        <i class="bi bi-calculator"></i> Dasar perhitungan
+                                    </span>
+                                    <div class="mt-1">
+                                        <strong>{{ $p['batas'] }}</strong> — potongan {{ $p['persen'] }}% dari total biaya
+                                        {{ $p['total_teks'] }}, dibatasi sebesar pembayaran yang sudah masuk.
+                                        @if ($p['lewat'])
+                                            Waktu mulainya sudah lewat, jadi dihitung sebagai tidak datang tanpa kabar.
+                                        @endif
+                                    </div>
+                                    <div class="dsb-label-ket mt-1">
+                                        Angka ini perkiraan menurut kebijakan. Periksa dulu biaya yang sudah
+                                        terlanjur dikeluarkan sebelum menetapkannya.
                                     </div>
                                 </div>
-                            @endforeach
+                            @else
+                                <div class="pb-kotak is-awas pb-kotak-baris">
+                                    <i class="bi bi-exclamation-circle"></i>
+                                    <span>
+                                        Perkiraan belum bisa dihitung — pesanannya tidak ditemukan atau belum punya
+                                        tanggal mulai. Cocokkan kodenya dengan pemohon lebih dulu.
+                                    </span>
+                                </div>
+                            @endif
                         </div>
-
-                        <div class="orcha-alasan mt-3">
-                            <span class="orcha-label-kecil orcha-ikon-teks">
-                                <i class="bi bi-calculator"></i> Dasar perhitungan
-                            </span>
-                            <div class="mt-1" style="font-size:.86rem">
-                                <strong>{{ $p['batas'] }}</strong> — potongan {{ $p['persen'] }}% dari total biaya
-                                {{ $p['total_teks'] }}, dibatasi sebesar pembayaran yang sudah masuk.
-                                @if ($p['lewat'])
-                                    Waktu mulainya sudah lewat, jadi dihitung sebagai tidak datang tanpa kabar.
-                                @endif
-                            </div>
-                            <div class="mt-1 text-muted" style="font-size:.8rem">
-                                Angka ini perkiraan menurut kebijakan. Periksa dulu biaya yang sudah
-                                terlanjur dikeluarkan sebelum menetapkannya.
-                            </div>
-                        </div>
-                    @else
-                        <div class="alert alert-warning border-0 rounded-3 mt-3 mb-0 d-flex gap-2 align-items-start"
-                            style="font-size:.86rem">
-                            <i class="bi bi-exclamation-circle" style="line-height:1.5"></i>
-                            <span>
-                                Perkiraan belum bisa dihitung — pesanannya tidak ditemukan atau belum punya
-                                tanggal mulai. Cocokkan kodenya dengan pemohon lebih dulu.
-                            </span>
-                        </div>
-                    @endif
+                    </div>
                 </div>
-            </div>
+            </section>
 
             {{-- ============ TINDAKAN ============
                  Berdiri sendiri, tidak menumpang di kepala.
 
                  Keduanya bukan keterangan melainkan perbuatan — satu menyalin
                  teks, satu membuka WhatsApp — dan berdesakan di pojok kanan
-                 nama pemohon membuat keduanya terbaca sebagai hiasan judul.
-                 Bentuknya disamakan dengan kartu Tindakan di detail sewa. --}}
-            <div class="card border-0 shadow-sm rounded-4 mb-4 orcha-kartu-tindakan">
-                <div class="card-body p-3 p-lg-4">
-                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
-                        <div>
-                            <div class="orcha-label-kecil">
-                                <i class="bi bi-lightning-charge"></i> Tindakan
-                            </div>
-                            <div class="text-muted" style="font-size:.8rem">
-                                Kirimkan perhitungan pengembaliannya ke pemohon lewat WhatsApp.
-                            </div>
-                        </div>
-
-                <div class="d-flex flex-wrap align-items-center gap-2">
-                    {{-- Kalimat perhitungan pengembalian yang selama ini diketik
-                         ulang tiap kali. Angkanya diambil dari perkiraan yang sama
-                         dengan yang tampil di layar. --}}
-                    @if ($this->tautanWa())
-                        {{-- Tingginya disamakan dengan kartu Tindakan di detail sewa —
-                             34px lewat .orcha-aksi-sewa — supaya kedua halaman terbaca
-                             sebagai satu keluarga. --}}
-                        <button type="button" class="orcha-btn orcha-btn-lembut orcha-aksi-sewa"
-                            data-wa-pesan="{{ $this->pesanWa() }}"
-                            title="Salin teks perhitungannya untuk ditempel di WhatsApp">
-                            <i class="bi bi-clipboard"></i> Salin Perhitungan
-                        </button>
-
-                        <a href="{{ $this->tautanWa() }}" target="_blank" rel="noopener"
-                            class="orcha-btn orcha-btn-wa orcha-aksi-sewa"
-                            data-wa-pesan="{{ $this->pesanWa() }}">
-                            <i class="bi bi-whatsapp"></i> Kirim Perhitungan
-                        </a>
-                    @endif
-                </div>
-                    </div>
-                </div>
-            </div>
-
-                <div class="card border-0 shadow-sm rounded-4 mb-4">
-                    <div class="card-body p-3 p-lg-4">
-                        <div class="orcha-bagian-kepala">
-                            <div class="orcha-bagian-nomor"><i class="bi bi-person-lines-fill"></i></div>
-                            <div>
-                                <div class="orcha-bagian-judul">Pemohon</div>
-                                <div class="orcha-bagian-sub">Siapa yang mengajukan, dan alasannya.</div>
-                            </div>
-                        </div>
-
-                        {{-- Medan berkotak, sama dengan halaman detail sewa: label
-                             dan nilai yang ditumpuk polos tidak punya batas apa pun,
-                             jadi mata kehilangan pasangannya begitu jumlahnya lebih
-                             dari dua. --}}
-                        <div class="row g-2">
-                            @foreach ([
-                                ['Nama pemohon', $pembatalan['nama_pemohon'], null],
-                                ['WhatsApp', $pembatalan['whatsapp'], null],
-                                ['Email', $pembatalan['email'] ?: null, null],
-                                ['Alasan', $pembatalan['alasan_label'], null],
-                            ] as [$label, $nilai, $tautan])
-                                <div class="col-6 col-lg-3">
-                                    @include('livewire.pages.admin.orcha.partials.medan', [
-                                        'label' => $label, 'nilai' => $nilai, 'tautan' => $tautan,
-                                    ])
-                                </div>
-                            @endforeach
-                        </div>
-
-                        @if ($pembatalan['penjelasan'])
-                            <div class="mt-3">
-                                <div class="orcha-label-kecil mb-1">Penjelasan pemohon</div>
-                                <div class="orcha-alasan" style="font-size:.86rem">{{ $pembatalan['penjelasan'] }}</div>
-                            </div>
-                        @endif
-
-                        {{-- Nama pemohon dan nama pemesan tidak selalu sama, dan
-                             perbedaannya perlu diperiksa sebelum dana dikirim. --}}
-                        @if ($pesanan && $pesanan['nama'] !== $pembatalan['nama_pemohon'])
-                            <div class="orcha-alasan orcha-alasan-tinggi mt-3">
-                                <span class="orcha-label-kecil orcha-ikon-teks" style="color:#b91c1c">
-                                    <i class="bi bi-exclamation-triangle-fill"></i> Nama pemohon berbeda dari pemesan
-                                </span>
-                                <div class="mt-1" style="font-size:.84rem">
-                                    Pemesannya <strong>{{ $pesanan['nama'] }}</strong>, sedangkan yang mengajukan
-                                    <strong>{{ $pembatalan['nama_pemohon'] }}</strong>. Pastikan pengajuan ini
-                                    memang dari pihak yang berhak sebelum dana dikirim.
-                                </div>
-                            </div>
-                        @endif
-                    </div>
-                </div>
-
-                {{-- Riwayat pembayaran = dasar angka yang dikirim balik. Bukti yang
-                     masih menunggu ditandai, karena memutuskannya akan mengubah
-                     perhitungan di atas. --}}
-                <div class="card border-0 shadow-sm rounded-4">
-                    <div class="card-body p-3 p-lg-4">
-                        <div class="orcha-bagian-kepala">
-                            <div class="orcha-bagian-nomor"><i class="bi bi-cash-coin"></i></div>
-                            <div>
-                                <div class="orcha-bagian-judul">Bukti Pembayaran</div>
-                                <div class="orcha-bagian-sub">Uang yang sudah masuk — dasar besarnya pengembalian.</div>
-                            </div>
-                        </div>
-
-                        @forelse ($pembatalan['pembayaran'] ?? [] as $bayar)
-                            <div class="orcha-alasan {{ $bayar['status'] === 'menunggu' ? 'orcha-alasan-tinggi' : '' }} mb-2">
-                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                 nama pemohon membuat keduanya terbaca sebagai hiasan judul. --}}
+            @if ($this->tautanWa())
+                <section class="dsb-bagian">
+                    <div class="dsb-rak">
+                        <div class="dsb-kartu k-12">
+                            <div class="dsb-kartu-kepala">
+                                <div class="dsb-kartu-kepala-kiri">
+                                    <span class="dsb-ikon is-kecil" style="--c: #16a34a"><i class="bi bi-lightning-charge"></i></span>
                                     <div>
-                                        <div class="fw-bold">{{ $bayar['nominal_formatted'] }}
-                                            <span class="text-muted fw-normal" style="font-size:.8rem">
-                                                · {{ $bayar['jenis_label'] }}
-                                            </span>
-                                        </div>
-                                        <div class="text-muted" style="font-size:.78rem">
-                                            {{ $bayar['bank_pengirim'] }} a.n. {{ $bayar['atas_nama_pengirim'] }} ·
-                                            {{ $bayar['tanggal_transfer']
-                                                ? \Carbon\Carbon::parse($bayar['tanggal_transfer'])->locale('id')->translatedFormat('j M Y')
-                                                : '—' }}
-                                        </div>
+                                        <h2 class="dsb-kartu-judul">Tindakan</h2>
+                                        <span class="dsb-kartu-sub">
+                                            Kirimkan perhitungan pengembaliannya ke pemohon lewat WhatsApp.
+                                        </span>
                                     </div>
-                                    <div class="d-flex align-items-center gap-2">
-                                        <span class="badge orcha-lencana-bayar-{{ $bayar['status'] }}">
+                                </div>
+
+                                <div class="pb-tindakan">
+                                    {{-- Tombol salin berdiri sendiri, tidak hanya menumpang
+                                         di tombol WA. Bila emojinya berantakan di aplikasi
+                                         WhatsApp, inilah jalan yang pasti: menempel
+                                         memindahkan karakter yang sama persis. --}}
+                                    <button type="button" class="dsb-tombol is-lembut"
+                                        data-wa-pesan="{{ $this->pesanWa() }}"
+                                        title="Salin teks perhitungannya untuk ditempel di WhatsApp">
+                                        <i class="bi bi-clipboard"></i><span>Salin Perhitungan</span>
+                                    </button>
+
+                                    <a href="{{ $this->tautanWa() }}" target="_blank" rel="noopener"
+                                        class="dsb-tombol pb-tombol-wa"
+                                        data-wa-pesan="{{ $this->pesanWa() }}">
+                                        <i class="bi bi-whatsapp"></i><span>Kirim Perhitungan</span>
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            @endif
+
+            <section class="dsb-bagian">
+                <div class="dsb-rak">
+                    {{-- ============ PEMOHON ============ --}}
+                    <div class="dsb-kartu k-6">
+                        <div class="dsb-kartu-kepala">
+                            <div class="dsb-kartu-kepala-kiri">
+                                <span class="dsb-ikon is-kecil" style="--c: #2b7fb8"><i class="bi bi-person-lines-fill"></i></span>
+                                <div>
+                                    <h2 class="dsb-kartu-judul">Pemohon</h2>
+                                    <span class="dsb-kartu-sub">Siapa yang mengajukan, dan alasannya.</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="dsb-kartu-isi">
+                            <div class="dsb-data">
+                                @foreach ([
+                                    ['bi-person-badge', 'Nama pemohon', $pembatalan['nama_pemohon']],
+                                    ['bi-whatsapp', 'WhatsApp', $pembatalan['whatsapp']],
+                                    ['bi-envelope', 'Email', $pembatalan['email'] ?: '—'],
+                                    ['bi-chat-left-text', 'Alasan', $pembatalan['alasan_label']],
+                                ] as [$ikon, $label, $nilai])
+                                    <div class="dsb-data-baris">
+                                        <span class="dsb-data-label"><i class="bi {{ $ikon }}"></i>{{ $label }}</span>
+                                        <span class="dsb-data-nilai">{{ $nilai }}</span>
+                                    </div>
+                                @endforeach
+                            </div>
+
+                            @if ($pembatalan['penjelasan'])
+                                <div class="mt-3">
+                                    <span class="dsb-label">Penjelasan pemohon</span>
+                                    <div class="pb-kutip mt-1">{{ $pembatalan['penjelasan'] }}</div>
+                                </div>
+                            @endif
+
+                            {{-- Nama pemohon dan nama pemesan tidak selalu sama, dan
+                                 perbedaannya perlu diperiksa sebelum dana dikirim. --}}
+                            @if ($pesanan && $pesanan['nama'] !== $pembatalan['nama_pemohon'])
+                                <div class="pb-kotak is-bahaya mt-3">
+                                    <span class="dsb-label" style="color:#b91c1c">
+                                        <i class="bi bi-exclamation-triangle-fill"></i> Nama pemohon berbeda dari pemesan
+                                    </span>
+                                    <div class="mt-1">
+                                        Pemesannya <strong>{{ $pesanan['nama'] }}</strong>, sedangkan yang mengajukan
+                                        <strong>{{ $pembatalan['nama_pemohon'] }}</strong>. Pastikan pengajuan ini
+                                        memang dari pihak yang berhak sebelum dana dikirim.
+                                    </div>
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+
+                    {{-- ============ REKENING ============ --}}
+                    <div class="dsb-kartu k-6">
+                        <div class="dsb-kartu-kepala">
+                            <div class="dsb-kartu-kepala-kiri">
+                                <span class="dsb-ikon is-kecil" style="--c: #64748b"><i class="bi bi-bank"></i></span>
+                                <div>
+                                    <h2 class="dsb-kartu-judul">Rekening Pengembalian</h2>
+                                    <span class="dsb-kartu-sub">Ke mana dananya dikirim balik.</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="dsb-kartu-isi">
+                            <div class="dsb-data">
+                                @foreach ([
+                                    ['bi-bank', 'Bank', $rekening['bank'] ?? '—'],
+                                    ['bi-credit-card-2-front', 'Nomor rekening', $rekening['nomor'] ?? '—'],
+                                    ['bi-person-badge', 'Atas nama', $rekening['atas_nama'] ?? '—'],
+                                ] as [$ikon, $label, $nilai])
+                                    <div class="dsb-data-baris">
+                                        <span class="dsb-data-label"><i class="bi {{ $ikon }}"></i>{{ $label }}</span>
+                                        <span class="dsb-data-nilai">{{ $nilai }}</span>
+                                    </div>
+                                @endforeach
+                            </div>
+
+                            <div class="pb-kotak pb-kotak-baris mt-3">
+                                <i class="bi bi-shield-check"></i>
+                                <span>
+                                    Dana hanya dikirim ke rekening atas nama pemesan yang melakukan pembayaran.
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            {{-- ============ BUKTI PEMBAYARAN ============
+                 Riwayat pembayaran = dasar angka yang dikirim balik. Bukti yang
+                 masih menunggu ditandai, karena memutuskannya akan mengubah
+                 perhitungan di atas. --}}
+            <section class="dsb-bagian">
+                <div class="dsb-rak">
+                    <div class="dsb-kartu k-12">
+                        <div class="dsb-kartu-kepala">
+                            <div class="dsb-kartu-kepala-kiri">
+                                <span class="dsb-ikon is-kecil" style="--c: #16a34a"><i class="bi bi-cash-coin"></i></span>
+                                <div>
+                                    <h2 class="dsb-kartu-judul">Bukti Pembayaran</h2>
+                                    <span class="dsb-kartu-sub">Uang yang sudah masuk — dasar besarnya pengembalian.</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="dsb-kartu-isi">
+                            @forelse ($pembatalan['pembayaran'] ?? [] as $bayar)
+                                <div class="pb-bayar {{ $bayar['status'] === 'menunggu' ? 'is-menunggu' : '' }}">
+                                    <div>
+                                        <span class="pb-bayar-nominal">{{ $bayar['nominal_formatted'] }}</span>
+                                        <span class="pb-bayar-ket">
+                                            {{ $bayar['jenis_label'] }} ·
+                                            {{ $bayar['bank_pengirim'] }} a.n. {{ $bayar['atas_nama_pengirim'] }} ·
+                                            {{ $tgl($bayar['tanggal_transfer']) ?: '—' }}
+                                        </span>
+                                        @if ($bayar['catatan_admin'])
+                                            <span class="pb-bayar-ket">{{ $bayar['catatan_admin'] }}</span>
+                                        @endif
+                                    </div>
+
+                                    <div class="pb-bayar-kanan">
+                                        <span class="dsb-lencana {{ ['menunggu' => 'is-kuning', 'diterima' => 'is-hijau', 'ditolak' => 'is-merah'][$bayar['status']] ?? 'is-abu' }}">
                                             {{ $bayar['status_label'] }}
                                         </span>
+
                                         @if ($bayar['bukti'])
-                                            <button type="button" class="btn btn-sm orcha-aksi orcha-aksi-lihat"
+                                            <button type="button" class="dsb-tabel-btn" style="--c: #0284c7"
                                                 title="Lihat bukti transfer"
+                                                aria-label="Lihat bukti transfer {{ $bayar['atas_nama_pengirim'] }}"
                                                 data-bukti="{{ $tautanBukti($bayar['bukti']) }}"
                                                 data-bukti-keterangan="{{ $pembatalan['kode_pendaftaran'] }} · {{ $bayar['nominal_formatted'] }} · {{ $bayar['bank_pengirim'] }}">
                                                 <i class="bi bi-receipt"></i>
@@ -286,259 +490,240 @@ Detail Pembatalan || lemon
                                         @endif
                                     </div>
                                 </div>
-
-                                @if ($bayar['catatan_admin'])
-                                    <div class="mt-2" style="font-size:.8rem">{{ $bayar['catatan_admin'] }}</div>
-                                @endif
-                            </div>
-                        @empty
-                            <p class="text-muted mb-0" style="font-size:.86rem">
-                                Belum ada bukti pembayaran untuk kode ini. Tanpa uang yang masuk,
-                                tidak ada yang perlu dikembalikan.
-                            </p>
-                        @endforelse
+                            @empty
+                                <div class="dsb-kosong">
+                                    <span class="dsb-kosong-ikon"><i class="bi bi-cash-coin"></i></span>
+                                    <p class="dsb-kosong-judul">Belum ada bukti pembayaran untuk kode ini</p>
+                                    <p class="dsb-kosong-ket">
+                                        Tanpa uang yang masuk, tidak ada yang perlu dikembalikan.
+                                    </p>
+                                </div>
+                            @endforelse
+                        </div>
                     </div>
                 </div>
+            </section>
 
-                @if ($pesanan)
-                    <div class="card border-0 shadow-sm rounded-4 mb-4">
-                        <div class="card-body p-3 p-lg-4">
-                            <div class="orcha-bagian-kepala">
-                                <div class="orcha-bagian-nomor"><i class="bi {{ $pesanan['jenis'] === 'sewa_kendaraan' ? 'bi-truck' : 'bi-signpost-split' }}"></i></div>
-                                <div>
-                                    <div class="orcha-bagian-judul">Pesanan yang Dibatalkan</div>
-                                    <div class="orcha-bagian-sub">Yang ikut ditandai batal bila pengajuan ini disetujui.</div>
-                                </div>
-                            </div>
-
-                            <div class="row g-3">
-                                @foreach (array_filter([
-                                    ['Pemesan', $pesanan['nama']],
-                                    [$pesanan['jenis'] === 'sewa_kendaraan' ? 'Kendaraan' : 'Paket', $pesanan['keterangan'] ?: '—'],
-                                    [$pesanan['jenis'] === 'sewa_kendaraan' ? 'Mulai sewa' : 'Tanggal berangkat',
-                                        $pesanan['mulai']
-                                            ? \Carbon\Carbon::parse($pesanan['mulai'])->locale('id')->translatedFormat($pesanan['jenis'] === 'sewa_kendaraan' ? 'j M Y, H:i' : 'j M Y')
-                                            : 'Menyusul'],
-                                    $pesanan['jenis'] === 'sewa_kendaraan'
-                                        ? ['Lama sewa', $pesanan['durasi_label'] ?: '—']
-                                        : ['Jumlah peserta', $pesanan['jumlah_peserta'] . ' orang'],
-                                ]) as [$label, $nilai])
-                                    <div class="col-6 col-lg-3">
-                                        @include('livewire.pages.admin.orcha.partials.medan', [
-                                            'label' => $label, 'nilai' => $nilai, 'tautan' => null,
-                                        ])
+            {{-- ============ PESANAN YANG DIBATALKAN ============ --}}
+            @if ($pesanan)
+                <section class="dsb-bagian">
+                    <div class="dsb-rak">
+                        <div class="dsb-kartu k-12">
+                            <div class="dsb-kartu-kepala">
+                                <div class="dsb-kartu-kepala-kiri">
+                                    <span class="dsb-ikon is-kecil" style="--c: #d97706">
+                                        <i class="bi {{ $pesanan['jenis'] === 'sewa_kendaraan' ? 'bi-truck' : 'bi-signpost-split' }}"></i>
+                                    </span>
+                                    <div>
+                                        <h2 class="dsb-kartu-judul">Pesanan yang Dibatalkan</h2>
+                                        <span class="dsb-kartu-sub">Yang ikut ditandai batal bila pengajuan ini disetujui.</span>
                                     </div>
-                                @endforeach
-                            </div>
+                                </div>
 
-                            <div class="mt-3 d-flex align-items-center gap-2">
-                                <span class="orcha-label-kecil mb-0">Status pesanan</span>
-                                <span class="badge orcha-lencana-bayar-{{ $pesanan['status'] === 'batal' ? 'ditolak' : 'diterima' }}">
+                                <span class="dsb-lencana {{ $pesanan['status'] === 'batal' ? 'is-merah' : 'is-hijau' }}">
                                     {{ $pesanan['status_label'] }}
                                 </span>
                             </div>
 
-                            {{-- Status pesanan berubah sendiri hanya ketika pembatalannya
-                                 disetujui. Selama masih diajukan, pesanannya sengaja
-                                 dibiarkan berjalan — tim masih boleh menolak. --}}
-                            @if ($pesanan['status'] !== 'batal' && in_array($pembatalan['status'], ['disetujui', 'dana_dikirim']))
-                                <div class="alert alert-warning border-0 rounded-3 mt-3 mb-0" style="font-size:.82rem">
-                                    Pembatalan sudah disetujui tetapi pesanannya belum tercatat batal.
-                                    Simpan ulang statusnya untuk menyelaraskan.
+                            <div class="dsb-kartu-isi">
+                                <div class="dsb-data">
+                                    @foreach (array_filter([
+                                        ['bi-person-circle', 'Pemesan', $pesanan['nama']],
+                                        [$pesanan['jenis'] === 'sewa_kendaraan' ? 'bi-truck' : 'bi-signpost-split',
+                                            $pesanan['jenis'] === 'sewa_kendaraan' ? 'Kendaraan' : 'Paket',
+                                            $pesanan['keterangan'] ?: '—'],
+                                        ['bi-calendar-event',
+                                            $pesanan['jenis'] === 'sewa_kendaraan' ? 'Mulai sewa' : 'Tanggal berangkat',
+                                            $pesanan['mulai']
+                                                ? \Carbon\Carbon::parse($pesanan['mulai'])->locale('id')->translatedFormat($pesanan['jenis'] === 'sewa_kendaraan' ? 'j M Y, H:i' : 'j M Y')
+                                                : 'Menyusul'],
+                                        $pesanan['jenis'] === 'sewa_kendaraan'
+                                            ? ['bi-clock-history', 'Lama sewa', $pesanan['durasi_label'] ?: '—']
+                                            : ['bi-people', 'Jumlah peserta', $pesanan['jumlah_peserta'].' orang'],
+                                    ]) as [$ikon, $label, $nilai])
+                                        <div class="dsb-data-baris">
+                                            <span class="dsb-data-label"><i class="bi {{ $ikon }}"></i>{{ $label }}</span>
+                                            <span class="dsb-data-nilai">{{ $nilai }}</span>
+                                        </div>
+                                    @endforeach
                                 </div>
-                            @endif
+
+                                {{-- Status pesanan berubah sendiri hanya ketika pembatalannya
+                                     disetujui. Selama masih diajukan, pesanannya sengaja
+                                     dibiarkan berjalan — tim masih boleh menolak. --}}
+                                @if ($pesanan['status'] !== 'batal' && in_array($pembatalan['status'], ['disetujui', 'dana_dikirim']))
+                                    <div class="pb-kotak is-awas mt-3">
+                                        Pembatalan sudah disetujui tetapi pesanannya belum tercatat batal.
+                                        Simpan ulang statusnya untuk menyelaraskan.
+                                    </div>
+                                @endif
+                            </div>
                         </div>
                     </div>
-                @endif
+                </section>
+            @endif
 
-                <div class="card border-0 shadow-sm rounded-4 mb-4">
-                    <div class="card-body p-3 p-lg-4">
-                        <div class="orcha-bagian-kepala">
-                            <div class="orcha-bagian-nomor"><i class="bi bi-bank"></i></div>
-                            <div>
-                                <div class="orcha-bagian-judul">Rekening Pengembalian</div>
-                                <div class="orcha-bagian-sub">Ke mana dananya dikirim balik.</div>
-                            </div>
-                        </div>
-
-                        <div class="row g-2">
-                            @foreach ([
-                                ['Bank', $rekening['bank'] ?? null],
-                                ['Nomor rekening', $rekening['nomor'] ?? null],
-                                ['Atas nama', $rekening['atas_nama'] ?? null],
-                            ] as [$label, $nilai])
-                                <div class="col-6 col-lg-4">
-                                    @include('livewire.pages.admin.orcha.partials.medan', [
-                                        'label' => $label, 'nilai' => $nilai, 'tautan' => null,
-                                    ])
+            {{-- ============ TINDAK LANJUT ============ --}}
+            <section class="dsb-bagian">
+                <div class="dsb-rak">
+                    <div class="dsb-kartu k-12">
+                        <div class="dsb-kartu-kepala">
+                            <div class="dsb-kartu-kepala-kiri">
+                                <span class="dsb-ikon is-kecil" style="--c: #16a34a"><i class="bi bi-check2-square"></i></span>
+                                <div>
+                                    <h2 class="dsb-kartu-judul">Tindak Lanjut</h2>
+                                    <span class="dsb-kartu-sub">Tetapkan potongannya, lalu putuskan pengajuannya.</span>
                                 </div>
-                            @endforeach
-                        </div>
-
-                        <div class="mt-3 text-muted d-flex gap-2 align-items-start" style="font-size:.8rem">
-                            <i class="bi bi-shield-check" style="line-height:1.5"></i>
-                            Dana hanya dikirim ke rekening atas nama pemesan yang melakukan pembayaran.
-                        </div>
-                    </div>
-                </div>
-
-
-                <div class="card border-0 shadow-sm rounded-4">
-                    <div class="card-body p-3 p-lg-4">
-                        <div class="orcha-bagian-kepala">
-                            <div class="orcha-bagian-nomor"><i class="bi bi-check2-square"></i></div>
-                            <div>
-                                <div class="orcha-bagian-judul">Tindak Lanjut</div>
-                                <div class="orcha-bagian-sub">Tetapkan potongannya, lalu putuskan pengajuannya.</div>
                             </div>
                         </div>
 
-                        {{-- Dua kolom: kiri menghitung, kanan memutuskan.
-                             Sebelumnya seluruh panel ini menumpuk di kolom kanan yang
-                             sempit — pilihan statusnya patah jadi dua baris, keterangannya
-                             berdesakan, dan kolom kiri berakhir jauh lebih pendek sehingga
-                             separuh halaman kosong. --}}
-                        <div class="row g-4">
-                            <div class="col-12 col-lg-5">
+                        <div class="dsb-kartu-isi">
+                            {{-- Dua kolom: kiri menghitung, kanan memutuskan.
+                                 Sebelumnya seluruh panel ini menumpuk di kolom kanan yang
+                                 sempit — pilihan statusnya patah jadi dua baris,
+                                 keterangannya berdesakan, dan kolom kiri berakhir jauh
+                                 lebih pendek sehingga separuh halaman kosong. --}}
+                            <div class="dsb-rak">
+                                <div class="k-5">
+                                    {{-- Hitung manual.
 
-                        {{-- Hitung manual.
+                                         Usulan kebijakan sudah terisi supaya admin melanjutkan,
+                                         bukan menaksir dari nol. Tapi sistem tidak tahu segalanya:
+                                         tiket masuk yang sudah dibayarkan ke pihak ketiga tidak bisa
+                                         ditarik, dan ada kelonggaran yang memang layak diberikan
+                                         ketika alasannya musibah. Yang memutuskan tetap manusia. --}}
+                                    @if ($p)
+                                        <div class="dsb-medan">
+                                            <label class="dsb-label" for="pb-potongan">Potongan yang ditetapkan</label>
+                                            <div class="orcha-rupiah">
+                                                {{-- data-dibayar dan data-tersimpan dipakai skrip di bawah untuk
+                                                     menghitung ulang angka pengembalian sambil admin mengetik.
+                                                     wire:model tetap .blur: mengirim tiap ketikan ke server akan
+                                                     menulis ulang isian di tengah pengetikan dan memindahkan
+                                                     kursor. --}}
+                                                <input type="text" id="pb-potongan" inputmode="numeric" class="dsb-isian"
+                                                    wire:model.blur="potongan"
+                                                    data-potongan
+                                                    data-dibayar="{{ (int) $p['dibayar'] }}"
+                                                    data-tersimpan="{{ (int) ($pembatalan['potongan_ditetapkan'] ?? $p['usulan']) }}">
+                                            </div>
+                                        </div>
 
-                             Usulan kebijakan sudah terisi supaya admin melanjutkan,
-                             bukan menaksir dari nol. Tapi sistem tidak tahu segalanya:
-                             tiket masuk yang sudah dibayarkan ke pihak ketiga tidak bisa
-                             ditarik, dan ada kelonggaran yang memang layak diberikan
-                             ketika alasannya musibah. Yang memutuskan tetap manusia. --}}
-                        @if ($p)
-                            <div class="orcha-label-kecil mb-1">Potongan yang ditetapkan</div>
-                            <div class="orcha-rupiah">
-                                {{-- data-dibayar dan data-tersimpan dipakai skrip di bawah untuk
-                                     menghitung ulang angka pengembalian sambil admin mengetik.
-                                     wire:model tetap .blur: mengirim tiap ketikan ke server akan
-                                     menulis ulang isian di tengah pengetikan dan memindahkan
-                                     kursor. --}}
-                                <input type="text" inputmode="numeric" class="form-control orcha-uang"
-                                    wire:model.blur="potongan"
-                                    data-potongan
-                                    data-dibayar="{{ (int) $p['dibayar'] }}"
-                                    data-tersimpan="{{ (int) ($pembatalan['potongan_ditetapkan'] ?? $p['usulan']) }}">
+                                        <div class="pb-usulan">
+                                            <span class="pb-usulan-teks">
+                                                Usulan kebijakan: <strong>{{ $p['usulan_teks'] }}</strong>
+                                                ({{ $p['persen'] }}% dari total)
+                                            </span>
+                                            <button type="button" class="dsb-tombol is-lembut"
+                                                wire:click="$set('potongan', '{{ number_format($p['usulan'], 0, ',', '.') }}')">
+                                                <i class="bi bi-arrow-counterclockwise"></i><span>Pakai usulan</span>
+                                            </button>
+                                        </div>
+
+                                        <div class="pb-kembali-kotak {{ $this->kembaliSekarang() > 0 ? 'lunas' : 'sisa' }}"
+                                            data-kotak-kembali>
+                                            <span class="dsb-label">
+                                                <i class="bi bi-arrow-return-left"></i> Dikembalikan ke pelanggan
+                                                {{-- Selalu ada di HTML, disembunyikan bila tidak perlu:
+                                                     skrip di halaman menyalakannya sambil admin mengetik,
+                                                     tanpa menunggu jawaban server. --}}
+                                                <span class="pb-belum-simpan" data-lencana-belum {{ $this->belumTersimpan() ? '' : 'hidden' }}>belum tersimpan</span>
+                                            </span>
+                                            <span class="pb-kembali-angka" data-angka-kembali>
+                                                Rp {{ number_format($this->kembaliSekarang(), 0, ',', '.') }}
+                                            </span>
+                                        </div>
+
+                                        @if ($this->belumTersimpan())
+                                            <div class="pb-kotak is-awas pb-kotak-baris mt-2">
+                                                <i class="bi bi-exclamation-circle"></i>
+                                                <span>
+                                                    Angka ini belum tersimpan. Yang tercatat di Orcha masih
+                                                    <strong>{{ $rp((int) ($pembatalan['potongan_ditetapkan'] ?? $p['usulan'])) }}</strong>,
+                                                    dan itulah yang dipakai pesan ke pelanggan.
+                                                </span>
+                                            </div>
+                                        @endif
+                                    @endif
+                                </div>
+
+                                <div class="k-7">
+                                    <span class="dsb-label">Status pengajuan</span>
+
+                                    <div class="pb-pilihan mt-2">
+                                        @foreach ($pilihanStatus as $kunci => $label)
+                                            <label class="pb-pil pb-pil-{{ $kunci }}">
+                                                {{-- @checked ditulis sendiri: tanpa itu tidak ada satu pun
+                                                     pilihan yang tersorot saat lembar ini dibuka, dan admin
+                                                     tidak bisa melihat status yang berlaku sekarang —
+                                                     padahal itu titik tolak keputusannya. --}}
+                                                <input type="radio" wire:model="statusBaru"
+                                                    value="{{ $kunci }}" @checked($statusBaru === $kunci)>
+                                                <span>
+                                                    <i class="bi {{ [
+                                                        'diajukan' => 'bi-hourglass-split',
+                                                        'diproses' => 'bi-arrow-repeat',
+                                                        'disetujui' => 'bi-check-circle-fill',
+                                                        'dana_dikirim' => 'bi-send-check-fill',
+                                                        'ditolak' => 'bi-x-circle-fill',
+                                                    ][$kunci] ?? 'bi-circle' }}"></i>
+                                                    {{ $label }}
+                                                </span>
+                                            </label>
+                                        @endforeach
+                                    </div>
+
+                                    <div class="dsb-medan mt-3">
+                                        <label class="dsb-label" for="pb-catatan">Catatan admin</label>
+                                        <textarea id="pb-catatan" class="dsb-isian" rows="3" wire:model="catatanAdmin"
+                                            placeholder="Mis. potongan 25% sesuai kebijakan."></textarea>
+                                        <div class="dsb-label-ket">
+                                            Catatan ini ikut terbaca admin lain, dan menjadi penjelasan bila
+                                            perhitungannya dipersoalkan kemudian.
+                                        </div>
+                                    </div>
+
+                                    {{-- Nadanya diturunkan menyamai kotak keterangan lain di
+                                         halaman Orcha. Pita biru pekat setinggi kartu berteriak
+                                         lebih keras daripada angka pengembalian di atasnya,
+                                         padahal isinya keterangan, bukan peringatan. --}}
+                                    <div class="pb-kotak is-kabar pb-kotak-baris mt-3">
+                                        <i class="bi bi-info-circle"></i>
+                                        <span>
+                                            Status <strong>Disetujui</strong> atau <strong>Dana dikirim</strong> ikut
+                                            menandai pesanannya batal. Bukti bayar yang masih menunggu tidak diputuskan
+                                            sendiri — jumlah yang benar-benar masuk menentukan besar pengembalian.
+                                        </span>
+                                    </div>
+                                </div>
                             </div>
 
-                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
-                                <span class="text-muted" style="font-size:.78rem">
-                                    Usulan kebijakan: <strong>{{ $p['usulan_teks'] }}</strong>
-                                    ({{ $p['persen'] }}% dari total)
+                            {{-- Ikonnya berganti pemintal selama disimpan: menyimpan di sini
+                                 menembak Orcha dan ikut menandai pesanannya batal, jadi jedanya
+                                 terasa. Tombol yang diam selama itu membuat admin menekannya
+                                 lagi — dan pembatalan yang terkirim dua kali bukan perkara
+                                 tampilan.
+
+                                 Pemintalnya disembunyikan lewat gaya di partial gaya, bukan
+                                 hanya oleh skrip Livewire, supaya ia tidak tergambar sebelum
+                                 tombolnya ditekan. --}}
+                            <button type="button" class="dsb-tombol is-utama mt-3"
+                                wire:click="simpan" wire:target="simpan" wire:loading.attr="disabled">
+                                {{-- .orcha-ikon-teks, BUKAN .d-inline-flex milik Bootstrap:
+                                     kelas Bootstrap memakai !important dan mengalahkan aturan
+                                     penyembunyi [wire:loading]{display:none} di partial gaya,
+                                     sehingga pemintalnya tergambar dari awal. --}}
+                                <span wire:loading.remove wire:target="simpan" class="orcha-ikon-teks">
+                                    <i class="bi bi-save"></i> Simpan Tindak Lanjut
                                 </span>
-                                <button type="button" class="orcha-btn orcha-btn-lembut orcha-btn-kecil"
-                                    wire:click="$set('potongan', '{{ number_format($p['usulan'], 0, ',', '.') }}')">
-                                    <i class="bi bi-arrow-counterclockwise"></i> Pakai usulan
-                                </button>
-                            </div>
-
-                            {{-- height:auto melawan .orcha-ringkas yang memakai height:100%.
-                                 Kelas itu memang untuk kartu berjajar yang tingginya harus
-                                 sama; di sini ia justru memuaikan kotaknya sampai ke dasar
-                                 kolom dan meninggalkan bidang kosong. --}}
-                            <div class="orcha-ringkas {{ $this->kembaliSekarang() > 0 ? 'lunas' : 'sisa' }} mt-2"
-                                style="height:auto" data-kotak-kembali>
-                                <div class="orcha-label-kecil orcha-ikon-teks">
-                                    <i class="bi bi-arrow-return-left"></i> Dikembalikan ke pelanggan
-                                    {{-- Selalu ada di HTML, disembunyikan bila tidak perlu:
-                                         skrip di halaman menyalakannya sambil admin mengetik,
-                                         tanpa menunggu jawaban server. --}}
-                                    <span class="orcha-lencana-catat ms-1" data-lencana-belum {{ $this->belumTersimpan() ? '' : 'hidden' }}>belum tersimpan</span>
-                                </div>
-                                <div class="angka" data-angka-kembali>
-                                    Rp {{ number_format($this->kembaliSekarang(), 0, ',', '.') }}
-                                </div>
-                            </div>
-
-                            @if ($this->belumTersimpan())
-                                <div class="alert alert-warning border-0 rounded-3 mt-2 mb-0" style="font-size:.8rem">
-                                    <i class="bi bi-exclamation-circle"></i>
-                                    Angka ini belum tersimpan. Yang tercatat di Orcha masih
-                                    <strong>Rp {{ number_format((int) ($pembatalan['potongan_ditetapkan'] ?? $p['usulan']), 0, ',', '.') }}</strong>,
-                                    dan itulah yang dipakai pesan ke pelanggan.
-                                </div>
-                            @endif
-
-                        @endif
-                            </div>
-
-                            <div class="col-12 col-lg-7">
-                        <div class="orcha-label-kecil mb-2">Status pengajuan</div>
-
-                        {{-- Berdampingan, bukan daftar turun: menyetujui dan menolak
-                             adalah dua tindakan yang berbeda akibatnya, dan yang
-                             disetujui ikut membatalkan pesanannya. --}}
-                        <div class="orcha-pilihan-status">
-                            @foreach ($pilihanStatus as $kunci => $label)
-                                <label class="orcha-status-pil orcha-status-{{ $kunci }}">
-                                    <input type="radio" wire:model="statusBaru" value="{{ $kunci }}">
-                                    <span>
-                                        <i class="bi {{ [
-                                            'diajukan' => 'bi-hourglass-split',
-                                            'diproses' => 'bi-arrow-repeat',
-                                            'disetujui' => 'bi-check-circle-fill',
-                                            'dana_dikirim' => 'bi-send-check-fill',
-                                            'ditolak' => 'bi-x-circle-fill',
-                                        ][$kunci] ?? 'bi-circle' }}"></i>
-                                        {{ $label }}
-                                    </span>
-                                </label>
-                            @endforeach
+                                <span wire:loading wire:target="simpan" class="orcha-ikon-teks">
+                                    <span class="dsb-putar is-kecil" aria-hidden="true"></span> Menyimpan…
+                                </span>
+                            </button>
                         </div>
-
-                        <div class="mt-3">
-                            <label class="form-label small fw-semibold mb-1">Catatan admin</label>
-                            <textarea class="form-control" rows="3" wire:model="catatanAdmin"
-                                placeholder="Mis. potongan 25% sesuai kebijakan."></textarea>
-                            <div class="form-text">
-                                Catatan ini ikut terbaca admin lain, dan menjadi penjelasan bila
-                                perhitungannya dipersoalkan kemudian.
-                            </div>
-                        </div>
-
-                        {{-- Ikonnya jadi item flex tersendiri, teksnya dibungkus satu span.
-                             Sempat memakai .orcha-ikon-teks di sini, dan itu keliru:
-                             inline-flex membuat SETIAP anak jadi item flex, sehingga tiap
-                             <strong> terlempar ke kolomnya sendiri dan kalimatnya berantakan. --}}
-                        {{-- Nadanya diturunkan menyamai kotak keterangan lain di
-                             halaman Orcha. Pita biru pekat setinggi kartu berteriak
-                             lebih keras daripada angka pengembalian di atasnya,
-                             padahal isinya keterangan, bukan peringatan. --}}
-                        <div class="orcha-alasan orcha-alasan-tenang mt-3 d-flex gap-2 align-items-start">
-                            <i class="bi bi-info-circle" style="line-height:1.5"></i>
-                            <span>
-                                Status <strong>Disetujui</strong> atau <strong>Dana dikirim</strong> ikut
-                                menandai pesanannya batal. Bukti bayar yang masih menunggu tidak diputuskan
-                                sendiri — jumlah yang benar-benar masuk menentukan besar pengembalian.
-                            </span>
-                        </div>
-
-                            </div>
-                        </div>
-
-                        {{-- Ikonnya berganti pemintal selama disimpan: menyimpan di sini
-                             menembak Orcha dan ikut menandai pesanannya batal, jadi jedanya
-                             terasa. Tombol yang diam selama itu membuat admin menekannya
-                             lagi — dan pembatalan yang terkirim dua kali bukan perkara
-                             tampilan.
-
-                             Pemintalnya disembunyikan lewat gaya di partial gaya, bukan
-                             hanya oleh skrip Livewire, supaya ia tidak tergambar sebelum
-                             tombolnya ditekan. --}}
-                        <button type="button" class="orcha-btn orcha-btn-utama orcha-tombol-lembar mt-3"
-                            wire:click="simpan" wire:target="simpan" wire:loading.attr="disabled">
-                            <span wire:loading.remove wire:target="simpan">
-                                <i class="bi bi-save"></i> Simpan Tindak Lanjut
-                            </span>
-                            <span wire:loading wire:target="simpan">
-                                <span class="spinner-border spinner-border-sm me-2"
-                                    role="status" aria-hidden="true"></span>Menyimpan...
-                            </span>
-                        </button>
                     </div>
                 </div>
+            </section>
         @endif
     </div>
 
@@ -592,67 +777,4 @@ Detail Pembatalan || lemon
     @include('livewire.pages.admin.orcha.partials.pratinjau-bukti')
     @include('livewire.pages.admin.orcha.partials.salin-wa')
     @include('livewire.pages.admin.orcha.partials.skrip')
-
-    <style>
-        .orcha-pilihan-status {
-            display: flex;
-            flex-wrap: wrap;
-            gap: .5rem;
-        }
-
-        .orcha-status-pil { margin: 0; }
-
-        .orcha-status-pil input {
-            position: absolute;
-            opacity: 0;
-            pointer-events: none;
-        }
-
-        .orcha-status-pil span {
-            display: inline-flex;
-            align-items: center;
-            gap: .4rem;
-            padding: .5rem .9rem;
-            border-radius: .7rem;
-            border: 1.5px solid #dbe7f0;
-            background: #fff;
-            color: #5b7186;
-            font-size: .84rem;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all .15s ease;
-        }
-
-        .orcha-status-pil span > i { line-height: 1; }
-
-        .orcha-status-pil span:hover { border-color: #b9d0e2; }
-
-        /* Warna baru muncul saat dipilih; sebelum admin memutuskan, tidak ada
-           pilihan yang pantas terlihat seperti sudah dipilih. */
-        .orcha-status-diajukan input:checked + span,
-        .orcha-status-diproses input:checked + span {
-            border-color: #d99a19;
-            background: #fdf6e7;
-            color: #8a6110;
-        }
-
-        .orcha-status-disetujui input:checked + span,
-        .orcha-status-dana_dikirim input:checked + span {
-            border-color: #1a8a52;
-            background: #e9f7f0;
-            color: #126b40;
-        }
-
-        .orcha-status-ditolak input:checked + span {
-            border-color: #c2323c;
-            background: #fdecee;
-            color: #9b2530;
-        }
-
-        @media (max-width: 575.98px) {
-            .orcha-pilihan-status { flex-direction: column; }
-
-            .orcha-status-pil span { justify-content: center; }
-        }
-    </style>
 </div>

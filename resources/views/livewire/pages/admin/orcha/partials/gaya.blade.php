@@ -4039,11 +4039,33 @@
 
     .orcha-status-batal i { display: flex; align-items: center; line-height: 1; font-size: .9em; }
 
-    .orcha-status-batal[data-status="diajukan"]    { background: #fff4e0; border-color: #f3ddb0; color: #8a5a09; }
-    .orcha-status-batal[data-status="diproses"]    { background: #eef6fb; border-color: #c7e2f2; color: #14618f; }
-    .orcha-status-batal[data-status="disetujui"]   { background: #eef2ff; border-color: #c7d2fe; color: #3730a3; }
-    .orcha-status-batal[data-status="dana_dikirim"]{ background: #e6f4ea; border-color: #cbe8d4; color: #1f7a44; }
-    .orcha-status-batal[data-status="ditolak"]     { background: #fee2e2; border-color: #f6c9cd; color: #9b2530; }
+    /* .dsb-lencana tidak membawa tepi sama sekali, dan border-color sendirian
+       tidak menggambar apa pun selama border-style masih none. Tanpa baris ini
+       lencananya tetap berwarna tetapi kehilangan garis tepinya — perbedaan
+       yang tidak melaporkan dirinya, cuma terlihat berdampingan. */
+    .pb-status { border: 1px solid transparent; }
+    .pb-status i.bi { line-height: 1; }
+
+    /* Dua kelas, SATU daftar warna.
+
+       .orcha-status-batal membawa bentuknya sendiri dan masih dipakai kartu
+       pembatalan di detail Pendaftaran. .pb-status hanya menumpang warna di
+       atas bentuk .dsb-lencana, dan dipakai layar Pembatalan yang sudah
+       pindah ke bahasa rupa dasbor — daftar maupun detailnya.
+
+       Ditulis dalam satu daftar pemilih, bukan disalin jadi dua blok: dua
+       salinan warna status yang sama akan berbeda diam-diam pada perubahan
+       berikutnya, dan yang membacanya tidak punya cara tahu mana yang benar. */
+    .orcha-status-batal[data-status="diajukan"],
+    .pb-status[data-status="diajukan"]     { background: #fff4e0; border-color: #f3ddb0; color: #8a5a09; }
+    .orcha-status-batal[data-status="diproses"],
+    .pb-status[data-status="diproses"]     { background: #eef6fb; border-color: #c7e2f2; color: #14618f; }
+    .orcha-status-batal[data-status="disetujui"],
+    .pb-status[data-status="disetujui"]    { background: #eef2ff; border-color: #c7d2fe; color: #3730a3; }
+    .orcha-status-batal[data-status="dana_dikirim"],
+    .pb-status[data-status="dana_dikirim"] { background: #e6f4ea; border-color: #cbe8d4; color: #1f7a44; }
+    .orcha-status-batal[data-status="ditolak"],
+    .pb-status[data-status="ditolak"]      { background: #fee2e2; border-color: #f6c9cd; color: #9b2530; }
 
     /* Baris tabel sewa lebih rapat: selnya tidak lagi menampung isian setinggi
        48px, jadi ruang kosongnya bisa dikembalikan. */

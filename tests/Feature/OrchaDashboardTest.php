@@ -2319,9 +2319,17 @@ test('daftar pembatalan dikelompokkan per jenis pesanannya', function () {
     $isi = tanpaGaya($this->actingAs(adminOrcha())
         ->get('/admin/orcha/pembatalan')->assertOk()->getContent());
 
-    // Dibandingkan di dalam <tbody> saja: "Open Trip" juga nama menu di bilah
-    // samping, dan itu muncul jauh lebih dulu di halaman.
-    $tubuh = substr($isi, strpos($isi, '<tbody'), strpos($isi, '</tbody>') - strpos($isi, '<tbody'));
+    /*
+     | Dibandingkan di dalam TABELNYA saja: "Open Trip" juga nama menu di bilah
+     | samping, dan itu muncul jauh lebih dulu di halaman.
+     |
+     | Dulu dibatasi pada <tbody> pertama, dan itu diam-diam menyempit begitu
+     | tiap kelompok mendapat <tbody>-nya sendiri — potongannya cuma memuat
+     | kelompok PERTAMA, sehingga tiga perbandingan urutan di bawah
+     | membandingkan dengan strpos() yang mengembalikan false. Batas yang benar
+     | adalah tabelnya, bukan blok pertamanya.
+     */
+    $tubuh = substr($isi, strpos($isi, '<table'), strpos($isi, '</table>') - strpos($isi, '<table'));
     $urut = fn (string $label) => strpos($tubuh, $label);
 
     expect($tubuh)->toContain('2 pengajuan di halaman ini')
@@ -2427,7 +2435,7 @@ function balasanPembatalan(array $ubah = []): array
     ], $ubah)];
 }
 
-test('daftar pembatalan: judul kolom di tengah, status berwarna, penomoran bertautan', function () {
+test('daftar pembatalan: bahasa rupa dasbor, status berwarna, penomoran bertautan', function () {
     Cache::forget('orcha.pembayaran.menunggu');
     Cache::forget('orcha.penyewaan.perhatian');
     Cache::forget('orcha.pembatalan.perhatian');
@@ -2470,8 +2478,10 @@ test('daftar pembatalan: judul kolom di tengah, status berwarna, penomoran berta
         ->get('/admin/orcha/pembatalan?halaman=2')->assertOk()->getContent());
 
     expect($isi)
-        // Judul kolomnya ditengahkan lewat kelas tabelnya sendiri
-        ->toContain('orcha-tabel-batal')
+        // Bahasa rupa dasbor, sama dengan daftar Bukti Pembayaran & Pesanan Toko
+        ->toContain('dsb-tabel')
+        ->toContain('class="dsb"')
+        ->not->toContain('orcha-tabel-batal')
         // Tiap status membawa warnanya sendiri
         ->toContain('data-status="diajukan"')
         ->toContain('data-status="dana_dikirim"')
@@ -2481,6 +2491,21 @@ test('daftar pembatalan: judul kolom di tengah, status berwarna, penomoran berta
         ->toContain('halaman=3')
         ->toContain('Menampilkan <strong>11–20</strong> dari')
         ->not->toContain('wire:click="keHalaman');
+
+    /*
+     | Warna lima statusnya benar-benar ADA, bukan cuma penandanya.
+     |
+     | data-status di markah tidak membuktikan apa pun sendirian: lencananya
+     | sempat memakai bentuk .dsb-lencana yang tidak membawa warna sama sekali,
+     | dan lima status itu tergambar abu-abu seragam — persis keadaan yang
+     | hendak dihindari — sementara uji yang hanya membaca atributnya tetap
+     | hijau.
+     */
+    $gaya = file_get_contents(resource_path('views/livewire/pages/admin/orcha/partials/gaya.blade.php'));
+
+    foreach (['diajukan', 'diproses', 'disetujui', 'dana_dikirim', 'ditolak'] as $status) {
+        expect($gaya)->toContain('.pb-status[data-status="'.$status.'"]');
+    }
 
     /*
      | Judul kolomnya sepasang dengan selnya.
@@ -2525,36 +2550,35 @@ test('tindak lanjut pembatalan dikerjakan di detailnya, bukan di jendela daftar'
         ->not->toContain('Catatan admin');
 });
 
-test('detail pembatalan sebentuk dengan lembar serah terima', function () {
+test('detail pembatalan memakai bahasa rupa dasbor, dengan urutan kartu yang tetap', function () {
     Http::fake([
         '*/rujukan' => Http::response(['data' => ['status_pembatalan' => ['diajukan' => 'Diajukan']]]),
         '*' => Http::response(balasanPembatalan()),
     ]);
 
     /*
-     | Dulu dua kolom: pemohon dan bukti bayar di kiri, pesanan dan rekening di
-     | kanan, dan label–nilai ditumpuk polos tanpa batas apa pun. Admin yang
-     | awam membacanya seperti membaca daftar kata, dan urutan bacanya
-     | melompat-lompat antar kolom.
+     | Satu bahasa rupa dengan daftar yang membawa admin ke sini, dan dengan
+     | Pesanan Toko di lemon: kartu .dsb-kartu berkepala ikon, deret .dsb-data
+     | untuk label–nilai, dan tombol .dsb-tombol.
      |
-     | Sekarang satu kolom selebar halaman, tiap urusan satu kartu berkepala
-     | bernomor, dan tiap keterangan berkotak — bentuk yang sama dengan lembar
-     | serah terima sewa.
+     | Sebelumnya kartu Bootstrap putih dengan kepala bernomor .orcha-bagian-*,
+     | sementara daftarnya sudah pindah. Datang dari satu layar lalu tiba di
+     | layar yang terasa aplikasi lain, persis saat admin harus memeriksa
+     | berapa uang orang yang dikirim balik.
      */
     $isi = tanpaGaya($this->actingAs(adminOrcha())
         ->get('/admin/orcha/pembatalan/6')->assertOk()->getContent());
 
     expect($isi)
-        ->toContain('orcha-bagian-nomor')
-        ->toContain('orcha-medan')
-        // Tombol WhatsApp berdiri di kartunya sendiri, tidak menumpang di kepala:
-        // keduanya perbuatan, bukan keterangan, dan berdesakan di pojok kanan
-        // nama pemohon membuat keduanya terbaca sebagai hiasan judul.
-        ->toContain('orcha-kartu-tindakan')
+        ->toContain('class="dsb"')
+        ->toContain('dsb-kartu')
+        ->toContain('dsb-data-baris')
+        ->not->toContain('orcha-bagian-nomor')
+        // Tombol WhatsApp berdiri di kartunya sendiri, tidak menumpang di kepala
+        // halaman: keduanya perbuatan, bukan keterangan, dan berdesakan di pojok
+        // kanan nama pemohon membuat keduanya terbaca sebagai hiasan judul.
         ->toContain('Kirimkan perhitungan pengembaliannya ke pemohon lewat WhatsApp')
-        // Tingginya disamakan dengan kartu Tindakan di detail sewa: 34px
-        ->and(substr_count($isi, 'orcha-btn-lembut orcha-aksi-sewa'))->toBe(1)
-        ->and(substr_count($isi, 'orcha-btn-wa orcha-aksi-sewa'))->toBe(1)
+        ->and(substr_count($isi, 'data-wa-pesan='))->toBe(2)
         // Empat angka perhitungan berdiri di kartunya sendiri
         ->and($isi)->toContain('Perhitungan Pengembalian')
         ->and($isi)->toContain('Berapa yang harus dikirim balik, dan atas dasar apa')
@@ -2565,20 +2589,18 @@ test('detail pembatalan sebentuk dengan lembar serah terima', function () {
         ->toContain('Tindak Lanjut');
 
     /*
-     | Kartunya berderet ke bawah, tidak lagi dibagi dua kolom halaman.
-     |
-     | Diperiksa lewat urutannya, bukan dengan melarang kelas kolom: kartu
-     | Tindak Lanjut masih memakai pembagian 5/7 DI DALAM dirinya, dan itu
-     | memang tempatnya — isian potongan di kiri, keputusan dan catatannya di
-     | kanan.
+     | Urutan kartunya tetap, dan perhitungan selalu yang pertama: itulah yang
+     | dibuka admin. Dibaca dari judul kartunya, bukan dari kelas pembungkusnya
+     | — kelas boleh berganti saat bahasa rupanya dipindahkan lagi, sedangkan
+     | urutan bacanya tidak boleh.
      */
-    $urut = fn (string $judul) => strpos($isi, '<div class="orcha-bagian-judul">'.$judul);
+    $urut = fn (string $judul) => strpos($isi, '<h2 class="dsb-kartu-judul">'.$judul);
 
     expect($urut('Perhitungan Pengembalian'))->toBeLessThan($urut('Pemohon'))
-        ->and($urut('Pemohon'))->toBeLessThan($urut('Bukti Pembayaran'))
+        ->and($urut('Pemohon'))->toBeLessThan($urut('Rekening Pengembalian'))
+        ->and($urut('Rekening Pengembalian'))->toBeLessThan($urut('Bukti Pembayaran'))
         ->and($urut('Bukti Pembayaran'))->toBeLessThan($urut('Pesanan yang Dibatalkan'))
-        ->and($urut('Pesanan yang Dibatalkan'))->toBeLessThan($urut('Rekening Pengembalian'))
-        ->and($urut('Rekening Pengembalian'))->toBeLessThan($urut('Tindak Lanjut'));
+        ->and($urut('Pesanan yang Dibatalkan'))->toBeLessThan($urut('Tindak Lanjut'));
 });
 
 test('pengembalian nol tidak menjanjikan transfer ke rekening', function () {
@@ -2666,8 +2688,12 @@ test('tombol simpan tindak lanjut berganti pemintal', function () {
         ->test(OrchaPembatalanDetail::class, ['id' => 6])
         ->html();
 
-    expect($isi)->toContain('spinner-border spinner-border-sm')
-        ->toContain('Menyimpan...')
+    expect($isi)
+        // Pemintal bahasa rupa dasbor, bukan .spinner-border milik Bootstrap:
+        // lembar ini sudah memakai kosakata dsb-* seperti daftarnya.
+        ->toContain('dsb-putar')
+        ->not->toContain('spinner-border')
+        ->toContain('Menyimpan…')
         ->toContain('wire:target="simpan"');
 });
 
