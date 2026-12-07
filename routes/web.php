@@ -842,6 +842,30 @@ Route::middleware('permission:akses_orcha')->group(function () {
     Route::get('/admin/orcha/rab/{rab}/rekap', \App\Livewire\Pages\Admin\Orcha\Rab\OrchaRabRekap::class)
         ->whereNumber('rab')->name('admin.orcha.rab.rekap');
     Route::get('/admin/orcha/master-harga', \App\Livewire\Pages\Admin\Orcha\Rab\OrchaMasterHargaList::class)->name('admin.orcha.master-harga');
+
+    /*
+     | Keuangan trip: rencana (RAB) lawan kenyataan (pendaftaran + tagihan).
+     |
+     | IZIN SENDIRI, dan itu seluruh alasannya dipisah dari RAB & Itinerary.
+     | Daftar RAB dipakai siapa pun yang menyusun penawaran; layar ini
+     | menyebut untung perusahaan, dan hanya bagian keuangan yang boleh
+     | membukanya. Penjaganya di sini — bukan tombol yang disembunyikan di
+     | sidebar.
+     |
+     | Dua izin sekaligus: 'akses_orcha' dari grup ini, plus izin keuangannya
+     | sendiri. Memberi izin keuangan kepada yang belum punya akses Orcha
+     | tidak membuka apa pun, dan itu memang yang diinginkan.
+     */
+    Route::middleware('permission:view_orcha_keuangan_trip')->group(function () {
+        Route::get('/admin/orcha/keuangan-trip',
+            \App\Livewire\Pages\Admin\Orcha\Keuangan\KeuanganTripList::class)
+            ->name('admin.orcha.keuangan-trip');
+
+        Route::get('/admin/orcha/keuangan-trip/{rab}',
+            \App\Livewire\Pages\Admin\Orcha\Keuangan\KeuanganTripDetail::class)
+            ->whereNumber('rab')->name('admin.orcha.keuangan-trip.rincian');
+    });
+
     // Tanggal merah yang dihargai seperti akhir pekan — pasangan
     // kolom "harga akhir pekan" di master harga.
     Route::get('/admin/orcha/hari-libur', \App\Livewire\Pages\Admin\Orcha\Rab\OrchaHariLiburList::class)->name('admin.orcha.hari-libur');

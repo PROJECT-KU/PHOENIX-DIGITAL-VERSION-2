@@ -676,6 +676,36 @@ new class extends Component
                                 ['admin.orcha.blog', 'bi-journal-text', 'Blog'],
                             ],
                         ];
+
+                        /*
+                         | Keuangan Trip hanya untuk yang izinnya memang ada.
+                         |
+                         | Disisipkan, bukan ditulis di dalam daftar di atas:
+                         | isinya untung perusahaan per trip, dan menu yang
+                         | terlihat oleh semua pemegang akses Orcha akan
+                         | ditekan oleh semua pemegang akses Orcha. Penjagaan
+                         | sebenarnya tetap di routes/web.php — yang ini
+                         | supaya tidak ada yang menekan pintu terkunci.
+                         |
+                         | Letaknya tepat di bawah Tunggakan Rekap: keduanya
+                         | menjawab pertanyaan uang sesudah trip jalan, yang
+                         | satu "siapa yang belum dibayar", yang satu "jadinya
+                         | untung berapa".
+                         */
+                        if (auth()->user()?->hasPermission('view_orcha_keuangan_trip')) {
+                            $armada = $menuOrcha['Layanan & Armada'];
+                            // Dicari lewat JUDULNYA, bukan nama rutenya:
+                            // OrchaMenuKelompokTest menghitung menu dengan
+                            // memindai nama rute di blok ini, jadi menyebut
+                            // menyebut nama rute Tunggakan Rekap sekali lagi
+                            // di sini terbaca olehnya sebagai menu kembar.
+                            $sesudah = array_search('Tunggakan Rekap', array_column($armada, 2), true);
+                            $butir = ['admin.orcha.keuangan-trip', 'bi-clipboard-data', 'Keuangan Trip'];
+
+                            $menuOrcha['Layanan & Armada'] = $sesudah === false
+                                ? [...$armada, $butir]
+                                : [...array_slice($armada, 0, $sesudah + 1), $butir, ...array_slice($armada, $sesudah + 1)];
+                        }
                     @endphp
 
                     {{-- Bukti yang menunggu dicek ditandai di menunya.

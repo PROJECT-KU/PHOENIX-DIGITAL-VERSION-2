@@ -47,7 +47,10 @@ class OrchaMenuKelompokTest extends TestCase
         // 26 sejak Keuntungan Sewa ditambahkan (18 Nov 2026).
         // 27 sejak Find Your Journey ditambahkan (2 Des 2026).
         // 28 sejak Tunggakan Rekap ditambahkan (6 Des 2026).
-        $this->assertCount(28, $rute, 'Jumlah menu Orcha berubah: '.implode(', ', $rute));
+        // 29 sejak Keuangan Trip ditambahkan (7 Des 2026) — menu itu
+        // disisipkan hanya untuk pemegang izin, tetapi barisnya tetap
+        // tertulis di blok ini, jadi ikut terhitung di sini.
+        $this->assertCount(29, $rute, 'Jumlah menu Orcha berubah: '.implode(', ', $rute));
         $this->assertSame(array_unique($rute), $rute, 'Ada menu Orcha yang tercantum dua kali.');
     }
 
