@@ -288,3 +288,79 @@ test('email milik orang lain ditolak dengan kalimat, bukan SQL mentah', function
     // Tidak ada SQL yang bocor ke layar.
     expect($borang->html())->not->toContain('SQLSTATE');
 });
+
+/*
+|--------------------------------------------------------------------------
+| Pencari di layar harus SEPEMAAF pencari saat menyimpan
+|--------------------------------------------------------------------------
+|
+| Sesudah cariDariNoHp() diperlonggar, ketimpangannya berbalik arah: yang
+| menyimpan kini lebih pemaaf daripada yang mencari di layar. Akibatnya bukan
+| galat, melainkan sesuatu yang jauh lebih sunyi — layar bilang "pembeli
+| baru", admin mengetik nama & email, lalu penyimpanan MENEMUKAN pelanggan
+| lama itu dan MENIMPA nama & emailnya. Tidak ada galat, tidak ada
+| peringatan, dan poin pelanggannya juga tidak pernah ditawarkan.
+|
+| Jadi borang admin memakai pencari yang sama persis dengan penyimpanannya —
+| seperti checkout publik yang sudah lama begitu.
+*/
+test('layar admin menemukan pelanggan lewat varian nomor yang sama dengan penyimpanannya', function () {
+    $this->actingAs(nolDelapanAdmin());
+
+    $pelanggan = nolDelapanPelanggan('+66815000099');
+
+    // Diketik TANPA tanda plus. formatIndonesianPhone() membiarkannya apa
+    // adanya (bukan 0/62), jadi dulu tidak cocok dengan bentuk tersimpannya.
+    $borang = Livewire::test(OrderForm::class)
+        ->set('no_hp', '66815000099')
+        ->call('searchCustomer');
+
+    $borang->assertSet('customerFound', true)
+        ->assertSet('nama', $pelanggan->nama)
+        ->assertSet('email', $pelanggan->email);
+});
+
+test('nomor 08 tetap ketemu ditulis dengan cara mana pun', function () {
+    $this->actingAs(nolDelapanAdmin());
+
+    $pelanggan = nolDelapanPelanggan('081500000021');
+
+    foreach (['081500000021', '+6281500000021', '6281500000021'] as $ketikan) {
+        $borang = Livewire::test(OrderForm::class)
+            ->set('no_hp', $ketikan)
+            ->call('searchCustomer');
+
+        $borang->assertSet('customerFound', true, "Diketik: {$ketikan}");
+        expect($borang->get('nama'))->toBe($pelanggan->nama, "Diketik: {$ketikan}");
+    }
+
+    // Dan orang lain tetap tidak ikut terbawa.
+    Livewire::test(OrderForm::class)
+        ->set('no_hp', '081500009999')
+        ->call('searchCustomer')
+        ->assertSet('customerFound', false);
+});
+
+test('nama pelanggan lama tidak tertimpa karena layarnya gagal menemukannya', function () {
+    $this->actingAs(nolDelapanAdmin());
+
+    $p = nolDelapanProduk();
+    $pelanggan = nolDelapanPelanggan('+66815000098');
+
+    // Admin mengetik nomornya tanpa plus, lalu — karena layar DULU bilang
+    // pembeli baru — mengetik nama seadanya.
+    $borang = Livewire::test(OrderForm::class)
+        ->set('no_hp', '66815000098')
+        ->call('searchCustomer');
+
+    // Sekarang layarnya mengenalinya, jadi namanya tidak perlu diketik ulang.
+    $borang->assertSet('customerFound', true);
+
+    $borang->set('items.0.product_id', $p->id)
+        ->set('items.0.duration_value', 1)
+        ->set('payment_method', 'qris_dinamis')
+        ->call('save');
+
+    expect($pelanggan->fresh()->nama)->toBe('Pelanggan Lama');
+    expect(Customer::count())->toBe(1);
+});

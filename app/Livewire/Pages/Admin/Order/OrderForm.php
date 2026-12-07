@@ -258,9 +258,23 @@ class OrderForm extends Component
     {
         $this->isLoadingCustomer = true;
 
-        $customer = Customer::where('no_hp', $this->no_hp)
-            ->orWhere('no_hp', str_replace('+62', '0', $this->no_hp))
-            ->first();
+        /*
+         | Pencari yang SAMA dengan yang dipakai saat menyimpan.
+         |
+         | Dulu di sini ada aturan sendiri: cocok persis, atau "+62" ditukar
+         | "0". Dua pencari untuk satu pertanyaan, dan yang satu lebih pemaaf
+         | daripada yang lain — selama begitu, selalu ada nomor yang ketemu di
+         | satu sisi dan hilang di sisi lain.
+         |
+         | Yang dulu lolos dari sini: nomor asing yang diketik tanpa tanda
+         | plus. Layar bilang "pembeli baru", admin mengetik nama & email,
+         | lalu penyimpanan MENEMUKAN pelanggan lamanya dan menimpa namanya.
+         | Tidak ada galat sama sekali — dan poin pelanggannya juga tidak
+         | pernah ditawarkan karena layar mengira ia pembeli pertama kali.
+         |
+         | Checkout publik sudah lama memakai cariDariNoHp() di sini.
+         */
+        $customer = Customer::cariDariNoHp($this->no_hp);
 
         if ($customer) {
             $this->foundCustomer = $customer;
