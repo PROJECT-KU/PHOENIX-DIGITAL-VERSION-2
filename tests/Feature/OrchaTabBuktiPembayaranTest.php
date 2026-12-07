@@ -178,3 +178,125 @@ test('tab yang tidak dikenal jatuh ke Semua, bukan ke daftar kosong', function (
         ->assertSet('filterStatus', '')
         ->assertSet('takDikenal', false);
 });
+
+/* ===================== KETERBACAAN BARIS =====================
+ |
+ | Yang dijaga di bawah ini seluruhnya hal yang kalau rusak TIDAK menimbulkan
+ | galat apa pun: layarnya tetap terbuka, datanya tetap benar, dan admin yang
+ | menebak salahlah yang menanggung akibatnya.
+ */
+
+/** Satu baris bukti, secukupnya untuk digambar. */
+function barisBuktiUji(array $x = []): array
+{
+    return array_merge([
+        'id' => 101, 'kode' => 'OT-1608-ZT8K',
+        'pesanan' => ['nama' => 'Sofyan Hadi', 'keterangan' => 'Bromo Midnight'],
+        'atas_nama_pengirim' => 'Sofyan Hadi', 'bank_pengirim' => 'BCA',
+        'jenis' => 'dp', 'jenis_label' => 'DP',
+        'nominal' => 250000, 'nominal_formatted' => 'Rp 250.000',
+        'tanggal_transfer' => '2026-12-02', 'dibuat_pada' => '2026-12-02T09:14:00Z',
+        'status' => 'menunggu', 'status_label' => 'Menunggu dicek',
+        'bukti' => '/storage/bukti/a.jpg', 'kanal' => 'transfer',
+    ], $x);
+}
+
+/** Markah daftar dengan baris-baris yang diberikan. */
+function markahBukti(array $baris): string
+{
+    Http::fake([
+        '*/pembayaran/menunggu*' => Http::response(['data' => ['jumlah' => 0, 'nominal' => 0]]),
+        '*/pembayaran*' => Http::response(['data' => $baris, 'meta' => [
+            'halaman' => 1, 'per_halaman' => 10, 'total' => count($baris), 'halaman_terakhir' => 1,
+        ]]),
+        '*' => Http::response(balasanBukti()),
+    ]);
+
+    return Livewire::actingAs(adminTabBukti())->test(OrchaPembayaranList::class)->html();
+}
+
+test('tombol aksi utama bertulisan, dan tulisannya mengikuti keadaan barisnya', function () {
+    /*
+     | Dulu sebuah ikon sendirian, berdampingan dengan ikon lain seukurannya:
+     | yang satu membuka gambar, yang lain membuka halaman keputusan menerima
+     | atau menolak uang. Dua kotak bergaris yang nyaris kembar, dan tebakan
+     | yang salah di kolom aksi mahal.
+     */
+    $markah = markahBukti([
+        barisBuktiUji(),
+        barisBuktiUji(['id' => 102, 'status' => 'diterima', 'status_label' => 'Diterima']),
+    ]);
+
+    expect($markah)->toContain('>Cek</span>')
+        ->toContain('>Lihat</span>');
+
+    // Dan tulisannya memang menempel pada tombolnya, bukan tercecer di tempat lain.
+    expect($markah)->toMatch('/bb-btn-teks[^>]*>\s*<i class="bi bi-clipboard-check"><\/i>\s*<span>Cek<\/span>/')
+        ->toMatch('/bb-btn-teks[^>]*>\s*<i class="bi bi-eye"><\/i>\s*<span>Lihat<\/span>/');
+});
+
+test('satu kosakata untuk pekerjaan yang sama', function () {
+    /*
+     | "Menunggu dicek" datang dari Orcha sebagai status_label dan tidak bisa
+     | diubah dari lemon. Teks buatan sendiri karena itu wajib ikut kata yang
+     | sama: tombol "Periksa" di sebelah lencana "Menunggu dicek" memaksa
+     | pembaca menduga-duga apakah keduanya pekerjaan yang sama.
+     */
+    /*
+     | Blok <style> dibuang dulu.
+     |
+     | Gayanya ditulis inline di dalam blade (public/build masuk .gitignore),
+     | dan KOMENTAR di dalam <style> ikut terkirim utuh ke peramban. Tanpa
+     | dibuang, kata apa pun yang kebetulan dipakai menerangkan sebuah aturan
+     | CSS akan terbaca di sini seolah-olah tulisan yang dilihat admin — uji
+     | yang merah karena komentar adalah uji yang mengajari orang menghindari
+     | komentar.
+     */
+    $terlihat = preg_replace('/<style\b[^>]*>.*?<\/style>/s', '', markahBukti([barisBuktiUji()]));
+
+    expect($terlihat)->toContain('menunggu dicek')
+        ->not->toContain('diperiksa')
+        ->not->toContain('Periksa');
+});
+
+test('ikon baris menyatakan cara bayar, bukan status yang sudah punya lencana', function () {
+    $markah = markahBukti([
+        barisBuktiUji(),
+        barisBuktiUji(['id' => 102, 'status' => 'ditolak', 'status_label' => 'Ditolak']),
+        barisBuktiUji(['id' => 103, 'kanal' => 'doku', 'bukti' => null,
+            'status' => 'diterima', 'status_label' => 'Diterima']),
+    ]);
+
+    // Dua baris transfer berstatus BEDA memakai ikon yang sama — buktinya
+    // ikonnya tidak lagi memikul status.
+    expect(substr_count($markah, 'bi-bank'))->toBe(2);
+
+    /*
+     | Petir hanya SEKALI pada baris DOKU. Sebelumnya ia muncul sebagai ikon
+     | baris dan sekali lagi di dalam lencananya — dua petir dalam satu baris
+     | terbaca seperti dua hal berbeda.
+     */
+    expect(substr_count($markah, 'bi-lightning-charge-fill'))->toBe(1);
+});
+
+test('label kartu ponsel sepadan dengan judul kolomnya', function () {
+    /*
+     | data-judul adalah judul kolom versi ponsel, ditulis terpisah dari <th>.
+     | Dua tempat untuk satu kata berarti suatu saat yang satu berubah dan yang
+     | lain tidak — dan yang terlihat cuma kartu ponsel yang menyebut kolom
+     | dengan nama yang sudah tidak dipakai di mana pun.
+     */
+    $sumber = file_get_contents(resource_path('views/livewire/pages/admin/orcha/pembayaran/index.blade.php'));
+
+    preg_match('/<thead>(.*?)<\/thead>/s', $sumber, $kepala);
+    preg_match_all('/<th[^>]*>(.*?)<\/th>/s', $kepala[1] ?? '', $th);
+    $judul = array_map('trim', $th[1] ?? []);
+
+    preg_match_all('/data-judul="([^"]+)"/', $sumber, $dj);
+
+    expect($judul)->not->toBeEmpty()->and($dj[1])->not->toBeEmpty();
+
+    foreach (array_unique($dj[1]) as $label) {
+        expect($judul)->toContain($label);
+    }
+});

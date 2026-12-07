@@ -68,8 +68,19 @@ class OrchaPembayaranList extends Component
         'tak_dikenal' => ['Kode tak dikenal', 'bi-patch-question-fill', '#b45309'],
     ];
 
+    /*
+     | "Dicek", bukan "diperiksa".
+     |
+     | Satu layar ini memakai tiga tulisan untuk satu pekerjaan yang sama:
+     | status_label dari Orcha berbunyi "Menunggu dicek" dan tidak bisa diubah
+     | dari lemon, sedangkan tulisan buatan sendiri di sini dan di tombol
+     | barisnya sempat berbunyi "diperiksa". Dua kata untuk satu pekerjaan
+     | memaksa pembaca menduga-duga apakah keduanya hal yang berbeda — dan
+     | yang paling sering salah menduga justru admin yang paling jarang
+     | membuka layar ini.
+     */
     public const GRUP_TAB = [
-        ['Keadaan bukti', 'Sudah diperiksa atau belum', ['semua', 'menunggu', 'diterima', 'ditolak']],
+        ['Keadaan bukti', 'Sudah dicek atau belum', ['semua', 'menunggu', 'diterima', 'ditolak']],
         ['Perlu dikerjakan hari ini', 'Jangan didiamkan', ['tak_dikenal']],
     ];
 

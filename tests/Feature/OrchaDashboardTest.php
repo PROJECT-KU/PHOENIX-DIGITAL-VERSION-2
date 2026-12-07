@@ -1549,9 +1549,15 @@ test('bukti transfer dikelompokkan per kode pesanan', function () {
 
     $halaman = $this->actingAs(adminOrcha())->get('/admin/orcha/pembayaran')->assertOk();
 
-    // Dua bukti pesanan yang sama berkumpul, dan totalnya sudah dijumlahkan —
-    // pertanyaan "pesanan ini sudah masuk berapa" tidak lagi dihitung manual.
-    $halaman->assertSee('diterima Rp 1.200.000')
+    /*
+     | Dua bukti pesanan yang sama berkumpul, dan totalnya sudah dijumlahkan —
+     | pertanyaan "pesanan ini sudah masuk berapa" tidak lagi dihitung manual.
+     |
+     | "Sudah masuk", bukan lagi "diterima": kata itu bertabrakan dengan
+     | lencana status Diterima pada baris tepat di bawahnya, dan sebagai kata
+     | kerja di awal kalimat ia terbaca seperti perintah, bukan laporan.
+     */
+    $halaman->assertSee('Sudah masuk Rp 1.200.000')
         // Huruf kecil sejak barisnya memakai bahasa rupa dsb-*: penandanya
         // duduk di baris meta bersama nama bank, dan satu-satunya yang berhuruf
         // besar di sana terbaca seperti judul kolom yang nyasar.
@@ -1561,8 +1567,8 @@ test('bukti transfer dikelompokkan per kode pesanan', function () {
         ->assertSee('OT-1508-ZZZZ')
         ->assertSee('bukti 1 dari 1');
 
-    // Yang masih menunggu bukan uang, jadi tidak masuk hitungan diterima
-    $halaman->assertSee('belum ada yang diterima');
+    // Yang masih menunggu bukan uang, jadi tidak masuk hitungan yang diterima
+    $halaman->assertSee('Belum ada uang yang masuk');
 });
 
 test('kabar whatsapp menyebut sisa tagihan dan emojinya terbaca', function () {

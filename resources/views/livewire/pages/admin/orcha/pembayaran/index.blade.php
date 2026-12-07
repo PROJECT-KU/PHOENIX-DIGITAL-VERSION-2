@@ -83,11 +83,25 @@ Bukti Pembayaran Orcha || lemon
         .bb-grup-nama { font-weight: 800; color: var(--dsb-tinta, #1c1f26); font-size: .9rem; }
         .bb-grup-ket { color: var(--dsb-redup, #94a3b8); font-size: .78rem; }
         .bb-grup-ket.is-miring { font-style: italic; }
+
+        /* Label kecil di depan kode pesanan. Huruf kapital kecil, bukan huruf
+           biasa: ia keterangan atas benda di sebelahnya, dan kalau seukuran
+           teks lain ia ikut terbaca sebagai data. */
+        .bb-grup-label {
+            color: var(--dsb-redup, #94a3b8); font-size: .68rem;
+            font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+        }
+
         /* Uang yang SUDAH diterima — satu-satunya angka di kepala kelompok
-           yang benar-benar uang. Nol ditulis sebagai kalimat, bukan
-           "diterima Rp 0": angka nol berwarna hijau membaca seperti kabar
-           baik. */
-        .bb-diterima { font-weight: 800; color: #15803d; font-size: .84rem; white-space: nowrap; }
+           yang benar-benar uang, jadi ia yang paling berbobot di sana. Nol
+           ditulis sebagai kalimat, bukan "Sudah masuk Rp 0": angka nol
+           berwarna hijau membaca seperti kabar baik. */
+        .bb-diterima {
+            display: inline-flex; align-items: center; gap: 5px;
+            font-weight: 800; color: #15803d; font-size: .84rem; white-space: nowrap;
+        }
+        .bb-diterima i.bi { font-size: .82rem; line-height: 1; }
+        .bb-belum { color: #94a3b8; font-size: .78rem; font-style: italic; white-space: nowrap; }
 
         /* Anak kelompok diberi garis kiri: tanpanya baris pertama kelompok
            berikutnya terbaca sebagai masih milik kelompok sebelumnya begitu
@@ -100,6 +114,24 @@ Bukti Pembayaran Orcha || lemon
         .bb-nominal { font-weight: 800; color: var(--dsb-tinta, #1c1f26); }
         .bb-kaki { padding-top: 0; }
         .bb-aksi { display: inline-flex; align-items: center; gap: 7px; justify-content: flex-end; }
+
+        /* Tombol aksi bertulisan, setinggi tombol ikon di sebelahnya.
+
+           Tetap .dsb-tabel-btn supaya warna, tepi, dan perilaku hover-nya satu
+           definisi dengan tombol ikon — yang ditambahkan hanya lebar yang
+           mengikuti isinya dan jarak antara ikon dan tulisannya. */
+        .bb-btn-teks {
+            width: auto; gap: 6px; padding: 0 11px;
+            font-size: .78rem; font-weight: 700;
+            text-decoration: none; white-space: nowrap;
+        }
+        /* Yang menunggu diperiksa sedikit lebih menonjol: ia satu-satunya
+           tombol di layar ini yang menuntut keputusan, bukan sekadar membuka. */
+        .bb-btn-teks.is-perlu { background: #faf5ff; }
+
+        @media (max-width: 991.98px), (pointer: coarse) {
+            .bb-btn-teks { width: auto; }
+        }
 
         /* ===== HP =====
            TIDAK ada kolom yang disembunyikan lewat :nth-child — nomor kolom
@@ -282,7 +314,10 @@ Bukti Pembayaran Orcha || lemon
                                         <th>Pengirim</th>
                                         <th class="k-sedang">Jenis</th>
                                         <th style="text-align: right;">Nominal</th>
-                                        <th class="k-sedang">Transfer</th>
+                                        {{-- "Transfer" sendirian tidak menyebut isinya tanggal; satu
+                                             kolom di sebelahnya berisi uang, jadi pembaca cepat
+                                             mengiranya nominal transfer. --}}
+                                        <th class="k-sedang">Tgl transfer</th>
                                         <th>Keadaan</th>
                                         <th style="text-align: right;">Aksi</th>
                                     </tr>
@@ -304,6 +339,14 @@ Bukti Pembayaran Orcha || lemon
                                             <td colspan="6">
                                                 <div class="bb-grup-isi">
                                                     <div class="bb-grup-kiri">
+                                                        {{-- Kodenya diberi label. Deretan huruf-angka tanpa
+                                                             keterangan apa pun ("OT-1608-ZT8K") tidak memberi
+                                                             tahu admin baru bahwa itu kode PESANAN, bukan nomor
+                                                             bukti atau nomor transaksi bank. --}}
+                                                        {{-- Kode yang TIDAK dikenal tidak dilabeli "Pesanan":
+                                                             labelnya akan menyatakan sesuatu yang justru sedang
+                                                             dibantah lencana merah di sebelahnya. --}}
+                                                        <span class="bb-grup-label">{{ $utama['pesanan'] ? 'Pesanan' : 'Kode ditulis' }}</span>
                                                         <span class="dsb-lencana is-abu">{{ $kode }}</span>
 
                                                         @if ($utama['pesanan'])
@@ -322,23 +365,40 @@ Bukti Pembayaran Orcha || lemon
                                                         @endif
                                                     </div>
 
+                                                    {{-- Satu kalimat uang, lalu sisanya.
+
+                                                         Sebelumnya tiga serpihan berbaris dengan bobot yang
+                                                         hampir sama — "2 bukti di halaman ini", angka hijau,
+                                                         dan lencana kuning — sehingga tidak ada yang terbaca
+                                                         lebih dulu. Yang paling ingin diketahui admin selalu
+                                                         sama: pesanan ini uangnya sudah masuk berapa. Itu
+                                                         ditaruh paling akhir (paling dekat tepi kanan, tempat
+                                                         mata berhenti) dan diberi bobot sendiri.
+
+                                                         "Sudah masuk", bukan "diterima": kata diterima di sini
+                                                         bertabrakan dengan lencana status Diterima di baris
+                                                         bawahnya, dan sebagai kata kerja ia terbaca seperti
+                                                         perintah. --}}
                                                     <div class="bb-grup-kanan">
                                                         <span class="bb-grup-ket">{{ $bukti->count() }} bukti di halaman ini</span>
-
-                                                        {{-- Yang menentukan pesanan sudah dibayar hanya
-                                                             bukti yang DITERIMA; yang menunggu belum
-                                                             uang. --}}
-                                                        @if ($diterima > 0)
-                                                            <span class="bb-diterima">diterima {{ $rupiah($diterima) }}</span>
-                                                        @else
-                                                            <span class="bb-grup-ket is-miring">belum ada yang diterima</span>
-                                                        @endif
 
                                                         @if ($menunggu > 0)
                                                             <span class="dsb-lencana is-kuning">
                                                                 <i class="bi bi-hourglass-split"></i>
                                                                 {{ $menunggu }} menunggu dicek
                                                             </span>
+                                                        @endif
+
+                                                        {{-- Yang menentukan pesanan sudah dibayar hanya
+                                                             bukti yang DITERIMA; yang menunggu belum
+                                                             uang. --}}
+                                                        @if ($diterima > 0)
+                                                            <span class="bb-diterima">
+                                                                <i class="bi bi-check-circle-fill"></i>
+                                                                Sudah masuk {{ $rupiah($diterima) }}
+                                                            </span>
+                                                        @else
+                                                            <span class="bb-belum">Belum ada uang yang masuk</span>
                                                         @endif
                                                     </div>
                                                 </div>
@@ -348,15 +408,34 @@ Bukti Pembayaran Orcha || lemon
                                         @foreach ($bukti as $baris)
                                             @php
                                                 $doku = ($baris['kanal'] ?? 'transfer') === 'doku';
-                                                $warnaIkon = ['menunggu' => '#d97706', 'diterima' => '#16a34a', 'ditolak' => '#e11d48'][$baris['status']] ?? '#64748b';
                                                 $wa = $this->tautanWa($baris);
+
+                                                /*
+                                                 | Ikon baris menyatakan CARA UANGNYA MASUK, bukan statusnya.
+                                                 |
+                                                 | Sebelumnya ia memakai satu ikon yang sama untuk semua baris
+                                                 | dan hanya warnanya yang berganti mengikuti status — padahal
+                                                 | status sudah punya lencana bertulisan di kolom Keadaan dua
+                                                 | jengkal di sebelahnya. Tiga warna untuk bentuk yang sama
+                                                 | persis bukan informasi, cuma hiasan yang harus dihafalkan
+                                                 | lebih dulu sebelum berguna.
+                                                 |
+                                                 | Cara bayar justru TIDAK tertulis di mana pun pada baris
+                                                 | transfer, dan itulah yang menentukan ada-tidaknya gambar
+                                                 | bukti untuk dibuka.
+                                                 */
+                                                $ikonKanal = $doku ? 'bi-lightning-charge-fill' : 'bi-bank';
+                                                $warnaKanal = $doku ? '#6366f1' : '#64748b';
+
+                                                // Yang menunggu = satu-satunya yang menuntut keputusan admin.
+                                                $perluDicek = $baris['status'] === 'menunggu';
                                             @endphp
 
                                             <tr class="bb-anggota" wire:key="bayar-{{ $baris['id'] }}">
                                                 <td>
                                                     <span class="dsb-tabel-utama">
-                                                        <span class="dsb-ikon is-kecil" style="--c: {{ $warnaIkon }}">
-                                                            <i class="bi {{ $doku ? 'bi-lightning-charge-fill' : 'bi-receipt' }}"></i>
+                                                        <span class="dsb-ikon is-kecil" style="--c: {{ $warnaKanal }}">
+                                                            <i class="bi {{ $ikonKanal }}"></i>
                                                         </span>
                                                         <span class="dsb-tabel-teks">
                                                             <span class="dsb-tabel-judul">{{ $baris['atas_nama_pengirim'] }}</span>
@@ -373,9 +452,11 @@ Bukti Pembayaran Orcha || lemon
                                                                      mencari gambar bukti yang tidak akan pernah ada,
                                                                      lalu mengira datanya rusak. --}}
                                                                 @if ($doku)
+                                                                    {{-- Tanpa ikon: petirnya sudah jadi ikon baris
+                                                                         di kiri, dan dua petir dalam satu baris
+                                                                         terbaca seperti dua hal berbeda. --}}
                                                                     <span class="dsb-lencana is-nila">
-                                                                        <i class="bi bi-lightning-charge-fill"></i>
-                                                                        Pembayaran online
+                                                                        Dibayar online, tanpa bukti transfer
                                                                     </span>
                                                                 @endif
 
@@ -400,7 +481,7 @@ Bukti Pembayaran Orcha || lemon
                                                     <span class="dsb-tabel-angka bb-nominal">{{ $baris['nominal_formatted'] }}</span>
                                                 </td>
 
-                                                <td class="k-sedang" data-judul="Transfer">
+                                                <td class="k-sedang" data-judul="Tgl transfer">
                                                     <span class="dsb-tabel-angka">{{ $tgl($baris['tanggal_transfer']) ?: '—' }}</span>
                                                     <span class="dsb-tabel-samar">
                                                         dikirim {{ $tgl($baris['dibuat_pada'], 'd M, H:i') }}
@@ -434,10 +515,11 @@ Bukti Pembayaran Orcha || lemon
                                                             {{-- Menumpang di halaman ini, bukan tab baru: daftar
                                                                  yang sudah digulung tidak ikut kembali ke atas. --}}
                                                             <button type="button" class="dsb-tabel-btn" style="--c: #0284c7"
-                                                                title="Lihat bukti transfer"
+                                                                title="Lihat foto bukti transfernya"
+                                                                aria-label="Lihat foto bukti transfer {{ $baris['atas_nama_pengirim'] }}"
                                                                 data-bukti="{{ $tautanBukti($baris['bukti']) }}"
                                                                 data-bukti-keterangan="{{ $baris['kode'] }} · {{ $baris['nominal_formatted'] }} · {{ $baris['bank_pengirim'] }} a.n. {{ $baris['atas_nama_pengirim'] }}">
-                                                                <i class="bi bi-image"></i>
+                                                                <i class="bi bi-receipt"></i>
                                                             </button>
                                                         @endif
 
@@ -453,10 +535,37 @@ Bukti Pembayaran Orcha || lemon
                                                              pribadi, dan tidak satu pun darinya perlu berkeliling
                                                              ke peramban hanya supaya admin bisa membuka satu
                                                              lembar. --}}
+                                                        {{-- BERTULISAN, bukan ikon sendirian.
+
+                                                             Ini tombol terpenting di barisnya, dan sebelumnya ia
+                                                             sebuah kotak ungu bergaris berdampingan dengan kotak
+                                                             biru bergaris seukurannya — dua benda yang nyaris
+                                                             kembar, dan yang satu membuka gambar sementara yang
+                                                             lain membuka halaman keputusan menerima atau menolak
+                                                             uang. Admin yang tidak tiap hari memakai layar ini
+                                                             harus menebak, dan tebakan yang salah di kolom aksi
+                                                             mahal. Aturan yang sama sudah lama dipakai tombol
+                                                             aksi Orcha yang lain (lihat partials/gaya).
+
+                                                             Tulisannya mengikuti keadaan barisnya: yang menunggu
+                                                             MINTA diputuskan, yang sudah selesai tinggal dilihat.
+                                                             Satu kata untuk keduanya membuat baris yang sudah
+                                                             beres tetap terbaca seperti pekerjaan.
+
+                                                             Kata "Cek" dipilih mengikuti status_label dari Orcha
+                                                             ("Menunggu dicek"), yang tidak bisa diubah dari sini.
+                                                             Tombol bertuliskan "Periksa" di sebelah lencana
+                                                             "Menunggu dicek" memaksa pembaca menduga-duga apakah
+                                                             keduanya pekerjaan yang sama. --}}
                                                         <a href="{{ route('admin.orcha.pembayaran.cek', $baris['id']) }}"
-                                                            wire:navigate class="dsb-tabel-btn" style="--c: #7c3aed"
-                                                            title="Cek pembayaran ini">
-                                                            <i class="bi bi-check2-square"></i>
+                                                            wire:navigate
+                                                            class="dsb-tabel-btn bb-btn-teks {{ $perluDicek ? 'is-perlu' : '' }}"
+                                                            style="--c: {{ $perluDicek ? '#7c3aed' : '#64748b' }}"
+                                                            title="{{ $perluDicek
+                                                                ? 'Buka untuk mengecek buktinya, lalu terima atau tolak'
+                                                                : 'Buka untuk melihat rinciannya' }}">
+                                                            <i class="bi {{ $perluDicek ? 'bi-clipboard-check' : 'bi-eye' }}"></i>
+                                                            <span>{{ $perluDicek ? 'Cek' : 'Lihat' }}</span>
                                                         </a>
                                                     </span>
                                                 </td>
