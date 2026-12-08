@@ -262,7 +262,7 @@ class OrchaDaftarkanRombongan extends Component
         $orang = max(1, (int) $this->jumlahPeserta);
 
         return (int) round(
-            ($this->angkaDari($this->hargaModal) * $orang + $this->angkaDari($this->biayaTetap)) / $orang
+            ($this->modalDipakai() * $orang + $this->angkaDari($this->biayaTetap)) / $orang
         );
     }
 
@@ -270,7 +270,7 @@ class OrchaDaftarkanRombongan extends Component
     public function perkiraanUntung(): int
     {
         return $this->totalTagihan()
-            - $this->angkaDari($this->hargaModal) * max(1, (int) $this->jumlahPeserta)
+            - $this->modalDipakai() * max(1, (int) $this->jumlahPeserta)
             - $this->angkaDari($this->biayaTetap);
     }
 
@@ -279,7 +279,87 @@ class OrchaDaftarkanRombongan extends Component
     {
         $ditagih = max(0, (int) $this->jumlahPeserta - (int) ($this->pendampingGratis ?: 0));
 
-        return $this->angkaDari($this->hargaJual) * $ditagih;
+        return $this->hargaDipakai() * $ditagih;
+    }
+
+    /**
+     * Harga publik per orang untuk paket — dan tanggal — yang sedang dipilih.
+     *
+     * Open trip TIDAK dirundingkan: harganya sudah dipajang di website, dan
+     * itu pula yang dibekukan Orcha ke pendaftaran begitu kotak harga di
+     * layar ini dibiarkan kosong. Tetapi sampai 8 Des 2026 lemon tidak pernah
+     * tahu angkanya, jadi yang terlihat admin cuma tiga kotak uang kosong
+     * dengan "Total tagihan: menunggu harga & jumlah" di bawahnya — kalimat
+     * yang terbaca sebagai "isi dulu". Yang diisi lalu angka dari ingatan,
+     * dan open trip yang dijual Rp 785.000 di website masuk dengan harga
+     * tahun lalu. Tidak ada galat; selisihnya ditanggung perusahaan, tiap
+     * orang.
+     *
+     * Tanggal menang atas paket: akhir pekan dan musim ramai dijual lebih
+     * mahal lewat harga di keberangkatan, dan ITU yang ditagih.
+     *
+     * null berarti paketnya memang belum berharga — private trip & study tour
+     * dihitung per rombongan lewat RAB, dan nolnya tersimpan sebagai 0 karena
+     * kolomnya tidak boleh kosong.
+     */
+    public function hargaPublik(): ?int
+    {
+        $kb = $this->keberangkatanTerpilih();
+
+        $harga = (int) ($kb !== []
+            ? ($kb['harga'] ?? 0)
+            : ($this->paketRujukan()['harga'] ?? 0));
+
+        return $harga > 0 ? $harga : null;
+    }
+
+    /** Modal per orang yang tersimpan di paket/tanggalnya. */
+    public function modalPublik(): ?int
+    {
+        $kb = $this->keberangkatanTerpilih();
+
+        $modal = (int) ($kb !== []
+            ? ($kb['harga_modal'] ?? 0)
+            : ($this->paketRujukan()['harga_modal'] ?? 0));
+
+        return $modal > 0 ? $modal : null;
+    }
+
+    /**
+     * Harga yang BENAR-BENAR akan dibekukan Orcha.
+     *
+     * Mengikuti aturan Orcha persis: yang diketik menang, kosong jatuh ke
+     * harga publik. Ditaruh di satu tempat supaya total tagihan, perkiraan
+     * untung, dan kalimat di layar tidak pernah bercerita berbeda-beda.
+     */
+    public function hargaDipakai(): int
+    {
+        $diketik = $this->angkaDari($this->hargaJual);
+
+        return $diketik > 0 ? $diketik : (int) $this->hargaPublik();
+    }
+
+    /** Modal per orang yang benar-benar dipakai, dengan aturan yang sama. */
+    public function modalDipakai(): int
+    {
+        $diketik = $this->angkaDari($this->hargaModal);
+
+        return $diketik > 0 ? $diketik : (int) $this->modalPublik();
+    }
+
+    /**
+     * Baris paket yang sedang dipilih, apa adanya dari rujukan Orcha.
+     *
+     * @return array<string, mixed>
+     */
+    private function paketRujukan(): array
+    {
+        if ($this->paketId === '') {
+            return [];
+        }
+
+        return collect($this->rujukan('paket_wisata'))
+            ->firstWhere('id', (int) $this->paketId) ?? [];
     }
 
     /** Satu baris peserta yang masih kosong. */

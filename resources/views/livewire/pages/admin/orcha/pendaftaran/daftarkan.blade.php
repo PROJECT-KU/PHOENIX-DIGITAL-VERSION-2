@@ -1014,7 +1014,47 @@ Daftarkan Rombongan || lemon
                         </div>
                     </div>
 
+                    @php
+                        $hargaPublik = $this->hargaPublik();
+                        $modalPublik = $this->modalPublik();
+                        $rp = fn ($n) => 'Rp '.number_format((int) $n, 0, ',', '.');
+                    @endphp
+
                     <div class="row g-3">
+                        {{-- Open trip: harganya SUDAH ada, tinggal disebutkan.
+
+                             Tanpa kalimat ini layarnya cuma menyodorkan tiga kotak
+                             uang kosong dengan "menunggu harga & jumlah" di bawahnya —
+                             dan yang membacanya mengisi angka dari ingatan. Open trip
+                             yang dijual Rp 785.000 di website lalu masuk dengan harga
+                             tahun lalu; tidak ada galat, selisihnya ditanggung
+                             perusahaan tiap orang. --}}
+                        @if ($rabTerpilih === [] && $hargaPublik)
+                            <div class="col-12">
+                                <div class="dk-kotak is-aman">
+                                    <i class="bi bi-tag"></i>
+                                    <span>
+                                        <strong>Biarkan kosong — harganya sudah ada.</strong>
+                                        Dikosongkan, rombongan ini ditagih
+                                        <strong>{{ $rp($hargaPublik) }} per orang</strong>,
+                                        @if ($this->keberangkatanTerpilih() !== [])
+                                            harga tanggal {{ $this->keberangkatanTerpilih()['rentang_tanggal'] }} —
+                                        @else
+                                            harga paket ini —
+                                        @endif
+                                        sama persis dengan yang dibaca pelanggan di website.
+                                        @if ($modalPublik)
+                                            Modalnya ikut terbawa {{ $rp($modalPublik) }} per orang.
+                                        @endif
+                                        Saat membayar, Orcha menambahkan kode unik tiga angka di
+                                        belakang nominalnya supaya transfernya bisa dicocokkan.
+                                        Isi kotak di bawah <em>hanya</em> kalau rombongan ini memang
+                                        disepakati dengan harga lain.
+                                    </span>
+                                </div>
+                            </div>
+                        @endif
+
                         {{-- Isian uang memakai .orcha-rupiah, yang menaruh "Rp" DI DALAM
                              kotaknya — pola yang sudah dipakai seluruh formulir uang di
                              lemon. Kotak "Rp" terpisah bergaya Bootstrap membuat layar
@@ -1029,14 +1069,21 @@ Daftarkan Rombongan || lemon
                             <div class="orcha-rupiah">
                                 <input type="text" inputmode="numeric" wire:model.blur="hargaJual"
                                     @disabled($rabTerpilih !== [])
-                                    value="{{ $hargaJual }}" placeholder="750.000"
+                                    value="{{ $hargaJual }}"
+                                    placeholder="{{ $hargaPublik ? number_format($hargaPublik, 0, ',', '.') : '750.000' }}"
                                     class="dsb-isian @error('hargaJual') is-galat @enderror">
                             </div>
                             {{-- Paket private trip dan study tour sering belum berharga
                                  di sistem karena memang dihitung per rombongan. Tanpa
                                  jalan memasukkannya, pendaftarannya masuk dengan
                                  tagihan nol dan laporan keuntungan ikut salah. --}}
-                            <div class="dsb-label-ket">Kosongkan bila memakai harga paket.</div>
+                            <div class="dsb-label-ket">
+                                @if ($hargaPublik)
+                                    Kosong = {{ $rp($hargaPublik) }}, harga publiknya.
+                                @else
+                                    Kosongkan bila memakai harga paket.
+                                @endif
+                            </div>
                             @error('hargaJual')
                                 <div class="dsb-galat">{{ $message }}</div>
                             @enderror
@@ -1057,10 +1104,16 @@ Daftarkan Rombongan || lemon
                             <div class="orcha-rupiah">
                                 <input type="text" inputmode="numeric" wire:model.blur="hargaModal"
                                     @disabled($rabTerpilih !== [])
-                                    value="{{ $hargaModal }}" placeholder="500.000"
+                                    value="{{ $hargaModal }}"
+                                    placeholder="{{ $modalPublik ? number_format($modalPublik, 0, ',', '.') : '500.000' }}"
                                     class="dsb-isian @error('hargaModal') is-galat @enderror">
                             </div>
-                            <div class="dsb-label-ket">Yang ikut bertambah tiap peserta: tiket, makan, kamar.</div>
+                            <div class="dsb-label-ket">
+                                Yang ikut bertambah tiap peserta: tiket, makan, kamar.
+                                @if ($modalPublik)
+                                    Kosong = {{ $rp($modalPublik) }}, modal yang tersimpan di paketnya.
+                                @endif
+                            </div>
                             @error('hargaModal')
                                 <div class="dsb-galat">{{ $message }}</div>
                             @enderror
@@ -1243,9 +1296,15 @@ Daftarkan Rombongan || lemon
                             </div>
 
                             <div class="dsb-label-ket">
-                                @if ($total > 0)
+                                @if (0 < $total)
                                     {{ $jumlahPeserta }} berangkat ·
                                     {{ max(0, (int) $jumlahPeserta - (int) ($pendampingGratis ?: 0)) }} ditagih
+                                    {{-- Dari mana angkanya DISEBUT: tanpa itu, total yang
+                                         muncul sendiri pada kotak harga yang kosong
+                                         terbaca seperti sisa isian sebelumnya. --}}
+                                    @if ($this->hargaJual === '' && $this->hargaPublik())
+                                        · harga publik
+                                    @endif
                                 @else
                                     Terhitung dari harga per orang dikali yang ditagih.
                                 @endif
