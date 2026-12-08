@@ -188,6 +188,115 @@ class Kegiatan extends Model
     }
 
     /**
+     * Benar bila rincian kegiatan ini sudah disamarkan untuk yang membukanya.
+     *
+     * Properti biasa, bukan kolom: ia hanya berlaku bagi satu orang yang
+     * sedang membuka halaman, dan menyimpannya di basis data berarti
+     * menyimpan jawaban yang berbeda-beda per pembaca sebagai satu nilai.
+     */
+    public bool $tertutup = false;
+
+    /**
+     * Berapa orang yang diundang — tetap disebut walau namanya disembunyikan.
+     *
+     * Dipakai setelah samarkan() membuang relasi pesertanya: jumlahnya masih
+     * perlu diketahui divisi lain yang sedang mencari slot kosong ("rapat
+     * berdua" dan "rapat dua belas orang" bukan hal yang sama saat menawar
+     * ruangan), sedangkan namanya tidak.
+     */
+    public int $jumlahPeserta = 0;
+
+    /**
+     * Bolehkah orang ini membaca rincian kegiatan ini?
+     *
+     * Tiga jalan, dan ketiganya menjawab pertanyaan yang sama: apakah
+     * kegiatan ini urusannya.
+     *
+     *  - PEMBUATNYA. Orang yang menjadwalkan rapat jelas perlu membacanya,
+     *    meski lupa mencentang namanya sendiri.
+     *  - PESERTANYA. Ini intinya.
+     *  - Pemegang edit_kegiatan. Ia memang mengurus kalender dan bisa membuka
+     *    borang ubah kegiatan apa pun; menyembunyikan isinya di kalender
+     *    hanya memindahkan bacaannya ke borang itu, tanpa menutup apa pun.
+     *    Polanya sama dengan rincian cuti yang dibuka ke pemegang
+     *    approve_cuti di KegiatanKalender::agendaCuti().
+     *
+     * Relasi peserta DIANGGAP sudah dimuat. Tidak memuatnya berarti satu
+     * kueri per balok, dan kalender sebulan punya puluhan balok.
+     */
+    public function bolehDirinci(?User $orang): bool
+    {
+        if (! $orang) {
+            return false;
+        }
+
+        if ((string) $this->dibuat_oleh === (string) $orang->id) {
+            return true;
+        }
+
+        if ($orang->hasPermission('edit_kegiatan')) {
+            return true;
+        }
+
+        return $this->relationLoaded('peserta')
+            && $this->peserta->contains(fn ($u) => (string) $u->id === (string) $orang->id);
+    }
+
+    /**
+     * Menyamarkan rinciannya: yang tersisa cuma jenis, jam, dan jumlah orang.
+     *
+     * Yang dibuang bukan sekadar kerapian. 'lokasi' pada rapat daring berisi
+     * tautan Google Meet — siapa pun yang membaca kalender bisa menyalinnya
+     * dan masuk ke rapat yang bukan urusannya, tanpa pernah diundang dan
+     * tanpa jejak apa pun. Judul dan catatan membocorkan topiknya, dan daftar
+     * peserta membocorkan siapa sedang membicarakan apa dengan siapa.
+     *
+     * Yang SENGAJA DITINGGAL: bahwa ada sesuatu di tanggal dan jam itu.
+     * Itulah yang dipakai divisi lain untuk mencari slot kosong, dan
+     * menghapusnya sama saja dengan menghapus kegiatannya dari kalender.
+     *
+     * Barisnya TIDAK pernah disimpan setelah ini. Penyuntingan mengambil
+     * ulang barisnya dari basis data, jadi nilai yang disamarkan di sini
+     * tidak bisa menimpa yang asli.
+     */
+    public function samarkan(): static
+    {
+        $this->jumlahPeserta = $this->relationLoaded('peserta') ? $this->peserta->count() : 0;
+        $this->tertutup = true;
+
+        /*
+         | JAMNYA ikut ditulis di judul samarannya, bukan cuma di tooltip.
+         |
+         | Bagi balok yang rinciannya dibuang, judul ini satu-satunya yang
+         | terbaca di kisi kalender — dan yang dicari orang yang sedang
+         | menawar slot persis jamnya. Dibiarkan hanya di atribut title, ia
+         | menuntut hover (mustahil di ponsel) atau satu klik ke panel hari;
+         | yang terjadi kemudian admin menjadwalkan rapat lain di jam yang
+         | sama karena baloknya tidak pernah mengatakan jam berapa.
+         |
+         | Jam MULAI saja, bukan rentangnya: sel kalender selebar satu hari
+         | tidak muat "09:00 – 11:00 · Rapat · 2 orang", dan yang terpotong
+         | justru jumlah orangnya. Rentang penuhnya tetap ada di tooltip dan
+         | di panel hari terpilih.
+         */
+        $waktu = $this->seharian ? 'Seharian' : $this->mulai->translatedFormat('H:i');
+
+        $bagian = array_filter([
+            $this->label(),
+            $waktu,
+            $this->jumlahPeserta > 0 ? $this->jumlahPeserta.' orang' : null,
+        ]);
+
+        $this->judul = implode(' · ', $bagian);
+
+        $this->lokasi = null;
+        $this->deskripsi = null;
+        $this->setRelation('peserta', collect());
+
+        return $this;
+    }
+
+    /**
      * Kegiatan yang menyangkut satu orang: ia pesertanya, atau ia yang membuatnya.
      *
      * Pembuat ikut disertakan karena orang yang menjadwalkan rapat jelas perlu

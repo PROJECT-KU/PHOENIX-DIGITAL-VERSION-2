@@ -799,12 +799,41 @@ class KegiatanKalender extends Component
         $akhirGrid = $akhirBulan->copy()->endOfWeek(Carbon::SUNDAY);
 
         $idSaya = auth()->id();
+        $saya = auth()->user();
 
+        /*
+         | Rincian kegiatan orang lain DISAMARKAN sebelum apa pun digambar.
+         |
+         | Sebelum ini kalender menampilkan seluruh kegiatan apa adanya kepada
+         | siapa pun yang memegang view_kegiatan — peran 'karyawan' salah
+         | satunya. Yang ikut terbaca bukan cuma judul rapat: 'lokasi' pada
+         | rapat daring berisi tautan Google Meet, jadi siapa pun bisa
+         | menyalinnya lalu masuk ke rapat yang bukan urusannya. Tidak ada
+         | galat, tidak ada jejak, dan yang menemukannya baru orang di dalam
+         | rapat itu.
+         |
+         | Baloknya TETAP digambar, dan itu memang yang diminta: divisi lain
+         | perlu tahu bahwa jam itu sudah terpakai. Yang dibuang hanya apa
+         | yang membuat rapat itu bisa diikuti atau ditebak isinya.
+         |
+         | Disamarkan DI SINI, di satu tempat, sebelum cuti dan agenda Orcha
+         | ditumpangkan: keduanya bukan baris tabel ini dan sudah punya
+         | pagarnya sendiri (lihat agendaCuti() dan bolehLihatOrcha).
+         */
         $kegiatan = Kegiatan::with('peserta:id,name')
             ->dalamRentang($awalGrid, $akhirGrid)
             ->when($this->saringJenis, fn ($q) => $q->where('jenis', $this->saringJenis))
             ->when($this->hanyaSaya, fn ($q) => $q->milik($idSaya))
             ->get();
+
+        // each() berhenti di tengah jalan bila penutupnya memulangkan false,
+        // jadi bentuknya blok yang tidak memulangkan apa-apa — bukan ungkapan
+        // ringkas yang kebetulan bernilai bool.
+        $kegiatan->each(function (Kegiatan $k) use ($saya) {
+            if (! $k->bolehDirinci($saya)) {
+                $k->samarkan();
+            }
+        });
 
         /*
          | Agenda Orcha ditumpangkan, bukan disalin ke tabel ini.
@@ -870,11 +899,19 @@ class KegiatanKalender extends Component
             'jumlahBulanIni' => $kegiatan->filter(
                 fn (Kegiatan $k) => (int) $k->mulai->month === $this->bulan && (int) $k->mulai->year === $this->tahun
             )->count(),
+            // Agenda terdekat memakai penyamaran yang sama. Tanpa itu, daftar
+            // ringkas di sisi kanan jadi jalan memutar yang memperlihatkan
+            // persis apa yang baru saja ditutup di kisinya.
             'berikutnya' => Kegiatan::with('peserta:id,name')
                 ->where('mulai', '>=', now())
                 ->orderBy('mulai')
                 ->limit(5)
-                ->get(),
+                ->get()
+                ->each(function (Kegiatan $k) use ($saya) {
+                    if (! $k->bolehDirinci($saya)) {
+                        $k->samarkan();
+                    }
+                }),
             'daftarKegiatanTerpilih' => $this->tanggalTerpilih
                 ? $this->padaTanggal($kegiatan, $this->tanggalTerpilih)
                 : collect(),

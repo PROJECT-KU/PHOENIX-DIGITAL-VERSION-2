@@ -312,6 +312,36 @@ Kalender Kegiatan || lemon
         .kg-peserta i.bi { line-height: 1; flex: 0 0 auto; }
         .kg-peserta i.bi::before { display: block; line-height: 1; }
 
+        /* Gembok penanda kegiatan yang rinciannya tertutup.
+
+           Dibuat redup dan sedikit lebih kecil dari tulisannya: ia keterangan
+           tentang baris itu, bukan peringatan. Gembok semerah galat membuat
+           kalender yang separuh isinya rapat orang lain terbaca seperti
+           halaman yang penuh masalah. */
+        .kg-gembok {
+            font-size: .72em;
+            opacity: .65;
+            margin-right: 3px;
+            line-height: 1;
+        }
+        .kg-gembok::before { display: inline-block; line-height: 1; }
+
+        .kg-tertutup {
+            margin-top: 9px;
+            padding: 8px 11px;
+            border-radius: 10px;
+            background: #f6f8fb;
+            border: 1px dashed #dbe3ec;
+            color: #64748b;
+            font-size: .76rem;
+            line-height: 1.55;
+            display: flex;
+            align-items: flex-start;
+            gap: 7px;
+        }
+        .kg-tertutup i.bi { flex: 0 0 auto; margin-top: .18em; line-height: 1; }
+        .kg-tertutup i.bi::before { display: block; line-height: 1; }
+
         .kg-kosong { text-align: center; padding: 34px 14px; color: #a8b3c4; font-size: .87rem; }
 
         /* ===== Agenda terdekat ===== */
@@ -724,7 +754,16 @@ Kalender Kegiatan || lemon
                                --kg-kolom:{{ $b['kolom'] }}; --kg-rentang:{{ $b['rentang'] }}; --kg-lajur:{{ $b['lajur'] }};"
                         wire:key="balok-{{ $iMinggu }}-{{ $k->id }}"
                         wire:click="pilihTanggal('{{ $m['hari'][$b['kolom']]['tanggal'] }}')"
-                        title="{{ $k->judul }} — {{ $k->rentangWaktu() }}">
+                        title="{{ $k->judul }} — {{ $k->rentangWaktu() }}@if ($k->tertutup) (Anda tidak diundang, rinciannya tertutup)@endif">
+                        {{-- Gembok, bukan cuma judul yang beda.
+
+                             Tanpa penanda, "Rapat · 2 orang" terbaca sebagai
+                             rapat yang judulnya memang belum diisi — dan yang
+                             melihatnya menyangka datanya kurang lengkap, lalu
+                             membukanya untuk melengkapi. --}}
+                        @if ($k->tertutup)
+                            <i class="bi bi-lock-fill kg-gembok" aria-hidden="true"></i>
+                        @endif
                         <span>{{ $k->judul }}</span>
                     </button>
                     @endforeach
@@ -761,10 +800,22 @@ Kalender Kegiatan || lemon
                             <span class="kg-pita"></span>
                             <div class="kg-baris-isi">
                                 <div class="d-flex justify-content-between align-items-start gap-2">
-                                    <b>{{ $k->judul }}</b>
+                                    <b>
+                                        @if ($k->tertutup)
+                                        <i class="bi bi-lock-fill kg-gembok"></i>
+                                        @endif
+                                        {{ $k->judul }}
+                                    </b>
+
+                                    {{-- Lencana jenis disembunyikan saat tertutup:
+                                         judul samarannya SUDAH diawali nama jenis
+                                         ("Rapat · 2 orang"), jadi lencananya cuma
+                                         mengulang kata yang sama di baris yang sama. --}}
+                                    @unless ($k->tertutup)
                                     <span class="kg-lencana">
                                         <i class="bi bi-{{ $k->ikon() }}"></i>{{ $k->label() }}
                                     </span>
+                                    @endunless
                                 </div>
 
                                 <div class="kg-meta">
@@ -773,6 +824,22 @@ Kalender Kegiatan || lemon
                                     <span><i class="bi bi-geo-alt"></i> {{ $k->lokasi }}</span>
                                     @endif
                                 </div>
+
+                                {{-- Dikatakan terus terang, bukan dibiarkan jadi
+                                     teka-teki. Baris yang isinya sedikit tanpa
+                                     keterangan terbaca sebagai data yang hilang,
+                                     dan yang membacanya akan mencari-cari di
+                                     tempat lain atau bertanya ke admin. --}}
+                                @if ($k->tertutup)
+                                <div class="kg-tertutup">
+                                    <i class="bi bi-shield-lock"></i>
+                                    <span>
+                                        Rinciannya tertutup karena Anda tidak termasuk pesertanya.
+                                        Jamnya ditampilkan supaya tidak ada yang menjadwalkan
+                                        acara lain di waktu yang sama.
+                                    </span>
+                                </div>
+                                @endif
 
                                 @if ($k->deskripsi)
                                 <div class="kg-catatan">{{ $k->deskripsi }}</div>
@@ -854,9 +921,14 @@ Kalender Kegiatan || lemon
                         @forelse ($berikutnya as $k)
                         <div class="kg-agenda-baris" wire:key="next-{{ $k->id }}"
                             style="--kg-nada:{{ $k->warnaBalok() }};"
-                            title="{{ $k->judul }} — {{ $k->rentangWaktu() }}">
+                            title="{{ $k->judul }} — {{ $k->rentangWaktu() }}@if ($k->tertutup) (Anda tidak diundang, rinciannya tertutup)@endif">
                             <span class="kg-agenda-titik"></span>
-                            <span class="kg-agenda-nama">{{ $k->judul }}</span>
+                            <span class="kg-agenda-nama">
+                                @if ($k->tertutup)
+                                <i class="bi bi-lock-fill kg-gembok"></i>
+                                @endif
+                                {{ $k->judul }}
+                            </span>
                             <span class="kg-agenda-waktu">
                                 {{ $k->mulai->locale('id')->translatedFormat('d M') }}
                                 @unless ($k->seharian) · {{ $k->mulai->translatedFormat('H:i') }} @endunless
