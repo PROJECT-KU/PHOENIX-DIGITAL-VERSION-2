@@ -59,6 +59,36 @@ class OrchaPendaftaranDetail extends Component
      */
     public $buktiBayar;
 
+    /**
+     * Membantu pelanggan membayar lewat gerbang, dari sisi admin.
+     *
+     * Pasangan dari $bukaBayar di atas, dan arahnya berlawanan. Yang itu
+     * MENCATAT uang yang sudah masuk lewat transfer manual; yang ini membuka
+     * jalan supaya uangnya masuk sendiri — tidak ada mutasi rekening yang
+     * perlu dicocokkan siapa pun belakangan.
+     *
+     * Yang sebenarnya terjadi hari ini: pelanggan bertanya lewat WhatsApp,
+     * admin menjawab "mau bayar lewat apa?", lalu menyuruhnya membuka situs
+     * dan menekan tombol bayar sendiri. Dua langkah terakhir itu yang paling
+     * sering berhenti di tengah — orang yang sudah siap membayar diminta
+     * mencari halaman, mengetik kode pesanan, lalu memilih ulang channel yang
+     * baru saja ia sebutkan.
+     */
+    public bool $bukaBantu = false;
+
+    public string $bantuJenis = 'dp';
+
+    /**
+     * Channel yang dikunci. Kosong = pelanggan memilih sendiri di halaman DOKU.
+     *
+     * Dibiarkan boleh kosong dengan sengaja: yang menjawab "terserah" atau
+     * belum memutuskan tetap harus bisa dibuatkan tagihan.
+     */
+    public string $bantuMetode = '';
+
+    /** Hasil pembuatan terakhir: tautan, nominal, dan kapan matinya. */
+    public array $tagihanDoku = [];
+
     public function mount(int $pendaftaran): void
     {
         $this->pendaftaranId = $pendaftaran;
@@ -109,6 +139,127 @@ class OrchaPendaftaranDetail extends Component
     public function updatedBayarNominal(): void
     {
         $this->bayar['nominal'] = $this->keRupiah($this->angkaDari($this->bayar['nominal'] ?? ''));
+    }
+
+    public function bukaBantuBayar(): void
+    {
+        /*
+         | Jenisnya ditebak dari tagihan, bukan selalu "dp".
+         |
+         | Yang belum bayar sama sekali hampir selalu ditagih DP; yang sudah
+         | DP ditagih pelunasan. Orcha sudah menghitungnya di
+         | tagihan.jenis_disarankan — dipakai di sini supaya admin tidak
+         | perlu memutuskan ulang hal yang sudah diputuskan di tempat lain,
+         | dan supaya kedua aplikasi tidak pernah menagih jenis yang berbeda
+         | untuk pesanan yang sama.
+         */
+        $this->bantuJenis = (string) ($this->data['tagihan']['jenis_disarankan'] ?? 'dp');
+        $this->bantuMetode = '';
+        $this->tagihanDoku = [];
+        $this->bukaBantu = true;
+        $this->resetValidation();
+    }
+
+    public function tutupBantuBayar(): void
+    {
+        $this->bukaBantu = false;
+        $this->tagihanDoku = [];
+    }
+
+    /** Pilihan channel yang ditawarkan, apa kata Orcha. */
+    public function metodeDoku(): array
+    {
+        return $this->rujukan('doku')['metode'] ?? [];
+    }
+
+    /** Apakah gerbangnya memang hidup di server Orcha. */
+    public function dokuHidup(): bool
+    {
+        return (bool) ($this->rujukan('doku')['aktif'] ?? false);
+    }
+
+    public function buatkanTagihan(): void
+    {
+        $this->validate([
+            'bantuJenis' => 'required|string|in:dp,pelunasan,angsuran',
+            'bantuMetode' => 'nullable|string',
+        ], [], [
+            'bantuJenis' => 'jenis pembayaran',
+            'bantuMetode' => 'cara bayar',
+        ]);
+
+        try {
+            $hasil = $this->orcha()->kirim("/pendaftaran/{$this->pendaftaranId}/bayar-doku", [
+                'jenis' => $this->bantuJenis,
+                'metode' => $this->bantuMetode ?: null,
+            ]);
+
+            $this->tagihanDoku = $hasil['data'] ?? [];
+
+            $this->dispatch('order-updated',
+                message: $hasil['pesan'] ?? 'Halaman pembayaran dibuatkan.');
+        } catch (OrchaTidakTerjangkau $e) {
+            $this->dispatch('toast-error', message: $e->getMessage());
+        }
+    }
+
+    /**
+     * Pesan WhatsApp siap kirim berisi tautan, nominal, dan batas waktunya.
+     *
+     * Batas waktunya DISEBUTKAN, bukan dibiarkan jadi kejutan. Tautan DOKU
+     * hanya hidup setengah jam, dan pelanggan yang membukanya tiga jam
+     * kemudian menemukan halaman mati — lalu bertanya lagi lewat WhatsApp,
+     * yang justru pekerjaan yang hendak dihemat layar ini.
+     */
+    public function pesanWaTagihan(): string
+    {
+        if ($this->tagihanDoku === []) {
+            return '';
+        }
+
+        $t = $this->tagihanDoku;
+        $nama = $this->data['nama'] ?? '';
+        $jenis = $t['jenis'] === 'pelunasan' ? 'pelunasan' : ($t['jenis'] === 'angsuran' ? 'angsuran' : 'uang muka (DP)');
+
+        $baris = [
+            'Halo '.$nama.', berikut tautan pembayaran '.$jenis.' untuk '
+                .($this->data['nama_paket'] ?? $this->data['paket']['nama'] ?? 'trip Anda').'.',
+            '',
+            'Jumlah: '.($t['nominal_teks'] ?? ''),
+        ];
+
+        if (! empty($t['metode_label'])) {
+            $baris[] = 'Cara bayar: '.$t['metode_label'];
+        }
+
+        $baris[] = '';
+        $baris[] = (string) ($t['url'] ?? '');
+
+        if (! empty($t['kedaluwarsa_pada'])) {
+            $baris[] = '';
+            $baris[] = 'Tautan ini berlaku sampai pukul '
+                .\Carbon\Carbon::parse($t['kedaluwarsa_pada'])->locale('id')->translatedFormat('H:i')
+                .'. Kalau sudah lewat, kabari saya ya — nanti saya buatkan lagi.';
+        }
+
+        return implode("\n", $baris);
+    }
+
+    /**
+     * Lewat TautanWa, bukan wa.me rakitan sendiri.
+     *
+     * Penyalin bersama di partial salin-wa merakit ulang emoji pesannya di
+     * peramban, dan ia hanya mengenali tautan api.whatsapp.com. Tautan wa.me
+     * tetap terbuka, tetapi pesannya terkirim tanpa emoji — tanpa galat, dan
+     * tanpa apa pun yang menandainya.
+     */
+    public function tautanWaTagihan(): ?string
+    {
+        if ($this->tagihanDoku === [] || empty($this->data['whatsapp'])) {
+            return null;
+        }
+
+        return \App\Support\TautanWa::kirim($this->data['whatsapp'], $this->pesanWaTagihan());
     }
 
     public function catatBayar(): void
@@ -1144,6 +1295,12 @@ class OrchaPendaftaranDetail extends Component
             // tidak menunjuk apa pun.
             'pilihanJenisBayar' => $this->rujukan('jenis_pembayaran'),
             'angsuran' => $this->angsuran(),
+            // Pilihan channel DOKU datang dari Orcha, bukan ditulis ulang di
+            // sini: menawarkan channel yang tidak aktif di merchant tidak
+            // menghasilkan pesan galat, melainkan halaman DOKU kosong di
+            // tangan pelanggan.
+            'dokuHidup' => $this->dokuHidup(),
+            'metodeDoku' => $this->metodeDoku(),
         ])->layout('livewire.layout.templateindex');
     }
 

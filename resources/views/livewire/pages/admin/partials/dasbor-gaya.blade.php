@@ -1307,6 +1307,14 @@
         .dsb-tabel tbody td {
             display: flex; align-items: center; justify-content: space-between; gap: 12px;
             padding: 4px 0; border: 0;
+            /* Judul di kiri, nilai di kanan — SELAMA keduanya muat.
+               Judul huruf besar seperti "YANG MENDAFTAR" memakan ~118px dari
+               kartu selebar 313px, dan sel yang isinya nama + kode + nomor WA
+               tidak bisa menyusut di bawah ~195px. Tanpa boleh melipat, sel
+               itu melebarkan seluruh baris dan kartunya menggulung ke samping.
+               Dengan wrap, nilainya turun sendiri ke bawah judulnya hanya pada
+               sel yang memang tidak muat; sel pendek tetap sebaris. */
+            flex-wrap: wrap;
         }
         .dsb-tabel tbody td:first-child { padding-bottom: 9px; }
         .dsb-tabel tbody td[data-judul]::before {
@@ -1314,6 +1322,15 @@
             color: var(--dsb-redup); font-size: .72rem; font-weight: 700;
             letter-spacing: .03em; text-transform: uppercase; flex-shrink: 0;
         }
+        /* Sisi NILAI harus boleh menyusut.
+           Anak flex bawaannya selebar isi terkecilnya (min-width: auto), dan
+           judul di kiri sudah flex-shrink: 0. Tanpa aturan ini satu sel
+           berisi beberapa lencana melebarkan SELURUH baris, kartu ponsel
+           jadi lebih lebar dari layar, dan .dsb-tabel-bungkus menggulung
+           mendatar — padahal di bawah 768px tabelnya sudah bukan tabel lagi
+           melainkan kartu bertumpuk yang tidak boleh perlu digulung samping.
+           Nilainya melipat ke bawah, bukan mendorong ke kanan. */
+        .dsb-tabel tbody td > * { min-width: 0; }
         .dsb-tabel .k-lebar, .dsb-tabel .k-sedang { display: flex; }
         /* Sel tanpa isi tidak ikut mencetak judulnya: baris berlabel tanpa
            nilai terbaca seperti data yang gagal dimuat. */

@@ -198,8 +198,13 @@ Pendaftaran Trip || lemon
                             <select id="pd-paket" wire:model.live="filterPaket" class="dsb-isian">
                                 <option value="" @selected((string) $this->filterPaket === '')>Semua keberangkatan</option>
                                 @foreach ($pilihanPaket as $paket)
+                                    {{-- ?? null, bukan hiasan: tanggal_berangkat itu kolom
+                                         PENINGGALAN di paket — tanggalnya sekarang hidup di
+                                         keberangkatan. Begitu Orcha berhenti mengirimnya,
+                                         membacanya langsung menjatuhkan SELURUH halaman daftar
+                                         ke 500, bukan sekadar mengosongkan satu baris pilihan. --}}
                                     <option value="{{ $paket['id'] }}" @selected((string) $this->filterPaket === (string) $paket['id'])>
-                                        {{ $paket['nama'] }}@if ($paket['tanggal_berangkat'])
+                                        {{ $paket['nama'] }}@if ($paket['tanggal_berangkat'] ?? null)
                                             · {{ \Carbon\Carbon::parse($paket['tanggal_berangkat'])->locale('id')->translatedFormat('d M Y') }}
                                         @endif
                                     </option>

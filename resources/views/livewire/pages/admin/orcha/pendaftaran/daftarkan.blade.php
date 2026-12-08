@@ -3,9 +3,47 @@ Daftarkan Rombongan || lemon
 @stop
 
 <div>
+    {{-- Bahasa rupa dsb-* milik dasbor lemon — patokan yang sama dengan
+         daftar pendaftaran yang membawa admin ke sini.
+
+         Layar ini sempat jadi satu-satunya di seluruh Orcha yang masih
+         memakai rupa lama: judul gradasi ungu, breadcrumb, dan kepala bagian
+         bernomor bulat. Tombol yang membukanya duduk di kepala ber-dsb,
+         sehingga admin menekan tombol di layar baru lalu mendarat di layar
+         yang terasa aplikasi lain. --}}
+    @include('livewire.pages.admin.partials.dasbor-gaya')
+    {{-- Masih dibutuhkan: awalan "Rp" di isian harga dan penanda WhatsApp. --}}
     @include('livewire.pages.admin.orcha.partials.gaya')
 
     <style>
+        /* .dsb-kartu tidak membawa jarak dalam sendiri — yang memberi jarak
+           biasanya .dsb-kartu-isi. Layar ini tidak memakainya supaya jumlah
+           <div> tetap sama dengan markah lamanya, jadi jaraknya dipasang di
+           kartunya. */
+        .dk-kartu { padding: 18px; }
+        @media (min-width: 992px) { .dk-kartu { padding: 22px 24px; } }
+
+        /* Kepala bagian tanpa garis bawah dan tanpa jarak dalam: ia sudah
+           berada DI DALAM kartu yang punya jaraknya sendiri. */
+        .dk-kepala { padding: 0; border-bottom: 0; margin-bottom: 16px; }
+
+        /* Nomor langkah tetap ada, tetapi sebagai angka di dalam ubin ikon
+           dsb — bukan bulatan biru bergradasi yang jadi penanda rupa lama. */
+        .dk-nomor { font-weight: 800; font-size: .95rem; line-height: 1; }
+
+        /* Pita peringatan dalam bahasa rupa dasbor. Dasbor belum punya kelas
+           bersama untuknya; dua yang dipakai di sini bentuknya sama dengan
+           .pb-kotak di layar Pembatalan. */
+        .dk-kotak {
+            display: flex; align-items: flex-start; gap: 10px;
+            border: 1px solid var(--dsb-tepi); border-radius: 13px;
+            padding: 12px 14px; margin-bottom: 14px;
+            font-size: .85rem; line-height: 1.6; color: var(--dsb-tinta);
+        }
+        .dk-kotak > i.bi { font-size: 1rem; line-height: 1.5; flex-shrink: 0; }
+        .dk-kotak.is-awas { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+        .dk-kotak.is-bahaya { background: #fef2f2; border-color: #fecaca; color: #9b2530; }
+
         .orcha-serah {
             background: #f0fdf4;
             border: 1px solid #bbf7d0;
@@ -51,11 +89,30 @@ Daftarkan Rombongan || lemon
         }
     </style>
 
-    <div class="container-fluid">
-        @include('livewire.pages.admin.orcha.partials.kepala', [
-            'judul' => 'Daftarkan Rombongan',
-            'keterangan' => 'Private trip dan study tour yang disepakati lewat WhatsApp.',
-        ])
+    {{-- Pembungkus .dsb WAJIB ada, bukan sekadar penanda: --dsb-tepi,
+         --dsb-tinta, dan --dsb-redup didefinisikan PADA .dsb, bukan di :root.
+         Tanpa pembungkus ini seluruh `border: 1px solid var(--dsb-tepi)`
+         menjadi tidak sah saat dihitung, dan yang terjadi bukan garis pudar
+         melainkan garisnya hilang sama sekali — tanpa galat. --}}
+    <div class="dsb">
+        <header class="dsb-hero">
+            <div class="dsb-hero-teks">
+                <h1 class="dsb-salam">Daftarkan Rombongan</h1>
+                <p class="dsb-hero-ket">
+                    Private trip dan study tour yang disepakati lewat WhatsApp —
+                    harganya dirundingkan dan pesertanya berubah sampai menit terakhir.
+                </p>
+            </div>
+
+            <div class="dsb-hero-aksi">
+                <a href="{{ route('admin.orcha.pendaftaran') }}" wire:navigate
+                    class="dsb-tombol is-lembut" style="--ikon: #64748b">
+                    <i class="bi bi-arrow-left"></i><span>Kembali</span>
+                </a>
+            </div>
+        </header>
+
+        @include('livewire.pages.admin.orcha.partials.galat-dsb')
 
         @if ($hasil)
             {{-- Layar berpindah ke SERAH TERIMA begitu tersimpan.
@@ -84,15 +141,15 @@ Daftarkan Rombongan || lemon
                     . '&text=' . rawurlencode($pesan);
             @endphp
 
-            <div class="card border-0 shadow-sm rounded-4 mb-4">
-                <div class="card-body p-3 p-lg-4">
-                    <div class="orcha-bagian-kepala">
-                        <div class="orcha-bagian-nomor"><i class="bi bi-check2-circle"></i></div>
-                        <div>
-                            <div class="orcha-bagian-judul">Rombongan terdaftar</div>
-                            <div class="orcha-bagian-sub">
-                                {{ $hasil['nama'] ?? '' }} · {{ $hasil['jumlah_peserta'] ?? 0 }} peserta ·
-                                {{ $hasil['paket']['nama'] ?? '—' }}
+            <div class="dsb-rak dsb-bagian">
+                <div class="dsb-kartu k-12 dk-kartu">
+                    <div class="dsb-kartu-kepala dk-kepala">
+                        <div class="dsb-kartu-kepala-kiri">
+                            <span class="dsb-ikon is-kecil" style="--c: #16a34a"><i class="bi bi-check2-circle"></i></span>
+                            <div>
+                                <h2 class="dsb-kartu-judul">Rombongan terdaftar</h2>
+                                <span class="dsb-kartu-sub">{{ $hasil['nama'] ?? '' }} · {{ $hasil['jumlah_peserta'] ?? 0 }} peserta ·
+                                {{ $hasil['paket']['nama'] ?? '—' }}</span>
                             </div>
                         </div>
                     </div>
@@ -118,7 +175,7 @@ Daftarkan Rombongan || lemon
                          Kegagalannya baru ketahuan lewat keluhan, dan yang
                          menanggung malunya panitia yang menyebarkannya. --}}
                     @if (\Illuminate\Support\Str::contains($tautan, ['localhost', '127.0.0.1', '://0.0.0.0']))
-                        <div class="alert alert-danger border-0 rounded-4 mb-3">
+                        <div class="dk-kotak is-bahaya">
                             <i class="bi bi-exclamation-octagon"></i>
                             <strong>Jangan kirim tautan ini.</strong>
                             Alamatnya menunjuk mesin lokal, bukan alamat publik Orcha —
@@ -135,7 +192,7 @@ Daftarkan Rombongan || lemon
                          tautan ini belum berguna sampai statusnya dimajukan, dan
                          yang menemukan penolakannya bukan admin melainkan
                          panitia yang sudah menyebarkannya ke empat puluh siswa. --}}
-                    <div class="alert alert-warning border-0 rounded-4 mb-3">
+                    <div class="dk-kotak is-awas">
                         <i class="bi bi-exclamation-triangle"></i>
                         <strong>Tautannya belum bisa dipakai sebelum pembayaran tercatat.</strong>
                         Formulir riwayat kesehatan menolak kode yang statusnya masih
@@ -147,19 +204,19 @@ Daftarkan Rombongan || lemon
                     <div class="orcha-pesan-siap mb-3">{{ $pesan }}</div>
 
                     <div class="d-flex flex-wrap gap-2 justify-content-end">
-                        <button type="button" wire:click="lagi" class="orcha-btn orcha-btn-lembut">
+                        <button type="button" wire:click="lagi" class="dsb-tombol is-lembut">
                             <i class="bi bi-plus-lg"></i>
                             Daftarkan rombongan lain
                         </button>
 
                         <a href="{{ route('admin.orcha.pendaftaran') }}" wire:navigate
-                            class="orcha-btn orcha-btn-lembut">
+                            class="dsb-tombol is-lembut">
                             <i class="bi bi-list-ul"></i>
                             Lihat di daftar
                         </a>
 
                         <a href="{{ $tautanWa }}" target="_blank" rel="noopener"
-                            class="orcha-btn orcha-btn-utama">
+                            class="dsb-tombol is-utama">
                             <i class="bi bi-whatsapp"></i>
                             Kirim lewat WhatsApp
                         </a>
@@ -167,39 +224,41 @@ Daftarkan Rombongan || lemon
                 </div>
             </div>
         @else
-            <div class="card border-0 shadow-sm rounded-4 mb-4">
-                <div class="card-body p-3 p-lg-4">
-                    <div class="orcha-bagian-kepala mb-0">
-                        <div class="orcha-bagian-nomor"><i class="bi bi-info-circle"></i></div>
-                        <div>
-                            <div class="orcha-bagian-judul">Untuk rombongan yang sudah disepakati</div>
-                            <div class="orcha-bagian-sub">
-                                Private trip dan study tour tidak lewat formulir publik — harganya
+            <div class="dsb-rak dsb-bagian">
+                <div class="dsb-kartu k-12 dk-kartu">
+                    <div class="dsb-kartu-kepala dk-kepala">
+                        <div class="dsb-kartu-kepala-kiri">
+                            <span class="dsb-ikon is-kecil" style="--c: #0284c7"><i class="bi bi-info-circle"></i></span>
+                            <div>
+                                <h2 class="dsb-kartu-judul">Untuk rombongan yang sudah disepakati</h2>
+                                <span class="dsb-kartu-sub">Private trip dan study tour tidak lewat formulir publik — harganya
                                 dirundingkan dan pesertanya berubah sampai menit terakhir. Layar ini
                                 yang memasukkannya ke sistem, supaya rombongannya punya kode
                                 pemesanan, bisa mengisi riwayat kesehatan, masuk manifes tour
-                                leader, dan terhitung di laporan keuntungan.
+                                leader, dan terhitung di laporan keuntungan.</span>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <div class="card border-0 shadow-sm rounded-4 mb-4">
-                <div class="card-body p-3 p-lg-4">
-                    <div class="orcha-bagian-kepala">
-                        <div class="orcha-bagian-nomor">1</div>
-                        <div>
-                            <div class="orcha-bagian-judul">Paket dan pemesan</div>
-                            <div class="orcha-bagian-sub">Siapa yang menghubungi, dan untuk trip yang mana.</div>
+            <div class="dsb-rak dsb-bagian">
+                <div class="dsb-kartu k-12 dk-kartu">
+                    <div class="dsb-kartu-kepala dk-kepala">
+                        <div class="dsb-kartu-kepala-kiri">
+                            <span class="dsb-ikon is-kecil" style="--c: #7c3aed"><span class="dk-nomor">1</span></span>
+                            <div>
+                                <h2 class="dsb-kartu-judul">Paket dan pemesan</h2>
+                                <span class="dsb-kartu-sub">Siapa yang menghubungi, dan untuk trip yang mana.</span>
+                            </div>
                         </div>
                     </div>
 
                     <div class="row g-3">
                         <div class="col-12">
-                            <label class="form-label small fw-semibold">Paket <span class="text-danger">*</span></label>
+                            <label class="dsb-label">Paket <span class="dsb-wajib">*</span></label>
                             <select wire:model.live="paketId"
-                                class="form-select @error('paketId') is-invalid @enderror">
+                                class="dsb-isian @error('paketId') is-galat @enderror">
                                 <option value="" @selected((string) $this->paketId === '')>Pilih paket...</option>
 
                                 {{-- Dikelompokkan menurut kategori, dan private trip
@@ -250,7 +309,7 @@ Daftarkan Rombongan || lemon
                                  harus pergi meninggalkan admin di layar yang sama tanpa
                                  langkah berikutnya. --}}
                             @if ($kategoriKosong->isNotEmpty())
-                                <div class="form-text">
+                                <div class="dsb-label-ket">
                                     Belum ada paket {{ $kategoriKosong->values()->implode(' dan ') }}.
                                     {{-- Tautannya ditulis rapat tanpa baris baru: Blade
                                          meneruskan baris baru apa adanya, dan koma di
@@ -261,7 +320,7 @@ Daftarkan Rombongan || lemon
                             @endif
 
                             @error('paketId')
-                                <div class="invalid-feedback d-block">{{ $message }}</div>
+                                <div class="dsb-galat">{{ $message }}</div>
                             @enderror
                         </div>
 
@@ -282,11 +341,11 @@ Daftarkan Rombongan || lemon
 
                         @if (1 < count($pilihanKb))
                             <div class="col-12">
-                                <label class="form-label small fw-semibold">
-                                    Tanggal keberangkatan <span class="text-danger">*</span>
+                                <label class="dsb-label">
+                                    Tanggal keberangkatan <span class="dsb-wajib">*</span>
                                 </label>
                                 <select wire:model.live="keberangkatanId"
-                                    class="form-select @error('keberangkatanId') is-invalid @enderror">
+                                    class="dsb-isian @error('keberangkatanId') is-galat @enderror">
                                     <option value="" @selected($this->keberangkatanId === '')>Pilih tanggal...</option>
                                     @foreach ($pilihanKb as $kb)
                                         <option value="{{ $kb['id'] }}"
@@ -301,67 +360,67 @@ Daftarkan Rombongan || lemon
                                         </option>
                                     @endforeach
                                 </select>
-                                <div class="form-text">
+                                <div class="dsb-label-ket">
                                     Paket ini punya {{ count($pilihanKb) }} rombongan. Pilih yang memang
                                     disepakati — tanggal inilah yang dipakai kuota, batas pelunasan,
                                     dan surat konfirmasinya.
                                 </div>
                                 @error('keberangkatanId')
-                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                    <div class="dsb-galat">{{ $message }}</div>
                                 @enderror
                             </div>
                         @endif
 
                         <div class="col-12 col-lg-6">
-                            <label class="form-label small fw-semibold">Nama pemesan <span class="text-danger">*</span></label>
+                            <label class="dsb-label">Nama pemesan <span class="dsb-wajib">*</span></label>
                             <input type="text" wire:model="nama" maxlength="120" value="{{ $nama }}"
-                                class="form-control @error('nama') is-invalid @enderror"
+                                class="dsb-isian @error('nama') is-galat @enderror"
                                 placeholder="Panitia / guru pendamping / pemesan">
                             @error('nama')
-                                <div class="invalid-feedback d-block">{{ $message }}</div>
+                                <div class="dsb-galat">{{ $message }}</div>
                             @enderror
                         </div>
 
                         <div class="col-12 col-lg-6">
-                            <label class="form-label small fw-semibold">Nomor WhatsApp <span class="text-danger">*</span></label>
+                            <label class="dsb-label">Nomor WhatsApp <span class="dsb-wajib">*</span></label>
                             <input type="text" wire:model="whatsapp" maxlength="32" value="{{ $whatsapp }}"
-                                class="form-control @error('whatsapp') is-invalid @enderror"
+                                class="dsb-isian @error('whatsapp') is-galat @enderror"
                                 placeholder="0812-3456-7890">
-                            <div class="form-text">Kode pemesanan dan tautannya dikirim ke nomor ini.</div>
+                            <div class="dsb-label-ket">Kode pemesanan dan tautannya dikirim ke nomor ini.</div>
                             @error('whatsapp')
-                                <div class="invalid-feedback d-block">{{ $message }}</div>
+                                <div class="dsb-galat">{{ $message }}</div>
                             @enderror
                         </div>
 
                         <div class="col-12 col-lg-6">
-                            <label class="form-label small fw-semibold">Email <span class="text-muted fw-normal">(opsional)</span></label>
+                            <label class="dsb-label">Email <span class="dsb-label-ket">(opsional)</span></label>
                             <input type="email" wire:model="email" maxlength="150" value="{{ $email }}"
-                                class="form-control @error('email') is-invalid @enderror"
+                                class="dsb-isian @error('email') is-galat @enderror"
                                 placeholder="panitia@sekolah.sch.id">
                             @error('email')
-                                <div class="invalid-feedback d-block">{{ $message }}</div>
+                                <div class="dsb-galat">{{ $message }}</div>
                             @enderror
                         </div>
 
                         <div class="col-12 col-lg-6">
-                            <label class="form-label small fw-semibold">Titik jemput utama <span class="text-muted fw-normal">(opsional)</span></label>
+                            <label class="dsb-label">Titik jemput utama <span class="dsb-label-ket">(opsional)</span></label>
                             <input type="text" wire:model="titikJemput" maxlength="191" value="{{ $titikJemput }}"
-                                class="form-control" placeholder="Halaman sekolah">
-                            <div class="form-text">Dipakai sebagai titik bawaan tiap peserta.</div>
+                                class="dsb-isian" placeholder="Halaman sekolah">
+                            <div class="dsb-label-ket">Dipakai sebagai titik bawaan tiap peserta.</div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <div class="card border-0 shadow-sm rounded-4 mb-4">
-                <div class="card-body p-3 p-lg-4">
-                    <div class="orcha-bagian-kepala">
-                        <div class="orcha-bagian-nomor">2</div>
-                        <div>
-                            <div class="orcha-bagian-judul">Harga rundingan</div>
-                            <div class="orcha-bagian-sub">
-                                Per orang, bukan per rombongan — seluruh sistem menghitung tagihan
-                                sebagai satuan dikali peserta.
+            <div class="dsb-rak dsb-bagian">
+                <div class="dsb-kartu k-12 dk-kartu">
+                    <div class="dsb-kartu-kepala dk-kepala">
+                        <div class="dsb-kartu-kepala-kiri">
+                            <span class="dsb-ikon is-kecil" style="--c: #0f766e"><span class="dk-nomor">2</span></span>
+                            <div>
+                                <h2 class="dsb-kartu-judul">Harga rundingan</h2>
+                                <span class="dsb-kartu-sub">Per orang, bukan per rombongan — seluruh sistem menghitung tagihan
+                                sebagai satuan dikali peserta.</span>
                             </div>
                         </div>
                     </div>
@@ -377,32 +436,32 @@ Daftarkan Rombongan || lemon
                              bertambah, dan yang membetulkan satu digit di tengah angka
                              harus mengetik ulang seluruhnya. --}}
                         <div class="col-12 col-lg-6">
-                            <label class="form-label small fw-semibold">Harga per orang</label>
+                            <label class="dsb-label">Harga per orang</label>
                             <div class="orcha-rupiah">
                                 <input type="text" inputmode="numeric" wire:model.blur="hargaJual"
                                     value="{{ $hargaJual }}" placeholder="750.000"
-                                    class="form-control @error('hargaJual') is-invalid @enderror">
+                                    class="dsb-isian @error('hargaJual') is-galat @enderror">
                             </div>
                             {{-- Paket private trip dan study tour sering belum berharga
                                  di sistem karena memang dihitung per rombongan. Tanpa
                                  jalan memasukkannya, pendaftarannya masuk dengan
                                  tagihan nol dan laporan keuntungan ikut salah. --}}
-                            <div class="form-text">Kosongkan bila memakai harga paket.</div>
+                            <div class="dsb-label-ket">Kosongkan bila memakai harga paket.</div>
                             @error('hargaJual')
-                                <div class="invalid-feedback d-block">{{ $message }}</div>
+                                <div class="dsb-galat">{{ $message }}</div>
                             @enderror
                         </div>
 
                         <div class="col-12 col-lg-6">
-                            <label class="form-label small fw-semibold">Modal per orang <span class="text-muted fw-normal">(opsional)</span></label>
+                            <label class="dsb-label">Modal per orang <span class="dsb-label-ket">(opsional)</span></label>
                             <div class="orcha-rupiah">
                                 <input type="text" inputmode="numeric" wire:model.blur="hargaModal"
                                     value="{{ $hargaModal }}" placeholder="500.000"
-                                    class="form-control @error('hargaModal') is-invalid @enderror">
+                                    class="dsb-isian @error('hargaModal') is-galat @enderror">
                             </div>
-                            <div class="form-text">Yang ikut bertambah tiap peserta: tiket, makan, kamar.</div>
+                            <div class="dsb-label-ket">Yang ikut bertambah tiap peserta: tiket, makan, kamar.</div>
                             @error('hargaModal')
-                                <div class="invalid-feedback d-block">{{ $message }}</div>
+                                <div class="dsb-galat">{{ $message }}</div>
                             @enderror
                         </div>
 
@@ -415,20 +474,20 @@ Daftarkan Rombongan || lemon
                              bertiga lalu dilaporkan untung besar padahal satu carter
                              busnya saja lebih mahal daripada seluruh omzetnya. --}}
                         <div class="col-12 col-lg-6">
-                            <label class="form-label small fw-semibold">
-                                Biaya tetap rombongan <span class="text-muted fw-normal">(opsional)</span>
+                            <label class="dsb-label">
+                                Biaya tetap rombongan <span class="dsb-label-ket">(opsional)</span>
                             </label>
                             <div class="orcha-rupiah">
                                 <input type="text" inputmode="numeric" wire:model.blur="biayaTetap"
                                     value="{{ $biayaTetap }}" placeholder="3.000.000"
-                                    class="form-control @error('biayaTetap') is-invalid @enderror">
+                                    class="dsb-isian @error('biayaTetap') is-galat @enderror">
                             </div>
-                            <div class="form-text">
+                            <div class="dsb-label-ket">
                                 Yang <strong>tidak</strong> bertambah walau pesertanya bertambah:
                                 carter bus, guide, sopir, tol. Kosongkan untuk open trip.
                             </div>
                             @error('biayaTetap')
-                                <div class="invalid-feedback d-block">{{ $message }}</div>
+                                <div class="dsb-galat">{{ $message }}</div>
                             @enderror
                         </div>
 
@@ -468,23 +527,23 @@ Daftarkan Rombongan || lemon
                 </div>
             </div>
 
-            <div class="card border-0 shadow-sm rounded-4 mb-4">
-                <div class="card-body p-3 p-lg-4">
-                    <div class="orcha-bagian-kepala">
-                        <div class="orcha-bagian-nomor">3</div>
-                        <div>
-                            <div class="orcha-bagian-judul">Peserta</div>
-                            <div class="orcha-bagian-sub">
-                                Namanya yang masuk manifes panggil-nama dan yang dicocokkan saat
+            <div class="dsb-rak dsb-bagian">
+                <div class="dsb-kartu k-12 dk-kartu">
+                    <div class="dsb-kartu-kepala dk-kepala">
+                        <div class="dsb-kartu-kepala-kiri">
+                            <span class="dsb-ikon is-kecil" style="--c: #b45309"><span class="dk-nomor">3</span></span>
+                            <div>
+                                <h2 class="dsb-kartu-judul">Peserta</h2>
+                                <span class="dsb-kartu-sub">Namanya yang masuk manifes panggil-nama dan yang dicocokkan saat
                                 riwayat kesehatan diisi. Boleh menyusul, tetapi jumlahnya harus benar
-                                sekarang — angka itulah yang mengalikan harga jadi tagihan.
+                                sekarang — angka itulah yang mengalikan harga jadi tagihan.</span>
                             </div>
                         </div>
                     </div>
 
                     <div class="row g-3 mb-3">
                         <div class="col-12 col-lg-4">
-                            <label class="form-label small fw-semibold">Jumlah peserta <span class="text-danger">*</span></label>
+                            <label class="dsb-label">Jumlah peserta <span class="dsb-wajib">*</span></label>
                             {{-- value= ditulis meski nilainya sudah diikat wire:model.
 
                                  Markup dari server TIDAK memuat nilai isian yang
@@ -497,19 +556,19 @@ Daftarkan Rombongan || lemon
                                  paket di layar Pendaftaran, dengan alasan yang sama. --}}
                             <input type="number" min="1" max="200" wire:model.live="jumlahPeserta"
                                 value="{{ $jumlahPeserta }}"
-                                class="form-control @error('jumlahPeserta') is-invalid @enderror">
+                                class="dsb-isian @error('jumlahPeserta') is-galat @enderror">
                             @error('jumlahPeserta')
-                                <div class="invalid-feedback d-block">{{ $message }}</div>
+                                <div class="dsb-galat">{{ $message }}</div>
                             @enderror
                         </div>
 
                         <div class="col-12 col-lg-4">
-                            <label class="form-label small fw-semibold">
-                                Pendamping gratis <span class="text-muted fw-normal">(opsional)</span>
+                            <label class="dsb-label">
+                                Pendamping gratis <span class="dsb-label-ket">(opsional)</span>
                             </label>
                             <input type="number" min="0" wire:model.live="pendampingGratis"
                                 value="{{ $pendampingGratis }}"
-                                class="form-control @error('pendampingGratis') is-invalid @enderror">
+                                class="dsb-isian @error('pendampingGratis') is-galat @enderror">
 
                             {{-- Terjemahannya ditampilkan hidup, bukan cuma diterangkan sekali.
 
@@ -517,16 +576,16 @@ Daftarkan Rombongan || lemon
                                  "ditagih" — dan tanpa hitungannya terlihat, admin harus
                                  menyimpulkan sendiri bahwa gurunya tetap dapat kursi. --}}
                             @if ((int) $pendampingGratis > 0 && (int) $jumlahPeserta > (int) $pendampingGratis)
-                                <div class="form-text text-success-emphasis fw-semibold">
+                                <div class="dsb-label-ket text-success-emphasis fw-semibold">
                                     <i class="bi bi-arrow-return-right"></i>
                                     {{ $jumlahPeserta }} berangkat, {{ (int) $jumlahPeserta - (int) $pendampingGratis }} ditagih
                                 </div>
                             @else
-                                <div class="form-text">Guru pendamping tetap dapat kursi dan masuk manifes.</div>
+                                <div class="dsb-label-ket">Guru pendamping tetap dapat kursi dan masuk manifes.</div>
                             @endif
 
                             @error('pendampingGratis')
-                                <div class="invalid-feedback d-block">{{ $message }}</div>
+                                <div class="dsb-galat">{{ $message }}</div>
                             @enderror
                         </div>
 
@@ -542,16 +601,16 @@ Daftarkan Rombongan || lemon
                              menghitungnya sendiri di kepala itulah yang paling sering
                              meleset. --}}
                         <div class="col-12 col-lg-4">
-                            <label class="form-label small fw-semibold">Total tagihan</label>
+                            <label class="dsb-label">Total tagihan</label>
 
                             @php $total = $this->totalTagihan(); @endphp
 
-                            <div class="form-control d-flex align-items-center"
+                            <div class="dsb-isian d-flex align-items-center"
                                 style="background:#f8fafc;font-weight:700;{{ $total > 0 ? '' : 'color:#94a3b8;font-weight:400' }}">
                                 {{ $total > 0 ? 'Rp '.number_format($total, 0, ',', '.') : 'menunggu harga & jumlah' }}
                             </div>
 
-                            <div class="form-text">
+                            <div class="dsb-label-ket">
                                 @if ($total > 0)
                                     {{ $jumlahPeserta }} berangkat ·
                                     {{ max(0, (int) $jumlahPeserta - (int) ($pendampingGratis ?: 0)) }} ditagih
@@ -569,11 +628,11 @@ Daftarkan Rombongan || lemon
                                  Mengetiknya ulang untuk empat puluh siswa adalah
                                  pekerjaan yang membuat layar ini tidak dipakai sama
                                  sekali, dan rombongannya kembali dicatat di kertas. --}}
-                            <label class="form-label small fw-semibold">
+                            <label class="dsb-label">
                                 Tempel daftar peserta
                                 <span class="text-muted fw-normal">(satu orang per baris)</span>
                             </label>
-                            <textarea rows="3" class="form-control" x-data
+                            <textarea rows="3" class="dsb-isian" x-data
                                 x-on:change="$wire.tempel($event.target.value); $event.target.value = ''"
                                 placeholder="Budi Santoso, Terminal Bungurasih&#10;Sari Dewi, Stasiun Gubeng&#10;Rian Pratama"></textarea>
 
@@ -584,7 +643,7 @@ Daftarkan Rombongan || lemon
                                  diterima — memaksa admin merapikan dulu berarti
                                  pekerjaan yang sama tetap dikerjakan tangan, hanya
                                  pindah tempat. --}}
-                            <div class="form-text">
+                            <div class="dsb-label-ket">
                                 Boleh sekalian titik jemputnya: <em>Nama, Titik jemput</em> —
                                 dipisah koma, titik koma, atau tab. Nomor urut di depan dibuang
                                 sendiri, dan jumlah pesertanya ikut menyesuaikan.
@@ -600,24 +659,23 @@ Daftarkan Rombongan || lemon
                              pada empat puluh baris pekerjaan itu cukup melelahkan
                              untuk akhirnya dilewati. --}}
                         <div class="col-12">
-                            <label class="form-label small fw-semibold">
+                            <label class="dsb-label">
                                 Atau unggah berkas
                                 <span class="text-muted fw-normal">(Excel / CSV)</span>
                             </label>
 
                             <input type="file" accept=".xlsx,.xls,.csv,.txt"
                                 wire:model="berkasPeserta"
-                                class="form-control @error('berkasPeserta') is-invalid @enderror">
+                                class="dsb-isian @error('berkasPeserta') is-galat @enderror">
 
-                            <div wire:loading wire:target="berkasPeserta" class="form-text">
-                                <span class="spinner-border spinner-border-sm me-1" role="status"
-                                    aria-hidden="true"></span>Membaca berkas…
+                            <div wire:loading wire:target="berkasPeserta" class="dsb-label-ket">
+                                <span class="dsb-putar is-kecil me-1" aria-hidden="true"></span>Membaca berkas…
                             </div>
 
                             @error('berkasPeserta')
-                                <div class="invalid-feedback d-block">{{ $message }}</div>
+                                <div class="dsb-galat">{{ $message }}</div>
                             @else
-                                <div wire:loading.remove wire:target="berkasPeserta" class="form-text">
+                                <div wire:loading.remove wire:target="berkasPeserta" class="dsb-label-ket">
                                     Kolom pertama nama, kolom kedua titik jemput. Baris judul
                                     seperti "Nama" dilewati sendiri.
                                 </div>
@@ -645,12 +703,12 @@ Daftarkan Rombongan || lemon
                             <input type="text" maxlength="120"
                                 wire:model="peserta.{{ $nomor }}.nama"
                                 value="{{ $baris['nama'] ?? '' }}"
-                                class="form-control" placeholder="Nama lengkap">
+                                class="dsb-isian" placeholder="Nama lengkap">
 
                             <input type="text" maxlength="191"
                                 wire:model="peserta.{{ $nomor }}.titik_jemput"
                                 value="{{ $baris['titik_jemput'] ?? '' }}"
-                                class="form-control kolom-jemput" placeholder="Titik jemput">
+                                class="dsb-isian kolom-jemput" placeholder="Titik jemput">
 
                             <button type="button" class="btn btn-sm orcha-aksi orcha-aksi-hapus"
                                 wire:click="hapusBaris({{ $nomor }})" title="Hapus baris ini">
@@ -660,35 +718,34 @@ Daftarkan Rombongan || lemon
                     @endforeach
 
                     <button type="button" wire:click="tambahBaris"
-                        class="orcha-btn orcha-btn-lembut orcha-btn-kecil mt-2">
+                        class="dsb-tombol is-lembut orcha-btn-kecil mt-2">
                         <i class="bi bi-plus-lg"></i> Tambah baris
                     </button>
 
                     <div class="mt-4">
-                        <label class="form-label small fw-semibold">Catatan <span class="text-muted fw-normal">(opsional)</span></label>
+                        <label class="dsb-label">Catatan <span class="dsb-label-ket">(opsional)</span></label>
                         {{-- Isi textarea ditulis sebagai isi elemen, bukan atribut
                              value — tetapi alasannya sama dengan isian lain:
                              markup dari server tidak memuat nilai yang diikat
                              wire:model. --}}
                         <textarea rows="2" wire:model="catatan" maxlength="2000"
-                            class="form-control" placeholder="Kesepakatan harga, permintaan khusus, nomor kontak cadangan...">{{ $catatan }}</textarea>
+                            class="dsb-isian" placeholder="Kesepakatan harga, permintaan khusus, nomor kontak cadangan...">{{ $catatan }}</textarea>
                     </div>
 
                     <div class="d-flex gap-2 justify-content-end pt-3 mt-4 border-top">
                         <a href="{{ route('admin.orcha.pendaftaran') }}" wire:navigate
-                            class="orcha-btn orcha-btn-lembut">
+                            class="dsb-tombol is-lembut">
                             Batal
                         </a>
 
                         <button type="button" wire:click="simpan" wire:loading.attr="disabled"
-                            wire:target="simpan" class="orcha-btn orcha-btn-utama">
+                            wire:target="simpan" class="dsb-tombol is-utama">
                             <span wire:loading.remove wire:target="simpan">
                                 <i class="bi bi-check2-circle"></i>
                                 Daftarkan rombongan
                             </span>
                             <span wire:loading wire:target="simpan">
-                                <span class="spinner-border spinner-border-sm me-2" role="status"
-                                    aria-hidden="true"></span>Menyimpan…
+                                <span class="dsb-putar is-kecil me-2" aria-hidden="true"></span>Menyimpan…
                             </span>
                         </button>
                     </div>

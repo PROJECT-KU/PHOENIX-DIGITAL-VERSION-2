@@ -47,8 +47,21 @@ Detail Pendaftaran || lemon
     // Jarak ke keberangkatan dan tenggat pelunasannya. Inilah yang menentukan
     // tindakan admin hari ini — bukan tanggalnya sendiri — dan menghitungnya
     // dari kalender adalah pekerjaan yang berulang setiap kali halaman dibuka.
+    /*
+     | ->locale('id') DIPASANG DI SINI, bukan di tiap pemakaian.
+     |
+     | APP_LOCALE=en, jadi translatedFormat() pada Carbon yang locale-nya
+     | belum disetel memulangkan nama bulan Inggris — tanpa galat, tanpa
+     | tanda apa pun. Halaman ini sempat menulis "Berangkat 28 Dec 2026" di
+     | lencana kepala sementara kartu di bawahnya menulis "Senin, 28 Desember
+     | 2026", karena yang satu menyetel locale dan yang lain lupa.
+     |
+     | Disetel di sumbernya supaya pemakaian berikutnya — termasuk yang belum
+     | ditulis — ikut benar. $tenggat memakai copy(), dan copy() membawa
+     | locale-nya serta.
+     */
     $berangkat = ! empty($pendaftaran['tanggal_berangkat'])
-        ? \Carbon\Carbon::parse($pendaftaran['tanggal_berangkat'])->startOfDay()
+        ? \Carbon\Carbon::parse($pendaftaran['tanggal_berangkat'])->locale('id')->startOfDay()
         : null;
     $sisaHari = $berangkat ? now()->startOfDay()->diffInDays($berangkat, false) : null;
 
@@ -68,37 +81,97 @@ Detail Pendaftaran || lemon
          di-gitignore sehingga berkas hasil build tidak pernah sampai ke
          server. --}}
     <style>
-    /* ===== Bilah perkakas =====
-       Satu baris: berkas & tindakan di kiri, keadaan pendaftaran di kanan.
-       Yang kiri melebar mengisi sisa ruang (flex: 1) supaya pada layar lebar
-       tidak ada petak kosong menganggur di tengah baris. */
-    /* Kisi dua sel, bukan satu baris lentur yang membungkus.
-
-       Dengan baris lentur, tombol yang tidak muat turun ke baris kedua
-       sedangkan kotak keadaan tetap didorong ke ujung kanan — menyisakan
-       lubang selebar separuh kartu di antara keduanya. Pada kisi, keadaan
-       duduk di selnya sendiri dan tetap sejajar betapa pun banyak baris
-       yang dipakai tombol di kiri. */
-    .pd-perkakas {
-        display: grid; grid-template-columns: minmax(0, 1fr) auto;
-        align-items: center; gap: 14px;
-    }
-    .pd-perkakas-kiri {
-        display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0;
-    }
-    .pd-perkakas-kanan { display: flex; align-items: center; gap: 9px; }
-    .pd-perkakas-kanan .orcha-label-kecil { margin: 0; white-space: nowrap; }
+    /* ===== Perbuatan di kepala =====
+       Tombol harian, dua laci, dan pemilih keadaan — semuanya di .dsb-hero,
+       bukan di kartu tersendiri di bawahnya. */
+    .pd-aksi-kepala { gap: 8px; }
+    /* Tanpa garis pemisah: deret tombol di kepala membungkus, dan garis yang
+       dimaksudkan memisahkan "keadaan" dari tombol di KIRINYA justru mendarat
+       di awal baris kedua, menggantung tanpa apa pun di sebelahnya. Labelnya
+       sendiri sudah cukup menandai bahwa ini bukan tombol. */
+    .pd-keadaan { display: inline-flex; align-items: center; gap: 9px; }
+    .pd-keadaan .orcha-label-kecil { margin: 0; white-space: nowrap; }
     .pd-pilih-status { width: auto; min-width: 170px; font-weight: 700; }
 
-    /* Di HP keadaan turun ke barisnya sendiri dan melebar penuh: kotak pilih
-       selebar 170px yang berbagi baris dengan label membuat keduanya terpotong. */
+    /* Dua pangkas yang MENJEBAK laci begitu ia pindah ke kepala.
+
+       .dsb-hero memakai overflow: hidden — dua bulatan hiasnya memang harus
+       dipangkas tepi membulatnya. Laci yang terbuka ikut terpangkas di sana,
+       dan yang terlihat bukan laci terpotong melainkan laci yang seolah tidak
+       pernah terbuka.
+
+       .dsb-hero juga position: relative. Begitu ia diberi z-index selain
+       auto, ia jadi KONTEKS PENUMPUKAN sendiri dan z-index 40 milik
+       .pd-laci-isi cuma berlaku DI DALAM kepala — lawannya .pd-tab-bilah yang
+       sticky dengan z-index 25. Riwayat lengkapnya ada di kartu perkakas
+       lama; masalahnya sama, tempatnya saja yang pindah.
+
+       Keduanya dibuka HANYA selama ada laci yang terbuka. Kalau selamanya,
+       kepala akan menutupi bilah tab yang menempel tiap kali halaman digulir,
+       dan bulatan hiasnya menyembul keluar sudut membulat sepanjang waktu. */
+    .pd-hero:has(.pd-laci[open]) { overflow: visible; z-index: 30; }
+    .pd-hero:has(.pd-laci[open])::before,
+    .pd-hero:has(.pd-laci[open])::after { display: none; }
+
     @media (max-width: 767.98px) {
-        .pd-perkakas { grid-template-columns: minmax(0, 1fr); }
-        .pd-perkakas-kanan { justify-content: space-between; }
+        /* Keadaan turun ke barisnya sendiri dan melebar penuh: kotak pilih
+           selebar 170px yang berbagi baris dengan label membuat keduanya
+           terpotong. Garis pemisahnya ikut pindah ke atas. */
+        .pd-keadaan {
+            flex: 1 1 100%; justify-content: space-between;
+            padding-top: 11px; margin-top: 3px; border-top: 1px solid var(--dsb-tepi);
+        }
         .pd-pilih-status { flex: 1 1 auto; min-width: 0; max-width: 60%; }
     }
     @media (max-width: 575.98px) {
-        .pd-perkakas-kiri > .dsb-tombol { flex: 1 1 auto; justify-content: center; }
+        .pd-aksi-kepala > .dsb-tombol,
+        .pd-aksi-kepala > .pd-laci { flex: 1 1 auto; justify-content: center; }
+        .pd-aksi-kepala > .pd-laci > summary { width: 100%; }
+    }
+
+    /* ===== Bantu Bayar (DOKU) ===== */
+    .pd-bantu {
+        display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+        align-items: start; gap: 14px;
+    }
+    .pd-bantu-tombol { display: flex; align-items: center; gap: 9px; padding-top: 25px; }
+
+    .pd-tagihan {
+        margin-top: 16px; padding-top: 16px; border-top: 1px dashed var(--dsb-tepi);
+        display: flex; flex-direction: column; gap: 11px;
+    }
+    .pd-tagihan-atas { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+    .pd-tagihan-ket { margin: 0; color: var(--dsb-redup); font-size: .82rem; line-height: 1.55; }
+
+    /* Tautannya ditampilkan UTUH, bukan disembunyikan di balik tombol salin.
+       Admin yang menyalin lalu menempel ke WhatsApp perlu bisa memastikan
+       yang tersalin memang tautan pembayaran, bukan sisa papan klip
+       sebelumnya — dan kalau penyalinnya gagal, masih ada yang bisa diblok
+       dengan tetikus. */
+    .pd-tagihan-tautan {
+        background: #f8fafc; border: 1px solid var(--dsb-tepi); border-radius: 11px;
+        padding: 10px 13px; overflow-wrap: anywhere;
+    }
+    .pd-tagihan-tautan code { color: #0f172a; font-size: .82rem; }
+    .pd-tagihan-tombol { display: flex; flex-wrap: wrap; gap: 9px; }
+
+    /* Hijaunya terlihat tanpa harus di-hover, sama dengan layar Pembatalan. */
+    .pd-tombol-wa { background: #16a34a; color: #fff; border-color: transparent; }
+    .pd-tombol-wa i.bi { color: inherit; }
+    @media (hover: hover) and (pointer: fine) {
+        .pd-tombol-wa:hover { background: #15803d; color: #fff; border-color: transparent; }
+    }
+
+    @media (max-width: 991.98px) {
+        .pd-bantu { grid-template-columns: minmax(0, 1fr); }
+        /* padding-atas 25px itu penyejajar dengan label di sebelahnya; begitu
+           tombolnya turun ke barisnya sendiri, ia jadi rongga kosong. */
+        .pd-bantu-tombol { padding-top: 0; }
+    }
+    @media (max-width: 575.98px) {
+        .pd-bantu-tombol > *, .pd-tagihan-tombol > * {
+            flex: 1 1 auto; min-width: 0; justify-content: center;
+        }
     }
 
     /* ===== Deret lencana di kepala ===== */
@@ -230,44 +303,6 @@ Detail Pendaftaran || lemon
        tidak setiap hari memakai aplikasi, sepuluh pilihan setara berarti
        sepuluh hal yang harus dibaca sebelum menekan satu. Yang sering dipakai
        tinggal di luar; sisanya masuk ke dua laci berlabel. */
-    /* Kartu bilah perkakas TIDAK boleh memangkas isinya.
-
-       .dsb-kartu dipasangi overflow:hidden supaya isi seperti tabel dan foto
-       terpangkas rapi oleh sudut membulatnya. Tetapi laci di bilah ini
-       digambar sebagai kotak absolut DI DALAM kartu itu, jadi begitu ia turun
-       melewati tepi bawah kartu, ia terpotong — bukan tertutup kartu di
-       bawahnya, melainkan terpangkas induknya sendiri. z-index tidak menolong
-       sama sekali: overflow memangkas lebih dulu, berapa pun angkanya.
-
-       Dua kelas (0,2,0) jadi menang atas .dsb-kartu (0,1,0) tanpa perlu
-       !important. z-index di kartunya, bukan cuma di lacinya: kartu-kartu
-       sesudahnya juga position:relative, dan di antara sesama elemen
-       berposisi yang z-index-nya auto, yang BELAKANGAN digambar menang.
-
-       Aman dipakai di kartu ini saja: isinya cuma tombol dan satu pemilih,
-       tidak ada yang perlu dipangkas sudut membulat. */
-    .dsb-kartu.pd-kartu-laci { overflow: visible; z-index: 5; }
-
-    /* Dan z-index 5 itulah yang MENJEBAK lacinya.
-
-       Perbaikan 23 Nov menyelesaikan masalah pangkas, tetapi menyisakan yang
-       kedua: .dsb-kartu berposisi relative, dan begitu ia diberi z-index
-       selain auto ia membentuk KONTEKS PENUMPUKAN sendiri. Seluruh isinya —
-       termasuk .pd-laci-isi yang ber-z-index 40 — ikut terkurung di tingkat
-       5. Angka 40 itu cuma mengatur urutan DI DALAM kartu; melawan dunia luar
-       yang dipakai tetap 5.
-
-       Lawannya .pd-tab-bilah: bilah tab "Uang / Peserta / Pemesan & Catatan"
-       yang position:sticky dengan z-index 25. Dua puluh lima lebih besar
-       daripada lima, jadi bilah itu digambar MENUTUPI lacinya — persis pita
-       pudar yang memotong kedua laci secara mendatar.
-
-       Dinaikkan HANYA saat ada laci yang terbuka, bukan selamanya. Kalau
-       selamanya, kartu ini akan menutupi bilah tab yang menempel setiap kali
-       halaman digulir — menukar satu cacat dengan cacat lain yang muncul
-       jauh lebih sering. */
-    .dsb-kartu.pd-kartu-laci:has(.pd-laci[open]) { z-index: 30; }
-
     .pd-laci { position: relative; }
     .pd-laci > summary {
         list-style: none; cursor: pointer;
@@ -427,7 +462,7 @@ Detail Pendaftaran || lemon
                  Identitas dan bilah tindakan DISATUKAN. Dulu keduanya dua
                  kartu bertumpuk, dan yang atas menyisakan sepertiga lebar
                  kosong di kanan nama. --}}
-            <header class="dsb-hero">
+            <header class="dsb-hero pd-hero">
                 <div class="dsb-hero-teks">
                     <h1 class="dsb-salam">{{ $pendaftaran['nama'] }}</h1>
                     <p class="dsb-hero-ket">
@@ -470,181 +505,177 @@ Detail Pendaftaran || lemon
                     </p>
                 </div>
 
-                <div class="dsb-hero-aksi">
+                {{-- Perbuatan duduk di KEPALA, sebaris dengan Kembali — sama
+                     seperti detail Pesanan Toko dan Pembatalan.
+
+                     Sebelumnya semuanya berdiri di kartu "bilah perkakas"
+                     tersendiri tepat di bawah kepala: satu kartu setinggi
+                     penuh yang isinya hanya tombol, menyela antara kepala dan
+                     tab. Kartu di aplikasi ini berarti "ada isi di sini";
+                     memakainya untuk sederet tombol membuat admin membaca
+                     ulang sesuatu yang sebenarnya cuma bilah. --}}
+                <div class="dsb-hero-aksi pd-aksi-kepala">
                     <a href="{{ route('admin.orcha.pendaftaran') }}" wire:navigate
                         class="dsb-tombol is-lembut" style="--ikon: #64748b">
                         <i class="bi bi-arrow-left"></i><span>Kembali</span>
                     </a>
+
+                        {{-- Dua tombol yang dipakai TIAP HARI tinggal di
+                             luar; sisanya masuk ke dua laci berlabel.
+
+                             Bilah ini sempat memuat sepuluh tombol
+                             sejajar — dan sepuluh pilihan setara berarti
+                             sepuluh hal yang harus dibaca sebelum menekan
+                             satu. Untuk admin yang tidak setiap hari
+                             memakai aplikasi, itu yang membuat orang
+                             berhenti menekan apa pun. --}}
+                        @if (! $lunas && ($pendaftaran['status'] ?? '') !== 'batal')
+                            <button type="button" wire:click="bukaFormulirBayar"
+                                class="dsb-tombol is-utama"
+                                title="Untuk transfer yang dikabari lewat WhatsApp dan sudah Anda cocokkan dengan mutasi rekening">
+                                <i class="bi bi-cash-coin"></i><span>Catat Uang Masuk</span>
+                            </button>
+                        @endif
+
+                        @if (! empty($pendaftaran['keberangkatan_id']))
+                            <a href="{{ route('admin.orcha.pembagian', $pendaftaran['keberangkatan_id']) }}"
+                                wire:navigate class="dsb-tombol is-lembut" style="--ikon: #0284c7"
+                                title="Bagi tempat duduk bus dan kamar hotel untuk seluruh rombongan">
+                                <i class="bi bi-grid-3x3-gap"></i><span>Bagi Kursi &amp; Kamar</span>
+                            </a>
+                        @endif
+
+                        {{-- Laci 1: mengubah data. --}}
+                        <details class="pd-laci">
+                            <summary class="dsb-tombol is-lembut" style="--ikon: #0f766e">
+                                <i class="bi bi-pencil-square"></i><span>Ubah</span>
+                                <i class="bi bi-chevron-down" style="font-size:.7rem"></i>
+                            </summary>
+
+                            <div class="pd-laci-isi">
+                                <button type="button" wire:click="bukaFormulirUbah">
+                                    <i class="bi bi-person-vcard" style="color:#0f766e"></i>
+                                    Betulkan data pemesan
+                                </button>
+
+                                @if (count($this->pilihanRombongan()) > 1)
+                                    <button type="button" wire:click="bukaFormulirPindah">
+                                        <i class="bi bi-arrow-left-right" style="color:#b45309"></i>
+                                        Pindah ke tanggal lain
+                                    </button>
+                                @endif
+
+                                {{-- Pindah PAKET, bukan sekadar tanggal.
+
+                                     Dipisah dari "Pindah ke tanggal lain" di atas
+                                     walau keduanya memindahkan: yang itu menggeser
+                                     tanggal di dalam paket yang sama dan tidak pernah
+                                     mengubah tagihan, sedangkan yang ini mengubah
+                                     harga, batas pelunasan, dan bisa melahirkan
+                                     kelebihan bayar. --}}
+                                <button type="button" wire:click="bukaFormulirPindahPaket">
+                                    <i class="bi bi-signpost-split" style="color:#7c3aed"></i>
+                                    Pindah paket (open ⇄ private)
+                                </button>
+
+                                <button type="button" wire:click="bukaFormulirCatatan">
+                                    <i class="bi {{ filled($pendaftaran['catatan_internal'] ?? null) ? 'bi-sticky-fill' : 'bi-sticky' }}"
+                                        style="color:#7c3aed"></i>
+                                    Catatan internal{{ filled($pendaftaran['catatan_internal'] ?? null) ? ' •' : '' }}
+                                </button>
+
+                                <a href="{{ route('admin.orcha.pendaftaran.peserta', $pendaftaranId) }}" wire:navigate>
+                                    <i class="bi bi-people" style="color:#16a34a"></i>
+                                    Daftar nama peserta
+                                </a>
+                            </div>
+                        </details>
+
+                        {{-- Laci 2: berkas yang bisa diunduh. --}}
+                        <details class="pd-laci">
+                            <summary class="dsb-tombol is-lembut" style="--ikon: #0284c7">
+                                <i class="bi bi-download"></i><span>Unduh</span>
+                                <i class="bi bi-chevron-down" style="font-size:.7rem"></i>
+                            </summary>
+
+                            <div class="pd-laci-isi">
+                                <a href="{{ route('admin.orcha.pendaftaran.kwitansi', $pendaftaranId) }}">
+                                    <i class="bi bi-receipt" style="color:#0284c7"></i>
+                                    Bukti pembayaran (kwitansi)
+                                </a>
+
+                                @if (auth()->user()->hasPermission('view_orcha_kesehatan'))
+                                    <a href="{{ route('admin.orcha.pendaftaran.pdf', $pendaftaranId) }}">
+                                        <i class="bi bi-filetype-pdf" style="color:#dc2626"></i>
+                                        Daftar peserta untuk tour leader
+                                    </a>
+                                    <a href="{{ route('admin.orcha.pendaftaran.excel', $pendaftaranId) }}">
+                                        <i class="bi bi-file-earmark-spreadsheet" style="color:#16a34a"></i>
+                                        Data lengkap untuk kantor (Excel)
+                                    </a>
+                                @endif
+
+                                <a href="{{ route('admin.orcha.jejak-audit', ['cari' => $pendaftaran['kode']]) }}">
+                                    <i class="bi bi-clock-history" style="color:#7c3aed"></i>
+                                    Siapa mengubah apa di sini
+                                </a>
+                            </div>
+                        </details>
+
                     <button type="button" class="dsb-tombol is-aman" onclick="orchaBukaLembar('pilihanWa')"
                         title="Kirim pesan siap pakai lewat WhatsApp — nominalnya terisi sendiri">
                         <i class="bi bi-whatsapp"></i><span>Kirim WhatsApp</span>
                     </button>
+
+                    {{-- Keadaan ikut ke kepala, berlabel, dan dipisah garis dari
+                         tombol di kirinya: ia bukan perbuatan sekali tekan
+                         melainkan keadaan yang sedang berlaku. --}}
+                    <span class="pd-keadaan">
+                        <span class="orcha-label-kecil">Keadaan</span>
+                        @if ($pilihanStatus === [])
+                            <span class="dsb-lencana is-abu"
+                                title="Daftar pilihan belum bisa diambil dari Orcha, jadi keadaannya belum bisa diubah dari sini.">
+                                <i class="bi bi-wifi-off"></i>
+                                {{ $pendaftaran['status_label'] ?? $pendaftaran['status'] }}
+                            </span>
+                        @else
+                            {{-- Konfirmasi dulu, karena satu di antara
+                                 pilihannya melepas kursi orang.
+
+                                 "Batal" di sini mengembalikan kursi ke
+                                 kuota lalu mengabari daftar tunggu —
+                                 tindakan yang menyentuh orang lain, dan
+                                 tidak bisa dibatalkan dengan memilih
+                                 ulang. Pemilihnya duduk di jalur jempol
+                                 saat menggulir.
+
+                                 Nilainya dikembalikan saat dibatalkan;
+                                 pemilih yang tetap menampilkan pilihan
+                                 baru padahal tidak tersimpan adalah
+                                 kebohongan yang bertahan sampai halaman
+                                 dimuat ulang. --}}
+                            <select class="dsb-isian pd-pilih-status status-{{ $pendaftaran['status'] }}"
+                                x-data="{ semula: @js($pendaftaran['status']) }"
+                                x-on:change="
+                                    const pilih = $event.target;
+                                    const label = pilih.options[pilih.selectedIndex].text.trim();
+                                    if (await window.orchaKonfirmasi('Keadaan pendaftaran ini diubah menjadi ' + label + '.', { judul: 'Ubah keadaan?', tombol: 'Ya, ubah' })) {
+                                        semula = pilih.value;
+                                        $wire.ubahStatus(pilih.value);
+                                    } else {
+                                        pilih.value = semula;
+                                    }
+                                ">
+                                @foreach ($pilihanStatus as $kunci => $label)
+                                    <option value="{{ $kunci }}" @selected($pendaftaran['status'] === $kunci)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        @endif
+                    </span>
                 </div>
             </header>
 
             @include('livewire.pages.admin.orcha.partials.galat-dsb')
-
-            {{-- ============ BILAH PERKAKAS ============
-
-                 Satu baris: berkas yang bisa diunduh di kiri, keadaan
-                 pendaftaran di kanan. Tombolnya menyebut APA yang didapat,
-                 bukan nama berkasnya — "Manifes PDF" adalah kata kami. --}}
-            <div class="dsb-rak dsb-bagian">
-                <div class="dsb-kartu k-12 pd-kartu-laci">
-                    <div class="dsb-kartu-isi pd-perkakas">
-                        <div class="pd-perkakas-kiri">
-                            {{-- Dua tombol yang dipakai TIAP HARI tinggal di
-                                 luar; sisanya masuk ke dua laci berlabel.
-
-                                 Bilah ini sempat memuat sepuluh tombol
-                                 sejajar — dan sepuluh pilihan setara berarti
-                                 sepuluh hal yang harus dibaca sebelum menekan
-                                 satu. Untuk admin yang tidak setiap hari
-                                 memakai aplikasi, itu yang membuat orang
-                                 berhenti menekan apa pun. --}}
-                            @if (! $lunas && ($pendaftaran['status'] ?? '') !== 'batal')
-                                <button type="button" wire:click="bukaFormulirBayar"
-                                    class="dsb-tombol is-utama"
-                                    title="Untuk transfer yang dikabari lewat WhatsApp dan sudah Anda cocokkan dengan mutasi rekening">
-                                    <i class="bi bi-cash-coin"></i><span>Catat Uang Masuk</span>
-                                </button>
-                            @endif
-
-                            @if (! empty($pendaftaran['keberangkatan_id']))
-                                <a href="{{ route('admin.orcha.pembagian', $pendaftaran['keberangkatan_id']) }}"
-                                    wire:navigate class="dsb-tombol is-lembut" style="--ikon: #0284c7"
-                                    title="Bagi tempat duduk bus dan kamar hotel untuk seluruh rombongan">
-                                    <i class="bi bi-grid-3x3-gap"></i><span>Bagi Kursi &amp; Kamar</span>
-                                </a>
-                            @endif
-
-                            {{-- Laci 1: mengubah data. --}}
-                            <details class="pd-laci">
-                                <summary class="dsb-tombol is-lembut" style="--ikon: #0f766e">
-                                    <i class="bi bi-pencil-square"></i><span>Ubah</span>
-                                    <i class="bi bi-chevron-down" style="font-size:.7rem"></i>
-                                </summary>
-
-                                <div class="pd-laci-isi">
-                                    <button type="button" wire:click="bukaFormulirUbah">
-                                        <i class="bi bi-person-vcard" style="color:#0f766e"></i>
-                                        Betulkan data pemesan
-                                    </button>
-
-                                    @if (count($this->pilihanRombongan()) > 1)
-                                        <button type="button" wire:click="bukaFormulirPindah">
-                                            <i class="bi bi-arrow-left-right" style="color:#b45309"></i>
-                                            Pindah ke tanggal lain
-                                        </button>
-                                    @endif
-
-                                    {{-- Pindah PAKET, bukan sekadar tanggal.
-
-                                         Dipisah dari "Pindah ke tanggal lain" di atas
-                                         walau keduanya memindahkan: yang itu menggeser
-                                         tanggal di dalam paket yang sama dan tidak pernah
-                                         mengubah tagihan, sedangkan yang ini mengubah
-                                         harga, batas pelunasan, dan bisa melahirkan
-                                         kelebihan bayar. --}}
-                                    <button type="button" wire:click="bukaFormulirPindahPaket">
-                                        <i class="bi bi-signpost-split" style="color:#7c3aed"></i>
-                                        Pindah paket (open ⇄ private)
-                                    </button>
-
-                                    <button type="button" wire:click="bukaFormulirCatatan">
-                                        <i class="bi {{ filled($pendaftaran['catatan_internal'] ?? null) ? 'bi-sticky-fill' : 'bi-sticky' }}"
-                                            style="color:#7c3aed"></i>
-                                        Catatan internal{{ filled($pendaftaran['catatan_internal'] ?? null) ? ' •' : '' }}
-                                    </button>
-
-                                    <a href="{{ route('admin.orcha.pendaftaran.peserta', $pendaftaranId) }}" wire:navigate>
-                                        <i class="bi bi-people" style="color:#16a34a"></i>
-                                        Daftar nama peserta
-                                    </a>
-                                </div>
-                            </details>
-
-                            {{-- Laci 2: berkas yang bisa diunduh. --}}
-                            <details class="pd-laci">
-                                <summary class="dsb-tombol is-lembut" style="--ikon: #0284c7">
-                                    <i class="bi bi-download"></i><span>Unduh</span>
-                                    <i class="bi bi-chevron-down" style="font-size:.7rem"></i>
-                                </summary>
-
-                                <div class="pd-laci-isi">
-                                    <a href="{{ route('admin.orcha.pendaftaran.kwitansi', $pendaftaranId) }}">
-                                        <i class="bi bi-receipt" style="color:#0284c7"></i>
-                                        Bukti pembayaran (kwitansi)
-                                    </a>
-
-                                    @if (auth()->user()->hasPermission('view_orcha_kesehatan'))
-                                        <a href="{{ route('admin.orcha.pendaftaran.pdf', $pendaftaranId) }}">
-                                            <i class="bi bi-filetype-pdf" style="color:#dc2626"></i>
-                                            Daftar peserta untuk tour leader
-                                        </a>
-                                        <a href="{{ route('admin.orcha.pendaftaran.excel', $pendaftaranId) }}">
-                                            <i class="bi bi-file-earmark-spreadsheet" style="color:#16a34a"></i>
-                                            Data lengkap untuk kantor (Excel)
-                                        </a>
-                                    @endif
-
-                                    <a href="{{ route('admin.orcha.jejak-audit', ['cari' => $pendaftaran['kode']]) }}">
-                                        <i class="bi bi-clock-history" style="color:#7c3aed"></i>
-                                        Siapa mengubah apa di sini
-                                    </a>
-                                </div>
-                            </details>
-                        </div>
-
-                        {{-- Keadaan di ujung kanan, berlabel. Satu kotak putih
-                             bertuliskan "DP Masuk" tidak memberi tahu apakah itu
-                             kabar baik atau pekerjaan yang menunggu, jadi warnanya
-                             mengikuti keadaannya. --}}
-                        <div class="pd-perkakas-kanan">
-                            <span class="orcha-label-kecil">Keadaan</span>
-                            @if ($pilihanStatus === [])
-                                <span class="dsb-lencana is-abu"
-                                    title="Daftar pilihan belum bisa diambil dari Orcha, jadi keadaannya belum bisa diubah dari sini.">
-                                    <i class="bi bi-wifi-off"></i>
-                                    {{ $pendaftaran['status_label'] ?? $pendaftaran['status'] }}
-                                </span>
-                            @else
-                                {{-- Konfirmasi dulu, karena satu di antara
-                                     pilihannya melepas kursi orang.
-
-                                     "Batal" di sini mengembalikan kursi ke
-                                     kuota lalu mengabari daftar tunggu —
-                                     tindakan yang menyentuh orang lain, dan
-                                     tidak bisa dibatalkan dengan memilih
-                                     ulang. Pemilihnya duduk di jalur jempol
-                                     saat menggulir.
-
-                                     Nilainya dikembalikan saat dibatalkan;
-                                     pemilih yang tetap menampilkan pilihan
-                                     baru padahal tidak tersimpan adalah
-                                     kebohongan yang bertahan sampai halaman
-                                     dimuat ulang. --}}
-                                <select class="dsb-isian pd-pilih-status status-{{ $pendaftaran['status'] }}"
-                                    x-data="{ semula: @js($pendaftaran['status']) }"
-                                    x-on:change="
-                                        const pilih = $event.target;
-                                        const label = pilih.options[pilih.selectedIndex].text.trim();
-                                        if (await window.orchaKonfirmasi('Keadaan pendaftaran ini diubah menjadi ' + label + '.', { judul: 'Ubah keadaan?', tombol: 'Ya, ubah' })) {
-                                            semula = pilih.value;
-                                            $wire.ubahStatus(pilih.value);
-                                        } else {
-                                            pilih.value = semula;
-                                        }
-                                    ">
-                                    @foreach ($pilihanStatus as $kunci => $label)
-                                        <option value="{{ $kunci }}" @selected($pendaftaran['status'] === $kunci)>{{ $label }}</option>
-                                    @endforeach
-                                </select>
-                            @endif
-                        </div>
-                    </div>
-                </div>
-            </div>
 
             {{-- ============ TAB ============
 
@@ -1869,6 +1900,173 @@ Detail Pendaftaran || lemon
                     </div>
                 </div>
             </div>
+
+            {{-- ============ BANTU BAYAR (DOKU) ============
+
+                 Kebalikan arah dari "Catat Uang Masuk" tepat di atasnya. Yang
+                 itu mencatat uang yang SUDAH masuk lewat transfer manual dan
+                 menuntut admin membuka mutasi rekening; yang ini membuka jalan
+                 supaya uangnya masuk sendiri lewat gerbang — tidak ada yang
+                 perlu dicocokkan siapa pun belakangan.
+
+                 Yang terjadi sebelum ada layar ini: pelanggan bertanya lewat
+                 WhatsApp, admin menjawab "mau bayar lewat apa?", lalu
+                 menyuruhnya membuka situs dan menekan tombol bayar sendiri.
+                 Dua langkah terakhir itu yang paling sering berhenti di
+                 tengah — orang yang sudah siap membayar diminta mencari
+                 halaman, mengetik kode pesanan, lalu memilih ulang channel
+                 yang baru saja ia sebutkan di WhatsApp.
+
+                 Disembunyikan saat sudah lunas atau batal, dan saat DOKU
+                 memang belum hidup di server Orcha: tombol yang pasti gagal
+                 lebih buruk daripada tombol yang tidak ada. --}}
+            @if ($dokuHidup && ! $lunas && ($pendaftaran['status'] ?? '') !== 'batal')
+                <div class="dsb-rak dsb-bagian" x-show="tab === 'uang'" x-cloak>
+                    <div class="dsb-kartu k-12" id="bg-bantu-bayar">
+                        <div class="dsb-kartu-kepala">
+                            <div class="dsb-kartu-kepala-kiri">
+                                <span class="dsb-ikon is-kecil" style="--c: #0284c7"><i class="bi bi-qr-code"></i></span>
+                                <div>
+                                    <h2 class="dsb-kartu-judul">Bantu Bayar</h2>
+                                    <span class="dsb-kartu-sub">Buatkan nomor VA atau QRIS-nya, lalu kirim ke pelanggan.</span>
+                                </div>
+                            </div>
+
+                            @unless ($bukaBantu)
+                                <button type="button" wire:click="bukaBantuBayar" class="dsb-tombol is-lembut"
+                                    style="--ikon: #0284c7">
+                                    <i class="bi bi-credit-card-2-back"></i><span>Buatkan Pembayaran</span>
+                                </button>
+                            @endunless
+                        </div>
+
+                        @if ($bukaBantu)
+                            <div class="dsb-kartu-isi">
+                                <div class="pd-bantu">
+                                    <div class="dsb-medan">
+                                        <label class="dsb-label" for="pd-bantu-jenis">Yang ditagih</label>
+                                        <select id="pd-bantu-jenis" wire:model="bantuJenis" class="dsb-isian">
+                                            <option value="dp" @selected($bantuJenis === 'dp')>Uang muka (DP)</option>
+                                            <option value="pelunasan" @selected($bantuJenis === 'pelunasan')>Pelunasan — seluruh sisanya</option>
+                                            {{-- Hanya saat rencana angsurannya memang sudah
+                                                 ada: menagih "termin berikutnya" pada pesanan
+                                                 yang tidak punya jadwal ditolak Orcha, dan
+                                                 penolakannya sampai ke admin sebagai kalimat
+                                                 yang tidak menunjuk apa pun. --}}
+                                            @if (! empty($angsuran['rencana']))
+                                                <option value="angsuran" @selected($bantuJenis === 'angsuran')>Angsuran — termin berikutnya</option>
+                                            @endif
+                                        </select>
+                                    </div>
+
+                                    <div class="dsb-medan">
+                                        <label class="dsb-label" for="pd-bantu-metode">Mau bayar lewat apa</label>
+                                        <select id="pd-bantu-metode" wire:model="bantuMetode" class="dsb-isian">
+                                            {{-- Kosong BUKAN kelalaian: yang menjawab
+                                                 "terserah" tetap harus bisa dibuatkan. --}}
+                                            <option value="" @selected($bantuMetode === '')>Biar pelanggan yang memilih</option>
+                                            @foreach ($metodeDoku as $satu)
+                                                <option value="{{ $satu['kode'] }}" @selected($bantuMetode === $satu['kode'])>
+                                                    {{ $satu['label'] }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                        <span class="dsb-label-ket">Tanyakan dulu ke pelanggan, lalu pilih di sini — halamannya langsung menampilkan yang itu saja.</span>
+                                    </div>
+
+                                    <div class="pd-bantu-tombol">
+                                        <button type="button" wire:click="buatkanTagihan"
+                                            wire:target="buatkanTagihan" wire:loading.attr="disabled"
+                                            class="dsb-tombol is-utama">
+                                            <span wire:loading.remove wire:target="buatkanTagihan" class="orcha-ikon-teks">
+                                                <i class="bi bi-magic"></i> Buatkan Tagihan
+                                            </span>
+                                            <span wire:loading wire:target="buatkanTagihan" class="orcha-ikon-teks">
+                                                <span class="dsb-putar is-kecil" aria-hidden="true"></span> Menghubungi DOKU…
+                                            </span>
+                                        </button>
+                                        <button type="button" wire:click="tutupBantuBayar" class="dsb-tombol is-lembut">
+                                            <i class="bi bi-x-lg"></i><span>Tutup</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                @if ($tagihanDoku !== [])
+                                    @php
+                                        $mati = ! empty($tagihanDoku['kedaluwarsa_pada'])
+                                            ? \Carbon\Carbon::parse($tagihanDoku['kedaluwarsa_pada'])->locale('id')
+                                            : null;
+                                    @endphp
+
+                                    <div class="pd-tagihan">
+                                        <div class="pd-tagihan-atas">
+                                            <span class="dsb-lencana is-hijau">
+                                                <i class="bi bi-check-circle-fill"></i>Tautan siap dikirim
+                                            </span>
+                                            <span class="dsb-lencana is-abu">{{ $tagihanDoku['nominal_teks'] ?? '' }}</span>
+                                            @if (! empty($tagihanDoku['metode_label']))
+                                                <span class="dsb-lencana is-biru">
+                                                    <i class="bi bi-credit-card-2-back"></i>{{ $tagihanDoku['metode_label'] }}
+                                                </span>
+                                            @endif
+                                            @if ($mati)
+                                                <span class="dsb-lencana is-kuning">
+                                                    <i class="bi bi-hourglass-split"></i>Berlaku sampai {{ $mati->translatedFormat('H:i') }}
+                                                </span>
+                                            @endif
+                                        </div>
+
+                                        {{-- Nominalnya diterangkan, tidak cuma disebut.
+
+                                             Kode unik membuat angka yang ditagih tidak
+                                             bulat, dan admin yang membacakannya ke
+                                             pelanggan lewat telepon perlu tahu 257-nya
+                                             dari mana — kalau tidak, yang ia lakukan
+                                             adalah membulatkannya. --}}
+                                        @if (! empty($tagihanDoku['kode_unik']))
+                                            <p class="pd-tagihan-ket">
+                                                {{ 'Rp '.number_format((int) ($tagihanDoku['nominal_pokok'] ?? 0), 0, ',', '.') }}
+                                                + {{ $tagihanDoku['kode_unik'] }} kode unik. Angka kode unik itu yang
+                                                membuat transfer ini bisa dikenali sendiri oleh sistem — jangan dibulatkan.
+                                            </p>
+                                        @endif
+
+                                        <div class="pd-tagihan-tautan">
+                                            <code>{{ $tagihanDoku['url'] ?? '' }}</code>
+                                        </div>
+
+                                        <div class="pd-tagihan-tombol">
+                                            <button type="button" class="dsb-tombol is-lembut"
+                                                data-wa-pesan="{{ $this->pesanWaTagihan() }}"
+                                                title="Salin pesannya lengkap dengan tautan, nominal, dan batas waktunya">
+                                                <i class="bi bi-clipboard"></i><span>Salin Pesan</span>
+                                            </button>
+
+                                            @if ($this->tautanWaTagihan())
+                                                <a href="{{ $this->tautanWaTagihan() }}" target="_blank" rel="noopener"
+                                                    class="dsb-tombol pd-tombol-wa">
+                                                    <i class="bi bi-whatsapp"></i><span>Kirim ke Pelanggan</span>
+                                                </a>
+                                            @endif
+
+                                            <a href="{{ $tagihanDoku['url'] ?? '#' }}" target="_blank" rel="noopener"
+                                                class="dsb-tombol is-lembut" style="--ikon: #64748b"
+                                                title="Buka halaman bayarnya sendiri untuk memastikan channel-nya sudah benar">
+                                                <i class="bi bi-box-arrow-up-right"></i><span>Lihat Halamannya</span>
+                                            </a>
+                                        </div>
+
+                                        <p class="pd-tagihan-ket">
+                                            Uangnya tercatat sendiri begitu pelanggan membayar — tidak perlu dicatat
+                                            lagi lewat <em>Catat Uang Masuk</em>.
+                                        </p>
+                                    </div>
+                                @endif
+                            </div>
+                        @endif
+                    </div>
+                </div>
+            @endif
 
             <div class="dsb-rak dsb-bagian" x-show="tab === 'uang'" x-cloak>
                 <div class="dsb-kartu k-12" id="bg-pembayaran">
