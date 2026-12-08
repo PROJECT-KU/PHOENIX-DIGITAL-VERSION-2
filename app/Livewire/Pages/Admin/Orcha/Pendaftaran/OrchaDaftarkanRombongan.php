@@ -602,6 +602,30 @@ class OrchaDaftarkanRombongan extends Component
         return (bool) ($this->rabPaket()['per_keberangkatan'] ?? false);
     }
 
+    /**
+     * Paketnya akan DIBUATKAN Orcha dari RAB ini, jadi tidak perlu dipilih.
+     *
+     * Private trip & study tour disusun di RAB dulu; paketnya cuma wadah
+     * supaya pendaftarannya punya tempat berdiri. Wadah itu tidak pernah ada
+     * sampai seseorang membuatnya dengan tangan di borang paket — dan sampai
+     * 8 Des 2026 itulah yang harus dilakukan admin: RAB-nya sudah disetujui,
+     * tetapi pemilih di bawah tidak memuat tripnya sama sekali, dan isian
+     * paket bergaris merah menolak penyimpanan tanpa menyebut jalan keluar.
+     *
+     * Dua jalan yang tersedia saat itu keduanya buruk: pergi ke layar paket
+     * lalu mengetik ulang nama, tanggal, dan harga yang sudah ada di RAB,
+     * atau memilih paket lain yang namanya mirip — yang berarti rombongannya
+     * tercatat di trip yang salah, dan yang menemukannya tour leader di hari
+     * keberangkatan.
+     *
+     * Pemilihnya TIDAK dimatikan: rombongan yang memang menumpang trip yang
+     * sudah dijadwalkan tetap boleh ditaruh di paket itu.
+     */
+    public function paketDibuatkan(): bool
+    {
+        return $this->rabTerpilih !== [] && empty($this->rabTerpilih['travel_package_id']);
+    }
+
     public function rabPaket(): array
     {
         if ($this->paketId === '') {
@@ -734,7 +758,10 @@ class OrchaDaftarkanRombongan extends Component
         }
 
         $this->validate([
-            'paketId' => 'required',
+            // Tidak wajib bila wadahnya akan dibuatkan dari RAB-nya. Lihat
+            // paketDibuatkan(): menuntutnya di sini berarti menuntut admin
+            // mengetik ulang paket yang sudah ada seluruh angkanya di RAB.
+            'paketId' => $this->paketDibuatkan() ? 'nullable' : 'required',
             'keberangkatanId' => $banyakTanggal ? 'required' : 'nullable',
             'nama' => 'required|string|min:3|max:120',
             'whatsapp' => 'required|string|min:8|max:32',
@@ -794,7 +821,10 @@ class OrchaDaftarkanRombongan extends Component
 
         try {
             $hasil = $this->orcha()->kirim('/pendaftaran', array_filter([
-                'travel_package_id' => (int) $this->paketId,
+                // Dibuang oleh array_filter bila kosong — dan Orcha yang
+                // membuatkan wadahnya dari RAB. Mengirim 0 akan ditolak
+                // "paket tidak ada", galat yang tidak menyebut sebabnya.
+                'travel_package_id' => $this->paketId !== '' ? (int) $this->paketId : null,
                 'keberangkatan_id' => $this->keberangkatanId !== '' ? (int) $this->keberangkatanId : null,
                 'rab_id' => $this->rabId !== '' ? (int) $this->rabId : null,
                 'nama' => $this->nama,

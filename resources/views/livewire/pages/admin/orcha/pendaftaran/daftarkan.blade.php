@@ -276,6 +276,21 @@ Daftarkan Rombongan || lemon
                         </div>
                     @endif
 
+                    {{-- Wadah yang dibuat sendiri DISEBUT.
+
+                         Paket baru yang muncul tanpa ada yang mengaku membuatnya
+                         adalah pertanyaan yang tidak punya jawaban di layar mana
+                         pun — dan admin yang tidak menemukannya di daftar paket
+                         terbit akan membuat satu lagi dengan tangan. --}}
+                    @if (! empty($hasil['paket_baru']['nama']))
+                        <div class="dsb-label-ket mb-2">
+                            <i class="bi bi-magic"></i>
+                            Paket <strong>{{ $hasil['paket_baru']['nama'] }}</strong> dibuatkan sendiri dari
+                            RAB-nya sebagai <strong>draf</strong> — tidak tayang untuk umum, dan kuotanya
+                            sudah dipatok sejumlah rombongan ini.
+                        </div>
+                    @endif
+
                     <div class="orcha-serah p-3 p-lg-4 mb-3">
                         <div class="text-muted small mb-1">Kode pemesanan</div>
                         <div class="orcha-kode-serah mb-3">{{ $kode }}</div>
@@ -649,7 +664,34 @@ Daftarkan Rombongan || lemon
 
                     <div class="row g-3">
                         <div class="col-12">
-                            <label class="dsb-label">Paket <span class="dsb-wajib">*</span></label>
+                            {{-- Wajibnya IKUT berubah, bukan cuma pesannya.
+
+                                 Bintang merah di sebelah isian yang sebenarnya
+                                 boleh kosong membuat admin mencari paket yang
+                                 tidak ada — lalu memilih yang namanya mirip. --}}
+                            @if ($this->paketDibuatkan())
+                                <label class="dsb-label">Paket
+                                    <span class="dsb-label-ket">(opsional)</span></label>
+
+                                <div class="dk-kotak is-aman mb-2">
+                                    <i class="bi bi-magic"></i>
+                                    <span>
+                                        <strong>Paketnya dibuatkan sendiri dari {{ $rabTerpilih['kode'] }}.</strong>
+                                        Nama, tanggal
+                                        @if ($rabTerpilih['tanggal_teks'])
+                                            ({{ $rabTerpilih['tanggal_teks'] }}),
+                                        @endif
+                                        harga, dan modalnya diambil dari RAB — dan kuotanya dipatok
+                                        {{ $rabTerpilih['jumlah_peserta'] }} orang supaya tanggalnya tidak
+                                        bisa didaftari orang lain. Paketnya lahir sebagai draf, tidak tayang
+                                        untuk umum. Pilih paket di bawah hanya kalau rombongan ini menumpang
+                                        trip yang sudah dijadwalkan.
+                                    </span>
+                                </div>
+                            @else
+                                <label class="dsb-label">Paket <span class="dsb-wajib">*</span></label>
+                            @endif
+
                             <select wire:model.live="paketId"
                                 class="dsb-isian @error('paketId') is-galat @enderror">
                                 <option value="" @selected((string) $this->paketId === '')>Pilih paket...</option>
@@ -701,7 +743,10 @@ Daftarkan Rombongan || lemon
                                  "Belum ada paket Study Tour" tanpa memberi tahu ke mana
                                  harus pergi meninggalkan admin di layar yang sama tanpa
                                  langkah berikutnya. --}}
-                            @if ($kategoriKosong->isNotEmpty())
+                            {{-- Tidak ditampilkan saat wadahnya akan dibuatkan: di situ
+                                 "Buat paketnya dulu" justru menyuruh admin mengerjakan
+                                 pekerjaan yang baru saja diambil alih sistem. --}}
+                            @if ($kategoriKosong->isNotEmpty() && ! $this->paketDibuatkan())
                                 <div class="dsb-label-ket">
                                     Belum ada paket {{ $kategoriKosong->values()->implode(' dan ') }}.
                                     {{-- Tautannya ditulis rapat tanpa baris baru: Blade
@@ -903,7 +948,17 @@ Daftarkan Rombongan || lemon
                         </div>
 
                         <div class="col-12 col-lg-6">
-                            <label class="dsb-label">Modal per orang <span class="dsb-label-ket">(opsional)</span></label>
+                            {{-- Bunyi kurungnya menyebut ARTINYA, bukan cuma bahwa ia
+                                 opsional.
+
+                                 RAB memajang "modal per kepala" — modal total dibagi
+                                 jumlah peserta, jadi bagian carter bus ikut di dalamnya.
+                                 Kotak ini meminta yang lain: hanya biaya yang bertambah
+                                 tiap kepala. Pada RAB-2612-3Z9P keduanya Rp 541.250 dan
+                                 Rp 80.000, dan admin yang melihat dua angka bernama sama
+                                 menyimpulkan salah satu layarnya rusak. --}}
+                            <label class="dsb-label">Modal per orang
+                                <span class="dsb-label-ket">(yang bertambah tiap peserta — opsional)</span></label>
                             <div class="orcha-rupiah">
                                 <input type="text" inputmode="numeric" wire:model.blur="hargaModal"
                                     @disabled($rabTerpilih !== [])

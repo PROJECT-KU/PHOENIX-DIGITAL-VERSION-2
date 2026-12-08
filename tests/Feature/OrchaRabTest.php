@@ -3943,7 +3943,11 @@ test('rantai harga per orang dibaca sebagai penjumlahan yang menutup', function 
     // sendiri-sendiri, dan pembacanya harus memastikan keduanya cocok.
     $this->actingAs(adminRab())->get('/admin/orcha/rab/3')->assertOk()
         ->assertSee('Dari mana harganya')
-        ->assertSee('Modal per orang')
+        // "Per kepala", bukan "per orang": angka ini memikul bagian biaya
+        // tetap, dan layar Daftarkan Rombongan memakai "modal per orang"
+        // untuk angka yang berbeda — lihat catatan di barisnya.
+        ->assertSee('Modal per kepala')
+        ->assertSee('termasuk bagian biaya tetap')
         ->assertSee($r['per_orang']['modal_teks'])
         ->assertSee('Untung yang diminta')
         ->assertSee('Harga jual per orang')
@@ -3951,7 +3955,12 @@ test('rantai harga per orang dibaca sebagai penjumlahan yang menutup', function 
         // Totalnya tetap terbaca, di kartu untung.
         ->assertSee($r['untung_teks'])
         // Rantai kedua dalam satuan total sudah tidak ada di panel ini.
-        ->assertDontSee('Modal per kepala');
+        //
+        // Penandanya dulu 'Modal per kepala' — nama baris ringkasan yang
+        // dibuang bersama rantai itu. Nama itu kini dipakai barisnya sendiri
+        // (ia memang angka yang sama), jadi yang diperiksa penanda satunya:
+        // 'Modal per peserta', label rantai total yang hilang.
+        ->assertDontSee('Modal per peserta');
 });
 
 test('persen dari harga jual bisa dipilih dan dikirim sebagai bilangan bulat', function () {

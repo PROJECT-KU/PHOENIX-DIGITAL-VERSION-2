@@ -68,6 +68,7 @@ beforeEach(function () {
     config()->set('orcha.kunci', 'kunci-uji');
     config()->set('uji.romb.rab', [rabSiapUji()]);
     config()->set('uji.romb.paket_rab', null);
+    config()->set('uji.romb.paket_baru', null);
     cache()->forget('orcha.rujukan');
     cache()->forget('orcha.rab.siap-pendaftaran');
 
@@ -100,6 +101,7 @@ beforeEach(function () {
             'paket' => ['nama' => 'Study Tour Jogja'],
             'tautan_kesehatan' => 'https://orchajourney.com/riwayat-kesehatan?kode=OT-2612-ROMB01',
             'rab' => ['id' => 31, 'kode' => 'RAB-2612-ABCD', 'judul' => 'Study Tour SMA 1 Jogja'],
+            'paket_baru' => config('uji.romb.paket_baru'),
         ]], 201);
     });
 });
@@ -407,4 +409,134 @@ test('kalimat layarnya menyebut layanannya lebih dari dua', function () {
         ->test(OrchaDaftarkanRombongan::class)
         ->assertSee('Open trip')
         ->assertSee('study tour');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Paket yang belum ada tidak lagi menghalangi
+|--------------------------------------------------------------------------
+|
+| Ditanyakan 8 Des 2026: "paket nya juga tidak tampil padahal di rab sudah di
+| setujui". RAB private trip memang biasanya belum punya paket — paketnya cuma
+| wadah supaya pendaftarannya punya tempat berdiri, dan wadah itu dulu harus
+| dibuat tangan di layar lain. Yang dihadapi admin: pemilih paket yang tidak
+| memuat tripnya, isian bergaris merah, dan tidak satu pun kalimat yang
+| menyebut jalan keluarnya.
+*/
+
+test('paket tidak lagi diminta saat RAB-nya belum punya paket', function () {
+    Livewire::actingAs(adminRomb())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('rabId', '31')
+        ->set('nama', 'Bu Siti')
+        ->set('whatsapp', '081234567890')
+        ->call('simpan')
+        ->assertHasNoErrors();
+
+    // travel_package_id TIDAK ikut terkirim: Orcha yang membuatkan wadahnya
+    // dari RAB itu, lengkap dengan tanggal, harga, modal, dan kuotanya.
+    expect(kirimanRomb())->not->toHaveKey('travel_package_id')
+        ->and(kirimanRomb()['rab_id'] ?? null)->toBe(31);
+});
+
+test('layarnya mengatakan paketnya akan dibuatkan, beserta kuotanya', function () {
+    /*
+     | Isian yang boleh kosong tanpa ada yang mengatakannya tetap dibaca
+     | sebagai isian yang kurang — dan yang membacanya memilih paket lain yang
+     | namanya mirip, lalu rombongannya tercatat di trip yang salah.
+     */
+    Livewire::actingAs(adminRomb())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('rabId', '31')
+        ->assertSee('Paketnya dibuatkan sendiri dari RAB-2612-ABCD')
+        ->assertSee('20 Des 2026')
+        ->assertSee('17 orang')
+        ->assertSee('lahir sebagai draf')
+        // Dan ajakan yang tidak lagi benar DIBUANG: pekerjaan itu baru saja
+        // diambil alih sistem.
+        ->assertDontSee('Buat paketnya dulu');
+});
+
+test('ajakan membuat paket tetap ada saat rombongannya tanpa RAB', function () {
+    /*
+     | Pasangan uji di atas. Tanpa ini, menghapus seluruh ajakan itu juga
+     | hijau — padahal admin yang mendaftarkan rombongan tanpa RAB ke kategori
+     | yang belum punya paket memang tidak punya langkah berikutnya.
+     */
+    Livewire::actingAs(adminRomb())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('tanpaRab', true)
+        ->assertSee('Buat paketnya dulu')
+        ->assertDontSee('Paketnya dibuatkan sendiri');
+});
+
+test('paket tetap wajib saat RAB-nya sudah punya paket', function () {
+    /*
+     | Di situ wadahnya sudah ada, dan mengirim kiriman tanpa paket berarti
+     | meminta Orcha membuatkan yang kedua untuk trip yang sama.
+     */
+    config()->set('uji.romb.rab', [rabSiapUji(['travel_package_id' => 9])]);
+
+    Livewire::actingAs(adminRomb())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('rabId', '31')
+        ->assertSet('paketId', '9')
+        // Dikosongkan tangan: pemilihnya tetap bisa dikembalikan ke
+        // "Pilih paket..." oleh admin yang ragu.
+        ->set('paketId', '')
+        ->set('nama', 'Bu Siti')
+        ->set('whatsapp', '081234567890')
+        ->call('simpan')
+        ->assertHasErrors('paketId');
+
+    expect(kirimanRomb())->toBeNull();
+});
+
+test('paket yang dipilih admin tetap menang atas wadah yang bisa dibuatkan', function () {
+    /*
+     | Rombongan yang menumpang trip yang sudah dijadwalkan memang harus
+     | masuk ke paket itu, bukan ke wadah baru yang tanggalnya sama.
+     */
+    Livewire::actingAs(adminRomb())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('rabId', '31')
+        ->set('paketId', '9')
+        ->set('nama', 'Bu Siti')
+        ->set('whatsapp', '081234567890')
+        ->call('simpan')
+        ->assertHasNoErrors();
+
+    expect(kirimanRomb()['travel_package_id'] ?? null)->toBe(9);
+});
+
+test('lembar serah terima menyebut wadah yang baru dibuatkan', function () {
+    /*
+     | Paket baru yang muncul tanpa ada yang mengaku membuatnya adalah
+     | pertanyaan yang tidak punya jawaban di layar mana pun — dan admin yang
+     | tidak menemukannya di daftar paket terbit akan membuat satu lagi dengan
+     | tangan, lalu rombongan berikutnya masuk ke wadah yang keliru.
+     */
+    config()->set('uji.romb.paket_baru', ['id' => 41, 'nama' => 'Study Tour SMA 1 Jogja']);
+
+    Livewire::actingAs(adminRomb())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('rabId', '31')
+        ->set('nama', 'Bu Siti')
+        ->set('whatsapp', '081234567890')
+        ->call('simpan')
+        ->assertHasNoErrors()
+        ->assertSee('dibuatkan sendiri dari')
+        ->assertSee('kuotanya');
+});
+
+test('lembar serah terima tidak menyebut wadah baru bila paketnya memang sudah ada', function () {
+    Livewire::actingAs(adminRomb())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('rabId', '31')
+        ->set('paketId', '9')
+        ->set('nama', 'Bu Siti')
+        ->set('whatsapp', '081234567890')
+        ->call('simpan')
+        ->assertHasNoErrors()
+        ->assertDontSee('dibuatkan sendiri dari');
 });

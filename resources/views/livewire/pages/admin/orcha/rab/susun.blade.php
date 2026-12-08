@@ -3226,7 +3226,19 @@ Susun RAB || lemon
                                     <table class="rb-pax">
                                         <tbody>
                                             <tr>
-                                                <td>Modal per orang</td>
+                                                {{-- "Per kepala", bukan "per orang" — dan bedanya ditulis.
+
+                                                     Angka ini memikul bagian biaya tetap: carter bus, guide,
+                                                     dan sopir dibagi rata ke pesertanya. Layar Daftarkan
+                                                     Rombongan memakai kata "modal per orang" untuk angka yang
+                                                     BERBEDA — hanya yang ikut bertambah tiap peserta — dan dua
+                                                     angka bernama sama terbaca sebagai salah satunya keliru.
+                                                     Ditanyakan 8 Des 2026 atas RAB-2612-3Z9P: Rp 541.250 di
+                                                     sini dan Rp 80.000 di sana, dua angka yang keduanya benar. --}}
+                                                <td>
+                                                    Modal per kepala
+                                                    <small>termasuk bagian biaya tetap yang dibagi rata ke pesertanya</small>
+                                                </td>
                                                 <td>{{ $perOrang['modal_teks'] ?? 'Rp 0' }}</td>
                                             </tr>
                                             <tr class="rb-pax-atur">
