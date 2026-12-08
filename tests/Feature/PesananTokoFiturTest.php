@@ -618,3 +618,163 @@ it('tab Akun Habis tetap mengecualikan yang sudah diperpanjang', function () {
 
     expect($isiTab->pluck('product_name'))->not->toContain('Spotify');
 });
+
+/*
+|--------------------------------------------------------------------------
+| Batas refund = uang yang BENAR-BENAR dibayar, bukan subtotal item
+|--------------------------------------------------------------------------
+|
+| Diskon promo/rujukan/poin dan kode unik disimpan di tingkat PESANAN, bukan
+| di item. Jadi subtotal item adalah harga SEBELUM potongan, dan memakainya
+| sebagai batas refund membuat borang terisi sendiri dengan angka yang lebih
+| besar daripada uang yang pernah masuk — lengkap dengan kalimat yang
+| meyakinkan admin bahwa angka itu benar.
+|
+| Angkanya diambil dari pesanan sungguhan: subtotal Rp 125.000, diskon promo
+| Rp 10.000, kode unik Rp 750, total Rp 115.750.
+|
+*/
+
+it('batas refund mengikuti uang yang dibayar, bukan subtotal item', function () {
+    $this->actingAs(tokoAdmin());
+
+    $order = tokoPesanan([
+        'status' => 'completed', 'paid_at' => now(),
+        'subtotal' => 125000, 'promo_discount' => 10000, 'total_discount' => 10000,
+        'unique_code' => 750, 'total' => 115750,
+    ], ['price' => 125000, 'subtotal' => 125000, 'delivery_status' => 'delivered']);
+
+    $item = $order->items->first();
+
+    expect(\App\Support\BatalItemPesanan::maksimalRefund($item))->toBe(115750);
+
+    Livewire::test(OrderDetail::class, ['order' => $order])
+        ->call('bukaBatalItem', $item->id)
+        // Terisi sendiri sebesar yang dibayar, bukan Rp 125.000.
+        ->assertSet('batalRefund', 115750)
+        ->assertSee('Maksimal Rp 115.750')
+        ->assertSee('Harganya Rp 125.000, tetapi pesanan ini berdiskon atau berkode unik');
+});
+
+it('refund sebesar subtotal item DITOLAK bila pesanannya berdiskon', function () {
+    $this->actingAs(tokoAdmin());
+
+    $order = tokoPesanan([
+        'status' => 'completed', 'paid_at' => now(),
+        'subtotal' => 125000, 'promo_discount' => 10000, 'total_discount' => 10000,
+        'unique_code' => 750, 'total' => 115750,
+    ], ['price' => 125000, 'subtotal' => 125000, 'delivery_status' => 'delivered']);
+
+    $item = $order->items->first();
+
+    Livewire::test(OrderDetail::class, ['order' => $order])
+        ->call('bukaBatalItem', $item->id)
+        ->set('batalAlasan', 'Akun bermasalah')
+        ->set('batalRefund', 125000)
+        ->call('simpanBatalItem')
+        ->assertHasErrors('batalRefund');
+
+    expect($item->fresh()->delivery_status)->not->toBe('cancelled')
+        ->and(\App\Models\Spending::count())->toBe(0);
+});
+
+it('pemanggilan langsung pun dipangkas ke batasnya, bukan hanya borangnya', function () {
+    // Borang bisa dilewati: BatalItemPesanan dipanggil juga dari tempat lain.
+    $this->actingAs(tokoAdmin());
+
+    $order = tokoPesanan([
+        'status' => 'completed', 'paid_at' => now(),
+        'subtotal' => 125000, 'promo_discount' => 10000, 'total_discount' => 10000,
+        'unique_code' => 750, 'total' => 115750,
+    ], ['price' => 125000, 'subtotal' => 125000, 'delivery_status' => 'delivered']);
+
+    \App\Support\BatalItemPesanan::batalkan($order->items->first(), 'Akun bermasalah', 125000);
+
+    expect((int) $order->items->first()->fresh()->refund_nominal)->toBe(115750)
+        ->and((int) \App\Models\Spending::first()->nominal)->toBe(115750);
+});
+
+it('dua item: potongan dibagi menurut porsi masing-masing', function () {
+    $this->actingAs(tokoAdmin());
+
+    // subtotal 80.000 (50.000 + 30.000), diskon 8.000 → total 72.000.
+    // Porsi Akun B = 30.000/80.000 × 72.000 = 27.000.
+    $order = pesananDuaItem([
+        'status' => 'completed', 'paid_at' => now(),
+        'total_discount' => 8000, 'promo_discount' => 8000, 'total' => 72000,
+    ]);
+
+    $a = $order->items->firstWhere('product_name', 'Akun A');
+    $b = $order->items->firstWhere('product_name', 'Akun B');
+
+    expect(\App\Support\BatalItemPesanan::maksimalRefund($a))->toBe(45000)
+        ->and(\App\Support\BatalItemPesanan::maksimalRefund($b))->toBe(27000);
+});
+
+it('pembatalan beruntun tidak pernah melampaui uang yang pernah diterima', function () {
+    /*
+     | Porsi tiap item saja tidak cukup: kalau item pertama dikembalikan PENUH
+     | sebesar porsinya, sisa untuk item kedua harus ikut menyusut. Tanpa
+     | pagar kedua, dua pembatalan berturut-turut bisa mengeluarkan lebih
+     | banyak daripada yang masuk, dan tak satu pun dari keduanya terlihat
+     | salah saat dikerjakan.
+     */
+    $this->actingAs(tokoAdmin());
+
+    $order = pesananDuaItem([
+        'status' => 'completed', 'paid_at' => now(),
+        'total_discount' => 8000, 'promo_discount' => 8000, 'total' => 72000,
+    ]);
+
+    $a = $order->items->firstWhere('product_name', 'Akun A');
+    $b = $order->items->firstWhere('product_name', 'Akun B');
+
+    \App\Support\BatalItemPesanan::batalkan($a, 'Akun A bermasalah', 45000);
+
+    // Sisa tinggal 72.000 - 45.000 = 27.000, dan porsinya memang 27.000.
+    expect(\App\Support\BatalItemPesanan::maksimalRefund($b->fresh()))->toBe(27000);
+
+    \App\Support\BatalItemPesanan::batalkan($b->fresh(), 'Akun B juga', 27000);
+
+    expect((int) \App\Models\Spending::sum('nominal'))->toBe(72000)
+        ->and((int) \App\Models\Spending::sum('nominal'))->toBeLessThanOrEqual((int) $order->fresh()->total);
+});
+
+it('pesanan tanpa diskon: batasnya tetap subtotal item seperti sebelumnya', function () {
+    // Jangan sampai perbaikan ini menggeser perilaku pesanan biasa.
+    $this->actingAs(tokoAdmin());
+
+    $order = pesananDuaItem(['status' => 'completed', 'paid_at' => now()]);
+    $b = $order->items->firstWhere('product_name', 'Akun B');
+
+    expect(\App\Support\BatalItemPesanan::maksimalRefund($b))->toBe(30000);
+});
+
+it('membatalkan pesanan ditolak bila hanya punya izin lihat', function () {
+    /*
+     | batalkanPesanan() sendirian tidak memeriksa izin, padahal semua metode
+     | pengubah di sekitarnya memeriksanya. Tombolnya memang tidak digambar
+     | untuk yang hanya boleh melihat, tetapi metode Livewire bisa dipanggil
+     | langsung dari peramban — tombol yang disembunyikan bukan pagar.
+     */
+    $this->actingAs(tokoAdmin(['view_pemesanantoko']));
+
+    $order = tokoPesanan(['status' => 'completed', 'paid_at' => now()]);
+
+    Livewire::test(OrderDetail::class, ['order' => $order])
+        ->call('batalkanPesanan')
+        ->assertForbidden();
+
+    expect($order->fresh()->status)->toBe('completed');
+});
+
+it('yang berizin ubah tetap bisa membatalkan pesanan', function () {
+    // Pagarnya tidak boleh ikut mengunci yang memang berwenang.
+    $this->actingAs(tokoAdmin());
+
+    $order = tokoPesanan(['status' => 'completed', 'paid_at' => now()]);
+
+    Livewire::test(OrderDetail::class, ['order' => $order])->call('batalkanPesanan');
+
+    expect($order->fresh()->status)->toBe('cancelled');
+});

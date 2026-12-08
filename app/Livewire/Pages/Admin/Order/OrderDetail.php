@@ -917,6 +917,12 @@ class OrderDetail extends Component
 
     public function batalkanPesanan(): void
     {
+        // Pagarnya sempat tidak ada, sendirian di antara semua metode pengubah
+        // di kelas ini. Tombolnya memang hanya digambar untuk yang berwenang,
+        // tetapi metode Livewire bisa dipanggil langsung dari peramban —
+        // tombol yang disembunyikan bukan pagar.
+        abort_unless(auth()->user()?->hasPermission('edit_pemesanantoko'), 403);
+
         if (! $this->order || $this->order->status === 'cancelled') {
             return;
         }
@@ -944,7 +950,9 @@ class OrderDetail extends Component
         $this->resetErrorBag();
         $this->batalItemId = $item->id;
         $this->batalAlasan = '';
-        $this->batalRefund = (int) $item->subtotal;
+        // Bukan subtotal item: diskon & kode unik ada di tingkat pesanan, jadi
+        // subtotal adalah harga SEBELUM potongan. Lihat BatalItemPesanan::maksimalRefund().
+        $this->batalRefund = \App\Support\BatalItemPesanan::maksimalRefund($item);
     }
 
     public function tutupBatalItem(): void
@@ -959,12 +967,15 @@ class OrderDetail extends Component
         $item = OrderItem::with('order', 'product')->where('order_id', $this->order->id)->findOrFail($this->batalItemId);
         $refund = \App\Support\BatalItemPesanan::mode($this->order) === 'refund';
 
+        $maksimal = \App\Support\BatalItemPesanan::maksimalRefund($item);
+
         $this->validate([
             'batalAlasan' => 'required|string|min:3|max:300',
-            'batalRefund' => $refund ? 'required|integer|min:0|max:'.(int) $item->subtotal : 'nullable',
+            'batalRefund' => $refund ? 'required|integer|min:0|max:'.$maksimal : 'nullable',
         ], [
             'batalAlasan.required' => 'Tulis alasannya — tercatat di riwayat pesanan.',
-            'batalRefund.max' => 'Refund tidak boleh melebihi subtotal item.',
+            'batalRefund.max' => 'Refund tidak boleh melebihi uang yang pelanggan bayar untuk item ini ('
+                .'Rp '.number_format($maksimal, 0, ',', '.').').',
         ]);
 
         try {

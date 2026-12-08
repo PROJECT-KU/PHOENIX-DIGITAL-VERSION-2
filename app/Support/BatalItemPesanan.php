@@ -61,6 +61,44 @@ class BatalItemPesanan
     }
 
     /**
+     * Berapa rupiah paling banyak yang boleh dikembalikan untuk item ini.
+     *
+     * BUKAN subtotal item. Diskon promo/rujukan/poin dan kode unik disimpan di
+     * tingkat PESANAN, bukan di item, jadi subtotal item adalah harga SEBELUM
+     * potongan. Pesanan Rp 125.000 yang berdiskon Rp 10.000 dan berkode unik
+     * Rp 750 hanya menerima Rp 115.750 — mengembalikan Rp 125.000 berarti
+     * mengeluarkan Rp 9.250 yang tidak pernah masuk, dan karena angka itulah
+     * yang terisi sendiri di borang, kelebihannya tidak akan terlihat.
+     *
+     * Dasarnya `order.total` — apa yang BENAR-BENAR dibayar — bukan menjumlah
+     * sendiri kolom-kolom diskon. Kolom diskon di pesanan lama diketahui tidak
+     * selalu konsisten satu sama lain, sedangkan total selalu angka yang
+     * ditagihkan.
+     *
+     * Dua pagar sekaligus:
+     *  - bagian proporsional item ini terhadap seluruh isi pesanan, dan
+     *  - sisa yang belum dikembalikan lewat item lain, supaya pembatalan
+     *    beruntun tidak pernah melampaui uang yang pernah diterima.
+     */
+    public static function maksimalRefund(OrderItem $item): int
+    {
+        $order = $item->order;
+
+        $subtotalPesanan = (int) $order->subtotal;
+        $total = max(0, (int) $order->total);
+
+        $bagian = $subtotalPesanan > 0
+            ? (int) round($total * ((int) $item->subtotal / $subtotalPesanan))
+            : 0;
+
+        $sudahKembali = (int) $order->items()
+            ->where('id', '!=', $item->id)
+            ->sum('refund_nominal');
+
+        return max(0, min($bagian, $total - $sudahKembali));
+    }
+
+    /**
      * @return string pesan untuk admin
      */
     public static function batalkan(OrderItem $item, string $alasan, ?int $refund = null): string
@@ -101,7 +139,7 @@ class BatalItemPesanan
         }
 
         // Sudah dibayar: total tetap, refund = pengeluaran.
-        $refund = max(0, min((int) $refund, (int) $item->subtotal));
+        $refund = max(0, min((int) $refund, self::maksimalRefund($item)));
 
         DB::transaction(function () use ($order, $item, $alasan, $refund, $nama) {
             $spendingId = null;

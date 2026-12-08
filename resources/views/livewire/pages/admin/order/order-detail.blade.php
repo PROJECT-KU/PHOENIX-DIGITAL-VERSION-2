@@ -114,6 +114,9 @@ Detail Pesanan || lemon
             $biItem = $order->items->firstWhere('id', $batalItemId);
             $biRefund = \App\Support\BatalItemPesanan::mode($order) === 'refund';
             $biSubtotal = (int) ($biItem->subtotal ?? 0);
+            // Batas refund BUKAN subtotal: diskon & kode unik ada di tingkat
+            // pesanan, jadi subtotal adalah harga sebelum potongan.
+            $biMaks = $biItem ? \App\Support\BatalItemPesanan::maksimalRefund($biItem) : 0;
             $biRp = fn ($n) => 'Rp '.number_format((int) $n, 0, ',', '.');
             $biTerakhir = $biItem && \App\Support\BatalItemPesanan::itemTerakhir($biItem);
         @endphp
@@ -152,7 +155,7 @@ Detail Pesanan || lemon
                             <label class="dsb-label" for="bi-refund">Uang dikembalikan <span class="text-danger">*</span></label>
                             {{-- Tampil "75.000"; nilai yang dikirim ke server tetap angka polos. --}}
                             <div class="pt-bi-rp" x-data="{
-                                    batas: {{ $biSubtotal }},
+                                    batas: {{ $biMaks }},
                                     angka: {{ (int) $batalRefund }},
                                     get lebih() { return this.batas < this.angka },
                                     rupiah(n) { return n ? new Intl.NumberFormat('id-ID').format(n) : '' },
@@ -166,10 +169,13 @@ Detail Pesanan || lemon
                                 <input id="bi-refund" type="text" inputmode="numeric" autocomplete="off" class="dsb-isian"
                                     :class="lebih && 'is-lebih'" x-init="$el.value = rupiah(angka)" x-on:input="ketik($event)"
                                     x-on:focus="$event.target.select()" placeholder="0">
-                                <small class="pt-bi-galat pt-bi-lebih" x-show="lebih" x-cloak>Melebihi batas {{ $biRp($biSubtotal) }}</small>
+                                <small class="pt-bi-galat pt-bi-lebih" x-show="lebih" x-cloak>Melebihi batas {{ $biRp($biMaks) }}</small>
                             </div>
                             <small class="pt-bi-ket">
-                                Maksimal {{ $biRp($biSubtotal) }} — uang yang dibayar pelanggan untuk item ini{{ preg_match('/^\[(.+?)\]/u', (string) ($biItem->product_name ?? ''), $mbi) ? ' (bagian harga paket '.$mbi[1].', bukan harga normal)' : '' }}.
+                                Maksimal {{ $biRp($biMaks) }} — uang yang dibayar pelanggan untuk item ini{{ preg_match('/^\[(.+?)\]/u', (string) ($biItem->product_name ?? ''), $mbi) ? ' (bagian harga paket '.$mbi[1].', bukan harga normal)' : '' }}.
+                                @if ($biMaks !== $biSubtotal)
+                                    Harganya {{ $biRp($biSubtotal) }}, tetapi pesanan ini berdiskon atau berkode unik, jadi yang benar-benar masuk cuma segini.
+                                @endif
                                 Isi 0 bila tidak ada uang yang dikembalikan.
                             </small>
                             @error('batalRefund') <small class="pt-bi-galat">{{ $message }}</small> @enderror
