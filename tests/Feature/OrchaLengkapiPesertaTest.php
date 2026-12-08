@@ -213,12 +213,24 @@ test('daftar yang sudah ada bisa disunting, bukan hanya ditambah', function () {
         ['nama' => 'Siti Rahmawati', 'titik_jemput' => 'Klaten'],
     ]]);
 
-    Livewire::actingAs(adminPeserta())
+    /*
+     | Jumlahnya 3, bukan 2: pendaftaran ini tercatat 3 kursi, dan layar
+     | membuka kotak sebanyak kursinya supaya nama yang belum didata tidak
+     | menuntut admin menekan "Tambah baris" satu per satu. Kotak kosong yang
+     | tidak terisi tidak ikut tersimpan.
+     |
+     | Karena itu yang diperiksa di sini NAMANYA, bukan panjang lariknya:
+     | yang dijaga uji ini adalah barisnya bisa dibuang — bukan berapa kursi
+     | yang tersisa sesudahnya.
+     */
+    $halaman = Livewire::actingAs(adminPeserta())
         ->test(OrchaPesertaForm::class, ['pendaftaran' => 9])
         ->assertSet('barisPeserta.0.nama', 'Budi Santoso')
         ->call('hapusBaris', 0)
-        ->assertSet('barisPeserta.0.nama', 'Siti Rahmawati')
-        ->assertCount('barisPeserta', 1);
+        ->assertSet('barisPeserta.0.nama', 'Siti Rahmawati');
+
+    expect(collect($halaman->get('barisPeserta'))->pluck('nama')->filter()->values()->all())
+        ->toBe(['Siti Rahmawati']);
 });
 
 test('daftar menandai rombongan yang namanya belum didata', function () {

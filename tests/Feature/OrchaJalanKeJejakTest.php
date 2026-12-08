@@ -88,9 +88,11 @@ test('detail pendaftaran punya jalan ke jejak pesanan itu saja', function () {
 
     Livewire::actingAs(adminJejak())
         ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 5])
-        // Kodenya ikut di alamat: yang terbuka sudah tersaring, bukan seluruh
-        // jejak seisi sistem.
-        ->assertSee(route('admin.orcha.jejak-audit', ['cari' => 'OT-1508-0VCZ']), false);
+        // Kodenya ikut di alamat lewat ?kode=, BUKAN ?cari=: saringan kode
+        // menyaring satu benda, sedangkan pencarian bebas ikut menjaring baris
+        // yang cuma MENYEBUT kode itu di kalimatnya. Daftar audit yang
+        // mencampur dua benda lebih buruk daripada tidak ada daftar sama sekali.
+        ->assertSee(route('admin.orcha.jejak-audit', ['kode' => 'OT-1508-0VCZ']), false);
 });
 
 test('detail penyewaan punya jalan ke jejak pesanan itu saja', function () {
@@ -123,7 +125,7 @@ test('detail penyewaan punya jalan ke jejak pesanan itu saja', function () {
 
     Livewire::actingAs(adminJejak())
         ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 7])
-        ->assertSee(route('admin.orcha.jejak-audit', ['cari' => 'SK-1708-AAAA']), false);
+        ->assertSee(route('admin.orcha.jejak-audit', ['kode' => 'SK-1708-AAAA']), false);
 });
 
 /* ------------------------------------------------------------------ *

@@ -10,11 +10,24 @@ use Livewire\Component;
 use Livewire\WithFileUploads;
 
 /**
- * Mendaftarkan rombongan private trip dan study tour.
+ * Mendaftarkan rombongan dari sisi admin — SELURUH layanan.
  *
- * Keduanya tidak pernah mendaftar lewat website, dan itu bukan kekurangan
- * melainkan bentuk jualannya: harganya dirundingkan, jumlah pesertanya berubah
- * sampai menit terakhir, dan seluruh percakapannya terjadi di WhatsApp.
+ * Open trip, private trip, study tour, trip kantor, gathering: apa pun yang
+ * tidak mendaftar sendiri lewat website masuk dari sini. Yang paling sering
+ * memang private trip dan study tour, karena keduanya memang tidak pernah
+ * dijual lewat formulir publik — harganya dirundingkan, jumlah pesertanya
+ * berubah sampai menit terakhir, dan seluruh percakapannya di WhatsApp.
+ * Tetapi open trip pun sering dipesan rombongan kecil lewat chat: empat orang
+ * sekeluarga yang minta didaftarkan sekalian, bukan satu-satu di website.
+ *
+ * SATU-SATUNYA tempat layanannya berbeda adalah RAB-nya, dan bedanya penting:
+ *
+ *  - Private trip & study tour: satu RAB untuk satu rombongan. Tautannya
+ *    wajib, karena tanpa RAB rombongan itu tidak punya angka modal di mana
+ *    pun.
+ *  - Open trip: RAB-nya milik SELURUH keberangkatan, bukan milik rombongan
+ *    yang kebetulan mendaftar lebih dulu. Tidak ada yang perlu ditautkan —
+ *    Keuangan Trip menjumlahkan pendaftarnya lewat paket dan tanggal.
  *
  * Tetapi begitu disepakati, rombongannya HARUS masuk sistem. Tanpa itu ia
  * tidak punya kode pemesanan, tidak bisa mengisi riwayat kesehatan, tidak
@@ -121,11 +134,26 @@ class OrchaDaftarkanRombongan extends Component
 
     public string $catatan = '';
 
-    /** @var array<int, array{nama: string, titik_jemput: string}> */
+    /** @var array<int, array{nama: string, titik_jemput: string, jenis_kelamin: string}> */
     public array $peserta = [];
 
     /** Hasil pendaftaran; terisi berarti layarnya sudah berpindah ke serah terima. */
     public array $hasil = [];
+
+    /**
+     * Pendaftaran yang Orcha anggap kembaran kiriman ini.
+     *
+     * Ditampilkan sebagai pilihan, bukan toast yang hilang sendiri: yang
+     * harus diputuskan admin — "ini rombongan kedua atau tombolnya tertekan
+     * dua kali?" — tidak bisa dijawab oleh pesan yang lenyap tiga detik
+     * kemudian, dan yang terjadi berikutnya adalah ia menekan Daftarkan
+     * sekali lagi.
+     *
+     * @var array<string, mixed>
+     */
+    public array $kembaran = [];
+
+    public string $kembaranPesan = '';
 
     /**
      * Tanggal yang diklik di Kalender Kegiatan, lewat ?tanggal=YYYY-MM-DD.
@@ -138,7 +166,7 @@ class OrchaDaftarkanRombongan extends Component
 
     public function mount(): void
     {
-        $this->peserta = [['nama' => '', 'titik_jemput' => '']];
+        $this->peserta = [$this->barisKosong()];
 
         $this->pilihkanDariTanggal();
     }
@@ -238,9 +266,50 @@ class OrchaDaftarkanRombongan extends Component
         return $this->angkaDari($this->hargaJual) * $ditagih;
     }
 
+    /** Satu baris peserta yang masih kosong. */
+    private function barisKosong(): array
+    {
+        return ['nama' => '', 'titik_jemput' => '', 'jenis_kelamin' => ''];
+    }
+
     public function tambahBaris(): void
     {
-        $this->peserta[] = ['nama' => '', 'titik_jemput' => ''];
+        $this->peserta[] = $this->barisKosong();
+    }
+
+    /**
+     * Menyamakan banyak baris dengan jumlah peserta yang diisi.
+     *
+     * Rombongan 42 orang dengan 12 nama MENYISAKAN 30 baris kosong, bukan 12
+     * baris saja. Sebelumnya kartunya menyebut "12 dari 42" sementara yang
+     * tergambar cuma dua belas kotak — dan yang hendak melengkapinya tidak
+     * punya tempat untuk mengetik tanpa menekan "Tambah baris" tiga puluh
+     * kali.
+     *
+     * Baris berisi TIDAK pernah dibuang walau jumlahnya diturunkan: nama yang
+     * hilang karena admin salah ketik angka adalah pekerjaan setengah jam
+     * yang lenyap tanpa peringatan. Yang menyusut hanya kelebihan baris
+     * kosong di ekornya.
+     */
+    private function samakanBaris(): void
+    {
+        $target = max(1, min(200, (int) $this->jumlahPeserta));
+
+        while (count($this->peserta) < $target) {
+            $this->peserta[] = $this->barisKosong();
+        }
+
+        while (count($this->peserta) > $target
+            && trim((string) ($this->peserta[count($this->peserta) - 1]['nama'] ?? '')) === '') {
+            array_pop($this->peserta);
+        }
+
+        $this->peserta = array_values($this->peserta);
+    }
+
+    public function updatedJumlahPeserta(): void
+    {
+        $this->samakanBaris();
     }
 
     public function hapusBaris(int $nomor): void
@@ -249,7 +318,7 @@ class OrchaDaftarkanRombongan extends Component
         $this->peserta = array_values($this->peserta);
 
         if ($this->peserta === []) {
-            $this->peserta = [['nama' => '', 'titik_jemput' => '']];
+            $this->peserta = [$this->barisKosong()];
         }
     }
 
@@ -322,6 +391,9 @@ class OrchaDaftarkanRombongan extends Component
                 // menyebutkannya. Rombongan sekolah berangkat dari satu titik,
                 // tetapi sebagian daftar memang menyebut titik per orang.
                 'titik_jemput' => $satu['titik_jemput'] !== '' ? $satu['titik_jemput'] : $this->titikJemput,
+                // Kosong bila daftarnya tidak menyebutkannya — pembagian kamar
+                // tidak pernah menebak jenis kelamin dari nama.
+                'jenis_kelamin' => $satu['jenis_kelamin'] ?? '',
             ])
             ->all();
 
@@ -422,7 +494,52 @@ class OrchaDaftarkanRombongan extends Component
         $this->whatsapp = $this->whatsapp ?: (string) ($r['whatsapp'] ?? '');
         $this->email = $this->email ?: (string) ($r['email'] ?? '');
 
-        $this->resetValidation(['rabId', 'jumlahPeserta', 'paketId']);
+        /*
+         | Catatan RAB ikut disalin, dengan kodenya di depan.
+         |
+         | "Minta bus seat 2-2" diketik panitia sekali saat RAB disusun, lalu
+         | hilang begitu rombongannya pindah ke pendaftaran — dan yang
+         | membacanya di hari H adalah tour leader, yang tidak pernah membuka
+         | RAB. Kodenya ikut supaya asalnya bisa ditelusuri dari catatan itu
+         | sendiri.
+         */
+        if ($this->catatan === '' && filled($r['catatan'] ?? null)) {
+            $this->catatan = '[RAB '.$r['kode'].'] '.$r['catatan'];
+        }
+
+        $this->cocokkanTanggalRab();
+        $this->samakanBaris();
+
+        $this->resetValidation(['rabId', 'jumlahPeserta', 'paketId', 'keberangkatanId']);
+    }
+
+    /**
+     * Memilihkan tanggal keberangkatan yang cocok dengan tanggal mulai RAB.
+     *
+     * Satu paket bisa dijual untuk tiga tanggal, dan inilah isian yang paling
+     * sering keliru: rombongan yang sudah sepakat 11–13 Desember tercatat di
+     * 27–29 November, lalu tanggal yang salah itu mengalir ke kuota, batas
+     * pelunasan, dan surat konfirmasinya — tanpa satu pun galat.
+     *
+     * Hanya dipilihkan bila TEPAT SATU yang cocok. Dua rombongan berangkat di
+     * tanggal yang sama bukan hal aneh, dan menebak salah satunya persis
+     * mengulang kesalahan yang hendak dicegah.
+     */
+    private function cocokkanTanggalRab(): void
+    {
+        $tanggal = $this->rabTerpilih['tanggal_mulai'] ?? null;
+
+        if (! $tanggal) {
+            return;
+        }
+
+        $cocok = collect($this->keberangkatanPaket())
+            ->filter(fn ($k) => ($k['tanggal_berangkat'] ?? null) === $tanggal)
+            ->values();
+
+        if ($cocok->count() === 1) {
+            $this->keberangkatanId = (string) $cocok[0]['id'];
+        }
     }
 
     /** Melepas RAB-nya; angka yang tersalin DIBIARKAN supaya tidak hilang. */
@@ -431,6 +548,25 @@ class OrchaDaftarkanRombongan extends Component
         $this->rabId = '';
         $this->rabTerpilih = [];
         $this->resetValidation('rabId');
+    }
+
+    /**
+     * Pertanyaan kembarannya DICABUT begitu isiannya berubah.
+     *
+     * Jawaban "ya, ini rombongan kedua" berlaku untuk kiriman yang sedang
+     * ditanyakan. Dibiarkan menempel, admin yang membetulkan nomornya —
+     * ternyata salah ketik, bukan rombongan kedua — tetap mengirim penanda
+     * paksa, dan kembaran yang sebenarnya lolos tanpa ditanyakan lagi.
+     */
+    public function lupakanKembaran(): void
+    {
+        $this->kembaran = [];
+        $this->kembaranPesan = '';
+    }
+
+    public function updatedWhatsapp(): void
+    {
+        $this->lupakanKembaran();
     }
 
     public function updatedTanpaRab(): void
@@ -452,6 +588,20 @@ class OrchaDaftarkanRombongan extends Component
      *
      * @return array<string, mixed>
      */
+    /**
+     * Benar bila paket yang dipilih dijual per kursi (open trip).
+     *
+     * Dibaca dari RAB di belakang paketnya, bukan dari kategori paketnya:
+     * kategori ditulis admin dan dipakai untuk mengelompokkan di katalog,
+     * sedangkan yang menentukan apakah modalnya dihitung per keberangkatan
+     * atau per rombongan adalah jenis RAB-nya. Keduanya bisa berbeda, dan
+     * yang mengatur uang adalah yang kedua.
+     */
+    public function paketPerKeberangkatan(): bool
+    {
+        return (bool) ($this->rabPaket()['per_keberangkatan'] ?? false);
+    }
+
     public function rabPaket(): array
     {
         if ($this->paketId === '') {
@@ -494,6 +644,8 @@ class OrchaDaftarkanRombongan extends Component
      */
     public function updatedPaketId(): void
     {
+        $this->lupakanKembaran();
+
         $daftar = $this->keberangkatanPaket();
 
         $masih = collect($daftar)->contains(fn ($k) => (string) $k['id'] === $this->keberangkatanId);
@@ -505,6 +657,40 @@ class OrchaDaftarkanRombongan extends Component
             count($daftar) === 1 => (string) $daftar[0]['id'],
             default => '',
         };
+    }
+
+    public function updatedKeberangkatanId(): void
+    {
+        $this->lupakanKembaran();
+    }
+
+    /**
+     * Keberangkatan yang rombongan ini akan masuk ke dalamnya.
+     *
+     * Satu keberangkatan tidak pernah ditanyakan — ia terisi sendiri — tetapi
+     * kuotanya tetap ada. Jadi "yang terpilih" di sini sengaja mencakup yang
+     * tidak dipilih siapa pun, supaya sisa kursinya tetap bisa disebut.
+     *
+     * @return array<string, mixed>
+     */
+    public function keberangkatanTerpilih(): array
+    {
+        $daftar = $this->keberangkatanPaket();
+
+        if ($this->keberangkatanId !== '') {
+            return collect($daftar)
+                ->first(fn ($k) => (string) ($k['id'] ?? '') === $this->keberangkatanId) ?? [];
+        }
+
+        return count($daftar) === 1 ? $daftar[0] : [];
+    }
+
+    /** Sisa kursinya; null berarti kuota keberangkatan itu tidak dibatasi. */
+    public function sisaKursi(): ?int
+    {
+        $sisa = $this->keberangkatanTerpilih()['sisa_kursi'] ?? null;
+
+        return $sisa === null ? null : (int) $sisa;
     }
 
     public function simpan(): void
@@ -527,8 +713,19 @@ class OrchaDaftarkanRombongan extends Component
          | riwayat kesehatan, tetap masuk manifes. Yang tidak ada cuma
          | dirinya di seluruh layar keuangan, dan tidak ada satu pun pesan
          | yang pernah mengatakannya.
+         |
+         | TIDAK berlaku untuk open trip, dan itu bukan pengecualian yang
+         | dilonggarkan melainkan perbedaan yang nyata. RAB open trip
+         | menghitung SELURUH keberangkatan; menautkannya ke rombongan yang
+         | kebetulan mendaftar lebih dulu membuat modal satu bus penuh
+         | tercatat sebagai milik empat orang. Pendaftarnya sudah terhitung
+         | lewat paket dan tanggal berangkatnya.
+         |
+         | Tanpa pengecualian ini, mendaftarkan empat orang ke open trip
+         | hanya bisa lewat mencentang "rombongan ini tanpa RAB" — pernyataan
+         | yang keliru, dan peringatan yang menyertainya pun keliru.
          */
-        if ($this->rabId === '' && ! $this->tanpaRab) {
+        if ($this->rabId === '' && ! $this->tanpaRab && ! $this->paketPerKeberangkatan()) {
             $this->addError('rabId',
                 'Pilih RAB yang sudah disetujui untuk rombongan ini. Kalau rombongannya memang '
                 .'belum punya RAB, centang dulu pernyataannya di bawah pemilih.');
@@ -569,6 +766,11 @@ class OrchaDaftarkanRombongan extends Component
             ->map(fn ($baris) => [
                 'nama' => trim($baris['nama']),
                 'titik_jemput' => trim($baris['titik_jemput'] ?? '') ?: null,
+                // Dikirim sejak pendaftarannya lahir, bukan diisi ulang di
+                // layar lain: pembagian kamar tidak pernah menebaknya dari
+                // nama, jadi yang tidak ikut sekarang harus diketik empat
+                // puluh kali seminggu sebelum berangkat.
+                'jenis_kelamin' => trim($baris['jenis_kelamin'] ?? '') ?: null,
             ])
             ->values()
             ->all();
@@ -606,13 +808,25 @@ class OrchaDaftarkanRombongan extends Component
                 'harga_jual' => $this->hargaJual !== '' ? $this->angkaDari($this->hargaJual) : null,
                 'harga_modal' => $this->hargaModal !== '' ? $this->angkaDari($this->hargaModal) : null,
                 'biaya_tetap' => $this->angkaDari($this->biayaTetap),
+                // Hanya saat admin memang sudah menjawab pertanyaan kembaran.
+                'paksa' => $this->kembaran !== [] ? true : null,
             ], fn ($nilai) => $nilai !== null));
 
             $this->hasil = $hasil['data'] ?? [];
 
+            $this->kembaran = [];
+            $this->kembaranPesan = '';
+
             $this->dispatch('order-updated', message: 'Rombongan terdaftar dengan kode '
                 .($this->hasil['kode'] ?? '').'.');
         } catch (OrchaTidakTerjangkau $e) {
+            if ($kembar = $e->kembaran()) {
+                $this->kembaran = $kembar;
+                $this->kembaranPesan = $e->getMessage();
+
+                return;
+            }
+
             $this->dispatch('toast-error', message: $e->getMessage());
         }
     }
@@ -625,7 +839,8 @@ class OrchaDaftarkanRombongan extends Component
         // muncul di rombongan berikutnya.
         $this->reset(['paketId', 'keberangkatanId', 'nama', 'whatsapp', 'email', 'jumlahPeserta',
             'pendampingGratis', 'hargaJual', 'hargaModal', 'biayaTetap', 'titikJemput', 'catatan',
-            'berkasPeserta', 'hasil', 'rabId', 'rabTerpilih', 'tanpaRab']);
+            'berkasPeserta', 'hasil', 'rabId', 'rabTerpilih', 'tanpaRab',
+            'kembaran', 'kembaranPesan']);
 
         /*
          | Daftar RAB-nya dibuang dari cache, bukan dipakai ulang.
@@ -641,7 +856,7 @@ class OrchaDaftarkanRombongan extends Component
 
         $this->jumlahPeserta = 1;
         $this->pendampingGratis = 0;
-        $this->peserta = [['nama' => '', 'titik_jemput' => '']];
+        $this->peserta = [$this->barisKosong()];
         $this->resetValidation();
     }
 

@@ -103,6 +103,26 @@ class OrchaPesertaForm extends Component
             $this->barisPeserta = [$this->barisKosong()];
         }
 
+        /*
+         | Barisnya dilengkapi sampai sebanyak kursi yang tercatat.
+         |
+         | Rombongan 40 orang yang baru punya 12 nama membuka layar ini dengan
+         | 12 kotak — dan 28 kotak sisanya harus dilahirkan dengan menekan
+         | "Tambah baris" dua puluh delapan kali. Yang sebenarnya terjadi:
+         | admin menekannya beberapa kali, mengisi yang ada, lalu menyimpan;
+         | sisanya tinggal sebagai kursi tanpa nama yang tidak ada di absen
+         | tour leader.
+         |
+         | Baris kosong yang tidak terisi TIDAK ikut tersimpan — simpan()
+         | menyaring nama kosong — jadi melebihkan barisnya tidak menambah
+         | data apa pun, cuma menghilangkan dua puluh delapan klik.
+         */
+        $kursiTercatat = max(0, min(200, (int) ($isi['jumlah_peserta'] ?? 0)));
+
+        while (count($this->barisPeserta) < $kursiTercatat) {
+            $this->barisPeserta[] = $this->barisKosong();
+        }
+
         $this->bagiKelompok = collect($this->barisPeserta)
             ->contains(fn ($baris) => $baris['bus'] !== '' || $baris['kamar'] !== ''
                 || $baris['kursi'] !== '');

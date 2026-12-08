@@ -27,6 +27,11 @@ Detail Pendaftaran || lemon
        membaca angka yang kedua sementara lencana per baris membaca yang
        pertama, sehingga kartunya bisa berbunyi "3 dari 4 sudah mengisi" dengan
        hanya dua baris bertanda hijau, tanpa ada yang menjelaskan selisihnya. */
+    /* Kursi yang sudah dibayar tetapi belum punya nama. Dihitung di sini,
+       sekali, karena dipakai dua tempat: baris kosong di daftar peserta dan
+       keterangan di bawahnya. */
+    $kursiTanpaNama = max(0, (int) ($pendaftaran['jumlah_peserta'] ?? 0) - count($peserta));
+
     $sudahIsiJumlah = collect($peserta)
         ->pluck('nama')
         ->map(fn ($nama) => mb_strtolower(trim((string) $nama)))
@@ -428,6 +433,42 @@ Detail Pendaftaran || lemon
        angka yang kebetulan bertanda minus. */
     .orcha-rab-rugi { color: #b91c1c; }
     .orcha-rab-catatan { margin: .6rem 0 0; font-size: .82rem; color: #92400e; }
+
+    /* Riwayat: garis kiri sebagai runtun waktu, bukan kotak per baris.
+       Kotak bergaris penuh memberi tiap baris berat yang sama dengan kartu di
+       atasnya, padahal yang dibaca di sini urutannya. */
+    .pd-jejak-baris {
+        padding: .55rem 0 .55rem .85rem;
+        border-left: 2px solid #ede9fe;
+    }
+    .pd-jejak-baris + .pd-jejak-baris { border-top: 1px dashed #f1f5f9; }
+    /* Baris tanpa nama dibedakan dengan latar bergaris putus, bukan cuma
+       tulisan abu: pada daftar empat puluh baris, warna tulisan saja tidak
+       cukup memisahkan "ada tetapi belum terisi" dari "sudah terisi".
+
+       Kalimat ini sengaja tidak memakai tulisan yang tergambar di lencananya.
+       Komentar di <style> sebaris IKUT terkirim sebagai isi halaman, jadi
+       menyebutnya di sini membuat uji "lencana itu tidak muncul" selalu
+       merah — menunjuk markah, padahal yang cocok komentarnya. */
+    .pd-kursi-kosong {
+        /* !important bukan kemalasan: gaya .orcha-peserta datang dari partial
+           gaya.blade.php yang disisipkan SESUDAH blok ini, dan kebobotannya
+           sama (0,1,0) — jadi tanpa ini urutan berkas yang menentukan, dan
+           urutan itu berubah begitu partialnya dipindah. */
+        border-style: dashed !important;
+        background: #fafafa !important;
+    }
+    .pd-kursi-kosong .orcha-inisial {
+        background: #f1f5f9 !important;
+        color: #94a3b8 !important;
+    }
+
+    .pd-jejak-ringkas {
+        margin-top: .2rem;
+        font-size: .86rem;
+        color: #334155;
+        word-break: break-word;
+    }
     </style>
 
     <div class="dsb pd-detail" x-data="{ tab: 'uang' }">
@@ -615,7 +656,13 @@ Detail Pendaftaran || lemon
                                     </a>
                                 @endif
 
-                                <a href="{{ route('admin.orcha.jejak-audit', ['cari' => $pendaftaran['kode']]) }}">
+                                {{-- Disaring pada KODE, bukan lewat pencarian bebas:
+                                     pencarian bebas ikut menjaring baris milik
+                                     pendaftaran lain yang menyebut kode ini di
+                                     kalimat ringkasannya — pemindahan rombongan,
+                                     misalnya, menyebut kode asal dan kode tujuan
+                                     sekaligus. --}}
+                                <a href="{{ route('admin.orcha.jejak-audit', ['kode' => $pendaftaran['kode']]) }}">
                                     <i class="bi bi-clock-history" style="color:#7c3aed"></i>
                                     Siapa mengubah apa di sini
                                 </a>
@@ -1186,6 +1233,102 @@ Detail Pendaftaran || lemon
                 </div>
             </div>
             @endif
+
+            {{-- ============ RIWAYAT PENDAFTARAN INI ============
+
+                 Jejaknya dibaca DI SINI, bukan dengan berpindah layar.
+
+                 Pertanyaan yang dijawab kartu ini selalu muncul di tengah
+                 percakapan: "nominalnya kok beda dari yang saya setor?",
+                 "siapa yang memindahkan rombongan kami?", "kapan statusnya
+                 jadi lunas?". Sebelum ini jawabannya menuntut berpindah ke
+                 layar Jejak Audit, kehilangan seluruh konteks pendaftaran yang
+                 sedang dibuka, lalu mencari kodenya di sana.
+
+                 Tertutup secara bawaan: satu panggilan Orcha lagi pada setiap
+                 penggambaran berarti seluruh layar menunggu sesuatu yang
+                 biasanya tidak dibaca siapa pun. --}}
+            <div class="dsb-rak dsb-bagian" x-show="tab === 'pemesan'" x-cloak>
+                <div class="dsb-kartu k-12" id="bg-riwayat">
+                    <div class="dsb-kartu-kepala">
+                        <div class="dsb-kartu-kepala-kiri">
+                            <span class="dsb-ikon is-kecil" style="--c: #7c3aed"><i class="bi bi-clock-history"></i></span>
+                            <span>
+                                <h2 class="dsb-kartu-judul">Riwayat Pendaftaran Ini</h2>
+                                <span class="dsb-kartu-sub">Siapa mengubah apa, kapan — disaring tepat pada kode {{ $pendaftaran['kode'] ?? '' }}</span>
+                            </span>
+                        </div>
+
+                        <button type="button" class="dsb-tombol is-lembut" wire:click="togelRiwayat"
+                            wire:loading.attr="disabled" wire:target="togelRiwayat">
+                            @if ($bukaRiwayat)
+                                <i class="bi bi-chevron-up"></i><span>Sembunyikan</span>
+                            @else
+                                <i class="bi bi-chevron-down"></i><span>Tampilkan riwayat</span>
+                            @endif
+                        </button>
+                    </div>
+
+                    @if ($bukaRiwayat)
+                        <div class="dsb-kartu-isi is-tegak">
+                            {{-- Bentuk BLOK, bukan pembuka php sebaris berkurung.
+
+                                 Pembuka sebaris berkurung di berkas ini mencuri
+                                 penutup milik blok di bawahnya: 21 ribu huruf
+                                 markah — termasuk seluruh kartu Ringkasan Uang
+                                 dan Pembatalan — ikut tertelan sebagai PHP dan
+                                 tidak pernah tergambar, tanpa satu pun galat.
+
+                                 Nama direktifnya sengaja ditulis TANPA tanda di
+                                 depannya: ditulis utuh di komentar pun ia tetap
+                                 dikompilasi, dan komentar ini sendiri yang jadi
+                                 pembuka tak berpenutup. Dijaga
+                                 BladePhpSebarisTest. --}}
+                            @php
+                                $riwayatJejak = $this->riwayatPendaftaran();
+                            @endphp
+
+                            <div wire:loading wire:target="togelRiwayat" class="text-muted small">
+                                <span class="dsb-putar is-kecil me-1" aria-hidden="true"></span>Mengambil riwayat…
+                            </div>
+
+                            @forelse ($riwayatJejak as $jejak)
+                                <div class="pd-jejak-baris">
+                                    <div class="d-flex flex-wrap align-items-center gap-2">
+                                        <span class="dsb-lencana is-nila">{{ $jejak['aksi'] ?? '—' }}</span>
+                                        <span class="text-muted" style="font-size:.78rem">
+                                            {{ $jejak['waktu_teks'] ?? 'waktu tidak tercatat' }}
+                                            @if (! empty($jejak['admin']))
+                                                &middot; {{ $jejak['admin'] }}
+                                            @endif
+                                        </span>
+                                    </div>
+
+                                    @if (! empty($jejak['ringkasan']))
+                                        <div class="pd-jejak-ringkas">{{ $jejak['ringkasan'] }}</div>
+                                    @endif
+                                </div>
+                            @empty
+                                <p class="text-muted small mb-0">
+                                    Belum ada jejak yang tercatat untuk kode ini — atau Orcha sedang
+                                    tidak bisa dihubungi. Daftar lengkapnya ada di
+                                    <a href="{{ route('admin.orcha.jejak-audit', ['kode' => $pendaftaran['kode'] ?? '']) }}"
+                                        wire:navigate>layar Jejak Audit</a>.
+                                </p>
+                            @endforelse
+
+                            @if ($riwayatJejak)
+                                <div class="pt-3 mt-1" style="border-top:1px dashed #eef2f7">
+                                    <a href="{{ route('admin.orcha.jejak-audit', ['kode' => $pendaftaran['kode'] ?? '']) }}"
+                                        wire:navigate class="dsb-tombol is-lembut">
+                                        <i class="bi bi-box-arrow-up-right"></i><span>Buka di Jejak Audit</span>
+                                    </a>
+                                </div>
+                            @endif
+                        </div>
+                    @endif
+                </div>
+            </div>
 
             {{-- ============ RINGKASAN UANG ============ --}}
             @if ($tagihan)
@@ -1863,6 +2006,41 @@ Detail Pendaftaran || lemon
                             </div>
                         </div>
                     @endforelse
+
+                    {{-- Kursi yang belum punya nama digambar sebagai baris kosong.
+
+                         Sebelum ini daftar ini hanya memuat nama yang tercatat,
+                         jadi rombongan 40 orang dengan 12 nama terbaca sebagai
+                         rombongan 12 orang yang lengkap. Lencana "12 dari 40
+                         sudah mengisi kesehatan" di kepala kartu memang
+                         menyebut angkanya, tetapi ia terbaca sebagai soal
+                         kesehatan — bukan sebagai 28 nama yang belum ada.
+
+                         Yang menanggung akibatnya tour leader di hari
+                         keberangkatan: absennya kurang 28 baris, dan tidak ada
+                         yang bisa dihubungi untuk melengkapinya. --}}
+                    @if ($kursiTanpaNama > 0)
+                        @foreach (range(1, $kursiTanpaNama) as $urutanKosong)
+                            <div class="orcha-peserta pd-kursi-kosong">
+                                <span class="orcha-inisial">{{ count($peserta) + $urutanKosong }}</span>
+                                <div class="flex-grow-1">
+                                    <div class="fw-semibold text-muted">Nama belum didata</div>
+                                    <div class="text-muted" style="font-size:.78rem">
+                                        <i class="bi bi-geo-alt"></i> Titik jemput belum dipilih
+                                    </div>
+                                </div>
+                                <span class="dsb-lencana is-abu">
+                                    <i class="bi bi-person-dash"></i> Kursi kosong
+                                </span>
+                            </div>
+                        @endforeach
+
+                        <div class="dsb-label-ket mt-2">
+                            {{ count($peserta) }} dari {{ (int) ($pendaftaran['jumlah_peserta'] ?? 0) }}
+                            nama sudah didata — {{ $kursiTanpaNama }} kursi belum bernama, dan
+                            kursi tanpa nama tidak bisa masuk daftar absen keberangkatan.
+                        </div>
+                    @endif
 
                     {{-- Kaki kartu: penunjuk arah dan dua tombolnya satu blok, jadi
                          keduanya ditambat bersama ke DASAR kartu (is-tegak). Pada kisi

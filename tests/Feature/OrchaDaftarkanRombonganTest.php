@@ -175,9 +175,9 @@ test('tempelan boleh menyertakan titik jemput di baris yang sama', function () {
 
     $peserta = $halaman->get('peserta');
 
-    expect($peserta[0])->toBe(['nama' => 'Budi Santoso', 'titik_jemput' => 'Terminal Bungurasih'])
-        ->and($peserta[1])->toBe(['nama' => 'Sari Dewi', 'titik_jemput' => 'Stasiun Gubeng'])
-        ->and($peserta[2])->toBe(['nama' => 'Rian Pratama', 'titik_jemput' => 'Terminal Bungurasih']);
+    expect($peserta[0])->toBe(['nama' => 'Budi Santoso', 'titik_jemput' => 'Terminal Bungurasih', 'jenis_kelamin' => ''])
+        ->and($peserta[1])->toBe(['nama' => 'Sari Dewi', 'titik_jemput' => 'Stasiun Gubeng', 'jenis_kelamin' => ''])
+        ->and($peserta[2])->toBe(['nama' => 'Rian Pratama', 'titik_jemput' => 'Terminal Bungurasih', 'jenis_kelamin' => '']);
 });
 
 test('baris tanpa titik jemput memakai titik jemput utama', function () {

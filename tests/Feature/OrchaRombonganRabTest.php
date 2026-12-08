@@ -301,3 +301,110 @@ test('rombongan berikutnya tidak ditawari RAB yang baru saja terpakai', function
 
     expect($hitung())->toBeGreaterThan($sebelum);
 });
+
+/*
+|--------------------------------------------------------------------------
+| Layar ini untuk SEMUA layanan, bukan cuma private trip & study tour
+|--------------------------------------------------------------------------
+|
+| Yang membedakan cuma RAB-nya. Private trip & study tour dijual per
+| rombongan: satu RAB satu rombongan. Open trip dijual per kursi — RAB-nya
+| menghitung seluruh keberangkatan, dan menautkannya ke rombongan yang
+| kebetulan mendaftar paling dulu membuat modal satu bus penuh tercatat atas
+| nama empat orang.
+|
+| Sebelum ini layar menuntut RAB untuk apa pun, jadi mendaftarkan empat orang
+| ke open trip hanya bisa lewat mencentang "rombongan ini tidak punya RAB" —
+| pernyataan yang keliru, lengkap dengan peringatan merah yang juga keliru.
+*/
+
+/** Paket open trip beserta RAB keberangkatannya, sebagaimana dikirim rujukan. */
+function rabOpenUji(array $ubah = []): array
+{
+    return array_merge([
+        'id' => 77, 'kode' => 'RAB-2611-OPEN', 'judul' => 'Open Trip Banyuwangi',
+        'status' => 'disetujui', 'status_label' => 'Disetujui', 'disetujui' => true,
+        'jenis' => 'open', 'jenis_label' => 'Open Trip', 'per_keberangkatan' => true,
+    ], $ubah);
+}
+
+test('open trip TIDAK menuntut RAB, dan mengatakan sebabnya', function () {
+    config()->set('uji.romb.paket_rab', rabOpenUji());
+
+    Livewire::actingAs(adminRomb())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '5')
+        ->assertSee('tidak ada RAB yang perlu dipilih')
+        ->assertSee('RAB-2611-OPEN')
+        // Pemilihnya memang tidak ada — bukan disembunyikan diam-diam.
+        ->assertDontSee('Pilih RAB...');
+});
+
+test('rombongan open trip tersimpan tanpa RAB dan tanpa pernyataan apa pun', function () {
+    config()->set('uji.romb.paket_rab', rabOpenUji());
+
+    Livewire::actingAs(adminRomb())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '5')
+        ->set('nama', 'Bu Siti')
+        ->set('whatsapp', '081234567890')
+        ->set('jumlahPeserta', 4)
+        ->set('hargaJual', '750.000')
+        ->call('simpan')
+        ->assertHasNoErrors();
+
+    expect(kirimanRomb())->not->toHaveKey('rab_id')
+        ->and(kirimanRomb()['jumlah_peserta'] ?? null)->toBe(4);
+});
+
+test('paket private trip TETAP menuntut RAB-nya', function () {
+    /*
+     | Pengecualian open trip tidak boleh bocor ke layanan lain: di private
+     | trip dan study tour, rombongan tanpa RAB memang tidak punya angka modal
+     | di mana pun.
+     */
+    config()->set('uji.romb.paket_rab', rabOpenUji([
+        'kode' => 'RAB-2611-PRIV', 'jenis' => 'private',
+        'jenis_label' => 'Private Trip', 'per_keberangkatan' => false,
+    ]));
+
+    Livewire::actingAs(adminRomb())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '5')
+        ->set('nama', 'Bu Siti')
+        ->set('whatsapp', '081234567890')
+        ->call('simpan')
+        ->assertHasErrors('rabId');
+
+    expect(kirimanRomb())->toBeNull();
+});
+
+test('paket tanpa RAB sama sekali tetap menuntut pernyataan', function () {
+    /*
+     | Paket yang tidak lahir dari RAB bukan open trip — ia paket yang
+     | angkanya memang tidak bisa ditelusuri. Melonggarkannya di sini berarti
+     | justru kasus paling buram yang lolos tanpa dicatat.
+     */
+    config()->set('uji.romb.paket_rab', null);
+
+    Livewire::actingAs(adminRomb())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '5')
+        ->set('nama', 'Bu Siti')
+        ->set('whatsapp', '081234567890')
+        ->call('simpan')
+        ->assertHasErrors('rabId');
+});
+
+test('kalimat layarnya menyebut layanannya lebih dari dua', function () {
+    /*
+     | Bukan soal rasa bahasa. Admin yang membaca "private trip dan study
+     | tour" di kepala halaman menyimpulkan layar ini bukan untuk open trip,
+     | lalu mendaftarkan empat orang sekeluarga satu per satu lewat website —
+     | pekerjaan yang justru hendak dihapus layar ini.
+     */
+    Livewire::actingAs(adminRomb())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->assertSee('Open trip')
+        ->assertSee('study tour');
+});

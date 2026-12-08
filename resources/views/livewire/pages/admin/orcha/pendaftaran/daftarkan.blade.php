@@ -43,6 +43,11 @@ Daftarkan Rombongan || lemon
         .dk-kotak > i.bi { font-size: 1rem; line-height: 1.5; flex-shrink: 0; }
         .dk-kotak.is-awas { background: #fffbeb; border-color: #fde68a; color: #92400e; }
         .dk-kotak.is-bahaya { background: #fef2f2; border-color: #fecaca; color: #9b2530; }
+        /* Hijau, bukan kuning: "tidak ada yang perlu dipilih di sini" adalah
+           keadaan yang BENAR, bukan sesuatu yang kurang. Diberi warna awas, ia
+           terbaca sebagai langkah yang terlewat, dan admin akan mencari-cari
+           pemilih yang memang sengaja tidak ada. */
+        .dk-kotak.is-aman { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
 
         /* ===================== KARTU RAB =====================
 
@@ -137,7 +142,11 @@ Daftarkan Rombongan || lemon
 
         .orcha-baris-peserta {
             display: grid;
-            grid-template-columns: 2.2rem 1fr 1fr 2.5rem;
+            /* Kolom kelamin dipatok 7.5rem: "Perempuan" pada 14px memakan
+               sekitar 76px, ditambah tanda panah select dan padding kiri-kanan
+               dsb-isian. Dibiarkan 1fr ia menyusut di bawah itu dan tulisannya
+               terpotong jadi "Perempua". */
+            grid-template-columns: 2.2rem 1fr 1fr 7.5rem 2.5rem;
             gap: .5rem;
             align-items: center;
         }
@@ -150,6 +159,28 @@ Daftarkan Rombongan || lemon
             .orcha-baris-peserta .kolom-jemput {
                 grid-column: 2 / 4;
             }
+
+            .orcha-baris-peserta .kolom-kelamin {
+                grid-column: 2 / 4;
+            }
+        }
+
+        .dk-kembar {
+            border: 1px solid #f59e0b;
+            border-radius: 14px;
+            padding: 14px 16px;
+            background: #fffbeb;
+            color: #78350f;
+        }
+
+        .dk-kembar-judul {
+            font-weight: 600;
+            margin-bottom: .35rem;
+        }
+
+        .dk-isi-peserta {
+            font-size: .82rem;
+            color: var(--dsb-redup);
         }
     </style>
 
@@ -163,8 +194,8 @@ Daftarkan Rombongan || lemon
             <div class="dsb-hero-teks">
                 <h1 class="dsb-salam">Daftarkan Rombongan</h1>
                 <p class="dsb-hero-ket">
-                    Private trip dan study tour yang disepakati lewat WhatsApp —
-                    harganya dirundingkan dan pesertanya berubah sampai menit terakhir.
+                    Open trip, private trip, study tour, trip kantor — rombongan apa pun
+                    yang disepakati lewat WhatsApp, bukan lewat formulir di website.
                 </p>
             </div>
 
@@ -285,10 +316,31 @@ Daftarkan Rombongan || lemon
                          panitia yang sudah menyebarkannya ke empat puluh siswa. --}}
                     <div class="dk-kotak is-awas">
                         <i class="bi bi-exclamation-triangle"></i>
-                        <strong>Tautannya belum bisa dipakai sebelum pembayaran tercatat.</strong>
-                        Formulir riwayat kesehatan menolak kode yang statusnya masih
-                        <em>Baru</em>. Setelah uang mukanya masuk, ubah statusnya jadi
-                        <em>DP Masuk</em> di halaman Pendaftaran — sesudah itu tautan ini jalan.
+                        <span>
+                            <strong>Tautannya belum bisa dipakai sebelum pembayaran tercatat.</strong>
+                            Formulir riwayat kesehatan menolak kode yang statusnya masih
+                            <em>Baru</em>. Begitu DP-nya masuk, catat di sini — statusnya
+                            maju sendiri dan tautan ini langsung jalan.
+
+                            {{-- Tombol, bukan cuma keterangan.
+
+                                 DP study tour biasanya ditransfer di hari yang
+                                 sama — sering sebelum admin menutup layar ini.
+                                 Sebelum ada tombol ini, mencatatnya berarti
+                                 mencari pendaftaran yang baru saja dibuat di
+                                 daftar, membukanya, menekan "Catat pembayaran",
+                                 lalu mengetik nominal yang sudah dihitung Orcha.
+
+                                 ?bayar=1 membuka formulirnya sekalian, dengan
+                                 jenis dan nominalnya terisi dari tagihan. --}}
+                            <span class="d-block mt-2">
+                                <a href="{{ route('admin.orcha.pendaftaran.detail', $hasil['id'] ?? '') }}?bayar=1"
+                                    class="dsb-tombol is-awas">
+                                    <i class="bi bi-cash-coin"></i>
+                                    Catat DP yang sudah masuk
+                                </a>
+                            </span>
+                        </span>
                     </div>
 
                     <div class="text-muted small fw-semibold mb-2">Pesan yang akan dikirim</div>
@@ -322,11 +374,14 @@ Daftarkan Rombongan || lemon
                             <span class="dsb-ikon is-kecil" style="--c: #0284c7"><i class="bi bi-info-circle"></i></span>
                             <div>
                                 <h2 class="dsb-kartu-judul">Untuk rombongan yang sudah disepakati</h2>
-                                <span class="dsb-kartu-sub">Private trip dan study tour tidak lewat formulir publik — harganya
-                                dirundingkan dan pesertanya berubah sampai menit terakhir. Layar ini
-                                yang memasukkannya ke sistem, supaya rombongannya punya kode
-                                pemesanan, bisa mengisi riwayat kesehatan, masuk manifes tour
-                                leader, dan terhitung di laporan keuntungan.</span>
+                                <span class="dsb-kartu-sub">Berlaku untuk semua layanan. Private trip dan study tour memang
+                                tidak pernah lewat formulir publik — harganya dirundingkan dan
+                                pesertanya berubah sampai menit terakhir. Tetapi open trip pun sering
+                                dipesan rombongan kecil lewat chat, dan mendaftarkan mereka satu-satu
+                                di website hanya memindahkan pekerjaan. Layar ini yang memasukkannya
+                                ke sistem, supaya rombongannya punya kode pemesanan, bisa mengisi
+                                riwayat kesehatan, masuk manifes tour leader, dan terhitung di
+                                laporan keuntungan.</span>
                             </div>
                         </div>
                     </div>
@@ -363,6 +418,42 @@ Daftarkan Rombongan || lemon
                             </div>
                         </div>
                     </div>
+
+                    {{-- Open trip TIDAK menautkan RAB ke satu rombongan.
+
+                         Bukan pengecualian yang dilonggarkan, melainkan
+                         perbedaan yang nyata antara dua cara berjualan. Private
+                         trip dan study tour dijual per rombongan: satu RAB,
+                         satu rombongan, dan tanpa tautannya rombongan itu tidak
+                         punya angka modal di mana pun.
+
+                         Open trip dijual per kursi. Satu keberangkatan diisi
+                         banyak pendaftaran yang tidak saling kenal, dan RAB-nya
+                         menghitung seluruh bus — bukan empat orang yang
+                         kebetulan mendaftar paling dulu. Menautkannya ke salah
+                         satu dari mereka membuat modal satu bus penuh tercatat
+                         atas nama mereka, dan RAB-nya hilang dari daftar untuk
+                         pendaftar berikutnya.
+
+                         Jadi yang ditampilkan di sini bukan pemilih, melainkan
+                         keterangan bahwa memang tidak ada yang perlu dipilih. --}}
+                    @php
+                        $rabPerKeberangkatan = $this->paketPerKeberangkatan();
+                    @endphp
+
+                    @if ($rabPerKeberangkatan)
+                        <div class="dk-kotak is-aman">
+                            <i class="bi bi-check2-circle"></i>
+                            <span>
+                                <strong>Paket ini open trip — tidak ada RAB yang perlu dipilih.</strong>
+                                RAB <strong>{{ $rabPaket['kode'] ?? '' }}</strong> menghitung seluruh
+                                keberangkatannya, bukan satu rombongan. Rombongan ini otomatis ikut
+                                terhitung di Keuangan Trip lewat paket dan tanggal berangkatnya.
+                                Harga per orang diambil dari paketnya; isian harga di bawah hanya
+                                dipakai bila memang disepakati berbeda.
+                            </span>
+                        </div>
+                    @else
 
                     <div class="row g-3">
                         <div class="col-12">
@@ -539,6 +630,8 @@ Daftarkan Rombongan || lemon
                             @endif
                         </div>
                     </div>
+
+                    @endif
                 </div>
             </div>
 
@@ -919,6 +1012,36 @@ Daftarkan Rombongan || lemon
                             @error('jumlahPeserta')
                                 <div class="dsb-galat">{{ $message }}</div>
                             @enderror
+
+                            {{-- Sisa kursi disebut di SINI, bukan cuma di daftar tanggal.
+
+                                 Di pemilih tanggal sisa kursinya sudah tertulis, tetapi
+                                 pemilih itu tidak muncul bila paketnya hanya punya satu
+                                 rombongan — padahal kuotanya tetap ada. Jadi justru pada
+                                 paket satu-rombongan, yang paling sering dipakai study
+                                 tour, angka kuotanya tidak pernah terlihat sama sekali.
+
+                                 Dan diperingatkan sebelum dikirim: Orcha memang menolak
+                                 rombongan yang melebihi kuota, tetapi penolakan itu tiba
+                                 setelah empat puluh nama diketik. --}}
+                            @php
+                                $sisaKursi = $this->sisaKursi();
+                                $kursiKurang = $sisaKursi !== null && $sisaKursi < (int) $jumlahPeserta;
+                            @endphp
+
+                            @if ($sisaKursi !== null)
+                                @if ($kursiKurang)
+                                    <div class="dsb-galat">
+                                        Sisa kursinya cuma {{ $sisaKursi }}, sedangkan yang didaftarkan
+                                        {{ (int) $jumlahPeserta }} orang. Orcha akan menolaknya —
+                                        tambah kuota keberangkatannya dulu, atau kurangi jumlahnya.
+                                    </div>
+                                @else
+                                    <div class="dsb-label-ket">
+                                        Sisa kursi keberangkatan ini: <strong>{{ $sisaKursi }}</strong>
+                                    </div>
+                                @endif
+                            @endif
                         </div>
 
                         <div class="col-12 col-lg-4">
@@ -1042,10 +1165,33 @@ Daftarkan Rombongan || lemon
                         </div>
                     </div>
 
+                    @php
+                        $pesertaTerisi = collect($peserta)
+                            ->filter(fn ($b) => trim((string) ($b['nama'] ?? '')) !== '')
+                            ->count();
+                    @endphp
+
+                    {{-- Berapa nama yang sudah terisi, disebut angkanya.
+
+                         Baris kosong di layar ini SENGAJA ada — jumlah peserta
+                         sering sudah pasti jauh sebelum namanya lengkap, dan
+                         rombongan tetap boleh didaftarkan begitu. Tetapi empat
+                         puluh kotak yang sebagian kosong tidak bisa dihitung
+                         dengan mata; tanpa angka ini admin menutup layar sambil
+                         menyangka semuanya sudah terisi. --}}
+                    <div class="dk-isi-peserta mb-2">
+                        <i class="bi bi-people"></i>
+                        {{ $pesertaTerisi }} dari {{ count($peserta) }} nama terisi
+                        @if ($pesertaTerisi < count($peserta))
+                            — sisanya boleh menyusul, kursinya sudah dihitung
+                        @endif
+                    </div>
+
                     <div class="orcha-baris-peserta mb-2 text-muted small fw-semibold d-none d-md-grid">
                         <div>#</div>
                         <div>Nama peserta</div>
                         <div>Titik jemput</div>
+                        <div>Kelamin</div>
                         <div></div>
                     </div>
 
@@ -1069,6 +1215,19 @@ Daftarkan Rombongan || lemon
                                 value="{{ $baris['titik_jemput'] ?? '' }}"
                                 class="dsb-isian kolom-jemput" placeholder="Titik jemput">
 
+                            {{-- Ejaannya WAJIB sama dengan borang kesehatan
+                                 ("Laki-laki"/"Perempuan"): pembagian kamar dan
+                                 kursi menyaring tepat pada dua kata itu, dan
+                                 "L" atau "Pria" di sini membuat pesertanya
+                                 jatuh ke kelompok "belum diketahui" tanpa
+                                 galat. --}}
+                            <select wire:model="peserta.{{ $nomor }}.jenis_kelamin"
+                                class="dsb-isian kolom-kelamin">
+                                <option value="" @selected(($baris['jenis_kelamin'] ?? '') === '')>—</option>
+                                <option value="Laki-laki" @selected(($baris['jenis_kelamin'] ?? '') === 'Laki-laki')>Laki-laki</option>
+                                <option value="Perempuan" @selected(($baris['jenis_kelamin'] ?? '') === 'Perempuan')>Perempuan</option>
+                            </select>
+
                             <button type="button" class="btn btn-sm orcha-aksi orcha-aksi-hapus"
                                 wire:click="hapusBaris({{ $nomor }})" title="Hapus baris ini">
                                 <i class="bi bi-x-lg"></i>
@@ -1091,22 +1250,70 @@ Daftarkan Rombongan || lemon
                             class="dsb-isian" placeholder="Kesepakatan harga, permintaan khusus, nomor kontak cadangan...">{{ $catatan }}</textarea>
                     </div>
 
+                    {{-- Kembaran: pertanyaan, bukan penolakan.
+
+                         Nomor yang sama di paket dan tanggal yang sama hampir
+                         selalu berarti tombolnya tertekan dua kali — tetapi
+                         tidak selalu: satu panitia memang kadang mendaftarkan
+                         dua bus. Karena itu yang muncul di sini bukan galat
+                         yang mesti diakali, melainkan tombol kedua yang
+                         menyatakan pilihannya, dan Orcha mencatat pernyataan
+                         itu di jejaknya. --}}
+                    @if ($kembaran)
+                        <div class="dk-kembar mt-4">
+                            <div class="dk-kembar-judul">
+                                <i class="bi bi-exclamation-triangle"></i>
+                                Nomor ini sudah pernah didaftarkan di trip yang sama
+                            </div>
+
+                            <div class="small">{{ $kembaranPesan }}</div>
+
+                            <div class="d-flex flex-wrap gap-2 mt-3">
+                                <button type="button" wire:click="simpan"
+                                    wire:loading.attr="disabled" wire:target="simpan"
+                                    class="dsb-tombol is-awas">
+                                    <i class="bi bi-check2-circle"></i>
+                                    Ini rombongan kedua, tetap daftarkan
+                                </button>
+
+                                <a href="{{ route('admin.orcha.pendaftaran.detail', $kembaran['id'] ?? '') }}"
+                                    wire:navigate class="dsb-tombol is-lembut">
+                                    Lihat {{ $kembaran['kode'] ?? 'pendaftaran itu' }}
+                                </a>
+
+                                <button type="button" wire:click="lupakanKembaran"
+                                    class="dsb-tombol is-lembut">
+                                    Batalkan, saya betulkan dulu
+                                </button>
+                            </div>
+                        </div>
+                    @endif
+
                     <div class="d-flex gap-2 justify-content-end pt-3 mt-4 border-top">
                         <a href="{{ route('admin.orcha.pendaftaran') }}" wire:navigate
                             class="dsb-tombol is-lembut">
                             Batal
                         </a>
 
-                        <button type="button" wire:click="simpan" wire:loading.attr="disabled"
-                            wire:target="simpan" class="dsb-tombol is-utama">
-                            <span wire:loading.remove wire:target="simpan">
-                                <i class="bi bi-check2-circle"></i>
-                                Daftarkan rombongan
-                            </span>
-                            <span wire:loading wire:target="simpan">
-                                <span class="dsb-putar is-kecil me-2" aria-hidden="true"></span>Menyimpan…
-                            </span>
-                        </button>
+                        {{-- Tombol utamanya DISEMBUNYIKAN selama pertanyaan
+                             kembaran belum dijawab, dan itu bukan hiasan:
+                             penanda paksa dikirim begitu kembaran tercatat,
+                             jadi tombol ini — yang tulisannya tidak menyebut
+                             apa pun soal rombongan kedua — akan menerobos
+                             penjaganya diam-diam. Jawabannya harus lewat
+                             tombol yang menyatakan apa yang dipilih. --}}
+                        @if (! $kembaran)
+                            <button type="button" wire:click="simpan" wire:loading.attr="disabled"
+                                wire:target="simpan" class="dsb-tombol is-utama">
+                                <span wire:loading.remove wire:target="simpan">
+                                    <i class="bi bi-check2-circle"></i>
+                                    Daftarkan rombongan
+                                </span>
+                                <span wire:loading wire:target="simpan">
+                                    <span class="dsb-putar is-kecil me-2" aria-hidden="true"></span>Menyimpan…
+                                </span>
+                            </button>
+                        @endif
                     </div>
                 </div>
             </div>

@@ -136,7 +136,7 @@ Detail Sewa Kendaraan || lemon
                     {{-- Jalan ke jejak pesanan INI, bukan ke seluruh jejak:
                          kodenya dibawa di alamat, jadi yang terbuka sudah
                          tersaring. --}}
-                    <a href="{{ route('admin.orcha.jejak-audit', ['cari' => $sewa['kode']]) }}"
+                    <a href="{{ route('admin.orcha.jejak-audit', ['kode' => $sewa['kode']]) }}"
                         class="dsb-tombol is-lembut orcha-aksi-sewa" style="--ikon: #7c3aed"
                         title="Siapa mengubah apa pada pesanan ini">
                         <i class="bi bi-clock-history"></i><span>Jejak</span>

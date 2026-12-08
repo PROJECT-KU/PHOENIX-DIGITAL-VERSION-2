@@ -89,10 +89,44 @@ class OrchaPendaftaranDetail extends Component
     /** Hasil pembuatan terakhir: tautan, nominal, dan kapan matinya. */
     public array $tagihanDoku = [];
 
+    /**
+     * Jejak pendaftaran ini, dibuka atas permintaan.
+     *
+     * Pertanyaan "siapa yang mengubah ini, dan kapan" sampai sekarang dijawab
+     * dengan berpindah ke layar Jejak Audit lalu MENCARI kodenya — dan
+     * pencarian bebas itu ikut menjaring baris milik pendaftaran lain yang
+     * kebetulan menyebut kode ini di kalimatnya.
+     *
+     * Ditutup secara bawaan, dan itu bukan kehati-hatian berlebih: halaman ini
+     * sudah memanggil Orcha untuk datanya, dan satu panggilan lagi pada setiap
+     * penggambaran membuat seluruh layar menunggu sesuatu yang biasanya tidak
+     * dibaca siapa pun.
+     */
+    public bool $bukaRiwayat = false;
+
+    /** @var array<int, array<string, mixed>>|null */
+    private ?array $riwayatMuat = null;
+
+    /**
+     * Formulirnya diminta terbuka lewat ?bayar=1.
+     *
+     * Dipakai lembar serah terima di Daftarkan Rombongan: DP study tour
+     * hampir selalu ditransfer di hari rombongannya didaftarkan — sering
+     * sebelum admin menutup layarnya — dan sebelum ini mencatatnya berarti
+     * mencari pendaftaran yang baru saja dibuat di daftar, membukanya, lalu
+     * menekan satu tombol lagi.
+     *
+     * Sengaja TIDAK publik: ini permintaan sekali pakai milik permintaan HTTP
+     * pertama. Dijadikan properti Livewire, ia bertahan dan formulirnya
+     * terbuka sendiri lagi setiap kali admin menutupnya.
+     */
+    private bool $mintaFormulirBayar = false;
+
     public function mount(int $pendaftaran): void
     {
         $this->pendaftaranId = $pendaftaran;
         $this->kosongkanBayar();
+        $this->mintaFormulirBayar = request()->boolean('bayar');
     }
 
     private function kosongkanBayar(): void
@@ -117,6 +151,27 @@ class OrchaPendaftaranDetail extends Component
         // Atas nama pengirim hampir selalu si pemesan. Diisikan lebih dulu
         // supaya yang paling sering benar tidak perlu diketik tiap kali.
         $this->bayar['atas_nama_pengirim'] = (string) ($this->data['nama'] ?? '');
+
+        /*
+         | Jenis dan nominalnya diisikan dari tagihan, bukan dikosongkan.
+         |
+         | Angka yang admin ketik di sini bukan angka bebas: ia sedang
+         | mencocokkan mutasi rekening dengan tagihan yang Orcha sudah hitung
+         | — besaran DP-nya, atau sisa yang belum masuk. Mengetiknya ulang
+         | berarti mengetik ulang angka yang sudah tertulis di layar yang
+         | sama, dan pada angka jutaan itulah satu digit paling mudah hilang.
+         |
+         | Tetap boleh disunting: transfer sering datang tidak persis sebesar
+         | tagihan — dicicil, atau dibulatkan panitia.
+         */
+        $jenis = (string) ($this->data['tagihan']['jenis_disarankan'] ?? 'dp');
+        $this->bayar['jenis'] = $jenis;
+
+        $saran = (int) ($this->data['tagihan'][$jenis === 'dp' ? 'dp' : 'sisa'] ?? 0);
+
+        if ($saran > 0) {
+            $this->bayar['nominal'] = $this->keRupiah($saran);
+        }
 
         $this->bukaBayar = true;
         $this->resetValidation();
@@ -164,6 +219,53 @@ class OrchaPendaftaranDetail extends Component
     {
         $this->bukaBantu = false;
         $this->tagihanDoku = [];
+    }
+
+    public function togelRiwayat(): void
+    {
+        $this->bukaRiwayat = ! $this->bukaRiwayat;
+    }
+
+    /**
+     * Jejak yang disaring PADA KODE, bukan lewat pencarian bebas.
+     *
+     * Penyaring kode mencocokkan kolomnya sendiri; pencarian bebas
+     * mencocokkan kalimat ringkasannya juga, jadi ia memulangkan baris milik
+     * pendaftaran lain yang menyebut kode ini — misalnya pemindahan rombongan,
+     * yang ringkasannya memuat kode asal DAN kode tujuan. Daftar audit yang
+     * mencampur dua benda lebih buruk daripada tidak ada daftarnya.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function riwayatPendaftaran(): array
+    {
+        if (! $this->bukaRiwayat) {
+            return [];
+        }
+
+        if ($this->riwayatMuat !== null) {
+            return $this->riwayatMuat;
+        }
+
+        $kode = (string) ($this->data['kode'] ?? '');
+
+        if ($kode === '') {
+            return $this->riwayatMuat = [];
+        }
+
+        try {
+            $hasil = $this->orcha()->ambil('/jejak-audit', [
+                'kode' => $kode,
+                'per_halaman' => 30,
+            ]);
+
+            return $this->riwayatMuat = array_values($hasil['data'] ?? []);
+        } catch (OrchaTidakTerjangkau) {
+            // Dibiarkan kosong, TANPA menimpa $this->galat: yang gagal cuma
+            // satu kartu tambahan, dan menaruh pesan merah di kepala halaman
+            // membuat admin menyangka data pendaftarannya sendiri bermasalah.
+            return $this->riwayatMuat = [];
+        }
     }
 
     /** Pilihan channel yang ditawarkan, apa kata Orcha. */
@@ -1279,6 +1381,15 @@ class OrchaPendaftaranDetail extends Component
         $this->data = $hasil['data'] ?? [];
 
         $this->data['riwayat_penggantian'] = $this->bernama($this->data['riwayat_penggantian'] ?? []);
+
+        /*
+         | Dibuka DI SINI, bukan di mount(): nominal sarannya datang dari
+         | $this->data, dan data itu baru ada setelah baris di atas.
+         */
+        if ($this->mintaFormulirBayar) {
+            $this->mintaFormulirBayar = false;
+            $this->bukaFormulirBayar();
+        }
 
         return view('livewire.pages.admin.orcha.pendaftaran.detail', [
             'pilihanPesan' => $this->pilihanPesan(),

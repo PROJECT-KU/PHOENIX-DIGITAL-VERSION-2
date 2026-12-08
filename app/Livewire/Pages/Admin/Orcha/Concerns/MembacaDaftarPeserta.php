@@ -25,7 +25,7 @@ trait MembacaDaftarPeserta
      * Menguraikan baris mentah jadi peserta.
      *
      * @param  array<int, string>  $mentah
-     * @return array<int, array{nama: string, titik_jemput: string, gantikan: ?string}>
+     * @return array<int, array{nama: string, titik_jemput: string, gantikan: ?string, jenis_kelamin: string}>
      */
     protected function uraikanPeserta(array $mentah, bool $dariBerkas = false): array
     {
@@ -47,6 +47,54 @@ trait MembacaDaftarPeserta
                 $nama = trim((string) ($bagian[0] ?? ''));
 
                 /*
+                 | Jenis kelamin DIANGKAT dari deretan kolom, bukan dibaca dari
+                 | posisi tetap.
+                 |
+                 | Daftar sekolah datang dalam dua susunan yang sama-sama lazim:
+                 | "Nama | L/P | Titik jemput" dan "Nama | Titik jemput | L/P".
+                 | Mematok kolom kedua sebagai jenis kelamin membuat susunan
+                 | yang satu lagi mencatat empat puluh peserta berangkat dari
+                 | tempat bernama "L" — tanpa galat, dan ketahuannya saat bus
+                 | menjemput.
+                 |
+                 | Yang ketemu dicabut dari deretan, sehingga kolom sisanya
+                 | tetap bergeser seperti semula: yang pertama titik jemput,
+                 | yang kedua "Menggantikan".
+                 |
+                 | Ejaan hasilnya SAMA PERSIS dengan borang riwayat kesehatan.
+                 | Dua ejaan untuk hal yang sama membuat pembagian kamar membaca
+                 | separuh rombongan sebagai belum diisi.
+                 |
+                 | Yang TIDAK tertulis dibiarkan kosong. Pembagian kamar tidak
+                 | pernah menebaknya dari nama — "Sri" dan "Dwi" dipakai kedua
+                 | jenis, dan menebak salah menaruh satu peserta di kamar yang
+                 | bukan haknya.
+                 */
+                $kelaminKata = [
+                    'l' => 'Laki-laki', 'lk' => 'Laki-laki', 'laki' => 'Laki-laki',
+                    'laki-laki' => 'Laki-laki', 'laki laki' => 'Laki-laki',
+                    'pria' => 'Laki-laki', 'male' => 'Laki-laki', 'm' => 'Laki-laki',
+                    'p' => 'Perempuan', 'pr' => 'Perempuan', 'perempuan' => 'Perempuan',
+                    'wanita' => 'Perempuan', 'female' => 'Perempuan', 'f' => 'Perempuan',
+                ];
+
+                $kelamin = '';
+                $sisa = [];
+
+                foreach (array_slice($bagian, 1) as $sel) {
+                    $isi = trim((string) $sel);
+                    $kata = $kelaminKata[mb_strtolower($isi)] ?? null;
+
+                    if ($kata !== null && $kelamin === '') {
+                        $kelamin = $kata;
+
+                        continue;
+                    }
+
+                    $sisa[] = $isi;
+                }
+
+                /*
                  | Penggantian boleh dinyatakan langsung di tempelan maupun berkas,
                  | memakai tanda panah: "Haha > Wiam".
                  |
@@ -63,8 +111,11 @@ trait MembacaDaftarPeserta
                 }
 
                 // Berkas boleh menyatakannya lewat kolom ketiga: "Menggantikan".
-                if ($dariBerkas && filled($bagian[2] ?? null)) {
-                    $gantikan = trim((string) $bagian[2]);
+                // Dihitung dari kolom SISA, supaya daftar yang menyelipkan L/P
+                // di tengah tidak membuat titik jemputnya terbaca sebagai nama
+                // orang yang digantikan.
+                if ($dariBerkas && filled($sisa[1] ?? null)) {
+                    $gantikan = $sisa[1];
                 }
 
                 // Penomoran daftar WhatsApp ikut terbuang: "1." "2)" "3 -".
@@ -72,8 +123,9 @@ trait MembacaDaftarPeserta
 
                 return [
                     'nama' => $nama,
-                    'titik_jemput' => trim((string) ($bagian[1] ?? '')),
+                    'titik_jemput' => (string) ($sisa[0] ?? ''),
                     'gantikan' => $gantikan,
+                    'jenis_kelamin' => $kelamin,
                 ];
             })
             ->filter(fn ($baris) => $baris['nama'] !== '')

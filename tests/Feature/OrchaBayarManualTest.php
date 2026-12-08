@@ -137,15 +137,48 @@ test('nominal, bank, dan atas nama wajib', function () {
      | Bank dan atas nama yang dipakai mencocokkan dengan mutasi rekening saat
      | ada yang mempersoalkan. Catatan uang tanpa asal-usulnya cuma angka yang
      | harus dipercaya.
+     |
+     | Nominal dan atas nama DIKOSONGKAN dengan sengaja di sini: keduanya kini
+     | terisi sendiri saat formulirnya dibuka (lihat dua uji di bawah), jadi
+     | aturan wajibnya cuma kelihatan kalau admin menghapusnya — dan itu
+     | memang bisa terjadi, karena kedua isian itu boleh disunting.
      */
     Livewire::actingAs(adminBayar())
         ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
         ->call('bukaFormulirBayar')
+        ->set('bayar.nominal', '')
         ->set('bayar.atas_nama_pengirim', '')
         ->call('catatBayar')
         ->assertHasErrors(['bayar.nominal', 'bayar.bank_pengirim', 'bayar.atas_nama_pengirim']);
 
     Http::assertNotSent(fn ($p) => $p->method() === 'POST');
+});
+
+test('nominal terisi sendiri sebesar tagihan yang Orcha sudah hitung', function () {
+    /*
+     | Angka di sini bukan angka bebas: admin sedang mencocokkan mutasi
+     | rekening dengan tagihan yang sudah tertulis di layar yang sama.
+     | Mengetiknya ulang berarti mengetik ulang angka jutaan — dan di situlah
+     | satu digit paling mudah hilang.
+     */
+    Livewire::actingAs(adminBayar())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->call('bukaFormulirBayar')
+        // pendaftaranPalsu(): jenis_disarankan 'dp', dp Rp 5.000.000.
+        // Tanpa awalan "Rp": awalannya sudah tercetak di sebelah isiannya,
+        // jadi kalau ikut ditulis di nilainya ia tampil dua kali.
+        ->assertSet('bayar.jenis', 'dp')
+        ->assertSet('bayar.nominal', '5.000.000');
+});
+
+test('nominal yang terisi sendiri tetap boleh disunting', function () {
+    // Transfer sering datang tidak persis sebesar tagihan: dicicil, atau
+    // dibulatkan panitia. Isian yang terkunci akan menghalangi pencatatannya.
+    Livewire::actingAs(adminBayar())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->call('bukaFormulirBayar')
+        ->set('bayar.nominal', '1000000')
+        ->assertSet('bayar.nominal', '1.000.000');
 });
 
 test('tanggal transfer di masa depan ditolak sebelum dikirim', function () {
