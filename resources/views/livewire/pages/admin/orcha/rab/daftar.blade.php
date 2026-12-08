@@ -639,6 +639,53 @@ RAB & Itinerary || lemon
                                                                 <i class="bi bi-link-45deg"></i>{{ $baris['kode_pendaftaran'] }}
                                                             </span>
                                                         @endif
+
+                                                        {{-- Yang TIDAK akan pernah menandai dirinya selesai.
+
+                                                             Trip yang sudah pulang dipindahkan ke "Selesai"
+                                                             sendiri tiap daftar ini dibuka — itulah penanda
+                                                             yang membuka rekap pengeluaran, dan tanpa
+                                                             penyapu itu satu-satunya trip yang pernah
+                                                             ditandai adalah trip yang kebetulan diingat.
+
+                                                             Penyapunya berhenti pada RAB tanpa tanggal, dan
+                                                             harus: tanpa tanggal tidak ada yang bisa
+                                                             disimpulkan, dan menebaknya dari tanggal dibuat
+                                                             akan menandai selesai trip yang justru masih
+                                                             bulan depan. Sisanya cuma bisa ditandai tangan,
+                                                             jadi barisnya mengatakan itu — bukan menunggu
+                                                             admin menyimpulkan sendiri kenapa yang satu
+                                                             berpindah dan yang lain tidak. --}}
+                                                        {{-- Syaratnya dihitung lebih dulu, bukan ditulis
+                                                             langsung di dalam percabangannya.
+
+                                                             Kondisi berkurung bersarang yang potongan awalnya
+                                                             SAMA dengan percabangan lain di berkas ini — di
+                                                             sini "(($baris['status'] ?? '') ..." yang juga
+                                                             dipakai tombol Versi di bawah — membuat penyisip
+                                                             penanda morph Livewire mencari kurung penutupnya
+                                                             lewat pencarian teks dari AWAL berkas. Yang ketemu
+                                                             potongan milik percabangan ini, jadi percabangan
+                                                             yang satunya kehilangan penanda pembukanya
+                                                             sementara penutupnya tetap bertanda. Halamannya
+                                                             tetap termuat; yang rusak setiap pembaruan Livewire
+                                                             sesudahnya, di Block.appendChild.
+
+                                                             Sebagai peubah, kurungnya seimbang sejak percobaan
+                                                             pertama dan pencarian itu tidak pernah jalan.
+
+                                                             CATATAN: nama direktif sengaja ditulis TANPA "@"
+                                                             di komentar ini. Penyisipnya membaca sumber mentah,
+                                                             komentar Blade ikut terbaca, dan sebuah penutup
+                                                             palsu di dalam komentar ikut diberi penanda. --}}
+                                                        @php($belumBertanggal = ($baris['status'] ?? '') === 'disetujui' && empty($baris['tanggal_mulai']))
+
+                                                        @if ($belumBertanggal)
+                                                            <span class="rb-fakta" style="--c: var(--dsb-awas)"
+                                                                title="Trip yang sudah pulang ditandai selesai sendiri, tetapi RAB ini belum punya tanggal mulai — buka rekapnya untuk menandainya tangan.">
+                                                                <i class="bi bi-calendar-x"></i>Tanpa tanggal
+                                                            </span>
+                                                        @endif
                                                     </span>
                                                 </span>
                                             </td>

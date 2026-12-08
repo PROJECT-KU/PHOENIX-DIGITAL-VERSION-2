@@ -44,6 +44,70 @@ Daftarkan Rombongan || lemon
         .dk-kotak.is-awas { background: #fffbeb; border-color: #fde68a; color: #92400e; }
         .dk-kotak.is-bahaya { background: #fef2f2; border-color: #fecaca; color: #9b2530; }
 
+        /* ===================== KARTU RAB =====================
+
+           Ubin angka RAB yang dipilih. Warnanya dari peubah dsb, bukan
+           heksa sendiri: kartu ini duduk di antara kartu-kartu dsb, dan
+           satu-satunya yang berwarna lain akan terbaca sebagai tempelan. */
+        .dk-rab {
+            border: 1px solid var(--dsb-tepi);
+            border-radius: 14px;
+            padding: 14px 16px;
+            background: #f8fafc;
+        }
+
+        .dk-rab-kepala {
+            display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+            margin-bottom: 8px;
+        }
+
+        /* ms-auto pada tombol "Lepas RAB" baru berlaku kalau barisnya memang
+           belum penuh; di ponsel ia turun ke baris sendiri dan rata kiri,
+           dan itu memang yang diinginkan. */
+        .dk-rab-judul {
+            font-weight: 700; font-size: .95rem; line-height: 1.4;
+            color: var(--dsb-tinta); margin-bottom: 12px;
+        }
+
+        /* 128px, bukan 150px — diukur, bukan ditaksir.
+
+           Di layar 390px ruang dalam kartunya tinggal 290px: dua kolom
+           150px berikut selanya butuh 316px, jadi auto-fit jatuh ke SATU
+           kolom dan kelima selnya menumpuk jadi kartu setinggi layar.
+           Dengan 128px keduanya muat (128+16+128 = 272), dan angka yang
+           dibandingkan admin berdiri berdampingan seperti di desktop. */
+        .dk-rab-angka {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+            gap: 10px 16px;
+        }
+
+        /* min-width: 0 pada selnya, bukan hanya pada petaknya.
+
+           Anak grid bawaannya min-width: auto, jadi sel berisi nama
+           pelanggan yang panjang melebarkan kolomnya melewati kartunya —
+           dan yang terjadi bukan teks terpotong melainkan gulir mendatar di
+           seluruh halaman. */
+        .dk-rab-sel { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+        .dk-rab-sel .lbl { font-size: .72rem; color: var(--dsb-redup); text-transform: uppercase; letter-spacing: .04em; }
+        .dk-rab-sel .nil { font-size: .9rem; font-weight: 700; color: var(--dsb-tinta); overflow-wrap: anywhere; }
+        .dk-rab-sel .nil.hijau { color: #15803d; }
+        .dk-rab-sel .nil.merah { color: #b91c1c; }
+
+        .dk-rab-ket {
+            margin: 12px 0 0; font-size: .78rem; line-height: 1.6;
+            color: var(--dsb-redup);
+        }
+
+        /* Centang "tanpa RAB": seluruh barisnya bisa diklik, bukan cuma
+           kotak 13 piksel di ujung kiri. */
+        .dk-tanpa {
+            display: flex; align-items: flex-start; gap: 9px;
+            font-size: .85rem; line-height: 1.6; color: var(--dsb-tinta);
+            cursor: pointer; margin: 0;
+        }
+        .dk-tanpa input { margin-top: 4px; flex-shrink: 0; }
+
         .orcha-serah {
             background: #f0fdf4;
             border: 1px solid #bbf7d0;
@@ -154,6 +218,33 @@ Daftarkan Rombongan || lemon
                         </div>
                     </div>
 
+                    {{-- RAB-nya disebut di lembar serah terima.
+
+                         Bukan hiasan: inilah satu-satunya tempat admin bisa
+                         melihat bahwa tautannya benar-benar jadi. Kalau yang
+                         tercetak di sini "tanpa RAB", rombongan ini tidak akan
+                         muncul di layar keuangan mana pun — dan mengetahuinya
+                         SEKARANG jauh lebih murah daripada mengetahuinya saat
+                         rekap pengeluaran dibuka berbulan kemudian. --}}
+                    @if (! empty($hasil['rab']['kode']))
+                        <div class="dsb-label-ket mb-2">
+                            <span class="dsb-lencana is-biru">
+                                <i class="bi bi-link-45deg"></i>{{ $hasil['rab']['kode'] }}
+                            </span>
+                            Tertaut ke RAB — rombongan ini sudah masuk Rekap Pengeluaran dan Keuangan Trip.
+                        </div>
+                    @else
+                        <div class="dk-kotak is-awas">
+                            <i class="bi bi-exclamation-triangle"></i>
+                            <span>
+                                <strong>Rombongan ini tidak tertaut RAB.</strong>
+                                Ia tidak akan muncul di Rekap Pengeluaran, Tunggakan, maupun Keuangan Trip.
+                                Masih bisa ditautkan belakangan dari halaman detailnya lewat
+                                <em>Ubah &rsaquo; Pindah paket</em>.
+                            </span>
+                        </div>
+                    @endif
+
                     <div class="orcha-serah p-3 p-lg-4 mb-3">
                         <div class="text-muted small mb-1">Kode pemesanan</div>
                         <div class="orcha-kode-serah mb-3">{{ $kode }}</div>
@@ -242,11 +333,220 @@ Daftarkan Rombongan || lemon
                 </div>
             </div>
 
+            {{-- ============ RAB ROMBONGAN INI ============
+
+                 Kartu pertama, dan itu disengaja: angka yang dipilih di sini
+                 menentukan isi dua kartu di bawahnya.
+
+                 Sebelum ada kartu ini, rombongan yang dicatat di layar ini
+                 lahir tanpa tautan ke rencana anggarannya. Yang hilang bukan
+                 kerapian: harga, modal, dan biaya tetapnya diketik ulang
+                 tangan padahal ketiganya sudah dihitung baris per baris di
+                 RAB, jadi laporan keuntungan membaca angka ketikan — bukan
+                 angka yang disepakati pelanggan.
+
+                 Akibat keduanya lebih sunyi lagi. Tanpa kode_pendaftaran
+                 terisi di RAB, rombongannya tidak pernah muncul di Rekap
+                 Pengeluaran, Tunggakan, maupun Keuangan Trip. Tripnya jalan,
+                 uang vendornya keluar, dan tidak satu pun layar keuangan tahu
+                 ia ada. --}}
             <div class="dsb-rak dsb-bagian">
                 <div class="dsb-kartu k-12 dk-kartu">
                     <div class="dsb-kartu-kepala dk-kepala">
                         <div class="dsb-kartu-kepala-kiri">
-                            <span class="dsb-ikon is-kecil" style="--c: #7c3aed"><span class="dk-nomor">1</span></span>
+                            <span class="dsb-ikon is-kecil" style="--c: #0284c7"><span class="dk-nomor">1</span></span>
+                            <div>
+                                <h2 class="dsb-kartu-judul">RAB rombongan ini</h2>
+                                <span class="dsb-kartu-sub">Yang sudah <strong>disetujui</strong> dan belum dipakai rombongan lain.
+                                Harga, modal, dan biaya tetapnya menyusul dari sini — satu sumber angka,
+                                bukan dua.</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="dsb-label">
+                                Pilih RAB
+                                @if (! $tanpaRab)<span class="dsb-wajib">*</span>@endif
+                            </label>
+
+                            <select wire:model.live="rabId"
+                                class="dsb-isian @error('rabId') is-galat @enderror"
+                                @disabled($tanpaRab)>
+                                <option value="" @selected($this->rabId === '')>Pilih RAB...</option>
+                                @foreach ($pilihanRab as $r)
+                                    <option value="{{ $r['id'] }}" @selected($this->rabId === (string) $r['id'])>
+                                        {{-- Dirakit di PHP, bukan ditempel dari direktif.
+
+                                             Percabangan yang menempel huruf — "org" lalu
+                                             langsung direktifnya — tidak pernah dikompilasi:
+                                             Blade membiarkannya apa adanya, dan penutupnya lalu
+                                             jadi syntax error. Pola yang sama sudah pernah
+                                             menjatuhkan halaman lain.
+
+                                             Nama direktif sengaja ditulis tanpa "@" di sini:
+                                             penyisip penanda morph Livewire membaca sumber
+                                             mentah, komentar ikut terbaca, dan penutup palsu di
+                                             dalamnya ikut diberi penanda. --}}
+                                        @php
+                                            $labelRab = $r['kode'].' · '.$r['judul'].' · '
+                                                .$r['jumlah_peserta'].' org'
+                                                .($r['tanggal_teks'] ? ' · '.$r['tanggal_teks'] : '');
+                                        @endphp
+                                        {{ $labelRab }}
+                                    </option>
+                                @endforeach
+                            </select>
+
+                            @error('rabId')
+                                <div class="dsb-galat">{{ $message }}</div>
+                            @enderror
+
+                            {{-- Daftar kosong DIJELASKAN, bukan dibiarkan jadi
+                                 pemilih yang cuma berisi "Pilih RAB...".
+
+                                 Dua sebabnya berbeda jauh dan nasihatnya pun
+                                 berbeda: belum ada yang disetujui, atau semuanya
+                                 sudah terpakai rombongan lain. Pemilih kosong
+                                 tanpa keterangan terbaca sebagai layar yang
+                                 rusak, dan yang membacanya memilih "tanpa RAB"
+                                 — tepat jalan keluar yang paling mahal. --}}
+                            @if ($pilihanRab === [])
+                                <div class="dk-kotak is-awas mt-2">
+                                    <i class="bi bi-exclamation-triangle"></i>
+                                    <span>
+                                        <strong>Belum ada RAB yang bisa dipakai.</strong>
+                                        Yang ditawarkan di sini hanya RAB berstatus <em>Disetujui</em> yang
+                                        belum dipakai rombongan lain.
+                                        <a href="{{ route('admin.orcha.rab') }}" wire:navigate>Buka daftar RAB</a>
+                                        untuk menyetujui atau membuatnya dulu.
+                                    </span>
+                                </div>
+                            @else
+                                <div class="dsb-label-ket">
+                                    {{ count($pilihanRab) }} RAB siap dipakai. Memilihnya mengisi sendiri jumlah
+                                    peserta, harga, modal, dan biaya tetap — dan menautkan rombongan ini ke
+                                    Rekap Pengeluaran serta Keuangan Trip.
+                                </div>
+                            @endif
+                        </div>
+
+                        {{-- Angka RAB-nya ditampilkan, bukan cuma dipakai.
+
+                             Inilah tempat admin memeriksa bahwa RAB yang
+                             dipilihnya memang RAB rombongan yang sedang
+                             ditangani — kode enam huruf di pemilih tidak cukup
+                             untuk itu, dan RAB yang salah pilih menghasilkan
+                             tagihan yang masuk akal untuk rombongan lain. --}}
+                        @if ($rabTerpilih)
+                            <div class="col-12">
+                                <div class="dk-rab">
+                                    <div class="dk-rab-kepala">
+                                        <span class="dsb-lencana is-biru">
+                                            <i class="bi bi-link-45deg"></i>{{ $rabTerpilih['kode'] }}
+                                        </span>
+                                        <span class="dsb-lencana is-abu">{{ $rabTerpilih['jenis_label'] }}</span>
+                                        <button type="button" wire:click="lepasRab"
+                                            class="dsb-tombol is-lembut is-mungil ms-auto">
+                                            <i class="bi bi-x-lg"></i><span>Lepas RAB</span>
+                                        </button>
+                                    </div>
+
+                                    <div class="dk-rab-judul">{{ $rabTerpilih['judul'] }}</div>
+
+                                    <div class="dk-rab-angka">
+                                        <div class="dk-rab-sel">
+                                            <span class="lbl">Pelanggan di RAB</span>
+                                            <span class="nil">{{ $rabTerpilih['nama_pelanggan'] ?: '—' }}</span>
+                                        </div>
+                                        <div class="dk-rab-sel">
+                                            <span class="lbl">Peserta</span>
+                                            <span class="nil">{{ $rabTerpilih['jumlah_peserta'] }} orang</span>
+                                        </div>
+                                        <div class="dk-rab-sel">
+                                            <span class="lbl">Harga per orang</span>
+                                            <span class="nil">Rp {{ number_format($rabTerpilih['harga_jual'], 0, ',', '.') }}</span>
+                                        </div>
+                                        <div class="dk-rab-sel">
+                                            {{-- Modal TOTAL, bukan per orang.
+
+                                                 Modal per orang sering nol dengan
+                                                 benar: Hiace dan homestay dibayar
+                                                 per rombongan, jadi seluruhnya
+                                                 masuk biaya tetap. "Rp 0/orang" di
+                                                 layar akan terbaca sebagai trip
+                                                 tanpa biaya. --}}
+                                            {{-- "Total modal", bukan "modal seluruh trip":
+                                                 label tiga kata membungkus jadi dua baris di
+                                                 kolom 128px, dan nilainya lalu turun sendiri
+                                                 sehingga angka-angka sebarisnya tidak lagi
+                                                 sejajar. Dua kata tetap menolak dibaca sebagai
+                                                 angka per orang. --}}
+                                            <span class="lbl">Total modal</span>
+                                            <span class="nil">Rp {{ number_format($rabTerpilih['modal_total'], 0, ',', '.') }}</span>
+                                        </div>
+                                        <div class="dk-rab-sel">
+                                            <span class="lbl">Untung di RAB</span>
+                                            <span class="nil {{ $rabTerpilih['untung'] < 0 ? 'merah' : 'hijau' }}">
+                                                Rp {{ number_format($rabTerpilih['untung'], 0, ',', '.') }}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <p class="dk-rab-ket">
+                                        Angka inilah yang dipakai — yang diketik di bawah diabaikan. Kalau ada yang
+                                        salah, betulkan di RAB-nya, jangan di sini: dua sumber untuk angka yang sama
+                                        suatu hari berselisih, dan yang satu pasti tertinggal.
+                                    </p>
+                                </div>
+                            </div>
+                        @endif
+
+                        {{-- Pernyataan sadar, bukan jalan pintas.
+
+                             Study tour yang disepakati di telepon kadang memang
+                             belum punya RAB, dan menolaknya sama sekali berarti
+                             rombongannya kembali dicatat di kertas. Tetapi ia
+                             harus DISEBUT — pola yang sama dengan "abaikan
+                             titik impas" di Orcha — supaya pertanyaan "kenapa
+                             trip ini tidak ada di Keuangan Trip?" punya
+                             jawaban, dan jawabannya ada di jejak audit. --}}
+                        <div class="col-12">
+                            <label class="dk-tanpa">
+                                {{-- @checked WAJIB di sini: markup dari server tidak
+                                     memuat keadaan centang yang diikat wire:model,
+                                     jadi centangan yang disetel dari sisi server
+                                     tergambar kosong. --}}
+                                <input type="checkbox" wire:model.live="tanpaRab" @checked($tanpaRab)>
+                                <span>
+                                    <strong>Rombongan ini memang tidak punya RAB.</strong>
+                                    Harga dan modalnya saya isi tangan di bawah.
+                                </span>
+                            </label>
+
+                            @if ($tanpaRab)
+                                <div class="dk-kotak is-bahaya mt-2">
+                                    <i class="bi bi-exclamation-octagon"></i>
+                                    <span>
+                                        <strong>Tanpa RAB, rombongan ini tidak akan muncul di layar keuangan
+                                        mana pun</strong> — bukan di Rekap Pengeluaran, bukan di Tunggakan,
+                                        bukan di Keuangan Trip. Tripnya tetap jalan dan uang vendornya tetap
+                                        keluar; yang tidak ada cuma jejaknya di laporan. Pilihan ini dicatat
+                                        di jejak audit atas nama Anda.
+                                    </span>
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="dsb-rak dsb-bagian">
+                <div class="dsb-kartu k-12 dk-kartu">
+                    <div class="dsb-kartu-kepala dk-kepala">
+                        <div class="dsb-kartu-kepala-kiri">
+                            <span class="dsb-ikon is-kecil" style="--c: #7c3aed"><span class="dk-nomor">2</span></span>
                             <div>
                                 <h2 class="dsb-kartu-judul">Paket dan pemesan</h2>
                                 <span class="dsb-kartu-sub">Siapa yang menghubungi, dan untuk trip yang mana.</span>
@@ -322,6 +622,50 @@ Daftarkan Rombongan || lemon
                             @error('paketId')
                                 <div class="dsb-galat">{{ $message }}</div>
                             @enderror
+
+                            {{-- Paket ini sendiri lahir dari RAB atau tidak.
+
+                                 Pertanyaan yang BERBEDA dari pemilih di atas:
+                                 yang di atas menanyakan RAB rombongan ini, yang di
+                                 sini menanyakan RAB paketnya. Paket yang diketik
+                                 langsung di borang paket tidak punya angka modal
+                                 yang bisa ditelusuri ke mana pun — bukan kesalahan,
+                                 tetapi keadaan yang harus bisa dikatakan dengan
+                                 terang daripada dibiarkan terbaca sebagai normal.
+
+                                 Tidak ditampilkan saat rombongannya sudah punya
+                                 RAB sendiri: di situ angkanya sudah pasti punya
+                                 asal, dan peringatan tentang paketnya cuma akan
+                                 membuat admin mengira ada yang salah. --}}
+                            @if ($paketId !== '' && ! $rabTerpilih)
+                                @if ($rabPaket === [])
+                                    <div class="dk-kotak is-awas mt-2">
+                                        <i class="bi bi-diagram-3"></i>
+                                        <span>
+                                            <strong>Paket ini tidak lahir dari RAB.</strong>
+                                            Angka modalnya tidak bisa ditelusuri ke rencana anggaran mana pun,
+                                            jadi untung yang dilaporkan nanti hanya sebaik angka yang diketik
+                                            di bawah.
+                                        </span>
+                                    </div>
+                                @elseif (! ($rabPaket['disetujui'] ?? false))
+                                    <div class="dk-kotak is-awas mt-2">
+                                        <i class="bi bi-hourglass-split"></i>
+                                        <span>
+                                            Paket ini dirakit dari <strong>{{ $rabPaket['kode'] }}</strong>, dan
+                                            RAB itu statusnya masih
+                                            <strong>{{ $rabPaket['status_label'] }}</strong> — belum disepakati
+                                            siapa pun. Angkanya masih boleh berubah.
+                                        </span>
+                                    </div>
+                                @else
+                                    <div class="dsb-label-ket">
+                                        <i class="bi bi-check2-circle text-success"></i>
+                                        Paket ini dirakit dari <strong>{{ $rabPaket['kode'] }}</strong>
+                                        ({{ $rabPaket['status_label'] }}).
+                                    </div>
+                                @endif
+                            @endif
                         </div>
 
                         {{-- Tanggal keberangkatan.
@@ -416,11 +760,23 @@ Daftarkan Rombongan || lemon
                 <div class="dsb-kartu k-12 dk-kartu">
                     <div class="dsb-kartu-kepala dk-kepala">
                         <div class="dsb-kartu-kepala-kiri">
-                            <span class="dsb-ikon is-kecil" style="--c: #0f766e"><span class="dk-nomor">2</span></span>
+                            <span class="dsb-ikon is-kecil" style="--c: #0f766e"><span class="dk-nomor">3</span></span>
                             <div>
                                 <h2 class="dsb-kartu-judul">Harga rundingan</h2>
-                                <span class="dsb-kartu-sub">Per orang, bukan per rombongan — seluruh sistem menghitung tagihan
-                                sebagai satuan dikali peserta.</span>
+                                {{-- Keterangannya BERGANTI saat RAB-nya terpilih.
+
+                                     Isian yang mati tanpa penjelasan terbaca sebagai
+                                     layar yang rusak, dan yang membacanya menekannya
+                                     berulang kali sebelum menyerah. --}}
+                                @if ($rabTerpilih)
+                                    <span class="dsb-kartu-sub">Terisi dari
+                                    <strong>{{ $rabTerpilih['kode'] }}</strong> dan tidak bisa diubah di sini —
+                                    betulkan di RAB-nya kalau ada yang salah. Lepas RAB-nya di atas untuk
+                                    mengisi tangan.</span>
+                                @else
+                                    <span class="dsb-kartu-sub">Per orang, bukan per rombongan — seluruh sistem menghitung tagihan
+                                    sebagai satuan dikali peserta.</span>
+                                @endif
                             </div>
                         </div>
                     </div>
@@ -439,6 +795,7 @@ Daftarkan Rombongan || lemon
                             <label class="dsb-label">Harga per orang</label>
                             <div class="orcha-rupiah">
                                 <input type="text" inputmode="numeric" wire:model.blur="hargaJual"
+                                    @disabled($rabTerpilih !== [])
                                     value="{{ $hargaJual }}" placeholder="750.000"
                                     class="dsb-isian @error('hargaJual') is-galat @enderror">
                             </div>
@@ -456,6 +813,7 @@ Daftarkan Rombongan || lemon
                             <label class="dsb-label">Modal per orang <span class="dsb-label-ket">(opsional)</span></label>
                             <div class="orcha-rupiah">
                                 <input type="text" inputmode="numeric" wire:model.blur="hargaModal"
+                                    @disabled($rabTerpilih !== [])
                                     value="{{ $hargaModal }}" placeholder="500.000"
                                     class="dsb-isian @error('hargaModal') is-galat @enderror">
                             </div>
@@ -479,6 +837,7 @@ Daftarkan Rombongan || lemon
                             </label>
                             <div class="orcha-rupiah">
                                 <input type="text" inputmode="numeric" wire:model.blur="biayaTetap"
+                                    @disabled($rabTerpilih !== [])
                                     value="{{ $biayaTetap }}" placeholder="3.000.000"
                                     class="dsb-isian @error('biayaTetap') is-galat @enderror">
                             </div>
@@ -531,7 +890,7 @@ Daftarkan Rombongan || lemon
                 <div class="dsb-kartu k-12 dk-kartu">
                     <div class="dsb-kartu-kepala dk-kepala">
                         <div class="dsb-kartu-kepala-kiri">
-                            <span class="dsb-ikon is-kecil" style="--c: #b45309"><span class="dk-nomor">3</span></span>
+                            <span class="dsb-ikon is-kecil" style="--c: #b45309"><span class="dk-nomor">4</span></span>
                             <div>
                                 <h2 class="dsb-kartu-judul">Peserta</h2>
                                 <span class="dsb-kartu-sub">Namanya yang masuk manifes panggil-nama dan yang dicocokkan saat

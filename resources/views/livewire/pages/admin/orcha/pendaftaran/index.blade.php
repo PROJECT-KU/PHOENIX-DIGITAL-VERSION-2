@@ -820,8 +820,21 @@ Pendaftaran Trip || lemon
                                                      Menelepon orang yang membayar tepat waktu dengan
                                                      nada penagihan merusak kesepakatan yang baru
                                                      dibuat. Tiga keadaan, tiga kalimat. --}}
+                                                {{-- Jumlah cicilan telat dihitung lebih dulu, bukan
+                                                     dibandingkan di dalam percabangannya.
+
+                                                     Penyisip penanda morph Livewire MELEWATI sebuah
+                                                     percabangan bila teks sesudahnya sampai "<"
+                                                     berikutnya memuat ">" — dan ">" di perbandingan
+                                                     baris berikutnya terhitung. Akibatnya percabangan
+                                                     luar kehilangan penanda pembukanya sementara
+                                                     penutupnya tetap bertanda; halamannya tetap
+                                                     termuat, tetapi setiap pembaruan Livewire
+                                                     sesudahnya rusak di Block.appendChild. --}}
+                                                @php($cicilanTelat = (int) ($angsuran['telat'] ?? 0))
+
                                                 @if ($angsuran)
-                                                    @if ($angsuran['telat'] > 0)
+                                                    @if ($cicilanTelat !== 0)
                                                         <span class="dsb-lencana is-merah"
                                                             title="Dicicil {{ $angsuran['jumlah_termin'] }} kali. {{ $angsuran['telat'] }} cicilan sudah lewat tanggalnya dan belum dibayar.">
                                                             <i class="bi bi-exclamation-triangle-fill"></i>

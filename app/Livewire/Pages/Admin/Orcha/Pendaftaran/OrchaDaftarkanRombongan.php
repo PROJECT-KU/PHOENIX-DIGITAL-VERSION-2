@@ -44,6 +44,35 @@ class OrchaDaftarkanRombongan extends Component
      */
     public string $keberangkatanId = '';
 
+    /**
+     * RAB yang jadi SUMBER ANGKA rombongan ini.
+     *
+     * Sampai sekarang harga, modal, dan biaya tetapnya diketik tangan di
+     * layar ini — padahal ketiganya sudah dihitung baris per baris di RAB.
+     * Dua sumber untuk angka yang sama, dan yang terbaca laporan keuntungan
+     * adalah yang diketik, bukan yang disepakati pelanggan.
+     *
+     * Akibat kedua lebih sunyi: tanpa RAB-nya tertaut, rombongan ini tidak
+     * pernah muncul di Rekap Pengeluaran, Tunggakan, maupun Keuangan Trip.
+     * Tripnya jalan, uang vendornya keluar, dan tidak satu pun layar
+     * keuangan tahu ia ada.
+     */
+    public string $rabId = '';
+
+    /**
+     * Pernyataan sadar bahwa rombongan ini memang tidak punya RAB.
+     *
+     * Bukan jalan pintas: study tour yang disepakati di telepon kadang
+     * memang belum punya rencana anggaran, dan menolaknya sama sekali
+     * berarti rombongannya kembali dicatat di kertas. Tetapi ia harus
+     * DISEBUT — pola yang sama dengan abaikan_impas di Orcha — supaya
+     * "kenapa trip ini tidak ada di Keuangan Trip?" punya jawaban.
+     */
+    public bool $tanpaRab = false;
+
+    /** Isi RAB yang sedang dipilih; dipakai layar menampilkan angkanya. */
+    public array $rabTerpilih = [];
+
     public string $nama = '';
 
     public string $whatsapp = '';
@@ -308,6 +337,134 @@ class OrchaDaftarkanRombongan extends Component
     }
 
     /**
+     * Daftar RAB yang siap dipakai — disetujui dan belum dipakai siapa pun.
+     *
+     * Disimpan sebentar di cache, BUKAN di properti publik: 200 baris berisi
+     * lima belas medan akan ikut bolak-balik di tiap permintaan Livewire,
+     * dan isian nama peserta jadi terasa berat justru di rombongan besar
+     * yang paling butuh layar ini.
+     *
+     * Kegagalannya TIDAK disimpan — pola yang sama dengan rujukan(): jawaban
+     * kosong dari Orcha yang sedang bermasalah akan membuat pemilihnya
+     * tampak kosong satu menit penuh, dan admin membacanya sebagai "tidak
+     * ada RAB yang disetujui" lalu memilih "tanpa RAB".
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function pilihanRab(): array
+    {
+        if ($this->rabMuat !== null) {
+            return $this->rabMuat;
+        }
+
+        $tersimpan = cache()->get('orcha.rab.siap-pendaftaran');
+
+        if (is_array($tersimpan) && $tersimpan !== []) {
+            return $this->rabMuat = $tersimpan;
+        }
+
+        try {
+            $daftar = $this->orcha()->ambil('/rab/siap-pendaftaran')['data'] ?? [];
+        } catch (OrchaTidakTerjangkau) {
+            return $this->rabMuat = [];
+        }
+
+        if ($daftar !== []) {
+            cache()->put('orcha.rab.siap-pendaftaran', $daftar, now()->addSeconds(60));
+        }
+
+        return $this->rabMuat = $daftar;
+    }
+
+    /** Dimuat sekali per permintaan; private supaya tidak ikut diserialkan. */
+    private ?array $rabMuat = null;
+
+    /**
+     * Angka dan identitas pemesan MENYUSUL dari RAB yang dipilih.
+     *
+     * Yang disalin bukan kenyamanan: harga per orang di RAB hanya sah untuk
+     * jumlah kepala yang dipakai menghitungnya, jadi Orcha menolak kiriman
+     * yang jumlahnya berbeda. Mengisinya sendiri berarti admin diminta
+     * menyalin empat angka tanpa salah satu pun keliru, lalu ditolak dengan
+     * pesan yang tidak menyebut angka mana yang salah.
+     *
+     * Nama pemesan dan nomornya TIDAK ditimpa bila sudah diketik: yang
+     * tercatat di RAB kadang nama sekolahnya, sedangkan yang memegang
+     * telepon panitianya.
+     */
+    public function updatedRabId(): void
+    {
+        $this->rabTerpilih = collect($this->pilihanRab())
+            ->firstWhere('id', (int) $this->rabId) ?? [];
+
+        if ($this->rabTerpilih === []) {
+            return;
+        }
+
+        $r = $this->rabTerpilih;
+
+        $this->tanpaRab = false;
+
+        // Paketnya menyusul HANYA bila RAB-nya memang sudah punya. RAB
+        // private trip biasanya belum — paketnya dibuat belakangan sebagai
+        // wadah supaya pendaftarannya punya tempat.
+        if (! empty($r['travel_package_id'])) {
+            $this->paketId = (string) $r['travel_package_id'];
+            $this->updatedPaketId();
+        }
+
+        $this->jumlahPeserta = (int) ($r['jumlah_peserta'] ?? 1);
+        $this->hargaJual = $this->keRupiah((int) ($r['harga_jual'] ?? 0));
+        $this->hargaModal = $this->keRupiah((int) ($r['harga_modal'] ?? 0));
+        $this->biayaTetap = $this->keRupiah((int) ($r['biaya_tetap'] ?? 0));
+
+        $this->nama = $this->nama ?: (string) ($r['nama_pelanggan'] ?? '');
+        $this->whatsapp = $this->whatsapp ?: (string) ($r['whatsapp'] ?? '');
+        $this->email = $this->email ?: (string) ($r['email'] ?? '');
+
+        $this->resetValidation(['rabId', 'jumlahPeserta', 'paketId']);
+    }
+
+    /** Melepas RAB-nya; angka yang tersalin DIBIARKAN supaya tidak hilang. */
+    public function lepasRab(): void
+    {
+        $this->rabId = '';
+        $this->rabTerpilih = [];
+        $this->resetValidation('rabId');
+    }
+
+    public function updatedTanpaRab(): void
+    {
+        if ($this->tanpaRab) {
+            $this->lepasRab();
+        }
+    }
+
+    /**
+     * RAB di belakang paket yang sedang dipilih, menurut rujukan.
+     *
+     * Menjawab pertanyaan yang berbeda dari pilihanRab(): bukan "RAB mana
+     * yang mau dipakai rombongan ini", melainkan "paket ini sendiri lahir
+     * dari rencana anggaran atau diketik langsung di borang paket". Paket
+     * yang diketik langsung tidak punya angka modal yang bisa ditelusuri ke
+     * mana pun, dan itu keadaan yang harus bisa dikatakan layar dengan
+     * terang — bukan dibiarkan terbaca sebagai normal.
+     *
+     * @return array<string, mixed>
+     */
+    public function rabPaket(): array
+    {
+        if ($this->paketId === '') {
+            return [];
+        }
+
+        $paket = collect($this->rujukan('paket_wisata'))
+            ->firstWhere('id', (int) $this->paketId);
+
+        return $paket['rab'] ?? [];
+    }
+
+    /**
      * Rombongan yang bisa dipilih untuk paket yang sedang dipilih.
      *
      * Yang sudah DITUTUP ikut ditawarkan: admin kerap memasukkan rombongan
@@ -360,6 +517,24 @@ class OrchaDaftarkanRombongan extends Component
          | pernah dipertanyakan siapa pun.
          */
         $banyakTanggal = count($this->keberangkatanPaket()) > 1;
+
+        /*
+         | RAB-nya wajib dipilih, ATAU ketiadaannya dinyatakan.
+         |
+         | Ditahan di sini — sebelum satu pun baris dibuat — karena yang
+         | hilang kalau dilewatkan tidak kelihatan sampai berbulan kemudian:
+         | rombongannya tetap dapat kode pemesanan, tetap bisa mengisi
+         | riwayat kesehatan, tetap masuk manifes. Yang tidak ada cuma
+         | dirinya di seluruh layar keuangan, dan tidak ada satu pun pesan
+         | yang pernah mengatakannya.
+         */
+        if ($this->rabId === '' && ! $this->tanpaRab) {
+            $this->addError('rabId',
+                'Pilih RAB yang sudah disetujui untuk rombongan ini. Kalau rombongannya memang '
+                .'belum punya RAB, centang dulu pernyataannya di bawah pemilih.');
+
+            return;
+        }
 
         $this->validate([
             'paketId' => 'required',
@@ -419,6 +594,7 @@ class OrchaDaftarkanRombongan extends Component
             $hasil = $this->orcha()->kirim('/pendaftaran', array_filter([
                 'travel_package_id' => (int) $this->paketId,
                 'keberangkatan_id' => $this->keberangkatanId !== '' ? (int) $this->keberangkatanId : null,
+                'rab_id' => $this->rabId !== '' ? (int) $this->rabId : null,
                 'nama' => $this->nama,
                 'whatsapp' => $this->whatsapp,
                 'email' => $this->email ?: null,
@@ -449,7 +625,19 @@ class OrchaDaftarkanRombongan extends Component
         // muncul di rombongan berikutnya.
         $this->reset(['paketId', 'keberangkatanId', 'nama', 'whatsapp', 'email', 'jumlahPeserta',
             'pendampingGratis', 'hargaJual', 'hargaModal', 'biayaTetap', 'titikJemput', 'catatan',
-            'berkasPeserta', 'hasil']);
+            'berkasPeserta', 'hasil', 'rabId', 'rabTerpilih', 'tanpaRab']);
+
+        /*
+         | Daftar RAB-nya dibuang dari cache, bukan dipakai ulang.
+         |
+         | RAB yang baru saja terpakai rombongan sebelumnya masih ada di
+         | salinan satu menitan itu — dan rombongan berikutnya akan
+         | menawarkannya lagi, lalu ditolak Orcha dengan "sudah dipakai
+         | pendaftaran". Penolakan yang benar, tetapi muncul setelah seluruh
+         | daftar peserta diketik ulang.
+         */
+        cache()->forget('orcha.rab.siap-pendaftaran');
+        $this->rabMuat = null;
 
         $this->jumlahPeserta = 1;
         $this->pendampingGratis = 0;
@@ -461,6 +649,8 @@ class OrchaDaftarkanRombongan extends Component
     {
         return view('livewire.pages.admin.orcha.pendaftaran.daftarkan', [
             'pilihanPaket' => $this->rujukan('paket_wisata'),
+            'pilihanRab' => $this->pilihanRab(),
+            'rabPaket' => $this->rabPaket(),
         ])->layout('livewire.layout.templateindex');
     }
 }

@@ -36,6 +36,7 @@ function palsukanRujukanPaket(array $keberangkatan): void
     ]);
 
     cache()->forget('orcha.rujukan');
+    cache()->forget('orcha.rab.siap-pendaftaran');
 }
 
 /** @return array<int, array<string, mixed>> */
@@ -58,6 +59,10 @@ test('tanggal keberangkatan ikut terkirim saat admin mendaftarkan rombongan', fu
 
     Livewire::actingAs(adminPeserta())
         ->test(OrchaDaftarkanRombongan::class)
+        // Yang diuji tanggalnya, bukan tautan RAB-nya — penjaga RAB berdiri
+        // sebelum validasi, jadi tanpa pernyataan ini galat yang terbaca
+        // cuma rabId. Jalur RAB-nya diuji di OrchaRombonganRabTest.
+        ->set('tanpaRab', true)
         ->set('paketId', '7')
         ->set('keberangkatanId', '3')
         ->set('nama', 'Bu Rina')
@@ -77,6 +82,7 @@ test('paket bertanggal banyak menolak disimpan tanpa memilih tanggal', function 
     // Dibiarkan kosong, Orcha menaruhnya di rombongan terdekat tanpa bertanya.
     Livewire::actingAs(adminPeserta())
         ->test(OrchaDaftarkanRombongan::class)
+        ->set('tanpaRab', true)
         ->set('paketId', '7')
         ->set('keberangkatanId', '')
         ->set('nama', 'Bu Rina')

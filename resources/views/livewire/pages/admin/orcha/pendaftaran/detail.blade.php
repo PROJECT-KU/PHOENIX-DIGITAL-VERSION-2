@@ -1446,7 +1446,22 @@ Detail Pendaftaran || lemon
                  | Yang menentukan ANGKANYA, bukan ada tidaknya rekening.
                  */
                 $perkiraan = $pembatalan['perkiraan'] ?? null;
-                $adaKembali = ($perkiraan['kembali'] ?? 0) > 0;
+
+                /*
+                 | Dibalik jadi "0 <", dan itu BUKAN gaya penulisan.
+                 |
+                 | Penyisip penanda morph Livewire melewati sebuah percabangan
+                 | bila teks sesudahnya — sampai "<" berikutnya — memuat ">".
+                 | Dengan "... > 0" di sini, ">" itu terbaca oleh percabangan
+                 | dua baris di atas blok ini maupun penutup blok sebelumnya:
+                 | keduanya kehilangan penandanya, dan seluruh kartu Pengajuan
+                 | Pembatalan rusak di Block.appendChild pada pembaruan
+                 | Livewire berikutnya — tanpa galat saat halaman dimuat.
+                 |
+                 | Ditulis "0 <", pemindaiannya berhenti tepat di "<" ini dan
+                 | tidak pernah sampai ke tanda bandingnya. Artinya sama persis.
+                 */
+                $adaKembali = 0 < ($perkiraan['kembali'] ?? 0);
                 $sudahDikirim = ($pembatalan['status'] ?? '') === 'dana_dikirim';
             @endphp
 

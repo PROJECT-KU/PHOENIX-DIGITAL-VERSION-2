@@ -41,8 +41,21 @@ beforeEach(function () {
     config()->set('orcha.url', 'https://orcha.test/api/v1');
     config()->set('orcha.kunci', 'kunci-uji');
     cache()->forget('orcha.rujukan');
+    cache()->forget('orcha.rab.siap-pendaftaran');
 
     Http::fake(function ($permintaan) {
+        /*
+         | Daftar RAB siap pakai — dipanggil layarnya tiap kali digambar.
+         |
+         | Harus diperiksa SEBELUM cabang mana pun yang memulangkan bentuk
+         | rujukan: tanpa cabangnya, panggilan ini jatuh ke balasan terakhir
+         | dan layar mengira daftar RAB-nya berisi 'status_pendaftaran' serta
+         | 'paket_wisata' — lalu mati saat membaca $r['kode'].
+         */
+        if (str_contains($permintaan->url(), '/rab/siap-pendaftaran')) {
+            return Http::response(['data' => config('uji.rab_siap', [])]);
+        }
+
         if (str_contains($permintaan->url(), '/pendaftaran') && $permintaan->method() === 'POST') {
             return Http::response(['data' => [
                 'id' => 12, 'kode' => 'OT-0309-K7QMXV', 'nama' => 'Panitia Sekolah',
@@ -85,7 +98,18 @@ beforeEach(function () {
 
 function isiRombongan($halaman)
 {
+    /*
+     | tanpaRab DINYATAKAN, bukan dibiarkan kosong.
+     |
+     | Sejak rombongan wajib tertaut RAB — kalau tidak ia hilang dari Rekap
+     | Pengeluaran, Tunggakan, dan Keuangan Trip tanpa satu pun galat —
+     | menyimpan tanpa memilih RAB ditahan di layar. Uji di berkas ini
+     | menguji hal lain (tempelan nama, format rupiah, kuota tanggal), jadi
+     | semuanya mengambil jalan "memang tanpa RAB" dengan sengaja; jalur
+     | RAB-nya sendiri diuji di OrchaRombonganRabTest.
+     */
     return $halaman
+        ->set('tanpaRab', true)
         ->set('paketId', '5')
         ->set('nama', 'Panitia Sekolah')
         ->set('whatsapp', '081234567890')
@@ -258,10 +282,32 @@ test('titik jemput utama menular ke tiap baris yang ditempel', function () {
 });
 
 test('paket, nama, dan nomor wajib', function () {
+    // tanpaRab dulu: penjaga RAB berdiri SEBELUM validasi, jadi tanpa ini
+    // yang diperiksa cuma galat rabId dan ketiga medan ini tidak pernah
+    // sampai divalidasi.
     Livewire::actingAs(adminRombongan())
         ->test(OrchaDaftarkanRombongan::class)
+        ->set('tanpaRab', true)
         ->call('simpan')
         ->assertHasErrors(['paketId', 'nama', 'whatsapp']);
+});
+
+test('menyimpan tanpa menyebut RAB sama sekali ditahan', function () {
+    /*
+     | Penjaganya berdiri lebih dulu daripada validasi medan lain, dan itu
+     | disengaja: yang hilang kalau dilewatkan tidak kelihatan sampai
+     | berbulan kemudian, saat rekap pengeluaran dibuka dan rombongan ini
+     | tidak ada di sana.
+     */
+    Livewire::actingAs(adminRombongan())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '5')
+        ->set('nama', 'Panitia Sekolah')
+        ->set('whatsapp', '081234567890')
+        ->call('simpan')
+        ->assertHasErrors('rabId');
+
+    Http::assertNotSent(fn ($p) => $p->method() === 'POST');
 });
 
 test('nama peserta yang lebih banyak daripada jumlahnya ditahan', function () {
@@ -288,6 +334,7 @@ test('nama peserta boleh menyusul, jumlahnya saja yang harus benar', function ()
      */
     Livewire::actingAs(adminRombongan())
         ->test(OrchaDaftarkanRombongan::class)
+        ->set('tanpaRab', true)
         ->set('paketId', '5')
         ->set('nama', 'Panitia Sekolah')
         ->set('whatsapp', '081234567890')

@@ -36,6 +36,12 @@ function berkasPenandaAdmin(): array
         // terbukti sempat timpang tanpa ada yang melihat (14 Nov 2026).
         'orcha/rab/partials/*.blade.php',
         'orcha/partials/*.blade.php',
+        // Layar Pendaftaran: tidak tercakup pola mana pun sampai sekarang,
+        // dan di sanalah layar terpanjang Orcha hidup (detail, 3.000 baris).
+        // Masuk setelah pemilih RAB di layar Daftarkan membuat penanda
+        // daftar RAB timpang — yang ketahuan cuma karena berkas RAB-nya
+        // kebetulan sudah dijaga.
+        'orcha/pendaftaran/*.blade.php',
         // Layar Paket Wisata: daftarnya dipindahkan ke bahasa rupa dasbor dan
         // borangnya memikul pengelola tanggal keberangkatan — dua berkas yang
         // penuh @if bersarang, dan keduanya tidak tercakup pola mana pun di
