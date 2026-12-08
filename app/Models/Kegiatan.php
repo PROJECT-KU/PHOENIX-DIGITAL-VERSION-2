@@ -207,6 +207,20 @@ class Kegiatan extends Model
     public int $jumlahPeserta = 0;
 
     /**
+     * Peran yang boleh membaca rincian kegiatan SIAPA PUN.
+     *
+     * Hanya `administrator`. Peran `Admin` TIDAK termasuk: ia diperlakukan
+     * sama seperti `karyawan`, yakni melihat baloknya di kalender tetapi
+     * bukan isinya. Dicocokkan tanpa membedakan huruf besar-kecil supaya
+     * `Administrator` ikut terbaca — tetapi `Admin` tetap di luar, karena
+     * yang dibandingkan nama perannya secara utuh, bukan awalannya.
+     *
+     * Nama peran di DB produksi: `Admin` (1 akun), `administrator` (1 akun),
+     * `karyawan` (8 akun) — BUKAN `admin`/`admin-mimin` yang dipakai seeder.
+     */
+    public const PERAN_LIHAT_SEMUA = ['administrator'];
+
+    /**
      * Bolehkah orang ini membaca rincian kegiatan ini?
      *
      * Tiga jalan, dan ketiganya menjawab pertanyaan yang sama: apakah
@@ -215,11 +229,17 @@ class Kegiatan extends Model
      *  - PEMBUATNYA. Orang yang menjadwalkan rapat jelas perlu membacanya,
      *    meski lupa mencentang namanya sendiri.
      *  - PESERTANYA. Ini intinya.
-     *  - Pemegang edit_kegiatan. Ia memang mengurus kalender dan bisa membuka
-     *    borang ubah kegiatan apa pun; menyembunyikan isinya di kalender
-     *    hanya memindahkan bacaannya ke borang itu, tanpa menutup apa pun.
-     *    Polanya sama dengan rincian cuti yang dibuka ke pemegang
-     *    approve_cuti di KegiatanKalender::agendaCuti().
+     *  - Peran `administrator`. Satu orang yang memang memegang seluruh
+     *    sistem.
+     *
+     * Yang SENGAJA tidak lagi menjadi jalan masuk: izin `edit_kegiatan`.
+     * Pemegangnya bisa membuka borang ubah kegiatan apa pun, jadi dulu
+     * menutup isinya di kalender dianggap cuma memindahkan bacaannya. Tetapi
+     * izin itu dipegang juga oleh `Admin`, dan kalender yang terbuka ke semua
+     * admin bukan yang diminta: rapat satu divisi tidak otomatis urusan
+     * divisi lain. Kalau pemegang `edit_kegiatan` memang perlu membaca
+     * rinciannya, borang ubahnyalah yang harus ditutup, bukan kalendernya
+     * yang dibuka.
      *
      * Relasi peserta DIANGGAP sudah dimuat. Tidak memuatnya berarti satu
      * kueri per balok, dan kalender sebulan punya puluhan balok.
@@ -234,7 +254,11 @@ class Kegiatan extends Model
             return true;
         }
 
-        if ($orang->hasPermission('edit_kegiatan')) {
+        if ($orang->role && in_array(
+            strtolower((string) $orang->role->name),
+            self::PERAN_LIHAT_SEMUA,
+            true,
+        )) {
             return true;
         }
 

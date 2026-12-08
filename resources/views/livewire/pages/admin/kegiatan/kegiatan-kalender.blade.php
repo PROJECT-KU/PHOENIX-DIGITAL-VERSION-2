@@ -873,7 +873,11 @@ Kalender Kegiatan || lemon
                                         <i class="bi bi-box-arrow-up-right"></i> Buka di Orcha
                                     </a>
                                 </div>
-                                @elseif ($this->bolehUbah || $this->bolehHapus)
+                                @elseif (! $k->tertutup && ($this->bolehUbah || $this->bolehHapus))
+                                {{-- Tombolnya disembunyikan untuk kegiatan yang
+                                     rinciannya tertutup. Komponennya memang menolak
+                                     keduanya, tapi tombol yang pasti ditolak cuma
+                                     mengundang klik lalu menyalahkan yang mengkliknya. --}}
                                 <div class="mt-3 d-flex gap-2">
                                     @if ($this->bolehUbah)
                                     <button type="button" class="btn btn-sm kg-btn kg-btn-kecil kg-ubah"

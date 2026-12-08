@@ -128,6 +128,40 @@ class KegiatanKalender extends Component
         return (bool) auth()->user()?->hasPermission($izin);
     }
 
+    /**
+     * Kegiatan ini urusannya, bukan cuma punya izinnya?
+     *
+     * Izin edit_kegiatan/delete_kegiatan menjawab "boleh mengurus kalender",
+     * BUKAN "boleh membaca rapat divisi lain". Tanpa pagar kedua ini, borang
+     * ubah menjadi jalan memutar yang membatalkan penyamaran di kalender:
+     * sunting() memuat judul, lokasi, deskripsi, dan daftar peserta ke
+     * medannya, jadi membukanya sama saja dengan membacanya.
+     *
+     * Peserta DIMUAT di sini dengan sengaja. bolehDirinci() menganggap
+     * relasinya sudah dimuat — benar untuk render() yang memuatnya sekali
+     * untuk puluhan balok, tapi tidak untuk pemeriksaan satu baris seperti
+     * ini, dan relasi yang tidak dimuat membuatnya menjawab "tidak" pada
+     * peserta yang sebetulnya diundang.
+     */
+    private function urusannya(Kegiatan $k): bool
+    {
+        if (! $k->relationLoaded('peserta')) {
+            $k->load('peserta');
+        }
+
+        return $k->bolehDirinci(auth()->user());
+    }
+
+    /** Pesan tolak yang sama untuk tiga jalan masuk, supaya tidak berselisih. */
+    private function tolakBukanUrusannya(): void
+    {
+        $this->dispatch(
+            'swal-error',
+            message: 'Kegiatan ini bukan urusan Anda — Anda tidak diundang dan '
+                .'bukan pembuatnya, jadi rinciannya tertutup.',
+        );
+    }
+
     public function getBolehTambahProperty(): bool
     {
         return $this->boleh('create_kegiatan');
@@ -195,6 +229,12 @@ class KegiatanKalender extends Component
         }
 
         $k = Kegiatan::with('peserta')->findOrFail($id);
+
+        if (! $this->urusannya($k)) {
+            $this->tolakBukanUrusannya();
+
+            return;
+        }
 
         $this->formId = $k->id;
         $this->judul = $k->judul;
@@ -270,6 +310,18 @@ class KegiatanKalender extends Component
             $this->dispatch('swal-error', message: 'Anda tidak memiliki izin menyimpan kegiatan.');
 
             return;
+        }
+
+        // Diperiksa ulang di sini, bukan cuma di sunting(): formId bisa
+        // dititipkan dari sisi peramban tanpa pernah melewati sunting().
+        if ($ubah) {
+            $adaKegiatan = Kegiatan::find($this->formId);
+
+            if ($adaKegiatan && ! $this->urusannya($adaKegiatan)) {
+                $this->tolakBukanUrusannya();
+
+                return;
+            }
         }
 
         $this->validate();
@@ -406,6 +458,12 @@ class KegiatanKalender extends Component
         }
 
         $k = Kegiatan::findOrFail($id);
+
+        if (! $this->urusannya($k)) {
+            $this->tolakBukanUrusannya();
+
+            return;
+        }
 
         // Dikumpulkan sebelum dihapus: setelah delete, baris pivotnya ikut
         // hilang dan tidak ada lagi yang bisa dikabari.

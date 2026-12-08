@@ -23,9 +23,15 @@ use Livewire\Livewire;
  * menyalinnya dan masuk ke rapat yang tidak pernah mengundangnya, tanpa
  * meninggalkan jejak apa pun di sistem ini.
  */
-function orangTutup(array $izin, string $nama = 'Karyawan Uji'): User
+function orangTutup(array $izin, string $nama = 'Karyawan Uji', ?string $namaPeran = null): User
 {
-    $peran = Role::create(['name' => 'uji-tutup-'.uniqid(), 'description' => 'Peran uji kegiatan tertutup']);
+    // $namaPeran dipasang persis bila diminta: aturan "lihat rincian siapa pun"
+    // dipatok pada NAMA peran ('administrator'), jadi uji yang memakai nama
+    // peran acak tidak bisa membedakan 'administrator' dari 'Admin'.
+    $peran = Role::create([
+        'name' => $namaPeran ?? 'uji-tutup-'.uniqid(),
+        'description' => 'Peran uji kegiatan tertutup',
+    ]);
 
     foreach ($izin as $satu) {
         $p = Permission::firstOrCreate(
@@ -158,22 +164,42 @@ it('pembuatnya membacanya utuh walau lupa mencentang namanya sendiri', function 
         ->assertSee('meet.google.com/oup-qjey-nfn');
 });
 
-it('pemegang edit_kegiatan membacanya utuh, karena memang mengurus kalendernya', function () {
-    /*
-     | Ia bisa membuka borang ubah kegiatan apa pun. Menutupnya di kalender
-     | hanya memindahkan bacaannya ke borang itu, tanpa menutup apa pun —
-     | polanya sama dengan rincian cuti yang dibuka ke pemegang approve_cuti.
-     */
+it('administrator membacanya utuh, karena ia memegang seluruh sistem', function () {
     $pembuat = orangTutup(['view_kegiatan', 'create_kegiatan'], 'Aulia');
 
     rapatTutupUji($pembuat, []);
 
-    Livewire::actingAs(orangTutup(['view_kegiatan', 'edit_kegiatan'], 'Admin'))
+    Livewire::actingAs(orangTutup(['view_kegiatan'], 'Pemilik', 'administrator'))
         ->test(KegiatanKalender::class)
         ->call('pilihTanggal', '2026-12-09')
         ->assertSee('Briefing Tim Content')
         ->assertSee('meet.google.com/oup-qjey-nfn')
         ->assertDontSee('Rinciannya tertutup');
+});
+
+it('peran Admin diperlakukan sama seperti karyawan, meski memegang edit_kegiatan', function () {
+    /*
+     | Dulu izin edit_kegiatan jadi jalan masuk, dengan alasan pemegangnya
+     | bisa membuka borang ubah kegiatan apa pun. Tetapi izin itu dipegang
+     | juga oleh peran 'Admin', dan kalender yang terbuka ke semua admin
+     | bukan yang diminta: rapat satu divisi tidak otomatis urusan divisi
+     | lain. Yang boleh membaca rincian kegiatan siapa pun hanya
+     | 'administrator'.
+     */
+    $pembuat = orangTutup(['view_kegiatan', 'create_kegiatan'], 'Aulia');
+
+    rapatTutupUji($pembuat, []);
+
+    Livewire::actingAs(orangTutup(['view_kegiatan', 'edit_kegiatan'], 'Admin Divisi', 'Admin'))
+        ->test(KegiatanKalender::class)
+        ->call('pilihTanggal', '2026-12-09')
+        // Baloknya TETAP terlihat — itu memang gunanya, supaya divisi lain
+        // tahu jam itu sudah terpakai.
+        ->assertSee('Rapat')
+        ->assertSee('Rinciannya tertutup')
+        // Tapi isinya tidak.
+        ->assertDontSee('Briefing Tim Content')
+        ->assertDontSee('meet.google.com/oup-qjey-nfn');
 });
 
 it('Agenda Terdekat ikut tertutup, bukan jadi jalan memutarnya', function () {
@@ -263,4 +289,125 @@ it('cuti karyawan TIDAK ikut tertutup — ia memang untuk dibaca semua orang', f
         ->test(KegiatanKalender::class)
         ->call('pilihTanggal', '2026-12-10')
         ->assertSee('Budi Santoso');
+});
+
+/* ------------------------------------------------------------------ *
+ | Borang ubah & penghapusan: jalan memutar yang membatalkan penyamaran
+ * ------------------------------------------------------------------ */
+
+it('borang ubah tidak mau membuka kegiatan yang bukan urusannya', function () {
+    /*
+     | sunting() memuat judul, lokasi, deskripsi, dan daftar peserta ke
+     | medan borangnya. Kalau izin edit_kegiatan saja sudah cukup, borang itu
+     | menjadi jalan memutar: kalendernya disamarkan, tapi isinya tetap bisa
+     | dibaca dengan satu klik "Ubah".
+     */
+    $pembuat = orangTutup(['view_kegiatan', 'create_kegiatan'], 'Aulia');
+    $rapat = rapatTutupUji($pembuat, []);
+
+    Livewire::actingAs(orangTutup(['view_kegiatan', 'edit_kegiatan'], 'Admin Divisi', 'Admin'))
+        ->test(KegiatanKalender::class)
+        ->call('sunting', $rapat->id)
+        ->assertSet('formTampil', false)
+        ->assertSet('judul', '')
+        ->assertSet('lokasi', '')
+        ->assertSet('deskripsi', '')
+        ->assertSet('peserta', [])
+        ->assertDispatched('swal-error');
+});
+
+it('administrator tetap bisa membuka borang ubah kegiatan siapa pun', function () {
+    // Pagarnya tidak boleh ikut mengunci yang memang berwenang penuh.
+    $pembuat = orangTutup(['view_kegiatan', 'create_kegiatan'], 'Aulia');
+    $rapat = rapatTutupUji($pembuat, []);
+
+    Livewire::actingAs(orangTutup(['view_kegiatan', 'edit_kegiatan'], 'Pemilik', 'administrator'))
+        ->test(KegiatanKalender::class)
+        ->call('sunting', $rapat->id)
+        ->assertSet('formTampil', true)
+        ->assertSet('judul', 'Briefing Tim Content');
+});
+
+it('pesertanya sendiri tetap bisa membuka borang ubahnya', function () {
+    /*
+     | bolehDirinci() menganggap relasi peserta sudah dimuat. Pemeriksaan
+     | satu baris seperti sunting() tidak memuatnya sendiri, dan relasi yang
+     | belum dimuat akan menjawab "bukan urusannya" pada peserta yang
+     | sebetulnya diundang — hijau di kalender, merah di borangnya.
+     */
+    $pembuat = orangTutup(['view_kegiatan', 'create_kegiatan'], 'Aulia');
+    $diundang = orangTutup(['view_kegiatan', 'edit_kegiatan'], 'Bagas');
+    $rapat = rapatTutupUji($pembuat, [$diundang]);
+
+    Livewire::actingAs($diundang)
+        ->test(KegiatanKalender::class)
+        ->call('sunting', $rapat->id)
+        ->assertSet('formTampil', true)
+        ->assertSet('judul', 'Briefing Tim Content');
+});
+
+it('menyimpan dengan formId titipan tetap ditolak, tanpa pernah lewat sunting', function () {
+    /*
+     | formId itu keadaan komponen di sisi peramban. Memeriksanya hanya di
+     | sunting() berarti memercayai jalan masuk, bukan datanya.
+     */
+    $pembuat = orangTutup(['view_kegiatan', 'create_kegiatan'], 'Aulia');
+    $rapat = rapatTutupUji($pembuat, []);
+
+    Livewire::actingAs(orangTutup(['view_kegiatan', 'edit_kegiatan'], 'Admin Divisi', 'Admin'))
+        ->test(KegiatanKalender::class)
+        ->set('formId', $rapat->id)
+        ->set('judul', 'Judul sisipan')
+        ->set('tanggalMulai', '2026-12-09')
+        ->set('jamMulai', '09:00')
+        ->call('simpan')
+        ->assertDispatched('swal-error');
+
+    expect($rapat->fresh()->judul)->toBe('Briefing Tim Content');
+});
+
+it('menghapus kegiatan yang bukan urusannya ditolak', function () {
+    $pembuat = orangTutup(['view_kegiatan', 'create_kegiatan'], 'Aulia');
+    $rapat = rapatTutupUji($pembuat, []);
+
+    Livewire::actingAs(orangTutup(['view_kegiatan', 'delete_kegiatan'], 'Admin Divisi', 'Admin'))
+        ->test(KegiatanKalender::class)
+        ->call('hapus', $rapat->id)
+        ->assertDispatched('swal-error');
+
+    expect($rapat->fresh())->not->toBeNull();
+});
+
+it('tombol Ubah & Hapus tidak digambar pada kegiatan yang tertutup', function () {
+    /*
+     | Tombol yang pasti ditolak cuma mengundang klik lalu menyalahkan yang
+     | mengkliknya.
+     |
+     | Dipatok pada markah tombolnya (wire:click + data-id berisi id kegiatan
+     | itu), BUKAN pada kelas 'hapus-kegiatan-btn': kelas itu disebut juga di
+     | pemilih skrip SweetAlert di halaman yang sama, jadi assertDontSee
+     | atasnya selalu merah walau tombolnya memang sudah hilang.
+     */
+    // Pembuatnya diberi edit & delete juga: pembandingnya harus benar-benar
+    // bisa melihat tombolnya, kalau tidak uji ini hijau tanpa membuktikan apa pun.
+    $pembuat = orangTutup(['view_kegiatan', 'create_kegiatan', 'edit_kegiatan', 'delete_kegiatan'], 'Aulia');
+    $rapat = rapatTutupUji($pembuat, []);
+
+    $halaman = Livewire::actingAs(
+        orangTutup(['view_kegiatan', 'edit_kegiatan', 'delete_kegiatan'], 'Admin Divisi', 'Admin')
+    )
+        ->test(KegiatanKalender::class)
+        ->call('pilihTanggal', '2026-12-09')
+        ->assertSee('Rinciannya tertutup')
+        ->assertDontSee('sunting(\''.$rapat->id.'\')')
+        ->assertDontSee('data-id="'.$rapat->id.'"');
+
+    // Dan pembandingnya: pembuatnya sendiri MEMANG melihat kedua tombol itu,
+    // supaya uji di atas tidak hijau cuma karena tombolnya tidak pernah ada.
+    Livewire::actingAs($pembuat)
+        ->test(KegiatanKalender::class)
+        ->call('pilihTanggal', '2026-12-09')
+        ->assertSee('sunting(\''.$rapat->id.'\')', false);
+
+    expect($halaman)->not->toBeNull();
 });
