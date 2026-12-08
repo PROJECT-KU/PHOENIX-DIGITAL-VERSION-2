@@ -39,17 +39,61 @@ function palsukanRujukanPaket(array $keberangkatan): void
     cache()->forget('orcha.rab.siap-pendaftaran');
 }
 
-/** @return array<int, array<string, mixed>> */
+/**
+ * Rentang tanggal sebagaimana tertulis di pemilih, untuk hari ke-N dari ini.
+ *
+ * Dipakai bersama tigaRombongan() supaya pernyataan ujinya menyebut kalimat
+ * yang sama dengan yang dirender, tanpa menuliskan tanggalnya dua kali.
+ */
+function labelRomb(int $hari): string
+{
+    return now()->addDays($hari)->locale('id')->translatedFormat('j F Y');
+}
+
+/**
+ * @return array<int, array<string, mixed>>
+ *
+ * Tanggalnya dihitung dari HARI INI, bukan ditulis tetap.
+ *
+ * Sejak 8 Des 2026 layar Daftarkan Rombongan tidak lagi menawarkan tanggal
+ * yang sudah berangkat. Tanggal tetap seperti '2026-12-11' membuat berkas ini
+ * hijau sampai tanggal itu lewat, lalu merah selamanya — dan merahnya
+ * bercerita tentang pemilih yang kosong, bukan tentang kalender yang bergerak.
+ */
 function tigaRombongan(): array
 {
     return [
-        ['id' => 1, 'rentang_tanggal' => '27 – 29 November 2026', 'tanggal_berangkat' => '2026-11-27',
+        ['id' => 1, 'rentang_tanggal' => labelRomb(14), 'tanggal_berangkat' => now()->addDays(14)->toDateString(),
             'aktif' => true, 'penuh' => false, 'sisa_kursi' => 15],
-        ['id' => 2, 'rentang_tanggal' => '4 – 6 Desember 2026', 'tanggal_berangkat' => '2026-12-04',
+        ['id' => 2, 'rentang_tanggal' => labelRomb(21), 'tanggal_berangkat' => now()->addDays(21)->toDateString(),
             'aktif' => true, 'penuh' => true, 'sisa_kursi' => 0],
-        ['id' => 3, 'rentang_tanggal' => '11 – 13 Desember 2026', 'tanggal_berangkat' => '2026-12-11',
+        ['id' => 3, 'rentang_tanggal' => labelRomb(28), 'tanggal_berangkat' => now()->addDays(28)->toDateString(),
             'aktif' => true, 'penuh' => false, 'sisa_kursi' => 20],
     ];
+}
+
+/** Rombongan yang sudah pulang: tidak boleh ditawarkan lagi. */
+function rombonganLewat(int $id = 8): array
+{
+    return ['id' => $id, 'rentang_tanggal' => labelRomb(-30), 'tanggal_berangkat' => now()->subDays(30)->toDateString(),
+        'aktif' => true, 'penuh' => false, 'sisa_kursi' => 12];
+}
+
+/**
+ * Kelas kolom pembungkus yang paling dekat SEBELUM sepotong markah.
+ *
+ * Dipakai memeriksa paket & tanggal benar-benar bersebelahan: keduanya harus
+ * jadi kolom separuh baris, bukan dua baris penuh yang bertumpuk.
+ */
+function kelasKolomSebelum(string $html, string $penanda): string
+{
+    $titik = strpos($html, $penanda);
+    expect($titik)->not->toBeFalse();
+
+    $awal = strrpos(substr($html, 0, $titik), '<div class="col-');
+    expect($awal)->not->toBeFalse();
+
+    return substr($html, $awal, strpos($html, '>', $awal) - $awal + 1);
 }
 
 /* =================== DAFTARKAN ROMBONGAN =================== */
@@ -131,9 +175,128 @@ test('pilihan tanggal menyebut sisa kursinya', function () {
         ->html();
 
     expect($isi)
-        ->toContain('11 – 13 Desember 2026')
+        ->toContain(labelRomb(28))
         ->toContain('sisa 20 kursi')
         ->toContain('penuh');
+});
+
+/* ============ TANGGAL YANG SUDAH BERANGKAT ============ */
+
+test('tanggal yang sudah berangkat tidak ditawarkan', function () {
+    /*
+     | Paket open trip dipakai berulang tahun ke tahun, jadi daftarnya
+     | memanjang ke belakang — dan tanggal lama justru berada di ATAS karena
+     | diurutkan menaik. Rombongan baru yang masuk ke perjalanan yang sudah
+     | pulang tidak pernah terlihat salah: kuotanya terpakai, tagihannya
+     | terbit dengan batas pelunasan yang sudah lewat, dan pesertanya tidak
+     | ada di manifes mana pun.
+     */
+    palsukanRujukanPaket([rombonganLewat(), ...tigaRombongan()]);
+
+    $isi = Livewire::actingAs(adminPeserta())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '7')
+        ->html();
+
+    expect($isi)
+        ->not->toContain(labelRomb(-30))
+        ->toContain(labelRomb(14))
+        ->toContain(labelRomb(28));
+});
+
+test('tanggal lewat tidak terisi sendiri meski jadi satu-satunya', function () {
+    // Pengisian otomatis ada supaya admin tidak memilih dari daftar berisi
+    // satu pilihan. Ia tidak boleh berubah menjadi jalan masuk diam-diam ke
+    // tanggal yang justru sedang ditolak.
+    palsukanRujukanPaket([rombonganLewat()]);
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '7')
+        ->assertSet('keberangkatanId', '');
+});
+
+test('paket yang seluruh tanggalnya lewat mengatakannya', function () {
+    /*
+     | Pemilih tanggalnya hanya muncul saat ada lebih dari satu pilihan.
+     | Tanpa kalimat khusus, paket yang seluruh tanggalnya lewat tampak
+     | seperti paket bertanggal tunggal — admin mengisi seluruh borangnya,
+     | menyimpan, lalu ditolak Orcha di langkah terakhir.
+     */
+    palsukanRujukanPaket([rombonganLewat(8), rombonganLewat(9)]);
+
+    $isi = Livewire::actingAs(adminPeserta())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '7')
+        ->html();
+
+    expect($isi)->toContain('Semua tanggal paket ini sudah lewat');
+});
+
+test('paket tanpa tanggal lewat tidak diberi peringatan itu', function () {
+    palsukanRujukanPaket(tigaRombongan());
+
+    $isi = Livewire::actingAs(adminPeserta())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '7')
+        ->html();
+
+    expect($isi)->not->toContain('Semua tanggal paket ini sudah lewat');
+});
+
+test('tanggal tanpa keterangan tetap ditawarkan', function () {
+    /*
+     | Jalur mundur: Orcha versi lama tidak mengirimkan tanggal_berangkat.
+     | Menganggapnya sudah lewat berarti seluruh pemilih tanggal mengosong
+     | sendiri sesudah Orcha dinaikkan tanpa lemon — kegagalan yang jauh lebih
+     | besar daripada satu tanggal lewat yang tetap ditawarkan.
+     */
+    palsukanRujukanPaket([
+        ['id' => 1, 'rentang_tanggal' => 'Tanpa tanggal A', 'aktif' => true, 'penuh' => false, 'sisa_kursi' => 5],
+        ['id' => 2, 'rentang_tanggal' => 'Tanpa tanggal B', 'aktif' => true, 'penuh' => false, 'sisa_kursi' => 5],
+    ]);
+
+    $isi = Livewire::actingAs(adminPeserta())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '7')
+        ->html();
+
+    expect($isi)
+        ->toContain('Tanpa tanggal A')
+        ->toContain('Tanpa tanggal B')
+        ->not->toContain('Semua tanggal paket ini sudah lewat');
+});
+
+/* ============ PAKET & TANGGAL BERSEBELAHAN ============ */
+
+test('paket dan tanggal berdiri bersebelahan saat tanggalnya ditanyakan', function () {
+    /*
+     | Keduanya satu keputusan: "trip yang mana". Ditumpuk dua baris penuh,
+     | pemilih tanggalnya turun ke bawah lipatan layar laptop — dan isian yang
+     | tidak terlihat adalah isian yang dilewati, lalu ditolak saat disimpan.
+     */
+    palsukanRujukanPaket(tigaRombongan());
+
+    $isi = Livewire::actingAs(adminPeserta())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '7')
+        ->html();
+
+    expect(kelasKolomSebelum($isi, 'Paket <span class="dsb-wajib">'))->toContain('col-lg-6')
+        ->and(kelasKolomSebelum($isi, 'Tanggal keberangkatan'))->toContain('col-lg-6');
+});
+
+test('paket memakai seluruh baris saat tanggalnya tidak ditanyakan', function () {
+    // Kolom separuh yang di sebelahnya kosong terbaca seperti isian yang
+    // gagal dimuat.
+    palsukanRujukanPaket([tigaRombongan()[0]]);
+
+    $isi = Livewire::actingAs(adminPeserta())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '7')
+        ->html();
+
+    expect(kelasKolomSebelum($isi, 'Paket <span class="dsb-wajib">'))->not->toContain('col-lg-6');
 });
 
 /* =================== SARINGAN DAFTAR =================== */

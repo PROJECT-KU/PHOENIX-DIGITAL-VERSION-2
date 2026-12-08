@@ -130,6 +130,22 @@ class OrchaDaftarkanRombongan extends Component
      */
     public string $biayaTetap = '';
 
+    /**
+     * Titiknya diketik sendiri, bukan dipilih dari daftar paket.
+     *
+     * Open trip menjual titik jemputnya di halaman paket, dan nama titik itu
+     * dipakai mengelompokkan peserta menjadi daftar jemput sopir. Diketik
+     * ulang dari ingatan, "Terminal Jombor" dan "Terminal Jombor Jogja"
+     * menjadi dua kelompok — pesertanya berdiri sendirian di kelompok yang
+     * tidak ada isinya, dan yang menemukannya sopir pagi itu di jalan.
+     *
+     * Tetapi ketikan bebas tidak boleh dicabut: private trip & study tour
+     * titiknya memang dirundingkan per rombongan ("halaman sekolah"), dan
+     * open trip pun kadang menambah titik dadakan di tengah jalan. Jadi
+     * daftarnya yang jadi bawaan, dan ini pintu keluarnya.
+     */
+    public bool $jemputKetik = false;
+
     public string $titikJemput = '';
 
     public string $catatan = '';
@@ -645,9 +661,35 @@ class OrchaDaftarkanRombongan extends Component
      * yang kesepakatannya terjadi sebelum tanggalnya ditutup, dan menolaknya
      * di sini berarti ia terpaksa membuka tanggalnya kembali untuk umum.
      *
+     * Yang sudah BERANGKAT tidak. Paket open trip dipakai berulang tahun ke
+     * tahun, jadi daftarnya memanjang ke belakang — dan tanggal lama justru
+     * berada di atas karena diurutkan menaik. Rombongan baru yang masuk ke
+     * perjalanan yang sudah pulang tidak pernah terlihat salah: kuotanya
+     * terpakai, tagihannya terbit dengan batas pelunasan yang sudah lewat,
+     * dan pesertanya tidak ada di manifes mana pun.
+     *
+     * Yang sedang terpilih DIPERTAHANKAN meski tanggalnya lewat. Hanya terjadi
+     * pada satu keadaan — layarnya terbuka melewati tengah malam tanggal
+     * keberangkatan — tetapi membuangnya berarti pilihan admin hilang dari
+     * pemilih tanpa sebab yang kelihatan. Orcha yang menolaknya saat disimpan,
+     * dengan kalimat yang menyebutkan tanggalnya.
+     *
      * @return array<int, array<string, mixed>>
      */
     public function keberangkatanPaket(): array
+    {
+        return collect($this->keberangkatanSemua())
+            ->filter(fn ($k) => $this->belumBerangkat($k) || (string) $k['id'] === $this->keberangkatanId)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Seluruh keberangkatan paket ini, yang sudah lewat sekalipun.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function keberangkatanSemua(): array
     {
         if ($this->paketId === '') {
             return [];
@@ -657,6 +699,84 @@ class OrchaDaftarkanRombongan extends Component
             ->firstWhere('id', (int) $this->paketId);
 
         return $paket['keberangkatan'] ?? [];
+    }
+
+    /**
+     * Tanggal tanpa keterangan dianggap BELUM berangkat.
+     *
+     * Keberangkatan selalu punya tanggal; yang bisa kosong hanyalah jawaban
+     * Orcha versi lama yang belum mengirimkannya. Menganggapnya sudah lewat
+     * berarti seluruh pemilih tanggalnya mengosong sendiri sesudah Orcha
+     * dinaikkan tanpa lemon — kegagalan yang jauh lebih besar daripada satu
+     * tanggal lewat yang tetap ditawarkan.
+     *
+     * @param  array<string, mixed>  $kb
+     */
+    private function belumBerangkat(array $kb): bool
+    {
+        $tanggal = $kb['tanggal_berangkat'] ?? null;
+
+        // Perbandingan teks aman: keduanya Y-m-d, yang urutan abjadnya sama
+        // dengan urutan waktunya.
+        return $tanggal === null || (string) $tanggal >= now()->toDateString();
+    }
+
+    /**
+     * Paketnya ada, tanggalnya ada, tetapi semuanya sudah berangkat.
+     *
+     * Dibutuhkan karena pemilih tanggalnya hanya muncul saat ada lebih dari
+     * satu pilihan: tanpa kalimat khusus, paket yang seluruh tanggalnya lewat
+     * tampak seperti paket bertanggal tunggal — admin menyimpan, dan Orcha
+     * menolaknya dengan kalimat yang datang terlambat.
+     */
+    public function semuaTanggalLewat(): bool
+    {
+        $semua = $this->keberangkatanSemua();
+
+        return $semua !== []
+            && collect($semua)->every(fn ($k) => ! $this->belumBerangkat($k));
+    }
+
+    /**
+     * Titik jemput yang dijual paket ini.
+     *
+     * @return array<int, string>
+     */
+    public function titikJemputPaket(): array
+    {
+        if ($this->paketId === '') {
+            return [];
+        }
+
+        $paket = collect($this->rujukan('paket_wisata'))
+            ->firstWhere('id', (int) $this->paketId);
+
+        return collect($paket['titik_jemput'] ?? [])
+            ->map(fn ($titik) => trim((string) $titik))
+            ->filter()
+            ->values()
+            ->all();
+    }
+
+    public function ketikJemputSendiri(): void
+    {
+        $this->jemputKetik = true;
+    }
+
+    /**
+     * Kembali ke daftar paket — dan ketikan yang tidak ada di daftar DIBUANG.
+     *
+     * Dibiarkan tinggal, isiannya menjadi pemilih yang tidak menampilkan apa
+     * pun padahal titikJemput berisi: admin membaca "belum ditentukan" lalu
+     * menyimpan, dan titik yang tadi diketiknya ikut tersimpan diam-diam.
+     */
+    public function pakaiDaftarJemput(): void
+    {
+        $this->jemputKetik = false;
+
+        if (! in_array($this->titikJemput, $this->titikJemputPaket(), true)) {
+            $this->titikJemput = '';
+        }
     }
 
     /**
@@ -681,6 +801,19 @@ class OrchaDaftarkanRombongan extends Component
             count($daftar) === 1 => (string) $daftar[0]['id'],
             default => '',
         };
+
+        /*
+         | Titik jemput yang sudah diketik TIDAK boleh hilang dari layar saat
+         | paketnya diganti.
+         |
+         | Pemilih titik jemput cuma bisa menampilkan isi daftar paketnya.
+         | "Halaman sekolah" yang tadi diketik tidak ada di daftar paket baru,
+         | jadi pemilihnya berdiri di "Belum ditentukan" sementara titikJemput
+         | masih berisi — admin membacanya sebagai kosong, lalu menyimpan, dan
+         | titik lama itu tersimpan tanpa pernah ditampilkan.
+         */
+        $this->jemputKetik = $this->titikJemput !== ''
+            && ! in_array($this->titikJemput, $this->titikJemputPaket(), true);
     }
 
     public function updatedKeberangkatanId(): void
@@ -868,7 +1001,7 @@ class OrchaDaftarkanRombongan extends Component
         // lagi saat Livewire menggambar ulang, dan daftar rombongan sebelumnya
         // muncul di rombongan berikutnya.
         $this->reset(['paketId', 'keberangkatanId', 'nama', 'whatsapp', 'email', 'jumlahPeserta',
-            'pendampingGratis', 'hargaJual', 'hargaModal', 'biayaTetap', 'titikJemput', 'catatan',
+            'pendampingGratis', 'hargaJual', 'hargaModal', 'biayaTetap', 'titikJemput', 'jemputKetik', 'catatan',
             'berkasPeserta', 'hasil', 'rabId', 'rabTerpilih', 'tanpaRab',
             'kembaran', 'kembaranPesan']);
 

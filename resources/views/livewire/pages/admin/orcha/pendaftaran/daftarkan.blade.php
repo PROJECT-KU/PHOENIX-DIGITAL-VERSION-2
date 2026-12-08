@@ -49,6 +49,20 @@ Daftarkan Rombongan || lemon
            pemilih yang memang sengaja tidak ada. */
         .dk-kotak.is-aman { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
 
+        /* Tombol yang menyamar jadi tautan, di dalam baris keterangan.
+
+           <button> karena yang dilakukannya memang bukan berpindah halaman —
+           <a href="#"> di tempat ini menambah "#" ke alamat, dan tombol
+           kembali peramban lalu dipakai admin untuk membatalkan isian yang
+           sudah panjang. Rupanya tautan supaya tidak bersaing perhatian
+           dengan tombol simpan. */
+        .dk-tautan {
+            background: none; border: 0; padding: 0;
+            font: inherit; color: var(--dsb-utama);
+            text-decoration: underline; cursor: pointer;
+        }
+        .dk-tautan:hover { color: var(--dsb-tinta); }
+
         /* ===================== KARTU RAB =====================
 
            Ubin angka RAB yang dipilih. Warnanya dari peubah dsb, bukan
@@ -662,8 +676,20 @@ Daftarkan Rombongan || lemon
                         </div>
                     </div>
 
+                    @php
+                        /*
+                         | Dirakit SEBELUM kisinya, karena ia yang menentukan
+                         | lebar kolom paket: bersebelahan dengan tanggal saat
+                         | tanggalnya memang ditanyakan, selebar baris saat
+                         | tidak.
+                         */
+                        $pilihanKb = $this->keberangkatanPaket();
+                        $adaPilihanTanggal = 1 < count($pilihanKb);
+                        $titikPaket = $this->titikJemputPaket();
+                    @endphp
+
                     <div class="row g-3">
-                        <div class="col-12">
+                        <div class="col-12{{ $adaPilihanTanggal ? ' col-lg-6' : '' }}">
                             {{-- Wajibnya IKUT berubah, bukan cuma pesannya.
 
                                  Bintang merah di sebelah isian yang sebenarnya
@@ -819,10 +845,8 @@ Daftarkan Rombongan || lemon
                              pelunasan, serta surat konfirmasinya. Tidak ada galat; yang
                              salah cuma tanggalnya, dan itu baru ketahuan di hari
                              keberangkatan. --}}
-                        @php $pilihanKb = $this->keberangkatanPaket(); @endphp
-
-                        @if (1 < count($pilihanKb))
-                            <div class="col-12">
+                        @if ($adaPilihanTanggal)
+                            <div class="col-12 col-lg-6">
                                 <label class="dsb-label">
                                     Tanggal keberangkatan <span class="dsb-wajib">*</span>
                                 </label>
@@ -843,13 +867,35 @@ Daftarkan Rombongan || lemon
                                     @endforeach
                                 </select>
                                 <div class="dsb-label-ket">
-                                    Paket ini punya {{ count($pilihanKb) }} rombongan. Pilih yang memang
-                                    disepakati — tanggal inilah yang dipakai kuota, batas pelunasan,
-                                    dan surat konfirmasinya.
+                                    Paket ini punya {{ count($pilihanKb) }} rombongan yang belum berangkat.
+                                    Pilih yang memang disepakati — tanggal inilah yang dipakai kuota,
+                                    batas pelunasan, dan surat konfirmasinya.
                                 </div>
                                 @error('keberangkatanId')
                                     <div class="dsb-galat">{{ $message }}</div>
                                 @enderror
+                            </div>
+                        @endif
+
+                        {{-- Paket yang semua tanggalnya sudah lewat.
+
+                             Tanpa kalimat ini layarnya diam: pemilih tanggalnya
+                             tidak muncul (tidak ada yang bisa dipilih), dan admin
+                             menyimpulkan paket ini memang cuma punya satu
+                             rombongan — lalu menyimpan, dan Orcha menolaknya
+                             dengan kalimat yang muncul terlambat. --}}
+                        @if ($this->semuaTanggalLewat())
+                            <div class="col-12">
+                                <div class="dk-kotak is-awas">
+                                    <i class="bi bi-calendar-x"></i>
+                                    <span>
+                                        <strong>Semua tanggal paket ini sudah lewat.</strong>
+                                        Rombongan baru tidak bisa ikut perjalanan yang sudah pulang.
+                                        Tambahkan tanggal keberangkatan baru di
+                                        <a href="{{ route('admin.orcha.paket') }}" wire:navigate>Paket Wisata</a>,
+                                        lalu kembali ke sini.
+                                    </span>
+                                </div>
                             </div>
                         @endif
 
@@ -886,10 +932,59 @@ Daftarkan Rombongan || lemon
 
                         <div class="col-12 col-lg-6">
                             <label class="dsb-label">Titik jemput utama <span class="dsb-label-ket">(opsional)</span></label>
-                            <input type="text" wire:model="titikJemput" maxlength="191" value="{{ $titikJemput }}"
-                                class="dsb-isian" placeholder="Halaman sekolah">
-                            <div class="dsb-label-ket">Dipakai sebagai titik bawaan tiap peserta.</div>
+
+                            {{-- Titik jemput paket DIPILIH, tidak diketik ulang.
+
+                                 Open trip menjual titik jemputnya di halaman paket —
+                                 "Terminal Jombor Jogja", "Masjid Al-Aqsa Klaten" — dan
+                                 nama itu dipakai mengelompokkan peserta jadi daftar
+                                 jemput sopir. Diketik ulang dari ingatan, satu huruf
+                                 beda sudah cukup membuat pesertanya berdiri sendirian
+                                 di kelompok yang tidak ada isinya, dan yang
+                                 menemukannya sopir pagi itu di jalan.
+
+                                 Ketikan bebas TIDAK dicabut: private trip & study tour
+                                 titiknya memang dirundingkan per rombongan, dan open
+                                 trip pun kadang menambah titik dadakan. --}}
+                            @if ($titikPaket !== [] && ! $jemputKetik)
+                                <select wire:model.live="titikJemput" class="dsb-isian">
+                                    <option value="" @selected($titikJemput === '')>Belum ditentukan</option>
+                                    @foreach ($titikPaket as $titik)
+                                        <option value="{{ $titik }}" @selected($titikJemput === $titik)>{{ $titik }}</option>
+                                    @endforeach
+                                </select>
+                                <div class="dsb-label-ket">
+                                    Dari daftar titik jemput paket ini.
+                                    <button type="button" wire:click="ketikJemputSendiri" class="dk-tautan">
+                                        Titiknya tidak ada di daftar?
+                                    </button>
+                                </div>
+                            @else
+                                <input type="text" wire:model="titikJemput" maxlength="191" value="{{ $titikJemput }}"
+                                    @if ($titikPaket !== []) list="dk-titik-jemput" @endif
+                                    class="dsb-isian" placeholder="Halaman sekolah">
+                                <div class="dsb-label-ket">
+                                    Dipakai sebagai titik bawaan tiap peserta.
+                                    @if ($titikPaket !== [])
+                                        <button type="button" wire:click="pakaiDaftarJemput" class="dk-tautan">
+                                            Kembali ke daftar paket
+                                        </button>
+                                    @endif
+                                </div>
+                            @endif
                         </div>
+
+                        {{-- Dipasang sekali, dipakai isian titik jemput utama
+                             maupun seluruh baris peserta: <datalist> dirujuk
+                             lewat id dari mana pun di halaman, dan ia sendiri
+                             tidak menggambar apa pun. --}}
+                        @if ($titikPaket !== [])
+                            <datalist id="dk-titik-jemput">
+                                @foreach ($titikPaket as $titik)
+                                    <option value="{{ $titik }}"></option>
+                                @endforeach
+                            </datalist>
+                        @endif
                     </div>
                 </div>
             </div>
@@ -1265,9 +1360,14 @@ Daftarkan Rombongan || lemon
                                 value="{{ $baris['nama'] ?? '' }}"
                                 class="dsb-isian" placeholder="Nama lengkap">
 
+                            {{-- list= menawarkan titik jemput paketnya sambil tetap
+                                 menerima ketikan bebas: sebagian peserta open trip
+                                 memang minta titik dadakan, dan dropdown yang
+                                 menolaknya akan membuat barisnya dikosongkan. --}}
                             <input type="text" maxlength="191"
                                 wire:model="peserta.{{ $nomor }}.titik_jemput"
                                 value="{{ $baris['titik_jemput'] ?? '' }}"
+                                @if ($titikPaket !== []) list="dk-titik-jemput" @endif
                                 class="dsb-isian kolom-jemput" placeholder="Titik jemput">
 
                             {{-- Ejaannya WAJIB sama dengan borang kesehatan
