@@ -39,36 +39,41 @@ class BlogImageService
             return false;
         }
 
-        @ini_set('memory_limit', '256M');
-        $mime = $info['mime'] ?? '';
+        $memoriLama = $this->naikkanMemori();
 
-        switch ($mime) {
-            case 'image/jpeg': $img = @imagecreatefromjpeg($src);
-                break;
-            case 'image/png': $img = @imagecreatefrompng($src);
-                break;
-            case 'image/webp': $img = @imagecreatefromwebp($src);
-                break;
-            default: return false;
-        }
-        if (! $img) {
-            return false;
-        }
+        try {
+            $mime = $info['mime'] ?? '';
 
-        // Perbaiki orientasi (foto dari HP) agar tidak miring.
-        if ($mime === 'image/jpeg' && function_exists('exif_read_data')) {
-            $exif = @exif_read_data($src);
-            $o = $exif['Orientation'] ?? 0;
-            if ($o === 3) {
-                $img = imagerotate($img, 180, 0);
-            } elseif ($o === 6) {
-                $img = imagerotate($img, -90, 0);
-            } elseif ($o === 8) {
-                $img = imagerotate($img, 90, 0);
+            switch ($mime) {
+                case 'image/jpeg': $img = @imagecreatefromjpeg($src);
+                    break;
+                case 'image/png': $img = @imagecreatefrompng($src);
+                    break;
+                case 'image/webp': $img = @imagecreatefromwebp($src);
+                    break;
+                default: return false;
             }
-        }
+            if (! $img) {
+                return false;
+            }
 
-        return $this->resampleToWebp($img, $dest, $maxWidth, $quality ?? $this->quality);
+            // Perbaiki orientasi (foto dari HP) agar tidak miring.
+            if ($mime === 'image/jpeg' && function_exists('exif_read_data')) {
+                $exif = @exif_read_data($src);
+                $o = $exif['Orientation'] ?? 0;
+                if ($o === 3) {
+                    $img = imagerotate($img, 180, 0);
+                } elseif ($o === 6) {
+                    $img = imagerotate($img, -90, 0);
+                } elseif ($o === 8) {
+                    $img = imagerotate($img, 90, 0);
+                }
+            }
+
+            return $this->resampleToWebp($img, $dest, $maxWidth, $quality ?? $this->quality);
+        } finally {
+            $this->pulihkanMemori($memoriLama);
+        }
     }
 
     /**
@@ -80,27 +85,89 @@ class BlogImageService
             return false;
         }
 
-        @ini_set('memory_limit', '256M');
-        $w = imagesx($img);
-        $h = imagesy($img);
-        $nw = $w;
-        $nh = $h;
-        if ($w > $maxWidth) {
-            $nw = $maxWidth;
-            $nh = (int) round($h * ($maxWidth / $w));
+        $memoriLama = $this->naikkanMemori();
+
+        try {
+            $w = imagesx($img);
+            $h = imagesy($img);
+            $nw = $w;
+            $nh = $h;
+            if ($w > $maxWidth) {
+                $nw = $maxWidth;
+                $nh = (int) round($h * ($maxWidth / $w));
+            }
+
+            $canvas = imagecreatetruecolor($nw, $nh);
+            imagealphablending($canvas, false);
+            imagesavealpha($canvas, true);
+            imagecopyresampled($canvas, $img, 0, 0, 0, 0, $nw, $nh, $w, $h);
+
+            $ok = @imagewebp($canvas, $dest, $quality ?? $this->quality);
+
+            imagedestroy($img);
+            imagedestroy($canvas);
+
+            return $ok && file_exists($dest);
+        } finally {
+            $this->pulihkanMemori($memoriLama);
+        }
+    }
+
+    /**
+     * GD perlu ruang memori lapang untuk gambar besar, sedangkan sebagian hosting
+     * memasang batas rendah. Dulu di sini ada ini_set('memory_limit', '256M') tanpa
+     * syarat: itu juga MENURUNKAN batas yang sudah lebih longgar, dan tidak pernah
+     * memulihkannya — jadi sisa proses PHP (mis. seluruh rangkaian uji, atau satu
+     * request yang mengompres banyak gambar) ikut terjepit 256M lalu mati di tempat
+     * yang kelihatan acak dan tidak menyebut gambar sama sekali. Karena itu: naikkan
+     * HANYA bila batasnya memang lebih rendah, dan pulangkan nilai lamanya supaya
+     * pemanggil bisa memulihkannya.
+     */
+    private function naikkanMemori(): ?string
+    {
+        $lama = ini_get('memory_limit');
+
+        if ($lama === false) {
+            return null;
         }
 
-        $canvas = imagecreatetruecolor($nw, $nh);
-        imagealphablending($canvas, false);
-        imagesavealpha($canvas, true);
-        imagecopyresampled($canvas, $img, 0, 0, 0, 0, $nw, $nh, $w, $h);
+        $byteLama = $this->byteMemori((string) $lama);
 
-        $ok = @imagewebp($canvas, $dest, $quality ?? $this->quality);
+        // -1 (tanpa batas) atau sudah >= 256M: jangan disentuh.
+        if ($byteLama < 0 || $byteLama >= 268435456) {
+            return null;
+        }
 
-        imagedestroy($img);
-        imagedestroy($canvas);
+        @ini_set('memory_limit', '256M');
 
-        return $ok && file_exists($dest);
+        return (string) $lama;
+    }
+
+    private function pulihkanMemori(?string $lama): void
+    {
+        if ($lama !== null) {
+            @ini_set('memory_limit', $lama);
+        }
+    }
+
+    /** Ubah nilai memory_limit ('256M', '1G', '-1') menjadi byte. */
+    private function byteMemori(string $nilai): int
+    {
+        $nilai = trim($nilai);
+
+        if ($nilai === '') {
+            return 0;
+        }
+
+        $angka = (int) $nilai;
+        $satuan = strtolower(substr($nilai, -1));
+
+        return match ($satuan) {
+            'g' => $angka * 1024 * 1024 * 1024,
+            'm' => $angka * 1024 * 1024,
+            'k' => $angka * 1024,
+            default => $angka,
+        };
     }
 
     /**

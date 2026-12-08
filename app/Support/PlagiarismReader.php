@@ -15,15 +15,44 @@ class PlagiarismReader
     private const MAKS_BYTE = 40 * 1024 * 1024; // 40 MB
 
     /**
-     * Longgarkan batas memori & waktu SEBELUM parsing. PDF Turnitin 27MB memakai
-     * ~1GB memori; default 1536M kadang mepet saat digabung memori request lain,
-     * dan kehabisan memori = FATAL (tak tertangkap try/catch) → upload mati.
-     * Server mengizinkan ini_set memori dinaikkan (diuji: 1536M → 3072M).
+     * Membaca teks mentah satu PDF, dengan batas yang dilonggarkan SEMENTARA.
+     *
+     * Batasnya dilonggarkan karena PDF Turnitin 27MB memakai ~1GB memori;
+     * 1536M kadang mepet saat digabung memori request lain, dan kehabisan
+     * memori = FATAL yang tidak tertangkap try/catch → unggahannya mati.
+     * Server mengizinkan memori dinaikkan (diuji: 1536M → 3072M).
+     *
+     * NILAI LAMANYA DIKEMBALIKAN, dan itu bukan kerapian. set_time_limit()
+     * berlaku untuk SISA PROSES, bukan untuk potongan kode ini. Di baris
+     * perintah — uji, antrean, artisan — proses yang tadinya tak berbatas
+     * mendadak punya tenggat 120 detik begitu satu PDF dibaca, lalu mati 120
+     * detik kemudian di tempat yang sama sekali lain. Rangkaian uji lemon mati
+     * persis begitu: galatnya BERPINDAH-PINDAH tiap kali dijalankan, dan tidak
+     * satu pun menyebut PDF.
+     *
+     * Dipakai berdua oleh persenDariPdf() dan teksPdf(): keduanya dulu
+     * menyalin blok parse yang sama, dan pemulihan batas yang cuma dipasang di
+     * salah satunya sama saja dengan tidak dipasang.
      */
-    private static function siapkanParse(): void
+    private static function uraikanPdf(string $absolutePath): ?string
     {
+        $memoriLama = ini_get('memory_limit');
+        $waktuLama = (int) ini_get('max_execution_time');
+
         @ini_set('memory_limit', '3072M');
         @set_time_limit(120);
+
+        try {
+            return (new Parser)->parseFile($absolutePath)->getText() ?: null;
+        } catch (\Throwable) {
+            return null;
+        } finally {
+            if ($memoriLama !== false) {
+                @ini_set('memory_limit', $memoriLama);
+            }
+
+            @set_time_limit($waktuLama);
+        }
     }
 
     public static function persenDariPdf(string $absolutePath): ?int
@@ -34,18 +63,12 @@ class PlagiarismReader
 
         // PDF terlalu besar dilewati (admin isi manual). Batas dinaikkan ke 40MB
         // karena laporan Turnitin kini sering 20-30MB — dulu 8MB membuat persen
-        // sering "tak terbaca". Parsing dibatasi memori + waktu di siapkanParse().
+        // sering "tak terbaca". Parsing dibatasi memori + waktu di uraikanPdf().
         if (filesize($absolutePath) > self::MAKS_BYTE) {
             return null;
         }
 
-        self::siapkanParse();
-
-        try {
-            $text = (new Parser)->parseFile($absolutePath)->getText();
-        } catch (\Throwable $e) {
-            return null;
-        }
+        $text = self::uraikanPdf($absolutePath);
 
         if (! $text) {
             return null;
@@ -290,13 +313,7 @@ class PlagiarismReader
             return null;
         }
 
-        self::siapkanParse();
-
-        try {
-            $text = (new Parser)->parseFile($absolutePath)->getText();
-        } catch (\Throwable $e) {
-            return self::$memoTeks[$kunci] = null;
-        }
+        $text = self::uraikanPdf($absolutePath);
 
         return self::$memoTeks[$kunci] = $text ? preg_replace('/\s+/', ' ', $text) : null;
     }
