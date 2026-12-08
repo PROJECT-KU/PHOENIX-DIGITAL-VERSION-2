@@ -74,6 +74,44 @@ Detail Pendaftaran || lemon
     $tenggat = $berangkat && $hariPelunasan > 0 ? $berangkat->copy()->subDays($hariPelunasan) : null;
     $lunas = $tagihan['lunas'] ?? false;
     $tenggatLewat = $tenggat && ! $lunas && $tenggat->isPast();
+
+    /*
+     | Nominal tiap pilihan Bantu Bayar, dirakit DI SINI.
+     |
+     | Kartunya dulu cuma menyebut "Uang muka (DP)" tanpa satu angka pun, dan
+     | berapa rupiah yang benar-benar ditagihkan baru terlihat SESUDAH
+     | tautannya jadi — saat tagihannya sudah terbit di DOKU dan tidak bisa
+     | ditarik. Admin yang ingin memastikan uang mukanya memang 30% tidak
+     | punya apa pun untuk dibaca; ditanyakan 8 Des 2026.
+     |
+     | Yang MENGHITUNG tetap Orcha (TagihanPesanan::nominalUntukJenis);
+     | ini cuma membacakan angka yang sudah dikirimnya. Dua rumus sejajar
+     | untuk satu angka uang pasti berselisih suatu saat, dan yang terbaca
+     | admin di sini harus persis yang akan ditagihkan di sana.
+     |
+     | Begitu ada uang yang masuk, "uang muka" berarti SISANYA — bukan 30%
+     | lagi. Itu aturan Orcha, dan menyebutnya 30% di sini akan membuat admin
+     | menjanjikan angka yang tidak akan muncul di halaman bayarnya.
+     */
+    $bbRp = fn ($n) => 'Rp '.number_format((int) $n, 0, ',', '.');
+    $bbSudah = (int) ($tagihan['sudah'] ?? 0);
+    $bbAdaMasuk = 0 < $bbSudah;
+    $bbSisa = (int) ($tagihan['sisa'] ?? 0);
+    $bbPersenDp = (int) ($tagihan['dp_persen'] ?? 0);
+    $bbDp = $bbAdaMasuk ? $bbSisa : (int) ($tagihan['dp'] ?? 0);
+
+    $bbLabelDp = 'Uang muka (DP) — '.$bbRp($bbDp)
+        .($bbAdaMasuk
+            ? ' · sisa tagihannya'
+            : ' · '.$bbPersenDp.'% dari '.$bbRp($tagihan['total'] ?? 0));
+
+    $bbLabelLunas = 'Pelunasan — seluruh sisanya '.$bbRp($bbSisa);
+
+    $bbTermin = collect($angsuran['rencana']['termin'] ?? [])
+        ->first(fn ($t) => ($t['status'] ?? '') !== 'lunas');
+
+    $bbLabelAngsuran = 'Angsuran — termin berikutnya'
+        .($bbTermin ? ' '.$bbRp($bbTermin['kurang'] ?? 0) : '');
 @endphp
 <div>
     {{-- Kerangka mengikuti Pesanan Toko (bahasa rupa dsb-*): satu kisi 12
@@ -2139,17 +2177,27 @@ Detail Pendaftaran || lemon
                                     <div class="dsb-medan">
                                         <label class="dsb-label" for="pd-bantu-jenis">Yang ditagih</label>
                                         <select id="pd-bantu-jenis" wire:model="bantuJenis" class="dsb-isian">
-                                            <option value="dp" @selected($bantuJenis === 'dp')>Uang muka (DP)</option>
-                                            <option value="pelunasan" @selected($bantuJenis === 'pelunasan')>Pelunasan — seluruh sisanya</option>
+                                            <option value="dp" @selected($bantuJenis === 'dp')>{{ $bbLabelDp }}</option>
+                                            <option value="pelunasan" @selected($bantuJenis === 'pelunasan')>{{ $bbLabelLunas }}</option>
                                             {{-- Hanya saat rencana angsurannya memang sudah
                                                  ada: menagih "termin berikutnya" pada pesanan
                                                  yang tidak punya jadwal ditolak Orcha, dan
                                                  penolakannya sampai ke admin sebagai kalimat
                                                  yang tidak menunjuk apa pun. --}}
                                             @if (! empty($angsuran['rencana']))
-                                                <option value="angsuran" @selected($bantuJenis === 'angsuran')>Angsuran — termin berikutnya</option>
+                                                <option value="angsuran" @selected($bantuJenis === 'angsuran')>{{ $bbLabelAngsuran }}</option>
                                             @endif
                                         </select>
+                                        <span class="dsb-label-ket">
+                                            @if ($bbAdaMasuk)
+                                                Sudah ada {{ $bbRp($bbSudah) }} yang masuk, jadi "uang muka" di sini
+                                                berarti sisa tagihannya — bukan {{ $bbPersenDp }}% lagi.
+                                            @else
+                                                Uang muka dipatok {{ $bbPersenDp }}% dari total oleh Orcha, sama
+                                                seperti yang dibayar pelanggan sendiri lewat situs. Tidak bisa
+                                                diubah di sini.
+                                            @endif
+                                        </span>
                                     </div>
 
                                     <div class="dsb-medan">

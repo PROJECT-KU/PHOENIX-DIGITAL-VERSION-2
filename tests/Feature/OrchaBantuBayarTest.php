@@ -60,9 +60,13 @@ function barisBantu(array $ubah = []): array
         'dibuat_pada' => now()->toIso8601String(),
         'tagihan' => [
             'total' => 8000000, 'total_teks' => 'Rp 8.000.000',
-            'sudah' => 0, 'sudah_teks' => 'Rp 0',
-            'sisa' => 8000000, 'sisa_teks' => 'Rp 8.000.000',
-            'dp' => 2000000, 'dp_teks' => 'Rp 2.000.000', 'dp_persen' => 25,
+            'sudah' => (int) config('uji.bantu.sudah', 0),
+            'sudah_teks' => 'Rp '.number_format((int) config('uji.bantu.sudah', 0), 0, ',', '.'),
+            'sisa' => 8000000 - (int) config('uji.bantu.sudah', 0),
+            'sisa_teks' => 'Rp '.number_format(8000000 - (int) config('uji.bantu.sudah', 0), 0, ',', '.'),
+            'dp' => (int) (8000000 * (int) config('uji.bantu.persen', 25) / 100),
+            'dp_teks' => 'Rp '.number_format(8000000 * (int) config('uji.bantu.persen', 25) / 100, 0, ',', '.'),
+            'dp_persen' => (int) config('uji.bantu.persen', 25),
             'lunas' => config('uji.bantu.lunas', false),
             'jenis_disarankan' => config('uji.bantu.jenis', 'dp'),
         ],
@@ -87,6 +91,8 @@ beforeEach(function () {
     config()->set('uji.bantu.aktif', true);
     config()->set('uji.bantu.tolak', null);
     config()->set('uji.bantu.jenis', 'dp');
+    config()->set('uji.bantu.sudah', 0);
+    config()->set('uji.bantu.persen', 25);
     cache()->forget('orcha.rujukan');
 
     Http::fake(function ($permintaan) {
@@ -252,4 +258,66 @@ test('penolakan Orcha sampai ke admin sebagai kalimat, bukan layar diam', functi
 
     // Dan tidak ada tautan palsu yang tertinggal di layar.
     expect($layar->get('tagihanDoku'))->toBe([]);
+});
+
+/*
+|--------------------------------------------------------------------------
+| Berapa yang akan ditagih, terbaca SEBELUM tombolnya ditekan
+|--------------------------------------------------------------------------
+|
+| Ditanyakan 8 Des 2026: "kalau admin yang membantu bayar dan DP, minimal 30%
+| juga". Memang sudah — Orcha memakai persentase yang sama dengan yang dibayar
+| pelanggan sendiri lewat situs. Yang tidak ada adalah apa pun di layar yang
+| mengatakannya: pilihannya cuma bertuliskan "Uang muka (DP)", dan angkanya
+| baru muncul sesudah tagihannya terbit di DOKU, saat sudah tidak bisa
+| ditarik.
+*/
+
+test('pilihan Yang ditagih menyebut nominal dan persentasenya', function () {
+    Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->call('bukaBantuBayar')
+        ->assertSee('Uang muka (DP) — Rp 2.000.000')
+        // Persentasenya DAN dasarnya: "25%" sendirian tidak bisa diperiksa
+        // siapa pun tanpa menggulung ke kartu tagihan di atas.
+        ->assertSee('25% dari Rp 8.000.000')
+        ->assertSee('Pelunasan — seluruh sisanya Rp 8.000.000')
+        ->assertSee('dipatok 25% dari total oleh Orcha');
+});
+
+test('angkanya mengikuti Orcha, bukan ditulis mati di layar', function () {
+    /*
+     | Penjaga atas persentase yang diketik langsung di Blade: aturannya hidup
+     | di config Orcha (30% umum, 25% study tour, dan bisa diubah), jadi layar
+     | yang menuliskannya sendiri akan terus menjanjikan angka lama ke
+     | pelanggan tanpa satu pun galat.
+     */
+    config()->set('uji.bantu.persen', 30);
+
+    Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->call('bukaBantuBayar')
+        ->assertSee('Uang muka (DP) — Rp 2.400.000')
+        // Tanpa assertDontSee('25%'): angka itu juga muncul sebagai persen
+        // pembayaran di kartu lain, jadi penjaganya akan merah oleh sebab
+        // yang tidak ada hubungannya.
+        ->assertSee('30% dari Rp 8.000.000');
+});
+
+test('begitu ada uang masuk, uang muka berarti sisanya — bukan persentase lagi', function () {
+    /*
+     | Aturan Orcha (TagihanPesanan::nominalUntukJenis): DP yang sudah pernah
+     | dilaporkan tidak ditawarkan dua kali. Layar yang tetap menulis
+     | "25% dari Rp 8.000.000" membuat admin menjanjikan Rp 2.000.000 lewat
+     | WhatsApp, lalu pelanggan membuka halaman bayar bernominal Rp 5.000.000.
+     */
+    config()->set('uji.bantu.sudah', 3_000_000);
+
+    Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->call('bukaBantuBayar')
+        ->assertSee('Uang muka (DP) — Rp 5.000.000')
+        ->assertSee('sisa tagihannya')
+        ->assertSee('Sudah ada Rp 3.000.000 yang masuk')
+        ->assertDontSee('25% dari Rp 8.000.000');
 });
