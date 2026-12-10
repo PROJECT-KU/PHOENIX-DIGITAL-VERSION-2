@@ -6,6 +6,7 @@ use App\Exceptions\OrchaTidakTerjangkau;
 use App\Livewire\Pages\Admin\Orcha\Concerns\IsianRupiah;
 use App\Livewire\Pages\Admin\Orcha\Concerns\MemanggilOrcha;
 use App\Livewire\Pages\Admin\Orcha\Concerns\MembacaDaftarPeserta;
+use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -150,6 +151,71 @@ class OrchaDaftarkanRombongan extends Component
 
     public string $catatan = '';
 
+    /**
+     * Catatan yang TIDAK dibaca pelanggan.
+     *
+     * Alasan nego harga, siapa yang menyetujui diskonnya, "tagihannya atas
+     * nama yayasan" — hal yang diketahui admin saat menelepon dan hilang
+     * dalam seminggu. Kolomnya sudah lama ada di Orcha dan bisa disunting di
+     * halaman detail, tetapi tidak ada jalan mengisinya SAAT rombongannya
+     * dicatat, yaitu satu-satunya saat semuanya masih diingat.
+     */
+    public string $catatanInternal = '';
+
+    /**
+     * Kode rujukan — yang sebelumnya hanya bisa lewat formulir publik.
+     *
+     * Rombongan yang dibawa mitra lewat WhatsApp lalu dicatat di layar ini
+     * kehilangan dua hal sekaligus: potongan untuk pelanggannya, dan komisi
+     * untuk yang membawanya. Keduanya hilang tanpa satu pun galat, dan yang
+     * menagih belakangan adalah pemilik kode — dengan perhitungannya
+     * sendiri, karena kita tidak punya catatan untuk membandingkannya.
+     */
+    public string $kodeRujukan = '';
+
+    /**
+     * Cara mengisi peserta yang sedang dipakai: ketik | tempel | berkas.
+     *
+     * Ketiganya dulu tergelar sekaligus, dan kartunya jadi sangat panjang —
+     * admin baru harus memilih sebelum ia tahu bedanya. Dipisah jadi tab
+     * yang dirender SERVER (bukan disembunyikan dengan CSS): panel yang cuma
+     * disembunyikan tetap mengirimkan isinya, dan daftar tempelan yang
+     * ditinggalkan di tab lain ikut terkirim tanpa pernah terlihat.
+     */
+    public string $caraPeserta = 'ketik';
+
+    /** Kotak pencarian pemesan yang sudah pernah memesan. */
+    public string $cariPemesan = '';
+
+    /** @var array<int, array<string, mixed>> */
+    public array $hasilPemesan = [];
+
+    public bool $pemesanDicari = false;
+
+    /**
+     * Angka yang AKAN ditagih, dihitung Orcha — bukan oleh layar ini.
+     *
+     * Layar ini dulu mengalikan sendiri: harga per orang x yang ditagih.
+     * Rumus itu benar sampai paketnya ikut promo rombongan atau pemesannya
+     * membawa kode rujukan, dua hal yang dikurangkan Orcha saat menyimpan.
+     * Yang terjadi: admin membacakan satu angka ke pelanggan di WhatsApp,
+     * lalu tagihan yang datang berbeda — dan yang harus menjelaskannya admin
+     * yang sama.
+     *
+     * Kosong berarti belum/tidak bisa dihitung (paket belum dipilih, atau
+     * Orcha sedang tidak menyahut). Layarnya jatuh ke hitungan lokal, yang
+     * tetap benar selama tidak ada promo maupun rujukan.
+     *
+     * @var array<string, mixed>
+     */
+    public array $perkiraan = [];
+
+    /** Sidik parameter yang melahirkan $perkiraan — penjaga panggilan berulang. */
+    public string $perkiraanUntuk = '';
+
+    /** Kapan draf yang tersimpan terakhir disentuh; kosong berarti tidak ada. */
+    public string $drafPada = '';
+
     /** @var array<int, array{nama: string, titik_jemput: string, jenis_kelamin: string}> */
     public array $peserta = [];
 
@@ -185,6 +251,272 @@ class OrchaDaftarkanRombongan extends Component
         $this->peserta = [$this->barisKosong()];
 
         $this->pilihkanDariTanggal();
+
+        /*
+         | Draf TIDAK dipulihkan sendiri — keberadaannya cuma diberitahukan.
+         |
+         | Borang ini yang terpanjang di seluruh lemon, dan isinya benar-benar
+         | diketik: empat puluh nama yang hilang karena tab tertutup atau sesi
+         | habis adalah pekerjaan setengah jam. Tetapi memulihkannya tanpa
+         | diminta sama buruknya: admin yang membuka layar untuk rombongan
+         | BARU akan mendapati nama-nama rombongan kemarin sudah terisi, dan
+         | yang paling mungkin terjadi ia menimpanya satu per satu tanpa
+         | menyadari ada yang tertinggal di bawah.
+         */
+        $draf = cache()->get($this->kunciDraf());
+
+        $this->drafPada = $draf['pada'] ?? '';
+    }
+
+    /** Kunci draf per pengguna: dua admin di satu kantor tidak saling menimpa. */
+    private function kunciDraf(): string
+    {
+        return 'orcha.daftarkan-rombongan.draf.'.(auth()->id() ?? 'tamu');
+    }
+
+    /**
+     * Satu perubahan apa pun: perkiraannya disegarkan, drafnya disimpan.
+     *
+     * Dipasang di hook umum, bukan di belasan updatedX: yang menentukan
+     * totalnya ada tujuh isian yang tersebar di tiga kartu, dan satu yang
+     * terlewat berarti angka yang tertinggal basi di layar tanpa tanda.
+     */
+    public function updated(string $nama): void
+    {
+        $penentuTagihan = [
+            'paketId', 'keberangkatanId', 'jumlahPeserta', 'pendampingGratis',
+            'hargaJual', 'kodeRujukan', 'whatsapp', 'rabId', 'tanpaRab',
+        ];
+
+        if (in_array($nama, $penentuTagihan, true)) {
+            $this->segarkanPerkiraan();
+        }
+
+        $this->simpanDraf();
+    }
+
+    /**
+     * Angka tagihannya diminta ke Orcha, tidak dihitung di sini.
+     *
+     * Memindahkan rumusnya ke lemon berarti dua hitungan untuk angka yang
+     * sama, dan dua hitungan akan menyimpang suatu hari — tingkat promonya
+     * berubah, atau potongan rujukannya disetel ulang. Yang menyimpang
+     * diam-diam adalah angka yang sudah dibacakan ke pelanggan.
+     *
+     * Gagal berarti perkiraannya DIBUANG, bukan dibiarkan basi: angka lama
+     * yang bertahan di layar sesudah jumlah pesertanya diubah lebih
+     * berbahaya daripada tidak ada angka sama sekali.
+     */
+    public function segarkanPerkiraan(): void
+    {
+        if ($this->paketId === '' || (int) $this->jumlahPeserta < 1) {
+            $this->perkiraan = [];
+            $this->perkiraanUntuk = '';
+
+            return;
+        }
+
+        $parameter = array_filter([
+            'travel_package_id' => (int) $this->paketId,
+            'keberangkatan_id' => $this->keberangkatanId !== '' ? (int) $this->keberangkatanId : null,
+            'jumlah_peserta' => (int) $this->jumlahPeserta,
+            'pendamping_gratis' => (int) ($this->pendampingGratis ?: 0),
+            'harga_jual' => $this->angkaDari($this->hargaJual) ?: null,
+            'kode_rujukan' => $this->kodeRujukan ?: null,
+            'whatsapp' => $this->whatsapp ?: null,
+        ], fn ($nilai) => $nilai !== null);
+
+        /*
+         | Pertanyaan yang jawabannya sudah dipegang TIDAK ditanyakan lagi.
+         |
+         | Hook ini berjalan pada tiap perubahan isian, dan sebagian besar
+         | perubahan tidak menggeser satu pun angka yang menentukan tagihan —
+         | mengetik nama peserta, misalnya. Tanpa penjaga ini tiap ketukan
+         | membayar satu perjalanan bolak-balik ke Orcha, dan borang
+         | terpanjang di lemon jadi borang paling lambat.
+         */
+        $tanda = md5(serialize($parameter));
+
+        if ($tanda === $this->perkiraanUntuk && $this->perkiraan !== []) {
+            return;
+        }
+
+        try {
+            $jawab = $this->orcha()->ambil('/pendaftaran/perkiraan', $parameter);
+
+            $this->perkiraan = $jawab['data'] ?? [];
+            $this->perkiraanUntuk = $tanda;
+        } catch (OrchaTidakTerjangkau) {
+            $this->perkiraan = [];
+            $this->perkiraanUntuk = '';
+        }
+    }
+
+    /**
+     * Pemesan yang sudah pernah memesan, dicari dari nama atau nomornya.
+     *
+     * Sekolah yang sama mengirim rombongan tiap tahun, dan namanya diketik
+     * ulang tiap kali — lengkap dengan nomor yang bisa berbeda satu angka
+     * dari yang tersimpan. Nomor yang berbeda satu angka berarti dua
+     * pelanggan berbeda di seluruh laporan, dan riwayatnya terpotong dua.
+     */
+    public function cariPemesan(): void
+    {
+        $cari = trim($this->cariPemesan);
+
+        $this->pemesanDicari = true;
+
+        if (mb_strlen($cari) < 3) {
+            $this->hasilPemesan = [];
+
+            return;
+        }
+
+        try {
+            $jawab = $this->orcha()->ambil('/pelanggan', ['cari' => $cari, 'per_halaman' => 8]);
+            $this->hasilPemesan = array_slice($jawab['data'] ?? [], 0, 8);
+        } catch (OrchaTidakTerjangkau) {
+            $this->hasilPemesan = [];
+        }
+    }
+
+    public function pakaiPemesan(int $nomor): void
+    {
+        $orang = $this->hasilPemesan[$nomor] ?? null;
+
+        if (! $orang) {
+            return;
+        }
+
+        $this->nama = (string) ($orang['nama'] ?? '');
+        $this->whatsapp = (string) ($orang['whatsapp'] ?? '');
+
+        // Surel TIDAK ditimpa dengan kosong: yang tersimpan di layar bisa
+        // saja baru saja diketik admin, dan pelanggan lama kerap belum
+        // pernah memberikan alamatnya.
+        if (filled($orang['email'] ?? null)) {
+            $this->email = (string) $orang['email'];
+        }
+
+        $this->hasilPemesan = [];
+        $this->cariPemesan = '';
+        $this->pemesanDicari = false;
+
+        $this->segarkanPerkiraan();
+    }
+
+    public function tutupCariPemesan(): void
+    {
+        $this->hasilPemesan = [];
+        $this->cariPemesan = '';
+        $this->pemesanDicari = false;
+    }
+
+    /**
+     * Draf disimpan di sisi peladen, bukan di peramban.
+     *
+     * localStorage hilang bersama tab penyamaran, tidak ikut pindah komputer,
+     * dan tidak bisa diuji. Cache peladen bisa ketiganya.
+     *
+     * Hanya disimpan kalau ada yang benar-benar hilang bila lenyap: borang
+     * kosong yang tersimpan berarti pita "ada draf" muncul tiap kali layar
+     * dibuka, dan pita yang selalu muncul berhenti dibaca.
+     */
+    public function simpanDraf(): void
+    {
+        $adaNama = collect($this->peserta)
+            ->contains(fn ($b) => trim((string) ($b['nama'] ?? '')) !== '');
+
+        if (trim($this->nama) === '' && $this->paketId === '' && ! $adaNama) {
+            return;
+        }
+
+        cache()->put($this->kunciDraf(), [
+            'pada' => now()->toDateTimeString(),
+            'isi' => $this->isiDraf(),
+        ], now()->addDays(2));
+    }
+
+    /** @return array<string, mixed> */
+    private function isiDraf(): array
+    {
+        return [
+            'paketId' => $this->paketId,
+            'keberangkatanId' => $this->keberangkatanId,
+            'rabId' => $this->rabId,
+            'tanpaRab' => $this->tanpaRab,
+            'nama' => $this->nama,
+            'whatsapp' => $this->whatsapp,
+            'email' => $this->email,
+            'titikJemput' => $this->titikJemput,
+            'jemputKetik' => $this->jemputKetik,
+            'jumlahPeserta' => $this->jumlahPeserta,
+            'pendampingGratis' => $this->pendampingGratis,
+            'hargaJual' => $this->hargaJual,
+            'hargaModal' => $this->hargaModal,
+            'biayaTetap' => $this->biayaTetap,
+            'kodeRujukan' => $this->kodeRujukan,
+            'catatan' => $this->catatan,
+            'catatanInternal' => $this->catatanInternal,
+            'peserta' => $this->peserta,
+        ];
+    }
+
+    public function pulihkanDraf(): void
+    {
+        $draf = cache()->get($this->kunciDraf());
+
+        foreach ($draf['isi'] ?? [] as $nama => $nilai) {
+            if (property_exists($this, $nama)) {
+                $this->{$nama} = $nilai;
+            }
+        }
+
+        // RAB-nya ikut dibaca ulang: yang tersimpan cuma nomornya, sedangkan
+        // seluruh angka dan kalimat di layar datang dari rabTerpilih.
+        if ($this->rabId !== '') {
+            $this->updatedRabId();
+        }
+
+        $this->drafPada = '';
+        $this->segarkanPerkiraan();
+
+        $this->dispatch('order-updated', message: 'Isian yang belum sempat disimpan sudah dipulihkan.');
+    }
+
+    public function buangDraf(): void
+    {
+        cache()->forget($this->kunciDraf());
+        $this->drafPada = '';
+    }
+
+    /**
+     * Langkah mana yang sudah beres — penanda kemajuan di kepala layar.
+     *
+     * Bukan hiasan: borang ini empat kartu dan bisa empat puluh baris, jadi
+     * "masih kurang apa" tidak bisa dijawab dengan melihat. Yang ditandai
+     * belum beres persis syarat yang akan menolak penyimpanan, supaya
+     * penandanya tidak pernah hijau pada borang yang akan ditolak.
+     *
+     * @return array<int, array{nama: string, selesai: bool}>
+     */
+    public function langkah(): array
+    {
+        $nama = collect($this->peserta)
+            ->filter(fn ($b) => trim((string) ($b['nama'] ?? '')) !== '')
+            ->count();
+
+        $sisa = $this->sisaKursi();
+
+        return [
+            ['nama' => 'RAB', 'selesai' => $this->rabId !== '' || $this->tanpaRab || $this->paketPerKeberangkatan()],
+            ['nama' => 'Paket & pemesan', 'selesai' => ($this->paketId !== '' || $this->paketDibuatkan())
+                && trim($this->nama) !== '' && trim($this->whatsapp) !== ''],
+            ['nama' => 'Harga', 'selesai' => $this->hargaDipakai() > 0],
+            ['nama' => 'Peserta', 'selesai' => (int) $this->jumlahPeserta >= 1
+                && $nama <= (int) $this->jumlahPeserta
+                && ($sisa === null || $sisa >= (int) $this->jumlahPeserta)],
+        ];
     }
 
     /**
@@ -274,12 +606,39 @@ class OrchaDaftarkanRombongan extends Component
             - $this->angkaDari($this->biayaTetap);
     }
 
-    /** Total yang benar-benar ditagihkan, dipakai layar sebagai ringkasan. */
+    /**
+     * Total yang benar-benar ditagihkan, dipakai layar sebagai ringkasan.
+     *
+     * Angka Orcha menang bila ada — ia yang tahu promo rombongan dan potongan
+     * rujukan. Hitungan lokal di bawahnya adalah jaring pengaman untuk saat
+     * Orcha tidak menyahut, dan tetap benar selama tidak ada keduanya.
+     */
     public function totalTagihan(): int
     {
+        if (array_key_exists('total', $this->perkiraan)) {
+            return (int) $this->perkiraan['total'];
+        }
+
         $ditagih = max(0, (int) $this->jumlahPeserta - (int) ($this->pendampingGratis ?: 0));
 
         return $this->hargaDipakai() * $ditagih;
+    }
+
+    /** Potongan yang dikurangkan Orcha; nol bila tidak ada atau belum terhitung. */
+    public function potonganPromo(): int
+    {
+        return (int) ($this->perkiraan['promo_potongan'] ?? 0);
+    }
+
+    public function potonganRujukan(): int
+    {
+        return (int) ($this->perkiraan['rujukan_potongan'] ?? 0);
+    }
+
+    /** Benar bila ada potongan apa pun yang membuat total berbeda dari harga x orang. */
+    public function adaPotongan(): bool
+    {
+        return $this->potonganPromo() + $this->potonganRujukan() > 0;
     }
 
     /**
@@ -362,6 +721,20 @@ class OrchaDaftarkanRombongan extends Component
             ->firstWhere('id', (int) $this->paketId) ?? [];
     }
 
+    /**
+     * Membawa layar ke isian yang ditolak.
+     *
+     * Dipisah jadi metode supaya ketiga jalan penolakan — validasi biasa,
+     * penjaga RAB, dan penjaga jumlah peserta — memakai perilaku yang sama.
+     * Yang mendengarkan di sisi peramban menggulir ke isiannya lalu
+     * menyorotnya sebentar; tanpa sorotan itu, borang sepanjang ini tetap
+     * menyisakan pertanyaan "yang mana".
+     */
+    private function tuntunKeGalat(string $isian): void
+    {
+        $this->dispatch('gulir-ke-galat', isian: $isian);
+    }
+
     /** Satu baris peserta yang masih kosong. */
     private function barisKosong(): array
     {
@@ -428,6 +801,16 @@ class OrchaDaftarkanRombongan extends Component
      */
     public function tempel(string $teks): void
     {
+        /*
+         | Layarnya kembali ke tab baris begitu tempelannya masuk.
+         |
+         | Tetap di tab tempelan, yang terlihat cuma kotak yang baru saja
+         | dikosongkan — dan yang membacanya menyimpulkan tempelannya gagal,
+         | lalu menempelkannya lagi. Nama-namanya ada; cuma di panel yang
+         | sedang tidak tergelar.
+         */
+        $this->caraPeserta = 'ketik';
+
         $this->pakaiDaftar($this->uraikanTempelan($teks));
     }
 
@@ -444,6 +827,10 @@ class OrchaDaftarkanRombongan extends Component
 
     public function updatedBerkasPeserta(): void
     {
+        // Alasan yang sama dengan tempel(): hasil bacaannya ada di tab
+        // baris, bukan di pengunggahnya.
+        $this->caraPeserta = 'ketik';
+
         $this->validate([
             'berkasPeserta' => 'file|mimes:xlsx,xls,csv,txt|max:2048',
         ], [
@@ -967,39 +1354,60 @@ class OrchaDaftarkanRombongan extends Component
                 'Pilih RAB yang sudah disetujui untuk rombongan ini. Kalau rombongannya memang '
                 .'belum punya RAB, centang dulu pernyataannya di bawah pemilih.');
 
+            $this->tuntunKeGalat('rabId');
+
             return;
         }
 
-        $this->validate([
-            // Tidak wajib bila wadahnya akan dibuatkan dari RAB-nya. Lihat
-            // paketDibuatkan(): menuntutnya di sini berarti menuntut admin
-            // mengetik ulang paket yang sudah ada seluruh angkanya di RAB.
-            'paketId' => $this->paketDibuatkan() ? 'nullable' : 'required',
-            'keberangkatanId' => $banyakTanggal ? 'required' : 'nullable',
-            'nama' => 'required|string|min:3|max:120',
-            'whatsapp' => 'required|string|min:8|max:32',
-            'email' => 'nullable|email|max:150',
-            'jumlahPeserta' => 'required|integer|min:1|max:200',
-            // Rombongan yang seluruhnya gratis berarti tidak ada yang membayar
-            // apa pun — itu bukan pendaftaran melainkan salah ketik.
-            'pendampingGratis' => 'nullable|integer|min:0|lt:jumlahPeserta',
-            // Bentuknya bertitik, jadi yang divalidasi angkanya — bukan
-            // teksnya, yang tidak akan pernah lolos aturan numeric.
-            'hargaJual' => 'nullable|string|max:20',
-            'hargaModal' => 'nullable|string|max:20',
-            'biayaTetap' => 'nullable|string|max:20',
-            'peserta.*.nama' => 'nullable|string|max:120',
-        ], [], [
-            'paketId' => 'paket',
-            'keberangkatanId' => 'tanggal keberangkatan',
-            'nama' => 'nama pemesan',
-            'whatsapp' => 'nomor WhatsApp',
-            'jumlahPeserta' => 'jumlah peserta',
-            'pendampingGratis' => 'pendamping gratis',
-            'hargaJual' => 'harga per orang',
-            'hargaModal' => 'modal per orang',
-            'biayaTetap' => 'biaya tetap rombongan',
-        ]);
+        /*
+         | Galatnya MENUNTUN, bukan sekadar muncul.
+         |
+         | Pesan merahnya tergambar di tempatnya — misal "tanggal
+         | keberangkatan wajib" di kartu 2 — sementara admin sedang di dasar
+         | kartu 4, di balik empat puluh baris peserta. Yang terlihat dari
+         | sana: tombol ditekan, layar tidak melakukan apa-apa. Lalu ditekan
+         | lagi.
+         */
+        try {
+            $this->validate([
+                // Tidak wajib bila wadahnya akan dibuatkan dari RAB-nya. Lihat
+                // paketDibuatkan(): menuntutnya di sini berarti menuntut admin
+                // mengetik ulang paket yang sudah ada seluruh angkanya di RAB.
+                'paketId' => $this->paketDibuatkan() ? 'nullable' : 'required',
+                'keberangkatanId' => $banyakTanggal ? 'required' : 'nullable',
+                'nama' => 'required|string|min:3|max:120',
+                'whatsapp' => 'required|string|min:8|max:32',
+                'email' => 'nullable|email|max:150',
+                'jumlahPeserta' => 'required|integer|min:1|max:200',
+                // Rombongan yang seluruhnya gratis berarti tidak ada yang membayar
+                // apa pun — itu bukan pendaftaran melainkan salah ketik.
+                'pendampingGratis' => 'nullable|integer|min:0|lt:jumlahPeserta',
+                // Bentuknya bertitik, jadi yang divalidasi angkanya — bukan
+                // teksnya, yang tidak akan pernah lolos aturan numeric.
+                'hargaJual' => 'nullable|string|max:20',
+                'hargaModal' => 'nullable|string|max:20',
+                'biayaTetap' => 'nullable|string|max:20',
+                'kodeRujukan' => 'nullable|string|max:32',
+                'catatanInternal' => 'nullable|string|max:2000',
+                'peserta.*.nama' => 'nullable|string|max:120',
+            ], [], [
+                'paketId' => 'paket',
+                'keberangkatanId' => 'tanggal keberangkatan',
+                'nama' => 'nama pemesan',
+                'whatsapp' => 'nomor WhatsApp',
+                'jumlahPeserta' => 'jumlah peserta',
+                'pendampingGratis' => 'pendamping gratis',
+                'hargaJual' => 'harga per orang',
+                'hargaModal' => 'modal per orang',
+                'biayaTetap' => 'biaya tetap rombongan',
+                'kodeRujukan' => 'kode rujukan',
+                'catatanInternal' => 'catatan internal',
+            ]);
+        } catch (ValidationException $e) {
+            $this->tuntunKeGalat((string) array_key_first($e->errors()));
+
+            throw $e;
+        }
 
         $isi = collect($this->peserta)
             ->filter(fn ($baris) => trim($baris['nama'] ?? '') !== '')
@@ -1029,6 +1437,8 @@ class OrchaDaftarkanRombongan extends Component
                 'Ada '.count($isi).' nama peserta tetapi jumlahnya diisi '.$this->jumlahPeserta
                 .'. Samakan dulu — angka inilah yang mengalikan harga jadi tagihan.');
 
+            $this->tuntunKeGalat('jumlahPeserta');
+
             return;
         }
 
@@ -1048,6 +1458,11 @@ class OrchaDaftarkanRombongan extends Component
                 'peserta' => $isi,
                 'titik_jemput' => $this->titikJemput ?: null,
                 'catatan' => $this->catatan ?: null,
+                'catatan_internal' => $this->catatanInternal ?: null,
+                // Keabsahannya diperiksa Orcha saat menyimpan — di sanalah
+                // nomor pemesannya diketahui, jadi di sanalah "kode milik
+                // sendiri" bisa benar-benar berlaku.
+                'kode_rujukan' => $this->kodeRujukan ?: null,
                 'harga_jual' => $this->hargaJual !== '' ? $this->angkaDari($this->hargaJual) : null,
                 'harga_modal' => $this->hargaModal !== '' ? $this->angkaDari($this->hargaModal) : null,
                 'biaya_tetap' => $this->angkaDari($this->biayaTetap),
@@ -1059,6 +1474,12 @@ class OrchaDaftarkanRombongan extends Component
 
             $this->kembaran = [];
             $this->kembaranPesan = '';
+
+            // Drafnya DIBUANG begitu tersimpan. Dibiarkan tinggal, pita
+            // "ada isian yang belum sempat disimpan" muncul saat admin
+            // membuka layar untuk rombongan berikutnya — menawarkan
+            // memulihkan rombongan yang sudah terdaftar.
+            $this->buangDraf();
 
             $this->dispatch('order-updated', message: 'Rombongan terdaftar dengan kode '
                 .($this->hasil['kode'] ?? '').'.');
@@ -1082,6 +1503,8 @@ class OrchaDaftarkanRombongan extends Component
         // muncul di rombongan berikutnya.
         $this->reset(['paketId', 'keberangkatanId', 'nama', 'whatsapp', 'email', 'jumlahPeserta',
             'pendampingGratis', 'hargaJual', 'hargaModal', 'biayaTetap', 'titikJemput', 'jemputKetik', 'catatan',
+            'catatanInternal', 'kodeRujukan', 'perkiraan', 'perkiraanUntuk', 'caraPeserta',
+            'cariPemesan', 'hasilPemesan', 'pemesanDicari',
             'berkasPeserta', 'hasil', 'rabId', 'rabTerpilih', 'tanpaRab',
             'kembaran', 'kembaranPesan']);
 

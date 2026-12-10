@@ -196,6 +196,88 @@ Daftarkan Rombongan || lemon
             font-size: .82rem;
             color: var(--dsb-redup);
         }
+
+        /* ============ PENANDA LANGKAH DI KEPALA ============
+
+           Borang ini empat kartu dan bisa empat puluh baris. "Masih kurang
+           apa" tidak bisa dijawab dengan melihat, dan yang terjadi admin
+           menekan Daftarkan untuk MENCARI TAHU — lalu ditolak. */
+        .dk-langkah { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+        .dk-langkah-butir {
+            display: inline-flex; align-items: center; gap: 6px;
+            font-size: .76rem; font-weight: 700; letter-spacing: .01em;
+            padding: 5px 11px; border-radius: 999px;
+            background: #fff; border: 1px solid var(--dsb-tepi); color: var(--dsb-redup);
+        }
+        .dk-langkah-butir.is-selesai { border-color: #a7f3d0; background: #ecfdf5; color: #065f46; }
+        .dk-langkah-butir i { font-size: .8rem; }
+
+        /* ============ BILAH SIMPAN YANG MENEMPEL ============
+
+           Tombol Daftarkan dulu hanya ada di dasar halaman. Untuk
+           menekannya sesudah menempel empat puluh nama, admin harus
+           menggulir melewati seluruh daftar yang baru saja ia periksa — dan
+           totalnya tertinggal jauh di atas, di kartu 4. */
+        .dk-bilah {
+            position: sticky; bottom: 0; z-index: 20;
+            display: flex; align-items: center; justify-content: space-between;
+            flex-wrap: wrap; gap: 12px;
+            margin-top: 18px; padding: 12px 16px;
+            border: 1px solid var(--dsb-tepi); border-radius: 16px;
+            background: rgba(255, 255, 255, .94);
+            backdrop-filter: blur(8px);
+            box-shadow: 0 -6px 22px rgba(15, 23, 42, .07);
+        }
+        .dk-bilah-angka { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+        .dk-bilah-angka strong { font-size: 1.05rem; color: var(--dsb-tinta); }
+        .dk-bilah-angka span { font-size: .76rem; color: var(--dsb-redup); }
+        .dk-bilah-aksi { display: flex; gap: 8px; flex-wrap: wrap; }
+        @media (max-width: 575.98px) {
+            .dk-bilah { padding: 10px 12px; }
+            .dk-bilah-aksi { width: 100%; }
+            .dk-bilah-aksi .dsb-tombol { flex: 1 1 auto; justify-content: center; }
+        }
+
+        /* Isian yang baru saja ditolak, disorot sebentar.
+
+           Menggulir ke sana saja belum cukup: di kartu yang berisi enam
+           isian, "yang mana" tetap jadi pertanyaan. */
+        .dk-disorot {
+            animation: dk-sorot 2.2s ease-out 1;
+            border-radius: 14px;
+        }
+        @keyframes dk-sorot {
+            0%, 55% { box-shadow: 0 0 0 3px rgba(220, 38, 38, .28); }
+            100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
+        }
+
+        /* Ringkasan galat: satu daftar, di atas, sebelum kartu mana pun. */
+        .dk-galat-ringkas { border-color: #fecaca; background: #fef2f2; }
+        .dk-galat-ringkas ul { margin: 6px 0 0; padding-left: 18px; }
+        .dk-galat-ringkas li { font-size: .84rem; line-height: 1.6; color: #9b2530; }
+
+        /* Tab cara mengisi peserta. */
+        .dk-tab { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+        .dk-tab button {
+            border: 1px solid var(--dsb-tepi); background: #fff; color: var(--dsb-redup);
+            border-radius: 999px; padding: 7px 14px; font-size: .82rem; font-weight: 700;
+            display: inline-flex; align-items: center; gap: 7px; cursor: pointer;
+        }
+        .dk-tab button.is-aktif { background: var(--dsb-tinta); border-color: var(--dsb-tinta); color: #fff; }
+
+        /* Pemisah tiap lima baris peserta: empat puluh kotak seragam membuat
+           "nama ke-23" dicari dengan menghitung dari atas. */
+        .orcha-baris-peserta.is-pemisah { border-top: 1px dashed var(--dsb-tepi); padding-top: 10px; }
+
+        /* Hasil pencarian pemesan. */
+        .dk-pemesan { border: 1px solid var(--dsb-tepi); border-radius: 14px; overflow: hidden; margin-top: 8px; }
+        .dk-pemesan button {
+            display: block; width: 100%; text-align: left; border: 0; background: #fff;
+            padding: 9px 12px; font-size: .84rem; cursor: pointer;
+        }
+        .dk-pemesan button + button { border-top: 1px solid var(--dsb-tepi); }
+        .dk-pemesan button:hover { background: #f8fafc; }
+        .dk-pemesan .dk-pemesan-ket { font-size: .76rem; color: var(--dsb-redup); }
     </style>
 
     {{-- Pembungkus .dsb WAJIB ada, bukan sekadar penanda: --dsb-tepi,
@@ -203,7 +285,23 @@ Daftarkan Rombongan || lemon
          Tanpa pembungkus ini seluruh `border: 1px solid var(--dsb-tepi)`
          menjadi tidak sah saat dihitung, dan yang terjadi bukan garis pudar
          melainkan garisnya hilang sama sekali — tanpa galat. --}}
-    <div class="dsb">
+    {{-- Pendengar penuntun galat.
+
+         Alpine, bukan <script>: skrip sebaris di akar komponen ikut dimorf
+         Livewire, dan tanda tutupnya pernah memecah halaman ini jadi
+         beberapa akar. Alpine juga yang memasang ulang penangannya sesudah
+         wire:navigate — penangan yang dipasang sekali pada livewire:initialized
+         akan mati di halaman kedua, dan F5 menyembunyikannya. --}}
+    <div class="dsb" x-data
+        x-on:gulir-ke-galat.window="
+            const sasaran = document.querySelector('[data-isian=' + JSON.stringify($event.detail.isian) + ']');
+            if (sasaran) {
+                sasaran.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                sasaran.classList.remove('dk-disorot');
+                void sasaran.offsetWidth;
+                sasaran.classList.add('dk-disorot');
+            }
+        ">
         <header class="dsb-hero">
             <div class="dsb-hero-teks">
                 <h1 class="dsb-salam">Daftarkan Rombongan</h1>
@@ -211,6 +309,22 @@ Daftarkan Rombongan || lemon
                     Open trip, private trip, study tour, trip kantor — rombongan apa pun
                     yang disepakati lewat WhatsApp, bukan lewat formulir di website.
                 </p>
+
+                {{-- Yang ditandai belum beres PERSIS syarat yang akan menolak
+                     penyimpanan — termasuk kuota yang kurang dan nama yang
+                     lebih banyak daripada jumlahnya. Penanda yang hijau pada
+                     borang yang akan ditolak lebih buruk daripada tidak ada
+                     penanda sama sekali. --}}
+                @if (! $hasil)
+                    <div class="dk-langkah">
+                        @foreach ($this->langkah() as $satu)
+                            <span class="dk-langkah-butir {{ $satu['selesai'] ? 'is-selesai' : '' }}">
+                                <i class="bi {{ $satu['selesai'] ? 'bi-check-circle-fill' : 'bi-circle' }}"></i>
+                                {{ $satu['nama'] }}
+                            </span>
+                        @endforeach
+                    </div>
+                @endif
             </div>
 
             <div class="dsb-hero-aksi">
@@ -222,6 +336,63 @@ Daftarkan Rombongan || lemon
         </header>
 
         @include('livewire.pages.admin.orcha.partials.galat-dsb')
+
+        {{-- Draf yang tertinggal: DIBERITAHUKAN, tidak dipulihkan sendiri.
+
+             Memulihkannya tanpa diminta berarti admin yang membuka layar
+             untuk rombongan BARU mendapati nama-nama rombongan kemarin sudah
+             terisi — dan yang paling mungkin terjadi, ia menimpanya satu per
+             satu tanpa menyadari ada yang tertinggal di bawah. --}}
+        @if ($drafPada && ! $hasil)
+            <div class="dsb-bagian">
+                <div class="dsb-rak">
+                    <div class="dsb-kartu k-12 dk-kartu">
+                        <div class="dk-kotak is-awas mb-0">
+                            <i class="bi bi-clock-history"></i>
+                            <span class="d-flex flex-wrap align-items-center gap-2">
+                                <span>
+                                    <strong>Ada isian yang belum sempat disimpan</strong>
+                                    dari {{ \Carbon\Carbon::parse($drafPada)->locale('id')->diffForHumans() }}.
+                                </span>
+                                <button type="button" wire:click="pulihkanDraf" class="dsb-tombol is-lembut is-mungil">
+                                    <i class="bi bi-arrow-counterclockwise"></i> Pulihkan
+                                </button>
+                                <button type="button" wire:click="buangDraf" class="dk-tautan">Buang saja</button>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        @endif
+
+        {{-- Ringkasan galat, di atas, sebelum kartu mana pun.
+
+             Pesan merah di tempatnya saja tidak cukup pada borang setinggi
+             ini: yang ditolak bisa berada empat kartu di atas layar yang
+             sedang dilihat. --}}
+        @if ($errors->any() && ! $hasil)
+            <div class="dsb-bagian">
+                <div class="dsb-rak">
+                    <div class="dsb-kartu k-12 dk-kartu dk-galat-ringkas">
+                        <div class="d-flex align-items-start gap-2">
+                            <span class="dsb-ikon is-kecil" style="--c: #dc2626">
+                                <i class="bi bi-exclamation-octagon-fill"></i>
+                            </span>
+                            <div>
+                                <p class="dsb-kartu-judul mb-0">
+                                    Belum bisa didaftarkan — {{ $errors->count() }} isian perlu dibetulkan
+                                </p>
+                                <ul>
+                                    @foreach ($errors->all() as $pesan)
+                                        <li>{{ $pesan }}</li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        @endif
 
         @if ($hasil)
             {{-- Layar berpindah ke SERAH TERIMA begitu tersimpan.
@@ -689,7 +860,7 @@ Daftarkan Rombongan || lemon
                     @endphp
 
                     <div class="row g-3">
-                        <div class="col-12{{ $adaPilihanTanggal ? ' col-lg-6' : '' }}">
+                        <div class="col-12{{ $adaPilihanTanggal ? ' col-lg-6' : '' }}" data-isian="paketId">
                             {{-- Wajibnya IKUT berubah, bukan cuma pesannya.
 
                                  Bintang merah di sebelah isian yang sebenarnya
@@ -846,7 +1017,7 @@ Daftarkan Rombongan || lemon
                              salah cuma tanggalnya, dan itu baru ketahuan di hari
                              keberangkatan. --}}
                         @if ($adaPilihanTanggal)
-                            <div class="col-12 col-lg-6">
+                            <div class="col-12 col-lg-6" data-isian="keberangkatanId">
                                 <label class="dsb-label">
                                     Tanggal keberangkatan <span class="dsb-wajib">*</span>
                                 </label>
@@ -899,7 +1070,71 @@ Daftarkan Rombongan || lemon
                             </div>
                         @endif
 
-                        <div class="col-12 col-lg-6">
+                        {{-- Pemesan yang sudah pernah memesan, dicari — bukan diketik ulang.
+
+                             Sekolah yang sama mengirim rombongan tiap tahun, dan
+                             namanya diketik ulang tiap kali lengkap dengan nomor yang
+                             bisa meleset satu angka. Nomor yang meleset satu angka
+                             berarti DUA pelanggan berbeda di seluruh laporan, dan
+                             riwayat pemesanannya terpotong jadi dua — padahal "sudah
+                             berapa kali ikut" itulah yang dipakai memutuskan diskon. --}}
+                        <div class="col-12">
+                            <label class="dsb-label">
+                                Pernah memesan sebelumnya?
+                                <span class="dsb-label-ket">(opsional — cari supaya nomornya tidak meleset)</span>
+                            </label>
+
+                            <div class="d-flex gap-2 flex-wrap">
+                                <input type="text" wire:model="cariPemesan" wire:keydown.enter.prevent="cariPemesan"
+                                    maxlength="60" value="{{ $cariPemesan }}"
+                                    class="dsb-isian" style="flex: 1 1 240px"
+                                    placeholder="Nama sekolah, nama panitia, atau nomornya">
+
+                                <button type="button" wire:click="cariPemesan"
+                                    wire:loading.attr="disabled" wire:target="cariPemesan"
+                                    class="dsb-tombol is-lembut">
+                                    <i class="bi bi-search"></i>
+                                    <span wire:loading.remove wire:target="cariPemesan">Cari</span>
+                                    <span wire:loading wire:target="cariPemesan">Mencari...</span>
+                                </button>
+                            </div>
+
+                            @if ($hasilPemesan)
+                                <div class="dk-pemesan">
+                                    @foreach ($hasilPemesan as $nomor => $orang)
+                                        <button type="button" wire:click="pakaiPemesan({{ $nomor }})"
+                                            wire:key="pemesan-{{ $nomor }}">
+                                            <strong>{{ $orang['nama'] ?: 'Tanpa nama' }}</strong>
+                                            — {{ $orang['whatsapp'] ?? '' }}
+                                            <span class="dk-pemesan-ket d-block">
+                                                {{ (int) ($orang['jumlah_trip'] ?? 0) }} trip ·
+                                                {{ (int) ($orang['jumlah_sewa'] ?? 0) }} sewa
+                                                @if (! empty($orang['email']))
+                                                    · {{ $orang['email'] }}
+                                                @endif
+                                            </span>
+                                        </button>
+                                    @endforeach
+                                </div>
+                                <div class="dsb-label-ket mt-1">
+                                    <button type="button" wire:click="tutupCariPemesan" class="dk-tautan">Tutup daftar</button>
+                                </div>
+                            @elseif ($pemesanDicari)
+                                {{-- Hasil kosong DISEBUT. Daftar yang tidak muncul
+                                     terbaca sebagai tombol yang tidak berfungsi, dan
+                                     yang membacanya menekannya berulang kali. --}}
+                                <div class="dsb-label-ket mt-1">
+                                    @if (mb_strlen(trim($cariPemesan)) < 3)
+                                        Ketik minimal tiga huruf dulu.
+                                    @else
+                                        Tidak ada yang cocok dengan "{{ $cariPemesan }}" — berarti pemesan baru,
+                                        tinggal diketik di bawah.
+                                    @endif
+                                </div>
+                            @endif
+                        </div>
+
+                        <div class="col-12 col-lg-6" data-isian="nama">
                             <label class="dsb-label">Nama pemesan <span class="dsb-wajib">*</span></label>
                             <input type="text" wire:model="nama" maxlength="120" value="{{ $nama }}"
                                 class="dsb-isian @error('nama') is-galat @enderror"
@@ -909,7 +1144,7 @@ Daftarkan Rombongan || lemon
                             @enderror
                         </div>
 
-                        <div class="col-12 col-lg-6">
+                        <div class="col-12 col-lg-6" data-isian="whatsapp">
                             <label class="dsb-label">Nomor WhatsApp <span class="dsb-wajib">*</span></label>
                             <input type="text" wire:model="whatsapp" maxlength="32" value="{{ $whatsapp }}"
                                 class="dsb-isian @error('whatsapp') is-galat @enderror"
@@ -920,11 +1155,20 @@ Daftarkan Rombongan || lemon
                             @enderror
                         </div>
 
-                        <div class="col-12 col-lg-6">
+                        <div class="col-12 col-lg-6" data-isian="email">
                             <label class="dsb-label">Email <span class="dsb-label-ket">(opsional)</span></label>
                             <input type="email" wire:model="email" maxlength="150" value="{{ $email }}"
                                 class="dsb-isian @error('email') is-galat @enderror"
                                 placeholder="panitia@sekolah.sch.id">
+                            {{-- "(opsional)" terbaca "tidak penting", dan akibat
+                                 kosongnya tidak pernah muncul di layar mana pun:
+                                 faktur pembayaran HANYA dikirim kalau alamatnya ada.
+                                 Pelanggan yang tidak menerimanya menagih ke admin,
+                                 yang juga tidak tahu kenapa. --}}
+                            <div class="dsb-label-ket">
+                                Dikosongkan, faktur pembayarannya tidak terkirim —
+                                yang sampai cuma tautan lewat WhatsApp.
+                            </div>
                             @error('email')
                                 <div class="dsb-galat">{{ $message }}</div>
                             @enderror
@@ -1064,7 +1308,7 @@ Daftarkan Rombongan || lemon
                              kursor melompat ke ujung setiap kali pemisah ribuan
                              bertambah, dan yang membetulkan satu digit di tengah angka
                              harus mengetik ulang seluruhnya. --}}
-                        <div class="col-12 col-lg-6">
+                        <div class="col-12 col-lg-6" data-isian="hargaJual">
                             <label class="dsb-label">Harga per orang</label>
                             <div class="orcha-rupiah">
                                 <input type="text" inputmode="numeric" wire:model.blur="hargaJual"
@@ -1127,7 +1371,7 @@ Daftarkan Rombongan || lemon
                              memakai ulang angka rombongan sebelumnya — dan rombongan
                              bertiga lalu dilaporkan untung besar padahal satu carter
                              busnya saja lebih mahal daripada seluruh omzetnya. --}}
-                        <div class="col-12 col-lg-6">
+                        <div class="col-12 col-lg-6" data-isian="biayaTetap">
                             <label class="dsb-label">
                                 Biaya tetap rombongan <span class="dsb-label-ket">(opsional)</span>
                             </label>
@@ -1142,6 +1386,55 @@ Daftarkan Rombongan || lemon
                                 carter bus, guide, sopir, tol. Kosongkan untuk open trip.
                             </div>
                             @error('biayaTetap')
+                                <div class="dsb-galat">{{ $message }}</div>
+                            @enderror
+                        </div>
+
+                        {{-- Kode rujukan — yang sebelumnya HANYA bisa lewat formulir
+                             publik.
+
+                             Rombongan yang dibawa mitra lewat WhatsApp lalu dicatat di
+                             layar ini kehilangan dua hal sekaligus: potongan untuk
+                             pelanggannya, dan komisi untuk yang membawanya. Keduanya
+                             hilang tanpa satu pun galat — dan yang menagih belakangan
+                             pemilik kode, dengan perhitungannya sendiri, karena kita
+                             tidak punya catatan untuk membandingkannya. --}}
+                        <div class="col-12 col-lg-6" data-isian="kodeRujukan">
+                            <label class="dsb-label">
+                                Kode rujukan <span class="dsb-label-ket">(opsional)</span>
+                            </label>
+                            <input type="text" wire:model.blur="kodeRujukan" maxlength="32"
+                                value="{{ $kodeRujukan }}" style="text-transform: uppercase"
+                                class="dsb-isian @error('kodeRujukan') is-galat @enderror"
+                                placeholder="BUDI-K7QM">
+
+                            @php $rujukanSah = $perkiraan['rujukan_sah'] ?? null; @endphp
+
+                            @if ($kodeRujukan !== '' && $rujukanSah === true)
+                                <div class="dsb-label-ket" style="color:#065f46">
+                                    <i class="bi bi-check-circle-fill"></i>
+                                    Kode {{ $perkiraan['rujukan_kode'] }} — milik
+                                    <strong>{{ $perkiraan['rujukan_nama'] }}</strong>.
+                                    Pelanggan dapat potongan
+                                    Rp {{ number_format((int) ($perkiraan['rujukan_potongan'] ?? 0), 0, ',', '.') }},
+                                    komisinya
+                                    Rp {{ number_format((int) ($perkiraan['rujukan_imbalan'] ?? 0), 0, ',', '.') }}
+                                    (dibayar setelah lunas).
+                                </div>
+                            @elseif ($kodeRujukan !== '' && ! empty($perkiraan['rujukan_sebab']))
+                                {{-- Sebab penolakannya DISEBUT. Kode yang ditolak tanpa
+                                     keterangan membuat admin mengetik ulang tiga kali
+                                     lalu menyerah — dan yang menyerah di sini adalah
+                                     komisi orang lain. --}}
+                                <div class="dsb-galat">{{ $perkiraan['rujukan_sebab'] }}</div>
+                            @else
+                                <div class="dsb-label-ket">
+                                    Kalau rombongan ini datang lewat kode seseorang.
+                                    Diperiksa begitu nomor pemesannya terisi.
+                                </div>
+                            @endif
+
+                            @error('kodeRujukan')
                                 <div class="dsb-galat">{{ $message }}</div>
                             @enderror
                         </div>
@@ -1198,7 +1491,7 @@ Daftarkan Rombongan || lemon
 
                     <div class="row g-3 mb-3">
                         <div class="col-12 col-lg-4">
-                            <label class="dsb-label">Jumlah peserta <span class="dsb-wajib">*</span></label>
+                            <label class="dsb-label" data-isian="jumlahPeserta">Jumlah peserta <span class="dsb-wajib">*</span></label>
                             {{-- value= ditulis meski nilainya sudah diikat wire:model.
 
                                  Markup dari server TIDAK memuat nilai isian yang
@@ -1309,8 +1602,65 @@ Daftarkan Rombongan || lemon
                                     Terhitung dari harga per orang dikali yang ditagih.
                                 @endif
                             </div>
+
+                            {{-- Potongan yang dikurangkan Orcha, DISEBUT satu per satu.
+
+                                 Tanpa ini layar menampilkan harga x orang, sementara
+                                 yang ditagihkan lebih kecil — dan angka di layar inilah
+                                 yang dibacakan admin ke pelanggan di WhatsApp. Yang
+                                 harus menjelaskan selisihnya admin yang sama, tanpa
+                                 tahu dari mana selisihnya datang. --}}
+                            @if ($this->adaPotongan())
+                                <div class="dsb-label-ket mt-1">
+                                    @if (0 < $this->potonganPromo())
+                                        <span class="d-block">
+                                            <i class="bi bi-gift"></i>
+                                            {{ $perkiraan['promo_label'] ?? 'Promo rombongan' }} —
+                                            Rp {{ number_format($this->potonganPromo(), 0, ',', '.') }}
+                                        </span>
+                                    @endif
+                                    @if (0 < $this->potonganRujukan())
+                                        <span class="d-block">
+                                            <i class="bi bi-person-check"></i>
+                                            Potongan rujukan —
+                                            Rp {{ number_format($this->potonganRujukan(), 0, ',', '.') }}
+                                        </span>
+                                    @endif
+                                    <span class="d-block">sudah ikut dikurangkan dari total di atas.</span>
+                                </div>
+                            @endif
                         </div>
 
+                        {{-- Tiga cara mengisi peserta, SATU yang tergelar.
+
+                             Ketiganya dulu tampil sekaligus: kotak tempelan, pengunggah
+                             berkas, lalu empat puluh baris ketikan. Kartunya jadi
+                             sangat panjang, dan admin baru harus memilih sebelum ia
+                             tahu bedanya — yang paling sering dilakukannya menggulir
+                             melewati dua yang pertama tanpa pernah mencobanya.
+
+                             Dirender SERVER, bukan disembunyikan dengan CSS: panel
+                             yang cuma disembunyikan tetap mengirimkan isinya, dan
+                             daftar tempelan yang tertinggal di tab lain ikut terkirim
+                             tanpa pernah terlihat. --}}
+                        <div class="col-12">
+                            <div class="dk-tab">
+                                <button type="button" wire:click="$set('caraPeserta', 'ketik')"
+                                    class="{{ $caraPeserta === 'ketik' ? 'is-aktif' : '' }}">
+                                    <i class="bi bi-pencil"></i> Ketik satu-satu
+                                </button>
+                                <button type="button" wire:click="$set('caraPeserta', 'tempel')"
+                                    class="{{ $caraPeserta === 'tempel' ? 'is-aktif' : '' }}">
+                                    <i class="bi bi-clipboard"></i> Tempel dari WhatsApp
+                                </button>
+                                <button type="button" wire:click="$set('caraPeserta', 'berkas')"
+                                    class="{{ $caraPeserta === 'berkas' ? 'is-aktif' : '' }}">
+                                    <i class="bi bi-file-earmark-spreadsheet"></i> Unggah berkas
+                                </button>
+                            </div>
+                        </div>
+
+                        @if ($caraPeserta === 'tempel')
                         <div class="col-12">
                             {{-- Tempel daftar dari WhatsApp.
 
@@ -1340,7 +1690,9 @@ Daftarkan Rombongan || lemon
                                 sendiri, dan jumlah pesertanya ikut menyesuaikan.
                             </div>
                         </div>
+                        @endif
 
+                        @if ($caraPeserta === 'berkas')
                         {{-- Unggah berkas, sejajar dengan kotak tempelan.
 
                              Daftar study tour biasanya sudah berbentuk berkas sejak
@@ -1372,6 +1724,7 @@ Daftarkan Rombongan || lemon
                                 </div>
                             @enderror
                         </div>
+                        @endif
                     </div>
 
                     @php
@@ -1396,6 +1749,7 @@ Daftarkan Rombongan || lemon
                         @endif
                     </div>
 
+                    @if ($caraPeserta === 'ketik')
                     <div class="orcha-baris-peserta mb-2 text-muted small fw-semibold d-none d-md-grid">
                         <div>#</div>
                         <div>Nama peserta</div>
@@ -1404,8 +1758,15 @@ Daftarkan Rombongan || lemon
                         <div></div>
                     </div>
 
+                    {{-- Garis tipis tiap lima baris.
+
+                         Empat puluh kotak seragam tanpa penanda membuat "nama ke-23"
+                         dicari dengan menghitung dari atas — dan hitungan yang meleset
+                         satu baris berarti titik jemput yang dipindahkan ke orang
+                         lain. --}}
                     @foreach ($peserta as $nomor => $baris)
-                        <div class="orcha-baris-peserta mb-2" wire:key="peserta-{{ $nomor }}">
+                        <div class="orcha-baris-peserta mb-2 {{ 0 < $nomor && $nomor % 5 === 0 ? 'is-pemisah' : '' }}"
+                            wire:key="peserta-{{ $nomor }}">
                             <div class="text-muted small">{{ $nomor + 1 }}</div>
 
                             {{-- value= wajib di sini, bukan hiasan.
@@ -1453,15 +1814,39 @@ Daftarkan Rombongan || lemon
                         class="dsb-tombol is-lembut orcha-btn-kecil mt-2">
                         <i class="bi bi-plus-lg"></i> Tambah baris
                     </button>
+                    @endif
 
-                    <div class="mt-4">
-                        <label class="dsb-label">Catatan <span class="dsb-label-ket">(opsional)</span></label>
-                        {{-- Isi textarea ditulis sebagai isi elemen, bukan atribut
-                             value — tetapi alasannya sama dengan isian lain:
-                             markup dari server tidak memuat nilai yang diikat
-                             wire:model. --}}
-                        <textarea rows="2" wire:model="catatan" maxlength="2000"
-                            class="dsb-isian" placeholder="Kesepakatan harga, permintaan khusus, nomor kontak cadangan...">{{ $catatan }}</textarea>
+                    <div class="row g-3 mt-1">
+                        <div class="col-12 col-lg-6">
+                            <label class="dsb-label">Catatan <span class="dsb-label-ket">(opsional)</span></label>
+                            {{-- Isi textarea ditulis sebagai isi elemen, bukan atribut
+                                 value — tetapi alasannya sama dengan isian lain:
+                                 markup dari server tidak memuat nilai yang diikat
+                                 wire:model. --}}
+                            <textarea rows="2" wire:model="catatan" maxlength="2000"
+                                class="dsb-isian" placeholder="Kesepakatan harga, permintaan khusus, nomor kontak cadangan...">{{ $catatan }}</textarea>
+                            <div class="dsb-label-ket">Ikut terbaca di halaman detail dan lembar manifes.</div>
+                        </div>
+
+                        {{-- Catatan yang TIDAK dibaca pelanggan.
+
+                             Alasan nego harga, siapa yang menyetujui diskonnya,
+                             "tagihannya atas nama yayasan" — hal yang diketahui saat
+                             menelepon dan hilang dalam seminggu. Kolomnya sudah lama
+                             ada di Orcha dan bisa disunting di halaman detail, tetapi
+                             tidak ada jalan mengisinya SAAT rombongannya dicatat,
+                             yaitu satu-satunya saat semuanya masih diingat. --}}
+                        <div class="col-12 col-lg-6" data-isian="catatanInternal">
+                            <label class="dsb-label">
+                                Catatan internal <span class="dsb-label-ket">(opsional — tidak dilihat pelanggan)</span>
+                            </label>
+                            <textarea rows="2" wire:model="catatanInternal" maxlength="2000"
+                                class="dsb-isian @error('catatanInternal') is-galat @enderror"
+                                placeholder="Harga disetujui siapa, kenapa dinego, hal yang perlu diingat tim...">{{ $catatanInternal }}</textarea>
+                            @error('catatanInternal')
+                                <div class="dsb-galat">{{ $message }}</div>
+                            @enderror
+                        </div>
                     </div>
 
                     {{-- Kembaran: pertanyaan, bukan penolakan.
@@ -1503,32 +1888,63 @@ Daftarkan Rombongan || lemon
                         </div>
                     @endif
 
-                    <div class="d-flex gap-2 justify-content-end pt-3 mt-4 border-top">
-                        <a href="{{ route('admin.orcha.pendaftaran') }}" wire:navigate
-                            class="dsb-tombol is-lembut">
-                            Batal
-                        </a>
+                </div>
+            </div>
 
-                        {{-- Tombol utamanya DISEMBUNYIKAN selama pertanyaan
-                             kembaran belum dijawab, dan itu bukan hiasan:
-                             penanda paksa dikirim begitu kembaran tercatat,
-                             jadi tombol ini — yang tulisannya tidak menyebut
-                             apa pun soal rombongan kedua — akan menerobos
-                             penjaganya diam-diam. Jawabannya harus lewat
-                             tombol yang menyatakan apa yang dipilih. --}}
-                        @if (! $kembaran)
-                            <button type="button" wire:click="simpan" wire:loading.attr="disabled"
-                                wire:target="simpan" class="dsb-tombol is-utama">
-                                <span wire:loading.remove wire:target="simpan">
-                                    <i class="bi bi-check2-circle"></i>
-                                    Daftarkan rombongan
-                                </span>
-                                <span wire:loading wire:target="simpan">
-                                    <span class="dsb-putar is-kecil me-2" aria-hidden="true"></span>Menyimpan…
-                                </span>
-                            </button>
-                        @endif
-                    </div>
+            {{-- Bilah simpan yang MENEMPEL di bawah layar.
+
+                 Tombol Daftarkan dulu hanya ada di dasar halaman. Untuk
+                 menekannya sesudah menempel empat puluh nama, admin harus
+                 menggulir melewati seluruh daftar yang baru saja ia periksa —
+                 dan totalnya tertinggal jauh di atas, di kartu 4, padahal
+                 angka itulah yang paling sering dicari.
+
+                 Totalnya ikut di sini supaya keduanya terlihat bersamaan:
+                 yang akan ditagih, dan tombol yang menagihkannya. --}}
+            <div class="dk-bilah">
+                <div class="dk-bilah-angka">
+                    @php $totalBilah = $this->totalTagihan(); @endphp
+
+                    @if (0 < $totalBilah)
+                        <strong>Rp {{ number_format($totalBilah, 0, ',', '.') }}</strong>
+                        <span>
+                            total tagihan ·
+                            {{ max(0, (int) $jumlahPeserta - (int) ($pendampingGratis ?: 0)) }} orang ditagih
+                            @if ($this->adaPotongan())
+                                · sudah dipotong
+                            @endif
+                        </span>
+                    @else
+                        <strong class="text-muted">Belum ada angka</strong>
+                        <span>Pilih paketnya dulu, atau isi harga per orangnya.</span>
+                    @endif
+                </div>
+
+                <div class="dk-bilah-aksi">
+                    <a href="{{ route('admin.orcha.pendaftaran') }}" wire:navigate
+                        class="dsb-tombol is-lembut">
+                        Batal
+                    </a>
+
+                    {{-- Tombol utamanya DISEMBUNYIKAN selama pertanyaan
+                         kembaran belum dijawab, dan itu bukan hiasan:
+                         penanda paksa dikirim begitu kembaran tercatat,
+                         jadi tombol ini — yang tulisannya tidak menyebut
+                         apa pun soal rombongan kedua — akan menerobos
+                         penjaganya diam-diam. Jawabannya harus lewat
+                         tombol yang menyatakan apa yang dipilih. --}}
+                    @if (! $kembaran)
+                        <button type="button" wire:click="simpan" wire:loading.attr="disabled"
+                            wire:target="simpan" class="dsb-tombol is-utama">
+                            <span wire:loading.remove wire:target="simpan">
+                                <i class="bi bi-check2-circle"></i>
+                                Daftarkan rombongan
+                            </span>
+                            <span wire:loading wire:target="simpan">
+                                <span class="dsb-putar is-kecil me-2" aria-hidden="true"></span>Menyimpan…
+                            </span>
+                        </button>
+                    @endif
                 </div>
             </div>
         @endif

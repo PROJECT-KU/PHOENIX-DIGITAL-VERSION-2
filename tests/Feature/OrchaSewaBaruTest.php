@@ -206,7 +206,20 @@ function sewaBaruKeberangkatan(int $id, string $tanggal, bool $aktif = true): ar
 
 function sewaBaruRujukan(array $paket): void
 {
-    Http::fake(['*/api/v1/rujukan*' => Http::response(['data' => ['paket_wisata' => $paket]], 200)]);
+    Http::fake([
+        '*/api/v1/rujukan*' => Http::response(['data' => ['paket_wisata' => $paket]], 200),
+
+        /*
+         | Penangkap sisa — WAJIB ada.
+         |
+         | Http::fake bergaya pola hanya memalsukan yang COCOK: permintaan yang
+         | tidak tertangkap pola mana pun lolos ke jaringan sungguhan. Layar
+         | Daftarkan Rombongan memanggil lebih dari satu alamat (daftar RAB,
+         | perkiraan tagihan), jadi tanpa baris ini ujinya menggantung menunggu
+         | alamat yang tidak pernah ada — tanpa satu pun pesan galat.
+         */
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
 }
 
 test('rombongan dipilihkan bila tanggal itu punya tepat satu keberangkatan aktif', function () {
