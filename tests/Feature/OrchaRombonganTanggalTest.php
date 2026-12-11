@@ -361,6 +361,35 @@ test('bersihkan saringan ikut melepas rombongan', function () {
 /* ============ TANGGAL YANG TERGAMBAR DI DAFTAR ============ */
 
 /** Satu baris pendaftaran hasil pendaftaran publik, siap dipalsukan. */
+/**
+ * Tanggal berangkat baris uji: tanggal 11 BULAN DEPAN.
+ *
+ * Patokannya dipilih begitu karena dua hal sekaligus harus selalu benar:
+ * tanggalnya selalu di masa depan — supaya lencananya berbunyi "… hari lagi"
+ * dan bukan "berangkat hari ini" — dan rentang 11–13 selalu jatuh di satu
+ * bulan yang sama, jadi kalimat rentangnya bisa dirakit tanpa mengurus
+ * pergantian bulan.
+ *
+ * Versi sebelumnya menulis '2026-12-11' tetap. Berkas ini lalu berubah merah
+ * SENDIRI pada 11 Des 2026 tanpa ada kode yang disentuh: layarnya benar, hari
+ * itu rombongannya memang "berangkat hari ini", sedangkan ujinya menuntut
+ * "hari lagi". Sama persisnya dengan jebakan yang sudah diperingatkan di
+ * tigaRombongan() di atas.
+ */
+function berangkatUji(): \Illuminate\Support\Carbon
+{
+    return now()->addMonthNoOverflow()->startOfMonth()->addDays(10)->startOfDay();
+}
+
+/** Kalimat rentang yang dikirim Orcha untuk rombongan itu, mis. "11 – 13 Januari 2027". */
+function rentangUji(): string
+{
+    $mulai = berangkatUji();
+
+    return $mulai->translatedFormat('j').' – '
+        .$mulai->copy()->addDays(2)->locale('id')->translatedFormat('j F Y');
+}
+
 function barisPendaftaranUji(array $ubah = []): array
 {
     return array_merge([
@@ -369,9 +398,9 @@ function barisPendaftaranUji(array $ubah = []): array
         'nama_paket' => 'Open Trip Banyuwangi',
         'paket' => ['id' => 7, 'nama' => 'Open Trip Banyuwangi', 'titik_jemput' => ['Terminal Jombor Jogja']],
         'keberangkatan_id' => 2,
-        'keberangkatan' => ['id' => 2, 'rentang_tanggal' => '11 – 13 Desember 2026', 'aktif' => true],
-        'tanggal_berangkat' => '2026-12-11',
-        'hari_ke_berangkat' => 24,
+        'keberangkatan' => ['id' => 2, 'rentang_tanggal' => rentangUji(), 'aktif' => true],
+        'tanggal_berangkat' => berangkatUji()->toDateString(),
+        'hari_ke_berangkat' => (int) now()->startOfDay()->diffInDays(berangkatUji()),
         'titik_jemput' => 'Terminal Jombor Jogja',
         'status' => 'baru', 'status_label' => 'Baru',
         'kesehatan_terisi' => 0, 'kesehatan_lengkap' => false, 'peserta_belum_isi' => ['Bu Rina'],
@@ -417,7 +446,7 @@ test('kolom Berangkat menulis rentang rombongan, bukan satu tanggal', function (
         ->test(OrchaPendaftaranList::class)
         ->html();
 
-    expect($isi)->toContain('11 – 13 Desember 2026');
+    expect($isi)->toContain(rentangUji());
 
     // Hitungan mundurnya tetap ada — itu yang menentukan tindakan hari ini.
     expect($isi)->toContain('hari lagi');
