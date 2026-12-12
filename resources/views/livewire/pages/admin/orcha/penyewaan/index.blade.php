@@ -43,7 +43,6 @@ Sewa Kendaraan Masuk || lemon
            tetap dibagi dua kolom menyisakan separuh kartu kosong. */
         .sw-saring { display: grid; gap: 12px; align-items: end; grid-template-columns: minmax(0, 1fr) auto; }
         .sw-medan-aksi { display: flex; align-items: flex-end; }
-        .sw-medan-aksi:empty { display: none; }
         @media (max-width: 575.98px) {
             .sw-saring { grid-template-columns: minmax(0, 1fr); }
         }
@@ -273,13 +272,17 @@ Sewa Kendaraan Masuk || lemon
                                 ])
                             </div>
 
-                            <div class="dsb-medan sw-medan-aksi">
-                                @if ($adaSaringan)
+                            {{-- @if DI LUAR <div>: Blade meninggalkan spasi di dalamnya saat
+                                 bernilai salah, dan :empty menolak elemen yang berisi spasi
+                                 sekalipun — petaknya tetap berdiri sebagai lubang di ujung
+                                 baris saringan. Riwayat lengkapnya di pendaftaran/index. --}}
+                            @if ($adaSaringan)
+                                <div class="dsb-medan sw-medan-aksi">
                                     <button type="button" wire:click="bersihkanSaringan" class="dsb-tombol is-lembut">
                                         <i class="bi bi-arrow-counterclockwise"></i><span>Tampilkan semua lagi</span>
                                     </button>
-                                @endif
-                            </div>
+                                </div>
+                            @endif
                         </div>
                     </div>
                 </div>

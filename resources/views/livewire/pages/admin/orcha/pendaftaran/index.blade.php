@@ -249,13 +249,23 @@ Pendaftaran Trip || lemon
                             </select>
                         </div>
 
-                        <div class="dsb-medan pd-medan-aksi">
-                            @if ($adaSaringan)
+                        {{-- @if DI LUAR <div>, bukan di dalamnya.
+
+                             Dulu di dalam, dengan .pd-medan-aksi:empty { display: none }
+                             sebagai pengamannya. Pengaman itu TIDAK PERNAH menyala:
+                             Blade meninggalkan baris baru dan spasi indentasi di dalam
+                             div-nya saat @if bernilai salah, dan :empty menolak elemen
+                             yang berisi spasi sekalipun. Jadi selama tidak ada saringan
+                             hidup — yaitu keadaan BIASA halaman ini — satu petak grid
+                             kosong tetap berdiri di ujung kanan baris saringan, dan
+                             terbaca sebagai kolom yang lupa diisi. --}}
+                        @if ($adaSaringan)
+                            <div class="dsb-medan pd-medan-aksi">
                                 <button type="button" wire:click="bersihkanSaringan" class="dsb-tombol is-lembut">
                                     <i class="bi bi-arrow-counterclockwise"></i><span>Tampilkan semua lagi</span>
                                 </button>
-                            @endif
-                        </div>
+                            </div>
+                        @endif
                     </div>
 
                     @if ($adaSaringan && $bolehKesehatan)
@@ -676,6 +686,50 @@ Pendaftaran Trip || lemon
                                         {{-- ===== Ikut trip ===== --}}
                                         <td data-judul="Ikut trip">
                                             <span class="dsb-tabel-teks">
+                                                {{-- ===== Jenis paketnya, sebagai LENCANA =====
+
+                                                     Sebelum ini satu-satunya cara membedakan open
+                                                     trip, private trip dan study tour adalah MEMBACA
+                                                     nama paketnya. Namanya ditulis orang, jadi tidak
+                                                     bisa diandalkan: "Dieng Sunrise Open Trip" dan
+                                                     "Open Trip Dieng Sunrise" menaruh jenisnya di
+                                                     tempat berbeda, dan paket study tour yang dipesan
+                                                     sekolah sering tidak menyebutnya sama sekali.
+                                                     Admin yang memindai dua puluh baris tidak
+                                                     membaca — ia melihat.
+
+                                                     IKON dulu, baru warna. Warna sendirian tidak
+                                                     cukup: layar ini sudah memakai kuning untuk
+                                                     "perlu dikerjakan" dan merah untuk "batal", jadi
+                                                     warna keempat akan ikut terbaca sebagai status.
+                                                     Yang membedakannya dari lencana status: ia
+                                                     BERGARIS (status tidak) dan BERIKON tetap.
+
+                                                     Ditampilkan WALAUPUN namanya sudah menyebut
+                                                     jenisnya. Penanda yang kadang-kadang hilang
+                                                     lebih buruk daripada tidak ada: barisnya jadi
+                                                     terbaca seolah jenisnya belum diketahui.
+
+                                                     Labelnya dari Orcha, tidak diterjemahkan di
+                                                     sini — tabel terjemahan yang digandakan akan
+                                                     ketinggalan begitu kategori keempat lahir, dan
+                                                     yang ketinggalan tidak bersuara. --}}
+                                                @php
+                                                    $jenis = $baris['paket']['kategori'] ?? null;
+                                                    [$ikonJenis, $warnaJenis] = match ($jenis) {
+                                                        'private_trip' => ['bi-lock-fill', '#5b21b6'],
+                                                        'study_tour' => ['bi-mortarboard-fill', '#92400e'],
+                                                        'open_trip' => ['bi-people-fill', '#115e59'],
+                                                        default => [null, null],
+                                                    };
+                                                @endphp
+
+                                                @if ($ikonJenis)
+                                                    <span class="dsb-lencana pd-jenis" style="--c: {{ $warnaJenis }}">
+                                                        <i class="bi {{ $ikonJenis }}"></i>{{ $baris['paket']['kategori_label'] }}
+                                                    </span>
+                                                @endif
+
                                                 <span class="dsb-tabel-judul">{{ $baris['paket']['nama'] }}</span>
                                                 @if (! empty($titikJemput))
                                                     <span class="dsb-tabel-meta"
@@ -935,7 +989,18 @@ Pendaftaran Trip || lemon
             .pd-saring { grid-template-columns: 1fr; }
         }
         .pd-medan-aksi { display: flex; align-items: flex-end; }
-        .pd-medan-aksi:empty { display: none; }
+
+        /* Lencana jenis paket. Hanya soal JARAK: warnanya datang dari --c
+           lewat aturan bersama .dsb-lencana[style*="--c"], yang memberinya
+           latar tint 12% dan garis 26% — garis itulah yang memisahkannya dari
+           lencana status, yang tidak bergaris.
+
+           Kontras teksnya diukur, bukan dikira: teal #115e59 6,29:1, ungu
+           #5b21b6 7,25:1, amber #92400e 5,88:1 di atas tint-nya sendiri.
+           Amber-700 yang lebih terang cuma 4,25:1 dan karena itu TIDAK
+           dipakai — lencana yang perlu dibaca sambil lalu justru yang paling
+           tidak boleh samar. */
+        .pd-jenis { align-self: flex-start; margin-bottom: 3px; }
 
         .pd-catatan {
             display: flex; align-items: flex-start; gap: 8px; margin-top: 12px;

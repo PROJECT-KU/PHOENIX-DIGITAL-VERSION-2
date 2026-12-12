@@ -15,7 +15,6 @@ Data Lowongan Pekerjaan || lemon
     .lw-saring { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 12px; align-items: end; }
     @media (max-width: 767.98px) { .lw-saring { grid-template-columns: minmax(0, 1fr); } }
     .lw-medan-aksi { display: flex; align-items: flex-end; }
-    .lw-medan-aksi:empty { display: none; }
 
     .lw-cip-deret { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 
@@ -141,13 +140,17 @@ Data Lowongan Pekerjaan || lemon
                             </select>
                         </div>
 
-                        <div class="dsb-medan lw-medan-aksi">
-                            @if ($adaSaringan)
+                        {{-- @if DI LUAR <div>: Blade meninggalkan spasi di dalamnya saat
+                             bernilai salah, dan :empty menolak elemen yang berisi spasi
+                             sekalipun — petaknya tetap berdiri sebagai lubang di ujung
+                             baris saringan. Riwayat lengkapnya di pendaftaran/index. --}}
+                        @if ($adaSaringan)
+                            <div class="dsb-medan lw-medan-aksi">
                                 <button type="button" wire:click="bersihkanSaringan" class="dsb-tombol is-lembut">
                                     <i class="bi bi-arrow-counterclockwise"></i><span>Tampilkan semua lagi</span>
                                 </button>
-                            @endif
-                        </div>
+                            </div>
+                        @endif
                     </div>
                 </div>
             </div>

@@ -69,7 +69,6 @@ Pembatalan Orcha || lemon
             grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
         }
         .pb-medan-aksi { display: flex; align-items: flex-end; }
-        .pb-medan-aksi:empty { display: none; }
         @media (max-width: 767.98px) {
             .pb-saring { grid-template-columns: minmax(0, 1fr); }
         }
@@ -220,13 +219,17 @@ Pembatalan Orcha || lemon
                                 </select>
                             </div>
 
-                            <div class="dsb-medan pb-medan-aksi">
-                                @if ($adaSaringan)
+                            {{-- @if DI LUAR <div>: Blade meninggalkan spasi di dalamnya saat
+                                 bernilai salah, dan :empty menolak elemen yang berisi spasi
+                                 sekalipun — petaknya tetap berdiri sebagai lubang di ujung
+                                 baris saringan. Riwayat lengkapnya di pendaftaran/index. --}}
+                            @if ($adaSaringan)
+                                <div class="dsb-medan pb-medan-aksi">
                                     <button type="button" wire:click="bersihkanSaringan" class="dsb-tombol is-lembut">
                                         <i class="bi bi-arrow-counterclockwise"></i><span>Tampilkan semua lagi</span>
                                     </button>
-                                @endif
-                            </div>
+                                </div>
+                            @endif
                         </div>
                     </div>
                 </div>
