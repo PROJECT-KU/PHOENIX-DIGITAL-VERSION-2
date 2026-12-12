@@ -508,6 +508,18 @@ class OrchaDaftarkanRombongan extends Component
 
         $sisa = $this->sisaKursi();
 
+        /*
+         | TIDAK ADA LAGI yang menggambar daftar ini di layar.
+         |
+         | Pilnya dulu berjajar di kepala halaman. Pemilik proyek membacanya
+         | sebagai deretan tab ("itu button atau apa?") lalu memutuskan
+         | penandanya tidak penting, dan pil yang terbaca sebagai navigasi
+         | padahal bukan lebih merugikan daripada tidak ada penanda.
+         |
+         | Hitungannya ditahan karena ia menyalin PERSIS syarat yang akan
+         | menolak penyimpanan, dan ujinya di OrchaRombonganLengkapTest itulah
+         | yang menangkap kalau syarat di simpan() berubah sendiri.
+         */
         return [
             ['nama' => 'RAB', 'selesai' => $this->rabId !== '' || $this->tanpaRab || $this->paketPerKeberangkatan()],
             ['nama' => 'Paket & pemesan', 'selesai' => ($this->paketId !== '' || $this->paketDibuatkan())

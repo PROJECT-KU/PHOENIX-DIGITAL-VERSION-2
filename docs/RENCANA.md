@@ -237,6 +237,16 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
 
 ## Catatan yang tidak boleh hilang
 
+- **`OrchaDaftarkanRombongan::langkah()` sekarang hanya dipanggil UJI.** Pilnya
+  dulu berjajar di kepala layar Daftarkan Rombongan; pemilik proyek membacanya
+  sebagai deretan tab ("itu button atau apa?") lalu memutuskan penandanya tidak
+  penting, dan pil yang terbaca sebagai navigasi padahal bukan lebih merugikan
+  daripada tidak ada penanda. Metodenya ditahan, bukan ikut dihapus: ia
+  menyalin PERSIS syarat yang akan menolak penyimpanan, dan
+  `OrchaRombonganLengkapTest` memakainya untuk menangkap kalau syarat di
+  `simpan()` berubah sendiri. Kalau suatu hari ia benar-benar dibuang, buang
+  bersama ujinya — jangan sebelum ada yang menggantikan perbandingan itu.
+
 - **Kwitansi SUDAH berlaku sebagai tagihan ketika belum dibayar** — judulnya
   berubah "Rincian Biaya Pendaftaran" dan mencetak DP yang jatuh tempo. Surat
   tagihan yang baru BUKAN penggantinya: bedanya surat tagihan angkanya DIPILIH

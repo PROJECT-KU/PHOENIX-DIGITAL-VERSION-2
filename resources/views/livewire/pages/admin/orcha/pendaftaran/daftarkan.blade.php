@@ -202,15 +202,6 @@ Daftarkan Rombongan || lemon
            Borang ini empat kartu dan bisa empat puluh baris. "Masih kurang
            apa" tidak bisa dijawab dengan melihat, dan yang terjadi admin
            menekan Daftarkan untuk MENCARI TAHU — lalu ditolak. */
-        .dk-langkah { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
-        .dk-langkah-butir {
-            display: inline-flex; align-items: center; gap: 6px;
-            font-size: .76rem; font-weight: 700; letter-spacing: .01em;
-            padding: 5px 11px; border-radius: 999px;
-            background: #fff; border: 1px solid var(--dsb-tepi); color: var(--dsb-redup);
-        }
-        .dk-langkah-butir.is-selesai { border-color: #a7f3d0; background: #ecfdf5; color: #065f46; }
-        .dk-langkah-butir i { font-size: .8rem; }
 
         /* ============ BILAH SIMPAN YANG MENEMPEL ============
 
@@ -257,13 +248,54 @@ Daftarkan Rombongan || lemon
         .dk-galat-ringkas li { font-size: .84rem; line-height: 1.6; color: #9b2530; }
 
         /* Tab cara mengisi peserta. */
-        .dk-tab { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
-        .dk-tab button {
-            border: 1px solid var(--dsb-tepi); background: #fff; color: var(--dsb-redup);
-            border-radius: 999px; padding: 7px 14px; font-size: .82rem; font-weight: 700;
-            display: inline-flex; align-items: center; gap: 7px; cursor: pointer;
+        /* ============ TIGA CARA MENGISI PESERTA: SATU JALUR PENUH ============
+
+           Dulu tiga pil terpisah yang berkumpul di kiri, dan yang aktif hitam
+           pekat. Dua akibatnya terpotret pemilik proyek: separuh kanan barisnya
+           kosong melompong, dan pil hitam itu berbobot sama dengan tombol
+           "Daftarkan rombongan" di bilah bawah — padahal memilih cara mengetik
+           bukan tindakan utama layar ini.
+
+           Bentuk barunya pengalih bersegmen: satu jalur berbingkai selebar
+           barisnya, tiga ruas sama besar, dan yang aktif ditandai kartu PUTIH di
+           atas jalur kelabu — penanda yang sama dipakai pengalih bawaan iOS dan
+           macOS, jadi tidak perlu dipelajari. */
+        .dk-tab {
+            display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+            gap: 4px; margin-bottom: 14px; padding: 4px;
+            border: 1px solid var(--dsb-tepi); border-radius: 14px; background: #f6f8fb;
         }
-        .dk-tab button.is-aktif { background: var(--dsb-tinta); border-color: var(--dsb-tinta); color: #fff; }
+        .dk-tab button {
+            border: 0; background: transparent; color: var(--dsb-redup);
+            border-radius: 10px; min-height: 40px; padding: 0 10px;
+            font-size: .82rem; font-weight: 700; cursor: pointer;
+            display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+            white-space: nowrap; overflow: hidden;
+            transition: background-color .15s ease, color .15s ease;
+        }
+        .dk-tab button:hover { color: var(--dsb-tinta); }
+        .dk-tab button.is-aktif {
+            background: #fff; color: var(--dsb-tinta);
+            box-shadow: 0 1px 2px rgba(15, 23, 42, .09), 0 0 0 1px var(--dsb-tepi);
+        }
+        .dk-tab button:focus-visible { outline: 2px solid #7c3aed; outline-offset: -2px; }
+        /* Ponsel: "Tempel dari WhatsApp" tidak muat di sepertiga 390px — tiga
+           ruas bertumpuk, masing-masing setinggi target sentuh. */
+        @media (max-width: 575.98px) {
+            .dk-tab { grid-auto-flow: row; grid-auto-columns: auto; }
+            .dk-tab button { min-height: 44px; justify-content: flex-start; }
+        }
+
+        /* Kotak unggah bawaan peramban: tombolnya disewarnakan tombol lembut
+           dasbor. Yang bawaan abu-abu kotak, dan di antara isian berbingkai
+           lembut ia terbaca seperti potongan halaman lain. */
+        .dk-berkas { padding: 7px 9px; }
+        .dk-berkas::file-selector-button {
+            margin-right: 10px; padding: 7px 13px; border: 1px solid var(--dsb-tepi);
+            border-radius: 9px; background: #f8fafc; color: var(--dsb-tinta);
+            font-size: .82rem; font-weight: 700; cursor: pointer;
+        }
+        .dk-berkas::file-selector-button:hover { background: #eef2f7; }
 
         /* Pemisah tiap lima baris peserta: empat puluh kotak seragam membuat
            "nama ke-23" dicari dengan menghitung dari atas. */
@@ -278,6 +310,135 @@ Daftarkan Rombongan || lemon
         .dk-pemesan button + button { border-top: 1px solid var(--dsb-tepi); }
         .dk-pemesan button:hover { background: #f8fafc; }
         .dk-pemesan .dk-pemesan-ket { font-size: .76rem; color: var(--dsb-redup); }
+
+        /* ============ DUA LAJUR: langkahnya di kiri, angkanya di kanan ============
+
+           Semula setiap kartu k-12 dan bertumpuk satu lajur. Terukur di 1440:
+           halaman setinggi 2565px (2,9 layar), pemilih RAB selebar 990px, dan
+           lima paragraf yang barisnya sampai 151 karakter. Di layar 2380px yang
+           dipakai pemilik proyek angkanya jauh lebih buruk — pemilih itu 1650px
+           dan paragrafnya lewat 200 karakter — jadi separuh kanan layar kosong
+           sepanjang halaman sementara mata kehilangan barisnya tiap kali kembali
+           ke kiri.
+
+           Lajur kanan bukan pengisi ruang. Isinya dua hal yang memang sudah ada
+           tapi salah tempat: angka tagihan yang selama ini cuma terbaca sebagai
+           SATU baris di bilah bawah, dan keterangan layar yang semula memakan
+           satu kartu selebar halaman di puncak — dibaca sekali, lalu dilewati
+           ratusan kali. */
+        .dk-tata { min-width: 0; }
+        .dk-rel { min-width: 0; }
+        .dk-rel > * + * { margin-top: clamp(12px, 1.2vw, 16px); }
+
+        /* 1360px, bukan 1200px seperti kisi k-N.
+
+           Diukur: pada 1200px lajur kirinya tinggal ~500px, dan sepasang
+           col-lg-6 di dalamnya (Bootstrap masih menghitung dari lebar LAYAR,
+           bukan lebar kolomnya) menyusut jadi ~240px — label "Modal per orang
+           (yang bertambah tiap peserta — opsional)" lalu patah empat baris.
+           Dua lajur baru menguntungkan setelah kirinya masih lebih dari 600px. */
+        @media (min-width: 1360px) {
+            .dk-tata {
+                display: grid; align-items: start;
+                grid-template-columns: minmax(0, 1fr) clamp(300px, 22vw, 360px);
+                gap: clamp(16px, 1.6vw, 24px);
+            }
+            /* Menempel: angka tagihan dipakai sambil mengetik di kartu mana pun,
+               dan tidak ada topbar lengket yang perlu dihindari di tata letak ini. */
+            .dk-rel { position: sticky; top: 16px; }
+        }
+        @media (max-width: 1359.98px) {
+            /* Satu lajur: relnya turun ke bawah kartu terakhir, tepat di atas
+               bilah simpan yang memang sudah berdiri di situ. */
+            .dk-rel { margin-bottom: clamp(20px, 3vw, 32px); }
+        }
+
+        /* Angka ringkasan di rel. */
+        .dk-ring-total {
+            display: flex; flex-direction: column; gap: 2px;
+            padding: 12px 14px; margin-bottom: 12px;
+            border: 1px solid #ede9fe; border-radius: 14px; background: #faf5ff;
+        }
+        .dk-ring-total strong {
+            font-size: 1.35rem; font-weight: 800; line-height: 1.15;
+            color: #5b21b6; overflow-wrap: anywhere;
+        }
+        .dk-ring-total span { font-size: .76rem; line-height: 1.5; color: var(--dsb-redup); }
+        .dk-ring-total.is-kosong { background: #f8fafc; border-color: var(--dsb-tepi); }
+        .dk-ring-total.is-kosong strong { font-size: 1rem; color: var(--dsb-redup); }
+        .dk-ring-baris {
+            display: flex; align-items: baseline; justify-content: space-between;
+            gap: 10px; padding: 7px 0; font-size: .82rem;
+        }
+        .dk-ring-baris + .dk-ring-baris { border-top: 1px dashed var(--dsb-tepi); }
+        .dk-ring-baris .k { min-width: 0; color: var(--dsb-redup); }
+        .dk-ring-baris .n { font-weight: 700; color: var(--dsb-tinta); white-space: nowrap; }
+        .dk-ring-baris .n.hijau { color: #15803d; }
+        .dk-ring-baris .n.merah { color: #b91c1c; }
+        .dk-rel-prosa { margin: 0; max-width: 74ch; font-size: .82rem; line-height: 1.65; color: var(--dsb-redup); }
+
+        /* Panjang baris prosa DIBATASI, bukan dibiarkan selebar kartunya.
+
+           Terukur sebelum ini: lima paragraf keterangan sampai 151 karakter per
+           baris di 1440, dan lebih dari 200 di layar pemilik proyek. Mata yang
+           sampai di ujung kanan baris sepanjang itu kehilangan jejak barisnya
+           saat kembali ke kiri — ia membaca ulang baris yang sama atau
+           melompatinya. Ruang yang tersisa di kanannya bukan lubang: ia tepi
+           paragraf, dan tiap buku di rak menyetujuinya. */
+        .dk-kartu .dsb-kartu-sub { max-width: 74ch; }
+        .dk-kotak > span { max-width: 78ch; }
+        .dsb-hero-ket { max-width: 78ch; }
+
+        /* Isian TUNGGAL tidak ikut melebar sampai tepi kartunya.
+
+           Pemilih selebar 1650px tidak membuat pilihannya lebih mudah dibaca;
+           yang terbaca cuma kotak panjang yang hampir seluruhnya kosong. Yang
+           berpasangan (col-lg-6) tidak disentuh — di sana lebarnya memang
+           ditentukan pasangannya. */
+        .dk-medan-ringkas { max-width: 640px; }
+        /* Ganjalan setinggi label dua baris, supaya kolom TANPA label mulai
+           sejajar dengan isian di sebelahnya. Hanya saat keduanya memang
+           sebaris; di bawah xl kolomnya bertumpuk dan ganjalannya jadi lubang. */
+        @media (min-width: 1200px) {
+            .dk-kartu .dk-sejajar-label { padding-top: calc(2 * 1.35em + 4px); }
+        }
+
+        /* ============ LABEL SETINGGI DUA BARIS, SUPAYA KOTAKNYA SEJAJAR ============
+
+           Terpotret pemilik proyek di kartu 3: "Harga per orang" satu baris,
+           "Modal per orang (yang bertambah tiap peserta — opsional)" dua baris —
+           jadi kotak di kanan turun ±28px dan sepasang isian yang seharusnya
+           sebaris tampak melorot sebelah.
+
+           Keterangannya sudah dipendekkan (lihat catatan di labelnya), tetapi
+           memendekkan tulisan BUKAN penjaga: label berikutnya yang kebetulan
+           panjang mengulang cacat yang sama dan tidak ada yang mengingatkan.
+           Jadi tingginya yang dikunci — keterangan selalu turun ke barisnya
+           sendiri, dan tiap label dipesan setinggi dua baris. Yang satu baris
+           mendapat ruang kosong di bawahnya; pasangannya tidak terdorong.
+
+           Hanya di dalam .dk-kartu: .dsb-label dipakai seluruh dasbor, dan
+           mengunci tingginya di mana-mana membuat setiap borang ikut melar. */
+        .dk-kartu .dsb-label {
+            display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px;
+            line-height: 1.35; min-height: calc(2 * 1.35em); margin-bottom: 4px;
+        }
+        /* Keterangannya MEWARISI ukuran huruf dan tinggi baris labelnya.
+
+           Percobaan pertama membiarkannya .76rem dengan tinggi baris bawaan:
+           label berketerangan jadi 43px sementara min-height-nya cuma 34,6px,
+           jadi "Modal per orang" tetap melorot 9px dari "Harga per orang" di
+           sebelahnya — terukur, bukan dikira. Begitu kedua barisnya 1,35em,
+           tinggi dua baris SAMA PERSIS dengan min-height-nya dan hitungannya
+           berhenti bergantung pada tinggi baris bawaan peramban.
+
+           Warna dan bobotnya tetap dibedakan; itu yang membuatnya terbaca
+           sebagai keterangan, bukan ukurannya yang 0,04rem lebih kecil. */
+        .dk-kartu .dsb-label > .dsb-label-ket,
+        .dk-kartu .dsb-label > .text-muted {
+            flex-basis: 100%; font-size: inherit; line-height: inherit;
+            font-weight: 500; color: var(--dsb-redup);
+        }
     </style>
 
     {{-- Pembungkus .dsb WAJIB ada, bukan sekadar penanda: --dsb-tepi,
@@ -310,21 +471,6 @@ Daftarkan Rombongan || lemon
                     yang disepakati lewat WhatsApp, bukan lewat formulir di website.
                 </p>
 
-                {{-- Yang ditandai belum beres PERSIS syarat yang akan menolak
-                     penyimpanan — termasuk kuota yang kurang dan nama yang
-                     lebih banyak daripada jumlahnya. Penanda yang hijau pada
-                     borang yang akan ditolak lebih buruk daripada tidak ada
-                     penanda sama sekali. --}}
-                @if (! $hasil)
-                    <div class="dk-langkah">
-                        @foreach ($this->langkah() as $satu)
-                            <span class="dk-langkah-butir {{ $satu['selesai'] ? 'is-selesai' : '' }}">
-                                <i class="bi {{ $satu['selesai'] ? 'bi-check-circle-fill' : 'bi-circle' }}"></i>
-                                {{ $satu['nama'] }}
-                            </span>
-                        @endforeach
-                    </div>
-                @endif
             </div>
 
             <div class="dsb-hero-aksi">
@@ -567,26 +713,11 @@ Daftarkan Rombongan || lemon
                 </div>
             </div>
         @else
-            <div class="dsb-rak dsb-bagian">
-                <div class="dsb-kartu k-12 dk-kartu">
-                    <div class="dsb-kartu-kepala dk-kepala">
-                        <div class="dsb-kartu-kepala-kiri">
-                            <span class="dsb-ikon is-kecil" style="--c: #0284c7"><i class="bi bi-info-circle"></i></span>
-                            <div>
-                                <h2 class="dsb-kartu-judul">Untuk rombongan yang sudah disepakati</h2>
-                                <span class="dsb-kartu-sub">Berlaku untuk semua layanan. Private trip dan study tour memang
-                                tidak pernah lewat formulir publik — harganya dirundingkan dan
-                                pesertanya berubah sampai menit terakhir. Tetapi open trip pun sering
-                                dipesan rombongan kecil lewat chat, dan mendaftarkan mereka satu-satu
-                                di website hanya memindahkan pekerjaan. Layar ini yang memasukkannya
-                                ke sistem, supaya rombongannya punya kode pemesanan, bisa mengisi
-                                riwayat kesehatan, masuk manifes tour leader, dan terhitung di
-                                laporan keuntungan.</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+            {{-- Dua lajur: empat langkahnya di kiri, angka yang sedang dirakit
+                 di kanan. Kartu keterangan yang dulu berdiri di sini pindah ke
+                 lajur kanan — lihat catatan .dk-tata di blok gaya. --}}
+            <div class="dk-tata">
+            <div class="dk-utama">
 
             {{-- ============ RAB ROMBONGAN INI ============
 
@@ -656,7 +787,15 @@ Daftarkan Rombongan || lemon
                     @else
 
                     <div class="row g-3">
-                        <div class="col-12">
+                        {{-- Pemilihnya BERBAGI baris dengan keterangannya.
+
+                             Sebagai satu kolom penuh ia menyisakan ±380px kosong
+                             di kanannya pada 1920 — lubang pertama yang dilihat
+                             orang saat layar ini dibuka, dan isinya memang tidak
+                             ada. Keterangan yang dulu menumpuk di bawah pemilih
+                             pindah ke sebelahnya: barisnya terisi, dan kartu 1
+                             berhenti setinggi dua kali isinya. --}}
+                        <div class="col-12 col-xl-6">
                             <label class="dsb-label">
                                 Pilih RAB
                                 @if (! $tanpaRab)<span class="dsb-wajib">*</span>@endif
@@ -703,8 +842,14 @@ Daftarkan Rombongan || lemon
                                  tanpa keterangan terbaca sebagai layar yang
                                  rusak, dan yang membacanya memilih "tanpa RAB"
                                  — tepat jalan keluar yang paling mahal. --}}
+                        </div>
+
+                        {{-- .dk-sejajar-label: kolom ini tidak punya label, jadi
+                             tanpa ganjalan setinggi label isinya akan mulai dua
+                             baris di atas pemilih di sebelahnya. --}}
+                        <div class="col-12 col-xl-6 dk-sejajar-label">
                             @if ($pilihanRab === [])
-                                <div class="dk-kotak is-awas mt-2">
+                                <div class="dk-kotak is-awas mb-0">
                                     <i class="bi bi-exclamation-triangle"></i>
                                     <span>
                                         <strong>Belum ada RAB yang bisa dipakai.</strong>
@@ -860,7 +1005,7 @@ Daftarkan Rombongan || lemon
                     @endphp
 
                     <div class="row g-3">
-                        <div class="col-12{{ $adaPilihanTanggal ? ' col-lg-6' : '' }}" data-isian="paketId">
+                        <div class="col-12{{ $adaPilihanTanggal ? ' col-lg-6' : ' dk-medan-ringkas' }}" data-isian="paketId">
                             {{-- Wajibnya IKUT berubah, bukan cuma pesannya.
 
                                  Bintang merah di sebelah isian yang sebenarnya
@@ -1078,7 +1223,7 @@ Daftarkan Rombongan || lemon
                              berarti DUA pelanggan berbeda di seluruh laporan, dan
                              riwayat pemesanannya terpotong jadi dua — padahal "sudah
                              berapa kali ikut" itulah yang dipakai memutuskan diskon. --}}
-                        <div class="col-12">
+                        <div class="col-12 dk-medan-ringkas">
                             <label class="dsb-label">
                                 Pernah memesan sebelumnya?
                                 <span class="dsb-label-ket">(opsional — cari supaya nomornya tidak meleset)</span>
@@ -1343,8 +1488,17 @@ Daftarkan Rombongan || lemon
                                  tiap kepala. Pada RAB-2612-3Z9P keduanya Rp 541.250 dan
                                  Rp 80.000, dan admin yang melihat dua angka bernama sama
                                  menyimpulkan salah satu layarnya rusak. --}}
+                            {{-- Keterangannya dipendekkan jadi "(opsional)".
+
+                                 Yang panjang — "yang bertambah tiap peserta" —
+                                 sudah ditulis utuh sebagai keterangan DI BAWAH
+                                 kotaknya ("Yang ikut bertambah tiap peserta: tiket,
+                                 makan, kamar"), jadi ia cuma diulang. Ulangannya
+                                 tidak gratis: labelnya patah dua baris, kotaknya
+                                 turun sendiri, dan ia tidak lagi sejajar dengan
+                                 "Harga per orang" di sebelahnya. --}}
                             <label class="dsb-label">Modal per orang
-                                <span class="dsb-label-ket">(yang bertambah tiap peserta — opsional)</span></label>
+                                <span class="dsb-label-ket">(opsional)</span></label>
                             <div class="orcha-rupiah">
                                 <input type="text" inputmode="numeric" wire:model.blur="hargaModal"
                                     @disabled($rabTerpilih !== [])
@@ -1701,7 +1855,7 @@ Daftarkan Rombongan || lemon
                              isinya ke kotak di atas hanya memindahkan pekerjaan, dan
                              pada empat puluh baris pekerjaan itu cukup melelahkan
                              untuk akhirnya dilewati. --}}
-                        <div class="col-12">
+                        <div class="col-12 dk-medan-ringkas">
                             <label class="dsb-label">
                                 Atau unggah berkas
                                 <span class="text-muted fw-normal">(Excel / CSV)</span>
@@ -1709,7 +1863,7 @@ Daftarkan Rombongan || lemon
 
                             <input type="file" accept=".xlsx,.xls,.csv,.txt"
                                 wire:model="berkasPeserta"
-                                class="dsb-isian @error('berkasPeserta') is-galat @enderror">
+                                class="dsb-isian dk-berkas @error('berkasPeserta') is-galat @enderror">
 
                             <div wire:loading wire:target="berkasPeserta" class="dsb-label-ket">
                                 <span class="dsb-putar is-kecil me-1" aria-hidden="true"></span>Membaca berkas…
@@ -1890,6 +2044,137 @@ Daftarkan Rombongan || lemon
 
                 </div>
             </div>
+
+            </div>{{-- /.dk-utama --}}
+
+            {{-- ============ LAJUR KANAN ============
+
+                 Dua kartu, dan keduanya pindahan — bukan tambahan yang dikarang
+                 untuk menutup ruang kosong.
+
+                 Yang pertama angka. Sebelum ini satu-satunya tempat total
+                 tagihan terbaca adalah bilah bawah, sebagai SATU baris: "Rp
+                 12.750.000 · 17 orang ditagih". Angka pembentuknya — harga per
+                 orang yang benar-benar dipakai, modal yang sudah menanggung
+                 biaya tetap, untung yang tersisa — hanya ada di kepala orang
+                 yang mengetiknya, padahal justru itu yang diperiksa sebelum
+                 menekan Daftarkan. Harga yang kelebihan satu nol lolos dari
+                 satu baris; ia tidak lolos dari untung yang tiba-tiba sepuluh
+                 kali lipat.
+
+                 Yang kedua keterangan layar. Ia dulu kartu selebar halaman di
+                 PUNCAK: delapan baris prosa yang dibaca sekali lalu dilewati
+                 setiap hari sesudahnya, sementara isian pertama terdorong ke
+                 bawah lipatan. --}}
+            <aside class="dk-rel">
+                <div class="dsb-kartu dk-kartu">
+                    <div class="dsb-kartu-kepala dk-kepala">
+                        <div class="dsb-kartu-kepala-kiri">
+                            <span class="dsb-ikon is-kecil" style="--c: #7c3aed"><i class="bi bi-receipt"></i></span>
+                            <div>
+                                <h2 class="dsb-kartu-judul">Yang akan ditagih</h2>
+                                <span class="dsb-kartu-sub">Ikut berubah tiap kali angka di sebelah kiri disentuh.</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    @php
+                        $ringTotal = $this->totalTagihan();
+                        $ringHarga = $this->hargaDipakai();
+                        $ringModal = $this->modalDipakai();
+                        $ringKepala = $this->modalPerKepala();
+                        $ringUntung = $this->perkiraanUntung();
+                        $ringPotong = $this->potonganPromo() + $this->potonganRujukan();
+                        $ringDitagih = max(0, (int) $jumlahPeserta - (int) ($pendampingGratis ?: 0));
+                        $ringSisa = $this->sisaKursi();
+                    @endphp
+
+                    @if (0 < $ringTotal || 0 < $ringHarga)
+                        <div class="dk-ring-total">
+                            <strong>Rp {{ number_format($ringTotal, 0, ',', '.') }}</strong>
+                            <span>
+                                total tagihan · {{ $ringDitagih }} orang ditagih
+                                @if (0 < (int) ($pendampingGratis ?: 0))
+                                    · {{ (int) $pendampingGratis }} pendamping gratis
+                                @endif
+                            </span>
+                        </div>
+
+                        <div class="dk-ring-baris">
+                            <span class="k">Harga per orang</span>
+                            <span class="n">Rp {{ number_format($ringHarga, 0, ',', '.') }}</span>
+                        </div>
+
+                        @if (0 < $ringPotong)
+                            <div class="dk-ring-baris">
+                                <span class="k">Potongan</span>
+                                <span class="n hijau">−Rp {{ number_format($ringPotong, 0, ',', '.') }}</span>
+                            </div>
+                        @endif
+
+                        <div class="dk-ring-baris">
+                            <span class="k">Modal per orang</span>
+                            <span class="n">Rp {{ number_format($ringModal, 0, ',', '.') }}</span>
+                        </div>
+
+                        {{-- Modal per kepala, bukan cuma modal per orang: biaya
+                             tetap rombongan (carter bus, guide, sopir) tidak ikut
+                             bertambah tiap peserta, jadi ia tidak pernah muncul di
+                             angka per orang — padahal justru ia yang menentukan
+                             untung-rugi rombongan kecil. --}}
+                        <div class="dk-ring-baris">
+                            <span class="k">Modal per kepala <br><small>termasuk biaya tetap</small></span>
+                            <span class="n">Rp {{ number_format($ringKepala, 0, ',', '.') }}</span>
+                        </div>
+
+                        <div class="dk-ring-baris">
+                            <span class="k">Perkiraan untung</span>
+                            <span class="n {{ $ringUntung < 0 ? 'merah' : 'hijau' }}">
+                                Rp {{ number_format($ringUntung, 0, ',', '.') }}
+                            </span>
+                        </div>
+                    @else
+                        <div class="dk-ring-total is-kosong">
+                            <strong>Belum ada angka</strong>
+                            <span>Pilih paketnya dulu, atau isi harga per orangnya di kartu 3.</span>
+                        </div>
+                    @endif
+
+                    {{-- Sisa kursi ikut di sini, bukan cuma di pemilih tanggal:
+                         jumlah peserta diketik di kartu 4, jauh di bawah tempat
+                         tanggalnya dipilih, dan penolakan karena kuota baru
+                         terbaca sesudah Daftarkan ditekan. --}}
+                    @if ($ringSisa !== null)
+                        <div class="dk-ring-baris">
+                            <span class="k">Sisa kursi tanggal ini</span>
+                            <span class="n {{ $ringSisa < (int) $jumlahPeserta ? 'merah' : '' }}">
+                                {{ $ringSisa }} kursi
+                            </span>
+                        </div>
+                    @endif
+                </div>
+
+                <div class="dsb-kartu dk-kartu">
+                    <div class="dsb-kartu-kepala dk-kepala">
+                        <div class="dsb-kartu-kepala-kiri">
+                            <span class="dsb-ikon is-kecil" style="--c: #0284c7"><i class="bi bi-info-circle"></i></span>
+                            <div>
+                                <h2 class="dsb-kartu-judul">Untuk rombongan yang sudah disepakati</h2>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="dk-rel-prosa">
+                        Berlaku untuk semua layanan. Private trip dan study tour memang tidak pernah
+                        lewat formulir publik — harganya dirundingkan dan pesertanya berubah sampai
+                        menit terakhir. Tetapi open trip pun sering dipesan rombongan kecil lewat
+                        chat, dan mendaftarkan mereka satu-satu di website hanya memindahkan
+                        pekerjaan. Layar ini yang memasukkannya ke sistem, supaya rombongannya punya
+                        kode pemesanan, bisa mengisi riwayat kesehatan, masuk manifes tour leader,
+                        dan terhitung di laporan keuntungan.
+                    </p>
+                </div>
+            </aside>
+            </div>{{-- /.dk-tata --}}
 
             {{-- Bilah simpan yang MENEMPEL di bawah layar.
 

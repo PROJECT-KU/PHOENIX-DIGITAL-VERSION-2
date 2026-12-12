@@ -1,0 +1,77 @@
+<?php
+
+/**
+ * Dua aturan tata letak layar Daftarkan Rombongan yang lahir dari cacat nyata.
+ *
+ * 1. KOTAK ISIAN SEJAJAR. Label berketerangan ("Modal per orang (yang bertambah
+ *    tiap peserta — opsional)") patah dua baris sementara pasangannya ("Harga
+ *    per orang") satu baris, jadi kotak di kanan turun 9px — terukur, dan
+ *    terpotret pemilik proyek. Yang memperbaikinya bukan memendekkan tulisannya
+ *    (label berikutnya akan mengulangnya tanpa ada yang mengingatkan) melainkan
+ *    mengunci tinggi labelnya: keterangan selalu turun ke barisnya sendiri, dan
+ *    tiap label dipesan setinggi dua baris dengan tinggi baris yang ditentukan
+ *    sendiri — bukan bawaan peramban, yang membuat percobaan pertama meleset
+ *    8px dan tetap melorot.
+ *
+ * 2. DUA LAJUR. Semula semua kartu selebar halaman, bertumpuk satu lajur:
+ *    separuh kanan layar kosong sepanjang halaman, dan pemilih RAB selebar
+ *    990px di 1440 (1650px di layar pemilik proyek). Lajur kanan memegang angka
+ *    tagihan dan keterangan layar.
+ *
+ * Diuji sebagai ATURAN, bukan sebagai piksel: pemangkasan dan kesejajaran
+ * sungguhan hanya terukur di peramban, dan uji ini jalan tanpa peramban. Itu
+ * cukup — yang hilang pada cacatnya memang aturannya.
+ */
+function berkasDaftarkanRombongan(): string
+{
+    $jalur = (new ReflectionClass(\App\Livewire\Pages\Admin\Orcha\Pendaftaran\OrchaDaftarkanRombongan::class))
+        ->getFileName();
+
+    expect($jalur)->toBeString();
+
+    $blade = resource_path('views/livewire/pages/admin/orcha/pendaftaran/daftarkan.blade.php');
+
+    expect(file_exists($blade))->toBeTrue('berkas Blade layar Daftarkan Rombongan tidak ditemukan');
+
+    return file_get_contents($blade);
+}
+
+test('label di kartu dikunci tingginya supaya kotak isian sebaris tetap sejajar', function () {
+    $isi = berkasDaftarkanRombongan();
+
+    // Tinggi dipesan dua baris.
+    expect($isi)->toMatch('/\.dk-kartu\s+\.dsb-label\s*\{[^}]*min-height:\s*calc\(2 \* 1\.35em\)/',
+        'aturan tinggi label hilang — label berketerangan akan patah dua baris '
+        .'sementara pasangannya satu baris, dan kotaknya melorot sebelah lagi');
+
+    // Tinggi barisnya DITENTUKAN, bukan diwarisi: tanpa ini dua baris label
+    // tidak pernah sama tinggi dengan min-height-nya.
+    expect($isi)->toMatch('/\.dk-kartu\s+\.dsb-label\s*\{[^}]*line-height:\s*1\.35/',
+        'tinggi baris label tidak ditentukan — min-height-nya jadi tebakan');
+
+    // Keterangan turun ke barisnya sendiri dan ikut tinggi baris labelnya.
+    expect($isi)->toMatch('/\.dk-kartu \.dsb-label > \.dsb-label-ket[^{]*\{[^}]*flex-basis:\s*100%/',
+        'keterangan label tidak dipaksa ke barisnya sendiri');
+    expect($isi)->toMatch('/\.dk-kartu \.dsb-label > \.dsb-label-ket[^{]*\{[^}]*line-height:\s*inherit/',
+        'keterangan label tidak mewarisi tinggi baris labelnya — dua barisnya '
+        .'jadi lebih tinggi daripada min-height dan kotaknya melorot lagi');
+});
+
+test('layar daftarkan rombongan punya lajur kanan di layar lebar', function () {
+    $isi = berkasDaftarkanRombongan();
+
+    // toContain menerima BANYAK jarum, bukan (jarum, pesan): argumen kedua
+    // ikut dicari di dalam berkasnya. Pesannya karena itu ditaruh di toMatch
+    // dan toBeTrue, yang memang menerimanya.
+    expect($isi)->toContain('<div class="dk-tata">');
+    expect($isi)->toContain('<aside class="dk-rel">');
+
+    // Dua lajur hanya di layar lebar; di bawah itu bertumpuk.
+    expect($isi)->toMatch('/@media \(min-width: 1360px\)\s*\{\s*\.dk-tata\s*\{[^}]*grid-template-columns:/',
+        'kisi dua lajurnya hilang atau titik ubahnya berpindah');
+
+    // Isinya memang angka tagihan, bukan kotak hiasan.
+    expect($isi)->toContain('$this->totalTagihan()');
+    expect($isi)->toContain('$this->perkiraanUntung()');
+    expect($isi)->toContain('$this->modalPerKepala()');
+});
