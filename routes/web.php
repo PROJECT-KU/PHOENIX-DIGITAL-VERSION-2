@@ -752,6 +752,9 @@ Route::middleware('permission:akses_orcha')->group(function () {
     Route::get('/admin/orcha/pendaftaran/{pendaftaran}/ekspor/excel', [OrchaEksporController::class, 'excel'])->name('admin.orcha.pendaftaran.excel');
     Route::get('/admin/orcha/pendaftaran/{pendaftaran}/ekspor/pdf', [OrchaEksporController::class, 'pdf'])->name('admin.orcha.pendaftaran.pdf');
     Route::get('/admin/orcha/pendaftaran/{pendaftaran}/kwitansi', [OrchaEksporController::class, 'kwitansi'])->name('admin.orcha.pendaftaran.kwitansi');
+    // Surat tagihan: berkas yang dibawa bendahara untuk mencairkan uang.
+    // ?jenis=dp|pelunasan|angsuran|sebagian (&nominal= untuk 'sebagian').
+    Route::get('/admin/orcha/pendaftaran/{pendaftaran}/tagihan', [OrchaEksporController::class, 'tagihan'])->name('admin.orcha.pendaftaran.tagihan');
     Route::get('/admin/orcha/penyewaan', OrchaPenyewaanList::class)->name('admin.orcha.penyewaan');
     /*
      | Mencatat sewa yang masuk lewat telepon atau WhatsApp.

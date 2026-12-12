@@ -355,6 +355,27 @@ class OrchaEksporController extends Controller
     }
 
     /**
+     * Surat tagihan — pasangan kwitansi, bukan penggantinya.
+     *
+     * Kwitansi menjawab "berapa yang sudah dibayar"; yang ini menjawab "berapa
+     * yang harus saya cairkan sekarang". Bendahara sekolah tidak bisa
+     * mengajukan pencairan untuk "seluruh sisanya" bila yang disepakati lewat
+     * telepon cuma dua juta dulu — jadi jenis dan nominalnya ikut dikirim.
+     *
+     * Hanya dua parameter itu yang diteruskan. Meneruskan seluruh query
+     * membuat parameter karangan dari URL sampai ke Orcha, dan yang
+     * ditagihkan ke pelanggan tidak boleh bisa disetir dari bilah alamat
+     * lebih jauh daripada yang memang disediakan layarnya.
+     */
+    public function tagihan(Request $request, int $pendaftaran)
+    {
+        return $this->teruskanBerkas("/pendaftaran/{$pendaftaran}/tagihan", array_filter([
+            'jenis' => $request->string('jenis')->toString(),
+            'nominal' => $request->integer('nominal') ?: '',
+        ], fn ($nilai) => $nilai !== '' && $nilai !== null));
+    }
+
+    /**
      * Kwitansi sewa kendaraan — sebelum unit kembali berisi estimasi sewa,
      * sesudahnya menjadi nota akhir lengkap dengan rincian dendanya.
      */

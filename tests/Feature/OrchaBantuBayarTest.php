@@ -117,13 +117,32 @@ beforeEach(function () {
                 return Http::response(['pesan' => $tolak], 422);
             }
 
+            /*
+             | Jawabannya DIRAKIT dari permintaannya, bukan dipatok 'dp'.
+             |
+             | Orcha memulangkan jenis dan nominal yang benar-benar ia
+             | tagihkan, dan pesan WhatsApp di lemon menyebut keduanya. Fake
+             | yang selalu menjawab "dp Rp 2.000.000" membuat uji jenis lain
+             | hijau tanpa pernah memeriksa apa pun.
+             */
+            $isi = $permintaan->data();
+            $jenis = (string) ($isi['jenis'] ?? 'dp');
+            $pokok = (int) ($isi['nominal'] ?? 2000000);
+            $label = [
+                'dp' => 'Uang Muka (DP)', 'pelunasan' => 'Pelunasan',
+                'angsuran' => 'Angsuran', 'sebagian' => 'Pembayaran Sebagian',
+            ][$jenis] ?? 'Pembayaran';
+
             return Http::response(['pesan' => 'Halaman pembayaran dibuatkan.', 'data' => [
                 'invoice' => 'OT-0309-BANTU1-DP-01',
                 'url' => 'https://sandbox.doku.com/checkout/link/abc123',
-                'jenis' => 'dp', 'nominal' => 2000257,
-                'nominal_teks' => 'Rp 2.000.257', 'nominal_pokok' => 2000000,
-                'kode_unik' => 257, 'metode' => 'VIRTUAL_ACCOUNT_BCA',
-                'metode_label' => 'Virtual Account BCA',
+                'jenis' => $jenis, 'jenis_label' => $label,
+                'nominal' => $pokok + 257,
+                'nominal_teks' => 'Rp '.number_format($pokok + 257, 0, ',', '.'),
+                'nominal_pokok' => $pokok,
+                'kode_unik' => 257, 'metode' => $isi['metode'] ?? null,
+                'metode_label' => ($isi['metode'] ?? null) === 'VIRTUAL_ACCOUNT_BCA'
+                    ? 'Virtual Account BCA' : null,
                 'kedaluwarsa_pada' => now()->addMinutes(30)->toIso8601String(),
             ]], 201);
         }
@@ -320,4 +339,128 @@ test('begitu ada uang masuk, uang muka berarti sisanya — bukan persentase lagi
         ->assertSee('sisa tagihannya')
         ->assertSee('Sudah ada Rp 3.000.000 yang masuk')
         ->assertDontSee('25% dari Rp 8.000.000');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Setoran sebagian: angkanya disebut panitia sendiri
+|--------------------------------------------------------------------------
+|
+| dp, pelunasan, dan angsuran nominalnya dihitung Orcha. Yang tidak punya
+| tempat di ketiganya: "dua juta dulu, sisanya minggu depan" di luar jadwal
+| angsuran apa pun. Sebelum ini jalan satu-satunya transfer manual yang harus
+| dicocokkan sendiri dengan mutasi rekening — pekerjaan yang justru hendak
+| dihapus kartu ini.
+*/
+
+test('isian nominal baru muncul setelah jenis "sebagian" dipilih', function () {
+    // Isian yang selalu ada menuntut dibaca pada tiga jenis yang tidak
+    // memakainya, dan angka yang terketik di situ tidak akan pernah terpakai.
+    $layar = Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->call('bukaBantuBayar')
+        // Dicari lewat id isiannya: kalimat "Berapa yang ditagih" juga dipakai
+        // kepala kartu Ringkasan Uang, jadi memeriksanya akan hijau walau
+        // isiannya tidak pernah terbentuk.
+        ->assertDontSee('pd-bantu-nominal');
+
+    $layar->set('bantuJenis', 'sebagian')
+        ->assertSee('pd-bantu-nominal')
+        // Batas atasnya disebut sebelum diketik, bukan sesudah ditolak.
+        ->assertSee('Paling banyak sisa tagihannya');
+});
+
+test('nominalnya terkirim sebagai angka bulat, tanpa titik pemisah', function () {
+    Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->call('bukaBantuBayar')
+        ->set('bantuJenis', 'sebagian')
+        ->set('bantuNominal', '2.000.000')
+        ->call('buatkanTagihan')
+        ->assertHasNoErrors();
+
+    expect(kirimanBantu())->toBe(['jenis' => 'sebagian', 'metode' => null, 'nominal' => 2000000]);
+});
+
+test('nominal yang melebihi sisa tagihan ditahan di lemon, sebelum ada yang menunggu', function () {
+    /*
+     | Orcha menolaknya juga, dan itu yang berwenang. Tetapi penolakan dari
+     | sana datang sebagai toast sesudah satu perjalanan jaringan, dan admin
+     | yang sedang berbicara di telepon membacanya sebagai "sistemnya
+     | bermasalah". Yang di sini menempel pada isiannya dan menyebut angka
+     | yang berlaku.
+     */
+    config()->set('uji.bantu.sudah', 6000000);   // sisa Rp 2.000.000
+
+    Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->call('bukaBantuBayar')
+        ->set('bantuJenis', 'sebagian')
+        ->set('bantuNominal', '2.000.001')
+        ->call('buatkanTagihan')
+        ->assertHasErrors('bantuNominal')
+        ->assertSee('Rp 2.000.000');
+
+    expect(kirimanBantu())->toBeNull();
+});
+
+test('nominal kosong ditolak, dan tidak ada tagihan yang terbuat', function () {
+    Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->call('bukaBantuBayar')
+        ->set('bantuJenis', 'sebagian')
+        ->call('buatkanTagihan')
+        ->assertHasErrors('bantuNominal');
+
+    expect(kirimanBantu())->toBeNull();
+});
+
+test('nominal TIDAK ikut terkirim pada jenis yang nominalnya dihitung Orcha', function () {
+    /*
+     | Penjagaan yang paling mudah hilang: begitu isiannya ada, angka yang
+     | tertinggal di situ bisa ikut terkirim pada jenis 'dp' — dan admin
+     | menentukan sendiri besar uang muka, yang justru keputusan yang
+     | sengaja dipegang Orcha.
+     */
+    Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->call('bukaBantuBayar')
+        ->set('bantuJenis', 'sebagian')
+        ->set('bantuNominal', '1.500.000')
+        ->set('bantuJenis', 'dp')
+        ->call('buatkanTagihan')
+        ->assertHasNoErrors();
+
+    expect(kirimanBantu())->toBe(['jenis' => 'dp', 'metode' => null]);
+});
+
+test('pesan WhatsApp-nya menyebut jenis yang sebenarnya, bukan "uang muka"', function () {
+    /*
+     | Bentuk lama menerjemahkan jenisnya sendiri dengan rantai ternary yang
+     | jatuh ke DP: setoran sebagian terkirim ke pelanggan sebagai "tautan
+     | pembayaran uang muka (DP)" untuk uang yang sama sekali bukan uang muka.
+     | Salah tanpa galat, dan yang membacanya pelanggan.
+     */
+    $layar = Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->call('bukaBantuBayar')
+        ->set('bantuJenis', 'sebagian')
+        ->set('bantuNominal', '2.000.000')
+        ->call('buatkanTagihan');
+
+    $pesan = $layar->instance()->pesanWaTagihan();
+
+    expect($pesan)->toContain('Pembayaran Sebagian')
+        ->and($pesan)->not->toContain('uang muka');
+});
+
+test('nominalnya ditampilkan bertitik begitu isiannya ditinggalkan', function () {
+    // "2000000" memaksa admin menghitung nolnya dengan jari sambil menyebut
+    // angkanya lewat telepon.
+    Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->call('bukaBantuBayar')
+        ->set('bantuJenis', 'sebagian')
+        ->set('bantuNominal', '2000000')
+        ->assertSet('bantuNominal', '2.000.000');
 });

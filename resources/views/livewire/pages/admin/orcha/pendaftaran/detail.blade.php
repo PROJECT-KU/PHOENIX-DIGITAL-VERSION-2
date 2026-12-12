@@ -695,6 +695,29 @@ Detail Pendaftaran || lemon
                                     Bukti pembayaran (kwitansi)
                                 </a>
 
+                                {{-- Dua berkas untuk dua pembaca.
+
+                                     Kwitansi di atas menjawab "berapa yang sudah
+                                     dibayar"; yang ini menjawab "berapa yang harus
+                                     saya cairkan sekarang" — lembar yang dibawa
+                                     bendahara sekolah ke bagian keuangan sebelum
+                                     uangnya keluar dari kas.
+
+                                     Tanpa parameter di sini: yang ditagih adalah yang
+                                     Orcha sarankan sendiri, sama dengan Bantu Bayar.
+                                     Yang mau menagih angka tertentu memakai tombol di
+                                     kartu Bantu Bayar, tempat angkanya sudah dipilih.
+
+                                     Disembunyikan saat lunas atau batal: Orcha menolak
+                                     keduanya dengan 422, dan tombol yang pasti gagal
+                                     lebih buruk daripada tombol yang tidak ada. --}}
+                                @if (! $lunas && ($pendaftaran['status'] ?? '') !== 'batal')
+                                    <a href="{{ route('admin.orcha.pendaftaran.tagihan', $pendaftaranId) }}">
+                                        <i class="bi bi-file-earmark-text" style="color:#b45309"></i>
+                                        Surat tagihan (yang masih harus dibayar)
+                                    </a>
+                                @endif
+
                                 @if (auth()->user()->hasPermission('view_orcha_kesehatan'))
                                     <a href="{{ route('admin.orcha.pendaftaran.pdf', $pendaftaranId) }}">
                                         <i class="bi bi-filetype-pdf" style="color:#dc2626"></i>
@@ -2103,6 +2126,22 @@ Detail Pendaftaran || lemon
                                             @if (! empty($angsuran['rencana']))
                                                 <option value="angsuran" @selected($bantuJenis === 'angsuran')>{{ $bbLabelAngsuran }}</option>
                                             @endif
+                                            {{-- Setoran yang angkanya disebut panitia sendiri.
+
+                                                 Tiga pilihan di atas nominalnya dihitung Orcha,
+                                                 dan memang harus begitu. Yang tidak punya tempat
+                                                 di antaranya: "dua juta dulu, sisanya minggu
+                                                 depan" di luar jadwal angsuran apa pun. Sebelum
+                                                 ada pilihan ini, jalan satu-satunya adalah
+                                                 transfer manual yang harus dicocokkan sendiri
+                                                 dengan mutasi rekening — yaitu pekerjaan yang
+                                                 justru hendak dihapus kartu ini.
+
+                                                 Diletakkan paling bawah: ia yang paling jarang,
+                                                 dan satu-satunya yang menuntut isian tambahan. --}}
+                                            <option value="sebagian" @selected($bantuJenis === 'sebagian')>
+                                                Sebagian — angkanya saya sebutkan sendiri
+                                            </option>
                                         </select>
                                         <span class="dsb-label-ket">
                                             @if ($bbAdaMasuk)
@@ -2115,6 +2154,36 @@ Detail Pendaftaran || lemon
                                             @endif
                                         </span>
                                     </div>
+
+                                    @if ($bantuJenis === 'sebagian')
+                                        {{-- Isian uang, jadi bertitik — sama seperti isian uang
+                                             lain di layar ini. "2000000" memaksa admin menghitung
+                                             nolnya dengan jari sambil menyebut angkanya lewat
+                                             telepon, dan di situlah satu digit paling mudah
+                                             hilang. --}}
+                                        <div class="dsb-medan">
+                                            <label class="dsb-label" for="pd-bantu-nominal">
+                                                Berapa yang ditagih
+                                            </label>
+                                            {{-- .orcha-rupiah, bukan awalan bikinan sendiri:
+                                                 ia yang menaruh "Rp" di dalam kotak dan sudah
+                                                 menyediakan ruangnya untuk isian dsb-*. --}}
+                                            <div class="orcha-rupiah">
+                                                <input id="pd-bantu-nominal" type="text" inputmode="numeric"
+                                                    wire:model.blur="bantuNominal" value="{{ $bantuNominal }}"
+                                                    placeholder="{{ $bbSisa > 0 ? number_format($bbSisa, 0, ',', '.') : '2.000.000' }}"
+                                                    class="dsb-isian @error('bantuNominal') is-galat @enderror">
+                                            </div>
+                                            @error('bantuNominal')
+                                                <span class="dsb-galat">{{ $message }}</span>
+                                            @enderror
+                                            <span class="dsb-label-ket">
+                                                Paling banyak sisa tagihannya, {{ $bbRp($bbSisa) }} — lebih dari itu
+                                                menjadi kelebihan bayar yang harus dikembalikan atau disimpan jadi
+                                                saldo. Kode unik tetap ditambahkan Orcha di atas angka ini.
+                                            </span>
+                                        </div>
+                                    @endif
 
                                     <div class="dsb-medan">
                                         <label class="dsb-label" for="pd-bantu-metode">Mau bayar lewat apa</label>
@@ -2142,6 +2211,30 @@ Detail Pendaftaran || lemon
                                                 <span class="dsb-putar is-kecil" aria-hidden="true"></span> Menghubungi DOKU…
                                             </span>
                                         </button>
+                                        {{-- Jalan kedua untuk tagihan yang SAMA.
+
+                                             Panitia yang membayar dari ponselnya
+                                             memakai tautan di atas; bendahara yang
+                                             harus mengajukan pencairan butuh lembar
+                                             bertanda tangan lebih dulu. Keduanya
+                                             menagih angka yang sama — jenis dan
+                                             nominal yang sedang dipilih di atas ikut
+                                             ke suratnya, jadi tidak ada kemungkinan
+                                             dua angka beredar untuk satu kesepakatan.
+
+                                             Tautan biasa, bukan wire:click: berkasnya
+                                             diunduh, dan Livewire tidak mengunduh. --}}
+                                        <a class="dsb-tombol is-lembut" style="--ikon: #b45309"
+                                            href="{{ route('admin.orcha.pendaftaran.tagihan', [
+                                                $pendaftaranId,
+                                                'jenis' => $bantuJenis,
+                                                'nominal' => $bantuJenis === 'sebagian'
+                                                    ? (int) preg_replace('/\D/', '', $bantuNominal)
+                                                    : null,
+                                            ]) }}">
+                                            <i class="bi bi-file-earmark-text"></i><span>Surat tagihan (PDF)</span>
+                                        </a>
+
                                         <button type="button" wire:click="tutupBantuBayar" class="dsb-tombol is-lembut">
                                             <i class="bi bi-x-lg"></i><span>Tutup</span>
                                         </button>

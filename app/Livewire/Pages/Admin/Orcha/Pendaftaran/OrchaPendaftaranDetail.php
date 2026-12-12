@@ -86,6 +86,17 @@ class OrchaPendaftaranDetail extends Component
      */
     public string $bantuMetode = '';
 
+    /**
+     * Nominal untuk jenis 'sebagian' — bertitik, seperti isian uang lain.
+     *
+     * Dipakai saat panitia menyebut angkanya sendiri ("dua juta dulu, sisanya
+     * minggu depan"). dp, pelunasan, dan angsuran TIDAK memakainya: ketiga
+     * angka itu dihitung Orcha, dan mengizinkan admin mengetik ulang di
+     * sini berarti dua jawaban untuk satu pertanyaan — yang disebutkan ke
+     * pelanggan lewat WhatsApp belum tentu yang muncul di halaman bayarnya.
+     */
+    public string $bantuNominal = '';
+
     /** Hasil pembuatan terakhir: tautan, nominal, dan kapan matinya. */
     public array $tagihanDoku = [];
 
@@ -210,6 +221,7 @@ class OrchaPendaftaranDetail extends Component
          */
         $this->bantuJenis = (string) ($this->data['tagihan']['jenis_disarankan'] ?? 'dp');
         $this->bantuMetode = '';
+        $this->bantuNominal = '';
         $this->tagihanDoku = [];
         $this->bukaBantu = true;
         $this->resetValidation();
@@ -280,21 +292,78 @@ class OrchaPendaftaranDetail extends Component
         return (bool) ($this->rujukan('doku')['aktif'] ?? false);
     }
 
+    /*
+     | Nominalnya diformat ulang saat isiannya ditinggalkan, sama seperti
+     | isian uang lain di layar ini: "2000000" memaksa admin menghitung nolnya
+     | dengan jari sambil menyebut angkanya lewat telepon.
+     */
+    public function updatedBantuNominal(): void
+    {
+        $this->bantuNominal = $this->keRupiah($this->angkaDari($this->bantuNominal));
+    }
+
     public function buatkanTagihan(): void
     {
         $this->validate([
-            'bantuJenis' => 'required|string|in:dp,pelunasan,angsuran',
+            'bantuJenis' => 'required|string|in:dp,pelunasan,angsuran,sebagian',
             'bantuMetode' => 'nullable|string',
         ], [], [
             'bantuJenis' => 'jenis pembayaran',
             'bantuMetode' => 'cara bayar',
         ]);
 
+        $nominal = null;
+
+        if ($this->bantuJenis === 'sebagian') {
+            $nominal = $this->angkaDari($this->bantuNominal);
+            $sisa = (int) ($this->data['tagihan']['sisa'] ?? 0);
+
+            /*
+             | Dijaga DI SINI juga, walau Orcha menolaknya sendiri.
+             |
+             | Bukan pengulangan yang sia-sia: penolakan Orcha datang sebagai
+             | toast setelah satu perjalanan jaringan, dan admin yang sedang
+             | berbicara di telepon membacanya sebagai "sistemnya bermasalah".
+             | Yang di sini menempel pada isiannya, menyebut angka yang
+             | berlaku, dan muncul sebelum ada yang menunggu.
+             |
+             | Yang berwenang tetap Orcha: ia yang tahu sisa tagihan
+             | sebenarnya, termasuk pembayaran yang baru masuk dari layar lain
+             | semenit lalu.
+             */
+            if ($nominal < 1000) {
+                $this->addError('bantuNominal', 'Sebutkan berapa yang mau ditagih, minimal Rp 1.000.');
+
+                return;
+            }
+
+            if ($sisa > 0 && $nominal > $sisa) {
+                $this->addError('bantuNominal',
+                    'Lebih besar daripada sisa tagihan ('.$this->keRupiah($sisa).'). '
+                    .'Kalau memang mau menagih seluruhnya, pilih pelunasan.');
+
+                return;
+            }
+        }
+
         try {
-            $hasil = $this->orcha()->kirim("/pendaftaran/{$this->pendaftaranId}/bayar-doku", [
+            /*
+             | 'metode' tetap dikirim walau null — itu penjagaan tersendiri,
+             | lihat uji "metode dikirim kosong, bukan tidak dikirim sama
+             | sekali". Yang bersyarat cuma 'nominal': mengirimkannya pada
+             | jenis yang nominalnya dihitung Orcha berarti admin menentukan
+             | sendiri besar uang mukanya.
+             */
+            $isi = [
                 'jenis' => $this->bantuJenis,
                 'metode' => $this->bantuMetode ?: null,
-            ]);
+            ];
+
+            if ($nominal !== null) {
+                $isi['nominal'] = $nominal;
+            }
+
+            $hasil = $this->orcha()->kirim("/pendaftaran/{$this->pendaftaranId}/bayar-doku", $isi);
 
             $this->tagihanDoku = $hasil['data'] ?? [];
 
@@ -321,7 +390,18 @@ class OrchaPendaftaranDetail extends Component
 
         $t = $this->tagihanDoku;
         $nama = $this->data['nama'] ?? '';
-        $jenis = $t['jenis'] === 'pelunasan' ? 'pelunasan' : ($t['jenis'] === 'angsuran' ? 'angsuran' : 'uang muka (DP)');
+
+        /*
+         | Jenisnya dibaca dari jawaban Orcha, bukan diterjemahkan ulang di
+         | sini.
+         |
+         | Bentuk lama berupa rantai ternary dengan DP sebagai jatuhan
+         | terakhir: jenis yang belum dikenalnya — 'sebagian', misalnya —
+         | dikirim ke pelanggan sebagai "tautan pembayaran uang muka (DP)"
+         | untuk setoran yang sama sekali bukan uang muka. Salah tanpa galat,
+         | dan yang membacanya pelanggan.
+         */
+        $jenis = (string) ($t['jenis_label'] ?? 'pembayaran');
 
         $baris = [
             'Halo '.$nama.', berikut tautan pembayaran '.$jenis.' untuk '
