@@ -294,6 +294,119 @@ class OrchaPendaftaranDetail extends Component
         }
     }
 
+    /*
+     | SETORAN PESERTA: pembukuan panitia yang kami bantu simpan.
+     |
+     | Bukan pembayaran kepada kami, dan bedanya bukan tata kata: uangnya masih
+     | di tangan panitia sampai ia mentransfernya. Orcha menyimpannya di tabel
+     | tersendiri dan TIDAK menjumlahkannya ke tagihan — layar ini tidak boleh
+     | menyatukan keduanya juga, sekalipun angkanya bersebelahan.
+     */
+
+    /** Nama peserta yang formulirnya sedang terbuka; kosong berarti tertutup. */
+    public string $setorUntuk = '';
+
+    /** @var array<string, string> */
+    public array $setor = ['nominal' => '', 'tanggal' => '', 'cara' => 'tunai', 'catatan' => ''];
+
+    public bool $bukaRiwayatSetor = false;
+
+    public function bukaSetor(string $nama): void
+    {
+        $this->setorUntuk = trim($nama);
+        $this->setor = [
+            'nominal' => '',
+            // Bawaannya HARI INI: setoran dicatat pada hari uangnya diterima
+            // panitia, dan itu hampir selalu hari ini.
+            'tanggal' => now()->toDateString(),
+            'cara' => 'tunai',
+            'catatan' => '',
+        ];
+        $this->resetValidation();
+    }
+
+    public function tutupSetor(): void
+    {
+        $this->setorUntuk = '';
+        $this->setor['nominal'] = '';
+        $this->setor['catatan'] = '';
+    }
+
+    public function updatedSetorNominal(): void
+    {
+        $this->setor['nominal'] = $this->keRupiah($this->angkaDari($this->setor['nominal'] ?? ''));
+    }
+
+    public function togelRiwayatSetor(): void
+    {
+        $this->bukaRiwayatSetor = ! $this->bukaRiwayatSetor;
+    }
+
+    public function catatSetoran(): void
+    {
+        $this->validate([
+            'setorUntuk' => 'required|string|max:120',
+            'setor.nominal' => 'required|string',
+            'setor.tanggal' => 'required|date|before_or_equal:today',
+            'setor.cara' => 'nullable|in:tunai,transfer',
+            'setor.catatan' => 'nullable|string|max:191',
+        ], [], [
+            'setorUntuk' => 'nama peserta',
+            'setor.nominal' => 'nominal',
+            'setor.tanggal' => 'tanggal setor',
+        ]);
+
+        $nominal = $this->angkaDari($this->setor['nominal']);
+
+        if ($nominal < 1000) {
+            // Setoran nol tidak menyetor apa pun tetapi ikut menandai
+            // pesertanya "sudah setor" — jawaban yang salah untuk pertanyaan
+            // utama kartu ini.
+            $this->addError('setor.nominal', 'Minimal Rp 1.000.');
+
+            return;
+        }
+
+        try {
+            $hasil = $this->orcha()->kirim("/pendaftaran/{$this->pendaftaranId}/setoran", [
+                'nama_peserta' => $this->setorUntuk,
+                'nominal' => $nominal,
+                'tanggal' => $this->setor['tanggal'],
+                'cara' => $this->setor['cara'] ?: null,
+                'catatan' => $this->setor['catatan'] ?: null,
+            ]);
+
+            $this->tutupSetor();
+            $this->dispatch('order-updated', message: $hasil['pesan'] ?? 'Setoran dicatat.');
+        } catch (OrchaTidakTerjangkau $e) {
+            $this->dispatch('toast-error', message: $e->getMessage());
+        }
+    }
+
+    public function hapusSetoran(int $id): void
+    {
+        $this->hapusData("/pendaftaran/{$this->pendaftaranId}/setoran/{$id}", 'Setoran dihapus.');
+    }
+
+    /**
+     * Riwayat tiap kali setor — diambil HANYA saat panelnya dibuka.
+     *
+     * Rombongan 45 orang yang menyetor dua kali masing-masing berarti 90 baris
+     * yang ikut terkirim di setiap pembukaan halaman, untuk daftar yang tidak
+     * tampil sebelum ada yang mengetuknya. Karena itu detail pendaftaran hanya
+     * mengirim ringkasannya.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    protected function riwayatSetoran(): array
+    {
+        if (! $this->bukaRiwayatSetor) {
+            return [];
+        }
+
+        return $this->muat("/pendaftaran/{$this->pendaftaranId}/setoran")['data']['riwayat'] ?? [];
+    }
+
     public function bukaBantuBayar(): void
     {
         /*
@@ -1573,6 +1686,7 @@ class OrchaPendaftaranDetail extends Component
             // tidak menunjuk apa pun.
             'pilihanJenisBayar' => $this->rujukan('jenis_pembayaran'),
             'angsuran' => $this->angsuran(),
+            'riwayatSetor' => $this->riwayatSetoran(),
             // Pilihan channel DOKU datang dari Orcha, bukan ditulis ulang di
             // sini: menawarkan channel yang tidak aktif di merchant tidak
             // menghasilkan pesan galat, melainkan halaman DOKU kosong di

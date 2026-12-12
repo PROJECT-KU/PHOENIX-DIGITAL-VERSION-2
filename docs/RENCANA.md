@@ -19,6 +19,9 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
 - Titipan saldo: layar daftar + catat tangan, dan tombol **Pakai titipan** di
   kartu uang detail pendaftaran. Sebelum ini tabel titipan di Orcha HANYA
   DITULIS dan tidak pernah dibaca satu baris kode pun.
+- Setoran per peserta: siapa di rombongan yang sudah menyetor ke panitianya,
+  dan berapa dari uang itu yang sudah sampai ke kami. Angkanya SENGAJA tidak
+  mengurangi tagihan — uangnya masih di tangan panitia.
 
 ## Belum dikerjakan
 
@@ -58,6 +61,20 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
 ```
 
 ### Data peserta
+
+```
+[SEDANG] Orcha: app/Support/SetoranRombongan.php — tidak ada JATAH per peserta, cuma jatah rata
+  Munculkan: buka kartu Setoran Peserta pada rombongan yang punya pendamping gratis
+  Terjadi:   jatah rata dihitung dari total tagihan dibagi peserta yang ditagih,
+             dan disebut apa adanya sebagai ancar-ancar. Status "lunas" per
+             peserta TIDAK pernah ditampilkan, karena angka itu salah untuk
+             pendamping gratis dan peserta berharga beda
+  Seharusnya: jatah bisa disetel per peserta (nol untuk yang digratiskan),
+             lalu "belum lunas" per orang bisa dipastikan
+  Rugi:      pertanyaan "siapa yang masih kurang bayar" belum terjawab penuh —
+             yang terjawab sekarang baru "siapa yang belum setor sama sekali".
+             Tidak merugikan uang, tetapi panitia masih menghitung sendiri
+```
 
 ```
 [SEDANG] Orcha: app/Http/Controllers/Api/OpenTrip/PendaftaranController.php — baris peserta tidak punya nomor, usia, maupun NIK
@@ -147,6 +164,11 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
   berubah "Rincian Biaya Pendaftaran" dan mencetak DP yang jatuh tempo. Surat
   tagihan yang baru BUKAN penggantinya: bedanya surat tagihan angkanya DIPILIH
   admin. Jangan menyimpulkan "dulu tidak ada tagihan sama sekali".
+- **Setoran peserta BUKAN pembayaran kepada kami.** Ia pembukuan panitia yang
+  kami bantu simpan, dan tidak pernah mengurangi tagihan. Menjumlahkannya
+  membuat laporan mengakui uang yang belum pernah masuk rekening — cacat yang
+  paling sulit ditemukan belakangan, karena angkanya kelihatan masuk akal.
+  Kartunya karena itu ada di tab **Peserta**, bukan di tab Uang.
 - Titipan saldo dicatat sebagai `KonfirmasiPembayaran` berkanal `saldo`, bukan
   `transfer`: tidak ada uang yang berpindah rekening hari itu, dan mencatatnya
   sebagai transfer membuat admin mencari mutasi yang tidak akan pernah ada.
