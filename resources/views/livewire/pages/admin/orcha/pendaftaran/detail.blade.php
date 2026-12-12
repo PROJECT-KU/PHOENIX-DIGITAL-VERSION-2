@@ -608,8 +608,20 @@ Detail Pendaftaran || lemon
                              satu. Untuk admin yang tidak setiap hari
                              memakai aplikasi, itu yang membuat orang
                              berhenti menekan apa pun. --}}
+                        {{-- Tabnya DIGESER ke "Uang" sekalian, bukan cuma borangnya
+                             dibuka.
+
+                             Borang catat uang masuk tinggal di dalam kartu
+                             Ringkasan Uang, yaitu panel x-show="tab === 'uang'".
+                             Tombol ini sendiri ada di kepala, jadi terlihat di
+                             SEMUA tab — ditekan dari tab Peserta atau Pemesan,
+                             borangnya terbuka di balik display:none dan tombol
+                             utama halaman ini tampak tidak melakukan apa pun.
+                             Satu-satunya petunjuk bahwa sesuatu terjadi adalah
+                             tab lain yang harus ditebak sendiri. --}}
                         @if (! $lunas && ($pendaftaran['status'] ?? '') !== 'batal')
                             <button type="button" wire:click="bukaFormulirBayar"
+                                x-on:click="tab = 'uang'"
                                 class="dsb-tombol is-utama"
                                 title="Untuk transfer yang dikabari lewat WhatsApp dan sudah Anda cocokkan dengan mutasi rekening">
                                 <i class="bi bi-cash-coin"></i><span>Catat Uang Masuk</span>
@@ -1271,102 +1283,6 @@ Detail Pendaftaran || lemon
                 </div>
             </div>
             @endif
-
-            {{-- ============ RIWAYAT PENDAFTARAN INI ============
-
-                 Jejaknya dibaca DI SINI, bukan dengan berpindah layar.
-
-                 Pertanyaan yang dijawab kartu ini selalu muncul di tengah
-                 percakapan: "nominalnya kok beda dari yang saya setor?",
-                 "siapa yang memindahkan rombongan kami?", "kapan statusnya
-                 jadi lunas?". Sebelum ini jawabannya menuntut berpindah ke
-                 layar Jejak Audit, kehilangan seluruh konteks pendaftaran yang
-                 sedang dibuka, lalu mencari kodenya di sana.
-
-                 Tertutup secara bawaan: satu panggilan Orcha lagi pada setiap
-                 penggambaran berarti seluruh layar menunggu sesuatu yang
-                 biasanya tidak dibaca siapa pun. --}}
-            <div class="dsb-rak dsb-bagian" x-show="tab === 'pemesan'" x-cloak>
-                <div class="dsb-kartu k-12" id="bg-riwayat">
-                    <div class="dsb-kartu-kepala">
-                        <div class="dsb-kartu-kepala-kiri">
-                            <span class="dsb-ikon is-kecil" style="--c: #7c3aed"><i class="bi bi-clock-history"></i></span>
-                            <span>
-                                <h2 class="dsb-kartu-judul">Riwayat Pendaftaran Ini</h2>
-                                <span class="dsb-kartu-sub">Siapa mengubah apa, kapan — disaring tepat pada kode {{ $pendaftaran['kode'] ?? '' }}</span>
-                            </span>
-                        </div>
-
-                        <button type="button" class="dsb-tombol is-lembut" wire:click="togelRiwayat"
-                            wire:loading.attr="disabled" wire:target="togelRiwayat">
-                            @if ($bukaRiwayat)
-                                <i class="bi bi-chevron-up"></i><span>Sembunyikan</span>
-                            @else
-                                <i class="bi bi-chevron-down"></i><span>Tampilkan riwayat</span>
-                            @endif
-                        </button>
-                    </div>
-
-                    @if ($bukaRiwayat)
-                        <div class="dsb-kartu-isi is-tegak">
-                            {{-- Bentuk BLOK, bukan pembuka php sebaris berkurung.
-
-                                 Pembuka sebaris berkurung di berkas ini mencuri
-                                 penutup milik blok di bawahnya: 21 ribu huruf
-                                 markah — termasuk seluruh kartu Ringkasan Uang
-                                 dan Pembatalan — ikut tertelan sebagai PHP dan
-                                 tidak pernah tergambar, tanpa satu pun galat.
-
-                                 Nama direktifnya sengaja ditulis TANPA tanda di
-                                 depannya: ditulis utuh di komentar pun ia tetap
-                                 dikompilasi, dan komentar ini sendiri yang jadi
-                                 pembuka tak berpenutup. Dijaga
-                                 BladePhpSebarisTest. --}}
-                            @php
-                                $riwayatJejak = $this->riwayatPendaftaran();
-                            @endphp
-
-                            <div wire:loading wire:target="togelRiwayat" class="text-muted small">
-                                <span class="dsb-putar is-kecil me-1" aria-hidden="true"></span>Mengambil riwayat…
-                            </div>
-
-                            @forelse ($riwayatJejak as $jejak)
-                                <div class="pd-jejak-baris">
-                                    <div class="d-flex flex-wrap align-items-center gap-2">
-                                        <span class="dsb-lencana is-nila">{{ $jejak['aksi'] ?? '—' }}</span>
-                                        <span class="text-muted" style="font-size:.78rem">
-                                            {{ $jejak['waktu_teks'] ?? 'waktu tidak tercatat' }}
-                                            @if (! empty($jejak['admin']))
-                                                &middot; {{ $jejak['admin'] }}
-                                            @endif
-                                        </span>
-                                    </div>
-
-                                    @if (! empty($jejak['ringkasan']))
-                                        <div class="pd-jejak-ringkas">{{ $jejak['ringkasan'] }}</div>
-                                    @endif
-                                </div>
-                            @empty
-                                <p class="text-muted small mb-0">
-                                    Belum ada jejak yang tercatat untuk kode ini — atau Orcha sedang
-                                    tidak bisa dihubungi. Daftar lengkapnya ada di
-                                    <a href="{{ route('admin.orcha.jejak-audit', ['kode' => $pendaftaran['kode'] ?? '']) }}"
-                                        wire:navigate>layar Jejak Audit</a>.
-                                </p>
-                            @endforelse
-
-                            @if ($riwayatJejak)
-                                <div class="pt-3 mt-1" style="border-top:1px dashed #eef2f7">
-                                    <a href="{{ route('admin.orcha.jejak-audit', ['kode' => $pendaftaran['kode'] ?? '']) }}"
-                                        wire:navigate class="dsb-tombol is-lembut">
-                                        <i class="bi bi-box-arrow-up-right"></i><span>Buka di Jejak Audit</span>
-                                    </a>
-                                </div>
-                            @endif
-                        </div>
-                    @endif
-                </div>
-            </div>
 
             {{-- ============ RINGKASAN UANG ============ --}}
             @if ($tagihan)
@@ -3040,6 +2956,102 @@ Detail Pendaftaran || lemon
                 </div>
             </div>
             @endif
+
+            {{-- ============ RIWAYAT PENDAFTARAN INI ============
+
+                 Jejaknya dibaca DI SINI, bukan dengan berpindah layar.
+
+                 Pertanyaan yang dijawab kartu ini selalu muncul di tengah
+                 percakapan: "nominalnya kok beda dari yang saya setor?",
+                 "siapa yang memindahkan rombongan kami?", "kapan statusnya
+                 jadi lunas?". Sebelum ini jawabannya menuntut berpindah ke
+                 layar Jejak Audit, kehilangan seluruh konteks pendaftaran yang
+                 sedang dibuka, lalu mencari kodenya di sana.
+
+                 Tertutup secara bawaan: satu panggilan Orcha lagi pada setiap
+                 penggambaran berarti seluruh layar menunggu sesuatu yang
+                 biasanya tidak dibaca siapa pun. --}}
+            <div class="dsb-rak dsb-bagian" x-show="tab === 'pemesan'" x-cloak>
+                <div class="dsb-kartu k-12" id="bg-riwayat">
+                    <div class="dsb-kartu-kepala">
+                        <div class="dsb-kartu-kepala-kiri">
+                            <span class="dsb-ikon is-kecil" style="--c: #7c3aed"><i class="bi bi-clock-history"></i></span>
+                            <span>
+                                <h2 class="dsb-kartu-judul">Riwayat Pendaftaran Ini</h2>
+                                <span class="dsb-kartu-sub">Siapa mengubah apa, kapan — disaring tepat pada kode {{ $pendaftaran['kode'] ?? '' }}</span>
+                            </span>
+                        </div>
+
+                        <button type="button" class="dsb-tombol is-lembut" wire:click="togelRiwayat"
+                            wire:loading.attr="disabled" wire:target="togelRiwayat">
+                            @if ($bukaRiwayat)
+                                <i class="bi bi-chevron-up"></i><span>Sembunyikan</span>
+                            @else
+                                <i class="bi bi-chevron-down"></i><span>Tampilkan riwayat</span>
+                            @endif
+                        </button>
+                    </div>
+
+                    @if ($bukaRiwayat)
+                        <div class="dsb-kartu-isi is-tegak">
+                            {{-- Bentuk BLOK, bukan pembuka php sebaris berkurung.
+
+                                 Pembuka sebaris berkurung di berkas ini mencuri
+                                 penutup milik blok di bawahnya: 21 ribu huruf
+                                 markah — termasuk seluruh kartu Ringkasan Uang
+                                 dan Pembatalan — ikut tertelan sebagai PHP dan
+                                 tidak pernah tergambar, tanpa satu pun galat.
+
+                                 Nama direktifnya sengaja ditulis TANPA tanda di
+                                 depannya: ditulis utuh di komentar pun ia tetap
+                                 dikompilasi, dan komentar ini sendiri yang jadi
+                                 pembuka tak berpenutup. Dijaga
+                                 BladePhpSebarisTest. --}}
+                            @php
+                                $riwayatJejak = $this->riwayatPendaftaran();
+                            @endphp
+
+                            <div wire:loading wire:target="togelRiwayat" class="text-muted small">
+                                <span class="dsb-putar is-kecil me-1" aria-hidden="true"></span>Mengambil riwayat…
+                            </div>
+
+                            @forelse ($riwayatJejak as $jejak)
+                                <div class="pd-jejak-baris">
+                                    <div class="d-flex flex-wrap align-items-center gap-2">
+                                        <span class="dsb-lencana is-nila">{{ $jejak['aksi'] ?? '—' }}</span>
+                                        <span class="text-muted" style="font-size:.78rem">
+                                            {{ $jejak['waktu_teks'] ?? 'waktu tidak tercatat' }}
+                                            @if (! empty($jejak['admin']))
+                                                &middot; {{ $jejak['admin'] }}
+                                            @endif
+                                        </span>
+                                    </div>
+
+                                    @if (! empty($jejak['ringkasan']))
+                                        <div class="pd-jejak-ringkas">{{ $jejak['ringkasan'] }}</div>
+                                    @endif
+                                </div>
+                            @empty
+                                <p class="text-muted small mb-0">
+                                    Belum ada jejak yang tercatat untuk kode ini — atau Orcha sedang
+                                    tidak bisa dihubungi. Daftar lengkapnya ada di
+                                    <a href="{{ route('admin.orcha.jejak-audit', ['kode' => $pendaftaran['kode'] ?? '']) }}"
+                                        wire:navigate>layar Jejak Audit</a>.
+                                </p>
+                            @endforelse
+
+                            @if ($riwayatJejak)
+                                <div class="pt-3 mt-1" style="border-top:1px dashed #eef2f7">
+                                    <a href="{{ route('admin.orcha.jejak-audit', ['kode' => $pendaftaran['kode'] ?? '']) }}"
+                                        wire:navigate class="dsb-tombol is-lembut">
+                                        <i class="bi bi-box-arrow-up-right"></i><span>Buka di Jejak Audit</span>
+                                    </a>
+                                </div>
+                            @endif
+                        </div>
+                    @endif
+                </div>
+            </div>
         @endif
 
             {{-- ============ HAPUS PENDAFTARAN ============

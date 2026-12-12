@@ -154,7 +154,7 @@ test('ketuk kursi tanpa memilih orang menolak dengan jalan keluarnya disebut', f
 });
 
 test('pilih lalu ketuk kursi menempatkan orangnya, dan ditandai belum tersimpan', function () {
-    Livewire::actingAs(adminPembagian())
+    $html = Livewire::actingAs(adminPembagian())
         ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
         ->call('pilih', '7:0')
         ->call('tempatkanKursi', 'Bus 1', '3')
@@ -311,7 +311,7 @@ test('simpan mengirim seluruh medan baris yang berubah', function () {
      | seseorang tidak pernah sampai: terbaca sebagai "kamar tidak disebut",
      | bukan "kamar dikosongkan".
      */
-    Livewire::actingAs(adminPembagian())
+    $html = Livewire::actingAs(adminPembagian())
         ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
         ->call('pilih', '7:0')
         ->call('tempatkanKursi', 'Bus 1', '3')
@@ -338,7 +338,7 @@ test('simpan tanpa perubahan menolak, bukan mengirim daftar kosong', function ()
 });
 
 test('buang perubahan mengembalikan keadaan semula', function () {
-    Livewire::actingAs(adminPembagian())
+    $html = Livewire::actingAs(adminPembagian())
         ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
         ->call('pilih', '7:0')
         ->call('tempatkanKursi', 'Bus 1', '3')
@@ -352,7 +352,7 @@ test('bagi otomatis ditahan selama masih ada perubahan yang belum disimpan', fun
      | Kalau tidak, hasil otomatis bercampur dengan susunan tangan yang belum
      | tersimpan — dan admin tidak punya cara memisahkan keduanya lagi.
      */
-    Livewire::actingAs(adminPembagian())
+    $html = Livewire::actingAs(adminPembagian())
         ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
         ->call('pilih', '7:0')
         ->call('tempatkanKursi', 'Bus 1', '3')
@@ -445,7 +445,7 @@ test('panel riwayat menawarkan pengembalian beserta sebab tiap potret', function
 });
 
 test('pengembalian ditahan selama masih ada perubahan yang belum disimpan', function () {
-    Livewire::actingAs(adminPembagian())
+    $html = Livewire::actingAs(adminPembagian())
         ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
         ->call('pilih', '7:0')
         ->call('tempatkanKursi', 'Bus 1', '3')
@@ -519,7 +519,7 @@ test('bilah simpan menempel di dasar layar', function () {
      | yang tinggal di kepala, admin yang baru memindahkan orang harus
      | menggulir balik ke atas — dan di situlah ia paling mudah lupa.
      */
-    Livewire::actingAs(adminPembagian())
+    $html = Livewire::actingAs(adminPembagian())
         ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
         ->call('pilih', '7:0')
         ->call('tempatkanKursi', 'Bus 1', '3')
@@ -582,4 +582,92 @@ test('nama yang juga terdaftar di rombongan lain ditandai di kepingannya', funct
         ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
         ->assertSee('pbg-ganda')
         ->assertSee('juga ada di rombongan 11 – 13 Des 2026', false);
+});
+
+/*
+|--------------------------------------------------------------------------
+| Bilah "sedang dipegang" di dasar layar
+|--------------------------------------------------------------------------
+|
+| Lencana nama yang dipegang dulu HANYA ada di kepala kartu daftar peserta.
+| Itu cukup di layar ≥1200px, tempat daftar nama dan petak kursinya
+| bersebelahan. Di bawah lebar itu kartu k-5/k-7 melebar penuh (dasbor-gaya:
+| .k-5, .k-7 → span 12), jadi daftarnya bertumpuk DI ATAS petaknya dan
+| lencananya tergulir keluar layar tepat saat admin mengetuk kursi — di
+| tablet, alat yang justru dipakai sambil berdiri. Papan kamar bahkan di layar
+| lebar pun ada jauh di bawah petak bus.
+*/
+
+test('nama yang sedang dipegang muncul di bilah tempel, bukan cuma di kepala kartu', function () {
+    /*
+     | Diperiksa lewat MARKUP bilahnya, bukan lewat kalimat "sedang dipegang":
+     | kalimat itu juga tercetak di atribut title tiap kursi dan kamar ("Ketuk
+     | untuk menaruh yang sedang dipegang di kamar 201"), jadi memeriksanya
+     | akan hijau walau bilahnya tidak pernah terbentuk.
+     */
+    $html = Livewire::actingAs(adminPembagian())
+        ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
+        ->call('pilih', '7:0')
+        ->html();
+
+    expect($html)->toMatch('/<div class="pbg-pegang-bilah">/');
+    expect($html)->toContain('Budi</strong> sedang dipegang');
+});
+
+test('bilahnya menyebut tempat orang itu SEKARANG, supaya yang akan dikosongkan terlihat', function () {
+    /*
+     | Ketukan berikutnya memindahkannya dari situ. Admin yang tidak melihat
+     | asalnya tidak tahu kursi mana yang akan ia tinggalkan kosong — dan
+     | kursi kosong yang tak disengaja baru ketahuan saat bus berjalan.
+     */
+    config()->set('uji.pbg.keadaan', ['peserta' => [
+        orangPembagian('7:0', 'Budi', [
+            'jenis_kelamin' => 'Laki-laki', 'bus' => 'Bus 1', 'kursi' => '1', 'kamar' => '201',
+        ]),
+    ]]);
+
+    Livewire::actingAs(adminPembagian())
+        ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
+        ->call('pilih', '7:0')
+        ->assertSee('Sekarang di Bus 1 kursi 1 · kamar 201');
+});
+
+test('tombol Lepas di bilah itu melepas pilihannya', function () {
+    $html = Livewire::actingAs(adminPembagian())
+        ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
+        ->call('pilih', '7:0')
+        ->assertSet('terpilih', '7:0')
+        ->call('lepaskan')
+        ->assertSet('terpilih', '')
+        ->html();
+
+    expect($html)->not->toMatch('/<div class="pbg-pegang-bilah">/');
+});
+
+test('tanpa orang yang dipegang dan tanpa ubahan, tidak ada bilah tempel sama sekali', function () {
+    // Bilah yang selalu ada berhenti berarti "ada sesuatu yang berlangsung".
+    $html = Livewire::actingAs(adminPembagian())
+        ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
+        ->assertDontSee('BELUM tersimpan')
+        ->html();
+
+    expect($html)->not->toMatch('/<div class="pbg-pegang-bilah">/');
+    expect($html)->not->toMatch('/class="dsb pbg-layar[^"]*is-dua-bilah/');
+});
+
+test('memegang orang sambil ada ubahan menyisakan ruang untuk DUA bilah', function () {
+    /*
+     | Dengan padding 86px — ruang untuk satu bilah — baris terakhir papan
+     | kamar tertutup justru saat admin sedang menempatkan orang ke sana.
+     */
+    $html = Livewire::actingAs(adminPembagian())
+        ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
+        ->call('pilih', '7:0')
+        ->call('tempatkanKursi', 'Bus 1', '3')
+        ->call('pilih', '7:1')
+        ->assertSee('BELUM tersimpan')
+        ->html();
+
+    expect($html)->toMatch('/class="dsb pbg-layar[^"]*is-dua-bilah/');
+    expect($html)->toMatch('/<div class="pbg-pegang-bilah">/');
 });

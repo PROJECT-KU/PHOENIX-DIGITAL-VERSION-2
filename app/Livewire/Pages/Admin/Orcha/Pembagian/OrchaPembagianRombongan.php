@@ -126,6 +126,20 @@ class OrchaPembagianRombongan extends Component
     }
 
     /**
+     * Melepas pilihan dari bilah tempel di dasar layar.
+     *
+     * Dipisahkan dari pilih(): yang menekan "Lepas" di bilah itu tidak sedang
+     * menekan sebuah nama, dan memanggil pilih() dengan kunci yang sedang
+     * dipegang berarti layar mengirim kunci orang hanya untuk menihilkannya —
+     * ikut salah begitu bilahnya sempat tertinggal satu penggambaran di
+     * belakang keadaan sebenarnya.
+     */
+    public function lepaskan(): void
+    {
+        $this->terpilih = '';
+    }
+
+    /**
      * Menempatkan yang terpilih ke satu kursi.
      *
      * Kursi yang SUDAH berpenghuni ditukar isinya, bukan ditumpuk. Menumpuk
@@ -137,7 +151,7 @@ class OrchaPembagianRombongan extends Component
     {
         if ($this->terpilih === '') {
             $this->dispatch('toast-error',
-                message: 'Pilih dulu nama pesertanya di daftar sebelah, baru ketuk kursinya.');
+                message: 'Pilih dulu nama pesertanya di daftar Peserta Rombongan Ini, baru ketuk kursinya.');
 
             return;
         }
@@ -180,7 +194,7 @@ class OrchaPembagianRombongan extends Component
     {
         if ($this->terpilih === '') {
             $this->dispatch('toast-error',
-                message: 'Pilih dulu nama pesertanya di daftar sebelah, baru ketuk kamarnya.');
+                message: 'Pilih dulu nama pesertanya di daftar Peserta Rombongan Ini, baru ketuk kamarnya.');
 
             return;
         }

@@ -324,3 +324,19 @@ test('menutup formulir membuang buktinya, bukan menyisakannya', function () {
         ->call('tutupFormulirBayar')
         ->assertSet('buktiBayar', null);
 });
+
+test('tombolnya ikut menggeser tab ke Uang, bukan cuma membuka borangnya', function () {
+    /*
+     | Borang catat uang masuk tinggal DI DALAM panel x-show="tab === 'uang'",
+     | sedangkan tombolnya di kepala halaman — terlihat di semua tab. Tanpa
+     | penggeser tab, menekannya dari tab Peserta atau Pemesan membuka borang
+     | di balik display:none: tombol utama layar ini tampak tidak melakukan
+     | apa pun, dan satu-satunya petunjuk bahwa sesuatu terjadi adalah tab
+     | lain yang harus ditebak sendiri.
+     */
+    $html = Livewire::actingAs(adminBayar())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->html();
+
+    expect($html)->toMatch('/wire:click="bukaFormulirBayar"\s+x-on:click="tab = .uang."/');
+});

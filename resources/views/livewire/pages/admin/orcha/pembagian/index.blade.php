@@ -282,12 +282,17 @@ Bagi Kursi & Kamar || lemon
         .pbg-simpan-tempel {
             position: sticky; bottom: 12px; z-index: 30; margin: 16px 0 4px;
         }
-        .pbg-simpan-tempel .pbg-simpan-bilah {
+        .pbg-simpan-tempel .pbg-simpan-bilah,
+        .pbg-simpan-tempel .pbg-pegang-bilah {
             box-shadow: 0 10px 30px rgba(15, 23, 42, .18);
         }
         /* Halaman diberi ruang di dasarnya supaya bilah yang menempel tidak
            menutupi baris terakhir papan kamar. */
         .pbg-layar { padding-bottom: 86px; }
+        /* Dua bilah bertumpuk (memegang orang + belum tersimpan) butuh ruang
+           dua kali: dengan 86px, baris terakhir papan kamar tertutup justru
+           saat admin sedang menempatkan orang ke sana. */
+        .pbg-layar.is-dua-bilah { padding-bottom: 164px; }
 
         /* ===== Peringatan yang diringkas ===== */
         .pbg-awas-lipat {
@@ -319,6 +324,17 @@ Bagi Kursi & Kamar || lemon
         .pbg-simpan-teks { flex: 1 1 240px; min-width: 0; font-size: .84rem; line-height: 1.5; }
         .pbg-simpan-aksi { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
 
+        /* Bilah "sedang dipegang": sebentuk dengan bilah belum-tersimpan di
+           atasnya, tetapi ungu — bukan kuning. Kuning di aplikasi ini berarti
+           "ada yang bisa hilang"; memegang nama tidak merugikan apa pun. */
+        .pbg-pegang-bilah {
+            display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+            padding: 12px 15px; border-radius: 13px; margin-bottom: 8px;
+            background: #f5f3ff; border: 1px solid #ddd6fe; color: #5b21b6;
+        }
+        .pbg-pegang-bilah .pbg-simpan-teks > strong { color: #4c1d95; }
+        .pbg-pegang-asal { display: block; font-size: .78rem; opacity: .85; }
+
         /* ===== Peringatan ===== */
         .pbg-awas { display: flex; flex-direction: column; gap: 8px; }
         .pbg-awas-baris {
@@ -343,7 +359,7 @@ Bagi Kursi & Kamar || lemon
         .pbg-deret { display: grid; gap: 9px; align-items: end; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
     </style>
 
-    <div class="dsb pbg-layar">
+    <div class="dsb pbg-layar @if ($terpilih !== '' && $this->adaUbahan()) is-dua-bilah @endif">
         <header class="dsb-hero">
             <div class="dsb-hero-teks">
                 <h1 class="dsb-salam">Bagi Kursi &amp; Kamar</h1>
@@ -405,24 +421,81 @@ Bagi Kursi & Kamar || lemon
              admin yang baru memindahkan orang harus menggulir balik ke atas —
              dan di situlah ia paling mudah lupa, lalu menutup tab dan
              kehilangan satu jam kerja tanpa pernah tahu ia belum menyimpan. --}}
-        @if ($this->adaUbahan())
+        {{-- Siapa yang SEDANG DIPEGANG ikut ke bilah tempel ini.
+
+             Sebelumnya nama itu cuma muncul sebagai lencana di kepala kartu
+             "Peserta Rombongan Ini". Itu cukup di layar lebar — daftar nama dan
+             petak kursinya bersebelahan, keduanya terlihat sekali pandang.
+             Tetapi kartu k-5/k-7 melebar penuh sejak 1199,98px ke bawah
+             (lihat dasbor-gaya: .k-5, .k-7 → span 12), jadi di TABLET dan ponsel
+             daftarnya bertumpuk di ATAS petaknya — dan lencana "sedang
+             dipegang" tergulir keluar layar tepat saat admin mengetuk kursinya.
+             Justru alat yang dipakai sambil berdiri, menelepon hotel.
+
+             Papan KAMAR bahkan di layar lebar pun ada jauh di bawah petak bus,
+             jadi di semua ukuran ada keadaan "memegang orang tanpa bisa
+             melihat siapa". Bilah yang menempel di dasar layar adalah satu
+             tempat yang terlihat dari semua posisi gulir. --}}
+        @php
+            $dipegang = $terpilih !== ''
+                ? collect($peserta)->firstWhere('kunci', $terpilih)
+                : null;
+        @endphp
+
+        @if ($this->adaUbahan() || $dipegang)
             <div class="pbg-simpan-tempel">
-                <div class="pbg-simpan-bilah">
-                    <span class="dsb-ikon is-kecil" style="--c: #d97706"><i class="bi bi-exclamation-triangle-fill"></i></span>
-                    <div class="pbg-simpan-teks">
-                        <strong>{{ count($ubahan) }} orang dipindahkan tetapi BELUM tersimpan.</strong>
-                        Kalau halaman ini ditutup sekarang, pembagiannya kembali seperti semula.
+                @if ($dipegang)
+                    {{-- Dibedakan warnanya dari bilah peringatan: memegang orang
+                         bukan keadaan yang merugikan, hanya keadaan yang sedang
+                         berlangsung. Kuning untuk "ada yang bisa hilang". --}}
+                    <div class="pbg-pegang-bilah">
+                        <span class="dsb-ikon is-kecil" style="--c: #7c3aed"><i class="bi bi-hand-index-thumb"></i></span>
+                        <div class="pbg-simpan-teks">
+                            <strong>{{ $dipegang['nama'] }}</strong> sedang dipegang —
+                            ketuk kursi atau kamarnya.
+                            @php
+                                $tempatPegang = collect([
+                                    filled($dipegang['kursi'] ?? null)
+                                        ? trim(($dipegang['bus'] ?? '').' kursi '.$dipegang['kursi'])
+                                        : null,
+                                    filled($dipegang['kamar'] ?? null) ? 'kamar '.$dipegang['kamar'] : null,
+                                ])->filter()->implode(' · ');
+                            @endphp
+                            {{-- Tempatnya yang SEKARANG ikut disebut: ketukan
+                                 berikutnya memindahkannya dari situ, dan admin
+                                 yang tidak melihat asalnya tidak tahu apa yang
+                                 akan ia tinggalkan kosong. --}}
+                            @if ($tempatPegang !== '')
+                                <span class="pbg-pegang-asal">Sekarang di {{ $tempatPegang }}.</span>
+                            @endif
+                        </div>
+                        <div class="pbg-simpan-aksi">
+                            <button type="button" class="dsb-tombol is-lembut" style="--ikon: #64748b"
+                                wire:click="lepaskan">
+                                <i class="bi bi-x-lg"></i><span>Lepas</span>
+                            </button>
+                        </div>
                     </div>
-                    <div class="pbg-simpan-aksi">
-                        <button type="button" class="dsb-tombol is-lembut" style="--ikon: #64748b"
-                            wire:click="batalkanUbahan">
-                            <i class="bi bi-arrow-counterclockwise"></i><span>Buang</span>
-                        </button>
-                        <button type="button" class="dsb-tombol is-utama" wire:click="simpan">
-                            <i class="bi bi-check2-circle"></i><span>Simpan sekarang</span>
-                        </button>
+                @endif
+
+                @if ($this->adaUbahan())
+                    <div class="pbg-simpan-bilah">
+                        <span class="dsb-ikon is-kecil" style="--c: #d97706"><i class="bi bi-exclamation-triangle-fill"></i></span>
+                        <div class="pbg-simpan-teks">
+                            <strong>{{ count($ubahan) }} orang dipindahkan tetapi BELUM tersimpan.</strong>
+                            Kalau halaman ini ditutup sekarang, pembagiannya kembali seperti semula.
+                        </div>
+                        <div class="pbg-simpan-aksi">
+                            <button type="button" class="dsb-tombol is-lembut" style="--ikon: #64748b"
+                                wire:click="batalkanUbahan">
+                                <i class="bi bi-arrow-counterclockwise"></i><span>Buang</span>
+                            </button>
+                            <button type="button" class="dsb-tombol is-utama" wire:click="simpan">
+                                <i class="bi bi-check2-circle"></i><span>Simpan sekarang</span>
+                            </button>
+                        </div>
                     </div>
-                </div>
+                @endif
             </div>
         @endif
 

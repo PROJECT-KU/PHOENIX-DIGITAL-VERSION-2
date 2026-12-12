@@ -573,3 +573,21 @@ test('Orcha yang tidak menjawab tidak menaruh pesan merah di kepala halaman', fu
         ->assertSet('galat', '')
         ->assertSee('Belum ada jejak yang tercatat');
 });
+
+test('tab Pemesan dibuka oleh identitasnya, bukan oleh jejak audit', function () {
+    /*
+     | Urutan kartu di dalam satu tab = urutan DOM-nya, karena tiap tab
+     | ditandai x-show. Dulu kartu "Riwayat Pendaftaran Ini" berdiri di DEPAN:
+     | tab yang dibuka untuk menjawab "siapa yang harus saya telepon" dimulai
+     | dengan daftar siapa-mengubah-apa, dan kartu identitasnya yang ketiga.
+     |
+     | Riwayat ditaruh paling akhir: ia dibaca saat ada yang dipersoalkan,
+     | bukan saat layarnya dibuka.
+     */
+    Livewire::actingAs(adminMinim())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 414])
+        ->assertSeeInOrder([
+            'Pemesan &amp; Perjalanan',
+            'Riwayat Pendaftaran Ini',
+        ], false);
+});
