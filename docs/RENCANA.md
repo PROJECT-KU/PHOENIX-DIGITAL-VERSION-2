@@ -212,6 +212,29 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
   Rugi:      panitia membuatnya sendiri di Word, isinya tidak selalu cocok
 ```
 
+### Tampilan
+
+```
+[SEDANG] daftar-tunggu/index.blade.php:316 — laci "Tahan kursi" terpangkas pembungkus tabel
+  Munculkan: baris antrean yang cocok ke LEBIH DARI SATU rombongan (laci baru
+             terbit di situ), lalu buka lacinya. Data sekarang belum punya baris
+             begitu, jadi lacinya disisipkan ke sel aksi sungguhan untuk diukur.
+  Terjadi:   panel setinggi 115px; 97px keluar dari .orcha-gulung di 1280, dan
+             di 768 masih 86px ke bawah + 60px ke kanan. Sebabnya halus:
+             .orcha-gulung cuma menulis `overflow-x: auto`, dan CSS memaksa
+             overflow-y ikut `auto` — jadi ia memangkas TEGAK tanpa ada yang
+             pernah menuliskannya.
+  Seharusnya: panel terlihat utuh tanpa menggulir di dalam tabel
+  Rugi:      cuma tampilan — overflow-nya `auto`, bukan `hidden`, jadi isinya
+             masih terjangkau dengan menggulir. Beda dengan laci di kepala
+             halaman pendaftaran, yang `hidden` dan benar-benar hilang.
+  Catatan:   JANGAN dibetulkan dengan overflow:visible pada .orcha-gulung —
+             gulung mendatar itu satu-satunya alasan pembungkusnya ada, dan
+             mencabutnya membuat tabel lebar mendorong seluruh halaman.
+             Jalan keluarnya memindahkan panel keluar dari pembungkus
+             (position:fixed + penempatan dihitung), dan itu pekerjaan sendiri.
+```
+
 ## Catatan yang tidak boleh hilang
 
 - **Kwitansi SUDAH berlaku sebagai tagihan ketika belum dibayar** — judulnya

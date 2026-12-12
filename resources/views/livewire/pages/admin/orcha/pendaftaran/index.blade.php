@@ -945,7 +945,32 @@ Pendaftaran Trip || lemon
 
         /* ===== Laci berkas unduhan =====
            Bentuknya sama dengan laci di halaman detail; gayanya disalin karena
-           tiap layar membawa <style>-nya sendiri. */
+           tiap layar membawa <style>-nya sendiri.
+
+           Dan menyalinnya setengah itulah cacatnya: .dsb-hero memakai
+           overflow:hidden supaya dua bulatan hiasnya terpangkas tepi
+           membulatnya, jadi laci yang terbuka ikut terpangkas di sana. Yang
+           terlihat bukan laci terpotong melainkan laci yang SEOLAH TIDAK
+           PERNAH TERBUKA — orang menekannya dua tiga kali lalu menyerah,
+           dan tiga berkas unduhan jadi tak terjangkau sama sekali.
+
+           Halaman detail sudah memperbaikinya pada .pd-hero; yang ikut
+           tersalin ke sini cuma rupa lacinya, bukan jalan keluarnya.
+
+           Dibuka HANYA selama ada laci yang terbuka: kalau selamanya,
+           bulatan hiasnya menyembul keluar sudut membulat sepanjang waktu.
+
+           TANPA z-index, berbeda dengan .pd-hero di halaman detail. Di sana
+           z-index:30 memang perlu karena ada bilah tab sticky ber-z-index 25
+           yang akan menimpa lacinya; halaman ini tidak punya bilah begitu.
+           Diukur: dengan overflow:visible saja, tidak ada yang menimpa
+           lacinya di 1280 maupun 768. Menyalin z-index-nya ke sini berarti
+           menambah konteks penumpukan yang tidak dibutuhkan siapa pun —
+           dan yang berikutnya akan menyalinnya lagi ke tempat ketiga. */
+        .dsb-hero:has(.pd-laci[open]) { overflow: visible; }
+        .dsb-hero:has(.pd-laci[open])::before,
+        .dsb-hero:has(.pd-laci[open])::after { display: none; }
+
         .pd-laci { position: relative; }
         .pd-laci > summary { list-style: none; cursor: pointer; }
         .pd-laci > summary::-webkit-details-marker { display: none; }
