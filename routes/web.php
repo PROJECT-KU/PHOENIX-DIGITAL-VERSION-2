@@ -808,6 +808,22 @@ Route::middleware('permission:akses_orcha')->group(function () {
         ->name('admin.orcha.pembagian');
 
     /*
+     | Rombongan dari sudut HARI H, bukan dari sudut penempatannya.
+     |
+     | Pembagian menjawab "siapa duduk di mana"; layar ini menjawab "siapa yang
+     | sudah naik", dan itu pertanyaan yang berbeda — ditanyakan di parkiran,
+     | lewat ponsel, oleh orang yang sedang berdiri. Alamatnya sengaja berbagi
+     | awalan /rombongan/{keberangkatan} dengan pembagian, karena keduanya
+     | memandang satu rombongan yang sama.
+     |
+     | Jalurnya ber-?bus= supaya bisa dikirim ke tour leader masing-masing bus.
+     */
+    Route::get('/admin/orcha/rombongan/{keberangkatan}',
+        \App\Livewire\Pages\Admin\Orcha\Rombongan\OrchaRombonganHariH::class)
+        ->whereNumber('keberangkatan')
+        ->name('admin.orcha.rombongan');
+
+    /*
      | Dua berkas untuk dua tangan yang berbeda.
      |
      | Denah kursi dibawa sopir dan tour leader; daftar kamar diserahkan ke

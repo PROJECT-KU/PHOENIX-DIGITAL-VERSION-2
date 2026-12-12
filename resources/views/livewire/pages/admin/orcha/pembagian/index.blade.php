@@ -401,6 +401,20 @@ Bagi Kursi & Kamar || lemon
                     <i class="bi bi-filetype-pdf"></i><span>Cetak Daftar Kamar</span>
                 </a>
 
+                {{-- Jalan ke absensi hari H, dari layar yang menyusunnya.
+
+                     Pembagian dikerjakan berhari-hari sebelum keberangkatan,
+                     absensi pada hari itu sendiri — tetapi yang membuka
+                     keduanya orang yang sama, dan tanpa tautan ini ia harus
+                     mengetik alamatnya atau mencari keberangkatannya lagi dari
+                     daftar. Letaknya SEBELUM tombol simpan, supaya tidak
+                     berdampingan dengan tindakan utama layar ini. --}}
+                <a href="{{ route('admin.orcha.rombongan', $keberangkatanId) }}" wire:navigate
+                    class="dsb-tombol is-lembut" style="--ikon: #16a34a"
+                    title="Centang siapa yang sudah naik, di hari keberangkatan">
+                    <i class="bi bi-person-check"></i><span>Absensi Hari H</span>
+                </a>
+
                 <button type="button" class="dsb-tombol {{ $this->adaUbahan() ? 'is-utama' : 'is-lembut is-mati' }}"
                     wire:click="simpan" @disabled(! $this->adaUbahan())>
                     <i class="bi bi-check2-circle"></i><span>Simpan Pembagian</span>

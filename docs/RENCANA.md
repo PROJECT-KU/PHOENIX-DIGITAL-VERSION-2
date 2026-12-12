@@ -22,6 +22,28 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
 - Setoran per peserta: siapa di rombongan yang sudah menyetor ke panitianya,
   dan berapa dari uang itu yang sudah sampai ke kami. Angkanya SENGAJA tidak
   mengurangi tagihan — uangnya masih di tangan panitia.
+- Rombongan dari sudut KEBERANGKATANNYA + absensi hari H (Orcha `6f3f919`;
+  lemon: `OrchaRombonganHariH`, rute `admin.orcha.rombongan`). Satu layar
+  menjawab "rombongan 4–6 Des itu siapa saja, dari belasan pemesanan, dan siapa
+  yang sudah naik" — pertanyaan yang sampai sekarang dijawab di kertas.
+  Yang ikut terbereskan: `KunciPeserta` akhirnya satu tempat, bukan dua string
+  `$id.':'.$urutan` yang dirakit terpisah di dua controller.
+
+### Tiga keputusan di absensi yang jangan dibalik tanpa alasan baru
+
+1. **Satu baris = satu orang HADIR.** Tidak ada baris "tidak hadir". Keadaan
+   ketiga — ditandai tidak hadir padahal belum diperiksa siapa pun — membuat
+   angka "40 dari 44" berhenti bisa dipercaya, dan angka itu satu-satunya
+   alasan layarnya ada.
+2. **Tanpa dialog konfirmasi**, menyimpang dari kebiasaan tindakan merusak.
+   Mencentang kehadiran bukan tindakan merusak: salah centang dibetulkan satu
+   ketuk lagi di baris yang sama. Dialog berarti dua ketuk × 44 orang sambil
+   bus menunggu, dan yang terjadi berikutnya bukan admin lebih hati-hati
+   melainkan absensinya tidak dipakai sama sekali.
+3. **Satu centang satu panggilan**, bukan simpan seluruh daftar. Yang
+   memakainya berdiri di parkiran dengan jaringan buruk; kiriman sekaligus
+   berarti satu kali gagal kirim membatalkan sepuluh centang yang sudah
+   dikerjakan — dan ia tidak akan tahu yang mana.
 
 ## Belum dikerjakan
 
@@ -88,14 +110,6 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
 ```
 
 ```
-[SEDANG] lemon+Orcha: tidak ada ABSENSI hari H (lihat juga item 5 di bawah)
-  Munculkan: hari keberangkatan, cari layar untuk mencentang siapa yang sudah naik
-  Terjadi:   tidak ada. Dikerjakan di kertas
-  Seharusnya: layar per keberangkatan, centang per peserta, waktu tercatat
-  Rugi:      peserta tertinggal baru diketahui setelah bus jalan
-```
-
-```
 [RINGAN] Orcha: alergi & pantangan makan tidak pernah DIJUMLAHKAN per rombongan
   Munculkan: buka riwayat kesehatan rombongan 40 orang
   Terjadi:   dibaca satu-satu per peserta
@@ -146,6 +160,37 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
   Terjadi:   dicatat di catatan bebas pendaftaran, lalu terlewat saat membagi
   Seharusnya: catatan per PESERTA yang tampil di layar pembagian
   Rugi:      permintaan yang sudah dijanjikan admin tidak terpenuhi
+```
+
+```
+[SEDANG] lemon: app/Livewire/Pages/Admin/Orcha/Rombongan/OrchaRombonganHariH.php — absensi butuh jaringan pada tiap centang
+  Munculkan: buka /admin/orcha/rombongan/11 lalu matikan jaringan, centang satu nama
+  Terjadi:   toast galat, centangnya tidak tersimpan dan tidak diingat
+  Seharusnya: centangnya masuk antrean di localStorage, dikirim saat jaringan
+             pulih lewat endpoint yang idempoten (absensi memang sudah
+             updateOrCreate, jadi mengirim ulang aman)
+  Rugi:      parkiran dan terminal justru tempat sinyal paling buruk; di situ
+             absensinya berhenti dipakai dan kembali ke kertas
+```
+
+```
+[RINGAN] lemon: tidak ada jalan ke absensi selain dari layar pembagian
+  Munculkan: cari "absensi" dari sidebar
+  Terjadi:   tidak ada butirnya — layarnya menuntut id keberangkatan, dan
+             sidebar tidak punya yang mana
+  Seharusnya: daftar keberangkatan TERDEKAT di dasbor Orcha yang menautkannya
+             langsung ("4–6 Des, 2 hari lagi, 6 peserta")
+  Rugi:      di hari H admin mencari lewat pembagian atau mengetik alamatnya
+```
+
+```
+[RINGAN] Orcha: absensi tidak punya waktu "tidak ikut" yang dibedakan dari "belum dicentang"
+  Munculkan: peserta membatalkan di pagi hari H
+  Terjadi:   namanya tetap di daftar dan selamanya terhitung "belum naik";
+             angka "40 dari 44" tidak akan pernah bisa penuh
+  Seharusnya: penanda batal-berangkat per peserta yang mengeluarkannya dari
+             penyebut, dengan alasan dan waktunya
+  Rugi:      tour leader menunggu orang yang tidak akan datang
 ```
 
 ### Berkas
