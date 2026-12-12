@@ -1,0 +1,438 @@
+<?php
+
+/**
+ * Titipan saldo pelanggan: layarnya, dan cara memakainya.
+ *
+ * Cacat yang melahirkan layar ini DIAM selama berbulan-bulan: tabel titipan di
+ * Orcha berdiri sejak November 2026, ditulis oleh perpindahan paket yang
+ * kelebihan bayar, dan tidak pernah dibaca oleh satu baris kode pun di kedua
+ * aplikasi. Uang pelanggan tercatat rapi tanpa seorang pun yang bisa
+ * melihatnya — dan yang terjadi di meja kerja adalah pelanggan menyetor ULANG
+ * penuh untuk trip berikutnya sementara titipannya menggantung.
+ *
+ * Yang dijaga di sini: angkanya tidak dikarang lemon (Orcha tetap pemutusnya),
+ * tombolnya tidak menawarkan yang pasti ditolak, dan baris titipan tidak
+ * menyaru sebagai transfer yang mutasinya bisa dicari.
+ */
+
+use App\Livewire\Pages\Admin\Orcha\Pendaftaran\OrchaPendaftaranDetail;
+use App\Livewire\Pages\Admin\Orcha\Saldo\OrchaSaldoList;
+use App\Models\EmployeeDetail;
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\User;
+use Illuminate\Support\Facades\Http;
+use Livewire\Livewire;
+
+function adminSaldo(): User
+{
+    $role = Role::create(['name' => 'uji-saldo-'.uniqid(), 'description' => 'uji titipan saldo']);
+
+    foreach (['akses_orcha', 'view_orcha_kesehatan'] as $nama) {
+        $izin = Permission::firstOrCreate(['name' => $nama],
+            ['display_name' => $nama, 'group' => 'orcha', 'description' => 'uji']);
+        $role->permissions()->attach($izin->id);
+    }
+
+    $user = User::factory()->create(['role_id' => $role->id]);
+
+    EmployeeDetail::create(['user_id' => $user->id, 'jabatan' => 'Admin', 'nomor_rekening' => '1',
+        'tanggal_lahir' => '1995-01-01', 'phone' => '0812', 'alamat' => 'Yogyakarta']);
+
+    return $user->fresh();
+}
+
+function barisTitipan(array $ubah = []): array
+{
+    return array_merge([
+        'id' => 11,
+        'whatsapp' => '081234567890',
+        'nama' => 'Bu Eva',
+        'nominal' => 2000000,
+        'nominal_teks' => 'Rp 2.000.000',
+        'asal_kode' => 'OT-1125-LAMA1',
+        'alasan' => 'Kelebihan bayar setelah pindah paket',
+        'terpakai' => false,
+        'terpakai_kode' => null,
+        'terpakai_pada' => null,
+        'dicatat_oleh' => 'admin lama',
+        'dibuat_pada' => now()->subMonth()->toIso8601String(),
+    ], $ubah);
+}
+
+function pendaftaranBersaldo(array $ubah = []): array
+{
+    return array_merge([
+        'id' => 7, 'kode' => 'OT-0309-SAL001', 'nama' => 'Bu Eva',
+        'whatsapp' => '081234567890', 'email' => null,
+        'jumlah_peserta' => 8, 'pendamping_gratis' => 0, 'peserta_dibayar' => 8,
+        'peserta' => [], 'jemput_per_titik' => [],
+        'bus_per_kelompok' => [], 'kamar_per_kelompok' => [],
+        'kesehatan_terisi' => 0, 'kesehatan_lengkap' => false, 'peserta_belum_isi' => [],
+        'paket' => ['id' => 5, 'nama' => 'Open Trip Bromo', 'titik_jemput' => []],
+        'nama_paket' => 'Open Trip Bromo',
+        'tanggal_berangkat' => now()->addDays(40)->toDateString(),
+        'hari_ke_berangkat' => 40, 'pengingat_pelunasan_pada' => null,
+        'titik_jemput' => 'Terminal', 'catatan' => null, 'catatan_internal' => null,
+        'status' => 'baru', 'status_label' => 'Baru',
+        'riwayat_penggantian' => [], 'surat_penggantian' => null, 'surat_penggantian_pada' => null,
+        'tautan_kesehatan' => 'https://orchajourney.com/riwayat-kesehatan?kode=OT-0309-SAL001',
+        'dibuat_pada' => now()->toIso8601String(),
+        'tagihan' => [
+            'total' => 8000000, 'total_teks' => 'Rp 8.000.000',
+            'sudah' => 0, 'sudah_teks' => 'Rp 0',
+            'sisa' => 8000000, 'sisa_teks' => 'Rp 8.000.000',
+            'dp' => 2400000, 'dp_teks' => 'Rp 2.400.000', 'dp_persen' => 30,
+            'lunas' => false, 'jenis_disarankan' => 'dp',
+        ],
+        'saldo_pemesan' => [
+            'nominal' => 2000000, 'nominal_teks' => 'Rp 2.000.000', 'jumlah' => 1,
+            'bisa_dipakai' => 2000000, 'bisa_dipakai_teks' => 'Rp 2.000.000',
+        ],
+        'pembayaran' => [], 'pembatalan' => null,
+    ], $ubah);
+}
+
+beforeEach(function () {
+    config()->set('orcha.url', 'https://orcha.test/api/v1');
+    config()->set('orcha.kunci', 'kunci-uji');
+    cache()->forget('orcha.rujukan');
+});
+
+/** Fake untuk layar daftar titipan. */
+function fakeDaftarTitipan(array $daftar, array $ringkasan = []): void
+{
+    Http::fake(function ($permintaan) use ($daftar, $ringkasan) {
+        if (str_contains($permintaan->url(), '/rujukan')) {
+            return Http::response(['data' => []]);
+        }
+
+        return Http::response([
+            'data' => $daftar,
+            'meta' => [
+                'halaman' => 1, 'per_halaman' => 10, 'total' => count($daftar),
+                'halaman_terakhir' => 1,
+                'ringkasan' => $ringkasan + [
+                    'tersedia_nominal' => 2000000, 'tersedia_teks' => 'Rp 2.000.000',
+                    'tersedia_jumlah' => count($daftar), 'orang' => 1,
+                ],
+            ],
+        ]);
+    });
+}
+
+// ======================= DAFTARNYA =======================
+
+test('daftar titipan tampil beserta jumlah yang masih kami pegang', function () {
+    fakeDaftarTitipan([barisTitipan()]);
+
+    Livewire::actingAs(adminSaldo())
+        ->test(OrchaSaldoList::class)
+        ->assertOk()
+        ->assertSee('Bu Eva')
+        ->assertSee('Rp 2.000.000')
+        ->assertSee('OT-1125-LAMA1')
+        // Angkanya kewajiban, bukan pendapatan — dan itu yang dibaca pertama
+        // oleh orang keuangan yang membuka layar ini.
+        ->assertSee('Masih kami pegang');
+});
+
+test('bawaannya hanya yang masih bisa dipakai', function () {
+    fakeDaftarTitipan([barisTitipan()]);
+
+    $layar = Livewire::actingAs(adminSaldo())->test(OrchaSaldoList::class);
+
+    // Daftar yang bawaannya memuat yang sudah terpakai membuat angka di kepala
+    // admin selalu lebih besar daripada kenyataannya.
+    expect($layar->get('keadaan'))->toBe('tersedia');
+
+    $dikirim = collect(Http::recorded())
+        ->map(fn ($pasang) => $pasang[0]->url())
+        ->first(fn ($url) => str_contains($url, '/saldo'));
+
+    expect($dikirim)->toContain('keadaan=tersedia');
+});
+
+test('titipan yang sudah terpakai tidak punya tombol hapus', function () {
+    // Barisnya diacu oleh pembayaran di pesanan yang memakainya; menghapusnya
+    // meninggalkan pembayaran yang asalnya tidak bisa ditelusuri.
+    fakeDaftarTitipan([barisTitipan([
+        'terpakai' => true, 'terpakai_kode' => 'OT-0309-SAL001',
+        'terpakai_pada' => now()->toIso8601String(),
+    ])]);
+
+    $html = Livewire::actingAs(adminSaldo())
+        ->test(OrchaSaldoList::class)
+        ->assertSee('Terpakai')
+        ->html();
+
+    expect($html)->not->toMatch('/data-action="hapus"/');
+});
+
+test('titipan yang masih tersedia bisa dihapus, dengan dialog yang menyebut nominalnya', function () {
+    fakeDaftarTitipan([barisTitipan()]);
+
+    $html = Livewire::actingAs(adminSaldo())->test(OrchaSaldoList::class)->html();
+
+    // "Apakah Anda yakin?" membuat orang menekan Ya untuk baris yang salah.
+    expect($html)->toMatch('/data-action="hapus"/');
+    expect($html)->toContain('Hapus titipan Rp 2.000.000?');
+});
+
+test('menolak catatan titipan tanpa nominal, tanpa menembak Orcha', function () {
+    fakeDaftarTitipan([]);
+
+    Livewire::actingAs(adminSaldo())
+        ->test(OrchaSaldoList::class)
+        ->call('bukaTambah')
+        ->set('isian.whatsapp', '081234567890')
+        ->set('isian.asal_kode', 'OT-ABC')
+        ->set('nominal', '')
+        ->call('simpan')
+        ->assertHasErrors('nominal');
+
+    // Titipan nol tidak menitipkan apa pun tetapi tetap terbaca sebagai janji
+    // kepada pelanggan di daftar.
+    $kirim = collect(Http::recorded())
+        ->map(fn ($pasang) => $pasang[0])
+        ->filter(fn ($p) => $p->method() === 'POST');
+
+    expect($kirim)->toBeEmpty();
+});
+
+test('nominal titipan dikirim sebagai angka, bukan teks bertitik', function () {
+    fakeDaftarTitipan([]);
+
+    Livewire::actingAs(adminSaldo())
+        ->test(OrchaSaldoList::class)
+        ->call('bukaTambah')
+        ->set('isian.whatsapp', '0812-3456-7890')
+        ->set('isian.asal_kode', 'OT-ABC')
+        ->set('nominal', '750000')
+        ->call('simpan');
+
+    $kirim = collect(Http::recorded())
+        ->map(fn ($pasang) => $pasang[0])
+        ->first(fn ($p) => $p->method() === 'POST');
+
+    expect($kirim)->not->toBeNull();
+    expect($kirim->data()['nominal'])->toBe(750000);
+    // Nomornya dikirim apa adanya; yang menormalkannya Orcha, satu tempat
+    // untuk kedua aplikasi.
+    expect($kirim->data()['whatsapp'])->toBe('0812-3456-7890');
+});
+
+test('sesudah mencatat, daftarnya kembali ke yang tersedia', function () {
+    fakeDaftarTitipan([]);
+
+    $layar = Livewire::actingAs(adminSaldo())
+        ->test(OrchaSaldoList::class)
+        ->set('keadaan', 'terpakai')
+        ->call('bukaTambah')
+        ->set('isian.whatsapp', '081234567890')
+        ->set('isian.asal_kode', 'OT-ABC')
+        ->set('nominal', '750000')
+        ->call('simpan');
+
+    // Titipan baru selalu tersedia. Kalau daftarnya tetap menampilkan yang
+    // terpakai, admin melihat layar yang tidak berubah dan menyimpulkan
+    // simpanannya gagal.
+    expect($layar->get('keadaan'))->toBe('tersedia');
+    expect($layar->get('tambah'))->toBeFalse();
+});
+
+// ======================= MEMAKAINYA DI LAYAR PESANAN =======================
+
+/** Fake untuk layar detail pendaftaran. */
+function fakeDetailBersaldo(array $pendaftaran): void
+{
+    Http::fake(function ($permintaan) use ($pendaftaran) {
+        if (str_contains($permintaan->url(), '/rujukan')) {
+            return Http::response(['data' => [
+                'status_pendaftaran' => ['baru' => 'Baru'],
+                'jenis_pembayaran' => ['dp' => 'Uang Muka (DP)', 'saldo' => 'Titipan Saldo'],
+                'pembayaran' => ['pelunasan_hari_sebelum' => 5],
+                'paket_wisata' => [],
+                'doku' => ['aktif' => false, 'metode' => []],
+            ]]);
+        }
+
+        if (str_contains($permintaan->url(), '/pakai-saldo')) {
+            return Http::response([
+                'pesan' => 'Titipan Rp 2.000.000 dipakai. Status pesanan ikut menjadi DP Masuk.',
+                'data' => ['terpakai' => 2000000, 'sisa_saldo' => 0],
+            ], 201);
+        }
+
+        return Http::response(['data' => $pendaftaran]);
+    });
+}
+
+test('titipan pemesan disebut di kartu uang, berikut yang muat di sisa tagihan', function () {
+    fakeDetailBersaldo(pendaftaranBersaldo());
+
+    $html = Livewire::actingAs(adminSaldo())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->assertOk()
+        ->html();
+
+    expect($html)->toContain('id="pd-saldo-titipan"');
+    expect($html)->toContain('punya titipan Rp 2.000.000');
+});
+
+test('tidak ada blok titipan sama sekali kalau pemesannya tidak punya', function () {
+    fakeDetailBersaldo(pendaftaranBersaldo(['saldo_pemesan' => [
+        'nominal' => 0, 'nominal_teks' => 'Rp 0', 'jumlah' => 0,
+        'bisa_dipakai' => 0, 'bisa_dipakai_teks' => 'Rp 0',
+    ]]));
+
+    $html = Livewire::actingAs(adminSaldo())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->html();
+
+    // Blok yang selalu ada tetapi hampir selalu nol cuma menambah benda yang
+    // harus diabaikan mata di kartu yang paling sering dibaca.
+    expect($html)->not->toContain('id="pd-saldo-titipan"');
+});
+
+test('titipan yang ada tetapi tidak muat disebut sebabnya, bukan tombolnya dihilangkan diam-diam', function () {
+    fakeDetailBersaldo(pendaftaranBersaldo([
+        'tagihan' => [
+            'total' => 8000000, 'total_teks' => 'Rp 8.000.000',
+            'sudah' => 8000000, 'sudah_teks' => 'Rp 8.000.000',
+            'sisa' => 0, 'sisa_teks' => 'Rp 0',
+            'dp' => 2400000, 'dp_teks' => 'Rp 2.400.000', 'dp_persen' => 30,
+            'lunas' => true, 'jenis_disarankan' => 'pelunasan',
+        ],
+        'saldo_pemesan' => [
+            'nominal' => 2000000, 'nominal_teks' => 'Rp 2.000.000', 'jumlah' => 1,
+            'bisa_dipakai' => 0, 'bisa_dipakai_teks' => 'Rp 0',
+        ],
+    ]));
+
+    $html = Livewire::actingAs(adminSaldo())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->html();
+
+    // Titipan yang terlihat ada tetapi tidak bisa dipakai, tanpa keterangan,
+    // terbaca sebagai kerusakan.
+    expect($html)->toContain('id="pd-saldo-titipan"');
+    expect($html)->toContain('sudah tidak punya sisa tagihan');
+    expect($html)->not->toMatch('/data-action="pakaiSaldo"/');
+});
+
+test('kosong berarti sebanyak yang muat — nominal tidak ikut terkirim', function () {
+    fakeDetailBersaldo(pendaftaranBersaldo());
+
+    Livewire::actingAs(adminSaldo())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->call('bukaPakaiSaldo')
+        ->call('pakaiSaldo');
+
+    $kirim = collect(Http::recorded())
+        ->map(fn ($pasang) => $pasang[0])
+        ->first(fn ($p) => str_contains($p->url(), '/pakai-saldo'));
+
+    expect($kirim)->not->toBeNull();
+    // Tanpa nominal, Orcha yang menghitung sebanyak apa yang muat. Mengirim
+    // angka yang lemon hitung sendiri berarti dua rumus untuk satu angka uang.
+    expect($kirim->data())->not->toHaveKey('nominal');
+});
+
+test('nominal yang disebut admin dikirim sebagai angka', function () {
+    fakeDetailBersaldo(pendaftaranBersaldo());
+
+    Livewire::actingAs(adminSaldo())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->call('bukaPakaiSaldo')
+        ->set('saldoNominal', '500.000')
+        ->call('pakaiSaldo');
+
+    $kirim = collect(Http::recorded())
+        ->map(fn ($pasang) => $pasang[0])
+        ->first(fn ($p) => str_contains($p->url(), '/pakai-saldo'));
+
+    expect($kirim->data()['nominal'])->toBe(500000);
+});
+
+test('menolak nominal yang melebihi yang muat, tanpa menembak Orcha', function () {
+    fakeDetailBersaldo(pendaftaranBersaldo());
+
+    Livewire::actingAs(adminSaldo())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->call('bukaPakaiSaldo')
+        ->set('saldoNominal', '9.000.000')
+        ->call('pakaiSaldo')
+        ->assertHasErrors('saldoNominal');
+
+    /*
+     | Penjagaan di lemon BUKAN pengganti penjagaan di Orcha — ia tetap yang
+     | memutuskan, dan ia yang mengunci baris titipannya. Yang dihindari di
+     | sini cuma perjalanan ke server untuk penolakan yang sudah bisa diketahui
+     | dari angka yang tertera di layar yang sama.
+     */
+    $kirim = collect(Http::recorded())
+        ->map(fn ($pasang) => $pasang[0])
+        ->first(fn ($p) => str_contains($p->url(), '/pakai-saldo'));
+
+    expect($kirim)->toBeNull();
+});
+
+test('tombolnya dikonfirmasi lebih dulu, dan dialognya menyebut angkanya', function () {
+    fakeDetailBersaldo(pendaftaranBersaldo());
+
+    $html = Livewire::actingAs(adminSaldo())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->call('bukaPakaiSaldo')
+        ->html();
+
+    // Dialognya BUKAN pengamannya — wewenang dan angkanya tetap diperiksa
+    // Orcha. Ia menahan salah-tekan, dan karena itu harus menyebut angkanya.
+    expect($html)->toMatch('/data-action="pakaiSaldo"/');
+    expect($html)->toContain('Rp 2.000.000 dari titipan Bu Eva');
+});
+
+test('baris pembayaran dari titipan tidak menyaru sebagai transfer yang mutasinya bisa dicari', function () {
+    fakeDetailBersaldo(pendaftaranBersaldo([
+        'tagihan' => [
+            'total' => 8000000, 'total_teks' => 'Rp 8.000.000',
+            'sudah' => 2000000, 'sudah_teks' => 'Rp 2.000.000',
+            'sisa' => 6000000, 'sisa_teks' => 'Rp 6.000.000',
+            'dp' => 2400000, 'dp_teks' => 'Rp 2.400.000', 'dp_persen' => 30,
+            'lunas' => false, 'jenis_disarankan' => 'pelunasan',
+        ],
+        'pembayaran' => [[
+            'id' => 31, 'jenis' => 'saldo', 'jenis_label' => 'Titipan Saldo',
+            'kanal' => 'saldo', 'kanal_label' => 'Titipan Saldo', 'rincian' => null,
+            'nominal' => 2000000, 'nominal_formatted' => 'Rp 2.000.000',
+            'tanggal_transfer' => now()->toDateString(),
+            'bank_pengirim' => 'Titipan saldo', 'atas_nama_pengirim' => 'Bu Eva',
+            'bukti' => null, 'catatan' => 'Dipakai dari titipan pesanan OT-1125-LAMA1.',
+            'status' => 'diterima', 'status_label' => 'Diterima',
+            'catatan_admin' => 'Titipan saldo dipakai oleh admin — tidak ada uang yang berpindah rekening hari ini.',
+            'dibuat_pada' => now()->toIso8601String(),
+        ]],
+    ]));
+
+    $html = Livewire::actingAs(adminSaldo())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->html();
+
+    /*
+     | Dua cacat yang dihindari sekaligus, keduanya membuat admin mencari hal
+     | yang tidak ada:
+     |
+     |   "Tanpa bukti" — kotak itu jujur untuk transfer manual yang buktinya
+     |   belum dilampirkan. Untuk titipan tidak ada yang hilang: tidak ada
+     |   transfer, jadi tidak ada tangkapan layar yang bisa dilampirkan.
+     |
+     |   Ikon bank — membuat admin membuka mutasi rekening mencari uang masuk
+     |   yang memang tidak akan pernah ada di sana.
+     */
+    // Diperiksa pada MARKAHNYA, bukan pada nama kelasnya: .orcha-bukti-kosong
+    // juga tertulis di blok CSS halaman yang sama, jadi assertDontSee atasnya
+    // lolos hampa — selalu "terlihat", apa pun yang digambar barisnya.
+    expect($html)->not->toMatch('/<span>Tanpa bukti<\/span>/');
+    expect($html)->toContain('bi-wallet2');
+    expect($html)->toContain('Titipan saldo');
+});

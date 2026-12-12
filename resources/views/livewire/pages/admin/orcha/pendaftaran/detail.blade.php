@@ -1391,6 +1391,110 @@ Detail Pendaftaran || lemon
                             </div>
                         </div>
 
+                        {{-- ===== TITIPAN SALDO PEMESAN =====
+
+                             Muncul hanya kalau pemesannya memang punya titipan.
+
+                             Sebelum blok ini ada, titipan pelanggan tercatat di
+                             basis data Orcha tanpa satu pun layar yang
+                             membacanya — dan yang terjadi di meja kerja adalah
+                             pelanggan menyetor ULANG penuh untuk trip berikutnya
+                             sementara titipannya menggantung. Ditaruh di kartu
+                             uang, tepat di bawah sisa tagihannya: di situlah
+                             pertanyaan "ini mau dibayar pakai apa" muncul. --}}
+                        @php
+                            $saldoPemesan = $pendaftaran['saldo_pemesan'] ?? [];
+                            $saldoAda = (int) ($saldoPemesan['nominal'] ?? 0);
+                            $saldoBisa = (int) ($saldoPemesan['bisa_dipakai'] ?? 0);
+                        @endphp
+
+                        @if ($saldoAda > 0)
+                            <div class="pt-3 mt-3 border-top pd-saldo" id="pd-saldo-titipan">
+                                <div class="orcha-bagian-kepala">
+                                    <div class="orcha-bagian-nomor"><i class="bi bi-wallet2"></i></div>
+                                    <div>
+                                        <div class="orcha-bagian-judul">
+                                            Pemesan ini punya titipan {{ $saldoPemesan['nominal_teks'] ?? '' }}
+                                        </div>
+                                        <div class="orcha-bagian-sub">
+                                            Uangnya sudah ada di kas kami dari pesanan sebelumnya
+                                            ({{ $saldoPemesan['jumlah'] ?? 0 }} baris titipan).
+                                            @if ($saldoBisa > 0)
+                                                Yang muat di sisa tagihan pesanan ini
+                                                <strong>{{ $saldoPemesan['bisa_dipakai_teks'] ?? '' }}</strong>.
+                                            @else
+                                                {{-- Disebut sebabnya, bukan cuma tombolnya
+                                                     dihilangkan: titipan yang terlihat ada tetapi
+                                                     tidak bisa dipakai, tanpa keterangan, terbaca
+                                                     sebagai kerusakan. --}}
+                                                Tidak ada yang bisa dipakai di sini — pesanan ini
+                                                sudah tidak punya sisa tagihan.
+                                            @endif
+                                        </div>
+                                    </div>
+                                </div>
+
+                                @if ($saldoBisa > 0)
+                                    @if (! $bukaSaldo)
+                                        <button type="button" wire:click="bukaPakaiSaldo"
+                                            class="orcha-btn orcha-btn-lembut">
+                                            <i class="bi bi-wallet2"></i>
+                                            Pakai titipan
+                                        </button>
+                                    @else
+                                        <div class="row g-3 align-items-end">
+                                            <div class="col-12 col-lg-4">
+                                                <label class="dsb-label" for="pd-saldo-nominal">
+                                                    Berapa yang dipakai
+                                                    <span class="text-muted fw-normal">(opsional)</span>
+                                                </label>
+                                                <div class="orcha-rupiah">
+                                                    <input id="pd-saldo-nominal" type="text" inputmode="numeric"
+                                                        wire:model.blur="saldoNominal"
+                                                        placeholder="{{ number_format($saldoBisa, 0, ',', '.') }}"
+                                                        class="dsb-isian @error('saldoNominal') is-galat @enderror">
+                                                </div>
+                                                @error('saldoNominal')
+                                                    <div class="dsb-galat">{{ $message }}</div>
+                                                @else
+                                                    {{-- Kosong = sebanyak yang muat. Itu yang
+                                                         diminta hampir selalu, dan memaksa admin
+                                                         mengetik angka yang bisa dihitung sendiri
+                                                         cuma menambah peluang salah ketik pada
+                                                         angka uang. --}}
+                                                    <div class="pd-bantu">
+                                                        Kosongkan untuk memakai
+                                                        {{ $saldoPemesan['bisa_dipakai_teks'] ?? '' }} sekaligus.
+                                                    </div>
+                                                @enderror
+                                            </div>
+
+                                            <div class="col-12 col-lg-8 d-flex gap-2 justify-content-lg-end">
+                                                <button type="button" wire:click="tutupPakaiSaldo"
+                                                    class="orcha-btn orcha-btn-lembut">Batal</button>
+
+                                                {{-- Dikonfirmasi lewat bentuk yang sama dengan
+                                                     tindakan uang lain di layar ini. Dialognya
+                                                     BUKAN pengamannya — wewenang dan angkanya
+                                                     tetap diperiksa Orcha — ia cuma menahan
+                                                     salah-tekan, dan karena itu judulnya menyebut
+                                                     ANGKANYA. --}}
+                                                <button type="button"
+                                                    class="orcha-btn orcha-btn-utama pcek-konfirmasi"
+                                                    data-action="pakaiSaldo"
+                                                    data-title="Pakai titipan untuk pesanan ini?"
+                                                    data-text="{{ $saldoNominal !== '' ? 'Rp '.$saldoNominal : ($saldoPemesan['bisa_dipakai_teks'] ?? '') }} dari titipan {{ addslashes($pendaftaran['nama'] ?? '') }} akan dicatat sebagai pembayaran pesanan ini, dan baris titipannya ditutup. Tidak ada uang yang berpindah rekening."
+                                                    data-confirm="Ya, pakai titipan" data-icon="question">
+                                                    <i class="bi bi-check2-circle"></i>
+                                                    Pakai titipan
+                                                </button>
+                                            </div>
+                                        </div>
+                                    @endif
+                                @endif
+                            </div>
+                        @endif
+
                         {{-- Mencatat pembayaran yang diterima admin sendiri.
 
                              Private trip dan study tour tidak lewat formulir
@@ -2355,7 +2459,13 @@ Detail Pendaftaran || lemon
                     @endphp
 
                     @forelse ($pembayaran as $bayar)
-                        @php $lewatGerbang = ($bayar['kanal'] ?? 'transfer') === 'doku'; @endphp
+                        @php
+                            $lewatGerbang = ($bayar['kanal'] ?? 'transfer') === 'doku';
+                            // Dibayar dari titipan pelanggan: tidak ada uang yang
+                            // berpindah rekening hari itu, jadi tidak ada mutasi yang
+                            // bisa dicocokkan dan tidak ada bukti yang bisa dilampirkan.
+                            $dariTitipan = ($bayar['kanal'] ?? '') === 'saldo';
+                        @endphp
 
                         <div class="d-flex gap-3 pb-3 mb-3 {{ ! $loop->last ? 'border-bottom' : '' }}">
                             {{-- Pembayaran gerbang tidak menempati kolom gambar sama
@@ -2370,7 +2480,7 @@ Detail Pendaftaran || lemon
                                  berkas yang tidak akan pernah ada. Metodenya
                                  disebutkan di barisnya, tempat keterangan memang
                                  seharusnya berada. --}}
-                            @if ($lewatGerbang)
+                            @if ($lewatGerbang || $dariTitipan)
                             @elseif ($bayar['bukti'])
                                 {{-- Dibuka menumpang di halaman ini, bukan di tab baru:
                                      admin yang sedang mencocokkan pembayaran tidak perlu
@@ -2466,6 +2576,19 @@ Detail Pendaftaran || lemon
                                             <i class="bi bi-receipt-cutoff"></i> {{ $rincian['invoice'] }}
                                         </div>
                                     @endif
+                                @elseif ($dariTitipan)
+                                    {{-- Ikonnya dompet, bukan bank, dan tidak ada
+                                         "a.n." di belakangnya.
+
+                                         Baris ini bukan transfer: uangnya sudah lama di
+                                         kas kami, dari pesanan yang disebut di catatan
+                                         admin di bawah. Ikon bank membuat admin membuka
+                                         mutasi rekening mencari uang masuk yang memang
+                                         tidak akan pernah ada di sana. --}}
+                                    <div class="orcha-metode-bayar">
+                                        <i class="bi bi-wallet2"></i>
+                                        Titipan saldo
+                                    </div>
                                 @else
                                     {{-- Jalur manual: banknya adalah METODE-nya, jadi
                                          diberi bobot yang sama dengan metode gerbang.

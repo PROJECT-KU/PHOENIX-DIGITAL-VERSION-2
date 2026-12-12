@@ -614,6 +614,13 @@ new class extends Component
                                     ['admin.orcha.penyewaan', 'admin.orcha.pembayaran'],
                                 ],
                                 ['admin.orcha.pembatalan', 'bi-x-circle', 'Pembatalan'],
+                                // Tepat di bawah Pembatalan, dan itu bukan selera:
+                                // di situlah sebagian besar titipan lahir — dana
+                                // pembatalan yang dipilih disimpan, dan kelebihan
+                                // bayar saat rombongan pindah paket. Angkanya
+                                // kewajiban kami, bukan pendapatan, dan sebelum
+                                // layar ini ada tidak seorang pun bisa melihatnya.
+                                ['admin.orcha.saldo', 'bi-wallet2', 'Titipan Saldo'],
                                 ['admin.orcha.pesan', 'bi-inbox', 'Pesan Kontak'],
                                 // Bertetangga dengan Pesan Kontak: keduanya orang yang
                                 // MENUNGGU jawaban kita, bukan pesanan yang sudah berjalan.

@@ -207,6 +207,93 @@ class OrchaPendaftaranDetail extends Component
         $this->bayar['nominal'] = $this->keRupiah($this->angkaDari($this->bayar['nominal'] ?? ''));
     }
 
+    /*
+     | Panel "pakai titipan saldo": terbuka atau tidak, dan berapa yang dipakai.
+     |
+     | Kosong berarti SEBANYAK YANG MUAT — titipan yang ada, tetapi tidak
+     | melebihi sisa tagihan. Itu yang diminta sembilan dari sepuluh kali, dan
+     | memaksa admin mengetik angka yang bisa dihitung sendiri cuma menambah
+     | peluang salah ketik pada angka uang.
+     */
+    public bool $bukaSaldo = false;
+
+    public string $saldoNominal = '';
+
+    public function bukaPakaiSaldo(): void
+    {
+        $this->bukaSaldo = true;
+        $this->saldoNominal = '';
+        $this->resetValidation();
+    }
+
+    public function tutupPakaiSaldo(): void
+    {
+        $this->bukaSaldo = false;
+        $this->saldoNominal = '';
+    }
+
+    public function updatedSaldoNominal(): void
+    {
+        $this->saldoNominal = $this->keRupiah($this->angkaDari($this->saldoNominal));
+    }
+
+    /**
+     * Memakai titipan saldo pemesan untuk membayar pendaftaran ini.
+     *
+     * Yang MENENTUKAN tetap Orcha: ia yang mengunci baris titipannya, memakai
+     * yang tertua lebih dulu, dan menolak yang melebihi sisa tagihan. Penjagaan
+     * di sini cuma supaya penolakan yang sudah bisa diketahui dari angka yang
+     * tertera di layar ini tidak perlu menempuh perjalanan ke server dulu —
+     * bukan pengganti penjagaan di sana.
+     */
+    public function pakaiSaldo(): void
+    {
+        $saldo = $this->data['saldo_pemesan'] ?? [];
+        $bisa = (int) ($saldo['bisa_dipakai'] ?? 0);
+
+        if ($bisa < 1000) {
+            $this->dispatch('toast-error',
+                message: 'Tidak ada titipan yang bisa dipakai untuk pesanan ini.');
+
+            return;
+        }
+
+        $nominal = $this->saldoNominal === '' ? null : $this->angkaDari($this->saldoNominal);
+
+        if ($nominal !== null && $nominal < 1000) {
+            $this->addError('saldoNominal', 'Minimal Rp 1.000, atau kosongkan untuk memakai sebanyak yang muat.');
+
+            return;
+        }
+
+        if ($nominal !== null && $nominal > $bisa) {
+            $this->addError('saldoNominal',
+                'Paling banyak Rp '.number_format($bisa, 0, ',', '.')
+                .' — itu yang muat di sisa tagihan pesanan ini.');
+
+            return;
+        }
+
+        $isi = [];
+
+        if ($nominal !== null) {
+            $isi['nominal'] = $nominal;
+        }
+
+        try {
+            $hasil = $this->orcha()->kirim("/pendaftaran/{$this->pendaftaranId}/pakai-saldo", $isi);
+
+            cache()->forget('orcha.perlu-ditindak');
+            \App\Support\HitunganOrcha::lupakanSemua();
+
+            $this->tutupPakaiSaldo();
+            $this->dispatch('order-updated',
+                message: $hasil['pesan'] ?? 'Titipan dipakai.');
+        } catch (OrchaTidakTerjangkau $e) {
+            $this->dispatch('toast-error', message: $e->getMessage());
+        }
+    }
+
     public function bukaBantuBayar(): void
     {
         /*

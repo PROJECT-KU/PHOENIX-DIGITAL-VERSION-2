@@ -963,6 +963,19 @@ Route::middleware('permission:akses_orcha')->group(function () {
     Route::get('/admin/orcha/pelanggan', \App\Livewire\Pages\Admin\Orcha\Pelanggan\OrchaPelangganList::class)
         ->name('admin.orcha.pelanggan');
 
+    /*
+     | Titipan saldo: uang pelanggan yang sudah di kas tetapi belum terpakai.
+     |
+     | Tabelnya sudah berdiri di Orcha sejak November 2026 dan selama ini HANYA
+     | DITULIS — oleh perpindahan paket yang kelebihan bayar — tanpa satu pun
+     | layar yang membacanya. Uang pelanggan tercatat rapi tanpa seorang pun
+     | yang bisa melihatnya; yang terjadi di meja kerja adalah pelanggan
+     | menyetor ulang penuh untuk trip berikutnya sementara titipannya
+     | menggantung.
+     */
+    Route::get('/admin/orcha/titipan-saldo', \App\Livewire\Pages\Admin\Orcha\Saldo\OrchaSaldoList::class)
+        ->name('admin.orcha.saldo');
+
     Route::get('/admin/orcha/destinasi', OrchaEtalaseList::class)->name('admin.orcha.destinasi');
     // Tambah dan ubah destinasi punya halamannya sendiri: isiannya terlalu
     // banyak untuk jendela yang isinya harus digulung sendiri.

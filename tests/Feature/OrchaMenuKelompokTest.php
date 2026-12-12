@@ -56,7 +56,12 @@ class OrchaMenuKelompokTest extends TestCase
         // yang dihitung di sini TUJUAN, bukan baris menu. Ketiganya masih
         // bisa dicapai — dua di antaranya lewat unsur keempat butir itu —
         // dan itulah yang harus dijaga jangan sampai hilang diam-diam.
-        $this->assertCount(29, $rute, 'Jumlah menu Orcha berubah: '.implode(', ', $rute));
+        //
+        // 30 sejak Titipan Saldo ditambahkan (12 Des 2026): uang pelanggan yang
+        // sudah di kas kami tetapi belum terpakai. Tabelnya sudah ada di Orcha
+        // sejak November dan selama ini tidak punya satu pun layar yang
+        // membacanya.
+        $this->assertCount(30, $rute, 'Jumlah menu Orcha berubah: '.implode(', ', $rute));
         $this->assertSame(array_unique($rute), $rute, 'Ada menu Orcha yang tercantum dua kali.');
     }
 
