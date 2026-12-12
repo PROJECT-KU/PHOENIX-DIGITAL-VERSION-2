@@ -734,11 +734,21 @@ Pendaftaran Trip || lemon
                                                 @if (! empty($titikJemput))
                                                     <span class="dsb-tabel-meta"
                                                         title="@foreach ($titikJemput as $titik => $orang){{ $titik }}: {{ implode(', ', $orang) }}&#10;@endforeach">
-                                                        <i class="bi bi-geo-alt-fill"></i>dijemput di {{ count($titikJemput) }} tempat
+                                                        {{-- Ikon dan tulisannya DI DALAM SATU <span>, tanpa spasi
+                                                             di antaranya. .dsb-tabel-meta itu flex ber-flex-wrap:
+                                                             ikon dan tulisan yang jadi dua keping terpisah boleh
+                                                             dipisah ke dua baris, dan yang terjadi di kolom sempit
+                                                             memang itu — ikon pin berdiri SENDIRIAN di baris
+                                                             pertama, tulisannya di bawahnya. Terukur: 9 dari 19
+                                                             keterangan begitu di 1280 maupun 1440.
+                                                             Dibungkus satu span, keduanya jadi SATU keping dan
+                                                             ikonnya tidak bisa lagi ditinggal sendiri. --}}
+                                                        <span><i class="bi bi-geo-alt-fill"></i>dijemput di {{ count($titikJemput) }} tempat</span>
                                                     </span>
                                                 @elseif ($baris['titik_jemput'])
                                                     <span class="dsb-tabel-meta">
-                                                        <i class="bi bi-geo-alt-fill"></i>{{ $baris['titik_jemput'] }}
+                                                        {{-- Satu keping, sama seperti di atas. --}}
+                                                        <span><i class="bi bi-geo-alt-fill"></i>{{ $baris['titik_jemput'] }}</span>
                                                     </span>
                                                 @else
                                                     <span class="dsb-tabel-samar">tempat jemput belum diisi</span>

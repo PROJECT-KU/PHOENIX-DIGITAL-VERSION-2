@@ -466,7 +466,11 @@ Vendor || lemon
                                                     <a href="{{ route('admin.orcha.vendor.detail', $baris['id']) }}" wire:navigate
                                                         class="dsb-tabel-judul vd-tautan">{{ $baris['nama'] }}</a>
                                                     @if (! empty($baris['provinsi']))
-                                                        <span class="dsb-tabel-meta"><i class="bi bi-geo-alt"></i> {{ $baris['provinsi'] }}</span>
+                                                        {{-- Ikon + tulisan dalam SATU span tanpa spasi: dua keping
+                                                             terpisah boleh dipisah ke dua baris oleh flex-wrap, dan
+                                                             ikon yang berdiri sendiri terbaca seperti sel rusak.
+                                                             Lihat catatan panjangnya di pendaftaran/index. --}}
+                                                        <span class="dsb-tabel-meta"><span><i class="bi bi-geo-alt"></i>{{ $baris['provinsi'] }}</span></span>
                                                     @endif
                                                     @if ($baris['catatan'])
                                                         <span class="dsb-tabel-meta vd-catatan">{{ $baris['catatan'] }}</span>

@@ -8,33 +8,62 @@ Daftar Tunggu || lemon
     {{-- <style> telanjang: layout templateindex tidak punya satu pun stack,
          jadi gaya yang didorong ke sana tidak pernah ikut tergambar. --}}
     <style>
-        /* Laci pilihan rombongan pada tombol tahan kursi.
+        /* ---------- Lembar pemilih rombongan ----------
+           TANPA JS, seperti <details> yang digantikannya: layar ini tidak
+           memuat Alpine untuk apa pun yang lain, dan satu menu yang menuntut
+           skrip hidup berarti satu tombol yang diam saat skripnya tidak
+           sempat termuat. popover memberi Esc, klik di luar, dan pindah
+           fokus dari peramban — tanpa satu baris skrip pun.
+           Digambar di LAPIS ATAS lewat popover, supaya tidak terpangkas
+           .orcha-gulung — riwayat lengkapnya di markahnya, dekat tombolnya.
 
-           <details>, bukan menu ber-JS: layar ini tidak memuat Alpine untuk
-           apa pun yang lain, dan satu menu yang menuntut skrip hidup berarti
-           satu tombol yang diam saat skripnya tidak sempat termuat. */
-        .dt-laci { position: relative; display: inline-block; }
-        .dt-laci > summary { list-style: none; cursor: pointer; }
-        .dt-laci > summary::-webkit-details-marker { display: none; }
-        .dt-laci-isi {
-            position: absolute; z-index: 40; right: 0; top: calc(100% + 6px);
-            min-width: 240px; padding: 8px; border-radius: 13px; text-align: left;
-            background: #fff; border: 1px solid #e3e8ef;
-            box-shadow: 0 18px 36px -12px rgba(15, 23, 42, .28);
+           display:none sebagai bawaan, bukan sekadar mengandalkan aturan UA.
+           Di peramban yang belum mengenal popover, :popover-open adalah
+           pemilih yang TIDAK SAH dan seluruh aturannya dibuang — lembarnya
+           tetap tersembunyi, dan isinya tidak tumpah ke dalam tabel. */
+        .dt-lembar { display: none; }
+        .dt-lembar:popover-open {
+            display: flex; flex-direction: column; gap: 3px;
+            /* text-align DIPAKSA kiri: lembarnya tinggal di dalam sel aksi,
+               yang .text-end — dan karena popover cuma berpindah LAPIS, bukan
+               berpindah induk, perataan itu ikut terwarisi. Terpotret: judul
+               dan nama orangnya menempel ke tepi kanan lembar. */
+            text-align: left;
+            width: min(22rem, calc(100vw - 2rem));
+            padding: 14px; border: 1px solid #e3e8ef; border-radius: 16px;
+            background: #fff; box-shadow: 0 26px 60px -18px rgba(15, 23, 42, .4);
         }
-        .dt-laci-judul {
-            display: block; padding: 2px 8px 6px;
+        .dt-lembar::backdrop { background: rgba(15, 23, 42, .32); }
+
+        .dt-lembar-judul {
             font-size: .72rem; font-weight: 700; letter-spacing: .04em;
             text-transform: uppercase; color: #94a3b8;
         }
-        .dt-laci-isi > button {
-            display: flex; align-items: center; gap: 8px; width: 100%;
-            padding: 8px 10px; border: 0; border-radius: 9px; cursor: pointer;
-            background: none; text-align: left; color: #334155;
-            font-size: .83rem; font-weight: 600;
+        .dt-lembar-nama {
+            padding-bottom: 8px; margin-bottom: 4px; border-bottom: 1px solid #eef2f7;
+            font-size: .88rem; font-weight: 700; color: #1e293b;
         }
-        .dt-laci-isi > button small { margin-left: auto; font-weight: 500; color: #94a3b8; }
-        .dt-laci-isi > button:hover { background: #f1f5f9; }
+
+        .dt-lembar-pilih {
+            display: flex; align-items: center; gap: 9px; width: 100%;
+            /* 44px: target sentuh. Lembarnya juga dipakai di tablet, dan
+               daftar tanggal berdempetan di layar sentuh menghasilkan
+               kursi yang ditahan pada rombongan yang salah. */
+            min-height: 44px; padding: 9px 11px;
+            border: 0; border-radius: 10px; cursor: pointer;
+            background: none; text-align: left; color: #334155;
+            font-size: .86rem; font-weight: 600;
+        }
+        .dt-lembar-pilih > span { min-width: 0; }
+        .dt-lembar-pilih small { margin-left: auto; font-weight: 500; color: #64748b; }
+        .dt-lembar-pilih:hover { background: #f1f5f9; }
+
+        .dt-lembar-batal {
+            align-self: stretch; min-height: 40px; margin-top: 6px;
+            border: 1px solid #e3e8ef; border-radius: 10px; cursor: pointer;
+            background: #fff; color: #475569; font-size: .83rem; font-weight: 600;
+        }
+        .dt-lembar-batal:hover { background: #f8fafc; }
     </style>
 
     <div class="container-fluid">
@@ -313,25 +342,68 @@ Daftar Tunggu || lemon
                                                     <i class="bi bi-bookmark-plus"></i>
                                                 </button>
                                             @elseif (count($rombonganBisa) > 1)
-                                                <details class="dt-laci">
-                                                    <summary class="btn btn-sm orcha-aksi orcha-aksi-paku"
-                                                        title="Tahan kursi salah satu rombongan untuk orang ini">
-                                                        <i class="bi bi-bookmark-plus"></i>
-                                                    </summary>
-                                                    <div class="dt-laci-isi">
-                                                        <span class="dt-laci-judul">Tahan kursi rombongan</span>
-                                                        @foreach ($rombonganBisa as $kb)
-                                                            <button type="button"
-                                                                wire:click="tahanKursi({{ $baris['id'] }}, {{ $kb['id'] }})">
-                                                                <i class="bi bi-calendar-event"></i>
-                                                                {{ $kb['rentang_tanggal'] }}
-                                                                @if (($kb['sisa_kursi'] ?? null) !== null)
-                                                                    <small>sisa {{ $kb['sisa_kursi'] }}</small>
-                                                                @endif
-                                                            </button>
-                                                        @endforeach
-                                                    </div>
-                                                </details>
+                                                {{-- ===== Pemilih rombongan: LEMBAR, bukan laci =====
+
+                                                     Dulu <details> ber-panel absolut. Panelnya
+                                                     TERPANGKAS .orcha-gulung, pembungkus tabel ini:
+                                                     ia menulis `overflow-x: auto` saja, dan CSS
+                                                     memaksa overflow-y ikut `auto` — jadi ia
+                                                     memangkas TEGAK tanpa seorang pun pernah
+                                                     menuliskannya. Terukur: panel 115px, 97px di
+                                                     antaranya keluar kotak di 1280; di 768 masih
+                                                     86px ke bawah dan 60px ke kanan.
+
+                                                     Tidak bisa dibetulkan dengan overflow:visible:
+                                                     gulung mendatar itu satu-satunya alasan
+                                                     pembungkusnya ada, dan mencabutnya membuat
+                                                     tabel lebar mendorong seluruh halaman. Membukanya
+                                                     hanya saat laci terbuka pun merugikan — posisi
+                                                     gulung mendatarnya ikut lompat ke nol.
+
+                                                     popover menggambar di LAPIS ATAS, di luar setiap
+                                                     pemangkas dan setiap konteks penumpukan. Tanpa
+                                                     JS: layar ini memang tidak memuat Alpine, dan
+                                                     Esc, klik di luar, serta pindah fokus sudah
+                                                     bawaan peramban. Dasar dukungannya sama dengan
+                                                     :has(), yang sudah dipakai di tempat lain.
+
+                                                     Di peramban yang belum mengenalnya, aturan
+                                                     .dt-lembar:popover-open dibuang dan lembarnya
+                                                     tetap display:none — fiturnya tidak ada, tetapi
+                                                     isinya TIDAK tumpah ke dalam tabel. --}}
+                                                @php $idLembar = 'dt-tahan-'.$baris['id']; @endphp
+
+                                                <button type="button" class="btn btn-sm orcha-aksi orcha-aksi-paku"
+                                                    popovertarget="{{ $idLembar }}"
+                                                    title="Tahan kursi salah satu rombongan untuk {{ $baris['nama'] }}">
+                                                    <i class="bi bi-bookmark-plus"></i>
+                                                </button>
+
+                                                <div id="{{ $idLembar }}" popover class="dt-lembar">
+                                                    <span class="dt-lembar-judul">Tahan kursi rombongan</span>
+                                                    {{-- Namanya disebut. Lembar yang melayang di tengah
+                                                         layar kehilangan barisnya: tanpa nama di sini,
+                                                         yang menekannya tidak lagi tahu kursi itu
+                                                         ditahan untuk siapa. --}}
+                                                    <span class="dt-lembar-nama">untuk {{ $baris['nama'] }}</span>
+
+                                                    @foreach ($rombonganBisa as $kb)
+                                                        <button type="button" class="dt-lembar-pilih"
+                                                            popovertarget="{{ $idLembar }}" popovertargetaction="hide"
+                                                            wire:click="tahanKursi({{ $baris['id'] }}, {{ $kb['id'] }})">
+                                                            <i class="bi bi-calendar-event"></i>
+                                                            <span>{{ $kb['rentang_tanggal'] }}</span>
+                                                            @if (($kb['sisa_kursi'] ?? null) !== null)
+                                                                <small>sisa {{ $kb['sisa_kursi'] }}</small>
+                                                            @endif
+                                                        </button>
+                                                    @endforeach
+
+                                                    <button type="button" class="dt-lembar-batal"
+                                                        popovertarget="{{ $idLembar }}" popovertargetaction="hide">
+                                                        Batal
+                                                    </button>
+                                                </div>
                                             @endif
 
                                             {{-- Menekan tombol ini SEKALIGUS menandai bahwa
