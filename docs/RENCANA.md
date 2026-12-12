@@ -29,6 +29,15 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
   Yang ikut terbereskan: `KunciPeserta` akhirnya satu tempat, bukan dua string
   `$id.':'.$urutan` yang dirakit terpisah di dua controller.
 
+- **Cacat yang ditemukan dari layar galat sungguhan:** detail pendaftaran
+  PECAH (`Undefined array key "nama"`) saat Orcha tidak menjawab, padahal
+  layarnya sudah punya keadaan kosong yang menyebut sebabnya. Dua lapis:
+  `render()` menulis `riwayat_penggantian` ke data kosong sehingga penjaganya
+  lewat, dan popup pesan WhatsApp berdiri di LUAR penjaga itu. Memperbaiki
+  yang pertama saja hanya memindahkan pecahnya dari `nama` ke `whatsapp`.
+  Dijaga `OrchaDetailOrchaMatiTest`; kedua mutasinya mati.
+  Lima layar detail lain sudah diperiksa — polanya tidak menyebar.
+
 ### Tiga keputusan di absensi yang jangan dibalik tanpa alasan baru
 
 1. **Satu baris = satu orang HADIR.** Tidak ada baris "tidak hadir". Keadaan

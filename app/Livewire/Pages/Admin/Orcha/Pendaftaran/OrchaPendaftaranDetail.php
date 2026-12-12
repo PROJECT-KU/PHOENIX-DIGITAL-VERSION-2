@@ -1660,7 +1660,23 @@ class OrchaPendaftaranDetail extends Component
         $hasil = $this->muat("/pendaftaran/{$this->pendaftaranId}");
         $this->data = $hasil['data'] ?? [];
 
-        $this->data['riwayat_penggantian'] = $this->bernama($this->data['riwayat_penggantian'] ?? []);
+        /*
+         | HANYA kalau datanya ada. Menulis kunci ke larik yang KOSONG
+         | membuatnya berhenti kosong.
+         |
+         | Lembar tampilannya menjaga diri dengan `@if (empty($pendaftaran))`
+         | lalu menggambar keadaan kosong yang sopan — "Sambungan ke Orcha
+         | sedang tidak bisa dipakai, atau pendaftarannya sudah dihapus".
+         | Baris ini dulu berjalan tanpa syarat, sehingga data kosong dari
+         | Orcha yang mati berubah jadi ['riwayat_penggantian' => []]:
+         | penjaganya lewat begitu saja, dan halamannya pecah di baris
+         | pertama yang menyentuh identitas — ErrorException "Undefined array
+         | key nama". Admin melihat layar galat merah, bukan kalimat yang
+         | memberitahunya bahwa Orcha-lah yang perlu dinyalakan.
+         */
+        if ($this->data !== []) {
+            $this->data['riwayat_penggantian'] = $this->bernama($this->data['riwayat_penggantian'] ?? []);
+        }
 
         /*
          | Dibuka DI SINI, bukan di mount(): nominal sarannya datang dari

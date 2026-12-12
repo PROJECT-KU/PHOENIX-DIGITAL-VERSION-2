@@ -3653,6 +3653,15 @@ Detail Pendaftaran || lemon
          Pesannya disusun di komponen, bukan di sini: nominal dan tenggatnya
          berasal dari aturan Orcha yang sama dengan yang dipakai kwitansi, jadi
          angka di percakapan tidak pernah berbeda dari angka di berkas. --}}
+    {{-- Hanya kalau pendaftarannya BERHASIL dimuat.
+
+         Popup ini berdiri di luar penjaga `@if (empty($pendaftaran))` di atas,
+         dan ia menyentuh $pendaftaran['whatsapp'] apa adanya. Jadi saat Orcha
+         mati, keadaan kosong yang sopan tergambar lebih dulu — lalu halamannya
+         tetap pecah di sini, beberapa ribu baris di bawahnya. Nomor WhatsApp
+         pemesan yang tidak pernah termuat memang tidak ada isinya untuk
+         ditawarkan. --}}
+    @if (! empty($pendaftaran))
     <div class="orcha-lembar" id="pilihanWa" hidden>
         <div class="orcha-lembar-tirai" onclick="orchaTutupLembar('pilihanWa')"></div>
 
@@ -3730,6 +3739,7 @@ Detail Pendaftaran || lemon
             </a>
         </div>
     </div>
+    @endif
 
     @include('livewire.pages.admin.orcha.partials.salin-wa')
     @include('livewire.pages.admin.orcha.partials.skrip')
