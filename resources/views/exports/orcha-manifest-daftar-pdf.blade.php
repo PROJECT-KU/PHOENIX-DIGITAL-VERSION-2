@@ -123,7 +123,12 @@
     <table width="100%" cellpadding="0" cellspacing="0" class="pita">
         <tr>
             @if ($logo)
-                <td width="46" valign="middle"><img src="{{ $logo }}" width="38" height="38" alt=""></td>
+                {{-- Keping putih di belakang lambang — lihat orcha-manifest-pdf. --}}
+                <td width="46" valign="middle">
+                    <div style="width:38px;height:38px;background-color:#fff;border-radius:8px;">
+                        <img src="{{ $logo }}" width="30" height="30" alt="" style="margin:4px;">
+                    </div>
+                </td>
             @endif
             <td valign="middle" style="{{ $logo ? 'padding-left:10px;' : '' }}">
                 <div class="merek">ORCHA <span>JOURNEY</span></div>
@@ -370,7 +375,11 @@
         <table width="100%" cellpadding="0" cellspacing="0" class="kaki">
             <tr>
                 @if ($logo)
-                    <td width="30" valign="middle"><img src="{{ $logo }}" width="22" height="22" alt=""></td>
+                    <td width="30" valign="middle">
+                        <div style="width:24px;height:24px;background-color:#fff;border-radius:5px;">
+                            <img src="{{ $logo }}" width="18" height="18" alt="" style="margin:3px;">
+                        </div>
+                    </td>
                 @endif
                 <td valign="middle" style="{{ $logo ? 'padding-left:8px;' : '' }}">
                     <span style="color:#fff;font-weight:bold;font-size:9px;letter-spacing:.6px;">
