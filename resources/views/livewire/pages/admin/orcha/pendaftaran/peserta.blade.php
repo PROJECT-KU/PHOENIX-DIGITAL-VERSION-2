@@ -44,13 +44,68 @@ Daftar Peserta || lemon
         background: #f1f5f9; color: #6d28d9; padding: 1px 5px;
         border-radius: 5px; font-size: .78rem;
     }
-    /* Tombolnya menempel pada isinya sendiri, TIDAK ditambat ke dasar blok.
+    /* Kaki blok: satu bar bertint — keterangan di kiri, tombolnya di kanan.
 
-       Sempat ditambat (margin-top:auto) supaya kaki kedua blok rata; yang
-       terjadi justru lubang pindah ke tengah blok yang lebih pendek — dan
-       lubang di tengah terbaca seperti ada yang gagal dimuat, sedangkan sisa
-       ruang di dasar blok terbaca sebagai jarak kartu biasa. */
-    .ps-blok-kaki { padding-top: 11px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+       Bentuk yang sama dipakai di kaki kartu Peserta pada halaman detail.
+       Sebelumnya tombolnya berdiri sendiri selebar isinya, dan sisa barisnya
+       jadi petak putih selebar dua pertiga blok — yang persis dikeluhkan
+       sebagai "ada space kosong".
+
+       Kakinya TIDAK ditambat ke dasar blok (margin-top:auto). Sempat begitu,
+       dan lubangnya cuma pindah ke tengah blok yang lebih pendek — lubang di
+       tengah terbaca seperti ada yang gagal dimuat. Yang meratakan dasar
+       kedua blok sekarang kotak tempelannya, yang memanjang mengikuti blok
+       di sebelahnya: memanjangkan kotak isian tidak meninggalkan lubang
+       apa pun, ia justru jadi lebih lapang untuk dua puluh nama. */
+    .ps-blok .orcha-tempel { flex: 1 1 auto; }
+    .ps-blok-kaki {
+        margin-top: 12px; padding: 11px 13px;
+        display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+        border: 1px solid var(--dsb-tepi); border-radius: 13px; background: #f8fafc;
+    }
+    .ps-blok-kaki > .ps-blok-ket { flex: 1 1 190px; min-width: 0; margin: 0; }
+    .ps-blok-kaki > .dsb-tombol { margin-left: auto; flex-shrink: 0; }
+
+    /* ===== Kotak pilih berkas =====
+       Bentuk bawaan <input type="file"> ("Choose File / no file selected")
+       adalah satu-satunya benda di kartu ini yang tidak berbahasa dsb-*:
+       tinggi dan tepinya ditentukan peramban, tulisannya bahasa Inggris, dan
+       di Safari bentuknya lain lagi. Yang asli disembunyikan tapi TETAP ada
+       dan tetap bisa difokus dari papan tunci — label inilah yang diklik. */
+    .ps-unggah {
+        position: relative; display: flex; align-items: center; gap: 12px;
+        margin: 0; padding: 12px 13px; cursor: pointer;
+        border: 1px dashed #cbd5e1; border-radius: 13px; background: #f8fafc;
+        transition: border-color .15s ease, background .15s ease;
+    }
+    .ps-unggah:hover { border-color: #16a34a; background: #f0fdf4; }
+    .ps-unggah:focus-within { border-color: #16a34a; box-shadow: 0 0 0 3px rgba(22, 163, 74, .14); }
+    .ps-unggah-asli { position: absolute; width: 1px; height: 1px; opacity: 0; }
+    .ps-unggah-ikon {
+        flex-shrink: 0; width: 38px; height: 38px; border-radius: 11px;
+        display: grid; place-items: center;
+        background: #dcfce7; color: #15803d; font-size: 1.05rem;
+    }
+    .ps-unggah-ikon i.bi::before { display: block; line-height: 1; }
+    .ps-unggah-teks { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+    .ps-unggah-teks strong { font-size: .86rem; color: var(--dsb-tinta); font-weight: 700; }
+    .ps-unggah-teks > span { font-size: .76rem; color: var(--dsb-redup); line-height: 1.45; }
+    /* Tombol pura-pura: yang membuka dialog tetap labelnya, jadi klik di atas
+       tombol ini harus menembus ke label — bukan berhenti di tombolnya. */
+    .ps-unggah > .dsb-tombol { flex-shrink: 0; pointer-events: none; }
+    .ps-unggah-baca {
+        display: flex; align-items: center; gap: 8px; margin-top: 9px;
+        padding: 8px 11px; border-radius: 11px;
+        background: #f0fdf4; border: 1px solid #bbf7d0;
+        color: #15803d; font-size: .8rem;
+    }
+    @media (max-width: 479.98px) {
+        .ps-unggah { flex-wrap: wrap; }
+        .ps-unggah > .dsb-tombol { width: 100%; justify-content: center; }
+    }
+    @media (max-width: 575.98px) {
+        .ps-blok-kaki > .dsb-tombol { margin-left: 0; width: 100%; justify-content: center; }
+    }
 
     /* ===== Contoh isi berkas =====
        Bentuk berkasnya diperlihatkan, bukan cuma disebut — dan sekaligus
@@ -73,6 +128,28 @@ Daftar Peserta || lemon
     .ps-contoh-baris.is-judul { background: #fbfcfe; color: #64748b; font-weight: 700; font-size: .72rem; }
     .ps-contoh-baris .is-kosong { color: #cbd5e1; }
 
+    /* Di layar sempit contohnya jadi daftar berlabel, bukan tabel tiga kolom.
+
+       Tiga kolom di 320px menyisakan 54px per kolom, dan nama kolomnya sendiri
+       yang terpotong: "Menggantikan" butuh 83px (terukur scrollWidth 83 >
+       clientWidth 54) sehingga terbaca "Menggantika…". Padahal justru nama
+       kolom itulah seluruh gunanya contoh ini — tabel yang judulnya terpotong
+       mengajarkan bentuk berkas yang salah. Labelnya pindah ke depan tiap
+       nilai, dan baris judulnya tidak diperlukan lagi. */
+    @media (max-width: 575.98px) {
+        .ps-contoh-baris.is-judul { display: none; }
+        .ps-contoh-baris { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+        .ps-contoh-baris > span {
+            display: flex; gap: 8px; white-space: normal;
+            overflow: visible; text-overflow: clip;
+        }
+        .ps-contoh-baris > span::before {
+            content: attr(data-k) ':';
+            flex: 0 0 5.6rem; color: #94a3b8; font-weight: 700;
+            font-size: .7rem; letter-spacing: .03em; text-transform: uppercase;
+        }
+    }
+
     /* ===== Lencana di kepala ===== */
     .ps-lencana-kepala { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 7px; }
 
@@ -84,18 +161,89 @@ Daftar Peserta || lemon
     .ps-petunjuk {
         display: flex; gap: 10px; padding: 12px 14px; border-radius: 13px;
         background: #fffbeb; border: 1px solid #fde68a; color: #92400e;
-        font-size: .83rem; line-height: 1.6; margin: 0 0 14px;
+        font-size: .83rem; line-height: 1.6; margin: 0;
     }
-    .ps-petunjuk > i.bi { font-size: 1rem; line-height: 1.5; flex-shrink: 0; }
     .ps-petunjuk strong { color: #78350f; }
-    .ps-catatan { color: var(--dsb-redup); font-size: .82rem; line-height: 1.6; margin: 0 0 14px; }
+
+    /* Catatan kaitan data kesehatan: dulu paragraf lepas tanpa bingkai, jadi
+       ia terbaca sebagai sisa teks di bawah kotak kuning alih-alih sebagai
+       peringatan kedua yang setara. Diberi bingkai netral supaya keduanya
+       terbaca sebagai sepasang. */
+    .ps-catatan {
+        display: flex; align-items: center; padding: 12px 14px; border-radius: 13px;
+        background: #f8fafc; border: 1px solid var(--dsb-tepi);
+        color: var(--dsb-redup); font-size: .82rem; line-height: 1.6; margin: 0;
+    }
+    /* Kedua kotak penjelas setinggi yang tertinggi (itu yang membuat sepasang
+       terbaca sebagai sepasang), dan kalimat yang lebih pendek ditaruh di
+       TENGAH tinggi itu — bukan menumpuk di atas dan meninggalkan sepertiga
+       kotak kosong di bawahnya. Pembungkus sendiri, karena ikonnya tetap harus
+       menempel pada BARIS PERTAMA kalimatnya, bukan pada tengah kotaknya. */
+    .ps-catatan-isi { display: flex; gap: 10px; }
+
+    /* Dua kotak penjelas berdampingan di layar lebar.
+
+       Ditumpuk, keduanya memakan tinggi dua kotak penuh sebelum satu nama
+       pun terlihat — dan sisi kanan masing-masing kotak kosong karena
+       kalimatnya tidak sepanjang itu. Di bawah 992px kembali menumpuk:
+       dipaksa dua kolom, satu kalimat jadi delapan baris. */
+    .ps-wejangan {
+        display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+        gap: 12px; margin-bottom: 14px;
+    }
+    @media (max-width: 991.98px) {
+        .ps-wejangan { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    /* Ikon pembuka kalimat: ditambat ke ATAS kotaknya, bukan dibiarkan jadi
+       anak lentur setinggi kotak — anak setinggi kotak menaruh glifnya di
+       tengah tinggi, sehingga pada paragraf empat baris ikonnya mengapung di
+       tengah-tengah kalimat, jauh dari kata pertama yang ditunjuknya. Cacat
+       yang sama sudah diperbaiki dengan cara ini di kartu Peserta pada
+       halaman detail. */
+    .ps-petunjuk > i.bi,
+    .ps-catatan-isi > i.bi {
+        font-size: 1rem; line-height: 1.5; flex-shrink: 0;
+        align-self: flex-start; margin-top: 1px;
+    }
+    .ps-catatan-isi > i.bi { color: #7c3aed; }
+
+    /* ===== Penanda riwayat kesehatan: cip bulat, dan SELALU ada =====
+
+       Dulu selnya DIBIARKAN KOSONG untuk baris yang datanya belum masuk, dan
+       alat ukur menandainya `wadahKosong=2` di 390px: kotak 27x24 yang memakan
+       tinggi tanpa isi apa pun. Lebih buruk dari sekadar lubang — sel kosong
+       di kolom sempit tidak bisa dibedakan dari kolom yang salah dibaca, jadi
+       yang melihatnya tidak tahu apakah artinya "belum masuk" atau "kolom ini
+       bukan yang saya kira".
+
+       Sekarang tiga keadaannya kelihatan: hati hijau = sudah masuk, hati
+       kelabu = belum, titik = kursi yang belum ada namanya. Dicakup
+       `.ps-peserta` supaya penanda di halaman detail tidak ikut berubah. */
+    .ps-peserta .orcha-tanda-sehat,
+    .ps-peserta .ps-tanda-belum {
+        display: inline-grid; place-items: center;
+        width: 21px; height: 21px; border-radius: 999px;
+        font-size: .78rem; line-height: 1; cursor: help;
+    }
+    .ps-peserta .orcha-tanda-sehat { background: #dcfce7; color: #15803d; }
+    .ps-peserta .ps-tanda-belum { background: #f1f5f9; color: #b6c2d2; }
+    .ps-peserta .ps-tanda-belum i.bi::before { display: block; line-height: 1; }
 
     /* ===== Judul kolom daftar =====
        Ditulis sekali di atas, bukan mengandalkan teks bayangan di dalam
        isian: teks bayangan hilang begitu isiannya terisi, dan pada daftar dua
        puluh baris tidak ada lagi yang memberi tahu kolom mana yang mana. */
-    .ps-kepala-kolom { padding: 0 2px 7px; border-bottom: 1px solid #f1f5f9; margin-bottom: 4px; }
+    /* Padding mendatarnya MENYAMAI .orcha-baris-peserta (.6rem). Dulu 2px, dan
+       terukur: judul kolomnya mulai 8px di kiri kolom datanya — cukup untuk
+       membuat "Titik jemput" tampak menaungi kolom nama di sebelahnya. */
+    .ps-kepala-kolom { padding: 0 .6rem 7px; border-bottom: 1px solid #f1f5f9; margin-bottom: 4px; }
     .ps-kepala-kolom .orcha-label-kecil { margin: 0; }
+    /* Tiap kolom daftar punya judulnya, termasuk yang sempit: nomor, penanda
+       kesehatan, L/P, dan kolom tombol. Yang dibiarkan kosong tampil sebagai
+       petak bolong di baris judul — dan kolom L/P yang tak berjudul membuat
+       pilihan "L / P?" di bawahnya tidak jelas menanyakan apa. */
+    .ps-kepala-kolom .orcha-label-kecil i.bi { font-size: .78rem; vertical-align: -1px; }
 
     /* ===== Kaki daftar =====
        Menempel di dasar layar saat daftarnya panjang: pada rombongan empat
@@ -127,11 +275,19 @@ Daftar Peserta || lemon
        Kisi Bootstrap menahan kelima kolom pada SATU baris betapa pun
        sempitnya layar. Di HP kolom nama tersisa sekitar 30px — isinya
        terpotong jadi "He", "Ri", "Di", dan daftar yang tidak terbaca sama
-       saja dengan tidak ada. Di bawah 768px barisnya dibiarkan patah: nomor
+       saja dengan tidak ada. Di bawah lg barisnya dibiarkan patah: nomor
        + penanda kesehatan + nama di baris pertama, titik jemput + tombolnya
        di baris kedua. Keduanya tetap satu baris data karena punya bingkai
-       sendiri. */
-    @media (max-width: 767.98px) {
+       sendiri.
+
+       Batasnya LG (992px), bukan MD (768px). Patokan responsif proyek ini
+       memang begitu — "<lg pakai kartu, ≥lg pakai tabel" — dan di sini
+       angkanya membuktikannya: pada 768px kolom titik jemput tinggal 126px
+       sedangkan "Terminal Giwangan" butuh 162px, jadi teks pilihannya
+       terpotong (terukur scrollWidth 162 > clientWidth 126). Kolom L/P
+       senasib: 131 > 126. Titik jemput yang terbaca separuh adalah titik
+       jemput yang salah dipilih. */
+    @media (max-width: 991.98px) {
         .ps-peserta .orcha-baris-peserta {
             border: 1px solid var(--dsb-tepi); border-radius: 13px;
             padding: 10px; margin-bottom: 9px;
@@ -140,6 +296,19 @@ Daftar Peserta || lemon
         .ps-peserta .orcha-baris-peserta > .col-4 {
             flex: 1 1 190px; width: auto; max-width: none;
         }
+    }
+
+    /* Di bawah 768px nama dan titik jemput masing-masing SEBARIS PENUH.
+
+       Berbagi satu baris, kotak titik jemputnya tinggal 135px sedangkan
+       "Terminal Giwangan" butuh 162px — terukur, dan teks pilihan yang
+       terpotong di kotak pilihan berarti titik jemput yang salah dipilih.
+       Barisnya memang jadi lebih tinggi; untuk daftar empat puluh orang itu
+       gulir yang lebih panjang, dan itu harga yang pantas dibanding satu
+       rombongan yang dijemput di tempat yang salah. */
+    @media (max-width: 767.98px) {
+        .ps-peserta .orcha-baris-peserta > .col,
+        .ps-peserta .orcha-baris-peserta > .col-4 { flex: 1 1 100%; }
     }
     </style>
 
@@ -185,14 +354,18 @@ Daftar Peserta || lemon
                     <i class="bi bi-arrow-left"></i><span>Kembali</span>
                 </a>
 
-                {{-- Salinan tombol simpan di kepala, sepasang dengan yang di kaki
-                     daftar. Pada rombongan empat puluh orang, admin yang
-                     mengoreksi satu nama di baris ketiga tidak perlu menggulung
-                     ke mana pun. --}}
-                <button type="button" class="dsb-tombol is-utama" wire:click="simpan"
-                    wire:loading.attr="disabled" wire:target="simpan">
-                    <i class="bi bi-check-lg"></i><span>Simpan</span>
-                </button>
+                {{-- TIDAK ada tombol simpan kedua di sini.
+
+                     Dulu ada, dengan alasan "pada rombongan empat puluh orang
+                     admin tidak perlu menggulung untuk menyimpan satu koreksi".
+                     Alasan itu sudah dijawab oleh hal lain: kaki daftarnya
+                     position:sticky, jadi "Simpan daftar peserta" sudah
+                     menempel di dasar layar sepanjang penggulungan. Yang
+                     tersisa cuma dua tombol berwarna penuh yang terlihat
+                     bersamaan — dan aturan proyek ini tegas, satu layar satu
+                     tindakan utama, karena dua tombol penuh membuat keduanya
+                     berhenti berarti. Ditanyakan pemilik proyek: "button simpan
+                     kenapa ada 2?". --}}
             </div>
         </header>
 
@@ -229,6 +402,11 @@ Daftar Peserta || lemon
                                 placeholder="Budi Santoso&#10;Siti Rahmawati, Stasiun Tugu&#10;Haha &gt; Wiam, Klaten"></textarea>
 
                             <div class="ps-blok-kaki">
+                                <span class="ps-blok-ket">
+                                    Isinya diperiksa dulu di daftar bawah — belum tersimpan
+                                    sampai Anda menekan <strong>Simpan</strong>.
+                                </span>
+
                                 <button type="button" class="dsb-tombol is-lembut" style="--ikon: #16a34a"
                                     wire:click="tempel">
                                     <i class="bi bi-plus-circle"></i><span>Ambil namanya</span>
@@ -245,11 +423,26 @@ Daftar Peserta || lemon
                                 tetap di kolom kedua, dan yang dikosongkan ikut titik lamanya.
                             </p>
 
-                            <input type="file" class="dsb-isian" wire:model="berkasPeserta"
-                                accept=".xlsx,.xls,.csv,.txt">
+                            <label class="ps-unggah">
+                                <input type="file" class="ps-unggah-asli" wire:model="berkasPeserta"
+                                    accept=".xlsx,.xls,.csv,.txt">
+                                <span class="ps-unggah-ikon"><i class="bi bi-file-earmark-spreadsheet"></i></span>
+                                {{-- Tanpa baris "Excel atau CSV, paling besar 2 MB": paragraf
+                                     tepat di atasnya sudah mengatakannya kata demi kata. Diulang
+                                     di dalam kotak selebar 145px, kalimatnya pecah tiga baris
+                                     dan kotaknya jadi dua kali lebih tinggi tanpa memberi tahu
+                                     apa pun yang baru. --}}
+                                <span class="ps-unggah-teks">
+                                    <strong>Pilih berkas dari komputer</strong>
+                                </span>
+                                <span class="dsb-tombol is-lembut is-mungil" style="--ikon: #16a34a">
+                                    <i class="bi bi-folder2-open"></i><span>Cari berkas</span>
+                                </span>
+                            </label>
 
-                            <div wire:loading wire:target="berkasPeserta" class="ps-blok-ket mt-2 mb-0">
-                                <span class="dsb-putar is-kecil"></span> Membaca berkas…
+                            <div wire:loading wire:target="berkasPeserta" class="ps-unggah-baca">
+                                <span class="dsb-putar is-kecil"></span>
+                                <span>Membaca berkasnya…</span>
                             </div>
                             @error('berkasPeserta')
                                 <div class="dsb-galat mt-2">{{ $message }}</div>
@@ -268,11 +461,18 @@ Daftar Peserta || lemon
                                 <div class="ps-contoh-baris is-judul">
                                     <span>Nama</span><span>Titik Jemput</span><span>Menggantikan</span>
                                 </div>
+                                {{-- data-k dipakai label di layar sempit (lihat @media di atas):
+                                     nama kolomnya pindah ke depan nilainya alih-alih
+                                     berdiri di baris judul yang tidak muat. --}}
                                 <div class="ps-contoh-baris">
-                                    <span>Budi Santoso</span><span>Jogja</span><span class="is-kosong">—</span>
+                                    <span data-k="Nama">Budi Santoso</span>
+                                    <span data-k="Titik Jemput">Jogja</span>
+                                    <span data-k="Menggantikan" class="is-kosong">—</span>
                                 </div>
                                 <div class="ps-contoh-baris">
-                                    <span>Wiam</span><span>Klaten</span><span>Haha</span>
+                                    <span data-k="Nama">Wiam</span>
+                                    <span data-k="Titik Jemput">Klaten</span>
+                                    <span data-k="Menggantikan">Haha</span>
                                 </div>
                             </div>
 
@@ -282,15 +482,15 @@ Daftar Peserta || lemon
                                      berisi pilihan milik paketnya. Panitia memilih alih-alih
                                      mengetik, sehingga ejaan yang kembali ke sistem sama
                                      dengan yang sudah ditentukan. --}}
+                                <span class="ps-blok-ket">
+                                    Nama biasa <strong>menambah</strong> daftar di bawah; nama yang
+                                    menyatakan menggantikan seseorang <strong>menimpa</strong> barisnya.
+                                </span>
+
                                 <a href="{{ route('admin.orcha.pendaftaran.peserta.templat', $pendaftaranId) }}"
                                     class="dsb-tombol is-lembut" style="--ikon: #16a34a">
                                     <i class="bi bi-download"></i><span>Unduh contoh berkasnya</span>
                                 </a>
-
-                                <span class="ps-blok-ket mb-0" style="flex: 1 1 180px">
-                                    Nama biasa <strong>menambah</strong> daftar di bawah; nama yang
-                                    menyatakan menggantikan seseorang <strong>menimpa</strong> barisnya.
-                                </span>
                             </div>
                         </div>
                     </div>
@@ -339,6 +539,7 @@ Daftar Peserta || lemon
                          sendirinya: admin hanya mengetik nama lain lalu menyimpan. Tanpa
                          kalimat ini, yang mencari tombol "ganti peserta" tidak akan
                          menemukan apa pun. --}}
+                    <div class="ps-wejangan">
                     <p class="ps-petunjuk">
                         <i class="bi bi-arrow-left-right"></i>
                         <span>
@@ -355,18 +556,51 @@ Daftar Peserta || lemon
                          kesehatan berdasarkan nama, jadi mengubah ejaan nama memutus
                          kaitannya. --}}
                     <p class="ps-catatan">
-                        Peserta yang data kesehatannya sudah masuk ditandai
-                        <i class="bi bi-heart-pulse-fill orcha-tanda-sehat"></i>.
-                        Mengubah ejaan namanya memutus kaitan dengan data itu — datanya tidak
-                        hilang, tetapi tidak lagi dikenali sebagai miliknya.
+                        <span class="ps-catatan-isi">
+                            <i class="bi bi-info-circle"></i>
+                            <span>
+                                Peserta yang data kesehatannya sudah masuk ditandai
+                                <i class="bi bi-heart-pulse-fill orcha-tanda-sehat"></i>.
+                                Mengubah ejaan namanya memutus kaitan dengan data itu — datanya tidak
+                                hilang, tetapi tidak lagi dikenali sebagai miliknya.
+                            </span>
+                        </span>
                     </p>
+                    </div>
 
-                    <div class="row g-2 d-none d-md-flex ps-kepala-kolom">
-                        <div class="col-auto" style="width:2.9rem"></div>
-                        <div class="col-auto" style="width:1.7rem"></div>
+                    {{-- Baris judul mengikuti kolom baris datanya PERSIS, termasuk
+                         kolom yang cuma muncul saat pembagian bus & kamar dinyalakan.
+                         Dua kolom sempit di depan dulu dibiarkan kosong dan kolom L/P
+                         tidak berjudul sama sekali — jadi pilihan "L / P?" di bawahnya
+                         tidak menyatakan sedang menanyakan apa. --}}
+                    <div class="row g-2 d-none d-lg-flex ps-kepala-kolom">
+                        <div class="col-auto text-center" style="width:2.9rem">
+                            <span class="orcha-label-kecil" title="Nomor urut">No</span>
+                        </div>
+                        {{-- Judul kolom hati memakai cip yang sama dengan isinya, bukan
+                             ikon telanjang. Kolomnya cuma selebar 1,7rem sehingga tidak
+                             ada kata yang muat; ikon tanpa cip tidak punya teks maupun
+                             latar, jadi alat ukur menandainya petak kosong 27x33 —
+                             terukur, bukan dikira. Cipnya sekaligus memberi tahu bahwa
+                             yang muncul di bawahnya memang berbentuk cip. --}}
+                        <div class="col-auto text-center" style="width:1.7rem">
+                            <span class="ps-tanda-belum" title="Kolom data riwayat kesehatan">
+                                <i class="bi bi-heart-pulse"></i>
+                            </span>
+                        </div>
                         <div class="col"><span class="orcha-label-kecil">Nama peserta</span></div>
                         <div class="col-4"><span class="orcha-label-kecil">Titik jemput</span></div>
-                        <div class="col-auto" style="width:5.4rem"></div>
+                        <div class="col-12 col-lg-2">
+                            <span class="orcha-label-kecil" title="Dipakai membagi kamar">L / P</span>
+                        </div>
+                        @if ($bagiKelompok)
+                            <div class="col-6 col-lg-2"><span class="orcha-label-kecil">Bus</span></div>
+                            <div class="col-6 col-lg-1"><span class="orcha-label-kecil">Kursi</span></div>
+                            <div class="col-12 col-lg-2"><span class="orcha-label-kecil">Kamar</span></div>
+                        @endif
+                        <div class="col-auto text-end" style="width:5.4rem">
+                            <span class="orcha-label-kecil">Aksi</span>
+                        </div>
                     </div>
 
                     @foreach ($barisPeserta as $urutan => $baris)
@@ -391,6 +625,12 @@ Daftar Peserta || lemon
                                 @if ($sudah)
                                     <i class="bi bi-heart-pulse-fill orcha-tanda-sehat"
                                         title="Data kesehatannya sudah masuk. Mengubah ejaan namanya memutus kaitan itu."></i>
+                                @elseif (filled($baris['nama'] ?? null))
+                                    <span class="ps-tanda-belum" title="Data kesehatannya belum masuk.">
+                                        <i class="bi bi-heart"></i>
+                                    </span>
+                                @else
+                                    <span class="ps-tanda-belum" title="Kursi yang belum ada namanya.">&middot;</span>
                                 @endif
                             </div>
 
@@ -497,7 +737,7 @@ Daftar Peserta || lemon
                                  pesertanya sudah mengisi. Yang tampil karenanya bukan
                                  kotak kosong yang harus diisi 120 kali, melainkan
                                  beberapa yang tersisa. --}}
-                            <div class="col-12 col-md-2">
+                            <div class="col-12 col-lg-2">
                                 <select class="dsb-isian pst-kelamin"
                                     wire:model="barisPeserta.{{ $urutan }}.jenis_kelamin"
                                     title="Dipakai membagi kamar. Perempuan tidak pernah disatukan dengan laki-laki oleh pembagian otomatis.">
@@ -518,7 +758,7 @@ Daftar Peserta || lemon
                                  harus diabaikan mata. Untuk study tour 120 orang,
                                  inilah yang dikerjakan seminggu sebelum berangkat. --}}
                             @if ($bagiKelompok)
-                                <div class="col-6 col-md-2">
+                                <div class="col-6 col-lg-2">
                                     <input type="text" class="dsb-isian"
                                         wire:model="barisPeserta.{{ $urutan }}.bus"
                                         value="{{ $baris['bus'] ?? '' }}"
@@ -531,14 +771,14 @@ Daftar Peserta || lemon
                                      keduanya tidak bisa dipakai lagi: yang satu
                                      dipakai memanggil kelompok di parkiran, yang
                                      lain menggambar petak tempat duduk. --}}
-                                <div class="col-6 col-md-1">
+                                <div class="col-6 col-lg-1">
                                     <input type="text" inputmode="numeric" class="dsb-isian"
                                         wire:model="barisPeserta.{{ $urutan }}.kursi"
                                         value="{{ $baris['kursi'] ?? '' }}"
                                         maxlength="10" placeholder="Kursi">
                                 </div>
 
-                                <div class="col-12 col-md-2">
+                                <div class="col-12 col-lg-2">
                                     <input type="text" class="dsb-isian"
                                         wire:model="barisPeserta.{{ $urutan }}.kamar"
                                         value="{{ $baris['kamar'] ?? '' }}"

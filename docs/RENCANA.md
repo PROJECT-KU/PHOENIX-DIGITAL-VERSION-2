@@ -235,6 +235,49 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
              (position:fixed + penempatan dihitung), dan itu pekerjaan sendiri.
 ```
 
+- **[SELESAI 13 Des 2026] Layar formulir Peserta dirapikan** — dari dua tangkapan
+  layar pemilik proyek: "perbaiki tampilan ini supaya rapi dan menarik serta
+  clean, pastikan jangan ada space kosong", lalu "button simpan kenapa ada 2?".
+  Yang diperbaiki, masing-masing dengan angkanya:
+  input berkas bawaan peramban → kotak `.ps-unggah` berbahasa dsb-*;
+  kaki kedua blok jadi bar bertint (sisa ruang kanan 1px, dulu petak putih
+  dua pertiga blok); dasar kedua blok rata lewat kotak tempelan yang memanjang,
+  BUKAN kaki yang ditambat (bedaDasar 0px di 1024/1280/1470);
+  tiap kolom daftar berjudul, dan judulnya sejajar persis (geser
+  `[0,0,0,0,0,0]`, dulu 8px);
+  penanda kesehatan jadi cip tiga keadaan (dulu `wadahKosong=2`, kotak 27×24);
+  baris peserta memakai bentuk kartu sampai 992px bukan 768px (titik jemput
+  dulu 126px padahal "Terminal Giwangan" butuh 162px);
+  contoh isi berkas jadi daftar berlabel di <576px ("Menggantikan" dulu
+  terpotong di 54px);
+  dan tombol simpan di kepala DIHAPUS — kaki daftarnya sticky, jadi salinan itu
+  cuma membuat dua tombol berwarna penuh terlihat bersamaan.
+  Tujuh angka BERSIH di 320/390/575/576/768/991/1024/1280/1470, dua keadaan
+  (pembagian bus & kamar mati dan menyala). Dijaga `OrchaLayarPesertaRapiTest`
+  (12 uji), empat mutasi diuji dan semuanya menggigit.
+
+- **[RINGAN] peserta.blade.php — kisi Bootstrap barisnya kelebihan kolom di ≥lg
+  saat pembagian bus & kamar menyala.** `col`(nama) + `col-4` + `col-lg-2`(L/P)
+  + `col-lg-2`(bus) + `col-lg-1`(kursi) + `col-lg-2`(kamar) sudah 11 dari 12,
+  ditambah tiga kolom `col-auto` berlebar tetap (2,9 + 1,7 + 5,4rem). Barisnya
+  karena itu patah ke baris kedua di lebar menengah. TIDAK dikerjakan sekarang:
+  tujuh angka bersih di semua lebar yang diukur dan tidak ada teks yang
+  terpotong — patahannya rapi, cuma tidak disengaja. Munculkan: buka layar
+  peserta pada pendaftaran yang sudah punya pembagian, lebar 1024. Rugi: cuma
+  kurang rapi. Kalau dikerjakan: turunkan `col-4` jadi `col-3` atau pindahkan
+  bus/kursi/kamar ke baris keduanya sendiri secara sengaja.
+
+- **[CATATAN ALAT] `ukur.mjs` dipanggil dari zsh: lebarnya WAJIB dipisah dua
+  kata sendiri.** zsh tidak memecah `$var` yang tidak dikutip, jadi
+  `set -- $wh; ukur.mjs … $1 $2` mengirim `"320 568"` sebagai SATU argumen.
+  `Number("320 568")` = NaN, `Emulation.setDeviceMetricsOverride` diam-diam
+  tidak berlaku, dan tiap lebar melaporkan `lebar=756` + `TIDAK SAH`. Habis
+  waktu lebih dari sepuluh menit mencurigai Chrome. Pakai
+  `w=${arg%%:*}; h=${arg##*:}` atau `${=wh}`.
+  Hal kedua yang nyata: tunggu sampai `/json/list` punya TEPAT SATU target
+  bertipe `page` sebelum memanggil `ukur.mjs` — `/json/version` menjawab lebih
+  awal, dan pada saat itu targetnya belum mantap.
+
 ## Catatan yang tidak boleh hilang
 
 - **[RINGAN] Dua kelas berbeda untuk benda yang sama: kotak "alamat + perbuatan".**
