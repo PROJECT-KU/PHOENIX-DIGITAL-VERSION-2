@@ -315,9 +315,16 @@ Detail Pendaftaran || lemon
         align-items: start; gap: 14px;
     }
 
+    /* Satu BILAH bertint, bukan dua benda yang dipisah garis.
+
+       Isinya memang berjauhan — keterangan di kiri, tombol di kanan — dan di
+       layar lebar jaraknya sampai ratusan piksel. Di atas latar putih itu
+       terbaca sebagai lubang; di atas bilah bertint ia terbaca sebagai satu
+       benda yang isinya di kedua ujung. Yang berubah cuma latarnya. */
     .pd-bantu-kaki {
         display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
-        padding-top: 14px; border-top: 1px dashed var(--dsb-tepi);
+        padding: 11px 14px;
+        border: 1px solid var(--dsb-tepi); border-radius: 13px; background: #f8fafc;
     }
 
     /* Angka yang akan ditagihkan, di luar <select> supaya tidak bisa
@@ -330,26 +337,107 @@ Detail Pendaftaran || lemon
     /* margin-left:auto, bukan justify-content:space-between pada induknya:
        saat angkanya belum ada, barisnya TIDAK merender apa pun di kiri, dan
        space-between lalu melempar tombolnya ke kiri. */
-    .pd-bantu-tombol { display: flex; align-items: center; gap: 9px; margin-left: auto; }
+    /* flex-wrap WAJIB di sini.
 
+       Tanpa itu tombolnya tidak punya pilihan selain MENYUSUT, dan di 390px
+       ketiganya berbagi ±320px: labelnya meluber keluar kotaknya dan saling
+       menimpa — "Buatkan Tag", "Surat tagihan (P", "Tutup". Ketujuh angka
+       kerapian baku TIDAK menangkapnya, karena yang bertabrakan teksnya,
+       bukan kotaknya. */
+    .pd-bantu-tombol {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-left: auto;
+    }
+
+    /* Tagihan yang SUDAH jadi: panel tersendiri, bukan lanjutan borangnya.
+
+       Keadaannya memang lain — borang di atas masih bisa diubah, yang ini
+       sudah terbit di DOKU dan tidak bisa ditarik. Dulu keduanya satu
+       tumpukan putih yang cuma dipisah garis putus-putus, jadi batas antara
+       "masih bisa diubah" dan "sudah terkirim ke gerbang" tidak terbaca. */
     .pd-tagihan {
-        margin-top: 16px; padding-top: 16px; border-top: 1px dashed var(--dsb-tepi);
+        margin-top: 16px; padding: 14px 15px;
+        border: 1px solid #c7ecd8; border-radius: 14px; background: #f6fcf9;
         display: flex; flex-direction: column; gap: 11px;
     }
+
     .pd-tagihan-atas { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+
+    /* Tenggatnya ke ujung kanan: kepala panel lalu berisi di kedua ujungnya,
+       bukan empat lencana berkerumun di kiri dengan separuh baris kosong. */
+    .pd-tagihan-tenggat { margin-left: auto; }
+
+    /* Fakta tagihannya jadi PETAK berlabel yang mengisi lebar.
+
+       Bentuknya sengaja sama dengan rak pecahan di kartu Uang Masuk: dua
+       tempat yang menjawab pertanyaan sejenis — "berapa, dari mana angkanya"
+       — tidak perlu dipelajari dua kali. Dituliskan sendiri di sini, tidak
+       memakai kelas kartu sebelah, supaya kedua layar bisa berubah
+       masing-masing tanpa saling menyeret. */
+    .pd-tagihan-rak {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+        gap: 8px;
+    }
+    .pd-tagihan-rak .petak {
+        display: flex; flex-direction: column; gap: 1px; min-width: 0;
+        padding: 8px 11px; border: 1px solid #d9eee4; border-radius: 11px; background: #fff;
+    }
+    .pd-tagihan-rak .lbl {
+        font-size: .62rem; letter-spacing: .05em; text-transform: uppercase;
+        font-weight: 700; color: #2f7152;
+    }
+    .pd-tagihan-rak .nilai {
+        font-size: .9rem; font-weight: 800; color: var(--orc-tinta);
+        font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+    }
+    .pd-tagihan-rak .ket { font-size: .66rem; color: #5f7c6e; }
+    .pd-tagihan-rak .is-utama .nilai { color: #14683f; }
+
     .pd-tagihan-ket { margin: 0; color: var(--dsb-redup); font-size: .82rem; line-height: 1.55; }
+
+    /* Keterangan penutup jadi bilah selebar panel, bukan satu baris pendek
+       yang menyisakan dua pertiga baris kosong di kanannya. */
+    .pd-tagihan-nota {
+        display: flex; gap: 9px; align-items: flex-start;
+        padding: 9px 12px; border-radius: 11px; background: #fff; border: 1px solid #d9eee4;
+        color: #45635a; font-size: .78rem; line-height: 1.55;
+    }
+    .pd-tagihan-nota > i { color: #2f7152; margin-top: 1px; }
+    /* flex:1 supaya paragrafnya MERENTANG selebar bilahnya. Tanpa ini ia
+       menyusut seukuran teksnya, dan di layar lebar barisnya berhenti 207px
+       sebelum tepi — terukur di 1920. Latarnya memang tetap penuh, tapi
+       teks yang berhenti di tengah bilah terbaca sebagai bilah yang
+       separuhnya kosong. */
+    .pd-tagihan-nota p { margin: 0; flex: 1 1 auto; min-width: 0; }
 
     /* Tautannya ditampilkan UTUH, bukan disembunyikan di balik tombol salin.
        Admin yang menyalin lalu menempel ke WhatsApp perlu bisa memastikan
        yang tersalin memang tautan pembayaran, bukan sisa papan klip
        sebelumnya — dan kalau penyalinnya gagal, masih ada yang bisa diblok
-       dengan tetikus. */
+       dengan tetikus.
+
+       "Lihat Halamannya" PINDAH ke dalam kotaknya. Tautannya cuma mengisi
+       separuh kotak dan separuh sisanya kosong melompong; tombol yang menuju
+       alamat yang sama persis itulah isi yang paling pantas menempatinya —
+       dan deret tombol di bawah berkurang satu, jadi dua yang tersisa bisa
+       mengisi barisnya tanpa sisa. */
     .pd-tagihan-tautan {
-        background: #f8fafc; border: 1px solid var(--dsb-tepi); border-radius: 11px;
-        padding: 10px 13px; overflow-wrap: anywhere;
+        display: flex; align-items: center; gap: 10px;
+        background: #fff; border: 1px solid #d9eee4; border-radius: 11px;
+        padding: 7px 7px 7px 13px;
     }
-    .pd-tagihan-tautan code { color: #0f172a; font-size: .82rem; }
+    .pd-tagihan-tautan code {
+        flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere;
+        color: #0f172a; font-size: .82rem;
+    }
+    .pd-tagihan-tautan .dsb-tombol { flex: 0 0 auto; }
+
+    /* Dua tombol MENGISI barisnya. Kirim ke Pelanggan dua kali lebih lebar:
+       ia tindakan utama di sini, dan satu baris berisi dua tombol sama besar
+       membuat keduanya berhenti menunjuk mana yang dimaksud. */
     .pd-tagihan-tombol { display: flex; flex-wrap: wrap; gap: 9px; }
+    .pd-tagihan-tombol > * { flex: 1 1 auto; min-width: 0; justify-content: center; }
+    .pd-tagihan-tombol > .pd-tombol-wa { flex-grow: 2; }
 
     /* Hijaunya terlihat tanpa harus di-hover, sama dengan layar Pembatalan. */
     .pd-tombol-wa { background: #16a34a; color: #fff; border-color: transparent; }
@@ -359,13 +447,30 @@ Detail Pendaftaran || lemon
     }
 
     @media (max-width: 575.98px) {
-        /* Di ponsel angkanya naik ke barisnya sendiri dan tombolnya
-           melebar penuh — tombol 1/3 lebar di 390px tidak muat teksnya. */
-        .pd-bantu-tombol { width: 100%; margin-left: 0; }
+        /* Tindakan utamanya selebar penuh, dua sisanya berbagi baris
+           berikutnya — 2+1, bukan tiga berdesakan.
 
-        .pd-bantu-tombol > *, .pd-tagihan-tombol > * {
-            flex: 1 1 auto; min-width: 0; justify-content: center;
+           calc(50% - 5px), bukan 50%: gap 9px ikut menghitung lebar baris,
+           jadi dua item 50% berjumlah 100%+9px dan membungkus satu per
+           baris. Patokan yang sama dipakai bilah perbuatan di kepala. */
+        .pd-bantu-tombol { width: 100%; margin-left: 0; }
+        .pd-bantu-tombol > * {
+            flex: 1 1 calc(50% - 5px); min-width: 0; justify-content: center;
         }
+        .pd-bantu-tombol > .is-utama { flex-basis: 100%; }
+
+        /* Kotak tautan bertumpuk. Berdampingan, alamatnya tinggal ±120px —
+           dan alamat pembayaran adalah hal yang paling perlu terbaca utuh
+           sebelum disalin. */
+        .pd-tagihan-tautan { flex-direction: column; align-items: stretch; padding: 10px 11px; }
+        .pd-tagihan-tautan .dsb-tombol { justify-content: center; }
+
+        .pd-tagihan-tombol > * { flex: 1 1 100%; }
+
+        /* Begitu kepalanya membungkus, tenggatnya tidak lagi "di ujung kanan
+           baris yang sama" melainkan satu lencana menggantung sendirian di
+           kanan baris keduanya. Di sini ia ikut rata kiri. */
+        .pd-tagihan-tenggat { margin-left: 0; }
     }
 
     /* ===== Deret lencana di kepala ===== */
@@ -2914,7 +3019,13 @@ Detail Pendaftaran || lemon
                                                     ? (int) preg_replace('/\D/', '', $bantuNominal)
                                                     : null,
                                             ]) }}">
-                                            <i class="bi bi-file-earmark-text"></i><span>Surat tagihan (PDF)</span>
+                                            {{-- Bentuk pendek di bawah 576px: berbagi baris dengan
+                                                 "Tutup", slotnya cuma 119px di 390 dan 85px di 320,
+                                                 sementara labelnya butuh 138px. Pola yang sama
+                                                 dipakai bilah perbuatan di kepala halaman. --}}
+                                            <i class="bi bi-file-earmark-text"></i>
+                                            <span class="pd-teks-panjang">Surat tagihan (PDF)</span>
+                                            <span class="pd-teks-pendek">PDF</span>
                                         </a>
 
                                         <button type="button" wire:click="tutupBantuBayar" class="dsb-tombol is-lembut">
@@ -2932,40 +3043,70 @@ Detail Pendaftaran || lemon
                                     @endphp
 
                                     <div class="pd-tagihan">
+                                        {{-- Kepala panel berisi di KEDUA ujungnya: keadaannya
+                                             di kiri, tenggatnya di kanan. Dulu empat lencana
+                                             berjajar di kiri dan separuh barisnya kosong. --}}
                                         <div class="pd-tagihan-atas">
                                             <span class="dsb-lencana is-hijau">
                                                 <i class="bi bi-check-circle-fill"></i>Tautan siap dikirim
                                             </span>
-                                            <span class="dsb-lencana is-abu">{{ $tagihanDoku['nominal_teks'] ?? '' }}</span>
-                                            @if (! empty($tagihanDoku['metode_label']))
-                                                <span class="dsb-lencana is-biru">
-                                                    <i class="bi bi-credit-card-2-back"></i>{{ $tagihanDoku['metode_label'] }}
-                                                </span>
-                                            @endif
                                             @if ($mati)
-                                                <span class="dsb-lencana is-kuning">
+                                                <span class="dsb-lencana is-kuning pd-tagihan-tenggat">
                                                     <i class="bi bi-hourglass-split"></i>Berlaku sampai {{ $mati->translatedFormat('H:i') }}
                                                 </span>
                                             @endif
                                         </div>
 
-                                        {{-- Nominalnya diterangkan, tidak cuma disebut.
+                                        {{-- Fakta tagihannya jadi PETAK berlabel, bukan deretan
+                                             lencana ditambah satu kalimat.
 
-                                             Kode unik membuat angka yang ditagih tidak
-                                             bulat, dan admin yang membacakannya ke
-                                             pelanggan lewat telepon perlu tahu 257-nya
-                                             dari mana — kalau tidak, yang ia lakukan
-                                             adalah membulatkannya. --}}
-                                        @if (! empty($tagihanDoku['kode_unik']))
-                                            <p class="pd-tagihan-ket">
-                                                {{ 'Rp '.number_format((int) ($tagihanDoku['nominal_pokok'] ?? 0), 0, ',', '.') }}
-                                                + {{ $tagihanDoku['kode_unik'] }} kode unik. Angka kode unik itu yang
-                                                membuat transfer ini bisa dikenali sendiri oleh sistem — jangan dibulatkan.
-                                            </p>
-                                        @endif
+                                             Nominalnya diterangkan, tidak cuma disebut: kode unik
+                                             membuat angka yang ditagih tidak bulat, dan admin yang
+                                             membacakannya lewat telepon perlu tahu 1256-nya dari
+                                             mana — kalau tidak, yang ia lakukan adalah
+                                             membulatkannya, dan transfer yang dibulatkan tidak
+                                             dikenali sendiri oleh sistem. --}}
+                                        <div class="pd-tagihan-rak">
+                                            <div class="petak is-utama">
+                                                <span class="lbl">Yang ditransfer</span>
+                                                <strong class="nilai">{{ $tagihanDoku['nominal_teks'] ?? '—' }}</strong>
+                                                <span class="ket">angka ini persis</span>
+                                            </div>
 
+                                            @if (! empty($tagihanDoku['kode_unik']))
+                                                <div class="petak">
+                                                    <span class="lbl">Asalnya</span>
+                                                    <strong class="nilai">
+                                                        {{ 'Rp '.number_format((int) ($tagihanDoku['nominal_pokok'] ?? 0), 0, ',', '.') }}
+                                                        + {{ $tagihanDoku['kode_unik'] }}
+                                                    </strong>
+                                                    <span class="ket">tagihan + kode unik</span>
+                                                </div>
+                                            @endif
+
+                                            @if (! empty($tagihanDoku['metode_label']))
+                                                <div class="petak">
+                                                    <span class="lbl">Lewat</span>
+                                                    <strong class="nilai">{{ $tagihanDoku['metode_label'] }}</strong>
+                                                    <span class="ket">halamannya langsung ke sini</span>
+                                                </div>
+                                            @endif
+                                        </div>
+
+                                        {{-- "Lihat Halamannya" duduk DI DALAM kotak tautannya.
+
+                                             Tautannya cuma mengisi separuh kotak; tombol yang
+                                             menuju alamat yang sama persis itulah isi yang paling
+                                             pantas menempati sisanya. Deret tombol di bawah pun
+                                             berkurang satu, jadi dua yang tersisa mengisi
+                                             barisnya tanpa sisa. --}}
                                         <div class="pd-tagihan-tautan">
                                             <code>{{ $tagihanDoku['url'] ?? '' }}</code>
+                                            <a href="{{ $tagihanDoku['url'] ?? '#' }}" target="_blank" rel="noopener"
+                                                class="dsb-tombol is-lembut" style="--ikon: #64748b"
+                                                title="Buka halaman bayarnya sendiri untuk memastikan channel-nya sudah benar">
+                                                <i class="bi bi-box-arrow-up-right"></i><span>Lihat Halamannya</span>
+                                            </a>
                                         </div>
 
                                         <div class="pd-tagihan-tombol">
@@ -2981,18 +3122,17 @@ Detail Pendaftaran || lemon
                                                     <i class="bi bi-whatsapp"></i><span>Kirim ke Pelanggan</span>
                                                 </a>
                                             @endif
-
-                                            <a href="{{ $tagihanDoku['url'] ?? '#' }}" target="_blank" rel="noopener"
-                                                class="dsb-tombol is-lembut" style="--ikon: #64748b"
-                                                title="Buka halaman bayarnya sendiri untuk memastikan channel-nya sudah benar">
-                                                <i class="bi bi-box-arrow-up-right"></i><span>Lihat Halamannya</span>
-                                            </a>
                                         </div>
 
-                                        <p class="pd-tagihan-ket">
-                                            Uangnya tercatat sendiri begitu pelanggan membayar — tidak perlu dicatat
-                                            lagi lewat <em>Catat Uang Masuk</em>.
-                                        </p>
+                                        <div class="pd-tagihan-nota">
+                                            <i class="bi bi-info-circle-fill"></i>
+                                            <p>
+                                                Jangan dibulatkan — angka kode uniknya yang membuat transfer ini
+                                                dikenali sendiri oleh sistem. Uangnya pun tercatat sendiri begitu
+                                                pelanggan membayar, tidak perlu dicatat lagi lewat
+                                                <em>Catat Uang Masuk</em>.
+                                            </p>
+                                        </div>
                                     </div>
                                 @endif
                             </div>

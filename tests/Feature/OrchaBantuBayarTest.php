@@ -230,11 +230,25 @@ test('hasilnya menyebut tautan, nominal, dan batas waktunya', function () {
 
     $layar->assertSee('https://sandbox.doku.com/checkout/link/abc123')
         ->assertSee('Rp 2.000.257')
-        ->assertSee('Virtual Account BCA')
-        // Kode uniknya diterangkan, bukan cuma ikut di total: admin yang
-        // membacakan angkanya lewat telepon akan membulatkannya kalau tidak
-        // tahu 257-nya dari mana.
-        ->assertSee('257 kode unik');
+        ->assertSee('Virtual Account BCA');
+
+    /*
+     | Kode uniknya DITERANGKAN, bukan cuma ikut di total: admin yang
+     | membacakan angkanya lewat telepon akan membulatkannya kalau tidak tahu
+     | 257-nya dari mana — dan transfer yang dibulatkan tidak dikenali sendiri
+     | oleh sistem, jadi uang yang sudah masuk tetap harus dicocokkan tangan.
+     |
+     | Diperiksa pada TIGA hal, bukan satu frasa: pokoknya, kode uniknya, dan
+     | larangan membulatkannya. Satu frasa gampang hilang saat kalimatnya
+     | ditata ulang — dan itu sudah terjadi sekali, saat rincian ini dipindah
+     | dari kalimat lepas menjadi petak berlabel.
+     */
+    $html = $layar->html();
+
+    expect($html)->toContain('Rp 2.000.000');            // pokoknya
+    expect($html)->toMatch('/\+\s*257/');                 // kode uniknya
+    expect($html)->toContain('tagihan + kode unik');     // dari mana angkanya
+    expect($html)->toContain('Jangan dibulatkan');       // akibatnya kalau tidak
 });
 
 test('pesan WhatsApp-nya memuat tautan, jumlah, dan batas waktunya', function () {
@@ -557,4 +571,93 @@ test('medan dan tombol dipisah dua baris, supaya dropdown tidak digencet tombol'
      | membungkus sendirian dengan separuh baris kosong di sebelahnya.
      */
     expect($html)->toMatch('/\.pd-bantu-medan\s*\{[^}]*repeat\(auto-fit,\s*minmax\(min\(260px,\s*100%\),\s*1fr\)\)/');
+});
+
+test('hasil tagihan jadi panel tersendiri dengan petak berlabel, bukan tumpukan baris', function () {
+    /*
+     | Dilaporkan pemilik proyek: "pastikan jangan sampai ada space kosong".
+     |
+     | Blok hasilnya dulu lima hal bertumpuk yang semuanya rata kiri —
+     | empat lencana, satu kalimat, kotak tautan, tiga tombol, satu catatan —
+     | dan masing-masing berhenti di tengah lebar kartu. Yang paling menganga
+     | kotak tautannya: selebar kartu, isinya separuh.
+     |
+     | Terukur sesudah dirapikan: sisa kosong di ujung kanan TIAP baris = 0px
+     | di 768/1280/1470/1920.
+     */
+    $html = Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->call('bukaBantuBayar')
+        ->set('bantuMetode', 'VIRTUAL_ACCOUNT_BCA')
+        ->call('buatkanTagihan')
+        ->html();
+
+    // Keadaannya beda dari borang di atasnya — yang ini sudah terbit di DOKU
+    // dan tidak bisa ditarik — jadi panelnya pun beda.
+    expect($html)->toMatch('/\.pd-tagihan\s*\{[^}]*background:\s*#f6fcf9/');
+
+    foreach (['Yang ditransfer', 'Asalnya', 'Lewat'] as $label) {
+        expect($html)->toContain('<span class="lbl">'.$label.'</span>');
+    }
+
+    // Raknya mengisi lebar sendiri dan menumpuk saat sempit, tanpa media
+    // query. min() di dalamnya bukan hiasan: minmax(190px, …) lantai MUTLAK
+    // dan melebihi panelnya di lebar ponsel.
+    expect($html)->toMatch('/\.pd-tagihan-rak\s*\{[^}]*repeat\(auto-fit,\s*minmax\(min\(190px,\s*100%\),\s*1fr\)\)/');
+});
+
+test('"Lihat Halamannya" mengisi kotak tautan, bukan berdiri di deret tombol', function () {
+    $html = Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->call('bukaBantuBayar')
+        ->call('buatkanTagihan')
+        ->html();
+
+    /*
+     | Tautannya cuma mengisi separuh kotak. Tombol yang menuju alamat yang
+     | SAMA PERSIS itulah isi yang paling pantas menempati sisanya — dan
+     | deret tombol di bawah berkurang satu, jadi dua yang tersisa mengisi
+     | barisnya tanpa sisa.
+     |
+     | Diperiksa pada urutannya di dalam kotak, bukan sekadar "ada di
+     | halaman": sebelum ini ia juga ada, cuma di tempat yang salah.
+     */
+    expect($html)->toMatch('/pd-tagihan-tautan.*?<code>.*?<\/code>.*?Lihat Halamannya.*?<\/div>/s');
+
+    // Dan kotaknya memang baris, bukan tumpukan.
+    expect($html)->toMatch('/\.pd-tagihan-tautan\s*\{[^}]*display:\s*flex/');
+});
+
+test('tombol tidak pernah menyusut sampai labelnya meluber di layar sempit', function () {
+    /*
+     | Cacat yang ditemukan saat mengukur, bukan diduga: di 390px ketiga
+     | tombol berbagi ±320px dan labelnya meluber keluar kotaknya sampai
+     | saling menimpa — "Buatkan Tag", "Surat tagihan (P", "Tutup".
+     |
+     | KETUJUH angka kerapian baku melaporkan BERSIH untuk layar itu: yang
+     | bertabrakan teksnya, bukan kotaknya, dan tumpangTindih mengukur
+     | perpotongan kotak. Ketahuan dari probe scrollWidth > clientWidth —
+     | 138px dibutuhkan, 119px tersedia.
+     |
+     | Sebabnya .pd-bantu-tombol tidak punya flex-wrap, jadi tombolnya tidak
+     | punya pilihan selain menyusut.
+     */
+    $html = Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->call('bukaBantuBayar')
+        ->html();
+
+    expect($html)->toMatch('/\.pd-bantu-tombol\s*\{[^}]*flex-wrap:\s*wrap/');
+
+    // Tindakan utamanya selebar penuh, dua sisanya berbagi baris berikutnya.
+    expect($html)->toMatch('/\.pd-bantu-tombol > \*\s*\{[^}]*flex:\s*1 1 calc\(50% - 5px\)/');
+    expect($html)->toMatch('/\.pd-bantu-tombol > \.is-utama\s*\{\s*flex-basis:\s*100%/');
+
+    /*
+     | Bahkan dengan 50% pun "Surat tagihan (PDF)" tidak muat di 320px,
+     | jadi ia punya bentuk pendek — pola yang sama dengan bilah perbuatan
+     | di kepala halaman.
+     */
+    expect($html)->toContain('<span class="pd-teks-panjang">Surat tagihan (PDF)</span>');
+    expect($html)->toContain('<span class="pd-teks-pendek">PDF</span>');
 });
