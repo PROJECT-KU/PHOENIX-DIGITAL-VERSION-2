@@ -448,6 +448,17 @@ test('tombol bilah berpasangan dua-dua di layar sempit, dan Kembali tidak ikut m
         'tombol bilah tidak lagi berpasangan dua-dua di layar sempit');
 
     /*
+     | 1b. Tindakan utama memakai basis separuh baris juga, bukan auto.
+     |     Dengan auto, basisnya sekecil tulisannya dan tombol KETIGA ikut
+     |     muat di baris pertama — pasangannya berantakan dan "Kirim
+     |     WhatsApp" tinggal sendirian selebar baris penuh. Terukur di 575px:
+     |     41 154 256 229 229 467.
+     */
+    expect($html)->toMatch('/\.pd-bilah-isi > \.pd-bilah-utama \{ flex: 1 1 calc\(50% - 6px\)/',
+        'tindakan utama memakai basis auto — pasangan tombol akan berantakan '
+        .'dan tombol terakhir berdiri sendirian selebar baris');
+
+    /*
      | 2. Kembali dikecualikan DENGAN pemilih anak-langsung. Aturan basis di
      |    atas memakai dua kelas; .pd-bilah-kembali sendirian kalah khusus dan
      |    kalah diam-diam. Terpotret sekali dalam putaran ini: tombol panah
@@ -485,4 +496,53 @@ test('tombol bilah berpasangan dua-dua di layar sempit, dan Kembali tidak ikut m
         expect($html)->toContain('<span class="pd-teks-panjang">'.$panjang.'</span>');
         expect($html)->toContain('<span class="pd-teks-pendek">'.$pendek.'</span>');
     }
+});
+
+test('bilah perbuatan MENGISI lebarnya di tiap pita, tanpa sisa menganga di kanan', function () {
+    /*
+     | Keluhan pemilik proyek: "samping whatsapp masih ada space kosong".
+     |
+     | Enam tombolnya memakai 943px (116+185+190+116+125+171 ditambah lima
+     | jarak 8px) sementara lebar isi bilahnya TERUKUR begini:
+     |
+     |     768 → 655    1024 → 899    1200 → 768    1280 → 846
+     |     1470 → 1036  1920 → 1486   2560 → 2126
+     |
+     | Jadi dua hal sekaligus. Satu, di bawah ±1400px ia membungkus — dan
+     | yang membungkus sendirian di baris terakhir jadi satu tombol selebar
+     | layar. Dua, di atasnya ia muat tetapi menyisakan 92px di 1470, 542px
+     | di 1920, dan 1182px di 2560, menganga di kanan "Kirim WhatsApp".
+     |
+     | Pitanya karena itu DIUKUR, bukan dipilih dari daftar breakpoint
+     | bawaan, dan jumlah per barisnya habis dibagi enam supaya tidak pernah
+     | ada baris berisi satu: dua-dua di bawah 768, tiga-tiga sampai 1399,
+     | enam sebaris dengan flex-grow di atasnya.
+     |
+     | Dibuktikan di peramban pada 14 lebar — 320, 390, 575, 576, 767, 768,
+     | 1024, 1200, 1280, 1399, 1400, 1470, 1920, 2560 — dan sisa kanannya
+     | NOL di keempat belasnya.
+     */
+    $html = Livewire::actingAs(adminUbahDaftar())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 9])
+        ->html();
+
+    // Pita lebar: enam sebaris, tumbuh mengisi sisa.
+    expect($html)->toMatch('/@media \(min-width: 1400px\) \{\s*\n\s*\.pd-bilah-isi > \.dsb-tombol,\s*\n\s*\.pd-bilah-isi > \.pd-laci \{[^}]*flex: 1 1 auto/',
+        'tombol di layar lebar kembali memakai lebar sewajarnya — sisa 92px '
+        .'di 1470 dan 1182px di 2560 akan menganga lagi di kanan');
+
+    // Pita tengah: tiga sebaris, dua baris penuh.
+    expect($html)->toMatch('/@media \(min-width: 768px\) and \(max-width: 1399\.98px\) \{\s*\n\s*\.pd-bilah-isi > \.dsb-tombol,\s*\n\s*\.pd-bilah-isi > \.pd-laci \{[^}]*flex: 1 1 calc\(33\.333% - 6px\)/',
+        'pita tengah hilang — enam tombol akan membungkus 5+1 dan yang '
+        .'sendirian melebar sepenuh baris');
+
+    /*
+     | Laci <details> ikut tumbuh, jadi <summary>-nya WAJIB selebar
+     | induknya. Tanpa itu tombol Ubah dan Unduh tergambar sekecil
+     | tulisannya di dalam slot yang sudah melebar — lubang di dalam
+     | lubang, dan justru di dua tombol yang paling mudah luput karena
+     | keduanya <details>, bukan <button>.
+     */
+    expect(substr_count($html, '.pd-bilah-isi > .pd-laci > summary { width: 100%'))->toBe(3,
+        'ada pita lebar yang lacinya tidak ikut melebar');
 });

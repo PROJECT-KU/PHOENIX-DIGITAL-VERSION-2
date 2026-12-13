@@ -174,7 +174,46 @@ Detail Pendaftaran || lemon
         .pd-keadaan { flex: 1 1 100%; justify-content: space-between; }
         .pd-pilih-status { flex: 1 1 auto; min-width: 0; max-width: 60%; }
     }
-    /* Di bawah 576px: DUA tombol sebaris, bukan satu.
+    /* Tiga pita lebar, dan batasnya DIUKUR — bukan dipilih dari daftar
+       breakpoint bawaan.
+
+       Enam tombolnya memakai 943px (116+185+190+116+125+171, plus lima jarak
+       8px). Lebar isi bilahnya terukur begini:
+
+           768 → 655    1024 → 899    1200 → 768    1280 → 846
+           1470 → 1036  1920 → 1486   2560 → 2126
+
+       Jadi satu baris baru muat mulai ±1400px. Di bawah itu ia MEMBUNGKUS,
+       dan yang membungkus sendirian di baris terakhir jadi satu tombol
+       selebar layar. Karena itu jumlah per barisnya ditentukan, bukan
+       dibiarkan: tiga-tiga di tengah, dua-dua di sempit — keduanya habis
+       dibagi enam, jadi tidak pernah ada baris yang isinya cuma satu. */
+
+    /* ≥1400px: enam sebaris, MENGISI penuh.
+
+       flex: 1 1 auto, bukan lebar sewajarnya. Dengan lebar sewajarnya ada
+       sisa 92px di 1470, 542px di 1920, dan 1182px di 2560 — menganga di
+       kanan "Kirim WhatsApp", dan itu yang dipotret pemilik proyek. Sisa itu
+       sekarang dibagi rata ke keenam tombol, jadi lebarnya tetap sebanding
+       dengan panjang namanya dan tidak ada yang menganga. */
+    @media (min-width: 1400px) {
+        .pd-bilah-isi > .dsb-tombol,
+        .pd-bilah-isi > .pd-laci { flex: 1 1 auto; min-width: 0; justify-content: center; }
+        .pd-bilah-isi > .pd-laci > summary { width: 100%; justify-content: center; }
+    }
+
+    /* 768–1399.98px: tiga sebaris, dua baris penuh.
+
+       Sepertiga dari 655 (lebar tersempit di pita ini) = 213px, dan nama
+       terpanjang — "Bagi Kursi & Kamar" — memakai 190px. Muat tanpa
+       memendekkan namanya, jadi di pita ini namanya TIDAK dipendekkan. */
+    @media (min-width: 768px) and (max-width: 1399.98px) {
+        .pd-bilah-isi > .dsb-tombol,
+        .pd-bilah-isi > .pd-laci { flex: 1 1 calc(33.333% - 6px); min-width: 0; justify-content: center; }
+        .pd-bilah-isi > .pd-laci > summary { width: 100%; justify-content: center; }
+    }
+
+    /* Di bawah 768px: DUA tombol sebaris, bukan satu.
 
        Bentuk lamanya flex: 1 1 auto, dan di 390px itu berarti tiap tombol
        melebar sendiri sampai hampir selalu memakan satu baris penuh: enam
@@ -187,10 +226,16 @@ Detail Pendaftaran || lemon
        membungkus satu per baris lagi — gagal dengan cara yang terlihat persis
        seperti sebelum dibetulkan. Dikurangi 6, bukan 4, supaya pembulatan
        sub-piksel tidak menjatuhkannya kembali. */
-    @media (max-width: 575.98px) {
+    @media (max-width: 767.98px) {
         .pd-bilah-isi > .dsb-tombol,
         .pd-bilah-isi > .pd-laci { flex: 1 1 calc(50% - 6px); min-width: 0; justify-content: center; }
         .pd-bilah-isi > .pd-laci > summary { width: 100%; justify-content: center; }
+    }
+
+    /* Hanya di bawah 576px namanya dipendekkan dan Kembali jadi ikon saja.
+       Di 576–767 separuh baris masih ≥231px — nama panjangnya muat, jadi
+       tidak ada alasan memendekkannya. */
+    @media (max-width: 575.98px) {
         .pd-bilah-isi > .dsb-tombol { padding-left: 12px; padding-right: 12px; }
 
         /* Kembali menyusut jadi ikon saja — ia jalan keluar, bukan tindakan
@@ -205,8 +250,16 @@ Detail Pendaftaran || lemon
            lubang yang sedang dibetulkan, dibuat oleh perbaikannya sendiri. */
         .pd-bilah-isi > .pd-bilah-kembali { flex: 0 0 auto; }
 
-        /* Tindakan utama mengisi sisa baris pertama di sebelah Kembali. */
-        .pd-bilah-isi > .pd-bilah-utama { flex: 1 1 auto; }
+        /* Tindakan utama mengisi sisa baris pertama di sebelah Kembali.
+
+           Basisnya tetap separuh baris, bukan auto. Dengan auto basisnya
+           sekecil tulisannya, dan di 575px tombol KETIGA ikut muat di baris
+           pertama — pasangannya berantakan dan "Kirim WhatsApp" tinggal
+           sendirian di baris terakhir selebar 467px. Terukur dalam putaran
+           ini: 41 154 256 229 229 467. Dengan basis separuh, tombol ketiga
+           tidak pernah muat, dan grow-nya tetap membuatnya menyerap sisa di
+           sebelah Kembali yang cuma selebar ikon. */
+        .pd-bilah-isi > .pd-bilah-utama { flex: 1 1 calc(50% - 6px); }
 
         /* Nama panjang punya bentuk pendek, bukan dipotong.
            Dipotong, "Bagi Kursi & Kam…" terbaca sebagai layar yang rusak;
