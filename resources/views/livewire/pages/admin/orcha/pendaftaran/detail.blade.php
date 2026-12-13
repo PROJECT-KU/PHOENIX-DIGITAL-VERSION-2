@@ -144,6 +144,7 @@ Detail Pendaftaran || lemon
        lebar kosong di kanan nama"). Sekarang keberatan itu terjawab oleh
        isi, bukan oleh menyatukan dua hal yang berbeda jenis. */
     .pd-keadaan-kepala { align-self: flex-start; }
+    .pd-teks-pendek { display: none; }
     .pd-keadaan { display: inline-flex; align-items: center; gap: 9px; }
     .pd-keadaan .orcha-label-kecil { margin: 0; white-space: nowrap; }
     .pd-pilih-status { width: auto; min-width: 170px; font-weight: 700; }
@@ -173,10 +174,45 @@ Detail Pendaftaran || lemon
         .pd-keadaan { flex: 1 1 100%; justify-content: space-between; }
         .pd-pilih-status { flex: 1 1 auto; min-width: 0; max-width: 60%; }
     }
+    /* Di bawah 576px: DUA tombol sebaris, bukan satu.
+
+       Bentuk lamanya flex: 1 1 auto, dan di 390px itu berarti tiap tombol
+       melebar sendiri sampai hampir selalu memakan satu baris penuh: enam
+       tombol jadi lima baris, ±330px tinggi yang harus dilewati SEBELUM satu
+       pun angka terlihat. Di layar 844px itu dua perlima halaman pertama
+       dipakai oleh perkakas.
+
+       Basisnya calc(50% - 6px), bukan 50%: jarak 8px di antara keduanya ikut
+       dihitung dari lebar baris. Dengan 50% mereka berjumlah 100% + 8px dan
+       membungkus satu per baris lagi — gagal dengan cara yang terlihat persis
+       seperti sebelum dibetulkan. Dikurangi 6, bukan 4, supaya pembulatan
+       sub-piksel tidak menjatuhkannya kembali. */
     @media (max-width: 575.98px) {
         .pd-bilah-isi > .dsb-tombol,
-        .pd-bilah-isi > .pd-laci { flex: 1 1 auto; justify-content: center; }
-        .pd-bilah-isi > .pd-laci > summary { width: 100%; }
+        .pd-bilah-isi > .pd-laci { flex: 1 1 calc(50% - 6px); min-width: 0; justify-content: center; }
+        .pd-bilah-isi > .pd-laci > summary { width: 100%; justify-content: center; }
+        .pd-bilah-isi > .dsb-tombol { padding-left: 12px; padding-right: 12px; }
+
+        /* Kembali menyusut jadi ikon saja — ia jalan keluar, bukan tindakan
+           yang dicari orang di layar ini, dan satu baris penuh untuknya
+           mendorong angka yang dicari ke bawah lipatan. Namanya tetap ada
+           lewat aria-label.
+
+           Pemilihnya HARUS ikut anak-langsung, .pd-bilah-isi > …: aturan
+           basis 50% di atas memakai dua kelas, jadi .pd-bilah-kembali
+           sendirian kalah khusus dan kalah. Terpotret sekali dalam putaran
+           ini — tombol panah kosong selebar setengah baris, yaitu persis
+           lubang yang sedang dibetulkan, dibuat oleh perbaikannya sendiri. */
+        .pd-bilah-isi > .pd-bilah-kembali { flex: 0 0 auto; }
+
+        /* Tindakan utama mengisi sisa baris pertama di sebelah Kembali. */
+        .pd-bilah-isi > .pd-bilah-utama { flex: 1 1 auto; }
+
+        /* Nama panjang punya bentuk pendek, bukan dipotong.
+           Dipotong, "Bagi Kursi & Kam…" terbaca sebagai layar yang rusak;
+           bentuk pendeknya tetap kalimat utuh. */
+        .pd-teks-panjang { display: none; }
+        .pd-teks-pendek { display: inline; }
     }
 
     /* ===== Bantu Bayar (DOKU) ===== */
@@ -704,8 +740,9 @@ Detail Pendaftaran || lemon
             <div class="dsb-kartu pd-bilah">
                 <div class="pd-bilah-isi">
                     <a href="{{ route('admin.orcha.pendaftaran') }}" wire:navigate
-                        class="dsb-tombol is-lembut" style="--ikon: #64748b">
-                        <i class="bi bi-arrow-left"></i><span>Kembali</span>
+                        class="dsb-tombol is-lembut pd-bilah-kembali" style="--ikon: #64748b"
+                        aria-label="Kembali ke daftar pendaftaran">
+                        <i class="bi bi-arrow-left"></i><span class="pd-teks-panjang">Kembali</span>
                     </a>
 
                         {{-- Dua tombol yang dipakai TIAP HARI tinggal di
@@ -731,9 +768,11 @@ Detail Pendaftaran || lemon
                         @if (! $lunas && ($pendaftaran['status'] ?? '') !== 'batal')
                             <button type="button" wire:click="bukaFormulirBayar"
                                 x-on:click="tab = 'uang'"
-                                class="dsb-tombol is-utama"
+                                class="dsb-tombol is-utama pd-bilah-utama"
                                 title="Untuk transfer yang dikabari lewat WhatsApp dan sudah Anda cocokkan dengan mutasi rekening">
-                                <i class="bi bi-cash-coin"></i><span>Catat Uang Masuk</span>
+                                <i class="bi bi-cash-coin"></i>
+                                <span class="pd-teks-panjang">Catat Uang Masuk</span>
+                                <span class="pd-teks-pendek">Catat Uang</span>
                             </button>
                         @endif
 
@@ -741,7 +780,9 @@ Detail Pendaftaran || lemon
                             <a href="{{ route('admin.orcha.pembagian', $pendaftaran['keberangkatan_id']) }}"
                                 wire:navigate class="dsb-tombol is-lembut" style="--ikon: #0284c7"
                                 title="Bagi tempat duduk bus dan kamar hotel untuk seluruh rombongan">
-                                <i class="bi bi-grid-3x3-gap"></i><span>Bagi Kursi &amp; Kamar</span>
+                                <i class="bi bi-grid-3x3-gap"></i>
+                                <span class="pd-teks-panjang">Bagi Kursi &amp; Kamar</span>
+                                <span class="pd-teks-pendek">Kursi &amp; Kamar</span>
                             </a>
                         @endif
 
@@ -853,7 +894,9 @@ Detail Pendaftaran || lemon
 
                     <button type="button" class="dsb-tombol is-aman" onclick="orchaBukaLembar('pilihanWa')"
                         title="Kirim pesan siap pakai lewat WhatsApp — nominalnya terisi sendiri">
-                        <i class="bi bi-whatsapp"></i><span>Kirim WhatsApp</span>
+                        <i class="bi bi-whatsapp"></i>
+                        <span class="pd-teks-panjang">Kirim WhatsApp</span>
+                        <span class="pd-teks-pendek">WhatsApp</span>
                     </button>
 
                 </div>

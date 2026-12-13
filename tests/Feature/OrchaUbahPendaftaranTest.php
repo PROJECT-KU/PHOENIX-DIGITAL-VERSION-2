@@ -419,3 +419,70 @@ test('tab mengisi lebar penuh, bukan tiga pil berkerumun di kiri', function () {
     expect($html)->toContain('pd-tab-pendek');
     expect($html)->toContain('Pemesan &amp; Catatan');
 });
+
+test('tombol bilah berpasangan dua-dua di layar sempit, dan Kembali tidak ikut melebar', function () {
+    /*
+     | Permintaan pemilik proyek, 13 Des 2026: "rapikan juga tombol bilah di
+     | 390px".
+     |
+     | Bentuk lamanya flex: 1 1 auto, dan di 390px itu berarti tiap tombol
+     | melebar sendiri sampai hampir selalu memakan satu baris penuh — enam
+     | tombol jadi lima baris, ±330px tinggi yang dilewati SEBELUM satu pun
+     | angka terlihat. Di layar 844px itu dua perlima halaman pertama dipakai
+     | oleh perkakas. Sesudah dibetulkan: tiga baris, dan halamannya 104px
+     | lebih pendek (2277 → 2173 terukur).
+     |
+     | Dua hal yang dijaga, keduanya BISA rusak tanpa terlihat rusak:
+     */
+    $html = Livewire::actingAs(adminUbahDaftar())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 9])
+        ->html();
+
+    /*
+     | 1. Basisnya dikurangi jaraknya. calc(50% - 6px), bukan 50%: jarak 8px
+     |    di antara dua tombol ikut dihitung dari lebar baris, jadi dengan 50%
+     |    keduanya berjumlah 100% + 8px dan membungkus satu per baris lagi —
+     |    gagal dengan cara yang terlihat PERSIS seperti sebelum dibetulkan.
+     */
+    expect($html)->toMatch('/\.pd-bilah-isi > \.dsb-tombol,\s*\n\s*\.pd-bilah-isi > \.pd-laci \{[^}]*flex: 1 1 calc\(50% - 6px\)/',
+        'tombol bilah tidak lagi berpasangan dua-dua di layar sempit');
+
+    /*
+     | 2. Kembali dikecualikan DENGAN pemilih anak-langsung. Aturan basis di
+     |    atas memakai dua kelas; .pd-bilah-kembali sendirian kalah khusus dan
+     |    kalah diam-diam. Terpotret sekali dalam putaran ini: tombol panah
+     |    kosong selebar setengah baris — lubang yang sedang dibetulkan,
+     |    dibuat oleh perbaikannya sendiri.
+     */
+    expect($html)->toMatch('/\.pd-bilah-isi > \.pd-bilah-kembali \{[^}]*flex: 0 0 auto/',
+        'pengecualian Kembali kalah khusus dari aturan basis 50% dan tidak '
+        .'akan pernah berlaku');
+
+    // Namanya tetap terbaca walau tulisannya disembunyikan di layar sempit.
+    expect($html)->toContain('aria-label="Kembali ke daftar pendaftaran"');
+
+    /*
+     | Nama panjang punya bentuk pendek, BUKAN dipotong: "Bagi Kursi & Kam…"
+     | terbaca sebagai layar yang rusak, sedangkan "Kursi & Kamar" tetap
+     | kalimat utuh. Bentuk panjangnya tetap ada di markup — yang berganti
+     | cuma mana yang tergambar.
+     */
+    $pasangan = [
+        'Catat Uang Masuk' => 'Catat Uang',
+        'Bagi Kursi &amp; Kamar' => 'Kursi &amp; Kamar',
+        'Kirim WhatsApp' => 'WhatsApp',
+    ];
+
+    /*
+     | Jarumnya markup BERKELAS, bukan teksnya saja.
+     |
+     | Terbukti perlu lewat uji mutasi: membuang bentuk pendek "Kursi &
+     | Kamar" tetap lolos, sebab bentuk panjangnya — "Bagi Kursi & Kamar" —
+     | memuat teks itu sebagai bagian dirinya. Penjaga yang tidak bisa
+     | dibuat merah tidak menjaga apa pun.
+     */
+    foreach ($pasangan as $panjang => $pendek) {
+        expect($html)->toContain('<span class="pd-teks-panjang">'.$panjang.'</span>');
+        expect($html)->toContain('<span class="pd-teks-pendek">'.$pendek.'</span>');
+    }
+});
