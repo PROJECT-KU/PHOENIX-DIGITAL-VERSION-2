@@ -101,7 +101,7 @@ function bayarSegalaCabang(): array
 
 function barisUangMasuk(array $ubah = []): array
 {
-    return array_merge([
+    $baris = array_merge([
         'id' => 9, 'kode' => 'OT-1711-UANG01', 'nama' => 'Bu Sri',
         'whatsapp' => '081234567890', 'email' => 'sri@contoh.test',
         'jumlah_peserta' => 4, 'pendamping_gratis' => 0, 'peserta_dibayar' => 4,
@@ -127,6 +127,28 @@ function barisUangMasuk(array $ubah = []): array
         ],
         'pembayaran' => bayarSegalaCabang(), 'pembatalan' => null,
     ], $ubah);
+
+    /*
+     | Penitipan alamat bukti, dan alasannya bukan kerapian.
+     |
+     | Http::fake() yang dipanggil KEDUA kali tidak menggantikan stub yang
+     | sudah terdaftar di beforeEach: yang cocok lebih dulu yang menang, dan
+     | stub beforeEach cocok untuk semua alamat. Tes yang memasang fake baru
+     | lalu memeriksa hasilnya karena itu memeriksa payload yang LAMA —
+     | gejalanya tes merah yang menuduh kode, bukan penyiapannya.
+     |
+     | Jadi penggantinya dititipkan di wadah, dan dibaca di sini — saat
+     | permintaannya benar-benar terjadi.
+     */
+    if (app()->bound('uji.bukti-uang-masuk')) {
+        foreach ($baris['pembayaran'] as $i => $satu) {
+            if (($satu['bukti'] ?? null) !== null) {
+                $baris['pembayaran'][$i]['bukti'] = app('uji.bukti-uang-masuk');
+            }
+        }
+    }
+
+    return $baris;
 }
 
 beforeEach(function () {
@@ -289,4 +311,59 @@ test('kaki kartu tidak menempel ke petak pembayaran terakhir', function () {
 
     // Dorongan ke dasar tidak boleh ikut dicabut saat memperbaiki jaraknya.
     expect($html)->toContain('.dsb-kartu-isi.is-tegak > :last-child { margin-top: auto; }');
+});
+
+/* ------------------- ALAMAT BUKTI & KEGAGALANNYA ------------------- */
+
+test('alamat bukti yang sudah lengkap dipakai apa adanya, tidak ditempeli asal Orcha', function () {
+    /*
+     | Cacat nyata, dan inilah yang dikeluhkan: ikon gambar pecah di kartu
+     | "Uang Masuk".
+     |
+     | Bukti transfer di Orcha pindah ke disk privat, dan alamatnya sekarang
+     | URL BERTANDA TANGAN yang sudah lengkap berikut host dan query —
+     | "https://orcha.test/berkas-rahasia/bukti-bayar/x.webp?expires=…".
+     | Menempelkan asal Orcha di depannya menghasilkan alamat ganda yang
+     | pasti 404, dan tanda tangannya pun rusak kalau query-nya ikut
+     | dipotong-potong.
+     |
+     | Jalur relatif yang lama TETAP harus ditempeli — gambar yang bukan
+     | rahasia (foto destinasi) masih dikirim sebagai "/storage/…", dan tes
+     | di atas menjaga cabang itu.
+     */
+    $alamat = 'https://orcha.test/berkas-rahasia/bukti-bayar/slip.webp'
+        .'?expires=1800000000&signature=abcdef1234567890';
+
+    app()->instance('uji.bukti-uang-masuk', $alamat);
+
+    $html = htmlUangMasuk();
+
+    expect($html)->toContain('data-bukti="'.e($alamat).'"')
+        // Asal Orcha TIDAK boleh menempel dua kali.
+        ->not->toContain('https://orcha.testhttps://orcha.test')
+        ->not->toContain('orcha.test/https://');
+});
+
+test('bukti yang gagal dimuat dikatakan, bukan dibiarkan jadi ikon gambar pecah', function () {
+    /*
+     | Alamat bukti berlaku dua belas jam. Halaman yang dibiarkan terbuka
+     | semalam akan memuat gambar dengan alamat yang sudah kedaluwarsa, dan
+     | yang dilihat admin hanyalah ikon gambar pecah — tanpa satu pun
+     | keterangan, termasuk bahwa memuat ulang halaman memperbaikinya.
+     |
+     | Pendengarnya WAJIB di fase capture: peristiwa 'error' pada <img> tidak
+     | menggelembung, jadi tanpa argumen ketiga `true` pendengar di dokumen
+     | tidak pernah terpanggil sama sekali dan penjaga ini lolos hampa.
+     */
+    $html = htmlUangMasuk();
+
+    expect($html)
+        ->toContain("document.addEventListener('error'")
+        ->toContain('}, true);')
+        ->toContain('Gambar buktinya tidak bisa dimuat.')
+        // Gambar rusaknya disembunyikan, dan pemicunya ditandai — bukan
+        // dihapus: kepingnya tetap bisa diklik, dan pratinjaunya yang
+        // menjelaskan kenapa.
+        ->toMatch('/img\.is-bukti-rusak\s*\{[^}]*display:\s*none/')
+        ->toContain('is-bukti-rusak');
 });

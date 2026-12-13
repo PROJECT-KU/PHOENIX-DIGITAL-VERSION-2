@@ -20,6 +20,21 @@
 
         <figure class="orcha-pratinjau-isi">
             <img src="" alt="Bukti transfer">
+
+            {{-- Dipakai hanya kalau gambarnya benar-benar gagal dimuat.
+
+                 Kotak putih kosong tidak memberi tahu apa pun, dan yang paling
+                 sering terjadi — alamat bukti yang kedaluwarsa — justru
+                 selesai hanya dengan memuat ulang halaman. Itu yang perlu
+                 dibaca admin, bukan ikon gambar rusak. --}}
+            <p class="orcha-pratinjau-gagal" hidden>
+                <i class="bi bi-exclamation-triangle"></i>
+                <strong>Gambar buktinya tidak bisa dimuat.</strong>
+                Alamat bukti berlaku 12 jam sejak halaman ini dibuka.
+                Coba muat ulang halaman; kalau masih begitu, berkasnya
+                memang tidak ada lagi di server.
+            </p>
+
             <figcaption></figcaption>
         </figure>
     </div>
@@ -86,6 +101,38 @@
 
         /* Gambar kecil yang bisa diklik: sekadar penanda bahwa ia bisa dibuka. */
         [data-bukti] { cursor: zoom-in; }
+
+        /* ---------- Bukti yang gagal dimuat ---------- */
+
+        .orcha-pratinjau-gagal {
+            max-width: 30rem;
+            margin: 0;
+            padding: 1.1rem 1.25rem;
+            border-radius: .9rem;
+            background: #fff;
+            color: #7c2d2d;
+            font-size: .86rem;
+            line-height: 1.5;
+            text-align: center;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, .45);
+        }
+
+        .orcha-pratinjau-gagal[hidden] { display: none; }
+        .orcha-pratinjau-gagal strong { display: block; margin-bottom: .25rem; }
+        .orcha-pratinjau-gagal > i { font-size: 1.3rem; display: block; margin-bottom: .4rem; }
+
+        /* Gambar rusaknya DISEMBUNYIKAN — ikon gambar pecah bawaan peramban
+           terbaca sebagai "aplikasinya rusak", padahal yang terjadi biasanya
+           cuma alamat yang kedaluwarsa. */
+        img.is-bukti-rusak { display: none !important; }
+
+        /* Pemicunya ditandai pucat kemerahan, bukan dihapus: kepingnya tetap
+           bisa diklik, dan pratinjaunya yang menjelaskan kenapa. */
+        .is-bukti-rusak:not(img) {
+            background: #fff6f6 !important;
+            border-color: #f0d5d5 !important;
+            color: #9b4a4a !important;
+        }
     </style>
 
     <script>
@@ -123,7 +170,15 @@
                 if (pemicu) {
                     e.preventDefault();
                     keBody(kotak);
-                    kotak.querySelector('img').src = pemicu.dataset.bukti;
+                    // Keadaan gagal dari bukti SEBELUMNYA jangan terbawa: satu
+                    // alamat yang kedaluwarsa akan membuat semua bukti
+                    // berikutnya tampak gagal juga.
+                    const gambar = kotak.querySelector('img');
+                    const pesan = kotak.querySelector('.orcha-pratinjau-gagal');
+                    gambar.hidden = false;
+                    if (pesan) pesan.hidden = true;
+
+                    gambar.src = pemicu.dataset.bukti;
                     kotak.querySelector('figcaption').textContent = pemicu.dataset.buktiKeterangan || '';
                     kotak.hidden = false;
                     document.body.style.overflow = 'hidden';
@@ -137,6 +192,52 @@
                     document.body.style.overflow = '';
                 }
             });
+
+            /*
+             * Bukti yang gagal dimuat DIKATAKAN, tidak dibiarkan jadi ikon
+             * gambar pecah.
+             *
+             * Berkas bukti ada di disk privat Orcha dan alamatnya bertanda
+             * tangan serta kedaluwarsa 12 jam. Dua hal bisa membuat gambarnya
+             * gagal tanpa satu pun pesan: halaman yang dibiarkan terbuka
+             * melewati masa berlaku alamatnya, dan berkas yang memang sudah
+             * tidak ada di server. Keduanya bukan kesalahan admin — dan ikon
+             * gambar pecah tidak memberi tahu bahwa yang pertama selesai
+             * hanya dengan memuat ulang halaman.
+             *
+             * Peristiwa 'error' TIDAK menggelembung, jadi pendengarnya
+             * dipasang di fase CAPTURE. Tanpa `true` di argumen ketiga,
+             * pendengar di dokumen tidak akan pernah terpanggil sama sekali.
+             */
+            document.addEventListener('error', function (e) {
+                const gambar = e.target;
+                if (! (gambar instanceof HTMLImageElement)) return;
+
+                const kotak = document.getElementById('orcha-pratinjau');
+
+                // Gambar di dalam pratinjaunya sendiri: kalimatnya yang muncul.
+                if (kotak && gambar === kotak.querySelector('.orcha-pratinjau-isi img')) {
+                    gambar.hidden = true;
+                    const pesan = kotak.querySelector('.orcha-pratinjau-gagal');
+                    if (pesan) pesan.hidden = false;
+                    return;
+                }
+
+                // Gambar kecil di kartu/baris. `closest` ikut mencocokkan
+                // elemennya sendiri — di layar pesanan `data-bukti` memang
+                // menempel di <img>-nya — jadi penandanya diberikan ke
+                // induknya saat keduanya sama.
+                const pemicu = gambar.closest('[data-bukti]');
+                if (! pemicu) return;
+
+                gambar.classList.add('is-bukti-rusak');
+
+                const wadah = pemicu === gambar ? gambar.parentElement : pemicu;
+                if (wadah) {
+                    wadah.classList.add('is-bukti-rusak');
+                    wadah.title = 'Gambar buktinya tidak bisa dimuat — klik untuk keterangannya.';
+                }
+            }, true);
 
             document.addEventListener('keydown', function (e) {
                 if (e.key !== 'Escape') return;
