@@ -124,52 +124,59 @@ Detail Pendaftaran || lemon
          di-gitignore sehingga berkas hasil build tidak pernah sampai ke
          server. --}}
     <style>
-    /* ===== Perbuatan di kepala =====
-       Tombol harian, dua laci, dan pemilih keadaan — semuanya di .dsb-hero,
-       bukan di kartu tersendiri di bawahnya. */
-    .pd-aksi-kepala { gap: 8px; }
-    /* Tanpa garis pemisah: deret tombol di kepala membungkus, dan garis yang
-       dimaksudkan memisahkan "keadaan" dari tombol di KIRINYA justru mendarat
-       di awal baris kedua, menggantung tanpa apa pun di sebelahnya. Labelnya
-       sendiri sudah cukup menandai bahwa ini bukan tombol. */
+    /* ===== Bilah perbuatan, kartunya sendiri =====
+
+       Bentuknya BILAH, bukan kartu isi: padding rendah dan tanpa judul, jadi
+       ia terbaca sebagai perkakas dan bukan sebagai "ada isi di sini".
+       Itulah yang dulu membuatnya dipindah ke kepala — bukan karena ia
+       berdiri sendiri, melainkan karena ia memakai bobot kartu isi untuk
+       sederet tombol. */
+    .pd-bilah { margin-bottom: clamp(16px, 2vw, 22px); }
+    .pd-bilah-isi {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+        padding: clamp(11px, 1.3vw, 14px) clamp(13px, 1.5vw, 16px);
+    }
+
+    /* Keadaan, di sepertiga kanan kepala.
+
+       Lebar itu memang kosong selama ini — keberatan yang dulu dipakai untuk
+       menolak memisahkan bilah perbuatan ("yang atas menyisakan sepertiga
+       lebar kosong di kanan nama"). Sekarang keberatan itu terjawab oleh
+       isi, bukan oleh menyatukan dua hal yang berbeda jenis. */
+    .pd-keadaan-kepala { align-self: flex-start; }
     .pd-keadaan { display: inline-flex; align-items: center; gap: 9px; }
     .pd-keadaan .orcha-label-kecil { margin: 0; white-space: nowrap; }
     .pd-pilih-status { width: auto; min-width: 170px; font-weight: 700; }
 
-    /* Dua pangkas yang MENJEBAK laci begitu ia pindah ke kepala.
+    /* Dua pangkas yang MENJEBAK laci, dan mengikutinya ke mana pun ia pindah.
 
-       .dsb-hero memakai overflow: hidden — dua bulatan hiasnya memang harus
-       dipangkas tepi membulatnya. Laci yang terbuka ikut terpangkas di sana,
-       dan yang terlihat bukan laci terpotong melainkan laci yang seolah tidak
-       pernah terbuka.
+       .dsb-kartu memangkas isinya (overflow) supaya sudut membulatnya rapi.
+       Laci yang terbuka ikut terpangkas di sana, dan yang terlihat bukan laci
+       terpotong melainkan laci yang seolah tidak pernah terbuka.
 
-       .dsb-hero juga position: relative. Begitu ia diberi z-index selain
-       auto, ia jadi KONTEKS PENUMPUKAN sendiri dan z-index 40 milik
-       .pd-laci-isi cuma berlaku DI DALAM kepala — lawannya .pd-tab-bilah yang
-       sticky dengan z-index 25. Riwayat lengkapnya ada di kartu perkakas
-       lama; masalahnya sama, tempatnya saja yang pindah.
+       Begitu kartunya diberi z-index selain auto ia jadi KONTEKS PENUMPUKAN
+       sendiri, dan z-index 40 milik .pd-laci-isi cuma berlaku DI DALAM
+       kartunya — lawannya .pd-tab-bilah yang sticky dengan z-index 25.
+       Riwayatnya panjang: masalah yang sama sudah muncul di kartu perkakas
+       lama dan di kepala, dan tiap kali bilahnya pindah tempat, aturan ini
+       HARUS ikut pindah. Kalau tidak, laci Ubah dan Unduh berhenti bekerja
+       tanpa satu pun galat.
 
        Keduanya dibuka HANYA selama ada laci yang terbuka. Kalau selamanya,
-       kepala akan menutupi bilah tab yang menempel tiap kali halaman digulir,
-       dan bulatan hiasnya menyembul keluar sudut membulat sepanjang waktu. */
-    .pd-hero:has(.pd-laci[open]) { overflow: visible; z-index: 30; }
-    .pd-hero:has(.pd-laci[open])::before,
-    .pd-hero:has(.pd-laci[open])::after { display: none; }
+       bilahnya akan menutupi tab yang menempel tiap kali halaman digulir. */
+    .pd-bilah:has(.pd-laci[open]) { overflow: visible; z-index: 30; position: relative; }
 
     @media (max-width: 767.98px) {
-        /* Keadaan turun ke barisnya sendiri dan melebar penuh: kotak pilih
-           selebar 170px yang berbagi baris dengan label membuat keduanya
-           terpotong. Garis pemisahnya ikut pindah ke atas. */
-        .pd-keadaan {
-            flex: 1 1 100%; justify-content: space-between;
-            padding-top: 11px; margin-top: 3px; border-top: 1px solid var(--dsb-tepi);
-        }
+        /* Melebar penuh di bawah nama: kotak pilih selebar 170px yang berbagi
+           baris dengan label membuat keduanya terpotong. */
+        .pd-keadaan-kepala { width: 100%; }
+        .pd-keadaan { flex: 1 1 100%; justify-content: space-between; }
         .pd-pilih-status { flex: 1 1 auto; min-width: 0; max-width: 60%; }
     }
     @media (max-width: 575.98px) {
-        .pd-aksi-kepala > .dsb-tombol,
-        .pd-aksi-kepala > .pd-laci { flex: 1 1 auto; justify-content: center; }
-        .pd-aksi-kepala > .pd-laci > summary { width: 100%; }
+        .pd-bilah-isi > .dsb-tombol,
+        .pd-bilah-isi > .pd-laci { flex: 1 1 auto; justify-content: center; }
+        .pd-bilah-isi > .pd-laci > summary { width: 100%; }
     }
 
     /* ===== Bantu Bayar (DOKU) ===== */
@@ -313,26 +320,55 @@ Detail Pendaftaran || lemon
         margin: 0 0 18px; padding: 10px 0 12px;
         background: linear-gradient(#f6f7fb 78%, rgba(246, 247, 251, 0));
     }
+
+    /* Satu kendali bersegmen yang MENGISI lebar, bukan tiga pil berkerumun
+       di kiri.
+
+       Bentuk lamanya flex + gap dengan pil seukuran isinya, jadi di 1470px
+       ketiganya memakai sepertiga lebar dan dua pertiga sisanya kosong —
+       dipotret pemilik proyek, dan keluhannya sama persis dengan yang sudah
+       dibetulkan di layar Daftarkan Rombongan.
+
+       grid dengan minmax(0, 1fr) per kolom, bukan flex: 1. Keduanya membagi
+       rata, tetapi anak flex punya min-width: auto, jadi "Pemesan & Catatan"
+       menolak menyempit dan ketiga kolomnya berhenti sama lebar. minmax(0,
+       …) yang membuat pembagiannya benar-benar rata. */
     .pd-tab-deret {
-        display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px;
-        -webkit-overflow-scrolling: touch;
+        display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+        gap: 4px; padding: 4px;
+        border: 1px solid var(--dsb-tepi); border-radius: 15px; background: #fff;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
     }
-    .pd-tab-deret > * { flex-shrink: 0; }
     .pd-tab {
-        display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
-        padding: 10px 18px; border-radius: 999px;
-        background: #fff; border: 1px solid var(--dsb-tepi);
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        cursor: pointer; min-height: 42px; padding: 0 12px;
+        border: 0; border-radius: 11px; background: transparent;
         color: #475569; font-size: .88rem; font-weight: 700;
-        transition: background .15s ease, border-color .15s ease, color .15s ease;
+        white-space: nowrap; overflow: hidden;
+        transition: background .15s ease, color .15s ease;
     }
-    .pd-tab i.bi { color: #94a3b8; font-size: .95rem; }
+    .pd-tab i.bi { color: #94a3b8; font-size: .95rem; flex-shrink: 0; }
     .pd-tab.is-aktif {
-        background: #7c3aed; border-color: transparent; color: #fff;
-        box-shadow: 0 8px 18px rgba(124, 58, 237, .26);
+        background: #7c3aed; color: #fff;
+        box-shadow: 0 6px 14px rgba(124, 58, 237, .24);
     }
     .pd-tab.is-aktif i.bi { color: #fff; }
+    .pd-tab:focus-visible { outline: 2px solid #7c3aed; outline-offset: -2px; }
     @media (hover: hover) and (pointer: fine) {
-        .pd-tab:not(.is-aktif):hover { border-color: #a78bfa; color: #1c1f26; }
+        .pd-tab:not(.is-aktif):hover { background: #f4f1fe; color: #1c1f26; }
+    }
+
+    /* Nama panjang punya bentuk pendek di layar sempit.
+
+       Di 390px tiap kolom tinggal ±120px, dan "Pemesan & Catatan" tidak muat
+       — dipotong, yang tersisa di layar "Pemesan & Cat…". Menumpuk ketiganya
+       jadi tiga baris penuh juga bukan jawaban: bilah ini MENEMPEL di atas,
+       jadi tingginya dibayar sepanjang halaman digulir. */
+    .pd-tab-pendek { display: none; }
+    @media (max-width: 575.98px) {
+        .pd-tab { gap: 6px; padding: 0 8px; font-size: .82rem; }
+        .pd-tab-panjang { display: none; }
+        .pd-tab-pendek { display: inline; }
     }
 
     /* x-cloak: tanpa ini SELURUH tab tergambar sekejap sebelum Alpine
@@ -541,7 +577,7 @@ Detail Pendaftaran || lemon
                  Identitas dan bilah tindakan DISATUKAN. Dulu keduanya dua
                  kartu bertumpuk, dan yang atas menyisakan sepertiga lebar
                  kosong di kanan nama. --}}
-            <header class="dsb-hero pd-hero">
+            <header class="dsb-hero">
                 <div class="dsb-hero-teks">
                     <h1 class="dsb-salam">{{ $pendaftaran['nama'] }}</h1>
                     <p class="dsb-hero-ket">
@@ -584,16 +620,89 @@ Detail Pendaftaran || lemon
                     </p>
                 </div>
 
-                {{-- Perbuatan duduk di KEPALA, sebaris dengan Kembali — sama
-                     seperti detail Pesanan Toko dan Pembatalan.
+                {{-- Keadaan duduk di KEPALA, bukan di bilah perbuatan.
 
-                     Sebelumnya semuanya berdiri di kartu "bilah perkakas"
-                     tersendiri tepat di bawah kepala: satu kartu setinggi
-                     penuh yang isinya hanya tombol, menyela antara kepala dan
-                     tab. Kartu di aplikasi ini berarti "ada isi di sini";
-                     memakainya untuk sederet tombol membuat admin membaca
-                     ulang sesuatu yang sebenarnya cuma bilah. --}}
-                <div class="dsb-hero-aksi pd-aksi-kepala">
+                     Ia bukan perbuatan sekali tekan melainkan keadaan yang
+                     sedang berlaku — tetangganya yang benar lencana "Sudah
+                     berangkat" dan "Lewat tanggal pelunasan" tepat di
+                     kirinya, bukan tombol Unduh.
+
+                     Dan di bilah ia TERUKUR tidak muat. Enam tombolnya
+                     memakai ±895px, keadaannya ±250px, sedangkan lebar isi
+                     kartu di 1470 cuma ±1040. Jadi ia membungkus ke baris
+                     kedua, ditambat kanan oleh margin-left: auto, dan
+                     meninggalkan satu baris kosong selebar layar di
+                     bawah tombol — persis lubang yang sedang dibetulkan.
+                     Di kepala ia justru MENGISI sepertiga kanan yang selama
+                     ini kosong di sebelah nama. --}}
+                <div class="dsb-hero-aksi pd-keadaan-kepala">
+                    <span class="pd-keadaan">
+                        <span class="orcha-label-kecil">Keadaan</span>
+                        @if ($pilihanStatus === [])
+                            <span class="dsb-lencana is-abu"
+                                title="Daftar pilihan belum bisa diambil dari Orcha, jadi keadaannya belum bisa diubah dari sini.">
+                                <i class="bi bi-wifi-off"></i>
+                                {{ $pendaftaran['status_label'] ?? $pendaftaran['status'] }}
+                            </span>
+                        @else
+                            {{-- Konfirmasi dulu, karena satu di antara
+                                 pilihannya melepas kursi orang.
+
+                                 "Batal" di sini mengembalikan kursi ke
+                                 kuota lalu mengabari daftar tunggu —
+                                 tindakan yang menyentuh orang lain, dan
+                                 tidak bisa dibatalkan dengan memilih
+                                 ulang. Pemilihnya duduk di jalur jempol
+                                 saat menggulir.
+
+                                 Nilainya dikembalikan saat dibatalkan;
+                                 pemilih yang tetap menampilkan pilihan
+                                 baru padahal tidak tersimpan adalah
+                                 kebohongan yang bertahan sampai halaman
+                                 dimuat ulang. --}}
+                            <select class="dsb-isian pd-pilih-status status-{{ $pendaftaran['status'] }}"
+                                x-data="{ semula: @js($pendaftaran['status']) }"
+                                x-on:change="
+                                    const pilih = $event.target;
+                                    const label = pilih.options[pilih.selectedIndex].text.trim();
+                                    if (await window.orchaKonfirmasi('Keadaan pendaftaran ini diubah menjadi ' + label + '.', { judul: 'Ubah keadaan?', tombol: 'Ya, ubah' })) {
+                                        semula = pilih.value;
+                                        $wire.ubahStatus(pilih.value);
+                                    } else {
+                                        pilih.value = semula;
+                                    }
+                                ">
+                                @foreach ($pilihanStatus as $kunci => $label)
+                                    <option value="{{ $kunci }}" @selected($pendaftaran['status'] === $kunci)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        @endif
+                    </span>
+                </div>
+            </header>
+
+            {{-- ============ BILAH PERBUATAN ============
+
+                 Kartunya SENDIRI, di bawah kepala. Permintaan pemilik proyek
+                 pada 13 Des 2026 sesudah memotret kepalanya: "di buat card
+                 sendiri saja supaya rapi".
+
+                 Keberatan lama tetap berlaku dan karena itu ditangani, bukan
+                 diabaikan. Dulu bilah ini memang berdiri sendiri lalu
+                 dipindah ke kepala, sebab bentuknya waktu itu kartu setinggi
+                 penuh yang isinya hanya tombol — dan kartu di aplikasi ini
+                 berarti "ada isi di sini". Yang salah bukan memisahkannya,
+                 melainkan memberinya bobot kartu isi: padding tinggi, tombol
+                 berkerumun di kiri, dan sisa lebar menganga di kanan.
+
+                 Jadi bentuknya BILAH: padding rendah, tanpa judul, dan isinya
+                 PERBUATAN saja. Pemilih keadaan pindah ke kepala, tempat
+                 lencana keadaan lain sudah berdiri — bukan karena lebih
+                 cantik di sana, melainkan karena terukur tidak muat di sini:
+                 enam tombolnya ±895px, keadaannya ±250px, sedangkan lebar isi
+                 kartu di 1470 cuma ±1040. --}}
+            <div class="dsb-kartu pd-bilah">
+                <div class="pd-bilah-isi">
                     <a href="{{ route('admin.orcha.pendaftaran') }}" wire:navigate
                         class="dsb-tombol is-lembut" style="--ikon: #64748b">
                         <i class="bi bi-arrow-left"></i><span>Kembali</span>
@@ -747,53 +856,8 @@ Detail Pendaftaran || lemon
                         <i class="bi bi-whatsapp"></i><span>Kirim WhatsApp</span>
                     </button>
 
-                    {{-- Keadaan ikut ke kepala, berlabel, dan dipisah garis dari
-                         tombol di kirinya: ia bukan perbuatan sekali tekan
-                         melainkan keadaan yang sedang berlaku. --}}
-                    <span class="pd-keadaan">
-                        <span class="orcha-label-kecil">Keadaan</span>
-                        @if ($pilihanStatus === [])
-                            <span class="dsb-lencana is-abu"
-                                title="Daftar pilihan belum bisa diambil dari Orcha, jadi keadaannya belum bisa diubah dari sini.">
-                                <i class="bi bi-wifi-off"></i>
-                                {{ $pendaftaran['status_label'] ?? $pendaftaran['status'] }}
-                            </span>
-                        @else
-                            {{-- Konfirmasi dulu, karena satu di antara
-                                 pilihannya melepas kursi orang.
-
-                                 "Batal" di sini mengembalikan kursi ke
-                                 kuota lalu mengabari daftar tunggu —
-                                 tindakan yang menyentuh orang lain, dan
-                                 tidak bisa dibatalkan dengan memilih
-                                 ulang. Pemilihnya duduk di jalur jempol
-                                 saat menggulir.
-
-                                 Nilainya dikembalikan saat dibatalkan;
-                                 pemilih yang tetap menampilkan pilihan
-                                 baru padahal tidak tersimpan adalah
-                                 kebohongan yang bertahan sampai halaman
-                                 dimuat ulang. --}}
-                            <select class="dsb-isian pd-pilih-status status-{{ $pendaftaran['status'] }}"
-                                x-data="{ semula: @js($pendaftaran['status']) }"
-                                x-on:change="
-                                    const pilih = $event.target;
-                                    const label = pilih.options[pilih.selectedIndex].text.trim();
-                                    if (await window.orchaKonfirmasi('Keadaan pendaftaran ini diubah menjadi ' + label + '.', { judul: 'Ubah keadaan?', tombol: 'Ya, ubah' })) {
-                                        semula = pilih.value;
-                                        $wire.ubahStatus(pilih.value);
-                                    } else {
-                                        pilih.value = semula;
-                                    }
-                                ">
-                                @foreach ($pilihanStatus as $kunci => $label)
-                                    <option value="{{ $kunci }}" @selected($pendaftaran['status'] === $kunci)>{{ $label }}</option>
-                                @endforeach
-                            </select>
-                        @endif
-                    </span>
                 </div>
-            </header>
+            </div>
 
             @include('livewire.pages.admin.orcha.partials.galat-dsb')
 
@@ -813,9 +877,10 @@ Detail Pendaftaran || lemon
                  memakan tinggi, dan halamannya tidak pernah memendek. --}}
             @php
                 $tabDetail = collect([
-                    ['uang', 'Uang', 'bi-cash-coin', true],
-                    ['peserta', 'Peserta', 'bi-people-fill', true],
-                    ['pemesan', 'Pemesan & Catatan', 'bi-person-vcard', true],
+                    ['uang', 'Uang', 'bi-cash-coin', true, 'Uang'],
+                    ['peserta', 'Peserta', 'bi-people-fill', true, 'Peserta'],
+                    // Bentuk pendeknya dipakai di bawah 576px; lihat .pd-tab-pendek.
+                    ['pemesan', 'Pemesan & Catatan', 'bi-person-vcard', true, 'Pemesan'],
                 ])->filter(fn ($satu) => $satu[3])->values();
             @endphp
 
@@ -826,7 +891,9 @@ Detail Pendaftaran || lemon
                             x-bind:class="{ 'is-aktif': tab === '{{ $satu[0] }}' }"
                             x-bind:aria-selected="tab === '{{ $satu[0] }}'"
                             x-on:click="tab = '{{ $satu[0] }}'">
-                            <i class="bi {{ $satu[2] }}"></i><span>{{ $satu[1] }}</span>
+                            <i class="bi {{ $satu[2] }}"></i>
+                            <span class="pd-tab-panjang">{{ $satu[1] }}</span>
+                            <span class="pd-tab-pendek">{{ $satu[4] }}</span>
                         </button>
                     @endforeach
                 </div>

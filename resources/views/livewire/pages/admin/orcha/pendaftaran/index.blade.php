@@ -1029,13 +1029,16 @@ Pendaftaran Trip || lemon
            PERNAH TERBUKA — orang menekannya dua tiga kali lalu menyerah,
            dan tiga berkas unduhan jadi tak terjangkau sama sekali.
 
-           Halaman detail sudah memperbaikinya pada .pd-hero; yang ikut
-           tersalin ke sini cuma rupa lacinya, bukan jalan keluarnya.
+           Halaman detail sudah memperbaikinya; yang ikut tersalin ke sini cuma
+           rupa lacinya, bukan jalan keluarnya. Di sana lacinya sudah PINDAH
+           lagi — dari kepala ke .pd-bilah, kartu perbuatannya sendiri — dan
+           aturan ini ikut pindah bersamanya. Di halaman INI lacinya masih di
+           .dsb-hero, jadi di sini yang dibuka tetap kepalanya.
 
            Dibuka HANYA selama ada laci yang terbuka: kalau selamanya,
            bulatan hiasnya menyembul keluar sudut membulat sepanjang waktu.
 
-           TANPA z-index, berbeda dengan .pd-hero di halaman detail. Di sana
+           TANPA z-index, berbeda dengan .pd-bilah di halaman detail. Di sana
            z-index:30 memang perlu karena ada bilah tab sticky ber-z-index 25
            yang akan menimpa lacinya; halaman ini tidak punya bilah begitu.
            Diukur: dengan overflow:visible saja, tidak ada yang menimpa

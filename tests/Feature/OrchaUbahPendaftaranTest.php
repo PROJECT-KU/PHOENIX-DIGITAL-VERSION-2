@@ -314,3 +314,108 @@ test('halaman dipecah jadi tiga tab, bukan satu gulungan panjang', function () {
     // Tidak ada lagi bilah loncat berbasis jangkar.
     $layar->assertDontSee('Loncat ke');
 });
+
+test('bilah perbuatan berdiri sebagai kartunya sendiri, dan lacinya ikut pindah ke sana', function () {
+    /*
+     | Permintaan pemilik proyek, 13 Des 2026, sesudah memotret kepalanya:
+     | "untuk filter yang ada di kepala di buat card sendiri saja supaya
+     | rapi".
+     |
+     | Yang dijaga di sini BUKAN selera tata letaknya — melainkan satu aturan
+     | yang sudah dua kali tertinggal saat bilah ini pindah tempat, dan tiap
+     | kali gagal tanpa satu pun galat.
+     |
+     | Kartu memangkas isinya (overflow) supaya sudut membulatnya rapi, dan
+     | laci "Ubah"/"Unduh" yang terbuka ikut terpangkas di sana. Yang terlihat
+     | bukan laci terpotong melainkan laci yang SEOLAH TIDAK PERNAH TERBUKA:
+     | orang menekannya dua tiga kali lalu menyerah, dan sembilan butir di
+     | dalam kedua laci itu jadi tak terjangkau sama sekali.
+     |
+     | Aturannya karena itu harus menyebut WADAH YANG SEKARANG. Dulu
+     | .pd-hero; begitu bilahnya pindah ke .pd-bilah dan aturannya tertinggal
+     | di .pd-hero, ia tetap sah sebagai CSS dan tetap tidak mengenai apa pun.
+     */
+    $html = Livewire::actingAs(adminUbahDaftar())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 9])
+        ->html();
+
+    expect($html)->toContain('dsb-kartu pd-bilah');
+
+    expect($html)->toMatch('/\.pd-bilah:has\(\.pd-laci\[open\]\)\s*\{[^}]*overflow:\s*visible/',
+        'laci di dalam bilah akan terpangkas kartunya dan terbaca sebagai '
+        .'laci yang tidak pernah terbuka');
+
+    // z-index 30 melawan .pd-tab-bilah yang sticky di z-index 25. Tanpa itu
+    // bilah tab menimpa laci yang terbuka begitu halaman digulir.
+    expect($html)->toMatch('/\.pd-bilah:has\(\.pd-laci\[open\]\)\s*\{[^}]*z-index:\s*30/',
+        'bilah tab yang menempel akan menimpa laci yang terbuka');
+
+    // Kedua laci memang masih di dalam bilah itu — kalau salah satunya
+    // pindah lagi, aturan di atas ikut harus pindah.
+    $bilah = substr($html, strpos($html, 'dsb-kartu pd-bilah'));
+    $bilah = substr($bilah, 0, strpos($bilah, 'pd-tab-bilah'));
+
+    expect(substr_count($bilah, 'class="pd-laci"'))->toBe(2,
+        'kedua laci tidak lagi berada di dalam bilah perbuatan');
+});
+
+test('keadaan duduk di kepala bersama lencana, bukan di bilah perbuatan', function () {
+    /*
+     | Ia keadaan yang sedang berlaku, bukan perbuatan sekali tekan —
+     | tetangganya yang benar lencana "Sudah berangkat" dan "Lewat tanggal
+     | pelunasan", bukan tombol Unduh.
+     |
+     | Dan di bilah ia TERUKUR tidak muat: enam tombolnya ±895px, keadaannya
+     | ±250px, sedangkan lebar isi kartu di 1470 cuma ±1040. Ia membungkus ke
+     | baris kedua, ditambat kanan oleh margin-left: auto, lalu meninggalkan
+     | satu baris kosong selebar layar — persis lubang yang sedang
+     | dibetulkan. Terpotret sekali dalam putaran ini sebelum dipindahkan.
+     */
+    $html = Livewire::actingAs(adminUbahDaftar())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 9])
+        ->html();
+
+    $kepala = substr($html, strpos($html, '<header'));
+    $kepala = substr($kepala, 0, strpos($kepala, '</header>'));
+
+    // Pesannya ditulis sebagai komentar, bukan argumen kedua: toContain()
+    // di Pest VARIADIK — argumen kedua ikut dicari sebagai jarum.
+    expect($kepala)->toContain('class="pd-keadaan"');
+
+    $bilah = substr($html, strpos($html, 'dsb-kartu pd-bilah'));
+    $bilah = substr($bilah, 0, strpos($bilah, 'pd-tab-bilah'));
+
+    // Kembali ke bilah berarti ia membungkus lagi dan meninggalkan satu
+    // baris kosong selebar layar di bawah tombol.
+    expect($bilah)->not->toContain('class="pd-keadaan"');
+});
+
+test('tab mengisi lebar penuh, bukan tiga pil berkerumun di kiri', function () {
+    /*
+     | Keluhan kedua pemilik proyek pada tangkapan yang sama: "untuk tabs
+     | juga masih ada space kosong dan kurang rapi".
+     |
+     | Bentuk lamanya flex + gap dengan pil seukuran isinya: di 1470px
+     | ketiganya memakai sepertiga lebar dan dua pertiga sisanya kosong.
+     |
+     | minmax(0, 1fr), BUKAN flex: 1. Keduanya membagi rata, tetapi anak flex
+     | punya min-width: auto — "Pemesan & Catatan" menolak menyempit dan
+     | ketiga kolomnya berhenti sama lebar.
+     */
+    $html = Livewire::actingAs(adminUbahDaftar())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 9])
+        ->html();
+
+    expect($html)->toMatch('/\.pd-tab-deret\s*\{[^}]*grid-auto-columns:\s*minmax\(0, 1fr\)/',
+        'bilah tab tidak lagi membagi lebarnya rata — pilnya akan berkerumun '
+        .'di kiri dan menyisakan lubang di kanan');
+
+    /*
+     | Bentuk pendek untuk layar sempit. Di 390px tiap kolom tinggal ±120px
+     | dan "Pemesan & Catatan" tidak muat; yang tersisa "Pemesan & Cat…".
+     | Menumpuk ketiganya jadi tiga baris juga bukan jawaban — bilah ini
+     | MENEMPEL di atas, jadi tingginya dibayar sepanjang halaman digulir.
+     */
+    expect($html)->toContain('pd-tab-pendek');
+    expect($html)->toContain('Pemesan &amp; Catatan');
+});
