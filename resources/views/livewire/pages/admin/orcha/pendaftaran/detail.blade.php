@@ -307,7 +307,17 @@ Detail Pendaftaran || lemon
        Kisinya juga tidak lagi dipatok dua kolom: jenis "Sebagian" memunculkan
        medan ketiga, dan medan keempat di kisi tiga kolom membungkus
        sendirian. auto-fit membagi rata berapa pun jumlahnya. */
-    .pd-bantu { display: flex; flex-direction: column; gap: 16px; }
+    /* .pd-bantu-bayar, BUKAN .pd-bantu.
+
+       Nama yang kedua sudah dipakai sepuluh kali di layar ini untuk
+       KETERANGAN KECIL di bawah isian, dan dipakai ulang di sini ia menabrak
+       keduanya sekaligus: wadah Bantu Bayar mewarisi `font-size: .76rem` dan
+       warna redup milik keterangan, sementara sepuluh keterangan itu
+       mendadak jadi `display: flex` bergap 16px — yang pada keterangan
+       berisi lebih dari satu anak membuka celah 16px di tengah kalimat.
+       Dua-duanya lolos dari tujuh angka: tidak ada yang tertimpa, tidak ada
+       yang menggulir, cuma ukuran huruf yang salah di tempat yang salah. */
+    .pd-bantu-bayar { display: flex; flex-direction: column; gap: 16px; }
 
     .pd-bantu-medan {
         display: grid;
@@ -2874,7 +2884,7 @@ Detail Pendaftaran || lemon
 
                         @if ($bukaBantu)
                             <div class="dsb-kartu-isi">
-                                <div class="pd-bantu">
+                                <div class="pd-bantu-bayar">
                                   <div class="pd-bantu-medan">
                                     <div class="dsb-medan">
                                         <label class="dsb-label" for="pd-bantu-jenis">Yang ditagih</label>
@@ -3047,9 +3057,24 @@ Detail Pendaftaran || lemon
                                              di kiri, tenggatnya di kanan. Dulu empat lencana
                                              berjajar di kiri dan separuh barisnya kosong. --}}
                                         <div class="pd-tagihan-atas">
-                                            <span class="dsb-lencana is-hijau">
-                                                <i class="bi bi-check-circle-fill"></i>Tautan siap dikirim
-                                            </span>
+                                            {{-- Lencananya menyebut ASAL tagihannya, bukan cuma
+                                                 bahwa ia siap.
+
+                                                 Panel yang sama persis berarti dua hal yang
+                                                 berbeda. "Tautan siap dikirim" pada tagihan yang
+                                                 sudah dibuat setengah jam lalu — dan mungkin sudah
+                                                 terkirim — membuat admin mengirimkannya sekali
+                                                 lagi ke orang yang sama, lalu orang itu bertanya
+                                                 mana yang benar. --}}
+                                            @if ($tagihanDokuTersimpan)
+                                                <span class="dsb-lencana is-kuning">
+                                                    <i class="bi bi-clock-history"></i>Tagihan yang sudah dibuat
+                                                </span>
+                                            @else
+                                                <span class="dsb-lencana is-hijau">
+                                                    <i class="bi bi-check-circle-fill"></i>Tautan siap dikirim
+                                                </span>
+                                            @endif
                                             @if ($mati)
                                                 <span class="dsb-lencana is-kuning pd-tagihan-tenggat">
                                                     <i class="bi bi-hourglass-split"></i>Berlaku sampai {{ $mati->translatedFormat('H:i') }}
@@ -3123,6 +3148,25 @@ Detail Pendaftaran || lemon
                                                 </a>
                                             @endif
                                         </div>
+
+                                        {{-- Kalimat yang mencegah tagihan KEDUA.
+
+                                             Syarat pakai-ulang di Orcha adalah jenis, nominal,
+                                             dan channel yang sama. Borang di atas sudah disetel
+                                             ke tagihan ini supaya tombolnya memulangkan tautan
+                                             yang sama — tapi admin yang mengubah salah satu
+                                             pilihannya lalu menekan tombol itu melahirkan tautan
+                                             kedua yang juga bisa dibayar. Yang menahannya bukan
+                                             tombol yang dimatikan, melainkan admin yang tahu
+                                             tautannya sudah ada. --}}
+                                        @if ($tagihanDokuTersimpan)
+                                            <p class="pd-tagihan-ket">
+                                                Ini tagihan yang sudah dibuat sebelumnya dan masih berlaku —
+                                                bukan tagihan baru. Kalau tautannya sudah dikirim, tidak perlu
+                                                dibuatkan lagi: tagihan kedua sama-sama bisa dibayar, dan yang
+                                                membayar dua kali harus dikembalikan uangnya.
+                                            </p>
+                                        @endif
 
                                         <div class="pd-tagihan-nota">
                                             <i class="bi bi-info-circle-fill"></i>

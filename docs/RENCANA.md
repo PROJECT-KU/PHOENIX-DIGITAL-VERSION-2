@@ -237,24 +237,32 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
 
 ## Catatan yang tidak boleh hilang
 
-- **[SEDANG] Tautan Bantu Bayar HILANG dari layar begitu halaman dimuat ulang.**
-  Ditemukan saat menelusuri laporan pemilik proyek "kenapa tagihan OT-0112-AVJJYA
-  jadi hilang". TIDAK dikerjakan sekarang: perbaikannya butuh endpoint baru di
-  Orcha dan menyentuh alur uang, jadi minta pengujian sandbox tersendiri.
-  Munculkan: buka detail pendaftaran → Buatkan Tagihan → muat ulang halamannya.
-  Terjadi: panel hasilnya kosong. `$tagihanDoku` cuma properti Livewire yang
-  diisi `buatkanTagihan()` (OrchaPendaftaranDetail.php:568) dan tidak pernah
-  dipulihkan saat mount; payload `/pendaftaran/{id}` juga tidak membawanya, dan
-  di Orcha hanya ada `POST /pendaftaran/{id}/bayar-doku` — tidak ada GET untuk
-  mengambil tagihan yang masih hidup.
-  Seharusnya: panelnya tergambar lagi selama tagihannya belum kedaluwarsa dan
-  belum dibayar.
-  Rugi: tidak ada uang yang salah — tagihannya TETAP ada di Orcha, dan menekan
-  "Buatkan Tagihan" lagi dengan jenis + metode yang sama memulangkan tautan yang
-  SAMA, bukan tagihan baru (MulaiPembayaranDoku.php:165-180 memakai ulang baris
-  `menunggu` yang kode, jenis, pokok, dan metodenya cocok). Yang rugi waktu
-  admin: ia mengira tagihannya batal, lalu membuat lagi dari awal — atau lebih
-  buruk, mengira pelanggan belum ditagih padahal tautannya sudah dikirim.
+- **[SELESAI 13 Des 2026] Tautan Bantu Bayar hilang begitu halaman dimuat ulang.**
+  Dicatat di sini, bukan dihapus: yang diperbaiki menyentuh alur uang, dan
+  alasan tiap keputusannya perlu bisa dibaca lagi.
+  Dulu: `$tagihanDoku` cuma properti Livewire yang diisi `buatkanTagihan()` dan
+  tidak pernah dipulihkan; payload `/pendaftaran/{id}` tidak membawanya, dan di
+  Orcha hanya ada `POST /pendaftaran/{id}/bayar-doku`.
+  Sekarang: Orcha mengirim `data.tagihan_doku` di `GET /pendaftaran/{id}` —
+  tagihan terakhir yang statusnya `menunggu`, punya URL, dan jamnya belum
+  lewat; bentuknya disusun `App\Support\TagihanDokuHidup::ringkas()`, yang
+  JUGA dipakai jawaban POST supaya dua jalur tidak pernah menggambar panel yang
+  berbeda. Lemon memulihkannya SEKALI saat halaman dimuat (`$mintaTagihanDoku`,
+  pola yang sama dengan `$mintaFormulirBayar`), membuka kartunya sendiri, dan
+  menyetel borangnya ke tagihan itu supaya "Buatkan Tagihan" memulangkan tautan
+  yang sama — bukan tagihan kedua yang juga bisa dibayar.
+  Yang SENGAJA tidak dibangun, supaya tidak diperdebatkan ulang:
+  - Batas atas umur tagihan TIDAK dipasang di pencariannya, walau
+    `MulaiPembayaranDoku` memasangnya untuk pakai-ulang. Tagihan 24 jam dari
+    aturan lama tetap hidup di DOKU; menyembunyikannya dari layar tidak
+    membuatnya tidak bisa dibayar — cuma membuat admin membuat yang kedua.
+  - Tombol "Buatkan Tagihan" TIDAK dimatikan saat ada tagihan hidup. Yang
+    menahan tagihan kedua kalimat di panelnya, bukan tombol yang diam: admin
+    memang kadang perlu jenis atau channel yang lain.
+  - Tagihan yang pokoknya sudah tidak masuk akal (DP yang sudah dibayar lewat
+    transfer manual, sehingga baris DOKU-nya tetap `menunggu` dan tetap bisa
+    dibayar) belum diberi peringatan sendiri. Uji `TagihanDokuHidupTest`
+    sengaja tidak menuntutnya.
 
 - **[SEDANG] phpunit.xml — seluruh suite MATI di tengah pada 256M bawaan PHP CLI.**
   Ditemukan saat menutup kartu Uang Masuk, TIDAK dikerjakan karena berkas itu
