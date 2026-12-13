@@ -364,3 +364,61 @@ test('dua keterangan kartu setoran berdampingan, dan yang sendirian mengisi penu
         '/\.pd-setoran-awas > i\.bi,\s*\.pd-setoran-ancar > i\.bi\s*\{[^}]*align-self:\s*flex-start/'
     );
 });
+
+test('panel isian setoran punya jarak dari baris namanya, dan tombolnya sekeluarga', function () {
+    /*
+     | Tangkapan layar pemilik proyek: panel isian "Catat setoran" menempel
+     | PERSIS di bawah baris namanya, tanpa jarak sama sekali. Terukur 0px.
+     |
+     | Sebabnya: baris peserta tidak punya margin bawah, dan aturan jaraknya
+     | `.orcha-peserta + .orcha-peserta` cuma berlaku antara DUA BARIS — bukan
+     | antara baris dan panel ini. Dua kotak bergaris yang bersentuhan terbaca
+     | sebagai satu kotak yang garisnya patah di tengah. Sesudah diperbaiki:
+     | 12px di 390/768/1280/1470, satu angka dengan jarak antar-baris.
+     */
+    $html = layarKartuPeserta();
+
+    expect($html)->toMatch('/\.pd-setor-form\s*\{[^}]*margin:\s*12px 0/');
+
+    // Bentuk lamanya benar-benar hilang: kelas utilitas + gaya sebaris.
+    expect($html)->not->toContain('class="p-3 mb-2 rounded-4"');
+
+    /*
+     | Tombolnya .dsb-tombol, sama dengan seluruh kartu ini. Dua keluarga
+     | tombol di satu kartu bukan cuma soal selera — tingginya berbeda, jadi
+     | sebarisnya tidak pernah sejajar.
+     */
+    expect($html)->not->toContain('orcha-btn orcha-btn-utama');
+    expect($html)->not->toContain('orcha-btn orcha-btn-lembut');
+});
+
+test('panel riwayat tidak kehilangan jarak atasnya karena margin-top: auto', function () {
+    /*
+     | Panel riwayat adalah anak TERAKHIR .dsb-kartu-isi.is-tegak, dan di sana
+     | berlaku `.dsb-kartu-isi.is-tegak > :last-child { margin-top: auto }`
+     | yang berkekhususan (0,3,0). `.pd-riwayat-setor { margin-top: 16px }`
+     | berkekhususan (0,1,0) — kalah TANPA GALAT APA PUN, dan terukur jaraknya
+     | 0px: panelnya menempel pada bilah kaki di atasnya.
+     |
+     | Jebakan yang sama sudah menggigit .pd-kaki di kartu ini; di situ jalan
+     | keluarnya padding. Di sini dipakai pemilih setara yang ditulis
+     | BELAKANGAN, jadi ia menang lewat urutan. Sesudahnya: 16px terukur.
+     */
+    $html = layarKartuPeserta();
+
+    expect($html)->toContain('.dsb-kartu-isi.is-tegak > .pd-riwayat-setor { margin-top: 16px; }');
+
+    /*
+     | Bentuk yang kalah itu tidak boleh kembali diam-diam.
+     |
+     | Dicocokkan ke blok aturan DASARNYA saja — yang dimulai di awal baris.
+     | Pola `\.pd-riwayat-setor\s*\{[^}]*margin-top` tanpa jangkar itu ikut
+     | mencocok pemilih gabungan yang benar (ia memuat potongan teks yang
+     | sama persis), jadi ujinya merah justru saat kodenya betul. Terjadi
+     | pada percobaan pertama uji ini.
+     */
+    preg_match('/\n\s*\.pd-riwayat-setor\s*\{([^}]*)\}/', $html, $cocok);
+
+    expect($cocok)->not->toBeEmpty();
+    expect($cocok[1])->not->toContain('margin-top');
+});

@@ -838,9 +838,22 @@ Detail Pendaftaran || lemon
        bingkai ia terbaca sebagai teks yang tercecer di bawah kartu alih-alih
        bagian dari kartunya. */
     .pd-riwayat-setor {
-        margin-top: 16px; padding: 14px; border-radius: 15px;
+        padding: 14px; border-radius: 15px;
         border: 1px solid var(--dsb-tepi); background: #fbfcfe;
     }
+    /* Jarak atasnya ditulis dengan pemilih SETARA, bukan `.pd-riwayat-setor`
+       saja.
+
+       Panel ini anak TERAKHIR .dsb-kartu-isi.is-tegak, dan di sana berlaku
+       `.dsb-kartu-isi.is-tegak > :last-child { margin-top: auto }` yang
+       berkekhususan (0,3,0). `margin-top: 16px` dengan kekhususan (0,1,0)
+       kalah tanpa galat apa pun: terukur jaraknya 0px, panelnya menempel
+       pada bilah kaki di atasnya, dan dua kotak bergaris yang bersentuhan
+       terbaca sebagai satu kotak yang garisnya patah. Pemilih di bawah
+       berkekhususan sama (0,3,0) dan ditulis BELAKANGAN, jadi ia yang
+       menang. Jebakan yang sama sudah menggigit `.pd-kaki` di kartu ini —
+       di situ jalan keluarnya padding, karena padding tidak ikut ditimpa. */
+    .dsb-kartu-isi.is-tegak > .pd-riwayat-setor { margin-top: 16px; }
     .pd-riwayat-kepala {
         display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
         margin-bottom: 11px;
@@ -873,6 +886,34 @@ Detail Pendaftaran || lemon
        berbeda di satu kartu membuat mata mencari aturannya dan tidak
        menemukan apa pun. */
     .pd-setor-baris + .pd-setor-baris { margin-top: 12px; }
+
+    /* ===== Panel isian "Catat setoran" =====
+       Jaraknya 12px ATAS dan BAWAH, satu angka dengan jarak antar-baris.
+       Tanpa margin atas ia menempel persis di bawah baris namanya — dua
+       kotak bergaris yang bersentuhan terbaca sebagai satu kotak yang
+       garisnya patah di tengah. */
+    .pd-setor-form {
+        margin: 12px 0; padding: 14px; border-radius: 15px;
+        border: 1px solid var(--dsb-tepi); background: #f8fafc;
+    }
+    .pd-setor-form-kaki {
+        display: flex; flex-wrap: wrap; gap: 9px; justify-content: flex-end;
+        margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--dsb-tepi);
+    }
+    @media (max-width: 575.98px) {
+        .pd-setor-form-kaki > .dsb-tombol { flex: 1 1 0; justify-content: center; }
+    }
+
+    /* ===== Setoran bernama di luar daftar peserta ===== */
+    .pd-setor-luar {
+        margin-top: 12px; padding: 13px 14px; border-radius: 15px;
+        background: #fffbeb; border: 1px solid #fde68a; color: #92400e;
+    }
+    .pd-setor-luar-baris {
+        display: flex; flex-wrap: wrap; align-items: baseline;
+        justify-content: space-between; gap: 4px 12px; font-size: .86rem;
+    }
+    .pd-setor-luar-baris + .pd-setor-luar-baris { margin-top: 6px; }
     .pd-setor-ikon {
         grid-area: awal; width: 34px; height: 34px; border-radius: 11px;
         display: grid; place-items: center;
@@ -3025,7 +3066,15 @@ Detail Pendaftaran || lemon
                                     </div>
 
                                     @if ($setorUntuk === $orang['nama'])
-                                        <div class="p-3 mb-2 rounded-4" style="background:#f8fafc;border:1px solid #e2e8f0">
+                                        {{-- Panel isian menempel PERSIS di bawah baris
+                                             namanya tanpa jarak sama sekali: baris peserta
+                                             tidak punya margin bawah, dan `.orcha-peserta +
+                                             .orcha-peserta` cuma berlaku antara dua baris —
+                                             bukan antara baris dan panel ini. Dua kotak
+                                             bergaris yang bersentuhan terbaca sebagai satu
+                                             kotak yang garisnya patah di tengah. Dikeluhkan
+                                             pemilik proyek: "berikan jarak antar card nya". --}}
+                                        <div class="pd-setor-form">
                                             <div class="row g-3">
                                                 <div class="col-12 col-lg-3">
                                                     <label class="dsb-label">Nominal <span class="dsb-wajib">*</span></label>
@@ -3067,20 +3116,28 @@ Detail Pendaftaran || lemon
                                                 </div>
                                             </div>
 
-                                            <div class="d-flex gap-2 justify-content-end pt-3 mt-3 border-top">
+                                            {{-- Tombolnya .dsb-tombol, sama dengan seluruh
+                                                 kartu ini. Sebelumnya .orcha-btn — dua
+                                                 keluarga tombol di satu kartu membuat mata
+                                                 mencari aturannya dan tidak menemukan apa
+                                                 pun, dan tingginya pun berbeda. --}}
+                                            <div class="pd-setor-form-kaki">
                                                 <button type="button" wire:click="tutupSetor"
-                                                    class="orcha-btn orcha-btn-lembut">Batal</button>
+                                                    class="dsb-tombol is-lembut" style="--ikon: #64748b">
+                                                    <i class="bi bi-x-lg"></i><span>Batal</span>
+                                                </button>
 
                                                 <button type="button" wire:click="catatSetoran"
                                                     wire:loading.attr="disabled" wire:target="catatSetoran"
-                                                    class="orcha-btn orcha-btn-utama">
-                                                    <span wire:loading.remove wire:target="catatSetoran">
+                                                    class="dsb-tombol is-utama">
+                                                    <span wire:loading.remove wire:target="catatSetoran"
+                                                        class="orcha-ikon-teks">
                                                         <i class="bi bi-check2-circle"></i>
                                                         Catat setoran {{ $orang['nama'] }}
                                                     </span>
-                                                    <span wire:loading wire:target="catatSetoran">
-                                                        <span class="spinner-border spinner-border-sm me-2" role="status"
-                                                            aria-hidden="true"></span>Menyimpan…
+                                                    <span wire:loading wire:target="catatSetoran"
+                                                        class="orcha-ikon-teks">
+                                                        <span class="dsb-putar is-kecil"></span> Menyimpan…
                                                     </span>
                                                 </button>
                                             </div>
@@ -3098,7 +3155,7 @@ Detail Pendaftaran || lemon
                              Membuangnya membuat totalnya tidak pernah cocok dengan isi
                              tabelnya — dan yang mencari sebabnya tidak punya petunjuk. --}}
                         @if (($setoran['luar_daftar'] ?? []) !== [])
-                            <div class="p-3 mt-3 rounded-4" style="background:#fffbeb;border:1px solid #fde68a">
+                            <div class="pd-setor-luar">
                                 <div class="fw-semibold" style="font-size:.86rem">
                                     <i class="bi bi-person-x"></i>
                                     Setoran dengan nama yang tidak ada di daftar peserta
@@ -3109,7 +3166,7 @@ Detail Pendaftaran || lemon
                                 </div>
 
                                 @foreach ($setoran['luar_daftar'] as $luar)
-                                    <div class="d-flex justify-content-between gap-2" style="font-size:.86rem">
+                                    <div class="pd-setor-luar-baris">
                                         <span>{{ $luar['nama'] }}</span>
                                         <strong>{{ $luar['terkumpul_teks'] }}</strong>
                                     </div>

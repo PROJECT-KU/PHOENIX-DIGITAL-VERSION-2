@@ -300,6 +300,39 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
   Dijaga `OrchaKartuPesertaTest` (14 uji), dua mutasi diuji dan keduanya
   menggigit.
 
+- **[SELESAI 13 Des 2026] Jarak antar-kartu di kartu Setoran Peserta** — dari
+  permintaan pemilik proyek "berikan jarak antar card nya" dengan tangkapan
+  layar panel isian "Catat setoran" yang menempel persis di bawah baris
+  namanya. Dua jarak terukur **0px**, keduanya punya sebab berbeda:
+  1. Baris peserta tidak punya margin bawah, dan `.orcha-peserta +
+     .orcha-peserta` cuma berlaku antara DUA BARIS — bukan antara baris dan
+     panel isian. Sekarang `.pd-setor-form { margin: 12px 0 }`.
+  2. **`margin-top: auto` menelan jarak panel riwayat.** `.pd-riwayat-setor`
+     adalah anak TERAKHIR `.dsb-kartu-isi.is-tegak`, dan
+     `.dsb-kartu-isi.is-tegak > :last-child { margin-top: auto }`
+     berkekhususan (0,3,0) mengalahkan `margin-top: 16px` yang (0,1,0) tanpa
+     galat apa pun. Jalan keluarnya pemilih SETARA yang ditulis belakangan:
+     `.dsb-kartu-isi.is-tegak > .pd-riwayat-setor { margin-top: 16px; }`.
+     **Ini jebakan ketiga kalinya di kartu yang sama** — `.pd-kaki` kena lebih
+     dulu dan di situ jalan keluarnya padding. Siapa pun yang menaruh blok
+     baru sebagai anak terakhir `is-tegak` akan kena lagi.
+  Panel isiannya sekalian dipindah ke bahasa `dsb-*`: tombolnya `.dsb-tombol`,
+  bukan `.orcha-btn` — dua keluarga tombol di satu kartu tingginya berbeda,
+  jadi sebarisnya tidak pernah sejajar. Kotak "setoran di luar daftar" ikut.
+  Terukur sesudahnya: jarakBlok `[14,16,0,16]` (yang 0 itu `.pd-kaki` yang
+  memang memakai `padding-top: 20px`, bukan margin), baris→panel isian 12px,
+  jarak baris riwayat `[12,12]`, tinggi kedua tombol kaki 44px, tujuh angka
+  BERSIH di 320/390/768/1280/1470 dengan panel isian DAN riwayat terbuka.
+  Dijaga dua uji baru di `OrchaKartuPesertaTest` (16 uji), dua mutasi diuji
+  dan keduanya menggigit.
+
+- **[CATATAN ALAT] Asersi negatif atas pemilih CSS gampang ikut mencocok
+  bentuk yang BENAR.** `'/\.pd-riwayat-setor\s*\{[^}]*margin-top/'` juga
+  cocok pada `.dsb-kartu-isi.is-tegak > .pd-riwayat-setor { margin-top: … }`,
+  karena pemilih gabungan memuat potongan teks yang sama persis. Ujinya merah
+  justru saat kodenya betul. Jangkarkan ke awal baris (`\n\s*` di depan),
+  atau ambil blok aturannya dengan `preg_match` lalu periksa isinya.
+
 ## Catatan yang tidak boleh hilang
 
 - **[RINGAN] Dua kelas berbeda untuk benda yang sama: kotak "alamat + perbuatan".**
