@@ -3,6 +3,7 @@
 namespace App\Livewire\Pages\Admin\Orcha\JejakAudit;
 
 use App\Livewire\Pages\Admin\Orcha\Concerns\MemanggilOrcha;
+use App\Support\OrchaUangJejak;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -453,11 +454,13 @@ class OrchaJejakAuditList extends Component
          | menghitung sendiri ada berapa nol — dan satu nol terlewat pada
          | catatan audit pembayaran bukan salah baca yang kecil.
          |
-         | Hanya bila KUNCInya memang menyebut uang dan nilainya memang angka
-         | bulat; selebihnya dibiarkan apa adanya.
+         | Aturannya pindah ke OrchaUangJejak, bukan tinggal di sini: kartu
+         | "Riwayat Pendaftaran Ini" di layar detail menggambar jejak yang
+         | sama dan dulu memajang angka mentahnya, karena aturan ini cuma ada
+         | di layar ini.
          */
-        if (ctype_digit($nilai) && preg_match('/nominal|harga|biaya|total|denda|bayar/i', $kunci)) {
-            return 'Rp '.number_format((int) $nilai, 0, ',', '.');
+        if (OrchaUangJejak::uang($kunci, $nilai)) {
+            return OrchaUangJejak::keRupiah($nilai);
         }
 
         return $peta[$nilai] ?? $this->terbaca($nilai);

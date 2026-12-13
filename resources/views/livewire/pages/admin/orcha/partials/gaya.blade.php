@@ -3187,6 +3187,39 @@
         color: #9aa9b8;
     }
 
+    /* Batas berapa kali boleh dicicil, didorong ke ujung kanan pita.
+
+       Dua gunanya sekaligus: ia menjawab pertanyaan yang muncul tepat sesudah
+       melihat totalnya ("boleh berapa kali?"), dan ia mengisi sisa pita yang
+       sebelumnya kosong melompong di layar lebar. */
+    .orcha-angsuran-konteks .batas {
+        margin-left: auto;
+        display: inline-flex;
+        align-items: center;
+        gap: .35rem;
+        padding: .2rem .55rem;
+        border-radius: 999px;
+        background: #fff;
+        border: 1px solid #e5edf4;
+        font-size: .72rem;
+        font-weight: 700;
+        color: #5b7186;
+        white-space: nowrap;
+    }
+
+    .orcha-angsuran-konteks .batas > i {
+        font-size: .85rem;
+        line-height: 1;
+        color: var(--orc-primer);
+    }
+
+    /* Di ponsel pita ini membungkus; tanpa ini "margin-left:auto" mendorong
+       lencananya sendirian ke kanan baris kedua, dan sisa baris di kirinya
+       terbaca sebagai lubang. */
+    @media (max-width: 575.98px) {
+        .orcha-angsuran-konteks .batas { margin-left: 0; }
+    }
+
     .orcha-angsuran-arahan {
         margin: .8rem 0 .7rem;
         font-size: .84rem;
@@ -3226,12 +3259,29 @@
        dibandingkan bila terlihat sekaligus. Dropdown menyembunyikan tepat
        bagian yang menentukan keputusannya. */
     .orcha-pilih-termin {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+        display: flex;
+        flex-wrap: wrap;
         gap: .7rem;
+
+        /* Tingginya mengikuti isi masing-masing, TIDAK disamakan.
+
+           Jumlah termin tiap pilihan memang berbeda — 2x punya dua baris, 4x
+           punya empat. Kartu yang direntangkan setinggi tetangga terpanjang
+           menyisakan petak putih sebesar dua baris di dalam kartu 2x, dan petak
+           itu terbaca seperti ada isi yang gagal dimuat. */
+        align-items: flex-start;
     }
 
+    /* flex-wrap + flex-grow, BUKAN grid auto-fit.
+
+       Pada kisi, tiga pilihan di lebar yang hanya muat dua kolom menyisakan
+       satu petak kosong di sebelah pilihan terakhir — terukur 340x290 piksel di
+       768px, persis sebesar kartu di sebelahnya, sehingga terbaca sebagai kartu
+       yang gagal dimuat. Anak flex yang boleh tumbuh menghabiskan sisa
+       barisnya, jadi yang tertinggal sendirian melebar penuh. */
     .orcha-pilih-termin .opsi {
+        flex: 1 1 15rem;
+        min-width: 0;
         cursor: pointer;
         padding: .8rem .9rem;
         border-radius: .8rem;
@@ -3282,31 +3332,61 @@
     .orcha-pilih-termin .opsi.aktif .tandanya > i { color: var(--orc-primer); }
     .orcha-pilih-termin .opsi.aktif .sub { color: var(--orc-primer); }
 
+    /* Termin berjajar MENGISI lebar kartunya, bukan menumpuk di tepi kiri.
+
+       Kartu opsi melebar penuh begitu pilihannya cuma satu — dan pesanan yang
+       hanya boleh dicicil dua kali (maks_termin = 2) menghasilkan tepat satu
+       kartu. Daftar yang menurun ke bawah di dalam kartu selebar itu
+       meninggalkan lubang kosong selebar seribu piksel di sebelah kanan tiap
+       barisnya.
+
+       flex-wrap + flex-grow, BUKAN grid auto-fit: dengan grid, empat termin di
+       kartu yang hanya muat tiga kolom menyisakan satu petak kosong di baris
+       kedua. Anak flex yang boleh tumbuh selalu menghabiskan sisa barisnya,
+       berapa pun jumlah terminnya. */
     .orcha-pilih-termin .rinci {
         list-style: none;
         margin: 0;
         padding: 0;
         font-size: .78rem;
+        display: flex;
+        flex-wrap: wrap;
+        gap: .4rem;
     }
 
-    /* Empat kolom: urutan, apa, kapan, berapa.
+    /* Tiga kolom: urutan | (apa + kapan) | berapa.
 
-       Sebelumnya label dan nominal berdesakan di dua sisi, dan tanggalnya
-       menempel di belakang angka — terbaca sebagai satu blok. Yang dibandingkan
-       admin justru kolomnya: berapa kali, kapan saja, dan berapa tiap kali. */
+       NOMINALNYA DITEMPATKAN EKSPLISIT di kolom tiga, baris 1-2. Sebelum ini
+       .kapan merentang 2/4 pada kisi tiga kolom, sehingga petak yang tersisa
+       untuk .berapa habis — nominalnya terlempar ke baris ketiga dan menempel
+       di tepi KIRI, berjarak jauh dari termin yang dimaksudnya. Angka uang yang
+       tidak sejajar dengan barisnya adalah angka yang gampang dibaca untuk
+       termin yang salah. */
     .orcha-pilih-termin .rinci > li {
+        /* 17rem, bukan sekadar "cukup sempit biar banyak muat": di bawah itu
+           kolom tengahnya tinggal ~130px dan "JATUH TEMPO 14 Des 2026" patah
+           jadi tiga baris — terukur di 768px pada kartu selebar penuh. */
+        flex: 1 1 17rem;
+        min-width: 0;
         display: grid;
-        grid-template-columns: 1.25rem 1fr auto;
-        align-items: baseline;
-        gap: .15rem .5rem;
-        padding: .3rem 0;
+        grid-template-columns: 1.25rem minmax(0, 1fr) auto;
+        align-items: center;
+        gap: .1rem .5rem;
+        padding: .45rem .55rem;
+        border-radius: .6rem;
+        background: #f8fafc;
+        border: 1px solid #eef2f7;
         color: #5b7186;
     }
 
-    .orcha-pilih-termin .rinci > li + li { border-top: 1px dashed #eef2f7; }
+    .orcha-pilih-termin .opsi.aktif .rinci > li {
+        background: #fff;
+        border-color: #e7e0ff;
+    }
 
     .orcha-pilih-termin .rinci .urut {
-        grid-row: span 2;
+        grid-column: 1;
+        grid-row: 1 / span 2;
         align-self: center;
         width: 1.25rem;
         height: 1.25rem;
@@ -3325,18 +3405,40 @@
         color: var(--orc-primer);
     }
 
-    .orcha-pilih-termin .rinci .apa { font-weight: 600; }
+    .orcha-pilih-termin .rinci .apa {
+        grid-column: 2;
+        grid-row: 1;
+        font-weight: 600;
+    }
 
     .orcha-pilih-termin .rinci .berapa {
+        grid-column: 3;
+        grid-row: 1 / span 2;
+        align-self: center;
+        justify-self: end;
+        text-align: right;
+        font-size: .86rem;
         font-weight: 800;
         color: var(--orc-tinta);
         white-space: nowrap;
     }
 
     .orcha-pilih-termin .rinci .kapan {
-        grid-column: 2 / 4;
+        grid-column: 2;
+        grid-row: 2;
         font-size: .72rem;
         color: #9aa9b8;
+    }
+
+    /* Di ponsel tanggalnya mengambil SELURUH lebar baris keduanya.
+
+       Kolom tengah tinggal ~130px di 390px, dan di situ "JATUH TEMPO 14 Des
+       2026" patah jadi dua baris dengan "2026" menggantung sendirian. Nominal
+       tetap di kanan, cuma pindah ke baris pertama — ia harus sejajar dengan
+       nama terminnya, bukan dengan tanggalnya. */
+    @media (max-width: 575.98px) {
+        .orcha-pilih-termin .rinci .berapa { grid-row: 1; }
+        .orcha-pilih-termin .rinci .kapan { grid-column: 2 / 4; }
     }
 
     /* Labelnya lebih redup dari tanggalnya: yang dibaca berulang adalah

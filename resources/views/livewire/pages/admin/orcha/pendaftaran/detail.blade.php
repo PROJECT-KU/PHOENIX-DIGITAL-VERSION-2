@@ -488,26 +488,97 @@ Detail Pendaftaran || lemon
         display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 7px;
     }
 
-    /* ===== Dua blok dalam satu kartu =====
-       Keterangan pemesan dan keterangan perjalanan masing-masing terlalu
-       pendek untuk jadi kartu sendiri. Dulu keduanya kartu terpisah di dua
-       kolom berbeda, dan yang pendek meninggalkan petak putih sepanjang
-       setengah layar di sebelah daftar peserta. */
-    .pd-duo {
-        display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        gap: clamp(16px, 2.2vw, 30px);
+    /* ===== Kisi fakta: SATU aliran, bukan dua kolom =====
+
+       Dulu kartu ini dibelah dua kolom: keterangan pemesan di kiri, keterangan
+       perjalanan di kanan. Keduanya tidak pernah sama panjang — pemesan punya
+       empat medan, perjalanan punya empat BARIS berikon yang jauh lebih tinggi
+       — jadi kolom yang lebih pendek berakhir di tengah jalan sementara
+       tetangganya terus ke bawah. Terukur: 113px petak putih pada 1280px, dan
+       181px begitu ada catatan pemesan.
+
+       Yang menipu: tujuh angka baku menyebut tampilan itu BERSIH. Petak putih
+       di dasar kolom bukan wadah kosong (kolomnya berisi), bukan tumpang
+       tindih, dan tidak membuat halaman menggulir. Mata melihatnya, alat tidak
+       — maka dibuatkan probe sendiri (ruangMati).
+
+       Perbaikannya bukan menambal jaraknya, melainkan membubarkan kolomnya:
+       semua fakta jadi ubin dalam satu aliran lentur, judul kelompoknya selebar
+       kartu. Ubin yang melar (flex-grow) membuat baris terakhir selalu penuh
+       berapa pun jumlah ubinnya — kisi auto-fit tidak bisa begitu, ia
+       meninggalkan sel kosong saat jumlah ubin tidak habis dibagi kolom. */
+    .pd-fakta {
+        display: flex; flex-wrap: wrap; gap: 10px;
+        container-type: inline-size; container-name: fakta-pemesan;
     }
-    .pd-blok { min-width: 0; }
-    .pd-blok + .pd-blok {
-        border-left: 1px solid #f1f5f9; padding-left: clamp(16px, 2.2vw, 30px);
+
+    /* Judul kelompok selebar kartu: ia yang mematahkan baris, sehingga
+       kelompoknya tetap terbaca walau ubinnya mengalir bebas. */
+    .pd-fakta > .pd-blok-judul { flex: 1 1 100%; margin-bottom: 0; }
+    .pd-fakta > .pd-blok-judul.is-lanjut { margin-top: 8px; }
+    .pd-fakta > .pd-blok-judul.is-jalan i.bi { color: #2563eb; }
+
+    /* Catatan & blok lain yang memang selebar kartu. */
+    .pd-fakta > .pd-fakta-lebar { flex: 1 1 100%; margin-top: 4px; }
+
+    /* Lebarnya PECAHAN, bukan patokan minimum — dan patokannya lebar KARTU,
+       bukan lebar layar.
+
+       Dua-duanya lahir dari cacat nyata. Dengan `flex-basis` minimum, jumlah
+       ubin per baris berubah-ubah menurut lebar: pada satu ukuran empat ubin
+       jadi 3 + 1, dan ubin yang sendirian itu melar selebar kartu untuk
+       memuat dua kata. Dengan pecahan, empat ubin selalu jatuh 4 atau 2 per
+       baris — habis dibagi, tidak pernah ada yang sendirian.
+
+       Dan patokannya @container: panel ini bersanding dengan sidebar 300px
+       yang baru muncul pada ≥1200px, jadi kartu pada layar 1200px justru
+       LEBIH SEMPIT daripada kartu pada layar 1100px. @media akan memberi
+       bentuk lebar kepada yang sempit, persis terbalik. */
+    .pd-ubin {
+        flex: 1 1 calc(50% - 5px); min-width: 0;
+        display: flex; align-items: center; gap: 11px;
+        padding: 10px 12px;
+        border: 1px solid #eef2f7; border-radius: 12px; background: #f8fafc;
     }
-    @media (max-width: 991.98px) {
-        .pd-duo { grid-template-columns: minmax(0, 1fr); }
-        .pd-blok + .pd-blok {
-            border-left: 0; padding-left: 0;
-            border-top: 1px solid #f1f5f9; padding-top: 18px;
-        }
+    @container fakta-pemesan (min-width: 62rem) {
+        .pd-ubin { flex-basis: calc(25% - 7.5px); }
     }
+    @container fakta-pemesan (max-width: 30rem) {
+        .pd-ubin { flex-basis: 100%; }
+    }
+    .pd-ubin-isi { min-width: 0; }
+    .pd-ubin .orcha-label-kecil { margin-bottom: 1px; }
+
+    /* overflow-wrap: email sepanjang 44 huruf tidak boleh melebarkan kartunya
+       — satu alamat panitia sekolah sudah cukup membuat halaman menggulir
+       mendatar di tablet. */
+    .pd-ubin-nilai {
+        display: block; font-weight: 700; font-size: .9rem; line-height: 1.35;
+        color: var(--orc-tinta); overflow-wrap: anywhere;
+    }
+    a.pd-ubin-nilai { color: var(--orc-primer); text-decoration: none; }
+    a.pd-ubin-nilai:hover { text-decoration: underline; }
+
+    .pd-ubin-ikon {
+        width: 34px; height: 34px; flex: 0 0 34px;
+        border-radius: 10px; display: inline-flex; align-items: center;
+        justify-content: center; font-size: .95rem; line-height: 1; color: #fff;
+    }
+    .pd-ubin-ikon > i { display: inline-flex; line-height: 1; }
+    .pd-ubin-ikon.is-pemesan { background: linear-gradient(135deg, #a78bfa, #6d28d9); }
+    .pd-ubin-ikon.is-jalan { background: linear-gradient(135deg, #60a5fa, #2563eb); }
+
+    /* Catatan pemesan: sebahasa dengan ubin di atasnya.
+
+       Sebelumnya `bg-light` bawaan Bootstrap — satu slab kelabu pekat yang
+       jadi benda paling mencolok di kartu, padahal isinya keterangan
+       tambahan. Warnanya sekarang sama dengan ubin fakta, dan yang
+       membedakannya ikon kutip, bukan bobot warna. */
+    .pd-catatan-pemesan {
+        padding: 11px 13px; border: 1px solid #eef2f7;
+        border-radius: 12px; background: #f8fafc;
+    }
+
     .pd-blok-judul {
         display: flex; align-items: center; gap: 7px; margin-bottom: 14px;
         font-size: .72rem; font-weight: 800; letter-spacing: .05em;
@@ -690,8 +761,14 @@ Detail Pendaftaran || lemon
         padding: 13px 15px; border-radius: 13px;
         background: #faf5ff; border: 1px solid #e9d5ff;
     }
-    .pd-catatan-dalam .orcha-label-kecil { color: #7c3aed; }
-    .pd-catatan-dalam .dsb-tautan { margin-top: 7px; font-size: .78rem; }
+    .pd-catatan-dalam .orcha-label-kecil { color: #7c3aed; margin-bottom: 0; }
+    .pd-catatan-dalam .dsb-tautan { font-size: .78rem; }
+
+    .pd-catatan-kepala {
+        display: flex; flex-wrap: wrap; align-items: center;
+        justify-content: space-between; gap: .4rem .75rem;
+        margin-bottom: .25rem;
+    }
 
     /* ===== Zona hapus =====
        Merahnya terlihat tanpa hover. Tombol hapus yang baru berubah warna saat
@@ -1037,9 +1114,16 @@ Detail Pendaftaran || lemon
         .dsb-tombol.is-mati:hover { transform: none; border-color: var(--dsb-tepi); color: #94a3b8; }
     }
     /* ---- ringkasan angka RAB di formulir pindah paket ---- */
+    /* Empat angka, dan jumlah kolomnya harus HABIS MEMBAGI empat.
+
+       Dengan repeat(auto-fit, minmax(10rem, 1fr)) kolomnya jadi tiga pada
+       kartu selebar ±690px: "Untung RAB" tertinggal sendirian di baris kedua
+       dengan 69% lebar kosong di kanannya (terukur pada 768px). Pecahan
+       tetap — dua, lalu empat — tidak pernah meninggalkan satu ubin
+       sendirian. */
     .orcha-rab-ringkas {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: .75rem 1.25rem;
         padding: .9rem 1.1rem;
         border: 1px solid #e3d9fb;
@@ -1049,6 +1133,9 @@ Detail Pendaftaran || lemon
     .orcha-rab-ringkas > div { display: flex; flex-direction: column; gap: .1rem; min-width: 0; }
     .orcha-rab-ringkas strong { font-size: 1.02rem; color: #1f2937; }
     .orcha-rab-ringkas .text-muted { font-size: .78rem; }
+    @container pindah-paket (min-width: 44rem) {
+        .orcha-rab-ringkas { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
     .orcha-rab-label {
         font-size: .72rem; font-weight: 600; letter-spacing: .04em;
         text-transform: uppercase; color: #7c3aed;
@@ -1058,14 +1145,143 @@ Detail Pendaftaran || lemon
     .orcha-rab-rugi { color: #b91c1c; }
     .orcha-rab-catatan { margin: .6rem 0 0; font-size: .82rem; color: #92400e; }
 
+    /* ===== Formulir Pindah Paket =====
+
+       Dulu kisi Bootstrap: pemilih RAB col-12, lalu paket dan tanggal
+       col-lg-6 berdampingan, lalu harga jual col-lg-6 SENDIRIAN. Medan
+       terakhir itu menyisakan separuh kartu kosong — pada layar 2100px
+       berarti pita putih selebar 1000px tepat di atas tombol yang paling
+       menentukan di panel ini.
+
+       Tiga medannya kini sebaris penuh, dan patokannya lebar KARTU: panel
+       ini dipakai di layar dengan sidebar 300px yang baru muncul pada
+       ≥1200px, jadi @media memberi bentuk lebar justru kepada kartu yang
+       sempit. */
+    .pd-pindah { container-type: inline-size; container-name: pindah-paket; }
+
+    .pd-pindah-kisi { display: flex; flex-wrap: wrap; gap: .85rem; }
+
+    /* <p> bawaan Bootstrap membawa margin bawah 1rem; keterangan medan harus
+       menempel pada kotaknya, bukan mengambang setengah baris di bawahnya. */
+    .pd-pindah-kisi .pd-bantu { margin-bottom: 0; }
+
+    /* Selebar kartu: pemilih RAB, ringkasan angkanya, dan kaki tombol. */
+    .pd-pindah-kisi > .pd-pindah-lebar { flex: 1 1 100%; min-width: 0; }
+
+    /* Satu medan per baris pada kartu sempit; tiga sebaris begitu muat.
+       Pecahan, bukan patokan minimum: dengan minimum, tiga medan jatuh
+       2 + 1 pada lebar tertentu dan yang sendirian melar selebar kartu. */
+    .pd-pindah-kisi > .pd-pindah-medan { flex: 1 1 100%; min-width: 0; }
+
+    @container pindah-paket (min-width: 48rem) {
+        .pd-pindah-kisi > .pd-pindah-medan { flex-basis: calc(33.333% - .57rem); }
+    }
+
+    /* Garis tipis memisahkan isian dari tindakannya: tanpa itu tombol
+       "Pindahkan" menempel langsung di bawah medan harga dan terbaca
+       sebagai bagian dari medan itu. */
+    .pd-pindah-kaki {
+        display: flex; flex-wrap: wrap; gap: .5rem;
+        justify-content: flex-end; align-items: center;
+        margin-top: .15rem; padding-top: .85rem;
+        border-top: 1px dashed #eef2f7;
+    }
+
     /* Riwayat: garis kiri sebagai runtun waktu, bukan kotak per baris.
        Kotak bergaris penuh memberi tiap baris berat yang sama dengan kartu di
        atasnya, padahal yang dibaca di sini urutannya. */
-    .pd-jejak-baris {
-        padding: .55rem 0 .55rem .85rem;
-        border-left: 2px solid #ede9fe;
+    /* ===== Riwayat pendaftaran: satu baris satu kejadian =====
+
+       Dulu tiap kejadian memakan DUA baris: baris pertama lencana aksi +
+       waktu + nama, baris kedua "ringkasan" yang — karena Orcha merakitnya
+       sebagai "<aksi> — kunci: nilai" — diawali kalimat yang persis sama
+       dengan lencananya. Pada jejak yang tidak punya rincian (membuka riwayat
+       kesehatan, unduh kwitansi), baris kedua itu MURNI pengulangan: tiga
+       puluh tiga kejadian jadi enam puluh enam baris, separuhnya tidak
+       menambah satu pun keterangan.
+
+       Sekarang: awalan yang mengulang lencananya dibuang, sisanya duduk di
+       baris yang sama, dan tanggalnya naik jadi judul kelompok — jam saja
+       yang tersisa di tiap baris. Nama pengubahnya ditambat ke tepi KANAN,
+       jadi lebar kartu terpakai dari ujung ke ujung alih-alih berhenti di
+       sepertiga kiri. */
+    /* Penampungnya yang jadi patokan ukur, BUKAN kisinya sendiri.
+
+       Container query tidak boleh mengubah elemen yang jadi containernya —
+       aturannya diabaikan diam-diam. Pernah terjadi di sini: kisinya tetap
+       grid di lebar ponsel sementara barisnya sudah jadi flex, jadi tiap
+       baris mendarat di satu sel dan bertumpuk satu sama lain (terukur:
+       tumpangTindih=3 pada 390px). Penampung terpisah menutup pintu itu. */
+    .pd-jejak { container-type: inline-size; container-name: jejak-pendaftaran; }
+
+    .pd-jejak-kisi {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: baseline;
+        /* Jarak antarkolom dari PADDING sel, bukan column-gap: garis pemisah
+           digambar di tiap sel, dan gap membuatnya putus-putus tepat di
+           antara kolom. */
+        column-gap: 0;
     }
-    .pd-jejak-baris + .pd-jejak-baris { border-top: 1px dashed #f1f5f9; }
+
+    /* Barisnya cuma pengelompok markah: selnya yang masuk kisi, supaya jam
+       dan nama berjajar lurus antarbaris. Tanpa display:contents tiap baris
+       jadi kisinya sendiri dan kolomnya tidak pernah sejajar. */
+    .pd-jejak-baris { display: contents; }
+    .pd-jejak-baris > * { padding: .4rem 0; border-top: 1px dashed #f1f5f9; }
+    .pd-jejak-baris > .pd-jejak-jam,
+    .pd-jejak-baris > .pd-jejak-teks { padding-right: .75rem; }
+
+    .pd-jejak-hari {
+        grid-column: 1 / -1;
+        display: flex; align-items: center; gap: .5rem;
+        margin-top: .9rem; padding-bottom: .15rem;
+        font-size: .72rem; font-weight: 800; letter-spacing: .04em;
+        text-transform: uppercase; color: #7c3aed;
+    }
+    .pd-jejak-hari:first-child { margin-top: 0; }
+    .pd-jejak-hari .jumlah {
+        font-size: .66rem; font-weight: 700; letter-spacing: 0;
+        text-transform: none; color: #94a3b8;
+        background: #f5f3ff; border-radius: 999px; padding: .05rem .45rem;
+    }
+    /* Garis tipis mengisi sisa lebar judul hari — tanpa itu, judul pendek
+       seperti "13 Desember 2026" menyisakan pita kosong selebar kartu. */
+    .pd-jejak-hari .garis { flex: 1 1 auto; height: 1px; background: #ede9fe; }
+
+    .pd-jejak-jam {
+        font-size: .76rem; font-weight: 700; color: #94a3b8;
+        font-variant-numeric: tabular-nums; white-space: nowrap;
+    }
+
+    .pd-jejak-teks {
+        display: flex; flex-wrap: wrap; align-items: center; gap: .4rem;
+        min-width: 0;
+    }
+
+    /* flex, bukan inline-flex: sebagai sel kisi ia melar selebar kolomnya,
+       dan isinya ditambat ke KANAN. Dengan inline-flex nama pendek berhenti
+       di tengah kolom, jadi tepi kanan daftarnya bergerigi. */
+    .pd-jejak-oleh {
+        display: flex; align-items: center; justify-content: flex-end; gap: .3rem;
+        font-size: .76rem; color: #64748b; white-space: nowrap;
+    }
+    .pd-jejak-oleh > i { color: #c4b5fd; }
+    .pd-jejak-oleh .tanpa { color: #b6c0cc; font-style: italic; }
+
+    /* Di kartu sempit kisinya dibubarkan: tiga kolom pada 320px menyisakan
+       80px untuk kalimat. Patokannya lebar KARTU, bukan lebar layar —
+       sidebar 300px baru muncul pada ≥1200px, jadi layar lebar belum tentu
+       kartu lebar. */
+    @container jejak-pendaftaran (max-width: 34rem) {
+        .pd-jejak-kisi { display: block; }
+        .pd-jejak-baris {
+            display: flex; flex-wrap: wrap; align-items: center; gap: .4rem;
+            padding: .45rem 0; border-top: 1px dashed #f1f5f9;
+        }
+        .pd-jejak-baris > * { padding: 0; border-top: 0; }
+        .pd-jejak-oleh { margin-left: auto; }
+    }
     /* Baris tanpa nama dibedakan dengan latar bergaris putus, bukan cuma
        tulisan abu: pada daftar empat puluh baris, warna tulisan saja tidak
        cukup memisahkan "ada tetapi belum terisi" dari "sudah terisi".
@@ -1088,10 +1304,10 @@ Detail Pendaftaran || lemon
     }
 
     .pd-jejak-ringkas {
-        margin-top: .2rem;
-        font-size: .86rem;
+        font-size: .84rem;
         color: #334155;
-        word-break: break-word;
+        min-width: 0;
+        overflow-wrap: anywhere;
     }
     </style>
 
@@ -1688,15 +1904,11 @@ Detail Pendaftaran || lemon
                             $rabAktif = $this->rabDipilih();
                         @endphp
 
-                        <div class="row g-3">
+                        <div class="pd-pindah">
+                        <div class="pd-pindah-kisi">
                             @if ($daftarRab !== [])
-                            <div class="col-12">
-                                <label class="dsb-label">
-                                    Ambil dari RAB
-                                    <span class="text-muted fw-normal">
-                                        (paket, tanggal, harga jual, dan MODAL-nya ikut RAB)
-                                    </span>
-                                </label>
+                            <div class="pd-pindah-lebar">
+                                <label class="dsb-label">Ambil dari RAB</label>
                                 <select wire:model.live="rabTujuan" class="dsb-isian">
                                     <option value="" @selected($this->rabTujuan === '')>
                                         — tidak pakai RAB, isi sendiri di bawah —
@@ -1719,6 +1931,8 @@ Detail Pendaftaran || lemon
                                         </option>
                                     @endforeach
                                 </select>
+
+                                <p class="pd-bantu">Paket, tanggal, harga jual, dan MODAL-nya ikut RAB.</p>
                             </div>
                             @endif
 
@@ -1727,7 +1941,7 @@ Detail Pendaftaran || lemon
                                  dipindahkan di sini adalah tagihan orang, dan
                                  tombol yang hasilnya baru terlihat sesudah
                                  ditekan adalah tombol yang ditekan ragu-ragu. --}}
-                            <div class="col-12">
+                            <div class="pd-pindah-lebar">
                                 <div class="orcha-rab-ringkas">
                                     <div>
                                         <span class="orcha-rab-label">Harga jual</span>
@@ -1767,7 +1981,7 @@ Detail Pendaftaran || lemon
                             </div>
                             @endif
 
-                            <div class="col-12 col-lg-6">
+                            <div class="pd-pindah-medan">
                                 <label class="dsb-label">Paket tujuan</label>
                                 {{-- @selected pada tiap <option>, dan dibaca lewat
                                      $this->: alasannya sama dengan pemilih rombongan
@@ -1795,7 +2009,7 @@ Detail Pendaftaran || lemon
                                 </select>
                             </div>
 
-                            <div class="col-12 col-lg-6">
+                            <div class="pd-pindah-medan">
                                 <label class="dsb-label">Tanggal keberangkatan</label>
                                 <select wire:model="keberangkatanTujuan" class="dsb-isian"
                                     @disabled($rabAktif || $this->paketTujuan === '')>
@@ -1821,25 +2035,42 @@ Detail Pendaftaran || lemon
                                 </select>
                             </div>
 
-                            <div class="col-12 col-lg-6">
-                                <label class="dsb-label">
-                                    Harga jual per orang
-                                    <span class="text-muted fw-normal">
-                                        @if ($rabAktif)
-                                            (dikunci — angkanya dari {{ $rabAktif['kode'] }})
-                                        @else
-                                            (kosongkan = ikut harga paket tujuan)
-                                        @endif
-                                    </span>
-                                </label>
-                                {{-- Boleh disebut sendiri: rombongan yang sudah telanjur
+                            <div class="pd-pindah-medan">
+                                {{-- Label SATU BARIS, keterangannya pindah ke bawah kotak.
+
+                                     Keterangan di sebelah label membuat label medan ini
+                                     setinggi dua baris sementara dua medan di kirinya satu
+                                     baris — isiannya ikut turun, dan tiga kotak yang
+                                     seharusnya sebaris jadi bertingkat. --}}
+                                <label class="dsb-label">Harga jual per orang</label>
+
+                                {{-- .orcha-rupiah menaruh "Rp" DI DALAM kotaknya, dan
+                                     angkanya ditampilkan bertitik begitu isiannya
+                                     ditinggalkan (updatedHargaJualBaru) — pola yang sudah
+                                     dipakai seluruh isian uang di lemon. Ini satu-satunya
+                                     yang tertinggal, dan akibatnya admin menghitung nol
+                                     dengan jari pada medan yang menentukan tagihan
+                                     seluruh rombongan.
+
+                                     Boleh disebut sendiri: rombongan yang sudah telanjur
                                      sepakat di angka lain lewat WhatsApp tidak boleh
                                      dipaksa mengikuti daftar harga. --}}
-                                <input type="text" class="dsb-isian" wire:model="hargaJualBaru"
-                                    placeholder="mis. 450000" @disabled($rabAktif !== null)>
+                                <div class="orcha-rupiah">
+                                    <input type="text" inputmode="numeric" class="dsb-isian"
+                                        wire:model.blur="hargaJualBaru" value="{{ $hargaJualBaru }}"
+                                        placeholder="450.000" @disabled($rabAktif !== null)>
+                                </div>
+
+                                <p class="pd-bantu">
+                                    @if ($rabAktif)
+                                        Dikunci — angkanya dari {{ $rabAktif['kode'] }}
+                                    @else
+                                        Kosongkan kalau mau ikut harga paket tujuan
+                                    @endif
+                                </p>
                             </div>
 
-                            <div class="col-12 d-flex flex-wrap gap-2 justify-content-lg-end">
+                            <div class="pd-pindah-lebar pd-pindah-kaki">
                                 <button type="button" class="dsb-tombol is-lembut" style="--ikon: #64748b"
                                     wire:click="tutupFormulirPindahPaket">
                                     <i class="bi bi-x-circle"></i><span>Batal</span>
@@ -1848,6 +2079,7 @@ Detail Pendaftaran || lemon
                                     <i class="bi bi-arrow-right-circle"></i><span>Pindahkan</span>
                                 </button>
                             </div>
+                        </div>
                         </div>
 
                         {{-- Penolakan yang MASIH BISA dilanjutkan tampil di sini,
@@ -2436,28 +2668,48 @@ Detail Pendaftaran || lemon
                         </div>
                     </div>
                     <div class="dsb-kartu-isi">
-                        <div class="pd-duo">
-                            <div class="pd-blok">
-                                <div class="pd-blok-judul"><i class="bi bi-person-lines-fill"></i> Yang memesan</div>
+                        <div class="pd-fakta">
+                            <div class="pd-blok-judul"><i class="bi bi-person-lines-fill"></i> Yang memesan</div>
 
-                                <div class="row g-3">
-                                    @foreach ([
-                                        ['Nama lengkap', $pendaftaran['nama'], null],
-                                        ['Nomor WhatsApp', $pendaftaran['whatsapp'], $wa($pendaftaran['whatsapp'])],
-                                        ['Email', $pendaftaran['email'] ?: '—', $pendaftaran['email'] ? 'mailto:' . $pendaftaran['email'] : null],
-                                        ['Keadaan sekarang', $pendaftaran['status_label'], null],
-                                    ] as [$label, $nilai, $tautan])
-                                        <div class="col-12 col-md-6">
-                                            <div class="orcha-label-kecil">{{ $label }}</div>
-                                            @if ($tautan)
-                                                <a href="{{ $tautan }}" target="_blank" rel="noopener"
-                                                    class="fw-bold text-decoration-none">{{ $nilai }}</a>
-                                            @else
-                                                <div class="fw-bold">{{ $nilai }}</div>
-                                            @endif
-                                        </div>
-                                    @endforeach
+                            @php
+                                /*
+                                 | Titik patah yang MASUK AKAL untuk alamat panjang.
+                                 |
+                                 | Tanpa ini "bertojunikrisnanto@gmail.com" dipatahkan di
+                                 | tengah kata — "…@gma / il.com" — karena satu-satunya
+                                 | jalan keluar yang tersisa bagi peramban adalah memotong
+                                 | di mana saja (overflow-wrap: anywhere). Alamat yang
+                                 | terpotong begitu tidak bisa dibaca ulang dengan yakin,
+                                 | padahal admin menyalinnya untuk mengirim kwitansi.
+                                 |
+                                 | <wbr> cuma MENAWARKAN tempat patah; peramban memakainya
+                                 | lebih dulu daripada memotong di tengah kata, dan
+                                 | mengabaikannya kalau memang muat satu baris.
+                                 */
+                                $patahkan = fn (string $teks) => str_replace(
+                                    ['@', '.'], ['<wbr>@', '.<wbr>'], e($teks),
+                                );
+                            @endphp
+
+                            @foreach ([
+                                ['Nama lengkap', $pendaftaran['nama'], null, 'bi-person-fill', false],
+                                ['Nomor WhatsApp', $pendaftaran['whatsapp'], $wa($pendaftaran['whatsapp']), 'bi-whatsapp', false],
+                                ['Email', $pendaftaran['email'] ?: '—', $pendaftaran['email'] ? 'mailto:' . $pendaftaran['email'] : null, 'bi-envelope-fill', true],
+                                ['Keadaan sekarang', $pendaftaran['status_label'], null, 'bi-activity', false],
+                            ] as [$label, $nilai, $tautan, $ikon, $panjang])
+                                <div class="pd-ubin">
+                                    <span class="pd-ubin-ikon is-pemesan"><i class="bi {{ $ikon }}"></i></span>
+                                    <div class="pd-ubin-isi">
+                                        <div class="orcha-label-kecil">{{ $label }}</div>
+                                        @if ($tautan)
+                                            <a href="{{ $tautan }}" target="_blank" rel="noopener"
+                                                class="pd-ubin-nilai">{!! $panjang ? $patahkan($nilai) : e($nilai) !!}</a>
+                                        @else
+                                            <span class="pd-ubin-nilai">{{ $nilai }}</span>
+                                        @endif
+                                    </div>
                                 </div>
+                            @endforeach
 
                                 {{-- Catatan pemesan dan catatan sistem berbagi SATU kolom
                                      di basis data, dan itu tidak bisa diubah dari sini.
@@ -2484,12 +2736,14 @@ Detail Pendaftaran || lemon
                                     )));
                                 @endphp
 
-                                @if ($catatanPemesan !== '')
-                                    <div class="mt-3 p-3 rounded-3 bg-light">
-                                        <div class="orcha-label-kecil">Catatan dari pemesan</div>
-                                        <div style="font-size:.9rem">{{ $catatanPemesan }}</div>
+                            @if ($catatanPemesan !== '')
+                                <div class="pd-fakta-lebar pd-catatan-pemesan">
+                                    <div class="orcha-label-kecil">
+                                        <i class="bi bi-chat-left-quote"></i> Catatan dari pemesan
                                     </div>
-                                @endif
+                                    <div style="font-size:.9rem;white-space:pre-line">{{ $catatanPemesan }}</div>
+                                </div>
+                            @endif
 
                                 {{-- Catatan internal admin.
 
@@ -2503,72 +2757,71 @@ Detail Pendaftaran || lemon
                                      Ditandai jelas sebagai tidak terbaca
                                      pelanggan — tanpa kalimat itu, admin tidak
                                      tahu apakah boleh menulis apa adanya. --}}
-                                @if (filled($pendaftaran['catatan_internal'] ?? null))
-                                    <div class="pd-catatan-dalam mt-3">
-                                        <div class="orcha-label-kecil">
+                            @if (filled($pendaftaran['catatan_internal'] ?? null))
+                                <div class="pd-catatan-dalam pd-fakta-lebar">
+                                    {{-- Tombolnya SEJAJAR judul, bukan di baris sendiri di
+                                         bawah catatannya: satu catatan sebaris jadi blok
+                                         setinggi tiga baris, dan yang paling memakan tempat
+                                         justru keterangan yang paling jarang dibaca. --}}
+                                    <div class="pd-catatan-kepala">
+                                        <span class="orcha-label-kecil">
                                             <i class="bi bi-eye-slash"></i> Catatan internal &middot; tidak terbaca pelanggan
-                                        </div>
-                                        <div style="font-size:.88rem;white-space:pre-line">{{ $pendaftaran['catatan_internal'] }}</div>
+                                        </span>
                                         <button type="button" class="dsb-tautan" wire:click="bukaFormulirCatatan">
                                             <i class="bi bi-pencil"></i> Ubah catatan
                                         </button>
                                     </div>
-                                @endif
+                                    <div style="font-size:.88rem;white-space:pre-line">{{ $pendaftaran['catatan_internal'] }}</div>
+                                </div>
+                            @endif
 
                                 @if ($catatanSistem !== [])
                                     {{-- Warna berbeda, dan itu perlu: yang membacanya sedang
                                          mencari sebab, dan sebab yang ditulis mesin tidak boleh
                                          tertukar dengan kalimat orang. --}}
-                                    <div class="orcha-catatan-sistem mt-3">
-                                        <div class="orcha-label-kecil">
-                                            <i class="bi bi-robot"></i> Dicatat sistem
-                                        </div>
-                                        @foreach ($catatanSistem as $baris)
-                                            <div style="font-size:.86rem">
-                                                {{ trim(str_replace('[Sistem]', '', $baris)) }}
-                                            </div>
-                                        @endforeach
+                                <div class="orcha-catatan-sistem pd-fakta-lebar">
+                                    <div class="orcha-label-kecil">
+                                        <i class="bi bi-robot"></i> Dicatat sistem
                                     </div>
-                                @endif
-                            </div>
-
-                            <div class="pd-blok">
-                                <div class="pd-blok-judul"><i class="bi bi-suitcase-lg"></i> Perjalanannya</div>
-
-                                <div class="d-flex flex-column gap-3">
-                                    @foreach ([
-                                        ['Paket', $pendaftaran['paket']['nama'] ?: '—', 'bi-map'],
-                                        ['Tanggal berangkat', $berangkat
-                                            ? $berangkat->locale('id')->translatedFormat('l, d F Y')
-                                                . ($sisaHari > 0 ? ' · ' . $sisaHari . ' hari lagi' : ($sisaHari === 0 ? ' · hari ini' : ''))
-                                            : 'Menyusul', 'bi-calendar-event'],
-                                        /*
-                                         | Rombongan mana, disebut terpisah dari hari berangkatnya.
-                                         |
-                                         | Baris di atas menjawab "kapan dia berangkat"; baris ini
-                                         | menjawab "ikut rombongan yang mana" — dua pertanyaan
-                                         | berbeda sejak satu paket dijual untuk beberapa tanggal.
-                                         | Disebut HANYA bila ada: pendaftaran lama tidak punya
-                                         | rombongan, dan baris bertuliskan "—" cuma menambah benda
-                                         | yang harus diabaikan mata.
-                                         */
-                                        ...(($pendaftaran['keberangkatan']['rentang_tanggal'] ?? null)
-                                            ? [['Rombongan', $pendaftaran['keberangkatan']['rentang_tanggal'], 'bi-people']]
-                                            : []),
-                                        ['Titik jemput rombongan', $pendaftaran['titik_jemput'] ?: 'Dikonfirmasi tim', 'bi-geo-alt'],
-                                    ] as [$label, $nilai, $ikon])
-                                        <div class="d-flex gap-3">
-                                            <div class="orcha-ikon-kotak bg-gradient-blue">
-                                                <i class="bi {{ $ikon }}"></i>
-                                            </div>
-                                            <div>
-                                                <div class="orcha-label-kecil">{{ $label }}</div>
-                                                <div class="fw-bold">{{ $nilai }}</div>
-                                            </div>
+                                    @foreach ($catatanSistem as $baris)
+                                        <div style="font-size:.86rem">
+                                            {{ trim(str_replace('[Sistem]', '', $baris)) }}
                                         </div>
                                     @endforeach
                                 </div>
-                            </div>
+                            @endif
+
+                            <div class="pd-blok-judul is-lanjut is-jalan"><i class="bi bi-suitcase-lg"></i> Perjalanannya</div>
+
+                            @foreach ([
+                                ['Paket', $pendaftaran['paket']['nama'] ?: '—', 'bi-map'],
+                                ['Tanggal berangkat', $berangkat
+                                    ? $berangkat->locale('id')->translatedFormat('l, d F Y')
+                                        . ($sisaHari > 0 ? ' · ' . $sisaHari . ' hari lagi' : ($sisaHari === 0 ? ' · hari ini' : ''))
+                                    : 'Menyusul', 'bi-calendar-event'],
+                                /*
+                                 | Rombongan mana, disebut terpisah dari hari berangkatnya.
+                                 |
+                                 | Baris di atas menjawab "kapan dia berangkat"; baris ini
+                                 | menjawab "ikut rombongan yang mana" — dua pertanyaan
+                                 | berbeda sejak satu paket dijual untuk beberapa tanggal.
+                                 | Disebut HANYA bila ada: pendaftaran lama tidak punya
+                                 | rombongan, dan ubin bertuliskan "—" cuma menambah benda
+                                 | yang harus diabaikan mata.
+                                 */
+                                ...(($pendaftaran['keberangkatan']['rentang_tanggal'] ?? null)
+                                    ? [['Rombongan', $pendaftaran['keberangkatan']['rentang_tanggal'], 'bi-people']]
+                                    : []),
+                                ['Titik jemput rombongan', $pendaftaran['titik_jemput'] ?: 'Dikonfirmasi tim', 'bi-geo-alt'],
+                            ] as [$label, $nilai, $ikon])
+                                <div class="pd-ubin">
+                                    <span class="pd-ubin-ikon is-jalan"><i class="bi {{ $ikon }}"></i></span>
+                                    <div class="pd-ubin-isi">
+                                        <div class="orcha-label-kecil">{{ $label }}</div>
+                                        <span class="pd-ubin-nilai">{{ $nilai }}</span>
+                                    </div>
+                                </div>
+                            @endforeach
                         </div>
 
                         {{-- Siapa dijemput di mana, selebar kartu.
@@ -4116,6 +4369,19 @@ Detail Pendaftaran || lemon
                             <span class="lbl">Yang dibagi</span>
                             <span class="nil">{{ $angsuran['total_teks'] }}</span>
                             <span class="ket">seluruh tagihan pesanan ini</span>
+
+                            {{-- Batasnya disebut di pita yang sama dengan angkanya.
+
+                                 Pertanyaan kedua admin — sesudah "berapa totalnya" —
+                                 selalu "boleh dipecah berapa kali", dan jawabannya
+                                 sebelum ini hanya bisa disimpulkan dengan menghitung
+                                 sendiri berapa kartu pilihan yang muncul di bawah. --}}
+                            @if (($angsuran['maks_termin'] ?? 0) >= 2)
+                                <span class="batas">
+                                    <i class="bi bi-calendar-check"></i>
+                                    Boleh dicicil sampai {{ $angsuran['maks_termin'] }}×
+                                </span>
+                            @endif
                         </div>
 
                         {{-- Arti "jatuh tempo" dijelaskan sekali di sini, bukan
@@ -4508,30 +4774,106 @@ Detail Pendaftaran || lemon
                                 <span class="dsb-putar is-kecil me-1" aria-hidden="true"></span>Mengambil riwayat…
                             </div>
 
-                            @forelse ($riwayatJejak as $jejak)
-                                <div class="pd-jejak-baris">
-                                    <div class="d-flex flex-wrap align-items-center gap-2">
-                                        <span class="dsb-lencana is-nila">{{ $jejak['aksi'] ?? '—' }}</span>
-                                        <span class="text-muted" style="font-size:.78rem">
-                                            {{ $jejak['waktu_teks'] ?? 'waktu tidak tercatat' }}
-                                            @if (! empty($jejak['admin']))
-                                                &middot; {{ $jejak['admin'] }}
-                                            @endif
-                                        </span>
+                            @php
+                                /*
+                                 | Dikelompokkan per hari, dan keterangannya dibersihkan
+                                 | dari pengulangan.
+                                 |
+                                 | Orcha merakit `ringkasan` sebagai
+                                 | "<aksi> (dari → ke) — kunci: nilai" (ApiController::jejak),
+                                 | jadi awalannya SELALU sama dengan lencana di baris yang
+                                 | sama, dan pada jejak tanpa rincian ia tidak menambah apa
+                                 | pun. Yang dibuang cuma awalan yang benar-benar cocok —
+                                 | kalau suatu hari Orcha mengubah bentuknya, kalimatnya
+                                 | tergambar utuh, bukan hilang separuh.
+                                 */
+                                $riwayatPerHari = [];
+
+                                foreach ($riwayatJejak as $satuJejak) {
+                                    $waktuJejak = ! empty($satuJejak['waktu'])
+                                        ? \Illuminate\Support\Carbon::parse($satuJejak['waktu'])
+                                        : null;
+
+                                    $aksiJejak = trim((string) ($satuJejak['aksi'] ?? ''));
+                                    $rincianJejak = trim((string) ($satuJejak['ringkasan'] ?? ''));
+
+                                    if ($aksiJejak !== '' && str_starts_with($rincianJejak, $aksiJejak)) {
+                                        $rincianJejak = preg_replace(
+                                            '/^[\s\x{2014}\x{2013}\x{00B7}\-]+/u', '',
+                                            substr($rincianJejak, strlen($aksiJejak)),
+                                        );
+                                    }
+
+                                    $hariJejak = $waktuJejak
+                                        ? $waktuJejak->locale('id')->translatedFormat('j F Y')
+                                        : ($satuJejak['waktu_teks'] ?? 'Waktu tidak tercatat');
+
+                                    $riwayatPerHari[$hariJejak][] = [
+                                        'jam' => $waktuJejak?->format('H:i')
+                                            ?? \Illuminate\Support\Str::after((string) ($satuJejak['waktu_teks'] ?? ''), ', '),
+                                        'aksi' => $aksiJejak,
+
+                                        /*
+                                         | "nominal: 472500" ditulis sebagai uang.
+                                         |
+                                         | Aturannya satu dengan daftar Jejak Audit
+                                         | (OrchaUangJejak) — kartu ini sempat memajang
+                                         | angka mentahnya karena aturannya cuma ada di
+                                         | layar sebelah, dan itu tidak pernah terbaca
+                                         | sebagai kerusakan.
+                                         */
+                                        'rincian' => \App\Support\OrchaUangJejak::rapikan($rincianJejak),
+                                        'admin' => $satuJejak['admin'] ?? null,
+                                    ];
+                                }
+                            @endphp
+
+                            @if ($riwayatPerHari)
+                                {{-- SATU kisi untuk semua hari, bukan satu kisi per hari:
+                                     kolom hanya sejajar di dalam kisinya sendiri, jadi kisi
+                                     per hari membuat jam dan nama bergeser tiap ganti
+                                     tanggal. --}}
+                                <div class="pd-jejak">
+                                <div class="pd-jejak-kisi">
+                                @foreach ($riwayatPerHari as $hariJejak => $jejakSehari)
+                                    <div class="pd-jejak-hari">
+                                        <span>{{ $hariJejak }}</span>
+                                        <span class="jumlah">{{ count($jejakSehari) }} catatan</span>
+                                        <span class="garis"></span>
                                     </div>
 
-                                    @if (! empty($jejak['ringkasan']))
-                                        <div class="pd-jejak-ringkas">{{ $jejak['ringkasan'] }}</div>
-                                    @endif
+                                    @foreach ($jejakSehari as $jejak)
+                                        <div class="pd-jejak-baris">
+                                            <span class="pd-jejak-jam">{{ $jejak['jam'] ?: '—' }}</span>
+
+                                            <span class="pd-jejak-teks">
+                                                <span class="dsb-lencana is-nila">{{ $jejak['aksi'] ?: '—' }}</span>
+
+                                                @if ($jejak['rincian'] !== '')
+                                                    <span class="pd-jejak-ringkas">{{ $jejak['rincian'] }}</span>
+                                                @endif
+                                            </span>
+
+                                            <span class="pd-jejak-oleh">
+                                                @if (! empty($jejak['admin']))
+                                                    <i class="bi bi-person-circle"></i>{{ $jejak['admin'] }}
+                                                @else
+                                                    <span class="tanpa">tanpa nama</span>
+                                                @endif
+                                            </span>
+                                        </div>
+                                    @endforeach
+                                @endforeach
                                 </div>
-                            @empty
+                                </div>
+                            @else
                                 <p class="text-muted small mb-0">
                                     Belum ada jejak yang tercatat untuk kode ini — atau Orcha sedang
                                     tidak bisa dihubungi. Daftar lengkapnya ada di
                                     <a href="{{ route('admin.orcha.jejak-audit', ['kode' => $pendaftaran['kode'] ?? '']) }}"
                                         wire:navigate>layar Jejak Audit</a>.
                                 </p>
-                            @endforelse
+                            @endif
 
                             @if ($riwayatJejak)
                                 <div class="pt-3 mt-1" style="border-top:1px dashed #eef2f7">

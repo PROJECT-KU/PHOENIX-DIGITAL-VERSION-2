@@ -65,20 +65,26 @@ test('satu nama kelas tidak dipakai untuk dua hal yang display-nya bentrok', fun
      | bisa disimpan sama sekali.
      |
      | Yang dijaga hanya BENTROK display: kelas yang ditulis dua kali untuk
-     | menambah properti lain (atau di dalam @media) memang wajar.
+     | menambah properti lain (atau di dalam @media/@container) memang wajar.
      */
     $nakal = [];
 
     foreach (berkasOrchaBergaya() as $berkas) {
         $isi = (string) file_get_contents($berkas->getPathname());
 
-        // Hanya blok <style> di luar @media: aturan di dalam media query
-        // memang menimpa dengan sengaja.
+        // Hanya blok <style> di luar @media DAN @container: aturan di dalam
+        // keduanya memang menimpa dengan sengaja.
+        //
+        // @container menyusul belakangan, dan ketinggalannya bukan hal
+        // sepele: kartu yang bentuknya berubah menurut lebar KARTU — bukan
+        // lebar layar — adalah pola yang dipakai makin banyak layar Orcha
+        // sejak sidebar 300px membuat @media salah patokan. Tanpa ini,
+        // penjaga ini menuduh setiap layar seperti itu.
         if (! preg_match_all('/<style>(.*?)<\/style>/s', $isi, $blok)) {
             continue;
         }
 
-        $gaya = preg_replace('/@media[^{]*\{(?:[^{}]|\{[^{}]*\})*\}/s', '', implode("\n", $blok[1]));
+        $gaya = preg_replace('/@(?:media|container)[^{]*\{(?:[^{}]|\{[^{}]*\})*\}/s', '', implode("\n", $blok[1]));
 
         preg_match_all('/(^|\})\s*(\.[\w-]+)\s*\{([^{}]*)\}/m', $gaya, $m, PREG_SET_ORDER);
 

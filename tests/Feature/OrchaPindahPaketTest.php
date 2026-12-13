@@ -304,3 +304,124 @@ test('perpindahan yang berhasil menutup jendelanya', function () {
         ->call('pindahPaket', false)
         ->assertSet('bukaPindahPaket', false);
 });
+
+/* ==================== BENTUK FORMULIRNYA ==================== */
+
+test('harga jual ditampilkan bertitik, dan yang terkirim tetap angka mentahnya', function () {
+    /*
+     | Cacat nyata, dan dilaporkan pemilik proyek dari layar sungguhan:
+     | "8000000" tergambar apa adanya di satu-satunya isian uang yang
+     | tertinggal dari pola rupiah lemon.
+     |
+     | Bukan sekadar kurang rapi. Angka tanpa titik memaksa admin menghitung
+     | nolnya dengan jari sambil menyebutkan harganya lewat telepon, tepat
+     | pada medan yang menentukan tagihan SELURUH rombongan — satu digit
+     | meleset di sini berarti tagihan sepuluh kali lipat.
+     |
+     | Dan yang menjaga uangnya: titik pemisahnya TIDAK BOLEH ikut terkirim.
+     | "8.000.000" yang sampai ke Orcha sebagai 8 adalah cacat yang jauh
+     | lebih mahal daripada tampilan yang tidak rapi.
+     */
+    pindahPaketSetel();
+
+    $halaman = bukaDetailPindah()
+        ->call('bukaFormulirPindahPaket')
+        ->set('paketTujuan', '3')
+        ->set('hargaJualBaru', '8000000');
+
+    // Diformat begitu isiannya ditinggalkan.
+    expect($halaman->get('hargaJualBaru'))->toBe('8.000.000');
+
+    $halaman->call('pindahPaket', false);
+
+    Http::assertSent(function ($permintaan) {
+        if (! str_contains($permintaan->url(), '/pindah-paket')) {
+            return false;
+        }
+
+        return ($permintaan->data()['harga_jual'] ?? null) === 8000000;
+    });
+});
+
+test('ketikan berbentuk apa pun tetap jadi angka yang sama', function () {
+    /*
+     | Admin menyalin angka dari WhatsApp, dan yang tersalin bisa
+     | "Rp 450.000" atau "450,000". Keduanya harus berujung pada satu angka
+     | yang sama — bukan pada 450 atau 0.
+     */
+    pindahPaketSetel();
+
+    foreach (['Rp 450.000' => '450.000', '450,000' => '450.000', '450000' => '450.000'] as $ketikan => $tampil) {
+        expect(bukaDetailPindah()
+            ->call('bukaFormulirPindahPaket')
+            ->set('hargaJualBaru', $ketikan)
+            ->get('hargaJualBaru'))->toBe($tampil);
+    }
+});
+
+test('tiga isiannya sebaris penuh, bukan satu medan sendirian di separuh kartu', function () {
+    /*
+     | Cacat nyata, terukur: dulu paket dan tanggal col-lg-6 berdampingan
+     | lalu harga jual col-lg-6 SENDIRIAN — 682px (50% lebar kartu) kosong
+     | di kanannya pada layar 1440px.
+     |
+     | Tujuh angka baku menyebutnya BERSIH: tidak ada yang menggulir, tidak
+     | ada yang bertumpuk, dan kolomnya memang berisi. Yang menangkapnya
+     | probe ruangMendatar, dan yang menjaganya supaya tidak kembali adalah
+     | tes ini.
+     */
+    pindahPaketSetel();
+
+    $html = bukaDetailPindah()->call('bukaFormulirPindahPaket')->html();
+
+    expect(substr_count($html, 'class="pd-pindah-medan"'))->toBe(3)
+        // Kisi Bootstrap setengah-lebar tidak boleh kembali.
+        ->and($html)->not->toContain('col-12 col-lg-6')
+        // Pecahan, bukan patokan minimum: dengan minimum tiga medan bisa
+        // jatuh 2 + 1 dan yang sendirian melar selebar kartu.
+        ->and($html)->toContain('@container pindah-paket (min-width: 48rem)')
+        ->and($html)->toMatch('/\.pd-pindah\s*\{[^}]*container-type:\s*inline-size/');
+});
+
+test('keterangan medan duduk di BAWAH kotaknya, supaya ketiga isian sebaris', function () {
+    /*
+     | Dilaporkan pemilik proyek: "belum rapi untuk inputan nya".
+     |
+     | Keterangan "(kosongkan = ikut harga paket tujuan)" dulu menempel di
+     | sebelah labelnya. Pada kolom sepertiga lebar ia membungkus jadi dua
+     | baris, labelnya ikut setinggi dua baris, dan kotak isiannya turun
+     | sendirian — tiga kotak yang seharusnya sebaris jadi bertingkat.
+     */
+    pindahPaketSetel();
+
+    $html = bukaDetailPindah()->call('bukaFormulirPindahPaket')->html();
+
+    expect($html)
+        ->toContain('<label class="dsb-label">Harga jual per orang</label>')
+        ->toContain('Kosongkan kalau mau ikut harga paket tujuan')
+        // "Rp" di DALAM kotaknya, pola yang sudah dipakai seluruh isian uang.
+        ->toContain('<div class="orcha-rupiah">')
+        ->toContain('wire:model.blur="hargaJualBaru"');
+});
+
+test('empat angka ringkasan RAB tidak pernah menyisakan satu ubin sendirian', function () {
+    /*
+     | Terukur pada kartu selebar ±690px: dengan repeat(auto-fit,
+     | minmax(10rem, 1fr)) kolomnya jadi tiga, "Untung RAB" tertinggal
+     | sendirian di baris kedua, dan 69% lebar barisnya kosong.
+     */
+    pindahPaketSetel();
+
+    $html = bukaDetailPindah()->call('bukaFormulirPindahPaket')->html();
+
+    expect($html)
+        ->toMatch('/\.orcha-rab-ringkas\s*\{[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/')
+        ->toContain('@container pindah-paket (min-width: 44rem)')
+        /*
+         | Dicocokkan pada ATURANNYA, bukan pada untaian bebas di halaman:
+         | komentar di dalam <style> ikut terkirim ke peramban, dan komentar
+         | yang menjelaskan cacat lama ini menyebut "auto-fit" apa adanya.
+         | Penjaga yang menuduh komentar akan dimatikan orang.
+         */
+        ->not->toMatch('/\.orcha-rab-ringkas\s*\{[^}]*auto-fit/');
+});

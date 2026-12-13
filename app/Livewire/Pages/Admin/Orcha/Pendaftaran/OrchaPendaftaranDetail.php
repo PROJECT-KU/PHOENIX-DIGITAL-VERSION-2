@@ -1638,6 +1638,24 @@ class OrchaPendaftaranDetail extends Component
         $this->kelebihanBayar = 0;
     }
 
+    /*
+     | Harga jualnya ditampilkan bertitik begitu isiannya ditinggalkan, sama
+     | seperti SELURUH isian uang di layar ini (lihat updatedBayarNominal,
+     | updatedSetorNominal, updatedBantuNominal).
+     |
+     | Satu-satunya isian uang yang tertinggal justru yang ini, dan akibatnya
+     | bukan cuma kurang rapi: "8000000" di layar memaksa admin menghitung
+     | nolnya dengan jari sambil menyebutkan angkanya lewat telepon, tepat
+     | pada medan yang menentukan tagihan seluruh rombongan.
+     |
+     | Yang terkirim ke Orcha tetap angka mentahnya — titik pemisah dibuang
+     | di pindahPaket() lewat angkaDari().
+     */
+    public function updatedHargaJualBaru(): void
+    {
+        $this->hargaJualBaru = $this->keRupiah($this->angkaDari($this->hargaJualBaru));
+    }
+
     /** Tanggal milik paket tujuan yang sedang dipilih. */
     public function pilihanKeberangkatanTujuan(): array
     {
@@ -1684,7 +1702,7 @@ class OrchaPendaftaranDetail extends Component
                 'rab_id' => $lewatRab ? (int) $this->rabTujuan : null,
                 'travel_package_id' => $this->paketTujuan !== '' ? (int) $this->paketTujuan : null,
                 'keberangkatan_id' => $this->keberangkatanTujuan !== '' ? (int) $this->keberangkatanTujuan : null,
-                'harga_jual' => $this->hargaJualBaru !== '' ? (int) preg_replace('/\D/', '', $this->hargaJualBaru) : null,
+                'harga_jual' => $this->hargaJualBaru !== '' ? $this->angkaDari($this->hargaJualBaru) : null,
                 'kelebihan' => $this->perlakuanKelebihan ?: null,
                 'paksa' => $paksa ?: null,
             ], fn ($nilai) => $nilai !== null));
