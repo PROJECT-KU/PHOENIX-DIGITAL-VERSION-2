@@ -735,9 +735,21 @@ Detail Pendaftaran || lemon
     /* ===== Pita: kartu setinggi satu baris =====
        Dipakai bagian yang isinya memang cuma satu kalimat. Kartu penuh untuk
        satu kalimat meninggalkan petak putih sebesar dirinya sendiri. */
+    /* Pita = catatan setinggi isinya, BUKAN kartu yang kebetulan hampir kosong.
+
+       Padding kartu bawaan 16–22px, dan untuk isi setinggi dua baris itu
+       menghasilkan kotak setinggi ±90px yang tiga perempatnya putih — terbaca
+       seperti kartu yang gagal dimuat, bukan seperti catatan satu kalimat.
+       Yang diperkecil ruangnya, bukan hurufnya: kalimatnya tetap harus
+       terbaca oleh admin yang menjelaskannya ke pelanggan lewat telepon. */
+    .dsb-kartu-isi.pd-pita { padding: 13px 16px; }
+
     .pd-pita { display: flex; align-items: center; gap: 13px; flex-wrap: wrap; }
-    .pd-pita > .dsb-ikon { flex-shrink: 0; }
-    .pd-pita-teks { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    /* Ikon dan teks satu benda: hanya tombolnya yang boleh turun baris. */
+    .pd-pita-utama { display: flex; align-items: center; gap: 13px; flex: 1 1 260px; min-width: 0; }
+    .pd-pita > .dsb-tombol { margin-left: auto; flex-shrink: 0; }
+    .pd-pita .dsb-ikon { flex-shrink: 0; }
+    .pd-pita-teks { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
     .pd-pita-teks > strong { font-size: .92rem; color: var(--dsb-tinta); }
     .pd-pita-teks > span { font-size: .82rem; color: var(--dsb-redup); line-height: 1.5; }
     .pd-pita-teks b { color: var(--dsb-tinta); }
@@ -3707,25 +3719,42 @@ Detail Pendaftaran || lemon
                 $bolehAngsur = (bool) ($angsuran['boleh_diangsur'] ?? false);
             @endphp
 
+            {{-- x-show="tab === 'uang'", sama dengan ragam kartu penuhnya di bawah.
+
+                 Tanpa itu pita ini tergambar di KETIGA tab: ia muncul di bawah
+                 kartu Peserta dan di bawah kartu Pemesan, menyela dua layar yang
+                 tidak ada hubungannya dengan cicilan. Ketahuan dari tangkapan
+                 layar pemilik proyek pada tab Peserta — di situ ia terbaca
+                 seperti kartu yang gagal dimuat, karena tidak ada apa pun di
+                 sekitarnya yang menjelaskan kenapa soal cicilan muncul di
+                 daftar nama. Ragam kartu penuhnya sudah benar sejak awal;
+                 hanya ragam pitanya yang terlewat. --}}
             @if ($angsuranPita)
-                <div class="dsb-rak dsb-bagian">
+                <div class="dsb-rak dsb-bagian" x-show="tab === 'uang'" x-cloak>
                     <div class="dsb-kartu k-12">
                         <div class="dsb-kartu-isi pd-pita">
-                            <span class="dsb-ikon is-kecil" style="--c: #b45309"><i class="bi bi-calendar2-week"></i></span>
+                            {{-- Ikon dan teksnya satu benda, supaya hanya TOMBOLNYA yang
+                                 boleh turun baris. Sebelumnya ketiganya anak langsung
+                                 pita ber-flex-wrap, dan di 390px ikonnya turun sendiri ke
+                                 barisnya — bulatan berwarna menggantung di atas kalimat,
+                                 tanpa apa pun di sebelahnya. --}}
+                            <div class="pd-pita-utama">
+                                <span class="dsb-ikon is-kecil" style="--c: #b45309"><i class="bi bi-calendar2-week"></i></span>
 
-                            <div class="pd-pita-teks">
-                                <strong>Bayar bertahap (angsuran)</strong>
-                                @if ($bolehAngsur)
-                                    <span>
-                                        Pesanan ini boleh dicicil sampai
-                                        <b>{{ $angsuran['maks_termin'] }} kali</b>. Berikan hanya bila
-                                        pelanggan memang memintanya.
-                                    </span>
-                                @else
-                                    {{-- Alasannya disebut, bukan sekadar "tidak boleh": admin yang
-                                         harus menjelaskan ke pelanggan butuh kalimatnya. --}}
-                                    <span>{{ $angsuran['alasan'] ?? 'Pesanan ini belum bisa dicicil.' }}</span>
-                                @endif
+                                <div class="pd-pita-teks">
+                                    <strong>Bayar bertahap (angsuran)</strong>
+                                    @if ($bolehAngsur)
+                                        <span>
+                                            Pesanan ini boleh dicicil sampai
+                                            <b>{{ $angsuran['maks_termin'] }} kali</b>. Berikan hanya bila
+                                            pelanggan memang memintanya.
+                                        </span>
+                                    @else
+                                        {{-- Alasannya disebut, bukan sekadar "tidak boleh": admin yang
+                                             harus menjelaskan ke pelanggan butuh kalimatnya. --}}
+                                        <span>{{ $angsuran['alasan'] ?? 'Pesanan ini belum bisa dicicil.' }}</span>
+                                    @endif
+                                </div>
                             </div>
 
                             @if ($bolehAngsur)
