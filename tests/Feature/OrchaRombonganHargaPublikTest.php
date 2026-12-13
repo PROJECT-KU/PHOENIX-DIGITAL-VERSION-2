@@ -61,23 +61,44 @@ function duaTanggalBerharga(): array
     ];
 }
 
-test('layar menyebut harga publiknya, bukan membiarkan kotaknya kosong', function () {
+test('layar MENGISI kotaknya dengan harga publik, bukan menyuruh mengosongkannya', function () {
+    /*
+     | DIBALIK pada 13 Des 2026, dan pembalikan itulah buktinya.
+     |
+     | Bentuk lamanya menuntut kalimat "Biarkan kosong — harganya sudah ada"
+     | beserta tiga placeholder abu-abu, dan itu memang kemajuan dibanding
+     | tiga kotak bisu sebelumnya. Tetapi placeholder BUKAN nilai: yang
+     | terbaca admin tetap kotak KOSONG dengan contoh di dalamnya, dan dua
+     | dari tiga contoh itu dikarang — tidak ada paket, RAB, atau tanggal
+     | mana pun yang menyebut 500.000 atau 3.000.000. Pemilik proyek
+     | memotretnya dan memintanya diisi sungguhan.
+     |
+     | Yang dituntut sekarang NILAINYA ada di dalam kotak.
+     */
     palsukanPaketBerharga();
 
-    $isi = Livewire::actingAs(adminPeserta())
+    $uji = Livewire::actingAs(adminPeserta())
         ->test(OrchaDaftarkanRombongan::class)
-        ->set('paketId', '7')
-        ->html();
+        ->set('paketId', '7');
 
-    expect($isi)
-        ->toContain('Biarkan kosong — harganya sudah ada')
-        ->toContain('Rp 1.300.000 per orang')
-        // Modalnya ikut disebut: tanpa itu perkiraan untungnya terbaca
+    $uji->assertSet('hargaJual', '1.300.000')
+        // Modalnya ikut terisi: tanpa itu perkiraan untungnya terbaca
         // seolah seluruh tagihan adalah untung.
-        ->toContain('Rp 900.000 per orang')
-        // Kode uniknya disebut supaya nominal transfer yang "ganjil" tidak
-        // dikira salah hitung.
-        ->toContain('kode unik');
+        ->assertSet('hargaModal', '900.000');
+
+    expect($uji->instance()->angkaTerkunci())->toBeTrue();
+
+    expect($uji->html())
+        ->toContain('Terisi dari')
+        ->toContain('harga paket')
+        // Nasihat lama sekarang KELIRU: menurutinya berarti menghapus angka
+        // yang baru saja diambil dari paketnya.
+        ->not->toContain('Biarkan kosong — harganya sudah ada')
+        // Penambahan nominal saat membayar tetap disebut supaya transfer yang
+        // "ganjil" tidak dikira salah hitung. Katanya berubah: yang dulu
+        // disebut "kode unik tiga angka" sebenarnya random_int(500, 1500) dan
+        // DITAMBAHKAN ke pokok, bukan ditempel di belakangnya.
+        ->toContain('penanda');
 });
 
 test('harga tanggal menang atas harga paket di layar', function () {
@@ -85,16 +106,20 @@ test('harga tanggal menang atas harga paket di layar', function () {
     // keberangkatan, dan ITU yang ditagih.
     palsukanPaketBerharga([], duaTanggalBerharga());
 
-    $isi = Livewire::actingAs(adminPeserta())
+    $uji = Livewire::actingAs(adminPeserta())
         ->test(OrchaDaftarkanRombongan::class)
         ->set('paketId', '7')
-        ->set('keberangkatanId', '2')
-        ->html();
+        ->set('keberangkatanId', '2');
+
+    // Kotaknya ikut berganti isi, bukan cuma kalimatnya di layar.
+    $uji->assertSet('hargaJual', '1.650.000')
+        ->assertSet('hargaModal', '1.050.000');
+
+    $isi = $uji->html();
 
     expect($isi)
-        ->toContain('Rp 1.650.000 per orang')
-        ->toContain('14 Februari 2027')
-        ->not->toContain('Rp 1.300.000 per orang');
+        ->toContain('1.650.000')
+        ->toContain('14 Februari 2027');
 });
 
 test('total tagihan terhitung dari harga publik tanpa diketik', function () {
@@ -114,7 +139,16 @@ test('total tagihan terhitung dari harga publik tanpa diketik', function () {
     expect($uji->instance()->totalTagihan())->toBe(5_200_000);
     expect($uji->html())
         ->toContain('Rp 5.200.000')
-        ->toContain('harga publik')
+        /*
+         | Dari mana angkanya tetap DISEBUT — tanpa itu total yang muncul
+         | sendiri terbaca seperti sisa isian sebelumnya.
+         |
+         | Katanya berubah dari "harga publik" jadi "dari harga paket":
+         | syarat lamanya hargaJual === '', dan sejak kotaknya terisi sendiri
+         | syarat itu tidak pernah benar lagi. Barisnya akan mati diam-diam
+         | kalau uji ini tidak ikut dibalik.
+         */
+        ->toContain('dari harga paket')
         ->not->toContain('menunggu harga &amp; jumlah');
 });
 
@@ -175,8 +209,15 @@ test('paket yang belum berharga tetap meminta harga diketik', function () {
     expect($uji->instance()->hargaPublik())->toBeNull()
         ->and($uji->instance()->totalTagihan())->toBe(0);
 
+    // Kotaknya TIDAK diisi angka karangan, dan tidak dikunci: tidak ada
+    // sumber yang bisa diikuti, jadi yang benar meminta diketik.
+    $uji->assertSet('hargaJual', '')
+        ->assertSet('hargaModal', '');
+
+    expect($uji->instance()->angkaTerkunci())->toBeFalse();
+
     expect($uji->html())
-        ->toContain('Kosongkan bila memakai harga paket')
+        ->toContain('belum berharga di sistem')
         ->not->toContain('Biarkan kosong — harganya sudah ada');
 });
 

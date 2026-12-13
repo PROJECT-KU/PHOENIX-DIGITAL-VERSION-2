@@ -49,6 +49,44 @@ Daftarkan Rombongan || lemon
            pemilih yang memang sengaja tidak ada. */
         .dk-kotak.is-aman { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
 
+        /* Bilah sumber angka uang.
+         *
+         * Dua kolom di layar lebar, menumpuk di bawah 576px — dan tombolnya
+         * TIDAK menyusut: ia satu-satunya jalan membuka kuncinya, dan tombol
+         * yang terpotong di ponsel membuat angka RAB terbaca sebagai tidak
+         * bisa diubah sama sekali. */
+        .dk-sumber {
+            display: flex; flex-wrap: wrap; align-items: flex-start;
+            justify-content: space-between; gap: 10px 14px;
+            padding: 11px 13px; border: 1px solid #a7f3d0; border-radius: 12px;
+            background: #ecfdf5; color: #065f46; font-size: .82rem; line-height: 1.55;
+        }
+        .dk-sumber.is-manual { border-color: #fde68a; background: #fffbeb; color: #92400e; }
+        .dk-sumber-teks {
+            display: flex; align-items: flex-start; gap: 9px;
+            flex: 1 1 320px; min-width: 0;
+        }
+        .dk-sumber-teks > i.bi { font-size: .95rem; line-height: 1.55; flex-shrink: 0; }
+        .dk-sumber-teks > span { max-width: 78ch; }
+        .dk-sumber-aksi { flex: 0 0 auto; }
+        .dk-sumber-tombol {
+            display: inline-flex; align-items: center; gap: 6px;
+            min-height: 36px; padding: 0 13px;
+            border: 1px solid currentColor; border-radius: 9px;
+            background: #fff; color: inherit;
+            font-size: .8rem; font-weight: 700; white-space: nowrap; cursor: pointer;
+            transition: background-color .15s ease;
+        }
+        .dk-sumber-tombol:hover { background: rgba(255, 255, 255, .55); }
+        .dk-sumber-tombol:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+        /* Kotak uang yang terkunci: terbaca terkunci, tetap terbaca ISINYA.
+         *
+         * Angkanya TIDAK diredupkan. Yang diredupkan latarnya. Angka uang yang
+         * dipudarkan adalah angka yang dibacakan salah ke pelanggan. */
+        .orcha-rupiah input[readonly] { background: #f8fafc; cursor: default; }
+        .orcha-rupiah input[readonly]:focus { box-shadow: none; }
+
         /* Tombol yang menyamar jadi tautan, di dalam baris keterangan.
 
            <button> karena yang dilakukannya memang bukan berpindah halaman —
@@ -795,11 +833,11 @@ Daftarkan Rombongan || lemon
                             <i class="bi bi-check2-circle"></i>
                             <span>
                                 <strong>Paket ini open trip — tidak ada RAB yang perlu dipilih.</strong>
-                                RAB <strong>{{ $rabPaket['kode'] ?? '' }}</strong> menghitung seluruh
+                                <strong>{{ $rabPaket['kode'] ?? 'RAB-nya' }}</strong> menghitung seluruh
                                 keberangkatannya, bukan satu rombongan. Rombongan ini otomatis ikut
                                 terhitung di Keuangan Trip lewat paket dan tanggal berangkatnya.
-                                Harga per orang diambil dari paketnya; isian harga di bawah hanya
-                                dipakai bila memang disepakati berbeda.
+                                Ketiga angka uang di kartu 3 diambil dari RAB itu; boleh diambil alih
+                                kalau rombongan ini memang disepakati berbeda.
                             </span>
                         </div>
                     @else
@@ -1427,16 +1465,16 @@ Daftarkan Rombongan || lemon
                             <span class="dsb-ikon is-kecil" style="--c: #0f766e"><span class="dk-nomor">3</span></span>
                             <div>
                                 <h2 class="dsb-kartu-judul">Harga rundingan</h2>
-                                {{-- Keterangannya BERGANTI saat RAB-nya terpilih.
+                                {{-- Keterangannya BERGANTI mengikuti sumber angkanya.
 
                                      Isian yang mati tanpa penjelasan terbaca sebagai
                                      layar yang rusak, dan yang membacanya menekannya
                                      berulang kali sebelum menyerah. --}}
-                                @if ($rabTerpilih)
+                                @if ($this->angkaTerkunci())
                                     <span class="dsb-kartu-sub">Terisi dari
-                                    <strong>{{ $rabTerpilih['kode'] }}</strong> dan tidak bisa diubah di sini —
-                                    betulkan di RAB-nya kalau ada yang salah. Lepas RAB-nya di atas untuk
-                                    mengisi tangan.</span>
+                                    <strong>{{ $this->sumberAngkaLabel() }}</strong>. Per orang, bukan per
+                                    rombongan. Boleh diambil alih kalau rombongan ini memang disepakati
+                                    dengan harga lain.</span>
                                 @else
                                     <span class="dsb-kartu-sub">Per orang, bukan per rombongan — seluruh sistem menghitung tagihan
                                     sebagai satuan dikali peserta.</span>
@@ -1448,51 +1486,95 @@ Daftarkan Rombongan || lemon
                     @php
                         $hargaPublik = $this->hargaPublik();
                         $modalPublik = $this->modalPublik();
+                        $angkaOto = $this->angkaOtomatis();
+                        $terkunci = $this->angkaTerkunci();
                         $rp = fn ($n) => 'Rp '.number_format((int) $n, 0, ',', '.');
                     @endphp
 
                     <div class="row g-3">
-                        {{-- Open trip: harganya SUDAH ada, tinggal disebutkan.
+                        {{-- Bilah sumber angka: ketiga kotak di bawah TERISI, dan dari
+                             mana terisinya DISEBUT.
 
-                             Tanpa kalimat ini layarnya cuma menyodorkan tiga kotak
-                             uang kosong dengan "menunggu harga & jumlah" di bawahnya —
-                             dan yang membacanya mengisi angka dari ingatan. Open trip
-                             yang dijual Rp 785.000 di website lalu masuk dengan harga
-                             tahun lalu; tidak ada galat, selisihnya ditanggung
-                             perusahaan tiap orang. --}}
-                        @if ($rabTerpilih === [] && $hargaPublik)
+                             Dulu bentuknya placeholder abu-abu, dan placeholder bukan
+                             nilai — yang terbaca admin adalah tiga kotak KOSONG dengan
+                             contoh di dalamnya, dua di antaranya bahkan dikarang
+                             ("500.000", "3.000.000"). Kotak kosong lalu diisi angka dari
+                             ingatan: open trip yang dijual Rp 785.000 di website masuk
+                             dengan harga tahun lalu, tanpa satu pun galat, dan
+                             selisihnya ditanggung perusahaan tiap orang.
+
+                             Urutannya memang begini di lapangan: RAB & itinerary disusun
+                             DULU, nama paketnya menyusul. Jadi angka yang sah ada di RAB,
+                             dan layar ini mengikutinya — bukan memintanya diketik ulang. --}}
+                        @if ($angkaOto['sumber'] !== null || $angkaManual)
                             <div class="col-12">
-                                <div class="dk-kotak is-aman">
-                                    <i class="bi bi-tag"></i>
+                                <div class="dk-sumber {{ $terkunci ? '' : 'is-manual' }}">
+                                    <div class="dk-sumber-teks">
+                                        <i class="bi bi-{{ $terkunci ? 'lock-fill' : 'pencil-fill' }}"></i>
+                                        <span>
+                                            @if ($terkunci)
+                                                <strong>Terisi dari {{ $this->sumberAngkaLabel() }}.</strong>
+                                                Ketiga angka di bawah sama dengan yang di sana, jadi tidak
+                                                bisa berbeda tanpa disengaja. Yang salah dibetulkan di
+                                                RAB-nya, bukan di sini.
+                                            @else
+                                                <strong>Diubah manual.</strong>
+                                                Ketiga angka di bawah sekarang milik rombongan ini saja dan
+                                                tidak lagi mengikuti
+                                                {{ $angkaOto['sumber'] !== null ? $this->sumberAngkaLabel() : 'RAB mana pun' }}.
+                                            @endif
+                                            {{-- Angkanya DIPERIKSA ke sumbernya, bukan dikira:
+                                                 PembayaranDoku::kodeUnikAcak() mengembalikan
+                                                 random_int(500, 1500), dan MulaiPembayaranDoku
+                                                 menjumlahkannya ke pokok — $nominal = $pokok +
+                                                 $kodeUnik. Jadi "kode unik tiga angka di belakang
+                                                 nominalnya" salah dua kali: 1.500 empat angka, dan
+                                                 ia DITAMBAHKAN ke nominalnya, bukan ditempel di
+                                                 belakangnya. Admin yang membaca kalimat lama lalu
+                                                 melihat tagihan Rp 2.501.213 akan mengira harganya
+                                                 yang salah. --}}
+                                            Saat membayar, nominalnya bertambah
+                                            <strong>Rp 500 – Rp 1.500</strong> sebagai penanda supaya
+                                            transfernya bisa dicocokkan di mutasi — penanda, bukan biaya.
+                                        </span>
+                                    </div>
+
+                                    <div class="dk-sumber-aksi">
+                                        @if ($terkunci)
+                                            <button type="button" wire:click="ubahAngkaManual" class="dk-sumber-tombol">
+                                                <i class="bi bi-pencil"></i> Ubah manual
+                                            </button>
+                                        @elseif ($angkaOto['sumber'] !== null)
+                                            <button type="button" wire:click="pakaiAngkaOtomatis" class="dk-sumber-tombol">
+                                                <i class="bi bi-arrow-counterclockwise"></i>
+                                                Ikuti {{ $angkaOto['kode'] ?: 'harga paket' }} lagi
+                                            </button>
+                                        @endif
+                                    </div>
+                                </div>
+                            </div>
+                        @endif
+
+                        {{-- Harga paket BERBEDA dari harga jual di RAB-nya: disebut, tidak
+                             dipilih diam-diam.
+
+                             Keduanya seharusnya angka yang sama — satu dibaca pelanggan di
+                             website, satu disetujui di RAB. Layar yang memilih sendiri
+                             salah satunya membuat kelupaan memperbarui hidup berbulan-bulan
+                             tanpa ada yang tahu, dan yang menanggung selisihnya pelanggan
+                             atau perusahaan. --}}
+                        @if ($this->hargaPaketBedaDariRab())
+                            <div class="col-12">
+                                <div class="dk-kotak is-awas mb-0">
+                                    <i class="bi bi-exclamation-triangle"></i>
                                     <span>
-                                        <strong>Biarkan kosong — harganya sudah ada.</strong>
-                                        Dikosongkan, rombongan ini ditagih
-                                        <strong>{{ $rp($hargaPublik) }} per orang</strong>,
-                                        @if ($this->keberangkatanTerpilih() !== [])
-                                            harga tanggal {{ $this->keberangkatanTerpilih()['rentang_tanggal'] }} —
-                                        @else
-                                            harga paket ini —
-                                        @endif
-                                        sama persis dengan yang dibaca pelanggan di website.
-                                        @if ($modalPublik)
-                                            Modalnya ikut terbawa {{ $rp($modalPublik) }} per orang.
-                                        @endif
-                                        {{-- Angkanya DIPERIKSA ke sumbernya, bukan dikira:
-                                             PembayaranDoku::kodeUnikAcak() mengembalikan
-                                             random_int(500, 1500), dan MulaiPembayaranDoku
-                                             menjumlahkannya ke pokok — $nominal = $pokok +
-                                             $kodeUnik. Jadi "kode unik tiga angka di belakang
-                                             nominalnya" salah dua kali: 1.500 empat angka, dan
-                                             ia DITAMBAHKAN ke nominalnya, bukan ditempel di
-                                             belakangnya. Admin yang membaca kalimat lama lalu
-                                             melihat tagihan Rp 2.501.213 akan mengira harganya
-                                             yang salah. --}}
-                                        Nanti saat membayar, nominal tagihannya bertambah
-                                        <strong>Rp 500 – Rp 1.500</strong> sebagai penanda supaya
-                                        transfernya bisa dicocokkan di mutasi — penanda, bukan
-                                        biaya, dan bukan harga yang berubah.
-                                        Isi kotak di bawah <em>hanya</em> kalau rombongan ini memang
-                                        disepakati dengan harga lain.
+                                        <strong>Harga paket dan harga RAB berbeda.</strong>
+                                        Website membaca <strong>{{ $rp($hargaPublik) }}</strong>,
+                                        {{ $angkaOto['kode'] ?: 'RAB paket ini' }} menyebut
+                                        <strong>{{ $rp($angkaOto['harga']) }}</strong>. Kotak di bawah memakai
+                                        angka RAB. Kalau yang benar harga website, ubah manual untuk
+                                        rombongan ini — lalu perbarui salah satunya supaya rombongan
+                                        berikutnya tidak mengulang ini.
                                     </span>
                                 </div>
                             </div>
@@ -1510,21 +1592,36 @@ Daftarkan Rombongan || lemon
                         <div class="col-12 col-lg-6" data-isian="hargaJual">
                             <label class="dsb-label">Harga per orang</label>
                             <div class="orcha-rupiah">
+                                {{-- readonly, BUKAN disabled.
+
+                                     disabled tidak terkirim, tidak bisa disalin, dan
+                                     tidak bisa difokus — jadi angka yang terlihat di
+                                     layar bukan angka yang sampai ke server, dan admin
+                                     yang ingin menyalin harga ke WhatsApp tidak bisa
+                                     menyeleksinya. readonly mengunci pengetikan saja. --}}
                                 <input type="text" inputmode="numeric" wire:model.blur="hargaJual"
-                                    @disabled($rabTerpilih !== [])
+                                    @readonly($terkunci)
                                     value="{{ $hargaJual }}"
-                                    placeholder="{{ $hargaPublik ? number_format($hargaPublik, 0, ',', '.') : '750.000' }}"
                                     class="dsb-isian @error('hargaJual') is-galat @enderror">
                             </div>
                             {{-- Paket private trip dan study tour sering belum berharga
                                  di sistem karena memang dihitung per rombongan. Tanpa
                                  jalan memasukkannya, pendaftarannya masuk dengan
                                  tagihan nol dan laporan keuntungan ikut salah. --}}
+                            {{-- Yang disebut SUMBERNYA, bukan lagi "kosong = ...".
+
+                                 Kalimat lama mengajarkan membiarkannya kosong, dan itu
+                                 benar selama kotaknya memang kosong. Sekarang kotaknya
+                                 terisi, jadi kalimat itu akan menyuruh menghapus angka
+                                 yang baru saja diambil dari RAB. --}}
                             <div class="dsb-label-ket">
-                                @if ($hargaPublik)
-                                    Kosong = {{ $rp($hargaPublik) }}, harga publiknya.
+                                @if ($terkunci)
+                                    Dari {{ $this->sumberAngkaLabel() }}.
+                                @elseif ($angkaOto['sumber'] !== null)
+                                    Diubah manual — {{ $this->sumberAngkaLabel() }} menyebut
+                                    {{ $rp($angkaOto['harga']) }}.
                                 @else
-                                    Kosongkan bila memakai harga paket.
+                                    Paket ini belum berharga di sistem; isi harga rundingannya.
                                 @endif
                             </div>
                             @error('hargaJual')
@@ -1555,15 +1652,17 @@ Daftarkan Rombongan || lemon
                                 <span class="dsb-label-ket">(opsional)</span></label>
                             <div class="orcha-rupiah">
                                 <input type="text" inputmode="numeric" wire:model.blur="hargaModal"
-                                    @disabled($rabTerpilih !== [])
+                                    @readonly($terkunci)
                                     value="{{ $hargaModal }}"
-                                    placeholder="{{ $modalPublik ? number_format($modalPublik, 0, ',', '.') : '500.000' }}"
                                     class="dsb-isian @error('hargaModal') is-galat @enderror">
                             </div>
                             <div class="dsb-label-ket">
                                 Yang ikut bertambah tiap peserta: tiket, makan, kamar.
-                                @if ($modalPublik)
-                                    Kosong = {{ $rp($modalPublik) }}, modal yang tersimpan di paketnya.
+                                @if ($terkunci)
+                                    Dari {{ $this->sumberAngkaLabel() }}.
+                                @elseif ($angkaOto['sumber'] !== null)
+                                    Diubah manual — {{ $this->sumberAngkaLabel() }} menyebut
+                                    {{ $rp($angkaOto['modal']) }}.
                                 @endif
                             </div>
                             @error('hargaModal')
@@ -1585,13 +1684,40 @@ Daftarkan Rombongan || lemon
                             </label>
                             <div class="orcha-rupiah">
                                 <input type="text" inputmode="numeric" wire:model.blur="biayaTetap"
-                                    @disabled($rabTerpilih !== [])
-                                    value="{{ $biayaTetap }}" placeholder="3.000.000"
+                                    @readonly($terkunci)
+                                    value="{{ $biayaTetap }}"
                                     class="dsb-isian @error('biayaTetap') is-galat @enderror">
                             </div>
                             <div class="dsb-label-ket">
                                 Yang <strong>tidak</strong> bertambah walau pesertanya bertambah:
-                                carter bus, guide, sopir, tol. Kosongkan untuk open trip.
+                                carter bus, guide, sopir, tol.
+                                {{-- Kotak KOSONG yang TERKUNCI wajib dijelaskan.
+
+                                     keRupiah() menampilkan nol sebagai kosong — benar
+                                     untuk isian opsional yang memang dibiarkan, tetapi di
+                                     sini kotaknya terkunci: kosong + tidak bisa diketik
+                                     terbaca sebagai layar yang rusak, dan yang
+                                     membacanya menekannya berulang kali sebelum
+                                     menyerah.
+
+                                     Dan nolnya DUA ARTI. Dari RAB, 0 berarti rombongan
+                                     ini memang tidak punya biaya tetap. Dari harga paket,
+                                     0 berarti sumbernya tidak punya kolomnya sama sekali
+                                     — paket tidak menyimpan biaya tetap, hanya RAB yang
+                                     punya. Menyamakan keduanya berarti separuhnya
+                                     dibaca salah. --}}
+                                @if ($terkunci && $angkaOto['sumber'] === 'paket')
+                                    0 karena harga paket tidak menyimpan biaya tetap — hanya RAB yang
+                                    punya. Ubah manual kalau rombongan ini memang menanggungnya.
+                                @elseif ($terkunci && $angkaOto['tetap'] === 0)
+                                    {{ $this->sumberAngkaLabel() }} menyebut Rp 0 — rombongan ini tidak
+                                    punya biaya tetap.
+                                @elseif ($terkunci)
+                                    Dari {{ $this->sumberAngkaLabel() }}.
+                                @elseif ($angkaOto['sumber'] !== null)
+                                    Diubah manual — {{ $this->sumberAngkaLabel() }} menyebut
+                                    {{ $rp($angkaOto['tetap']) }}.
+                                @endif
                             </div>
                             @error('biayaTetap')
                                 <div class="dsb-galat">{{ $message }}</div>
@@ -1801,10 +1927,17 @@ Daftarkan Rombongan || lemon
                                     {{ $jumlahPeserta }} berangkat ·
                                     {{ max(0, (int) $jumlahPeserta - (int) ($pendampingGratis ?: 0)) }} ditagih
                                     {{-- Dari mana angkanya DISEBUT: tanpa itu, total yang
-                                         muncul sendiri pada kotak harga yang kosong
-                                         terbaca seperti sisa isian sebelumnya. --}}
-                                    @if ($this->hargaJual === '' && $this->hargaPublik())
-                                        · harga publik
+                                         muncul sendiri terbaca seperti sisa isian
+                                         sebelumnya.
+
+                                         Syarat lamanya `hargaJual === ''` — benar selama
+                                         kotak harganya memang dibiarkan kosong. Sejak
+                                         ketiganya TERISI dari RAB, syarat itu tidak pernah
+                                         benar lagi dan barisnya mati diam-diam. --}}
+                                    @if ($this->angkaTerkunci())
+                                        · dari {{ $this->sumberAngkaLabel() }}
+                                    @elseif ($angkaManual)
+                                        · angka manual
                                     @endif
                                 @else
                                     Terhitung dari harga per orang dikali yang ditagih.

@@ -237,6 +237,23 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
 
 ## Catatan yang tidak boleh hilang
 
+- **[RINGAN] daftarkan.blade.php:~516 — tombol di kotak draf tidak sejajar dengan
+  teksnya.** Ditemukan saat mengukur kartu 3, TIDAK dikerjakan sekarang karena
+  tidak ada hubungannya dengan angka uang dan sudah ada sejak kotak itu dibuat.
+  Munculkan: `node tests/browser/ukur.mjs <url> 1470 … periksa-rapi.js 900` pada
+  layar Daftarkan Rombongan dengan draf tersimpan. Terjadi: `tombolTakSeragam=1`
+  — `span.d-flex` di dalam `.dk-kotak.is-awas` tinggi 32px sementara saudaranya
+  22px, selisih atas 6px. Seharusnya: keduanya sejajar pada garis dasar yang
+  sama. Rugi: cuma kurang rapi — tidak menyentuh uang maupun data. Terukur sama
+  di 390 dan 1470; 768 bersih karena kotaknya membungkus.
+
+- **[RINGAN] `ArtikelAdminTest > simpan menyertakan tag, teks…` GOYAH di suite
+  penuh.** Merah sekali pada 13 Des 2026, hijau pada putaran berikutnya dengan
+  perintah yang sama, dan hijau sendirian (`pest tests/Feature/ArtikelAdminTest.php`
+  → 119 passed). Jadi urutan suite, bukan berkasnya. Tidak dikerjakan sekarang:
+  tidak ada hubungannya dengan pekerjaan yang sedang berjalan. Rugi: uji goyah
+  mengajari orang mengabaikan merah — itu kerugian sebenarnya, bukan uji ini.
+
 - **`OrchaDaftarkanRombongan::langkah()` sekarang hanya dipanggil UJI.** Pilnya
   dulu berjajar di kepala layar Daftarkan Rombongan; pemilik proyek membacanya
   sebagai deretan tab ("itu button atau apa?") lalu memutuskan penandanya tidak

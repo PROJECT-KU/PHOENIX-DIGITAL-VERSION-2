@@ -108,6 +108,20 @@ class OrchaDaftarkanRombongan extends Component
     public $pendampingGratis = 0;
 
     /**
+     * Benar bila admin mengambil alih ketiga angka uang di kartu 3.
+     *
+     * Satu saklar untuk ketiganya, bukan tiga saklar.
+     *
+     * Harga jual, modal per orang, dan biaya tetap adalah SATU himpunan yang
+     * saling mengunci: untung = harga − modal − (tetap ÷ kepala). Membuka
+     * salah satunya saja berarti dua angka datang dari RAB dan satu dari
+     * ingatan, dan selisih yang lahir dari situ persis yang diminta pemilik
+     * proyek untuk tidak pernah terjadi ("jangan sampai berbeda dengan yang
+     * ada di RAB & itinerary"). Diambil alih, ketiganya diambil alih.
+     */
+    public bool $angkaManual = false;
+
+    /**
      * Bentuk bertitik yang tampil di layar; angkanya diambil saat menyimpan.
      *
      * Memakai pola yang sudah dipakai formulir Paket Wisata — trait
@@ -568,6 +582,17 @@ class OrchaDaftarkanRombongan extends Component
 
         $this->paketId = $cocok[0]['paket'];
         $this->keberangkatanId = $cocok[0]['keberangkatan'];
+
+        /*
+         | Ketiga kotak uangnya ikut terisi SEKARANG, di mount.
+         |
+         | Jalur ini menyetel paketId langsung, tanpa melewati
+         | updatedPaketId(). Tanpa baris ini layar yang dibuka dari klik
+         | tanggal di kalender tampil dengan paket terpilih tetapi kotak uang
+         | kosong — satu-satunya jalur masuk yang berbeda dari yang lain, dan
+         | justru jalur yang paling sering dipakai.
+         */
+        $this->isiAngkaOtomatis();
     }
 
     /*
@@ -580,16 +605,40 @@ class OrchaDaftarkanRombongan extends Component
     public function updatedHargaJual(): void
     {
         $this->hargaJual = $this->keRupiah($this->angkaDari($this->hargaJual));
+        $this->angkaJadiMilikAdmin();
     }
 
     public function updatedHargaModal(): void
     {
         $this->hargaModal = $this->keRupiah($this->angkaDari($this->hargaModal));
+        $this->angkaJadiMilikAdmin();
     }
 
     public function updatedBiayaTetap(): void
     {
         $this->biayaTetap = $this->keRupiah($this->angkaDari($this->biayaTetap));
+        $this->angkaJadiMilikAdmin();
+    }
+
+    /**
+     * Angka yang DIKETIK tangan berpindah kepemilikan ke admin.
+     *
+     * Tanpa ini ada lubang yang menimpa uang tanpa tanda: paket yang belum
+     * berharga membuat ketiga kotaknya terbuka, admin mengetik harga
+     * rundingan di sana, lalu mengganti paketnya — dan isiAngkaOtomatis()
+     * menimpa ketikannya dengan angka paket baru karena angkaManual masih
+     * false. Tidak ada galat, tidak ada peringatan; yang berubah cuma
+     * tagihan yang sudah disebutkan ke pelanggan.
+     *
+     * Hanya berlaku saat kotaknya memang TERBUKA. Yang terkunci tidak bisa
+     * diketik di peramban, dan menandainya manual dari sini berarti satu
+     * pemformatan ulang biasa diam-diam memutus layar ini dari RAB-nya.
+     */
+    private function angkaJadiMilikAdmin(): void
+    {
+        if (! $this->angkaTerkunci()) {
+            $this->angkaManual = true;
+        }
     }
 
     /**
@@ -947,6 +996,198 @@ class OrchaDaftarkanRombongan extends Component
     private ?array $rabMuat = null;
 
     /**
+     * Tiga angka uang yang SUDAH diputuskan di tempat lain, beserta asalnya.
+     *
+     * Urutan kerja yang disepakati pemilik proyek: RAB dan itinerary disusun
+     * lebih dulu, paketnya menyusul sebagai wadah. Jadi pada saat layar ini
+     * dibuka, harga per orang, modal per orang, dan biaya tetap rombongan
+     * hampir selalu SUDAH ada — pertanyaannya cuma dari mana.
+     *
+     * Urutan sumbernya menurun dari yang paling khusus ke yang paling umum:
+     *
+     *   1. RAB rombongan ini (dipilih di kartu 1). Private trip & study tour:
+     *      satu RAB satu rombongan, dan angkanya memang milik rombongan ini.
+     *   2. RAB di belakang paketnya. Open trip: RAB-nya menghitung seluruh
+     *      keberangkatan, tetapi harga dan modal PER ORANG-nya tetap angka
+     *      yang sah untuk tiap kursi di dalamnya.
+     *   3. Harga & modal yang tersimpan di paket atau tanggalnya. Jalan
+     *      terakhir, untuk paket lama yang memang tidak lahir dari RAB.
+     *
+     * @return array{harga: int, modal: int, tetap: int, sumber: ?string, kode: ?string}
+     */
+    public function angkaOtomatis(): array
+    {
+        $kosong = ['harga' => 0, 'modal' => 0, 'tetap' => 0, 'sumber' => null, 'kode' => null];
+
+        if ($this->rabTerpilih !== []) {
+            $r = $this->rabTerpilih;
+
+            return [
+                'harga' => (int) ($r['harga_jual'] ?? 0),
+                'modal' => (int) ($r['harga_modal'] ?? 0),
+                'tetap' => (int) ($r['biaya_tetap'] ?? 0),
+                'sumber' => 'rab',
+                'kode' => $r['kode'] ?? null,
+            ];
+        }
+
+        $rabPaket = $this->rabPaket();
+        $angka = $rabPaket['angka'] ?? null;
+
+        if (is_array($angka)) {
+            return [
+                'harga' => (int) ($angka['harga_jual'] ?? 0),
+                'modal' => (int) ($angka['harga_modal'] ?? 0),
+                'tetap' => (int) ($angka['biaya_tetap'] ?? 0),
+                'sumber' => 'rab-paket',
+                'kode' => $rabPaket['kode'] ?? null,
+            ];
+        }
+
+        $harga = (int) $this->hargaPublik();
+        $modal = (int) $this->modalPublik();
+
+        if ($harga <= 0 && $modal <= 0) {
+            return $kosong;
+        }
+
+        /*
+         | Biaya tetap NOL, bukan dibiarkan apa adanya.
+         |
+         | Paket tidak punya kolom biaya tetap — ia hanya ada di RAB. Nol di
+         | sini berarti "paket ini tidak memberi tahu", dan itulah yang benar:
+         | menebaknya dari angka rombongan sebelumnya persis cacat yang
+         | kolom ini dibuat untuk mencegah.
+         */
+        return ['harga' => $harga, 'modal' => $modal, 'tetap' => 0, 'sumber' => 'paket', 'kode' => null];
+    }
+
+    /** Benar bila ketiga kotak uang sedang dikunci karena diisi sendiri. */
+    public function angkaTerkunci(): bool
+    {
+        return ! $this->angkaManual && $this->angkaOtomatis()['sumber'] !== null;
+    }
+
+    /**
+     * Menuliskan angka otomatis ke ketiga kotaknya.
+     *
+     * DITULIS, bukan cuma dipakai sebagai cadangan di belakang layar.
+     *
+     * Sebelumnya ketiganya cuma jadi placeholder abu-abu, dan placeholder
+     * bukan nilai: yang terbaca admin adalah kotak KOSONG dengan contoh di
+     * dalamnya — contoh yang dua di antaranya bahkan dikarang ("500.000",
+     * "3.000.000"). Yang terjadi berikutnya bisa ditebak: kotak kosong
+     * diisi angka dari ingatan, dan laporan keuntungan memakai angka yang
+     * tidak pernah disetujui siapa pun.
+     */
+    private function isiAngkaOtomatis(): void
+    {
+        if ($this->angkaManual) {
+            return;
+        }
+
+        $a = $this->angkaOtomatis();
+
+        if ($a['sumber'] === null) {
+            return;
+        }
+
+        /*
+         | Nol ditulis "0", bukan kosong.
+         |
+         | keRupiah() menampilkan nol sebagai kosong, dan itu benar untuk isian
+         | opsional yang memang dibiarkan: kosong berarti "tidak diisi". Di sini
+         | kotaknya TERKUNCI dan nilainya berasal dari RAB, jadi kosong punya
+         | arti yang berbeda dan lebih buruk — kotak kosong yang tidak bisa
+         | diketik terbaca sebagai layar rusak, dan yang membacanya menekannya
+         | berulang kali sebelum menyerah. "0" mengatakan apa yang sebenarnya
+         | disebut RAB-nya.
+         */
+        $nol = fn (int $n): string => $n > 0 ? $this->keRupiah($n) : '0';
+
+        $this->hargaJual = $nol($a['harga']);
+        $this->hargaModal = $nol($a['modal']);
+        $this->biayaTetap = $nol($a['tetap']);
+
+        $this->resetValidation(['hargaJual', 'hargaModal', 'biayaTetap']);
+    }
+
+    /**
+     * Nama sumber angkanya, siap dibaca orang.
+     *
+     * Disebut, bukan disembunyikan. Tiga kotak uang yang terisi sendiri tanpa
+     * menyebut dari mana membuat admin punya dua dugaan yang sama masuk akal:
+     * angka itu datang dari RAB, atau tertinggal dari rombongan sebelumnya.
+     * Yang kedua pernah benar-benar terjadi pada biaya tetap.
+     */
+    public function sumberAngkaLabel(): string
+    {
+        $a = $this->angkaOtomatis();
+
+        /*
+         | Yang disebut KODENYA saja, dan awalan "RAB" tidak ditempel di depan
+         | kode yang sudah berawalan begitu.
+         |
+         | Terpotret pada tangkapan pertama: "Terisi dari RAB RAB-2610-TUSA,
+         | RAB paket ini" — tiga kali kata RAB dalam satu kalimat, dan yang
+         | membacanya berhenti membaca kalimat itu. Kalimatnya juga membedakan
+         | hal yang tidak perlu dibedakan: RAB yang dipilih tangan dan RAB
+         | milik paketnya sama-sama sudah dinamai oleh kodenya sendiri.
+         */
+        if (in_array($a['sumber'], ['rab', 'rab-paket'], true)) {
+            $kode = (string) ($a['kode'] ?? '');
+
+            if ($kode === '') {
+                return 'RAB rombongan ini';
+            }
+
+            return str_starts_with($kode, 'RAB') ? $kode : 'RAB '.$kode;
+        }
+
+        if ($a['sumber'] !== 'paket') {
+            return '';
+        }
+
+        $tanggal = $this->keberangkatanTerpilih()['rentang_tanggal'] ?? '';
+
+        return $tanggal === '' ? 'harga paket' : 'harga paket tanggal '.$tanggal;
+    }
+
+    /** Admin mengambil alih ketiga angkanya; isian terbuka, pengisian berhenti. */
+    public function ubahAngkaManual(): void
+    {
+        $this->angkaManual = true;
+    }
+
+    /** Kembali mengikuti RAB/paket — dan angkanya ditulis ulang saat itu juga. */
+    public function pakaiAngkaOtomatis(): void
+    {
+        $this->angkaManual = false;
+        $this->isiAngkaOtomatis();
+    }
+
+    /**
+     * Benar bila harga paketnya BERBEDA dari harga jual di RAB-nya.
+     *
+     * Tidak dipilih diam-diam salah satunya: yang satu dibaca pelanggan di
+     * website, yang satu disetujui di RAB, dan keduanya seharusnya angka yang
+     * sama. Kalau berbeda, ada yang lupa diperbarui — dan layar yang memilih
+     * sendiri membuat kelupaan itu hidup berbulan-bulan tanpa ada yang tahu.
+     */
+    public function hargaPaketBedaDariRab(): bool
+    {
+        $angka = $this->rabPaket()['angka'] ?? null;
+
+        if (! is_array($angka) || $this->rabTerpilih !== []) {
+            return false;
+        }
+
+        $publik = (int) $this->hargaPublik();
+
+        return $publik > 0 && $publik !== (int) ($angka['harga_jual'] ?? 0);
+    }
+
+    /**
      * Angka dan identitas pemesan MENYUSUL dari RAB yang dipilih.
      *
      * Yang disalin bukan kenyamanan: harga per orang di RAB hanya sah untuk
@@ -981,9 +1222,18 @@ class OrchaDaftarkanRombongan extends Component
         }
 
         $this->jumlahPeserta = (int) ($r['jumlah_peserta'] ?? 1);
-        $this->hargaJual = $this->keRupiah((int) ($r['harga_jual'] ?? 0));
-        $this->hargaModal = $this->keRupiah((int) ($r['harga_modal'] ?? 0));
-        $this->biayaTetap = $this->keRupiah((int) ($r['biaya_tetap'] ?? 0));
+
+        /*
+         | Ketiga angkanya lewat SATU pintu, isiAngkaOtomatis().
+         |
+         | Dulu ditulis langsung di sini, dan pintu kedua itulah yang membuat
+         | jalur paket tertinggal: RAB mengisi kotaknya, paket tidak, dan
+         | tidak ada satu tempat pun yang bisa dibaca untuk tahu kenapa.
+         | Memilih RAB juga MEMBATALKAN pengambilalihan manual — yang baru
+         | saja dipilih admin lebih baru daripada angka yang diketiknya tadi.
+         */
+        $this->angkaManual = false;
+        $this->isiAngkaOtomatis();
 
         $this->nama = $this->nama ?: (string) ($r['nama_pelanggan'] ?? '');
         $this->whatsapp = $this->whatsapp ?: (string) ($r['whatsapp'] ?? '');
@@ -1042,6 +1292,16 @@ class OrchaDaftarkanRombongan extends Component
     {
         $this->rabId = '';
         $this->rabTerpilih = [];
+
+        /*
+         | Angka yang tersalin DIBIARKAN, dan karena itu kepemilikannya
+         | berpindah ke admin.
+         |
+         | Tanpa baris ini isiAngkaOtomatis() akan menimpanya dengan angka
+         | paket pada sentuhan berikutnya — dan yang baru saja melepas RAB
+         | justru sedang mengatakan bahwa rombongan ini berbeda.
+         */
+        $this->angkaManual = true;
         $this->resetValidation('rabId');
     }
 
@@ -1293,11 +1553,21 @@ class OrchaDaftarkanRombongan extends Component
          */
         $this->jemputKetik = $this->titikJemput !== ''
             && ! in_array($this->titikJemput, $this->titikJemputPaket(), true);
+
+        // Paket berganti berarti RAB di belakangnya berganti; angkanya ikut.
+        $this->isiAngkaOtomatis();
     }
 
     public function updatedKeberangkatanId(): void
     {
         $this->lupakanKembaran();
+
+        /*
+         | Tanggal ikut menentukan harga: akhir pekan dan musim ramai dijual
+         | lebih mahal lewat harga di keberangkatannya, dan ITU yang ditagih.
+         | Tanpa baris ini kotak harga memajang angka tanggal sebelumnya.
+         */
+        $this->isiAngkaOtomatis();
     }
 
     /**
