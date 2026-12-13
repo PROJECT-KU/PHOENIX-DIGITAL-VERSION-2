@@ -70,6 +70,15 @@ test('layar daftarkan rombongan punya lajur kanan di layar lebar', function () {
     expect($isi)->toMatch('/@media \(min-width: 1360px\)\s*\{\s*\.dk-tata\s*\{[^}]*grid-template-columns:/',
         'kisi dua lajurnya hilang atau titik ubahnya berpindah');
 
+    // Baris pemilih RAB membelah dari lebar YANG TERSEDIA, bukan dari lebar
+    // layar. col-xl-6 pernah dipakai di sini dan keliru: di layar 1470px lajur
+    // kirinya cuma ~700px, jadi dua kolomnya tinggal ~340px dan kotak
+    // peringatan memanjang jadi lima baris di sebelah pemilih satu baris.
+    expect($isi)->toMatch('/\.dk-rab-baris\s*\{[^}]*repeat\(auto-fit, minmax\(min\(380px, 100%\), 1fr\)\)/',
+        'baris pemilih RAB tidak lagi membelah dari lebar yang tersedia. '
+        .'minmax(380px, …) telanjang BUKAN penggantinya: lantainya mutlak, dan '
+        .'di kartu 315px (ponsel 390px) kolomnya meluber keluar kartu');
+
     // Isinya memang angka tagihan, bukan kotak hiasan.
     expect($isi)->toContain('$this->totalTagihan()');
     expect($isi)->toContain('$this->perkiraanUntung()');

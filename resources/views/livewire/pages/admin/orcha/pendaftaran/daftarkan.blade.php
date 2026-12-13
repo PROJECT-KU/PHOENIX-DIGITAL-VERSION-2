@@ -396,11 +396,19 @@ Daftarkan Rombongan || lemon
            berpasangan (col-lg-6) tidak disentuh — di sana lebarnya memang
            ditentukan pasangannya. */
         .dk-medan-ringkas { max-width: 640px; }
-        /* Ganjalan setinggi label dua baris, supaya kolom TANPA label mulai
-           sejajar dengan isian di sebelahnya. Hanya saat keduanya memang
-           sebaris; di bawah xl kolomnya bertumpuk dan ganjalannya jadi lubang. */
-        @media (min-width: 1200px) {
-            .dk-kartu .dk-sejajar-label { padding-top: calc(2 * 1.35em + 4px); }
+        /* Pemilih RAB dan keterangannya: membelah sendiri saat muat.
+           380px = lebar terkecil yang masih membuat kotak peringatannya tiga
+           baris, bukan lima. Di bawah itu keduanya menumpuk, dan pemilihnya
+           memakai seluruh lebar — tanpa lubang di bawahnya. */
+        .dk-rab-baris {
+            display: grid; align-items: start; gap: 14px;
+            /* min(380px, 100%), bukan 380px telanjang.
+
+               minmax(380px, …) adalah lantai MUTLAK: di kartu selebar 315px
+               (ponsel 390px) kolomnya tetap dipaksa 380px dan meluber keluar
+               kartunya — terukur, pemilihnya 380px di dalam kartu 315px.
+               min() membuat lantainya menyerah pada lebar yang ada. */
+            grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
         }
 
         /* ============ LABEL SETINGGI DUA BARIS, SUPAYA KOTAKNYA SEJAJAR ============
@@ -787,15 +795,26 @@ Daftarkan Rombongan || lemon
                     @else
 
                     <div class="row g-3">
-                        {{-- Pemilihnya BERBAGI baris dengan keterangannya.
+                        {{-- Pemilih dan keterangannya berbagi baris — TAPI hanya
+                             kalau keduanya memang muat.
 
-                             Sebagai satu kolom penuh ia menyisakan ±380px kosong
-                             di kanannya pada 1920 — lubang pertama yang dilihat
-                             orang saat layar ini dibuka, dan isinya memang tidak
-                             ada. Keterangan yang dulu menumpuk di bawah pemilih
-                             pindah ke sebelahnya: barisnya terisi, dan kartu 1
-                             berhenti setinggi dua kali isinya. --}}
-                        <div class="col-12 col-xl-6">
+                             Percobaan pertama memakai col-xl-6, dan titik ubah
+                             Bootstrap menghitung dari lebar LAYAR, bukan lebar
+                             kolom tempat ia duduk. Di layar 1470px milik pemilik
+                             proyek lajur kirinya cuma ~700px, jadi dua kolom
+                             col-xl-6 tinggal ~340px masing-masing: kotak
+                             peringatannya memanjang jadi lima baris sementara
+                             pemilihnya tetap satu baris, dan lubang di bawah
+                             pemilih justru LEBIH tinggi daripada sebelum
+                             dipasangkan. Terpotret, dilaporkan.
+
+                             repeat(auto-fit, minmax(380px, 1fr)) menghitung dari
+                             lebar yang BENAR-BENAR tersedia: ia membelah hanya
+                             bila tiap sisi masih dapat 380px, dan menumpuk tanpa
+                             sisa bila tidak. Tidak ada titik ubah yang perlu
+                             dijaga sendiri. --}}
+                        <div class="col-12 dk-rab-baris">
+                            <div>
                             <label class="dsb-label">
                                 Pilih RAB
                                 @if (! $tanpaRab)<span class="dsb-wajib">*</span>@endif
@@ -842,12 +861,17 @@ Daftarkan Rombongan || lemon
                                  tanpa keterangan terbaca sebagai layar yang
                                  rusak, dan yang membacanya memilih "tanpa RAB"
                                  — tepat jalan keluar yang paling mahal. --}}
-                        </div>
+                            </div>
 
-                        {{-- .dk-sejajar-label: kolom ini tidak punya label, jadi
-                             tanpa ganjalan setinggi label isinya akan mulai dua
-                             baris di atas pemilih di sebelahnya. --}}
-                        <div class="col-12 col-xl-6 dk-sejajar-label">
+                            {{-- Rata ATAS, bukan disejajarkan dengan pemilihnya.
+
+                                 Ganjalan setinggi label yang dipakai sebelumnya
+                                 menuntut tahu kapan kedua sisi bersebelahan —
+                                 pengetahuan yang tidak dimiliki auto-fit, dan
+                                 ganjalan yang tertinggal saat menumpuk adalah
+                                 lubang baru. Kotak keterangan yang mulai sejajar
+                                 dengan labelnya terbaca wajar; lubang tidak. --}}
+                            <div>
                             @if ($pilihanRab === [])
                                 <div class="dk-kotak is-awas mb-0">
                                     <i class="bi bi-exclamation-triangle"></i>
@@ -866,6 +890,7 @@ Daftarkan Rombongan || lemon
                                     Rekap Pengeluaran serta Keuangan Trip.
                                 </div>
                             @endif
+                            </div>
                         </div>
 
                         {{-- Angka RAB-nya ditampilkan, bukan cuma dipakai.
