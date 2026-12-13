@@ -597,3 +597,28 @@ test('angka ringkasan jadi satu per baris di pita sempit, bukan dua', function (
          */
         ->not->toContain('<small>Kursi sisa</small>');
 });
+
+test('ikon bilah duduk di baris kalimatnya, bukan melayang di atasnya', function () {
+    /*
+     | Dilaporkan pemilik proyek: "icon nya belum sejajar dengan teks".
+     |
+     | Sebagai anak bilah, tinggi ikonnya cuma satu baris sementara barisnya
+     | setinggi tombol (41px). Ditambat ke atas (align-self: flex-start) ia
+     | melayang 14px di atas huruf pertama — terukur. Dipusatkan pun salah
+     | begitu kalimatnya jadi dua baris: ia lalu melayang di tengah paragraf.
+     |
+     | Di DALAM kalimatnya, ia benda sebaris yang duduk pada garis dasar
+     | huruf — benar pada satu baris maupun tiga. Terukur sesudahnya:
+     | bedaTengah=0 pada 1470/1280/992/768/390.
+     */
+    $html = Livewire::actingAs(adminAlatDaftar())
+        ->test(OrchaPendaftaranList::class)
+        ->set('cari', 'budi')
+        ->html();
+
+    // Ikonnya di dalam <span> kalimatnya, bukan saudaranya.
+    expect($html)->toMatch('/<span>\s*<i class="bi bi-funnel-fill"><\/i>\s*Daftar sedang disaring/')
+        // Penambat yang membuatnya melayang tidak boleh kembali.
+        ->not->toMatch('/\.pd-catatan > i\s*\{[^}]*align-self:\s*flex-start/')
+        ->toMatch('/\.pd-catatan > span > i\.bi\s*\{[^}]*margin-right/');
+});

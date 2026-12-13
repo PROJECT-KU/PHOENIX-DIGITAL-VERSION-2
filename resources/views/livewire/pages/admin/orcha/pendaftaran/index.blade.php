@@ -269,8 +269,16 @@ Pendaftaran Trip || lemon
                          apa pun. Kalimat unduhannya yang bersyarat, bukan bilahnya. --}}
                     @if ($adaSaringan)
                         <div class="pd-catatan">
-                            <i class="bi bi-funnel-fill"></i>
+                            {{-- Ikon DI DALAM kalimatnya, bukan di sebelahnya.
+
+                                 Sebagai anak bilah, tingginya cuma satu baris sementara
+                                 barisnya setinggi tombol (41px) — ditambat ke atas ia
+                                 melayang 14px di atas huruf pertama (terukur), dan
+                                 dipusatkan ia melayang di tengah paragraf begitu
+                                 kalimatnya dua baris. Di dalam kalimat, ia duduk tepat
+                                 pada baris pertama berapa pun panjang kalimatnya. --}}
                             <span>
+                                <i class="bi bi-funnel-fill"></i>
                                 Daftar sedang disaring.
                                 @if ($bolehKesehatan)
                                     {{-- Akibat yang tidak terlihat dari layar: berkas yang
@@ -373,8 +381,8 @@ Pendaftaran Trip || lemon
                 @if ($tabAktif === 'perlu_ditagih' && $urut !== 'terbaru')
                     <div class="dsb-kartu-isi pb-0">
                         <div class="pd-catatan">
-                            <i class="bi bi-info-circle-fill"></i>
                             <span>
+                                <i class="bi bi-info-circle-fill"></i>
                                 Di tab <strong>Perlu ditelepon</strong>, yang berangkatnya paling dekat
                                 selalu di atas — pilihan urutan Anda dipakai sebagai pemisah saja.
                             </span>
@@ -1098,8 +1106,11 @@ Pendaftaran Trip || lemon
             padding: 9px 11px; border-radius: 10px; font-size: .8rem; line-height: 1.5;
             background: #fffbeb; border: 1px solid #fde68a; color: #92400e;
         }
-        .pd-catatan > i { align-self: flex-start; margin-top: 2px; }
         .pd-catatan > span { flex: 1 1 14rem; min-width: 0; }
+
+        /* Ikon mengikuti baris pertama kalimatnya: sebagai benda sebaris ia
+           duduk pada garis dasar huruf, bukan pada tepi atas bilahnya. */
+        .pd-catatan > span > i.bi { margin-right: 6px; }
 
         /* Tombol pembersih tinggal DI SINI, bukan jadi medan keempat di baris
            saringan.
