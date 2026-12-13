@@ -2827,21 +2827,88 @@
         color: var(--orc-tinta);
     }
 
-    /* Jenis pembayaran jadi keping, tanggalnya dibiarkan redup.
+    /* Satu pembayaran = satu PETAK.
 
-       Keduanya dulu satu baris abu dipisah titik, dan "Pelunasan · 05 Sep 2026"
-       terbaca sebagai satu frasa. Padahal jenisnya yang menentukan arti baris
-       ini — uang muka, angsuran, dan pelunasan menggerakkan status pesanan
-       dengan cara yang berbeda — sedangkan tanggalnya cuma keterangan. */
-    .orcha-jenis-tanggal {
+       Bentuk lamanya enam baris beruntun yang masing-masing bergaya sendiri,
+       dipisah dari pembayaran berikutnya cuma oleh satu garis. Yang terbaca
+       bukan "satu pembayaran" melainkan enam hal yang kebetulan bertumpuk. */
+    .orcha-bayar-baris {
+        padding: 13px 15px;
+        border: 1px solid #e6edf3;
+        border-radius: 14px;
+        background: #fcfdfe;
+    }
+
+    .orcha-bayar-baris + .orcha-bayar-baris { margin-top: 10px; }
+
+    /* Keping bukti transfer, menggantikan kolom gambar yang dibubarkan.
+
+       Pratinjau 80px-nya tidak hilang berguna: ia tidak pernah terbaca tanpa
+       diperbesar, dan admin memang selalu mengkliknya. Yang dibawa keping ini
+       justru lebih: ia MENYEBUT bahwa buktinya bisa dibuka. */
+    .orcha-bukti-keping {
+        display: inline-flex;
+        align-items: center;
+        gap: .32rem;
+        padding: 2px 9px 2px 3px;
+        border: 1px solid #e6edf3;
+        border-radius: 999px;
+        background: #fff;
+        font-size: .72rem;
+        font-weight: 600;
+        line-height: 1.25;
+        color: #5b7186;
+        cursor: zoom-in;
+    }
+
+    .orcha-bukti-keping img {
+        display: block;
+        width: 24px;
+        height: 24px;
+        object-fit: cover;
+        border-radius: 999px;
+    }
+
+    /* Tanpa bukti: redup, tanpa pratinjau, dan TIDAK bisa diklik — kursor
+       zoom-in pada keping yang tidak membuka apa pun adalah janji palsu. */
+    .orcha-bukti-keping.is-kosong {
+        padding: 3px 9px;
+        background: #f8fafc;
+        color: #9aa9b8;
+        cursor: default;
+    }
+
+    .orcha-bukti-keping.is-kosong > i { font-size: .78rem; }
+
+    /* Satu deret keterangan: jenis, tanggal, metode, nomor tagihan.
+
+       Keempatnya penanda — bukan angka — jadi tempatnya sama dan bacanya
+       sekali lirik. Dulu tiga baris terpisah yang masing-masing berhenti di
+       sepertiga lebar kartu, jadi tiga lubang bertumpuk di kanannya.
+
+       Jenisnya tetap keping berwarna dan tanggalnya tetap redup: jenis yang
+       menentukan arti baris ini — uang muka, angsuran, dan pelunasan
+       menggerakkan status pesanan dengan cara yang berbeda — sedangkan
+       tanggalnya cuma keterangan. */
+    .orcha-bayar-meta {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: .35rem;
-        margin-top: .2rem;
+        gap: .3rem .55rem;
+        margin-top: .3rem;
+        min-width: 0;
     }
 
-    .orcha-jenis-tanggal .jenis {
+    /* Anggota deret ini tidak lagi memasang jaraknya sendiri ke atas — yang
+       mengatur jarak deretnya, bukan tiap keping. */
+    .orcha-bayar-meta .orcha-metode-bayar,
+    .orcha-bayar-meta .orcha-nomor-tagihan { margin-top: 0; }
+
+    /* Nomor tagihan tidak dipatahkan per huruf di dalam deret: ia satu
+       kesatuan yang disalin utuh saat dicocokkan ke dasbor DOKU. */
+    .orcha-bayar-meta .orcha-nomor-tagihan { word-break: normal; }
+
+    .orcha-bayar-meta .jenis {
         font-size: .64rem;
         font-weight: 700;
         letter-spacing: .04em;
@@ -2855,11 +2922,11 @@
     /* Tiga jenis, tiga warna — karena ketiganya menggerakkan status pesanan
        dengan cara yang berbeda, dan admin yang memindai daftar panjang
        membedakannya dari warna sebelum sempat membaca hurufnya. */
-    .orcha-jenis-tanggal .jenis-dp { background: #fff4e0; color: #96590d; }
-    .orcha-jenis-tanggal .jenis-angsuran { background: #f4f1ff; color: var(--orc-primer); }
-    .orcha-jenis-tanggal .jenis-pelunasan { background: #eafaf1; color: #14683f; }
+    .orcha-bayar-meta .jenis-dp { background: #fff4e0; color: #96590d; }
+    .orcha-bayar-meta .jenis-angsuran { background: #f4f1ff; color: var(--orc-primer); }
+    .orcha-bayar-meta .jenis-pelunasan { background: #eafaf1; color: #14683f; }
 
-    .orcha-jenis-tanggal .tgl {
+    .orcha-bayar-meta .tgl {
         font-size: .74rem;
         color: #9aa9b8;
     }
@@ -2891,55 +2958,69 @@
         color: #9aa9b8;
     }
 
-    /* Pecahan nominal pembayaran gerbang, diberi warna per peran.
+    /* Pecahan nominal pembayaran gerbang: TIGA PETAK yang mengisi lebar.
 
-       Warna di sini bukan hiasan: tiga angka berdampingan dalam satu warna
-       terbaca sebagai kalimat, padahal yang perlu ditangkap justru
-       hubungannya — mana yang diterima, mana yang masuk tagihan, mana yang
-       cuma penanda. Warna mengerjakan pemisahan itu tanpa menambah satu kata. */
-    .orcha-pecah-bayar {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: baseline;
-        gap: .3rem;
-        margin-top: .15rem;
-        font-size: .78rem;
+       Dulu satu rumus sebaris — "Dibayar Rp 203.304 = Rp 202.500 + kode unik
+       804" — dan itu terbaca sebagai kalimat, persis yang tidak diinginkan.
+       Ia juga berhenti di separuh lebar kartu, menyisakan lubang di kanannya.
+       Sebagai petak berlabel, ketiganya menjawab pertanyaannya masing-masing:
+       berapa yang masuk rekening, berapa yang mengurangi tagihan, berapa yang
+       cuma penanda.
+
+       auto-fit + minmax(min(...)): tiga sebaris saat muat, menumpuk sendiri
+       saat sempit, tanpa satu pun media query. min() di dalamnya bukan hiasan
+       — minmax(150px, …) adalah lantai MUTLAK dan akan melebihi petak induknya
+       di lebar ponsel. */
+    .orcha-pecah-rak {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+        gap: 8px;
+        margin-top: .6rem;
     }
 
-    .orcha-pecah-bayar .lbl {
-        font-size: .64rem;
+    .orcha-pecah-rak .petak {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        min-width: 0;
+        padding: 8px 11px;
+        border: 1px solid #e6edf3;
+        border-radius: 11px;
+        background: #f8fafc;
+    }
+
+    .orcha-pecah-rak .lbl {
+        font-size: .62rem;
         letter-spacing: .05em;
         text-transform: uppercase;
-        color: #9aa9b8;
         font-weight: 700;
+        color: #64748b;
     }
 
-    .orcha-pecah-bayar .op { color: #b6c2ce; }
-
-    /* Yang benar-benar masuk rekening — angka yang dicocokkan dengan DOKU. */
-    .orcha-pecah-bayar .tot {
-        font-weight: 700;
+    .orcha-pecah-rak .nilai {
+        font-size: .9rem;
+        font-weight: 800;
         color: var(--orc-tinta);
+        font-variant-numeric: tabular-nums;
     }
 
-    /* Yang mengurangi tagihan. */
-    .orcha-pecah-bayar .pokok {
-        font-weight: 600;
-        color: #14683f;
-        background: #eafaf1;
-        border-radius: .35rem;
-        padding: .02rem .3rem;
-    }
+    .orcha-pecah-rak .ket { font-size: .66rem; color: #64748b; }
 
-    /* Penanda, bukan cicilan. Warnanya sengaja berbeda dari keduanya supaya
-       tidak pernah terbaca sebagai uang yang mengurangi tagihan. */
-    .orcha-pecah-bayar .unik {
-        font-weight: 600;
-        color: var(--orc-primer);
-        background: #f4f1ff;
-        border-radius: .35rem;
-        padding: .02rem .3rem;
-    }
+    /* Warna per peran DIPERTAHANKAN — itu yang mencegah kode unik terbaca
+       sebagai uang yang mengurangi tagihan.
+
+       Tintanya dipilih yang gelap, bukan yang serupa warna latarnya: label
+       dan keterangan di sini kecil, dan di atas latar bertint yang pucat
+       tulisan sewarna adalah tulisan yang tidak terbaca. */
+    .orcha-pecah-rak .is-pokok { background: #eafaf1; border-color: #c7ecd8; }
+    .orcha-pecah-rak .is-pokok .nilai { color: #14683f; }
+    .orcha-pecah-rak .is-pokok .lbl,
+    .orcha-pecah-rak .is-pokok .ket { color: #2f7152; }
+
+    .orcha-pecah-rak .is-unik { background: #f4f1ff; border-color: #ddd5fb; }
+    .orcha-pecah-rak .is-unik .nilai { color: var(--orc-primer); }
+    .orcha-pecah-rak .is-unik .lbl,
+    .orcha-pecah-rak .is-unik .ket { color: #5b4bb8; }
 
     .orcha-nomor-tagihan {
         font-family: 'SFMono-Regular', Consolas, monospace;

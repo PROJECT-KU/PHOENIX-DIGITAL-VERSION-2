@@ -237,6 +237,29 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
 
 ## Catatan yang tidak boleh hilang
 
+- **[SEDANG] phpunit.xml — seluruh suite MATI di tengah pada 256M bawaan PHP CLI.**
+  Ditemukan saat menutup kartu Uang Masuk, TIDAK dikerjakan karena berkas itu
+  ditolak diubah dari sesi ini.
+  Munculkan: `php artisan test` (tanpa `-d`), sampai ke berkas uji arsip surat.
+  Terjadi: `Allowed memory size of 268435456 bytes exhausted` saat merender
+  `livewire.pages.admin.orcha.partials.gaya` — proses MATI, bukan uji merah,
+  jadi yang terbaca hasil yang tidak lengkap dan bukan kegagalan.
+  Seharusnya: `<ini name="memory_limit" value="1G"/>` di blok `<php>`
+  phpunit.xml. Harus di sana, bukan `php -d`: `php artisan test` memanggil pest
+  di proses BARU, jadi `-d` di baris perintah tidak pernah sampai.
+  Rugi: tidak ada uang/data; tetapi syarat "hijau sebelum menyentuh main"
+  jadi tidak bisa dibuktikan lewat perintah yang tertulis di CLAUDE.md.
+  Catatan: suite-nya sendiri SEHAT —
+  `php -d memory_limit=2G vendor/bin/pest` → **3614 lulus, 7 gagal**, dan
+  ketujuhnya kegagalan Breeze `tests/Feature/Auth/*` yang sudah lama ada
+  (`users.role_id` NOT NULL). Sudah dipersempit: OOM-nya tetap terjadi dengan
+  berkas uji baru sesi ini disingkirkan, jadi bukan uji barunya penyebabnya —
+  suite-nya memang sudah duduk persis di garis 256M, dan penambahan 3 KB CSS
+  cukup untuk melewatinya. Patokan HEAD yang benar-benar bersih BELUM diukur:
+  menimpa berkas kerja ditolak, dan `git worktree` di direktori gores tidak
+  bisa dipakai karena Pest menyusun namespace dari jalurnya dan ruas
+  `736641109042` bukan awalan namespace yang sah.
+
 - **[RINGAN] daftarkan.blade.php:~516 — tombol di kotak draf tidak sejajar dengan
   teksnya.** Ditemukan saat mengukur kartu 3, TIDAK dikerjakan sekarang karena
   tidak ada hubungannya dengan angka uang dan sudah ada sejak kotak itu dibuat.

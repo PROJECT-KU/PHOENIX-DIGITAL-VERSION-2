@@ -2944,42 +2944,37 @@ Detail Pendaftaran || lemon
                             // berpindah rekening hari itu, jadi tidak ada mutasi yang
                             // bisa dicocokkan dan tidak ada bukti yang bisa dilampirkan.
                             $dariTitipan = ($bayar['kanal'] ?? '') === 'saldo';
+                            // Dibaca di dua tempat sekarang — baris keterangan
+                            // (nomor tagihan) dan rak pecahan — jadi diambil sekali
+                            // di sini, bukan di dalam @if seperti dulu.
+                            $rincian = $bayar['rincian'] ?? null;
                         @endphp
 
-                        <div class="d-flex gap-3 pb-3 mb-3 {{ ! $loop->last ? 'border-bottom' : '' }}">
-                            {{-- Pembayaran gerbang tidak menempati kolom gambar sama
-                                 sekali — tidak dengan foto, dan tidak dengan kotak
-                                 pengganti.
+                        {{-- Satu pembayaran = satu PETAK, bukan tumpukan baris lepas.
 
-                                 Kotak "Tanpa bukti" jujur untuk transfer manual yang
-                                 buktinya belum dilampirkan: di sana memang ada yang
-                                 hilang. Untuk pembayaran gerbang tidak ada yang
-                                 hilang, dan kotak apa pun di tempat itu tetap
-                                 terbaca sebagai tempat gambar — admin lalu mencari
-                                 berkas yang tidak akan pernah ada. Metodenya
-                                 disebutkan di barisnya, tempat keterangan memang
-                                 seharusnya berada. --}}
-                            @if ($lewatGerbang || $dariTitipan)
-                            @elseif ($bayar['bukti'])
-                                {{-- Dibuka menumpang di halaman ini, bukan di tab baru:
-                                     admin yang sedang mencocokkan pembayaran tidak perlu
-                                     kehilangan posisi gulungnya. --}}
-                                <img src="{{ $tautanBukti($bayar['bukti']) }}" alt="Bukti transfer"
-                                    class="orcha-bukti"
-                                    data-bukti="{{ $tautanBukti($bayar['bukti']) }}"
-                                    data-bukti-keterangan="{{ $bayar['nominal_formatted'] }} · {{ $bayar['jenis_label'] }} · {{ $bayar['bank_pengirim'] }} a.n. {{ $bayar['atas_nama_pengirim'] }}"
-                                    title="Klik untuk memperbesar">
-                            @else
-                                {{-- Kotak abu kosong menimbulkan pertanyaan sendiri
-                                     ("gambarnya gagal dimuat?"), jadi keadaannya
-                                     disebutkan apa adanya. --}}
-                                <div class="orcha-bukti orcha-bukti-kosong">
-                                    <i class="bi bi-image"></i>
-                                    <span>Tanpa bukti</span>
-                                </div>
-                            @endif
+                             Bentuk lamanya enam baris beruntun yang masing-masing
+                             bergaya sendiri — angka besar, keping jingga, tulisan ungu
+                             berikon, rumus berkeping dua warna, kode mono, lalu kutipan
+                             abu — dipisah dari pembayaran berikutnya cuma oleh satu
+                             garis. Yang terbaca bukan "satu pembayaran" melainkan enam
+                             hal yang kebetulan bertumpuk, dan semuanya merapat ke kiri
+                             sementara lebih dari separuh lebar kartunya kosong. --}}
+                        {{-- Tidak ada kolom gambar di kiri, jadi tiap baris MULAI DI
+                             TEMPAT YANG SAMA.
 
-                            <div class="flex-grow-1">
+                             Dulu kolom itu ada, tetapi hanya untuk transfer manual —
+                             pembayaran gerbang dan titipan saldo tidak menempatinya,
+                             dan sengaja: kotak apa pun di sana terbaca sebagai tempat
+                             gambar, lalu admin mencari berkas yang memang tidak akan
+                             pernah ada. Akibatnya terukur di tangkapan layar: tiga
+                             nominal berjajar ke bawah pada tiga tepi kiri yang
+                             berbeda, selisih 80px, pada kartu yang justru sedang
+                             dirapikan.
+
+                             Buktinya tidak hilang, ia pindah ke deret penanda sebagai
+                             keping — lihat di bawah. Yang hilang cuma pratinjau 80px
+                             yang memang tidak pernah terbaca tanpa diperbesar. --}}
+                        <div class="orcha-bayar-baris">
                                 {{-- Nominal yang MASUK TAGIHAN, dan itu yang paling besar
                                      di baris ini. Untuk pembayaran gerbang ia berbeda
                                      dari uang yang diterima — pecahannya menyusul di
@@ -2992,21 +2987,24 @@ Detail Pendaftaran || lemon
                                     </span>
                                 </div>
 
-                                {{-- Jenis dipisahkan jadi keping, tanggal dibiarkan
-                                     redup.
+                                {{-- SATU deret keterangan, bukan tiga baris sendiri-sendiri.
 
-                                     Keduanya dulu satu baris abu dipisah titik, dan
-                                     "Pelunasan · 05 Sep 2026" terbaca sebagai satu
-                                     frasa. Padahal jenisnya yang menentukan arti baris
-                                     ini — uang muka, angsuran, atau pelunasan
-                                     menggerakkan status pesanan dengan cara yang
-                                     berbeda — sedangkan tanggalnya cuma keterangan. --}}
-                                <div class="orcha-jenis-tanggal">
+                                     Jenisnya tetap keping berwarna dan tanggalnya tetap
+                                     redup: jenis yang menentukan arti baris ini — uang
+                                     muka, angsuran, dan pelunasan menggerakkan status
+                                     pesanan dengan cara berbeda — sedangkan tanggalnya
+                                     cuma keterangan.
+
+                                     Jenis, tanggal, metode, dan nomor tagihan semuanya
+                                     penanda — bukan angka — jadi tempatnya sama dan
+                                     bacanya sekali lirik. Dulu ketiganya baris terpisah
+                                     yang masing-masing berhenti di sepertiga lebar
+                                     kartu, jadi tiga lubang bertumpuk di kanannya. --}}
+                                <div class="orcha-bayar-meta">
                                     <span class="jenis jenis-{{ $bayar['jenis'] }}">{{ $bayar['jenis_label'] }}</span>
                                     <span class="tgl">
                                         {{ $bayar['tanggal_transfer'] ? \Carbon\Carbon::parse($bayar['tanggal_transfer'])->locale('id')->translatedFormat('d M Y') : '—' }}
                                     </span>
-                                </div>
                                 {{-- Untuk pembayaran gerbang, yang berguna bukan
                                      "a.n. siapa" — nama itu nama pemesannya sendiri —
                                      melainkan pecahan angkanya. --}}
@@ -3019,42 +3017,17 @@ Detail Pendaftaran || lemon
                                          kolom gambar yang sudah dihapus — kalau ikut
                                          redup seperti sisanya, kolom itu terbaca
                                          kosong begitu saja. --}}
-                                    <div class="orcha-metode-bayar">
+                                    <span class="orcha-metode-bayar">
                                         <i class="bi bi-lightning-charge-fill"></i>
                                         {{ $bayar['bank_pengirim'] }}
-                                    </div>
+                                    </span>
 
-                                    {{-- Hitungannya diberi warna per peran, bukan
-                                         satu blok abu seragam.
-
-                                         Tiga angka berdampingan dalam satu warna
-                                         memaksa mata membacanya sebagai kalimat —
-                                         padahal yang perlu ditangkap justru
-                                         hubungannya: mana yang diterima, mana yang
-                                         masuk tagihan, mana yang cuma penanda.
-                                         Warna mengerjakan pemisahan itu tanpa
-                                         menambah satu kata pun. --}}
-                                    @if ($rincian = $bayar['rincian'] ?? null)
-                                        {{-- Labelnya "Dibayar", bukan "Diterima".
-
-                                             Lencana status di kanan atas juga berbunyi
-                                             DITERIMA, dan artinya lain sama sekali —
-                                             yang satu keadaan catatannya, yang satu
-                                             uang yang masuk. Dua kata sama dalam satu
-                                             baris memaksa pembacanya menebak mana yang
-                                             dimaksud. --}}
-                                        <div class="orcha-pecah-bayar">
-                                            <span class="lbl">Dibayar</span>
-                                            <span class="tot">Rp {{ number_format($rincian['total'], 0, ',', '.') }}</span>
-                                            <span class="op">=</span>
-                                            <span class="pokok">Rp {{ number_format($rincian['pokok'], 0, ',', '.') }}</span>
-                                            <span class="op">+</span>
-                                            <span class="unik">kode unik {{ number_format($rincian['kode_unik'], 0, ',', '.') }}</span>
-                                        </div>
-                                        <div class="orcha-nomor-tagihan">
+                                    @if ($rincian)
+                                        <span class="orcha-nomor-tagihan">
                                             <i class="bi bi-receipt-cutoff"></i> {{ $rincian['invoice'] }}
-                                        </div>
+                                        </span>
                                     @endif
+
                                 @elseif ($dariTitipan)
                                     {{-- Ikonnya dompet, bukan bank, dan tidak ada
                                          "a.n." di belakangnya.
@@ -3064,19 +3037,86 @@ Detail Pendaftaran || lemon
                                          admin di bawah. Ikon bank membuat admin membuka
                                          mutasi rekening mencari uang masuk yang memang
                                          tidak akan pernah ada di sana. --}}
-                                    <div class="orcha-metode-bayar">
+                                    <span class="orcha-metode-bayar">
                                         <i class="bi bi-wallet2"></i>
                                         Titipan saldo
-                                    </div>
+                                    </span>
                                 @else
                                     {{-- Jalur manual: banknya adalah METODE-nya, jadi
                                          diberi bobot yang sama dengan metode gerbang.
                                          Nama pengirim tetap redup — ia yang dicocokkan
                                          saat ragu, bukan yang dipindai sekilas. --}}
-                                    <div class="orcha-metode-bayar bank">
+                                    <span class="orcha-metode-bayar bank">
                                         <i class="bi bi-bank"></i>
                                         {{ $bayar['bank_pengirim'] }}
                                         <span class="atas-nama">a.n. {{ $bayar['atas_nama_pengirim'] }}</span>
+                                    </span>
+
+                                    {{-- Bukti transfer: keping, bukan kolom.
+
+                                         Hanya cabang ini yang punya bukti. Gerbang dan
+                                         titipan tidak kehilangan apa pun — di gerbang
+                                         angkanya dicocokkan lewat nomor tagihan, di
+                                         titipan tidak ada uang yang berpindah rekening
+                                         hari itu — jadi keduanya tidak menyebut bukti
+                                         sama sekali, bukan menyebutnya "tidak ada". --}}
+                                    @if ($bayar['bukti'])
+                                        {{-- Dibuka menumpang di halaman ini, bukan di tab
+                                             baru: admin yang sedang mencocokkan
+                                             pembayaran tidak perlu kehilangan posisi
+                                             gulungnya. --}}
+                                        <span class="orcha-bukti-keping">
+                                            <img src="{{ $tautanBukti($bayar['bukti']) }}" alt="Bukti transfer"
+                                                data-bukti="{{ $tautanBukti($bayar['bukti']) }}"
+                                                data-bukti-keterangan="{{ $bayar['nominal_formatted'] }} · {{ $bayar['jenis_label'] }} · {{ $bayar['bank_pengirim'] }} a.n. {{ $bayar['atas_nama_pengirim'] }}">
+                                            Lihat bukti
+                                        </span>
+                                    @else
+                                        {{-- Disebutkan apa adanya: di sini memang ADA yang
+                                             hilang, dan admin yang mencocokkan mutasi
+                                             perlu tahu ia tidak akan menemukannya. --}}
+                                        <span class="orcha-bukti-keping is-kosong">
+                                            <i class="bi bi-image"></i>
+                                            <span>Tanpa bukti</span>
+                                        </span>
+                                    @endif
+                                @endif
+                                </div>
+
+                                {{-- Pecahan nominal jadi TIGA PETAK yang mengisi lebar.
+
+                                     Dulu satu rumus sebaris, "Dibayar Rp 203.304 =
+                                     Rp 202.500 + kode unik 804" — terbaca sebagai
+                                     kalimat, persis yang tidak diinginkan, dan
+                                     berhenti di separuh lebar kartu. Sebagai petak
+                                     berlabel, ketiganya punya pertanyaannya sendiri:
+                                     berapa yang masuk rekening, berapa yang mengurangi
+                                     tagihan, berapa yang cuma penanda.
+
+                                     Warnanya tetap per peran — itu yang mencegah kode
+                                     unik terbaca sebagai uang yang mengurangi tagihan.
+
+                                     Labelnya "Dibayar", bukan "Diterima": lencana
+                                     status di kanan atas sudah berbunyi DITERIMA dan
+                                     artinya lain sama sekali — yang satu keadaan
+                                     catatannya, yang satu uang yang masuk. --}}
+                                @if ($lewatGerbang && $rincian)
+                                    <div class="orcha-pecah-rak">
+                                        <div class="petak">
+                                            <span class="lbl">Dibayar</span>
+                                            <strong class="nilai">Rp {{ number_format($rincian['total'], 0, ',', '.') }}</strong>
+                                            <span class="ket">masuk rekening</span>
+                                        </div>
+                                        <div class="petak is-pokok">
+                                            <span class="lbl">Masuk tagihan</span>
+                                            <strong class="nilai">Rp {{ number_format($rincian['pokok'], 0, ',', '.') }}</strong>
+                                            <span class="ket">mengurangi sisa</span>
+                                        </div>
+                                        <div class="petak is-unik">
+                                            <span class="lbl">Kode unik</span>
+                                            <strong class="nilai">Rp {{ number_format($rincian['kode_unik'], 0, ',', '.') }}</strong>
+                                            <span class="ket">penanda, bukan cicilan</span>
+                                        </div>
                                     </div>
                                 @endif
 
@@ -3090,7 +3130,6 @@ Detail Pendaftaran || lemon
                                         {{ $bayar['catatan_admin'] }}
                                     </div>
                                 @endif
-                            </div>
                         </div>
                     @empty
                         <div class="dsb-kosong">
