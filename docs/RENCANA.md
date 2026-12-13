@@ -237,6 +237,25 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
 
 ## Catatan yang tidak boleh hilang
 
+- **[SEDANG] Tautan Bantu Bayar HILANG dari layar begitu halaman dimuat ulang.**
+  Ditemukan saat menelusuri laporan pemilik proyek "kenapa tagihan OT-0112-AVJJYA
+  jadi hilang". TIDAK dikerjakan sekarang: perbaikannya butuh endpoint baru di
+  Orcha dan menyentuh alur uang, jadi minta pengujian sandbox tersendiri.
+  Munculkan: buka detail pendaftaran → Buatkan Tagihan → muat ulang halamannya.
+  Terjadi: panel hasilnya kosong. `$tagihanDoku` cuma properti Livewire yang
+  diisi `buatkanTagihan()` (OrchaPendaftaranDetail.php:568) dan tidak pernah
+  dipulihkan saat mount; payload `/pendaftaran/{id}` juga tidak membawanya, dan
+  di Orcha hanya ada `POST /pendaftaran/{id}/bayar-doku` — tidak ada GET untuk
+  mengambil tagihan yang masih hidup.
+  Seharusnya: panelnya tergambar lagi selama tagihannya belum kedaluwarsa dan
+  belum dibayar.
+  Rugi: tidak ada uang yang salah — tagihannya TETAP ada di Orcha, dan menekan
+  "Buatkan Tagihan" lagi dengan jenis + metode yang sama memulangkan tautan yang
+  SAMA, bukan tagihan baru (MulaiPembayaranDoku.php:165-180 memakai ulang baris
+  `menunggu` yang kode, jenis, pokok, dan metodenya cocok). Yang rugi waktu
+  admin: ia mengira tagihannya batal, lalu membuat lagi dari awal — atau lebih
+  buruk, mengira pelanggan belum ditagih padahal tautannya sudah dikirim.
+
 - **[SEDANG] phpunit.xml — seluruh suite MATI di tengah pada 256M bawaan PHP CLI.**
   Ditemukan saat menutup kartu Uang Masuk, TIDAK dikerjakan karena berkas itu
   ditolak diubah dari sesi ini.

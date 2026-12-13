@@ -661,3 +661,48 @@ test('tombol tidak pernah menyusut sampai labelnya meluber di layar sempit', fun
     expect($html)->toContain('<span class="pd-teks-panjang">Surat tagihan (PDF)</span>');
     expect($html)->toContain('<span class="pd-teks-pendek">PDF</span>');
 });
+
+test('kartu Bantu Bayar mulai KOSONG — tidak ada tagihan bawaan yang menempel di semua pendaftaran', function () {
+    /*
+     | Penjaga ini lahir dari kejadian nyata, bukan dari kehati-hatian.
+     |
+     | Saat merapikan tampilan kartu ini, panel hasil tagihan perlu tergambar
+     | di tangkapan layar — dan panel itu hanya muncul kalau $tagihanDoku
+     | terisi, sementara rig tangkapan merender lewat HTTP dan tidak bisa
+     | menekan tombol. Jalan pintasnya: nilai bawaan propertinya diisi
+     | sementara.
+     |
+     | Nilai bawaan properti adalah nilai awal SETIAP INSTANCE. Akibatnya
+     | halaman detail siapa pun terbuka dengan tagihan itu sudah terpampang —
+     | lengkap dengan nominal, kode unik, dan tautan DOKU yang bukan miliknya.
+     | Pemilik proyek menemukannya: tagihan Rp 473.756 milik OT-0112-AVJJYA
+     | muncul di halaman OT-0112-GG3JAY yang sisanya Rp 549.500.
+     |
+     | Tidak ada uang yang salah berpindah — tautannya palsu dan tidak pernah
+     | sampai ke pelanggan. Tetapi seandainya tautannya NYATA, admin yang
+     | menekan "Kirim ke Pelanggan" di halaman yang salah akan menagih orang
+     | yang salah dengan nominal orang lain, dan uang yang masuk tercatat di
+     | pesanan yang bukan pembayarnya.
+     |
+     | Nilai bawaannya karena itu dijaga di sini: kartu ini SELALU mulai
+     | kosong dan tertutup, dan hanya tombolnya yang boleh mengisinya.
+     */
+    $layar = Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7]);
+
+    $layar->assertSet('tagihanDoku', [])->assertSet('bukaBantu', false);
+
+    /*
+     | Diperiksa juga pada HALAMANNYA, bukan cuma pada propertinya: panel
+     | hasil yang tergambar dari sumber lain tetap menyesatkan dengan cara
+     | yang sama persis.
+     |
+     | Needle-nya MARKAH, bukan nama kelas telanjang: `.pd-tagihan-rak` juga
+     | tertulis di blok <style> halaman yang sama, jadi memeriksa namanya
+     | saja membuat uji ini merah selamanya — dan kalau arah periksanya
+     | dibalik, ia justru lolos hampa. Jebakan yang sama sudah tercatat di
+     | OrchaSaldoTest.
+     */
+    expect($layar->html())->not->toContain('class="pd-tagihan-rak"');
+    expect($layar->html())->not->toContain('Tautan siap dikirim');
+});
