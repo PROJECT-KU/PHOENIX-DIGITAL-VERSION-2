@@ -115,8 +115,13 @@ beforeEach(function () {
                 // Pendaftaran lama: belum terhubung ke rombongan mana pun.
                 barisDaftarAlat(2, ['keberangkatan_id' => null, 'keberangkatan' => null]),
             ],
-            'meta' => ['halaman' => 1, 'halaman_terakhir' => 1, 'total' => 2,
-                'jumlah_tab' => ['semua' => 2]],
+            'meta' => array_merge(
+                ['halaman' => 1, 'halaman_terakhir' => 1, 'total' => 2,
+                    'jumlah_tab' => ['semua' => 2]],
+                // Penitipan, bukan Http::fake() kedua: panggilan kedua tidak
+                // menggantikan stub yang sudah terdaftar di beforeEach.
+                app()->bound('uji.meta-tambahan') ? app('uji.meta-tambahan') : [],
+            ),
         ]);
     });
 });
@@ -408,4 +413,187 @@ test('baris tanpa rombongan tidak diberi tombol yang pasti gagal', function () {
 
     // Hanya SATU tautan pembagian dari badan tabel, bukan dua.
     expect(substr_count($html, '/pembagian'))->toBe(1);
+});
+
+/* ================= BENTUK KEPALA & SARINGAN ================= */
+
+test('tombol kepala satu kisi berkolom sama, bukan melar menurut panjang tulisannya', function () {
+    /*
+     | Dilaporkan pemilik proyek dua kali berturut-turut, dan keluhan kedua
+     | lahir dari perbaikan pertama.
+     |
+     | Mula-mula empat tombol turun ke baris sendiri dan merapat ke KIRI —
+     | .dsb-hero memakai justify-content: space-between, jadi baris berisi
+     | satu benda menempel ke satu sisi dan menyisakan 144px kosong di
+     | kanannya, tepat di atas bulatan hiasan.
+     |
+     | Tambalan pertamanya flex-grow, dan itu SALAH: flex-grow membagi SISA
+     | ruang rata, bukan lebarnya. Tombol bertulisan panjang tetap lebih lebar
+     | daripada tetangganya — "ukuran button nya tidak sama".
+     |
+     | Kisi berkolom pecahan yang benar: lebar tiap kolom sama persis, berapa
+     | pun panjang tulisannya. Terukur di 12 lebar, dua ragam (tiga tombol dan
+     | empat): bedaLebar=0, bedaTinggi=0, sisa kanan tiap baris 0.
+     */
+    $html = Livewire::actingAs(adminAlatDaftar())
+        ->test(OrchaPendaftaranList::class)
+        ->html();
+
+    expect($html)
+        ->toMatch('/\.pd-daftar \.dsb-hero-aksi\s*\{[^}]*display:\s*grid/')
+        ->toMatch('/\.pd-daftar \.dsb-hero-aksi\s*\{[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/')
+        // flex-grow pada tombolnya TIDAK boleh kembali: itu bentuk yang
+        // menghasilkan empat ukuran berbeda.
+        ->not->toMatch('/\.pd-daftar \.dsb-hero-aksi > \*\s*\{[^}]*flex:\s*1 1 auto/');
+});
+
+test('tiga tombol — keadaan sehari-hari — mengisi barisnya, bukan menyisakan satu petak', function () {
+    /*
+     | "Bagi Kursi & Kamar" hanya muncul saat ada rombongan yang disaring,
+     | jadi tombolnya biasanya TIGA. Pada kisi dua kolom yang ketiga duduk
+     | sendirian dan meninggalkan petak kosong selebar tombol (terukur 380px
+     | pada kartu 1340px).
+     */
+    $html = Livewire::actingAs(adminAlatDaftar())
+        ->test(OrchaPendaftaranList::class)
+        ->html();
+
+    expect($html)
+        ->toContain('@container kepala-pendaftaran (min-width: 40rem)')
+        ->toMatch('/:has\(> :nth-child\(3\):last-child\)\s*\{\s*grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\)/')
+        // Jumlah ganjil yang tersisa di kisi dua kolom: yang terakhir melebar
+        // menutup petak kosongnya.
+        ->toMatch('/\.dsb-hero-aksi > \*:last-child:nth-child\(odd\)\s*\{\s*grid-column:\s*1 \/ -1/');
+});
+
+test('baris saringan memakai pecahan yang melar, bukan kolom minimum', function () {
+    /*
+     | Dengan repeat(auto-fit, minmax(190px, 1fr)) jumlah kolom dihitung dari
+     | lebar, jadi ada keadaan yang menyisakan petak kosong di ujung kanan
+     | dan ada keadaan yang melemparkan satu medan ke baris sendiri selebar
+     | kartu. Pecahan + flex-grow membuat baris mana pun terisi penuh.
+     |
+     | Patokannya lebar KARTU: sidebar 300px baru muncul pada >=1200px, jadi
+     | kartu pada layar 1200px lebih sempit daripada kartu pada layar 1100px.
+     */
+    $html = Livewire::actingAs(adminAlatDaftar())
+        ->test(OrchaPendaftaranList::class)
+        ->html();
+
+    expect($html)
+        ->toMatch('/\.pd-saring\s*\{[^}]*display:\s*flex/')
+        ->toContain('@container saring-pendaftaran (min-width: 58rem)')
+        ->not->toMatch('/\.pd-saring\s*\{[^}]*auto-fit/');
+});
+
+test('tombol pembersih saringan tinggal di bilah "sedang disaring"', function () {
+    /*
+     | Di baris saringan ia satu-satunya benda tanpa label: ia menuntut satu
+     | petak penuh untuk tombol selebar 205px dan menyisakan lubang di
+     | sebelahnya. Di bilah ini ia menempel pada kalimat yang menerangkan
+     | kenapa ia ada.
+     */
+    $halaman = Livewire::actingAs(adminAlatDaftar())
+        ->test(OrchaPendaftaranList::class)
+        ->set('cari', 'budi');
+
+    $html = $halaman->html();
+
+    expect($html)->toContain('pd-catatan-aksi')
+        ->toMatch('/pd-catatan.*?Daftar sedang disaring.*?Tampilkan semua lagi/s')
+        // Markah medan keempatnya tidak boleh kembali.
+        ->not->toContain('dsb-medan pd-medan-aksi');
+
+    // Tanpa saringan, bilahnya — berikut tombolnya — memang tidak ada.
+    expect(Livewire::actingAs(adminAlatDaftar())->test(OrchaPendaftaranList::class)->html())
+        ->not->toContain('Tampilkan semua lagi');
+});
+
+test('bilah "sedang disaring" muncul juga bagi yang tidak boleh melihat kesehatan', function () {
+    /*
+     | Dulu syaratnya $adaSaringan && $bolehKesehatan, dan tombol pembersihnya
+     | berdiri terpisah. Menggabungkan keduanya tanpa melonggarkan syaratnya
+     | akan MENGHILANGKAN tombol itu bagi admin tanpa izin kesehatan —
+     | kehilangan yang tidak ada hubungannya dengan izin apa pun.
+     */
+    $peran = Role::create(['name' => 'uji-tanpa-kesehatan-'.uniqid(), 'description' => 'uji']);
+    $izin = Permission::firstOrCreate(['name' => 'akses_orcha'],
+        ['display_name' => 'akses_orcha', 'group' => 'orcha', 'description' => 'uji']);
+    $peran->permissions()->attach($izin->id);
+
+    $orang = User::factory()->create(['role_id' => $peran->id]);
+    EmployeeDetail::create(['user_id' => $orang->id, 'jabatan' => 'Admin', 'nomor_rekening' => '1',
+        'tanggal_lahir' => '1995-01-01', 'phone' => '0812', 'alamat' => 'Yogyakarta']);
+
+    $html = Livewire::actingAs($orang->fresh())
+        ->test(OrchaPendaftaranList::class)
+        ->set('cari', 'budi')
+        ->html();
+
+    expect($html)->toContain('Tampilkan semua lagi')
+        ->toContain('Daftar sedang disaring')
+        // Kalimat unduhannya yang bersyarat, bukan bilahnya.
+        ->not->toContain('Unduh Daftar Peserta</strong> ikut tersaring');
+});
+
+test('pita ringkasan rombongan tidak menempel ke kepala tabel, dan angkanya mengisi pitanya', function () {
+    /*
+     | Dilaporkan pemilik proyek: "tidak ada jarak dengan label judul nya yang
+     | mendaftar, ikut trip dll" — terukur 0px antara dasar pita dan kepala
+     | tabel, jadi "YANG MENDAFTAR" terbaca seolah bagian dari pita.
+     |
+     | Dan di dalam pitanya: angkanya ditambat ke kanan dalam ukuran seadanya
+     | menurut panjang tulisannya — lubang 753px di tengah pita pada kartu
+     | 1600px, dengan empat angka berlebar 54/68/103/103 yang tidak terbaca
+     | sebagai satu kelompok.
+     |
+     | Sesudahnya, terukur di 16 keadaan (dua ragam x delapan lebar):
+     | jarak ke kepala tabel 14px, beda lebar antarangka 0.
+     */
+    app()->instance('uji.meta-tambahan', ['rombongan' => [
+        'rentang_tanggal' => '7 – 8 Desember 2026', 'pendaftaran' => 3,
+        'peserta' => 6, 'kuota' => 20, 'sisa_kursi' => 14,
+        'masuk' => 1012500, 'kurang' => 3037500,
+    ]]);
+
+    $html = Livewire::actingAs(adminAlatDaftar())
+        ->test(OrchaPendaftaranList::class)
+        ->html();
+
+    expect($html)
+        ->toContain('dsb-kartu-isi pd-ringkas-wadah')
+        ->toMatch('/\.pd-ringkas-wadah\s*\{[^}]*padding-bottom:\s*14px/')
+        // pb-0 yang membuatnya menempel TIDAK boleh kembali ke pita ini.
+        ->not->toContain('<div class="dsb-kartu-isi pb-0">
+                        <div class="pd-ringkas">')
+        // Basis flex yang sama — itu yang menyamakan lebar tiap angka.
+        ->toMatch('/\.pd-ringkas-angka > span\s*\{[^}]*flex:\s*1 1 7\.5rem/')
+        ->toMatch('/\.pd-ringkas-angka\s*\{[^}]*flex:\s*1 1 22rem/');
+});
+
+test('angka ringkasan jadi satu per baris di pita sempit, bukan dua', function () {
+    /*
+     | "Kursi sisa" tidak selalu ada, jadi jumlah angkanya bisa GANJIL. Dua
+     | per baris membuat yang terakhir duduk sendirian lalu melar dua kali
+     | lipat (terukur beda 228px) — dan satu-satunya hal yang dijanjikan
+     | kelompok ini, bahwa angkanya sebanding, justru hilang.
+     */
+    app()->instance('uji.meta-tambahan', ['rombongan' => [
+        'rentang_tanggal' => '7 – 8 Desember 2026', 'pendaftaran' => 3,
+        'peserta' => 6, 'kuota' => 20, 'sisa_kursi' => null,
+        'masuk' => 1012500, 'kurang' => 3037500,
+    ]]);
+
+    $html = Livewire::actingAs(adminAlatDaftar())
+        ->test(OrchaPendaftaranList::class)
+        ->html();
+
+    expect($html)
+        ->toMatch('/@container ringkas-rombongan \(max-width: 30rem\)\s*\{\s*\.pd-ringkas-angka > span\s*\{\s*flex-basis:\s*100%/')
+        /*
+         | Dicocokkan pada MARKAHNYA, bukan untaian bebas: komentar di dalam
+         | <style> ikut terkirim ke peramban, dan komentar yang menjelaskan
+         | aturan di atas menyebut "Kursi sisa" apa adanya.
+         */
+        ->not->toContain('<small>Kursi sisa</small>');
 });

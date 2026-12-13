@@ -249,37 +249,44 @@ Pendaftaran Trip || lemon
                             </select>
                         </div>
 
-                        {{-- @if DI LUAR <div>, bukan di dalamnya.
-
-                             Dulu di dalam, dengan .pd-medan-aksi:empty { display: none }
-                             sebagai pengamannya. Pengaman itu TIDAK PERNAH menyala:
-                             Blade meninggalkan baris baru dan spasi indentasi di dalam
-                             div-nya saat @if bernilai salah, dan :empty menolak elemen
-                             yang berisi spasi sekalipun. Jadi selama tidak ada saringan
-                             hidup — yaitu keadaan BIASA halaman ini — satu petak grid
-                             kosong tetap berdiri di ujung kanan baris saringan, dan
-                             terbaca sebagai kolom yang lupa diisi. --}}
-                        @if ($adaSaringan)
-                            <div class="dsb-medan pd-medan-aksi">
-                                <button type="button" wire:click="bersihkanSaringan" class="dsb-tombol is-lembut">
-                                    <i class="bi bi-arrow-counterclockwise"></i><span>Tampilkan semua lagi</span>
-                                </button>
-                            </div>
-                        @endif
                     </div>
 
-                    @if ($adaSaringan && $bolehKesehatan)
-                        {{-- Akibat yang tidak terlihat dari layar: berkas yang
-                             diunduh mengikuti saringan yang sedang hidup. Tour
-                             leader yang membawa daftar hasil saringan lupa akan
-                             berdiri di parkiran dengan daftar yang kurang satu
-                             rombongan. --}}
+                    {{-- Bilah "sedang disaring" — beserta tombol pembersihnya.
+
+                         Tombolnya DULU jadi medan keempat di baris saringan, dan di
+                         sana ia satu-satunya benda tanpa label: ia menuntut satu petak
+                         penuh untuk tombol selebar 205px dan menyisakan lubang di
+                         sebelahnya, atau terlempar sendirian ke baris kedua saat
+                         medannya bertambah. Di sini ia menempel pada kalimat yang
+                         menerangkan kenapa ia ada.
+
+                         Bilahnya kini muncul untuk SETIAP saringan hidup, bukan hanya
+                         bagi yang boleh melihat kesehatan: dulu syaratnya
+                         $adaSaringan && $bolehKesehatan, dan tombol pembersihnya
+                         berdiri terpisah. Menggabungkan keduanya tanpa melonggarkan
+                         syaratnya akan MENGHILANGKAN tombol itu bagi admin tanpa izin
+                         kesehatan — kehilangan yang tidak ada hubungannya dengan izin
+                         apa pun. Kalimat unduhannya yang bersyarat, bukan bilahnya. --}}
+                    @if ($adaSaringan)
                         <div class="pd-catatan">
                             <i class="bi bi-funnel-fill"></i>
                             <span>
-                                Daftar sedang disaring. <strong>Unduh Daftar Peserta</strong> ikut tersaring juga —
-                                kosongkan dulu kalau tour leader butuh daftar lengkapnya.
+                                Daftar sedang disaring.
+                                @if ($bolehKesehatan)
+                                    {{-- Akibat yang tidak terlihat dari layar: berkas yang
+                                         diunduh mengikuti saringan yang sedang hidup. Tour
+                                         leader yang membawa daftar hasil saringan lupa akan
+                                         berdiri di parkiran dengan daftar yang kurang satu
+                                         rombongan. --}}
+                                    <strong>Unduh Daftar Peserta</strong> ikut tersaring juga —
+                                    kosongkan dulu kalau tour leader butuh daftar lengkapnya.
+                                @endif
                             </span>
+
+                            <button type="button" wire:click="bersihkanSaringan"
+                                class="dsb-tombol is-lembut pd-catatan-aksi">
+                                <i class="bi bi-arrow-counterclockwise"></i><span>Tampilkan semua lagi</span>
+                            </button>
                         </div>
                     @endif
                 </div>
@@ -312,7 +319,11 @@ Pendaftaran Trip || lemon
                      atau tidak — dan sebelum ini admin merakitnya sendiri dari
                      daftar, satu baris demi satu baris. --}}
                 @if ($ringkasanRombongan)
-                    <div class="dsb-kartu-isi pb-0">
+                    {{-- pb-0 DIGANTI: tanpa jarak bawah, pita ini menempel
+                         rapat ke kepala tabel — terukur 0px — sehingga
+                         "YANG MENDAFTAR" terbaca seolah bagian dari pita,
+                         bukan judul kolom daftarnya. --}}
+                    <div class="dsb-kartu-isi pd-ringkas-wadah">
                         <div class="pd-ringkas">
                             <span class="dsb-ikon is-kecil" style="--c: #0284c7"><i class="bi bi-calendar-event"></i></span>
 
@@ -979,26 +990,96 @@ Pendaftaran Trip || lemon
            Grid, bukan flex bebas — dengan flex tombolnya sempat terlempar ke
            baris kedua persis saat saringan dinyalakan, yaitu saat tangan
            sedang di sana. */
-        /* auto-fit, bukan tiga kolom tetap.
+        /* PECAHAN yang melar, bukan kolom minimum 190px.
 
-           Jumlah saringannya sekarang BERUBAH-UBAH: Rombongan hanya muncul
-           setelah paketnya dipilih, dan tombol bersihkan hanya saat ada
-           saringan hidup. Kolom tetap membuat salah satu keadaan itu selalu
-           salah — entah ada medan yang terlempar ke baris sendiri selebar
-           layar, entah empat medan berdesakan jadi masing-masing 120px. */
-        .pd-saring {
-            display: grid; gap: 12px; align-items: end;
-            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+           Jumlah saringannya berubah-ubah: Rombongan hanya muncul setelah
+           paketnya dipilih. Dengan minimum, kolom yang muat dihitung dari
+           lebar — jadi ada keadaan yang menyisakan petak kosong di ujung
+           kanan baris, dan ada keadaan yang melemparkan satu medan ke baris
+           sendiri selebar kartu. Dengan pecahan + flex-grow, baris mana pun
+           selalu terisi penuh berapa pun jumlah medannya.
+
+           Patokannya lebar KARTU (@container), bukan lebar layar: sidebar
+           300px baru muncul pada >=1200px, jadi kartu pada layar 1200px
+           lebih sempit daripada kartu pada layar 1100px — @media memberi
+           bentuk lebar justru kepada yang sempit. */
+        /* Tombol kepala MENGISI barisnya begitu ia turun sendiri.
+
+           Empat tombol + judul tidak muat sebaris pada kartu selebar ~1020px
+           (layar 1366 dengan sidebar 300px terbuka — ukuran paling lazim di
+           meja admin). Tombolnya turun ke baris sendiri, dan karena
+           .dsb-hero memakai justify-content: space-between, baris berisi satu
+           benda itu merapat ke KIRI: 144px kosong di kanannya, tepat di atas
+           bulatan hiasan, sehingga terbaca sebagai bagian yang lupa diisi.
+
+           Melar, bukan ditambat kanan: ditambat kanan cuma memindahkan
+           lubangnya ke kiri. Hanya di layar ini — .dsb-hero dipakai banyak
+           layar lemon, dan yang punya tombol sedikit tidak perlu tombol
+           selebar sepertiga kartu. */
+        .pd-daftar .dsb-hero { container-type: inline-size; container-name: kepala-pendaftaran; }
+
+        /* KISI, bukan flex-grow.
+
+           flex-grow membagi SISA ruang rata — bukan lebarnya. Tombol yang
+           tulisannya panjang tetap lebih lebar daripada tetangganya, jadi
+           empat tombol sebaris berakhir dengan empat ukuran berbeda. Kisi
+           berkolom pecahan membuat keempatnya persis sama, dan barisnya tetap
+           terisi penuh.
+
+           Dua kolom, bukan empat: pada kartu selebar ~1340px petak tombolnya
+           hanya ~736px, dan empat kolom di situ tinggal 175px — "Daftarkan
+           Rombongan" pecah dua baris di dalam tombolnya sendiri. */
+        .pd-daftar .dsb-hero-aksi {
+            flex: 1 1 34rem;
+            display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
         }
+        .pd-daftar .dsb-hero-aksi > * { width: 100%; justify-content: center; }
+        .pd-daftar .dsb-hero-aksi > details.pd-laci > summary { width: 100%; justify-content: center; }
+
+        /* Jumlah tombolnya GANJIL — dan itu keadaan yang BIASA, bukan tepi.
+
+           "Bagi Kursi & Kamar" hanya muncul saat ada rombongan yang disaring,
+           jadi sehari-hari tombolnya tiga. Pada kisi dua kolom, yang ketiga
+           duduk sendirian dan menyisakan satu petak kosong selebar tombol
+           (terukur 380px pada kartu 1340px). Tiga kolom sama lebar mengisinya
+           habis — asal petaknya memang cukup lebar; kalau tidak, yang
+           terakhir melebar menutup petak kosongnya. */
+        @container kepala-pendaftaran (min-width: 40rem) {
+            .pd-daftar .dsb-hero-aksi:has(> :nth-child(3):last-child) {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+        }
+
+        .pd-daftar .dsb-hero-aksi > *:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+        @container kepala-pendaftaran (min-width: 40rem) {
+            .pd-daftar .dsb-hero-aksi:has(> :nth-child(3):last-child) > *:last-child {
+                grid-column: auto;
+            }
+        }
+
+        /* Satu kolom begitu kartunya sesempit ponsel: dua tombol berdampingan
+           di 380px menyisakan 150px untuk tulisan yang butuh 200px. */
+        @container kepala-pendaftaran (max-width: 34rem) {
+            .pd-daftar .dsb-hero-aksi { grid-template-columns: minmax(0, 1fr); }
+        }
+
+        .pd-saring {
+            display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;
+            container-type: inline-size; container-name: saring-pendaftaran;
+        }
+        .pd-saring > .dsb-medan { flex: 1 1 100%; min-width: 0; }
+
+        @container saring-pendaftaran (min-width: 34rem) {
+            .pd-saring > .dsb-medan { flex-basis: calc(50% - 6px); }
+        }
+
         /* Kotak cari dua kali lebih lebar: yang diketik di sana nama orang,
            bukan pilihan dari daftar. */
-        @media (min-width: 992px) {
-            .pd-saring > .dsb-medan:first-child { grid-column: span 2; }
+        @container saring-pendaftaran (min-width: 58rem) {
+            .pd-saring > .dsb-medan { flex: 1 1 11rem; }
+            .pd-saring > .dsb-medan:first-child { flex: 2 1 20rem; }
         }
-        @media (max-width: 575.98px) {
-            .pd-saring { grid-template-columns: 1fr; }
-        }
-        .pd-medan-aksi { display: flex; align-items: flex-end; }
 
         /* Lencana jenis paket. Hanya soal JARAK: warnanya datang dari --c
            lewat aturan bersama .dsb-lencana[style*="--c"], yang memberinya
@@ -1013,9 +1094,30 @@ Pendaftaran Trip || lemon
         .pd-jenis { align-self: flex-start; margin-bottom: 3px; }
 
         .pd-catatan {
-            display: flex; align-items: flex-start; gap: 8px; margin-top: 12px;
+            display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px;
             padding: 9px 11px; border-radius: 10px; font-size: .8rem; line-height: 1.5;
             background: #fffbeb; border: 1px solid #fde68a; color: #92400e;
+        }
+        .pd-catatan > i { align-self: flex-start; margin-top: 2px; }
+        .pd-catatan > span { flex: 1 1 14rem; min-width: 0; }
+
+        /* Tombol pembersih tinggal DI SINI, bukan jadi medan keempat di baris
+           saringan.
+
+           Di baris saringan ia satu-satunya benda tanpa label, jadi ia
+           menuntut satu petak penuh untuk tombol selebar 205px dan
+           menyisakan lubang di sebelahnya — dan kalau barisnya penuh, ia
+           terlempar sendirian ke baris kedua. Di bilah ini ia justru
+           menempel pada kalimat yang menerangkan kenapa ia ada. */
+        .pd-catatan-aksi { flex: 0 0 auto; margin-left: auto; }
+
+        /* Di lebar ponsel tombolnya selebar bilahnya: ditambat ke kanan, ia
+           turun ke barisnya sendiri dan menyisakan separuh bilah kosong di
+           kirinya. @media, bukan @container — bilah ini di luar .pd-saring,
+           dan pada lebar ponsel sidebar 300px memang tidak pernah ada, jadi
+           patokan layar di sini tidak bisa menipu. */
+        @media (max-width: 575.98px) {
+            .pd-catatan-aksi { width: 100%; margin-left: 0; justify-content: center; }
         }
 
         /* ===== Laci berkas unduhan =====
@@ -1077,18 +1179,57 @@ Pendaftaran Trip || lemon
         }
 
         /* ===== Ringkasan rombongan ===== */
+        /* Pita ringkasan rombongan: judul di kiri, ANGKANYA MENGISI sisanya.
+
+           Dulu angkanya ditambat ke kanan (margin-left: auto) dalam ukuran
+           seadanya menurut panjang tulisannya. Dua akibatnya terukur: lubang
+           di tengah pita selebar 753px pada kartu 1600px — "3 pemesanan" di
+           kiri, "PESERTA" nun jauh di kanan — dan empat angka berlebar
+           berbeda-beda (54/68/103/103) yang tidak terbaca sebagai satu
+           kelompok.
+
+           Sekarang tiap angka jadi ubin berdasar putih dengan basis flex yang
+           SAMA, jadi lebarnya sama persis dan deretnya mengisi pita sampai
+           ujung. */
+        .pd-ringkas-wadah { padding-bottom: 14px; }
+
         .pd-ringkas {
             display: flex; align-items: center; gap: 13px; flex-wrap: wrap;
             padding: 13px 15px; border-radius: 14px;
             background: #f0f9ff; border: 1px solid #bae6fd;
+            container-type: inline-size; container-name: ringkas-rombongan;
         }
-        .pd-ringkas-judul { display: flex; flex-direction: column; gap: 1px; }
+        .pd-ringkas-judul { display: flex; flex-direction: column; gap: 1px; flex: 0 1 auto; min-width: 0; }
         .pd-ringkas-judul > strong { font-size: .9rem; color: #0c4a6e; }
         .pd-ringkas-judul > span { font-size: .76rem; color: #0369a1; }
+
         .pd-ringkas-angka {
-            display: flex; gap: 22px; flex-wrap: wrap; margin-left: auto;
+            flex: 1 1 22rem; min-width: 0;
+            display: flex; flex-wrap: wrap; gap: 10px; margin-left: auto;
         }
-        .pd-ringkas-angka > span { display: flex; flex-direction: column; gap: 1px; }
+
+        /* Basis yang SAMA, bukan lebar menurut isi: dengan basis sama dan
+           flex-grow sama, tiap ubin pada satu baris berakhir selebar
+           tetangganya — persis yang tidak terjadi kalau lebarnya mengikuti
+           panjang angkanya. */
+        .pd-ringkas-angka > span {
+            flex: 1 1 7.5rem; min-width: 0;
+            display: flex; flex-direction: column; gap: 1px;
+            padding: 7px 11px; border-radius: 10px;
+            background: #fff; border: 1px solid #bae6fd;
+        }
+
+        /* Satu ubin per baris begitu pitanya sesempit ponsel — bukan dua.
+
+           Dua per baris terlihat masuk akal sampai jumlah ubinnya GANJIL:
+           yang terakhir duduk sendirian lalu melar dua kali lipat (terukur
+           beda 228px), dan satu-satunya hal yang dijanjikan kelompok ini —
+           bahwa keempat angkanya sebanding — justru hilang. "Kursi sisa"
+           memang tidak selalu ada, jadi ganjil itu keadaan biasa. */
+        @container ringkas-rombongan (max-width: 30rem) {
+            .pd-ringkas-angka > span { flex-basis: 100%; }
+        }
+
         .pd-ringkas-angka small {
             font-size: .68rem; font-weight: 700; letter-spacing: .04em;
             text-transform: uppercase; color: #0369a1;
