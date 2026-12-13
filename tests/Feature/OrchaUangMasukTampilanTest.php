@@ -260,3 +260,33 @@ test('gerbang dan titipan tidak menyebut bukti sama sekali, bukan menyebutnya ti
      */
     expect(substr_count($html, '<span>Tanpa bukti</span>'))->toBe(1);
 });
+
+test('kaki kartu tidak menempel ke petak pembayaran terakhir', function () {
+    $html = htmlUangMasuk();
+
+    /*
+     | Cacat yang dilaporkan pemilik proyek lewat tangkapan layar: kaki kartu
+     | ("Sudah diterima / Masih ditunggu") menempel RAPAT ke petak pembayaran
+     | terakhir, tanpa satu piksel pun jarak.
+     |
+     | Kakinya sebenarnya SUDAH meminta `margin-top: 16px`, dan permintaan itu
+     | tidak pernah sampai: `.dsb-kartu-isi.is-tegak > :last-child` menyetel
+     | `margin-top: auto` dengan kekhususan yang sama persis dan dimuat lebih
+     | dulu, jadi auto yang menang. Di kartu yang kelebihan tinggi, auto
+     | mendorong kaki ke dasar dan jaraknya kebetulan ada — itu sebabnya cacat
+     | ini lolos sampai ke tangkapan layar. Pada kartu dengan SATU pembayaran
+     | saja tidak ada kelebihan tinggi, auto jadi nol, dan kakinya menempel.
+     |
+     | Terukur sebelum dan sesudah, di 1280px dengan satu pembayaran:
+     | jarakKeKaki 0px → 16px.
+     |
+     | Jaraknya dipasang di baris TERAKHIR, bukan di kakinya: `margin-top: auto`
+     | harus tetap hidup — dorongan ke dasar itu sengaja, ia yang mencegah
+     | petak putih di kaki kartu yang direntangkan setinggi tetangganya. Margin
+     | tidak saling meluruh di dalam flex, jadi keduanya berlaku sekaligus.
+     */
+    expect($html)->toMatch('/\.orcha-bayar-baris:has\(\+ \.pd-kaki-bayar\)\s*\{[^}]*margin-bottom:\s*16px/');
+
+    // Dorongan ke dasar tidak boleh ikut dicabut saat memperbaiki jaraknya.
+    expect($html)->toContain('.dsb-kartu-isi.is-tegak > :last-child { margin-top: auto; }');
+});

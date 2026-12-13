@@ -386,6 +386,25 @@ Detail Pendaftaran || lemon
 
     /* ===== Kaki kartu pembayaran =====
        Tiga angka penutup, ditambat ke dasar kartu oleh is-tegak. */
+    /* Jarak sebelum kaki kartu dipasang dari ATAS — pada baris terakhir,
+       bukan pada kakinya sendiri.
+
+       Kakinya sudah meminta `margin-top: 16px` di bawah ini, dan permintaan itu
+       TIDAK PERNAH SAMPAI: `.dsb-kartu-isi.is-tegak > :last-child` menyetel
+       `margin-top: auto` dengan kekhususan yang sama persis dan dimuat lebih
+       dulu — auto yang menang. Di kartu yang punya kelebihan tinggi, auto
+       mendorong kaki ke dasar dan jaraknya kebetulan ada. Di kartu yang pas
+       setinggi isinya — satu pembayaran saja — tidak ada kelebihan tinggi,
+       auto jadi NOL, dan kakinya menempel rapat ke petak pembayaran terakhir.
+       Itu yang terlihat di tangkapan layar pemilik proyek.
+
+       Dipasang di baris terakhir supaya `margin-top: auto` tetap hidup:
+       dorongan ke dasar itu sengaja, ia yang mencegah petak putih di kaki
+       kartu yang direntangkan setinggi tetangganya. Margin tidak saling
+       meluruh di dalam flex, jadi keduanya berlaku — 16px sebagai LANTAI,
+       auto sebagai dorongan. */
+    .orcha-bayar-baris:has(+ .pd-kaki-bayar) { margin-bottom: 16px; }
+
     .pd-kaki-bayar {
         margin-top: 16px; padding: 13px 15px; border-radius: 13px;
         background: #f8fafc; border: 1px solid var(--dsb-tepi);
