@@ -270,46 +270,237 @@ Daftar Peserta || lemon
     .ps-peserta textarea.dsb-isian { min-height: 152px; font-size: .84rem; }
     .ps-peserta .orcha-ganti-gabung .dsb-isian { flex: 1 1 auto; min-width: 0; }
 
-    /* ===== Baris peserta di layar sempit =====
+    /* ===== Baris peserta: KARTU dulu, tabel kalau memang muat =====
 
-       Kisi Bootstrap menahan kelima kolom pada SATU baris betapa pun
-       sempitnya layar. Di HP kolom nama tersisa sekitar 30px — isinya
-       terpotong jadi "He", "Ri", "Di", dan daftar yang tidak terbaca sama
-       saja dengan tidak ada. Di bawah lg barisnya dibiarkan patah: nomor
-       + penanda kesehatan + nama di baris pertama, titik jemput + tombolnya
-       di baris kedua. Keduanya tetap satu baris data karena punya bingkai
-       sendiri.
+       Kisi Bootstrap menahan semua kolom pada SATU baris betapa pun sempitnya
+       tempatnya. Di HP kolom nama tersisa sekitar 30px — isinya terpotong jadi
+       "He", "Ri", "Di", dan daftar yang tidak terbaca sama saja dengan tidak
+       ada. Jadi bentuk BAWAANNYA kartu: nomor + penanda kesehatan + nama di
+       baris pertama, titik jemput + tombolnya di baris kedua, tiap baris data
+       berbingkai sendiri. Bentuk tabelnya menyusul di bawah, hanya kalau
+       kolomnya benar-benar muat.
 
-       Batasnya LG (992px), bukan MD (768px). Patokan responsif proyek ini
-       memang begitu — "<lg pakai kartu, ≥lg pakai tabel" — dan di sini
-       angkanya membuktikannya: pada 768px kolom titik jemput tinggal 126px
-       sedangkan "Terminal Giwangan" butuh 162px, jadi teks pilihannya
-       terpotong (terukur scrollWidth 162 > clientWidth 126). Kolom L/P
-       senasib: 131 > 126. Titik jemput yang terbaca separuh adalah titik
+       Dulu batasnya @media lg (992px). Terukur di 768px waktu itu: kolom titik
+       jemput tinggal 126px sedangkan "Terminal Giwangan" butuh 162px, jadi
+       teks pilihannya terpotong — dan titik jemput yang terbaca separuh adalah
+       titik jemput yang salah dipilih. */
+    .ps-peserta .orcha-baris-peserta {
+        border: 1px solid var(--dsb-tepi); border-radius: 13px;
+        padding: 10px; margin-bottom: 9px;
+    }
+    /* Di mana barisnya PATAH ditentukan, bukan dibiarkan kebetulan.
+
+       Lebar tiap medan ditulis sebagai persen dari barisnya dikurangi selanya,
+       sehingga tiap baris terisi PENUH sampai ujung kanan:
+
+           ragam biasa
+               baris 1   nomor + penanda + nama ......................
+               baris 2   titik jemput ....... L/P ....... tombol
+
+           ragam pembagian bus & kamar
+               baris 1   nomor + penanda + nama ......................
+               baris 2   titik jemput (60%) ......... L/P (40%)
+               baris 3   bus ....... kursi .. kamar ....... tombol
+
+       Sebelum ini lebarnya datang dari kelas Bootstrap ber-breakpoint (col-4,
+       col-lg-2, col-6) yang membaca lebar LAYAR, sementara bentuk kartunya
+       dipilih menurut lebar KARTU. Di layar lebar dengan kartu sempit kedua
+       ukuran itu bertengkar: kolomnya memakai lebar layar lebar, lalu patah di
+       tempat yang tidak disengaja — kamar dan tombol terlempar sendirian ke
+       baris kedua dengan 700px kosong di kanannya.
+
+       min-width yang mengurus layar sempit: begitu dua medan tidak lagi muat
+       berdampingan, yang kedua turun sendiri dan melar memenuhi barisnya. Jadi
+       tidak ada satu pun titik lebar yang menyisakan baris separuh kosong, dan
+       tidak perlu @container baru untuk tiap langkahnya. */
+    .ps-peserta .orcha-baris-peserta > .ps-kol-nama,
+    .ps-peserta .orcha-baris-peserta > .ps-kol-titik,
+    .ps-peserta .orcha-baris-peserta > .ps-kol-lp,
+    .ps-peserta .orcha-baris-peserta > .ps-kol-bus,
+    .ps-peserta .orcha-baris-peserta > .ps-kol-kursi,
+    .ps-peserta .orcha-baris-peserta > .ps-kol-kamar {
+        width: auto;
+        max-width: none;
+    }
+
+    /* Tombol baris boleh melar supaya saat kartunya terlalu sempit dan ia
+       terpaksa turun sendiri, barisnya tetap terisi; isinya tetap rata kanan
+       lewat .text-end. */
+    .ps-peserta .orcha-baris-peserta > .ps-kol-aksi { flex: 1 1 5.4rem; }
+
+    /* Lebar medan pada bentuk kartu — ragam BIASA.
+
+       Ditulis di dalam @container, bukan sebagai aturan bebas: lebar terkecil
+       (min-width) yang bocor ke bentuk tabel membuat sel lebih lebar daripada
+       jalur kisinya, dan selnya saling menimpa. Terukur: kotak Bus 96px di
+       jalur 76px menimpa kotak Kursi sejauh 12px.
+
+       "+ 8px" pada tiap lebar terkecil itu padding mendatar bawaan .row > *
+       (gutter g-2, 4px kiri + 4px kanan). Tanpa menambahkannya, lebar terkecil
+       yang diminta terpakai oleh padding dan isinya tetap kurang 8px — terukur
+       pada kotak L/P: butuh 121px, dapat 116px. */
+    @container daftar-peserta (max-width: 819.98px) {
+        .ps-peserta .orcha-baris-peserta:not(.is-bagi) > .ps-kol-nama {
+            flex: 1 1 calc(100% - 4.6rem - 16px); min-width: calc(7rem + 8px);
+        }
+        .ps-peserta .orcha-baris-peserta:not(.is-bagi) > .ps-kol-titik {
+            flex: 1 1 calc(60% - 3.3rem); min-width: calc(11.5rem + 8px);
+        }
+        .ps-peserta .orcha-baris-peserta:not(.is-bagi) > .ps-kol-lp {
+            flex: 1 1 calc(40% - 3.3rem); min-width: calc(7.75rem + 8px);
+        }
+    }
+
+    /* Lebar medan pada bentuk kartu — ragam PEMBAGIAN BUS & KAMAR.
+
+       Tombolnya ikut di baris ketiga bersama bus/kursi/kamar, bukan turun
+       sendirian: satu baris yang isinya cuma dua tombol kecil di pojok kanan
+       meninggalkan selebar kartu dikurangi 86px kosong — lubang yang justru
+       paling kentara karena ada di dalam bingkai. */
+    @container daftar-peserta (max-width: 879.98px) {
+        .ps-peserta .orcha-baris-peserta.is-bagi > .ps-kol-nama {
+            flex: 1 1 calc(100% - 4.6rem - 16px); min-width: calc(7rem + 8px);
+        }
+        .ps-peserta .orcha-baris-peserta.is-bagi > .ps-kol-titik {
+            flex: 1 1 calc(60% - 4px); min-width: calc(11.5rem + 8px);
+        }
+        .ps-peserta .orcha-baris-peserta.is-bagi > .ps-kol-lp {
+            flex: 1 1 calc(40% - 4px); min-width: calc(7.75rem + 8px);
+        }
+        .ps-peserta .orcha-baris-peserta.is-bagi > .ps-kol-bus,
+        .ps-peserta .orcha-baris-peserta.is-bagi > .ps-kol-kamar {
+            flex: 1 1 calc(50% - 5rem - 12px); min-width: calc(6rem + 8px);
+        }
+        .ps-peserta .orcha-baris-peserta.is-bagi > .ps-kol-kursi {
+            flex: 0 1 calc(4.5rem + 8px); min-width: calc(4.5rem + 8px);
+        }
+    }
+
+    /* Lebar kolom sempit: ditulis di kelas, bukan di atribut style sebaris.
+
+       Lebar sebaris mengalahkan selektor apa pun tanpa !important, sehingga
+       kolom yang sudah punya TRACK-nya sendiri di kisi tetap dipaksa selebar
+       angka lama — dan isinya berhenti di tengah petaknya. */
+    .ps-peserta .ps-kol-no { width: 2.9rem; }
+    .ps-peserta .ps-kol-hati { width: 1.7rem; }
+    .ps-peserta .ps-kol-aksi { width: 5.4rem; }
+
+    /* Baris judul hanya ada pada bentuk tabel: pada bentuk kartu, tiap medan
+       sudah menyebut dirinya lewat teks bayangan, dan judul kolom yang tidak
+       sejajar dengan apa pun justru membuat orang membaca kolom yang salah. */
+    .ps-peserta .ps-kepala-kolom { display: none; }
+
+    /* ===== Bentuk tabel: SATU kisi dipakai baris judul DAN baris datanya =====
+
+       Cacat yang diperbaiki di sini: dengan "bagi bus & kamar" menyala, baris
+       datanya memuat sembilan kolom sementara kisi 12-kolom Bootstrap sudah
+       terpakai 11 kolom persen (titik 4 + L/P 2 + bus 2 + kursi 1 + kamar 2)
+       DITAMBAH 10rem kolom tetap. Jumlahnya lewat dari 100%, jadi Kamar dan
+       Aksi terlempar ke baris kedua — dan baris judulnya patah di tempat yang
+       BERBEDA dari baris datanya, sehingga "Kamar" di judul berdiri di atas
+       kotak nomor kursi. Sisa baris keduanya kosong selebar 700px.
+
+       Persennya tidak bisa diselamatkan: 11 dari 12 kolom plus 10rem tidak
+       menyisakan apa pun untuk kolom nama, berapa pun angkanya diatur ulang.
+       Karena itu kisinya ditulis dalam rem + fr, dan baris judul memakai kelas
+       YANG SAMA dengan baris datanya — bukan daftar kolom kembar yang harus
+       diingat orang untuk diubah berdua.
+
+       Ambangnya 880px LEBAR KARTU, dan angkanya diukur bukan dikira: kotak
+       pilihan L/P butuh 121px untuk "Perempuan" dan titik jemput 184px untuk
+       "Terminal Giwangan" (disalin ke luar layar dengan width:auto lalu
+       diukur). Sembilan kolom karena itu butuh 864px — 496 tetap + 64 sela +
+       304 lebar terkecil nama & titik — jadi di bawah 880 bentuk kartunya yang
+       dipakai. */
+    .ps-kisi-wadah { container-type: inline-size; container-name: daftar-peserta; }
+
+    /* Bentuk tabel BIASA (tanpa pembagian bus & kamar): enam kolom.
+
+       Ambangnya 820px lebar kartu — kolomnya butuh 628px, jadi angkanya bukan
+       batas muat melainkan pilihan: di bawah itu daftarnya dipakai di tablet
+       dan HP, dan di sana kartu lebih enak disentuh daripada tabel yang muat
+       tapi sempit. */
+    @container daftar-peserta (min-width: 820px) {
+        .ps-peserta .ps-kisi:not(.is-bagi) {
+            display: grid;
+            align-items: center;
+            gap: .5rem;
+            margin-left: 0;
+            margin-right: 0;
+            grid-template-columns:
+                2.9rem 1.7rem minmax(7.5rem, 1.4fr) minmax(11.5rem, 1.6fr) 7.75rem 5.4rem;
+        }
+
+        /* Anak kisi dilepas dari lebar & padding Bootstrap: .col-4 memasang
+           width:33.33% yang di dalam petak kisi menyusutkan isinya jadi
+           sepertiga petak, dan .row > * memasang padding mendatar yang
+           menggandakan sela. */
+        .ps-peserta .ps-kisi:not(.is-bagi) > * {
+            width: auto;
+            max-width: none;
+            min-width: 0;
+            padding-left: 0;
+            padding-right: 0;
+        }
+
+        .ps-peserta .ps-kepala-kolom:not(.is-bagi) { display: grid; }
+
+        /* Bentuk tabel: garis pemisah tipis, bukan bingkai per baris. */
+        .ps-peserta .orcha-baris-peserta:not(.is-bagi) {
+            border: 0;
+            border-bottom: 1px solid #f1f5f9;
+            border-radius: 12px;
+            padding: .5rem .6rem;
+            margin-bottom: 0;
+        }
+
+        .ps-peserta .orcha-baris-peserta:not(.is-bagi):last-of-type { border-bottom: 0; }
+    }
+
+    /* Bentuk tabel DENGAN pembagian bus & kamar: sembilan kolom.
+
+       Ambangnya 880px, dan angkanya diukur bukan dikira: kotak pilihan L/P
+       butuh 121px untuk "Perempuan" dan titik jemput 184px untuk "Terminal
+       Giwangan" (disalin ke luar layar dengan width:auto lalu diukur).
+       Sembilan kolom karena itu butuh 864px — 496 tetap + 64 sela + 304 lebar
+       terkecil nama & titik. Di bawah itu bentuk kartunya yang dipakai, dan
+       itu memang terjadi pada layar 1280px dengan bilah samping terbuka
+       (kartunya 834px). Memaksakan tabel di situ berarti titik jemput yang
+       terbaca separuh — dan titik jemput yang terbaca separuh adalah titik
        jemput yang salah dipilih. */
-    @media (max-width: 991.98px) {
-        .ps-peserta .orcha-baris-peserta {
-            border: 1px solid var(--dsb-tepi); border-radius: 13px;
-            padding: 10px; margin-bottom: 9px;
+    @container daftar-peserta (min-width: 880px) {
+        .ps-peserta .ps-kisi.is-bagi {
+            display: grid;
+            align-items: center;
+            gap: .5rem;
+            margin-left: 0;
+            margin-right: 0;
+            grid-template-columns:
+                2.9rem 1.7rem minmax(7.5rem, 1.1fr) minmax(11.5rem, 1.3fr)
+                7.75rem 4.75rem 3.75rem 4.75rem 5.4rem;
         }
-        .ps-peserta .orcha-baris-peserta > .col { flex: 1 1 150px; min-width: 140px; }
-        .ps-peserta .orcha-baris-peserta > .col-4 {
-            flex: 1 1 190px; width: auto; max-width: none;
+
+        .ps-peserta .ps-kisi.is-bagi > * {
+            width: auto;
+            max-width: none;
+            min-width: 0;
+            padding-left: 0;
+            padding-right: 0;
         }
+
+        .ps-peserta .ps-kepala-kolom.is-bagi { display: grid; }
+
+        .ps-peserta .orcha-baris-peserta.is-bagi {
+            border: 0;
+            border-bottom: 1px solid #f1f5f9;
+            border-radius: 12px;
+            padding: .5rem .6rem;
+            margin-bottom: 0;
+        }
+
+        .ps-peserta .orcha-baris-peserta.is-bagi:last-of-type { border-bottom: 0; }
     }
 
-    /* Di bawah 768px nama dan titik jemput masing-masing SEBARIS PENUH.
-
-       Berbagi satu baris, kotak titik jemputnya tinggal 135px sedangkan
-       "Terminal Giwangan" butuh 162px — terukur, dan teks pilihan yang
-       terpotong di kotak pilihan berarti titik jemput yang salah dipilih.
-       Barisnya memang jadi lebih tinggi; untuk daftar empat puluh orang itu
-       gulir yang lebih panjang, dan itu harga yang pantas dibanding satu
-       rombongan yang dijemput di tempat yang salah. */
-    @media (max-width: 767.98px) {
-        .ps-peserta .orcha-baris-peserta > .col,
-        .ps-peserta .orcha-baris-peserta > .col-4 { flex: 1 1 100%; }
-    }
     </style>
 
     @php
@@ -573,8 +764,19 @@ Daftar Peserta || lemon
                          Dua kolom sempit di depan dulu dibiarkan kosong dan kolom L/P
                          tidak berjudul sama sekali — jadi pilihan "L / P?" di bawahnya
                          tidak menyatakan sedang menanyakan apa. --}}
-                    <div class="row g-2 d-none d-lg-flex ps-kepala-kolom">
-                        <div class="col-auto text-center" style="width:2.9rem">
+                    {{-- Pembungkus kisi: yang menentukan bentuk daftar ini LEBAR
+                         KARTUNYA, bukan lebar layar.
+
+                         Keduanya tidak sebanding di panel ini. Bilah samping lebar
+                         300px baru muncul pada 1200px, jadi kartu di layar 1200px
+                         (808px) justru LEBIH SEMPIT daripada kartu di layar 1100px
+                         (1008px) — sebuah @media akan memberi bentuk tabel kepada
+                         yang sempit dan bentuk kartu kepada yang lebar, persis
+                         terbalik. --}}
+                    <div class="ps-kisi-wadah">
+
+                    <div class="row g-2 ps-kepala-kolom ps-kisi {{ $bagiKelompok ? 'is-bagi' : '' }}">
+                        <div class="col-auto text-center ps-kol-no">
                             <span class="orcha-label-kecil" title="Nomor urut">No</span>
                         </div>
                         {{-- Judul kolom hati memakai cip yang sama dengan isinya, bukan
@@ -583,22 +785,22 @@ Daftar Peserta || lemon
                              latar, jadi alat ukur menandainya petak kosong 27x33 —
                              terukur, bukan dikira. Cipnya sekaligus memberi tahu bahwa
                              yang muncul di bawahnya memang berbentuk cip. --}}
-                        <div class="col-auto text-center" style="width:1.7rem">
+                        <div class="col-auto text-center ps-kol-hati">
                             <span class="ps-tanda-belum" title="Kolom data riwayat kesehatan">
                                 <i class="bi bi-heart-pulse"></i>
                             </span>
                         </div>
-                        <div class="col"><span class="orcha-label-kecil">Nama peserta</span></div>
-                        <div class="col-4"><span class="orcha-label-kecil">Titik jemput</span></div>
-                        <div class="col-12 col-lg-2">
+                        <div class="col ps-kol-nama"><span class="orcha-label-kecil">Nama peserta</span></div>
+                        <div class="col-4 ps-kol-titik"><span class="orcha-label-kecil">Titik jemput</span></div>
+                        <div class="col-12 col-lg-2 ps-kol-lp">
                             <span class="orcha-label-kecil" title="Dipakai membagi kamar">L / P</span>
                         </div>
                         @if ($bagiKelompok)
-                            <div class="col-6 col-lg-2"><span class="orcha-label-kecil">Bus</span></div>
-                            <div class="col-6 col-lg-1"><span class="orcha-label-kecil">Kursi</span></div>
-                            <div class="col-12 col-lg-2"><span class="orcha-label-kecil">Kamar</span></div>
+                            <div class="col-6 col-lg-2 ps-kol-bus"><span class="orcha-label-kecil">Bus</span></div>
+                            <div class="col-6 col-lg-1 ps-kol-kursi"><span class="orcha-label-kecil">Kursi</span></div>
+                            <div class="col-12 col-lg-2 ps-kol-kamar"><span class="orcha-label-kecil">Kamar</span></div>
                         @endif
-                        <div class="col-auto text-end" style="width:5.4rem">
+                        <div class="col-auto text-end ps-kol-aksi">
                             <span class="orcha-label-kecil">Aksi</span>
                         </div>
                     </div>
@@ -608,9 +810,9 @@ Daftar Peserta || lemon
                             $namaBaris = mb_strtolower(trim($baris['nama'] ?? ''));
                             $sudah = $namaBaris !== '' && in_array($namaBaris, $sudahIsi, true);
                         @endphp
-                        <div class="row g-2 align-items-center orcha-baris-peserta"
+                        <div class="row g-2 align-items-center orcha-baris-peserta ps-kisi {{ $bagiKelompok ? 'is-bagi' : '' }}"
                             wire:key="baris-peserta-{{ $urutan }}">
-                            <div class="col-auto" style="width:2.9rem">
+                            <div class="col-auto ps-kol-no">
                                 <span class="orcha-nomor-peserta">{{ $urutan + 1 }}</span>
                             </div>
 
@@ -621,7 +823,7 @@ Daftar Peserta || lemon
                                  baris tanpa riwayat berubah jadi lubang di tengah daftar —
                                  rapi barisnya, tapi bolong tampilannya. Kolomnya tetap ada
                                  meski kosong supaya tiap baris setinggi yang lain. --}}
-                            <div class="col-auto text-center" style="width:1.7rem">
+                            <div class="col-auto text-center ps-kol-hati">
                                 @if ($sudah)
                                     <i class="bi bi-heart-pulse-fill orcha-tanda-sehat"
                                         title="Data kesehatannya sudah masuk. Mengubah ejaan namanya memutus kaitan itu."></i>
@@ -638,7 +840,7 @@ Daftar Peserta || lemon
                                  nilainya di HTML dari server, dan baris hasil tempelan harus
                                  sudah terlihat sebelum admin menekan simpan — kalau tidak, ia
                                  menyimpan sesuatu yang belum sempat diperiksanya. --}}
-                            <div class="col">
+                            <div class="col ps-kol-nama">
                                 @if (filled($baris['gantikan'] ?? null))
                                     {{-- Nama lama ikut MASUK ke dalam kotaknya, mendahului
                                          panah: satu baris yang terbaca utuh sebagai
@@ -663,7 +865,7 @@ Daftar Peserta || lemon
                                 @endif
                             </div>
 
-                            <div class="col-4">
+                            <div class="col-4 ps-kol-titik">
                                 {{-- Dipilih, bukan diketik.
 
                                      Mengetik bebas menghasilkan ejaan berbeda-beda untuk tempat
@@ -737,7 +939,7 @@ Daftar Peserta || lemon
                                  pesertanya sudah mengisi. Yang tampil karenanya bukan
                                  kotak kosong yang harus diisi 120 kali, melainkan
                                  beberapa yang tersisa. --}}
-                            <div class="col-12 col-lg-2">
+                            <div class="col-12 col-lg-2 ps-kol-lp">
                                 <select class="dsb-isian pst-kelamin"
                                     wire:model="barisPeserta.{{ $urutan }}.jenis_kelamin"
                                     title="Dipakai membagi kamar. Perempuan tidak pernah disatukan dengan laki-laki oleh pembagian otomatis.">
@@ -758,7 +960,7 @@ Daftar Peserta || lemon
                                  harus diabaikan mata. Untuk study tour 120 orang,
                                  inilah yang dikerjakan seminggu sebelum berangkat. --}}
                             @if ($bagiKelompok)
-                                <div class="col-6 col-lg-2">
+                                <div class="col-6 col-lg-2 ps-kol-bus">
                                     <input type="text" class="dsb-isian"
                                         wire:model="barisPeserta.{{ $urutan }}.bus"
                                         value="{{ $baris['bus'] ?? '' }}"
@@ -771,14 +973,14 @@ Daftar Peserta || lemon
                                      keduanya tidak bisa dipakai lagi: yang satu
                                      dipakai memanggil kelompok di parkiran, yang
                                      lain menggambar petak tempat duduk. --}}
-                                <div class="col-6 col-lg-1">
+                                <div class="col-6 col-lg-1 ps-kol-kursi">
                                     <input type="text" inputmode="numeric" class="dsb-isian"
                                         wire:model="barisPeserta.{{ $urutan }}.kursi"
                                         value="{{ $baris['kursi'] ?? '' }}"
                                         maxlength="10" placeholder="Kursi">
                                 </div>
 
-                                <div class="col-12 col-lg-2">
+                                <div class="col-12 col-lg-2 ps-kol-kamar">
                                     <input type="text" class="dsb-isian"
                                         wire:model="barisPeserta.{{ $urutan }}.kamar"
                                         value="{{ $baris['kamar'] ?? '' }}"
@@ -786,7 +988,7 @@ Daftar Peserta || lemon
                                 </div>
                             @endif
 
-                            <div class="col-auto text-end" style="width:5.4rem">
+                            <div class="col-auto text-end ps-kol-aksi">
                                 @if (filled($baris['gantikan'] ?? null))
                                     <button type="button" class="orcha-hapus-baris orcha-tombol-batal"
                                         wire:click="batalGanti({{ $urutan }})"
@@ -808,6 +1010,8 @@ Daftar Peserta || lemon
                             </div>
                         </div>
                     @endforeach
+
+                    </div>{{-- /.ps-kisi-wadah --}}
 
                     <div class="ps-kaki">
                         <span class="ps-kaki-hitung">

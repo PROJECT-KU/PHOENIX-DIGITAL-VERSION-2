@@ -249,21 +249,34 @@ test('penanda riwayat kesehatan tidak pernah meninggalkan sel kosong', function 
     expect($html)->toContain('.ps-peserta .ps-tanda-belum { background: #f1f5f9;');
 });
 
-test('baris peserta memakai bentuk kartu sampai 992px, bukan 768px', function () {
+test('baris peserta berbentuk kartu sampai KARTUNYA cukup lebar, bukan sampai LAYARNYA cukup lebar', function () {
     /*
-     | Pada 768px kolom titik jemput tinggal 126px sedangkan "Terminal
-     | Giwangan" butuh 162px — terukur scrollWidth 162 > clientWidth 126,
-     | jadi teks pilihannya terpotong. Titik jemput yang terbaca separuh
-     | adalah titik jemput yang salah dipilih, dan sopir berhenti di tempat
-     | yang bukan tempatnya.
+     | Alasan bentuk kartunya tetap sama: pada lebar sempit kolom titik jemput
+     | tinggal 126px sedangkan "Terminal Giwangan" butuh 184px — terukur, dan
+     | titik jemput yang terbaca separuh adalah titik jemput yang salah
+     | dipilih, lalu sopir berhenti di tempat yang bukan tempatnya.
      |
-     | Batasnya naik ke lg, sesuai patokan responsif proyek: "<lg pakai kartu,
-     | >=lg pakai tabel".
+     | Yang berubah PATOKANNYA: dulu @media 991.98px (lebar layar), sekarang
+     | @container (lebar kartu). Keduanya tidak sebanding di panel ini — bilah
+     | samping 300px baru muncul pada 1200px, jadi kartu di layar 1200px
+     | (808px) lebih sempit daripada kartu di layar 1100px (1008px). @media
+     | memberi bentuk tabel kepada yang sempit dan bentuk kartu kepada yang
+     | lebar: persis terbalik. Itu yang membuat kolom Kamar dan Aksi terlempar
+     | ke baris kedua sementara baris judulnya patah di tempat berbeda.
+     |
+     | Dua ambang karena dua jumlah kolom: enam kolom butuh 628px, sembilan
+     | kolom (dengan pembagian bus & kamar) butuh 864px.
      */
     $html = layarPesertaRapi();
 
-    expect($html)->toContain('d-none d-lg-flex ps-kepala-kolom');
-    expect($html)->toContain('@media (max-width: 991.98px) {');
+    // Bentuk bawaannya kartu — baris judul baru muncul bersama bentuk tabel.
+    expect($html)->toContain('.ps-peserta .ps-kepala-kolom { display: none; }');
+    expect($html)->toContain('@container daftar-peserta (min-width: 820px)');
+    expect($html)->toContain('@container daftar-peserta (min-width: 880px)');
+
+    // Kelas tampil/sembunyi berbasis lebar LAYAR tidak boleh kembali: itulah
+    // patokan yang salah di panel berbilah-samping ini.
+    expect($html)->not->toContain('d-none d-lg-flex ps-kepala-kolom');
 
     // Tidak ada sisa kelas md di daftarnya: satu saja yang tertinggal membuat
     // kolomnya patah di tempat yang berbeda dari judulnya.
