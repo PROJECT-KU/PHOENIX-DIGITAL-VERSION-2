@@ -395,7 +395,17 @@ Daftarkan Rombongan || lemon
            yang terbaca cuma kotak panjang yang hampir seluruhnya kosong. Yang
            berpasangan (col-lg-6) tidak disentuh — di sana lebarnya memang
            ditentukan pasangannya. */
-        .dk-medan-ringkas { max-width: 640px; }
+        /* .dk-medan-ringkas DIHAPUS, dan alasannya layak dicatat supaya tidak
+           dibangun ulang: membatasi lebar isian tunggal sampai 640px memang
+           mencegah pemilih yang memanjang konyol, tetapi ia MEMBUAT lubang yang
+           sedang diperangi. Terukur di 1920: baris "Paket" menyisakan 462px
+           kosong di kanannya sementara sepasang "Nama pemesan / Nomor WhatsApp"
+           tepat di bawahnya mengisi penuh — yang terbaca barisnya yang bolong,
+           bukan kotaknya yang rapi.
+
+           Yang benar bukan membatasi kotaknya, melainkan memberinya teman di
+           barisnya kalau memang ada (lihat .dk-rab-baris), dan membiarkannya
+           mengisi kalau tidak ada. */
         /* Pemilih RAB dan keterangannya: membelah sendiri saat muat.
            380px = lebar terkecil yang masih membuat kotak peringatannya tiga
            baris, bukan lima. Di bawah itu keduanya menumpuk, dan pemilihnya
@@ -1030,7 +1040,7 @@ Daftarkan Rombongan || lemon
                     @endphp
 
                     <div class="row g-3">
-                        <div class="col-12{{ $adaPilihanTanggal ? ' col-lg-6' : ' dk-medan-ringkas' }}" data-isian="paketId">
+                        <div class="col-12{{ $adaPilihanTanggal ? ' col-lg-6' : '' }}" data-isian="paketId">
                             {{-- Wajibnya IKUT berubah, bukan cuma pesannya.
 
                                  Bintang merah di sebelah isian yang sebenarnya
@@ -1248,7 +1258,14 @@ Daftarkan Rombongan || lemon
                              berarti DUA pelanggan berbeda di seluruh laporan, dan
                              riwayat pemesanannya terpotong jadi dua — padahal "sudah
                              berapa kali ikut" itulah yang dipakai memutuskan diskon. --}}
-                        <div class="col-12 dk-medan-ringkas">
+                        {{-- Tanpa .dk-medan-ringkas: barisnya isinya kotak cari DAN
+                             tombolnya, jadi tepi kanannya berjangkar di tombol —
+                             bukan kotak sendirian yang memanjang. Dengan cap 640px
+                             ia menyisakan 464px kosong di 1920 sementara sepasang
+                             "Nama pemesan / Nomor WhatsApp" tepat di bawahnya
+                             mengisi penuh; yang terbaca justru barisnya yang
+                             bolong, bukan kotaknya yang rapi. --}}
+                        <div class="col-12">
                             <label class="dsb-label">
                                 Pernah memesan sebelumnya?
                                 <span class="dsb-label-ket">(opsional — cari supaya nomornya tidak meleset)</span>
@@ -1460,8 +1477,20 @@ Daftarkan Rombongan || lemon
                                         @if ($modalPublik)
                                             Modalnya ikut terbawa {{ $rp($modalPublik) }} per orang.
                                         @endif
-                                        Saat membayar, Orcha menambahkan kode unik tiga angka di
-                                        belakang nominalnya supaya transfernya bisa dicocokkan.
+                                        {{-- Angkanya DIPERIKSA ke sumbernya, bukan dikira:
+                                             PembayaranDoku::kodeUnikAcak() mengembalikan
+                                             random_int(500, 1500), dan MulaiPembayaranDoku
+                                             menjumlahkannya ke pokok — $nominal = $pokok +
+                                             $kodeUnik. Jadi "kode unik tiga angka di belakang
+                                             nominalnya" salah dua kali: 1.500 empat angka, dan
+                                             ia DITAMBAHKAN ke nominalnya, bukan ditempel di
+                                             belakangnya. Admin yang membaca kalimat lama lalu
+                                             melihat tagihan Rp 2.501.213 akan mengira harganya
+                                             yang salah. --}}
+                                        Nanti saat membayar, nominal tagihannya bertambah
+                                        <strong>Rp 500 – Rp 1.500</strong> sebagai penanda supaya
+                                        transfernya bisa dicocokkan di mutasi — penanda, bukan
+                                        biaya, dan bukan harga yang berubah.
                                         Isi kotak di bawah <em>hanya</em> kalau rombongan ini memang
                                         disepakati dengan harga lain.
                                     </span>
@@ -1880,7 +1909,7 @@ Daftarkan Rombongan || lemon
                              isinya ke kotak di atas hanya memindahkan pekerjaan, dan
                              pada empat puluh baris pekerjaan itu cukup melelahkan
                              untuk akhirnya dilewati. --}}
-                        <div class="col-12 dk-medan-ringkas">
+                        <div class="col-12">
                             <label class="dsb-label">
                                 Atau unggah berkas
                                 <span class="text-muted fw-normal">(Excel / CSV)</span>
