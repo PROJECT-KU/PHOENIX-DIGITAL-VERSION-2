@@ -237,6 +237,28 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
 
 ## Catatan yang tidak boleh hilang
 
+- **[RINGAN] Dua kelas berbeda untuk benda yang sama: kotak "alamat + perbuatan".**
+  `.pd-tagihan-tautan` (kartu Bantu Bayar) dan `.pd-tautan-isi` (kartu Peserta)
+  punya bentuk yang sama persis dan alasan yang sama. Belum disatukan karena
+  yang pertama baru saja diukur dan diuji, dan menyatukannya menuntut mengubah
+  uji di layar uang. Rugi: cuma perawatan — kalau salah satunya dirapikan,
+  yang lain diam-diam menyimpang.
+
+- **[CATATAN KERJA] Tiga jebakan Blade yang menggigit dalam satu perbaikan, 13 Des 2026.**
+  Ketiganya LOLOS dari `Blade::compileString` tanpa melempar apa pun, dan baru
+  ketahuan saat 187 uji merah sekaligus dengan "unexpected end of file".
+  1. Bentuk php sebaris berkurung sudah TIDAK didukung: ia memulangkan pembuka
+     PHP yang tidak pernah ditutup. Pakai bentuk blok.
+  2. Direktif di dalam komentar `{{-- --}}` TETAP DIKOMPILASI —
+     `compileStatements` berjalan sebelum `compileComments`. Jangan menulis
+     nama direktif di dalam komentar Blade. (Sepupu dari jebakan yang sudah
+     tercatat: komentar di dalam `<style>` ikut terkirim sebagai isi halaman,
+     sehingga needle uji bisa cocok ke komentarnya.)
+  3. Yang memeriksa ketiganya `php -l` pada HASIL KOMPILASI, bukan pada berkas
+     sumbernya:
+     `Blade::compileString(file_get_contents($blade))` → tulis ke berkas →
+     `php -l` berkas itu. `compileString` yang tidak melempar BUKAN bukti.
+
 - **[SELESAI 13 Des 2026] Tautan Bantu Bayar hilang begitu halaman dimuat ulang.**
   Dicatat di sini, bukan dihapus: yang diperbaiki menyentuh alur uang, dan
   alasan tiap keputusannya perlu bisa dibaca lagi.

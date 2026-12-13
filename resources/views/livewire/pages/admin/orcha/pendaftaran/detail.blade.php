@@ -531,9 +531,6 @@ Detail Pendaftaran || lemon
 
     /* Dua tombol kaki kartu peserta: setengah lebar masing-masing, ditambat
        ke dasar kartu lewat .dsb-kartu-isi.is-tegak. */
-    .pd-kaki-peserta { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 16px; }
-    .pd-kaki-peserta > * { width: 100%; justify-content: center; }
-    @media (max-width: 575.98px) { .pd-kaki-peserta { grid-template-columns: 1fr; } }
 
     /* Ubin ringkasan uang sama tinggi walau kalimatnya beda panjang. */
     .pd-detail .orcha-ringkas { height: 100%; }
@@ -745,14 +742,130 @@ Detail Pendaftaran || lemon
     .pd-pita-teks > span { font-size: .82rem; color: var(--dsb-redup); line-height: 1.5; }
     .pd-pita-teks b { color: var(--dsb-tinta); }
 
-    /* Kaki kartu peserta: penunjuk arah + dua tombol, ditambat ke dasar. */
-    .pd-kaki { margin-top: 18px; }
+    /* ===== Bilah tautan pengisian kesehatan =====
+
+       Alamatnya MENGISI barisnya dan tombolnya duduk di dalam kotak yang sama.
+       Bentuk lama (alamat kiri, tombol kanan, space-between) meninggalkan
+       lubang selebar dua pertiga kartu, karena alamatnya cuma sepertiga lebar.
+
+       Bentuknya sengaja kembar dengan .pd-tagihan-tautan di kartu Bantu Bayar:
+       yang ditampilkan memang benda yang sama — satu alamat berikut perbuatan
+       atasnya. Belum disatukan jadi satu kelas bersama karena yang satu lagi
+       baru saja diukur dan diuji; penyatuannya dicatat di docs/RENCANA.md. */
+    .pd-tautan-kesehatan {
+        display: flex; flex-direction: column; gap: 9px;
+        padding: 12px 14px; margin-bottom: 16px;
+        border: 1px solid var(--dsb-tepi); border-radius: 14px; background: #f8fafc;
+    }
+    .pd-tautan-kepala { display: flex; flex-direction: column; gap: 2px; }
+    .pd-tautan-kepala .lbl {
+        display: inline-flex; align-items: center; gap: 6px;
+        font-size: .72rem; font-weight: 800; letter-spacing: .04em;
+        text-transform: uppercase; color: #475569;
+    }
+    .pd-tautan-kepala .lbl i.bi { color: #16a34a; font-size: .9rem; }
+    .pd-tautan-kepala .ket { font-size: .78rem; color: var(--dsb-redup); line-height: 1.5; }
+
+    .pd-tautan-isi {
+        display: flex; align-items: center; gap: 8px;
+        padding: 7px 7px 7px 13px;
+        border: 1px solid #e2e8f0; border-radius: 11px; background: #fff;
+    }
+    /* min-width: 0 wajib — tanpa itu anak flex memakai min-width:auto dan
+       alamat panjang melebarkan halaman alih-alih membungkus. */
+    .pd-tautan-isi code {
+        flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere;
+        font-size: .8rem; color: #334155;
+    }
+    .pd-tautan-isi .dsb-tombol { flex: 0 0 auto; }
+
+    /* ===== Baris peserta: titik jemput punya kolomnya sendiri di ≥768px ===== */
+    .pd-peserta-nama { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+    .pd-peserta-nama.is-redup { color: var(--dsb-redup); font-weight: 600; }
+    .pd-peserta-titik {
+        display: flex; align-items: center; gap: 5px; min-width: 0;
+        font-size: .78rem; color: var(--dsb-redup);
+    }
+    .pd-peserta-titik > i.bi { flex-shrink: 0; }
+    .pd-peserta-titik > span { min-width: 0; overflow-wrap: anywhere; }
+    .pd-peserta-aksi {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+        justify-content: flex-end;
+    }
+
+    /* ===== Kaki kartu: SATU bilah, keterangan kiri + perbuatan kanan =====
+
+       Bentuknya sama dengan .pd-bantu-kaki, dan itu bukan kebetulan: tiga kaki
+       kartu berbeda bentuk di satu halaman membuat mata mencari aturannya dan
+       tidak menemukan apa pun. Kisi 1fr 1fr yang lama merentangkan tiap tombol
+       sampai separuh kartu — pada kartu selebar 2000px itu dua slab raksasa,
+       salah satunya bahkan tidak bisa ditekan. */
+    /* 20px, bukan 18 — dan bukan selera.
+
+       Jaraknya dulu terbaca 8px karena penunjuknya cuma paragraf telanjang
+       yang menempel ke baris peserta terakhir, sehingga kalimat tentang
+       MENGGANTI peserta terbaca sebagai keterangan milik peserta di atasnya.
+       Sekarang ia benda tersendiri, dan jaraknya disamakan dengan irama di
+       dalam kartu ini: 16px antar-blok, 20px sebelum kakinya.
+
+       PADDING, bukan margin — dan itu bukan selera.
+       `.dsb-kartu-isi.is-tegak > :last-child { margin-top: auto }` di
+       dasbor-gaya berkebobotan (0,3,0) dan MENIMPA margin-top mana pun yang
+       ditulis di sini; pada flex tanpa ruang sisa, auto berarti nol. Terukur:
+       jarak baris peserta ke kakinya 0px walau rulenya menyebut 20. Padding
+       tidak ikut ditimpa, dan margin-top: auto tetap hidup menjalankan
+       tugasnya menambatkan kaki ke dasar kartu. Jebakan yang sama sudah
+       menggigit di kaki kartu Bantu Bayar, dan di situ jalan keluarnya
+       berbeda (margin-bawah pada baris SEBELUMNYA) karena di sana yang
+       mendahuluinya selalu benda yang sama. */
+    .pd-kaki { padding-top: 20px; }
+    .pd-kaki-peserta {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+        padding: 11px 14px;
+        border: 1px solid var(--dsb-tepi); border-radius: 13px; background: #f8fafc;
+    }
+    .pd-kaki-tombol { display: flex; flex-wrap: wrap; gap: 9px; margin-left: auto; }
+
     .pd-penunjuk {
         display: flex; gap: 8px; margin: 0 0 12px;
         color: var(--dsb-redup); font-size: .8rem; line-height: 1.55;
     }
-    .pd-penunjuk > i.bi { color: #7c3aed; line-height: 1.45; flex-shrink: 0; }
+    /* Di dalam bilah ia jadi kolom kiri yang melar, tanpa jarak bawah: yang
+       memisahkannya dari tombol sekarang gap bilahnya. 320px basisnya supaya
+       di layar sempit ia turun utuh, bukan terjepit jadi lajur satu kata. */
+    .pd-kaki-peserta > .pd-penunjuk { flex: 1 1 320px; min-width: 0; margin: 0; }
+    /* align-self: flex-start — ikonnya menempel ke BARIS PERTAMA.
+       Tanpa itu, di dalam bilah ber-align-items: center ia melayang di tengah
+       paragraf empat baris, terbaca sebagai tanda yang tidak menunjuk apa pun
+       dan bukan sebagai awal kalimat. Terlihat di 390px. */
+    .pd-penunjuk > i.bi {
+        color: #7c3aed; line-height: 1.45; flex-shrink: 0;
+        align-self: flex-start; margin-top: 1px;
+    }
     .pd-penunjuk strong { color: var(--dsb-tinta); }
+
+    /* Ragam sempit untuk kedua blok di atas — dan letaknya DI SINI, sesudah
+       aturan dasarnya, bukan di blok @media yang sudah ada di atas berkas.
+
+       Kebobotannya sama (0,1,0), jadi yang menang yang belakangan. Ditaruh di
+       blok media yang lebih awal, `align-items: center` milik aturan dasar
+       menimpa `stretch` milik ragam sempitnya: tombol di kotak tautan tetap
+       mengecil dan berdiri di tengah alih-alih mengisi barisnya. Terukur di
+       390px, dan tujuh angka melaporkan BERSIH untuk itu — tombol yang
+       mengecil tidak menimpa apa pun dan tidak menggulirkan apa pun. */
+    @media (max-width: 575.98px) {
+        /* Kotak tautan: alamat di atas, tombolnya sebaris penuh di bawah.
+           Berdampingan, alamatnya tinggal ±150px dan terpotong di tengah. */
+        .pd-tautan-isi { flex-direction: column; align-items: stretch; padding: 10px 11px; }
+        .pd-tautan-isi .dsb-tombol { justify-content: center; }
+
+        /* Kaki kartu: tombol turun ke barisnya sendiri, dua-dua, dengan
+           tindakan utama selebar penuh — pola yang sama dengan
+           .pd-bantu-tombol di kartu Bantu Bayar. */
+        .pd-kaki-tombol { width: 100%; margin-left: 0; }
+        .pd-kaki-tombol > * { flex: 1 1 calc(50% - 5px); min-width: 0; justify-content: center; }
+        .pd-kaki-tombol > .is-utama { flex-basis: 100%; }
+    }
 
     /* Tombol yang tidak bisa ditekan. Tetap terbaca, tetapi tidak menjanjikan
        apa-apa: abu rata, tanpa angkatan saat disentuh. */
@@ -2387,20 +2500,36 @@ Detail Pendaftaran || lemon
                                 . '&text=' . rawurlencode($pesanKesehatan);
                         @endphp
 
-                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 mb-3 rounded-4"
-                            style="background:#f8fafc;border:1px solid #e2e8f0">
-                            <div class="small text-break" style="min-width:0">
-                                <div class="text-muted" style="font-size:.72rem">Tautan pengisian riwayat kesehatan</div>
-                                <a href="{{ $pendaftaran['tautan_kesehatan'] }}" target="_blank" rel="noopener">
-                                    {{ $pendaftaran['tautan_kesehatan'] }}
-                                </a>
+                        {{-- Alamatnya MENGISI barisnya, tombolnya duduk DI DALAM kotak itu.
+
+                             Bentuk lama menaruh alamat di kiri dan tombol di kanan dengan
+                             justify-content: space-between — dan alamat yang cuma
+                             sepertiga lebar kartu meninggalkan lubang selebar dua pertiga
+                             di tengah, tepat di kartu yang paling sering dibuka saat
+                             rombongannya besar. Pola yang dipakai di sini sama dengan
+                             kotak tautan di kartu Bantu Bayar, karena yang ditampilkan
+                             sama: satu alamat berikut perbuatan atasnya. --}}
+                        <div class="pd-tautan-kesehatan">
+                            <div class="pd-tautan-kepala">
+                                <span class="lbl"><i class="bi bi-link-45deg"></i>Tautan pengisian riwayat kesehatan</span>
+                                {{-- Apa yang diminta disebutkan DI LAYAR, bukan cuma di dalam
+                                     pesan WhatsApp-nya. Admin yang ditanya "disuruh isi apa?"
+                                     lewat telepon tidak punya tempat membaca jawabannya. --}}
+                                <span class="ket">Peserta mengisinya sendiri: golongan darah, alergi, dan kontak darurat.</span>
                             </div>
 
-                            <a href="{{ $waKesehatan }}" target="_blank" rel="noopener"
-                                class="orcha-btn orcha-btn-lembut orcha-btn-kecil">
-                                <i class="bi bi-whatsapp"></i>
-                                Kirim ulang
-                            </a>
+                            <div class="pd-tautan-isi">
+                                <code>{{ $pendaftaran['tautan_kesehatan'] }}</code>
+                                <a href="{{ $pendaftaran['tautan_kesehatan'] }}" target="_blank" rel="noopener"
+                                    class="dsb-tombol is-lembut is-mungil" style="--ikon: #64748b"
+                                    title="Buka halamannya sendiri untuk memastikan tautannya masih benar">
+                                    <i class="bi bi-box-arrow-up-right"></i><span>Lihat</span>
+                                </a>
+                                <a href="{{ $waKesehatan }}" target="_blank" rel="noopener"
+                                    class="dsb-tombol is-mungil pd-tombol-wa">
+                                    <i class="bi bi-whatsapp"></i><span>Kirim ulang</span>
+                                </a>
+                            </div>
                         </div>
                     @endif
 
@@ -2410,20 +2539,63 @@ Detail Pendaftaran || lemon
                             $inisial = collect(explode(' ', trim($satu['nama'] ?? '?')))->filter()->take(2)
                                 ->map(fn ($kata) => mb_strtoupper(mb_substr($kata, 0, 1)))->implode('');
                         @endphp
+                        {{-- Titik jemput punya KOLOMNYA SENDIRI mulai 768px.
+
+                             Sebelumnya nama dan titik jemput menumpuk di satu kolom yang
+                             melar, dan lencananya ditambat ke tepi kanan — pada rombongan
+                             satu-dua orang itu berarti dua kata di kiri, satu lencana di
+                             kanan, dan seluruh lebar di antaranya kosong. Titik jemput
+                             justru keterangan yang paling sering dicari saat menyusun
+                             armada, jadi ia yang mengisi ruang itu. --}}
                         <div class="orcha-peserta">
                             <span class="orcha-inisial">{{ $inisial ?: '?' }}</span>
-                            <div class="flex-grow-1">
-                                <div class="fw-semibold">{{ $satu['nama'] ?: '—' }}</div>
-                                <div class="text-muted" style="font-size:.78rem">
-                                    <i class="bi bi-geo-alt"></i>
-                                    {{ $satu['titik_jemput'] ?: 'Titik jemput belum dipilih' }}
-                                </div>
+                            <div class="pd-peserta-nama">{{ $satu['nama'] ?: '—' }}</div>
+                            <div class="pd-peserta-titik">
+                                <i class="bi bi-geo-alt"></i>
+                                <span>{{ $satu['titik_jemput'] ?: 'Titik jemput belum dipilih' }}</span>
                             </div>
-                            @if ($sudahIsi)
-                                <span class="orcha-lencana-aman"><i class="bi bi-check-circle-fill"></i> Kesehatan terisi</span>
-                            @else
-                                <span class="orcha-lencana-awas"><i class="bi bi-clock-history"></i> Belum mengisi</span>
-                            @endif
+                            <div class="pd-peserta-aksi">
+                                @if ($sudahIsi)
+                                    <span class="orcha-lencana-aman"><i class="bi bi-check-circle-fill"></i> Kesehatan terisi</span>
+                                @else
+                                    <span class="orcha-lencana-awas"><i class="bi bi-clock-history"></i> Belum mengisi</span>
+
+                                    {{-- Tautan pribadi peserta ini, siap diteruskan.
+
+                                         Orcha sudah mengirimkannya sejak lama; sampai
+                                         sekarang ia cuma terpakai di pesan borongan
+                                         "ingatkan semua yang belum mengisi". Pada satu-dua
+                                         orang yang tertinggal pesan borongan itu salah
+                                         alamat — pemesan menerima daftar dua puluh nama
+                                         untuk menagih satu orang. --}}
+                                    {{-- Blok, bukan bentuk sebaris berkurung.
+
+                                         Bentuk sebaris sudah tidak didukung Blade di versi
+                                         ini: ia memulangkan pembuka PHP yang tidak pernah
+                                         ditutup, dan seluruh halaman mati dengan "unexpected
+                                         end of file". Blade::compileString TIDAK melemparkan
+                                         apa pun untuk itu — yang menangkapnya php -l pada
+                                         hasil KOMPILASINYA, bukan pada berkas sumbernya.
+
+                                         Nama direktifnya sengaja tidak ditulis di komentar
+                                         ini: compileStatements berjalan SEBELUM
+                                         compileComments, jadi direktif di dalam komentar Blade
+                                         tetap ikut dikompilasi. Sudah menggigit di perbaikan
+                                         yang sama ini, persis seperti komentar di dalam
+                                         <style> yang ikut terkirim sebagai isi halaman. --}}
+                                    @php
+                                        $waPeserta = $this->waPesertaKesehatan((string) ($satu['nama'] ?? ''));
+                                    @endphp
+
+                                    @if ($waPeserta)
+                                        <a href="{{ $waPeserta }}" target="_blank" rel="noopener"
+                                            class="dsb-tombol is-mungil pd-tombol-wa"
+                                            title="Kirim tautan pengisian milik {{ $satu['nama'] }} ke WhatsApp pemesan, untuk diteruskan">
+                                            <i class="bi bi-whatsapp"></i><span>Kirim tautannya</span>
+                                        </a>
+                                    @endif
+                                @endif
+                            </div>
                         </div>
                     @empty
                         {{-- Keadaan ini yang dulu membuat rombongannya hilang dari
@@ -2456,15 +2628,15 @@ Detail Pendaftaran || lemon
                         @foreach (range(1, $kursiTanpaNama) as $urutanKosong)
                             <div class="orcha-peserta pd-kursi-kosong">
                                 <span class="orcha-inisial">{{ count($peserta) + $urutanKosong }}</span>
-                                <div class="flex-grow-1">
-                                    <div class="fw-semibold text-muted">Nama belum didata</div>
-                                    <div class="text-muted" style="font-size:.78rem">
-                                        <i class="bi bi-geo-alt"></i> Titik jemput belum dipilih
-                                    </div>
+                                <div class="pd-peserta-nama is-redup">Nama belum didata</div>
+                                <div class="pd-peserta-titik">
+                                    <i class="bi bi-geo-alt"></i><span>Titik jemput belum dipilih</span>
                                 </div>
-                                <span class="dsb-lencana is-abu">
-                                    <i class="bi bi-person-dash"></i> Kursi kosong
-                                </span>
+                                <div class="pd-peserta-aksi">
+                                    <span class="dsb-lencana is-abu">
+                                        <i class="bi bi-person-dash"></i> Kursi kosong
+                                    </span>
+                                </div>
                             </div>
                         @endforeach
 
@@ -2479,48 +2651,64 @@ Detail Pendaftaran || lemon
                          keduanya ditambat bersama ke DASAR kartu (is-tegak). Pada kisi
                          yang menyamakan tinggi kartu, kaki yang mengapung di tengah
                          meninggalkan petak putih di bawahnya. --}}
+                    {{-- Penunjuk dan tombolnya SATU bilah, bukan dua benda bertumpuk.
+
+                         Bentuk lama: kalimat penunjuk selebar kartu, lalu dua tombol
+                         berkisi 1fr 1fr di bawahnya. Pada kartu selebar 2000px itu
+                         berarti sebaris kalimat, lalu sebaris tombol yang masing-masing
+                         direntangkan sampai separuh kartu — termasuk satu tombol MATI
+                         yang tidak bisa ditekan. Bilah bertint ini bentuk yang sama
+                         dengan kaki kartu Bantu Bayar: keterangan mengisi kiri, perbuatan
+                         berkumpul di kanan. --}}
                     <div class="pd-kaki">
-                        {{-- Papan penunjuk untuk yang mencari "ganti peserta": tindakannya
-                             ada di halaman daftar peserta, bukan di tombol tersendiri. --}}
-                        <p class="pd-penunjuk">
-                            <i class="bi bi-arrow-left-right"></i>
-                            <span>
-                                Ada yang berhalangan dan diganti orang lain? Ganti namanya lewat
-                                <strong>{{ $peserta === [] ? 'Isi nama peserta' : 'Ubah nama peserta' }}</strong>.
-                                Nama lamanya tetap tersimpan, dan surat pernyataannya muncul di halaman ini.
-                            </span>
-                        </p>
-
                         <div class="pd-kaki-peserta">
-                            {{-- Nama peserta bukan data kesehatan, jadi tidak dijaga izin
-                                 khusus itu: siapa pun yang boleh mengurus pendaftaran boleh
-                                 melengkapinya. --}}
-                            <a href="{{ route('admin.orcha.pendaftaran.peserta', $pendaftaranId) }}"
-                                wire:navigate class="dsb-tombol is-utama">
-                                <i class="bi bi-pencil-square"></i>
-                                <span>{{ $peserta === [] ? 'Isi nama peserta' : 'Ubah nama peserta' }}</span>
-                            </a>
+                            {{-- Papan penunjuk untuk yang mencari "ganti peserta": tindakannya
+                                 ada di halaman daftar peserta, bukan di tombol tersendiri. --}}
+                            <p class="pd-penunjuk">
+                                <i class="bi bi-arrow-left-right"></i>
+                                <span>
+                                    Ada yang berhalangan dan diganti orang lain? Ganti namanya lewat
+                                    <strong>{{ $peserta === [] ? 'Isi nama peserta' : 'Ubah nama peserta' }}</strong>.
+                                    Nama lamanya tetap tersimpan, dan surat pernyataannya muncul di halaman ini.
+                                </span>
+                            </p>
 
-                            @if (! auth()->user()->hasPermission('view_orcha_kesehatan'))
-                                <span class="dsb-tombol is-lembut is-mati"
-                                    title="Butuh izin khusus untuk membuka data kesehatan">
-                                    <i class="bi bi-lock"></i><span>Data kesehatan terkunci</span>
-                                </span>
-                            @elseif (($pendaftaran['jumlah_riwayat_kesehatan'] ?? 0) > 0)
-                                {{-- Halaman tersendiri, bukan popup: isinya panjang, dan
-                                     rombongan dua belas orang tidak muat di jendela yang
-                                     separuhnya sudah terpakai bingkai. --}}
-                                <a href="{{ route('admin.orcha.pendaftaran.kesehatan', $pendaftaranId) }}"
-                                    wire:navigate class="dsb-tombol is-lembut" style="--ikon: #e11d48">
-                                    <i class="bi bi-heart-pulse"></i>
-                                    <span>Lihat data kesehatan ({{ $pendaftaran['jumlah_riwayat_kesehatan'] }})</span>
+                            <div class="pd-kaki-tombol">
+                                {{-- Nama peserta bukan data kesehatan, jadi tidak dijaga izin
+                                     khusus itu: siapa pun yang boleh mengurus pendaftaran boleh
+                                     melengkapinya. --}}
+                                <a href="{{ route('admin.orcha.pendaftaran.peserta', $pendaftaranId) }}"
+                                    wire:navigate class="dsb-tombol is-utama">
+                                    <i class="bi bi-pencil-square"></i>
+                                    <span>{{ $peserta === [] ? 'Isi nama peserta' : 'Ubah nama peserta' }}</span>
                                 </a>
-                            @else
-                                <span class="dsb-tombol is-lembut is-mati"
-                                    title="Peserta mengisinya sendiri lewat tautan di atas">
-                                    <i class="bi bi-info-circle"></i><span>Belum ada yang mengisi kesehatan</span>
-                                </span>
-                            @endif
+
+                                {{-- Tombol MATI hanya untuk yang terkunci izin — di situ ia
+                                     menjawab pertanyaan "kenapa saya tidak bisa membukanya",
+                                     dan jawaban itu tidak ada di tempat lain.
+
+                                     Yang dulu berdiri di sini saat datanya belum ada —
+                                     "Belum ada yang mengisi kesehatan" — sudah DIBUANG: ia
+                                     mengulang lencana di kepala kartu yang sudah menyebut
+                                     "0 dari 1 sudah mengisi kesehatan", lebih tepat pula
+                                     karena menyebut angkanya. Yang tersisa cuma slab abu
+                                     selebar separuh kartu yang tidak bisa ditekan. --}}
+                                @if (! auth()->user()->hasPermission('view_orcha_kesehatan'))
+                                    <span class="dsb-tombol is-lembut is-mati"
+                                        title="Butuh izin khusus untuk membuka data kesehatan">
+                                        <i class="bi bi-lock"></i><span>Data kesehatan terkunci</span>
+                                    </span>
+                                @elseif (($pendaftaran['jumlah_riwayat_kesehatan'] ?? 0) > 0)
+                                    {{-- Halaman tersendiri, bukan popup: isinya panjang, dan
+                                         rombongan dua belas orang tidak muat di jendela yang
+                                         separuhnya sudah terpakai bingkai. --}}
+                                    <a href="{{ route('admin.orcha.pendaftaran.kesehatan', $pendaftaranId) }}"
+                                        wire:navigate class="dsb-tombol is-lembut" style="--ikon: #e11d48">
+                                        <i class="bi bi-heart-pulse"></i>
+                                        <span>Lihat data kesehatan ({{ $pendaftaran['jumlah_riwayat_kesehatan'] }})</span>
+                                    </a>
+                                @endif
+                            </div>
                         </div>
                     </div>
                     </div>
@@ -2779,21 +2967,28 @@ Detail Pendaftaran || lemon
                             </div>
                         @endif
 
+                        {{-- Bilah yang sama dengan kaki kartu Peserta dan Bantu Bayar.
+                             Dua bentuk kaki yang berbeda di satu halaman membuat mata
+                             mencari aturannya dan tidak menemukan apa pun. --}}
                         <div class="pd-kaki">
-                            <p class="pd-penunjuk">
-                                <i class="bi bi-info-circle"></i>
-                                <span>
-                                    Angka di kartu ini <strong>tidak mengurangi tagihan</strong>. Uangnya
-                                    masih di tangan panitia sampai ia mentransfernya — transfer itulah
-                                    yang dicatat di <strong>Catat Uang Masuk</strong> pada tab Uang.
-                                </span>
-                            </p>
+                            <div class="pd-kaki-peserta">
+                                <p class="pd-penunjuk">
+                                    <i class="bi bi-info-circle"></i>
+                                    <span>
+                                        Angka di kartu ini <strong>tidak mengurangi tagihan</strong>. Uangnya
+                                        masih di tangan panitia sampai ia mentransfernya — transfer itulah
+                                        yang dicatat di <strong>Catat Uang Masuk</strong> pada tab Uang.
+                                    </span>
+                                </p>
 
-                            <button type="button" wire:click="togelRiwayatSetor"
-                                class="dsb-tombol is-lembut">
-                                <i class="bi bi-clock-history"></i>
-                                <span>{{ $bukaRiwayatSetor ? 'Sembunyikan riwayat setoran' : 'Lihat riwayat setoran' }}</span>
-                            </button>
+                                <div class="pd-kaki-tombol">
+                                    <button type="button" wire:click="togelRiwayatSetor"
+                                        class="dsb-tombol is-lembut">
+                                        <i class="bi bi-clock-history"></i>
+                                        <span>{{ $bukaRiwayatSetor ? 'Sembunyikan riwayat setoran' : 'Lihat riwayat setoran' }}</span>
+                                    </button>
+                                </div>
+                            </div>
                         </div>
 
                         @if ($bukaRiwayatSetor)

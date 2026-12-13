@@ -1004,18 +1004,52 @@
 
     .orcha-palang.lunas span { background: linear-gradient(90deg, #10b981, #047857); }
 
-    /* ---- baris peserta ---- */
+    /* ---- baris peserta ----
+
+       Kisi, bukan flex: titik jemput perlu KOLOMNYA SENDIRI mulai 768px.
+
+       Bentuk lama menumpuk nama dan titik jemput di satu kolom yang melar,
+       lalu menambatkan lencananya ke tepi kanan. Pada rombongan satu-dua
+       orang itu berarti dua kata di kiri, satu lencana di kanan, dan seluruh
+       lebar di antaranya kosong — dan justru titik jemput yang paling sering
+       dicari saat menyusun armada, jadi ia yang pantas mengisi ruang itu.
+
+       Di bawah 768px ketiganya kembali menumpuk: tiga kolom di 390px
+       menyisakan ±110px masing-masing, dan nama titik jemput tidak terbaca. */
     .orcha-peserta {
-        display: flex;
+        display: grid;
+        grid-template-columns: 40px minmax(0, 1fr);
+        grid-template-areas:
+            "awal nama"
+            "awal titik"
+            "aksi aksi";
         align-items: center;
-        gap: .75rem;
+        gap: .3rem .75rem;
         padding: .6rem .8rem;
         border: 1px solid #eef2f7;
         border-radius: .85rem;
         background: #fff;
     }
 
-    .orcha-peserta + .orcha-peserta { margin-top: .45rem; }
+    .orcha-peserta > .orcha-inisial { grid-area: awal; }
+    .orcha-peserta > .pd-peserta-nama { grid-area: nama; }
+    .orcha-peserta > .pd-peserta-titik { grid-area: titik; }
+    .orcha-peserta > .pd-peserta-aksi { grid-area: aksi; justify-content: flex-start; }
+
+    @media (min-width: 768px) {
+        .orcha-peserta {
+            grid-template-columns: 40px minmax(0, 1.1fr) minmax(0, 1fr) auto;
+            grid-template-areas: "awal nama titik aksi";
+            gap: .75rem;
+        }
+
+        .orcha-peserta > .pd-peserta-aksi { justify-content: flex-end; }
+    }
+
+    /* 8px rata, bukan .45rem (7,2px): irama di dalam kartu peserta dipatok
+       8 / 16 / 20, dan angka yang hampir sama tetapi tidak sama membuat
+       jaraknya terbaca goyah tanpa ada yang bisa menunjuk sebabnya. */
+    .orcha-peserta + .orcha-peserta { margin-top: 8px; }
 
     .orcha-inisial {
         width: 40px;

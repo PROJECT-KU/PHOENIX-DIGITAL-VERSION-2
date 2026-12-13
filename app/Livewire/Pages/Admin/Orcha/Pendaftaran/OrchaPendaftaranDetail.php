@@ -1147,6 +1147,43 @@ class OrchaPendaftaranDetail extends Component
         return \App\Support\TautanWa::kirim($this->data['whatsapp'] ?? null, $pesan);
     }
 
+    /**
+     * Tautan WhatsApp berisi alamat pengisian kesehatan milik SATU peserta.
+     *
+     * Tautan pribadinya sudah lama dikirim Orcha di `peserta_belum_isi_tautan`,
+     * dan sampai sekarang hanya terpakai di pesan borongan "ingatkan semua
+     * yang belum mengisi". Pada rombongan besar pesan borongan itu benar;
+     * pada satu-dua orang yang tertinggal ia salah alamat — pemesan menerima
+     * daftar dua puluh nama untuk menagih satu orang, lalu harus mencari
+     * sendiri baris yang ia butuhkan.
+     *
+     * Dikirim ke WhatsApp PEMESAN, bukan ke pesertanya: nomor tiap peserta
+     * tidak pernah kami minta. Yang diterima pemesan adalah satu tautan siap
+     * teruskan, bukan kode yang harus diketik ulang orang lain.
+     *
+     * Null kalau pesertanya sudah mengisi, atau kalau Orcha tidak mengirimkan
+     * tautannya — tombol yang mengirim pesan tanpa alamat lebih buruk
+     * daripada tombol yang tidak ada.
+     */
+    public function waPesertaKesehatan(string $nama): ?string
+    {
+        $tautan = $this->data['peserta_belum_isi_tautan'][$nama] ?? null;
+
+        if (blank($tautan)) {
+            return null;
+        }
+
+        $panggil = trim(explode(' ', trim((string) ($this->data['nama'] ?? '')))[0] ?? '');
+        $sapaan = $panggil !== '' ? "Halo Kak {$panggil}, " : 'Halo, ';
+
+        $pesan = $sapaan."ini tautan pengisian riwayat kesehatan untuk *{$nama}*:\n\n"
+            .$tautan."\n\n"
+            .'Nama dan kode pemesanannya sudah terisi otomatis — tinggal melengkapi golongan '
+            .'darah, alergi, dan kontak darurat. Mohon diisi sebelum keberangkatan.';
+
+        return $this->tautanWa($pesan);
+    }
+
     /** Tenggat pelunasan menurut aturan Orcha, dalam kalimat siap kirim. */
     private function tenggatPelunasan(): ?string
     {
