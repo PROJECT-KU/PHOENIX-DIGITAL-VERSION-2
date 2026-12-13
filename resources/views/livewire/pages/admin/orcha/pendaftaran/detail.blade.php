@@ -805,6 +805,112 @@ Detail Pendaftaran || lemon
         justify-content: flex-end;
     }
 
+    /* ===== Sepasang keterangan di kartu Setoran Peserta =====
+       Lentur dengan basis 320px, bukan kisi dua kolom: masing-masing
+       bersyarat sendiri, jadi kisi akan menyisakan separuh baris kosong
+       pada pendaftaran yang cuma memunculkan satu di antaranya. Berdua
+       mereka berbagi baris; sendirian ia mengisi penuh. */
+    .pd-setoran-ket { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
+    .pd-setoran-awas,
+    .pd-setoran-ancar {
+        flex: 1 1 320px; min-width: 0; margin: 0;
+        display: flex; gap: 10px; padding: 12px 14px; border-radius: 13px;
+        font-size: .82rem; line-height: 1.6;
+    }
+    .pd-setoran-awas { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+    .pd-setoran-awas strong { color: #78350f; }
+    .pd-setoran-ancar {
+        background: #f8fafc; border: 1px solid var(--dsb-tepi); color: var(--dsb-redup);
+    }
+    /* Ikon ditambat ke BARIS PERTAMA kalimatnya. Dibiarkan jadi anak lentur
+       setinggi kotak, glifnya duduk di tengah tinggi — pada paragraf empat
+       baris ia mengapung jauh dari kata pertama yang ditunjuknya. Cacat yang
+       sama sudah diperbaiki begini di kartu Peserta dan di layar formulir. */
+    .pd-setoran-awas > i.bi,
+    .pd-setoran-ancar > i.bi {
+        font-size: 1rem; line-height: 1.5; flex-shrink: 0;
+        align-self: flex-start; margin-top: 1px;
+    }
+    .pd-setoran-ancar > i.bi { color: #7c3aed; }
+
+    /* ===== Panel riwayat setoran =====
+       Berbingkai dan berkepala, bukan daftar telanjang di bawah garis: tanpa
+       bingkai ia terbaca sebagai teks yang tercecer di bawah kartu alih-alih
+       bagian dari kartunya. */
+    .pd-riwayat-setor {
+        margin-top: 16px; padding: 14px; border-radius: 15px;
+        border: 1px solid var(--dsb-tepi); background: #fbfcfe;
+    }
+    .pd-riwayat-kepala {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+        margin-bottom: 11px;
+    }
+    .pd-riwayat-judul {
+        display: inline-flex; align-items: center; gap: 7px;
+        font-size: .72rem; font-weight: 800; letter-spacing: .05em;
+        text-transform: uppercase; color: #94a3b8;
+    }
+    .pd-riwayat-judul i.bi { color: #7c3aed; font-size: .85rem; }
+    /* Jumlah catatan + totalnya didorong ke kanan: tanpa itu sisi kanan
+       kepala panel jadi dua pertiga baris yang kosong. */
+    .pd-riwayat-hitung {
+        margin-left: auto; font-size: .78rem; color: var(--dsb-redup);
+    }
+    .pd-riwayat-hitung strong { color: var(--dsb-tinta); }
+
+    /* Petak bernama, sama seperti .orcha-peserta — dan karena alasan yang
+       sama: anak kisi yang tidak menyebut petaknya ditaruh otomatis, lalu
+       melar mengikuti kolom yang berlebar 1fr. */
+    .pd-setor-baris {
+        display: grid;
+        grid-template-columns: 34px minmax(0, 1fr);
+        grid-template-areas: "awal angka" "awal meta" "aksi aksi";
+        align-items: center; gap: 3px 11px;
+        padding: 10px 12px; border: 1px solid var(--dsb-tepi);
+        border-radius: 13px; background: #fff;
+    }
+    /* 12px, satu angka dengan baris peserta di kartu yang sama. Dua irama
+       berbeda di satu kartu membuat mata mencari aturannya dan tidak
+       menemukan apa pun. */
+    .pd-setor-baris + .pd-setor-baris { margin-top: 12px; }
+    .pd-setor-ikon {
+        grid-area: awal; width: 34px; height: 34px; border-radius: 11px;
+        display: grid; place-items: center;
+        background: #ecfdf5; color: #047857; font-size: .95rem;
+    }
+    .pd-setor-ikon i.bi::before { display: block; line-height: 1; }
+    .pd-setor-angka {
+        grid-area: angka; min-width: 0;
+        display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px;
+    }
+    .pd-setor-angka strong { font-size: .92rem; color: var(--dsb-tinta); }
+    .pd-setor-angka > span {
+        font-size: .82rem; color: var(--dsb-redup); min-width: 0;
+        overflow-wrap: anywhere;
+    }
+    .pd-setor-meta {
+        grid-area: meta; min-width: 0;
+        display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px;
+        font-size: .76rem; color: var(--dsb-redup);
+    }
+    .pd-setor-meta > span {
+        display: inline-flex; align-items: center; gap: 5px;
+        min-width: 0; overflow-wrap: anywhere;
+    }
+    .pd-setor-meta i.bi { flex-shrink: 0; }
+    .pd-setor-catatan { color: #7c3aed; }
+    .pd-setor-aksi { grid-area: aksi; display: flex; justify-content: flex-start; }
+
+    @media (min-width: 768px) {
+        .pd-setor-baris {
+            grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1.25fr) auto;
+            grid-template-areas: "awal angka meta aksi";
+            gap: 12px;
+        }
+
+        .pd-setor-aksi { justify-content: flex-end; }
+    }
+
     /* ===== Kaki kartu: SATU bilah, keterangan kiri + perbuatan kanan =====
 
        Bentuknya sama dengan .pd-bantu-kaki, dan itu bukan kebetulan: tiga kaki
@@ -2814,25 +2920,43 @@ Detail Pendaftaran || lemon
                              daripada yang tercatat terkumpul berarti ada setoran yang
                              BELUM dicatat — keterangan yang berguna, dan tidak terbaca
                              dari angkanya sendiri. --}}
-                        @if (($setoran['di_tangan_panitia'] ?? 0) < 0)
-                            <div class="dsb-label-ket mt-2">
-                                Yang sudah ditransfer panitia melebihi yang tercatat terkumpul
-                                di sini: berarti ada setoran peserta yang belum dicatat.
-                                Ini <strong>bukan kelebihan bayar</strong>.
-                            </div>
-                        @endif
+                        {{-- Dua keterangan ini BERDAMPINGAN kalau keduanya muncul.
 
-                        @if ($setoran['jatah_rata_teks'] ?? null)
-                            {{-- ANCAR-ANCAR, bukan dasar status lunas: rombongan dengan
-                                 pendamping gratis atau peserta berharga beda membuat
-                                 pembagian rata ini salah untuk sebagian orang, dan
-                                 menandai seseorang "belum lunas" dengan angka yang salah
-                                 lebih buruk daripada tidak menandai apa pun. --}}
-                            <div class="dsb-label-ket mt-2">
-                                Ancar-ancar jatah rata <strong>{{ $setoran['jatah_rata_teks'] }}</strong> per orang
-                                (total tagihan dibagi {{ $pendaftaran['peserta_dibayar'] ?? 0 }} orang yang ditagih).
-                                Bukan patokan lunas — rombongan dengan pendamping gratis atau harga
-                                berbeda per orang tidak terbagi rata.
+                             Ditumpuk sebagai paragraf lepas, keduanya memakan lima baris
+                             penuh sebelum satu nama pun terlihat, dan sisi kanan masing-
+                             masing kosong karena kalimatnya tidak sepanjang itu. Dibuat
+                             lentur, bukan kisi dua kolom: masing-masing bersyarat sendiri,
+                             dan kisi dua kolom menyisakan separuh baris kosong pada
+                             pendaftaran yang cuma memunculkan satu di antaranya. --}}
+                        @if ((($setoran['di_tangan_panitia'] ?? 0) < 0) || ($setoran['jatah_rata_teks'] ?? null))
+                            <div class="pd-setoran-ket">
+                                @if (($setoran['di_tangan_panitia'] ?? 0) < 0)
+                                    <p class="pd-setoran-awas">
+                                        <i class="bi bi-exclamation-circle"></i>
+                                        <span>
+                                            Yang sudah ditransfer panitia melebihi yang tercatat terkumpul
+                                            di sini: berarti ada setoran peserta yang belum dicatat.
+                                            Ini <strong>bukan kelebihan bayar</strong>.
+                                        </span>
+                                    </p>
+                                @endif
+
+                                @if ($setoran['jatah_rata_teks'] ?? null)
+                                    {{-- ANCAR-ANCAR, bukan dasar status lunas: rombongan dengan
+                                         pendamping gratis atau peserta berharga beda membuat
+                                         pembagian rata ini salah untuk sebagian orang, dan
+                                         menandai seseorang "belum lunas" dengan angka yang salah
+                                         lebih buruk daripada tidak menandai apa pun. --}}
+                                    <p class="pd-setoran-ancar">
+                                        <i class="bi bi-calculator"></i>
+                                        <span>
+                                            Ancar-ancar jatah rata <strong>{{ $setoran['jatah_rata_teks'] }}</strong> per orang
+                                            (total tagihan dibagi {{ $pendaftaran['peserta_dibayar'] ?? 0 }} orang yang ditagih).
+                                            Bukan patokan lunas — rombongan dengan pendamping gratis atau harga
+                                            berbeda per orang tidak terbagi rata.
+                                        </span>
+                                    </p>
+                                @endif
                             </div>
                         @endif
 
@@ -2853,37 +2977,51 @@ Detail Pendaftaran || lemon
                                                 ->map(fn ($kata) => mb_strtoupper(mb_substr($kata, 0, 1)))->implode('') ?: '?' }}
                                         </span>
 
-                                        <div class="flex-grow-1" style="min-width:0">
-                                            <div class="fw-semibold">{{ $orang['nama'] }}</div>
-                                            <div class="text-muted" style="font-size:.78rem">
+                                        {{-- Memakai petak bernama yang SAMA dengan dua baris
+                                             peserta lain di halaman ini (awal / nama / titik /
+                                             aksi).
+
+                                             Dulu isinya anak lentur biasa — benar selama
+                                             .orcha-peserta masih flex. Begitu ia jadi kisi,
+                                             anak yang tidak menyebut petaknya ditaruh otomatis
+                                             oleh kisi: lencana "Belum setor" mendarat di kolom
+                                             tengah yang berlebar minmax(0, 1fr) dan MELAR
+                                             selebar setengah kartu — pil merah muda raksasa
+                                             yang ditunjuk pemilik proyek. Petak bernama
+                                             menutup pintu itu: anak yang tidak menyebutnya
+                                             tidak akan pernah mendarat di kolom yang melar. --}}
+                                        <div class="pd-peserta-nama">{{ $orang['nama'] }}</div>
+
+                                        <div class="pd-peserta-titik">
+                                            <i class="bi bi-cash-coin"></i>
+                                            <span>
                                                 @if ($orang['belum_setor'])
                                                     Belum ada setoran yang tercatat
                                                 @else
-                                                    {{ $orang['terkumpul_teks'] }}
-                                                    @if ($orang['kali'] > 1)
-                                                        · {{ $orang['kali'] }} kali setor
-                                                    @endif
+                                                    {{ $orang['terkumpul_teks'] }}@if ($orang['kali'] > 1) · {{ $orang['kali'] }} kali setor @endif
                                                 @endif
-                                            </div>
+                                            </span>
                                         </div>
 
-                                        @if ($orang['belum_setor'])
-                                            <span class="orcha-lencana-awas">
-                                                <i class="bi bi-clock-history"></i> Belum setor
-                                            </span>
-                                        @else
-                                            <span class="orcha-lencana-aman">
-                                                <i class="bi bi-check-circle-fill"></i> Sudah setor
-                                            </span>
-                                        @endif
+                                        <div class="pd-peserta-aksi">
+                                            @if ($orang['belum_setor'])
+                                                <span class="orcha-lencana-awas">
+                                                    <i class="bi bi-clock-history"></i> Belum setor
+                                                </span>
+                                            @else
+                                                <span class="orcha-lencana-aman">
+                                                    <i class="bi bi-check-circle-fill"></i> Sudah setor
+                                                </span>
+                                            @endif
 
-                                        @if (($pendaftaran['status'] ?? '') !== 'batal')
-                                            <button type="button" class="dsb-tabel-btn"
-                                                wire:click="bukaSetor(@js($orang['nama']))"
-                                                title="Catat setoran {{ $orang['nama'] }}">
-                                                <i class="bi bi-plus-lg"></i>
-                                            </button>
-                                        @endif
+                                            @if (($pendaftaran['status'] ?? '') !== 'batal')
+                                                <button type="button" class="dsb-tabel-btn"
+                                                    wire:click="bukaSetor(@js($orang['nama']))"
+                                                    title="Catat setoran {{ $orang['nama'] }}">
+                                                    <i class="bi bi-plus-lg"></i>
+                                                </button>
+                                            @endif
+                                        </div>
                                     </div>
 
                                     @if ($setorUntuk === $orang['nama'])
@@ -3003,26 +3141,68 @@ Detail Pendaftaran || lemon
                             </div>
                         </div>
 
+                        {{-- Riwayatnya memakai bentuk yang SAMA dengan baris peserta
+                             di kartu ini: petak bernama, bukan anak lentur.
+
+                             Bentuk lamanya cuma kelas utilitas Bootstrap — nominal dan
+                             nama di satu baris, keterangan di baris kedua, lalu seluruh
+                             sisa lebar kosong sampai tombol hapus di tepi kanan. Pada
+                             kartu selebar 1070px itu lebih dari separuh baris yang tidak
+                             mengatakan apa-apa, dan daftarnya tidak berbingkai sehingga
+                             terbaca sebagai teks yang tercecer di bawah kartu, bukan
+                             sebagai bagiannya. --}}
                         @if ($bukaRiwayatSetor)
-                            <div class="pt-3 mt-3 border-top">
+                            <div class="pd-riwayat-setor">
+                                <div class="pd-riwayat-kepala">
+                                    <span class="pd-riwayat-judul">
+                                        <i class="bi bi-clock-history"></i> Riwayat setoran
+                                    </span>
+
+                                    {{-- Jumlah catatan dan totalnya, di sisi kanan kepala
+                                         yang kalau tidak jadi ruang kosong. Totalnya angka
+                                         yang SUDAH ada di kartu ini (terkumpul panitia) —
+                                         bukan hitungan kedua yang bisa berbeda sendiri. --}}
+                                    <span class="pd-riwayat-hitung">
+                                        {{ count($riwayatSetor) }} catatan
+                                        @if ($setoran['terkumpul_teks'] ?? null)
+                                            · total <strong>{{ $setoran['terkumpul_teks'] }}</strong>
+                                        @endif
+                                    </span>
+                                </div>
+
                                 @forelse ($riwayatSetor as $satu)
-                                    <div class="d-flex align-items-center gap-3 pb-2 mb-2 {{ ! $loop->last ? 'border-bottom' : '' }}"
-                                        wire:key="riwayat-setor-{{ $satu['id'] }}">
-                                        <div class="flex-grow-1" style="min-width:0">
-                                            <div class="fw-semibold" style="font-size:.9rem">
-                                                {{ $satu['nominal_teks'] }} · {{ $satu['nama_peserta'] }}
-                                            </div>
-                                            <div class="text-muted" style="font-size:.76rem">
+                                    <div class="pd-setor-baris" wire:key="riwayat-setor-{{ $satu['id'] }}">
+                                        <span class="pd-setor-ikon"><i class="bi bi-cash-coin"></i></span>
+
+                                        <div class="pd-setor-angka">
+                                            <strong>{{ $satu['nominal_teks'] }}</strong>
+                                            <span>{{ $satu['nama_peserta'] }}</span>
+                                        </div>
+
+                                        {{-- Tanggal, cara, dan catatan jadi tiga butir
+                                             terpisah di kolomnya sendiri. Dirangkai dengan
+                                             titik tengah dalam satu kalimat, ketiganya
+                                             terbaca sebagai satu teks panjang dan yang
+                                             dicari (tanggalnya) harus ditemukan dulu. --}}
+                                        <div class="pd-setor-meta">
+                                            <span>
+                                                <i class="bi bi-calendar3"></i>
                                                 {{ $satu['tanggal']
                                                     ? \Carbon\Carbon::parse($satu['tanggal'])->locale('id')->translatedFormat('d M Y')
-                                                    : '—' }}
-                                                @if ($satu['cara'])
-                                                    · {{ ucfirst($satu['cara']) }}
-                                                @endif
-                                                @if ($satu['catatan'])
-                                                    · {{ $satu['catatan'] }}
-                                                @endif
-                                            </div>
+                                                    : 'Tanggal tidak dicatat' }}
+                                            </span>
+
+                                            <span>
+                                                <i class="bi bi-{{ ($satu['cara'] ?? '') === 'transfer' ? 'bank' : 'wallet2' }}"></i>
+                                                {{ $satu['cara'] ? ucfirst($satu['cara']) : 'Cara tidak dicatat' }}
+                                            </span>
+
+                                            @if ($satu['catatan'])
+                                                <span class="pd-setor-catatan">
+                                                    <i class="bi bi-chat-left-text"></i>
+                                                    {{ $satu['catatan'] }}
+                                                </span>
+                                            @endif
                                         </div>
 
                                         {{-- Boleh dihapus, dan itu berbeda dari pembayaran:
@@ -3031,17 +3211,31 @@ Detail Pendaftaran || lemon
                                              nominal setoran satu anak harus bisa dibetulkan
                                              tanpa menyisakan baris penyeimbang yang tidak
                                              dimengerti siapa pun. --}}
-                                        <button type="button" class="dsb-tabel-btn is-bahaya pcek-konfirmasi"
-                                            data-action="hapusSetoran" data-arg="{{ $satu['id'] }}"
-                                            data-title="Hapus setoran {{ $satu['nominal_teks'] }}?"
-                                            data-text="Setoran {{ addslashes($satu['nama_peserta']) }} dihapus dari pembukuan panitia. Tagihan pesanan ini tidak berubah — angka ini memang tidak pernah menguranginya."
-                                            data-confirm="Ya, hapus" data-icon="warning"
-                                            title="Hapus setoran">
-                                            <i class="bi bi-trash"></i>
-                                        </button>
+                                        <div class="pd-setor-aksi">
+                                            <button type="button" class="dsb-tabel-btn is-bahaya pcek-konfirmasi"
+                                                data-action="hapusSetoran" data-arg="{{ $satu['id'] }}"
+                                                data-title="Hapus setoran {{ $satu['nominal_teks'] }}?"
+                                                data-text="Setoran {{ addslashes($satu['nama_peserta']) }} dihapus dari pembukuan panitia. Tagihan pesanan ini tidak berubah — angka ini memang tidak pernah menguranginya."
+                                                data-confirm="Ya, hapus" data-icon="warning"
+                                                title="Hapus setoran">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </div>
                                     </div>
                                 @empty
-                                    <div class="dsb-label-ket">Belum ada setoran yang dicatat.</div>
+                                    {{-- Keadaan kosong yang menyebut jalan keluarnya, bukan
+                                         satu baris teks kelabu. Yang membuka riwayat lalu
+                                         menemukannya kosong sedang mencari sesuatu; ia perlu
+                                         tahu di mana setoran dicatat, bukan cuma bahwa
+                                         tidak ada. --}}
+                                    <div class="orcha-kosong-peserta">
+                                        <i class="bi bi-inbox"></i>
+                                        <div>
+                                            <strong>Belum ada setoran yang dicatat.</strong>
+                                            Setoran dicatat lewat tombol <i class="bi bi-plus-lg"></i>
+                                            di baris nama peserta di atas.
+                                        </div>
+                                    </div>
                                 @endforelse
                             </div>
                         @endif

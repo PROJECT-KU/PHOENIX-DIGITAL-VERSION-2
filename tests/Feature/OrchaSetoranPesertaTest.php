@@ -358,7 +358,19 @@ test('riwayatnya tampil setelah dibuka, dan bisa dihapus lewat dialog yang menye
         ->call('togelRiwayatSetor')
         ->html();
 
-    expect($html)->toContain('Rp 500.000 · Rani');
+    /*
+     | Nominal dan nama jadi DUA benda, bukan satu teks "Rp 500.000 · Rani".
+     |
+     | Bentuk lama merangkai keduanya dengan titik tengah dalam satu baris
+     | tebal, lalu menaruh tanggal/cara/catatan di baris kedua — dan seluruh
+     | sisa lebar baris, lebih dari separuh kartu, kosong sampai tombol hapus
+     | di tepi kanan. Sekarang nominalnya tebal, namanya redup di sebelahnya,
+     | dan keterangannya mengisi kolomnya sendiri.
+     */
+    expect($html)->toContain('<strong>Rp 500.000</strong>');
+    expect($html)->toMatch('/<strong>Rp 500\.000<\/strong>\s*<span>Rani<\/span>/');
+    expect($html)->not->toContain('Rp 500.000 · Rani');
+
     expect($html)->toContain('Cicilan ke-2');
     expect($html)->toMatch('/data-action="hapusSetoran"/');
     expect($html)->toContain('Hapus setoran Rp 500.000?');

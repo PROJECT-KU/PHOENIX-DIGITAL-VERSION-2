@@ -1046,10 +1046,18 @@
         .orcha-peserta > .pd-peserta-aksi { justify-content: flex-end; }
     }
 
-    /* 8px rata, bukan .45rem (7,2px): irama di dalam kartu peserta dipatok
-       8 / 16 / 20, dan angka yang hampir sama tetapi tidak sama membuat
-       jaraknya terbaca goyah tanpa ada yang bisa menunjuk sebabnya. */
-    .orcha-peserta + .orcha-peserta { margin-top: 8px; }
+    /* 12px, dan sebelumnya 8px.
+
+       Yang dipertahankan dari keputusan lama: satu angka rata, bukan .45rem
+       (7,2px) di satu tempat dan 8px di tempat lain — jarak yang hampir sama
+       tetapi tidak sama terbaca goyah tanpa ada yang bisa menunjuk sebabnya.
+
+       Yang berubah: angkanya. Pada 8px dua baris berbingkai yang bersebelahan
+       terbaca menempel — garisnya saling berdekatan lebih rapat daripada
+       jari-jari sudutnya sendiri (13px), jadi matanya menangkap satu blok
+       bergaris-garis, bukan beberapa kartu. Diminta pemilik proyek: "berikan
+       jarak setiap card nya". Iramanya sekarang 12 / 16 / 20. */
+    .orcha-peserta + .orcha-peserta { margin-top: 12px; }
 
     .orcha-inisial {
         width: 40px;

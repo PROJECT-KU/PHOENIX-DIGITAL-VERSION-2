@@ -278,6 +278,28 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
   bertipe `page` sebelum memanggil `ukur.mjs` — `/json/version` menjawab lebih
   awal, dan pada saat itu targetnya belum mantap.
 
+- **[SELESAI 13 Des 2026] Kartu Setoran Peserta + panel Riwayat setoran** — dari
+  tangkapan layar pemilik proyek. Yang paling kelihatan: pil merah muda
+  "Belum setor" selebar setengah kartu. Sebabnya BUKAN gaya lencananya —
+  `.orcha-peserta` diubah dari flex jadi kisi untuk kartu Peserta & Titik Jemput
+  (`aad66a0a`) dan baris di kartu Setoran tidak ikut diubah, jadi anak yang tidak
+  menyebut petak kisinya ditaruh otomatis di kolom `minmax(0, 1fr)` lalu melar.
+  **Pelajarannya: mengubah sebuah kelas bersama dari flex ke kisi berpetak-nama
+  menuntut SEMUA pemakainya ikut diubah — grep kelasnya, jangan andalkan ingatan.**
+  Tiga pemakai `.orcha-peserta` ada di berkas yang sama dan dua di antaranya
+  sudah benar, jadi tidak ada yang merah.
+  Ikut dirapikan: dua keterangan jadi sepasang kotak lentur basis 320px (bukan
+  kisi dua kolom — keduanya bersyarat sendiri, dan kisi menyisakan separuh baris
+  kosong saat cuma satu yang muncul), dan panel Riwayat setoran dari daftar
+  telanjang berpemisah garis jadi panel berbingkai berkepala dengan baris
+  berpetak-nama + kepingan tanggal/cara/catatan.
+  Jarak antar-kartu naik 8px → 12px atas permintaan pemilik proyek ("berikan
+  jarak setiap card nya"): pada 8px jarak antar-garisnya lebih rapat daripada
+  jari-jari sudut kartunya sendiri (13px), jadi terbaca satu blok bergaris-garis.
+  Iramanya sekarang 12 / 16 / 20, dipakai baris peserta DAN baris riwayat.
+  Dijaga `OrchaKartuPesertaTest` (14 uji), dua mutasi diuji dan keduanya
+  menggigit.
+
 ## Catatan yang tidak boleh hilang
 
 - **[RINGAN] Dua kelas berbeda untuk benda yang sama: kotak "alamat + perbuatan".**

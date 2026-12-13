@@ -266,13 +266,101 @@ test('ragam sempit kotak tautan ditulis SESUDAH aturan dasarnya', function () {
     expect($sempit)->toBeGreaterThan($dasar);
 });
 
-test('irama jaraknya satu: 16px antar-blok, 20px sebelum kaki, 8px antar-baris', function () {
-    // Angka yang hampir sama tetapi tidak sama (.45rem = 7,2px di satu tempat,
-    // 8px di tempat lain) membuat jaraknya terbaca goyah tanpa ada yang bisa
-    // menunjuk sebabnya.
+test('irama jaraknya satu: 16px antar-blok, 20px sebelum kaki, 12px antar-baris', function () {
+    /*
+     | Angka yang hampir sama tetapi tidak sama (.45rem = 7,2px di satu tempat,
+     | 8px di tempat lain) membuat jaraknya terbaca goyah tanpa ada yang bisa
+     | menunjuk sebabnya. Itu yang dijaga: SATU angka, dipakai di mana-mana.
+     |
+     | Angkanya sendiri naik dari 8px ke 12px atas permintaan pemilik proyek
+     | ("berikan jarak setiap card nya"). Pada 8px dua baris berbingkai yang
+     | bersebelahan terbaca menempel — jarak antar-garisnya lebih rapat
+     | daripada jari-jari sudut kartunya sendiri (13px), sehingga yang tampak
+     | satu blok bergaris-garis alih-alih beberapa kartu.
+     |
+     | Baris riwayat setoran memakai angka yang SAMA. Dua irama berbeda di
+     | satu kartu membuat mata mencari aturannya dan tidak menemukan apa pun.
+     */
     $html = layarKartuPeserta();
 
     expect($html)->toMatch('/\.pd-tautan-kesehatan \{[^}]*margin-bottom: 16px/s');
     expect($html)->toContain('.pd-kaki { padding-top: 20px; }');
-    expect($html)->toContain('.orcha-peserta + .orcha-peserta { margin-top: 8px; }');
+    expect($html)->toContain('.orcha-peserta + .orcha-peserta { margin-top: 12px; }');
+    expect($html)->toContain('.pd-setor-baris + .pd-setor-baris { margin-top: 12px; }');
+
+    // Angka lama benar-benar hilang, bukan cuma tertimpa yang baru.
+    expect($html)->not->toContain('.orcha-peserta + .orcha-peserta { margin-top: 8px; }');
+});
+
+test('baris setoran memakai petak bernama, jadi lencananya tidak bisa melar', function () {
+    /*
+     | Tangkapan layar pemilik proyek: pil merah muda "Belum setor" selebar
+     | setengah kartu, dari nama peserta sampai hampir menyentuh tombol +.
+     |
+     | Sebabnya BUKAN gaya lencananya. `.orcha-peserta` diubah dari flex jadi
+     | kisi untuk kartu Peserta & Titik Jemput (commit aad66a0a), dan baris di
+     | kartu Setoran tidak ikut diubah. Anak kisi yang tidak menyebut petaknya
+     | ditaruh otomatis — lencananya mendarat di kolom tengah yang berlebar
+     | minmax(0, 1fr) lalu melar mengikutinya. Terukur: lebar lencana sama
+     | dengan lebar alaminya sesudah diperbaiki, selisih < 8px.
+     |
+     | Yang dijaga di sini bukan lebarnya (itu tidak terlihat dari HTML),
+     | melainkan sebabnya: SETIAP anak baris menyebut petaknya sendiri.
+     */
+    $html = layarKartuPeserta(['setoran' => [
+        'terkumpul' => 0, 'terkumpul_teks' => 'Rp 0',
+        'sampai_ke_kami' => 202500, 'sampai_ke_kami_teks' => 'Rp 202.500',
+        'di_tangan_panitia' => -202500, 'di_tangan_panitia_teks' => 'Rp 202.500',
+        'jatah_rata' => 675000, 'jatah_rata_teks' => 'Rp 675.000',
+        'belum_setor' => 1,
+        'peserta' => [['nama' => 'abc', 'terkumpul' => 0, 'terkumpul_teks' => 'Rp 0',
+            'kali' => 0, 'belum_setor' => true]],
+    ]]);
+
+    // Potong bagian kartu setorannya saja, supaya baris peserta kartu lain
+    // tidak ikut terbaca dan ujinya lulus karena yang salah.
+    $kartu = mb_substr($html, mb_strpos($html, 'id="bg-setoran"'));
+    $kartu = mb_substr($kartu, 0, mb_strpos($kartu, 'Lihat riwayat setoran'));
+
+    foreach (['pd-peserta-nama', 'pd-peserta-titik', 'pd-peserta-aksi'] as $petak) {
+        expect($kartu)->toContain('class="'.$petak.'"');
+    }
+
+    // Bentuk lamanya benar-benar hilang: anak tanpa petak itulah cacatnya.
+    expect($kartu)->not->toContain('class="flex-grow-1" style="min-width:0"');
+
+    // Lencana dan tombolnya DI DALAM petak aksi, bukan bersaudara dengannya.
+    expect($kartu)->toMatch('/class="pd-peserta-aksi">.*?orcha-lencana-awas.*?dsb-tabel-btn.*?<\/div>/s');
+});
+
+test('dua keterangan kartu setoran berdampingan, dan yang sendirian mengisi penuh', function () {
+    /*
+     | Ditumpuk sebagai paragraf lepas, keduanya memakan lima baris penuh
+     | sebelum satu nama pun terlihat, dan sisi kanan masing-masing kosong.
+     |
+     | Lentur dengan basis 320px, BUKAN kisi dua kolom: keduanya bersyarat
+     | sendiri-sendiri, dan kisi dua kolom akan menyisakan separuh baris
+     | kosong pada pendaftaran yang cuma memunculkan satu di antaranya —
+     | persis lubang yang sedang dihilangkan.
+     */
+    $html = layarKartuPeserta(['setoran' => [
+        'terkumpul' => 0, 'terkumpul_teks' => 'Rp 0',
+        'sampai_ke_kami' => 202500, 'sampai_ke_kami_teks' => 'Rp 202.500',
+        'di_tangan_panitia' => -202500, 'di_tangan_panitia_teks' => 'Rp 202.500',
+        'jatah_rata' => 675000, 'jatah_rata_teks' => 'Rp 675.000',
+        'belum_setor' => 0, 'peserta' => [],
+    ]]);
+
+    expect($html)->toContain('class="pd-setoran-ket"');
+    expect($html)->toContain('class="pd-setoran-awas"');
+    expect($html)->toContain('class="pd-setoran-ancar"');
+
+    expect($html)->toMatch('/\.pd-setoran-ket\s*\{[^}]*flex-wrap:\s*wrap/');
+    expect($html)->toMatch('/\.pd-setoran-awas,\s*\.pd-setoran-ancar\s*\{[^}]*flex:\s*1 1 320px/');
+    expect($html)->not->toMatch('/\.pd-setoran-ket\s*\{[^}]*grid-template-columns/');
+
+    // Ikonnya menempel baris pertama, tidak mengapung di tengah paragraf.
+    expect($html)->toMatch(
+        '/\.pd-setoran-awas > i\.bi,\s*\.pd-setoran-ancar > i\.bi\s*\{[^}]*align-self:\s*flex-start/'
+    );
 });
