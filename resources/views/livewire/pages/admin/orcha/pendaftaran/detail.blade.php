@@ -112,6 +112,30 @@ Detail Pendaftaran || lemon
 
     $bbLabelAngsuran = 'Angsuran — termin berikutnya'
         .($bbTermin ? ' '.$bbRp($bbTermin['kurang'] ?? 0) : '');
+
+    /*
+     | Angka yang akan ditagihkan untuk jenis yang SEDANG dipilih.
+     |
+     | Dibaca dari variabel yang sama dengan ketiga label di atas — BUKAN
+     | dihitung ulang. Dua rumus sejajar untuk satu angka uang pasti
+     | berselisih suatu saat, dan selisihnya baru ketahuan sesudah tagihannya
+     | terbit di DOKU dan tidak bisa ditarik.
+     |
+     | Perlu ada karena angkanya di dalam <select> BISA TERPOTONG: elemen itu
+     | tidak membungkus dan tidak memberi elipsis, ia memotong begitu saja.
+     | Sudah terjadi dan dilaporkan lewat tangkapan layar — yang terbaca
+     | "Pelunasan — seluruh sisanya Rp", angkanya hilang seluruhnya. Lebarnya
+     | sudah dibetulkan di bawah, tetapi lebar bukan jaminan: nama jenis yang
+     | lebih panjang atau layar yang lebih sempit mengembalikan cacat yang
+     | sama. Baris ini yang membuat angkanya selalu terbaca utuh.
+     */
+    $bbNominalTerpilih = match ($bantuJenis) {
+        'dp' => $bbDp,
+        'pelunasan' => $bbSisa,
+        'angsuran' => (int) ($bbTermin['kurang'] ?? 0),
+        'sebagian' => (int) preg_replace('/\D/', '', (string) $bantuNominal),
+        default => 0,
+    };
 @endphp
 <div>
     {{-- Kerangka mengikuti Pesanan Toko (bahasa rupa dsb-*): satu kisi 12
@@ -269,11 +293,44 @@ Detail Pendaftaran || lemon
     }
 
     /* ===== Bantu Bayar (DOKU) ===== */
-    .pd-bantu {
-        display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+
+    /* Medan dan tombol DIPISAH jadi dua baris.
+
+       Dulu ketiganya satu kisi `1fr 1fr auto`, dan kolom `auto` itu tiga
+       tombol berdampingan — "Buatkan Tagihan", "Surat tagihan (PDF)",
+       "Tutup" — yang menghabiskan separuh lebar kartu. Dua dropdown-nya
+       tinggal ±255px, dan `<select>` yang kesempitan TIDAK membungkus dan
+       TIDAK memberi elipsis: ia memotong. Yang terbaca di tangkapan layar
+       pemilik proyek "Pelunasan — seluruh sisanya Rp" — angka uangnya hilang
+       seluruhnya, di layar yang justru dipakai untuk menagih.
+
+       Kisinya juga tidak lagi dipatok dua kolom: jenis "Sebagian" memunculkan
+       medan ketiga, dan medan keempat di kisi tiga kolom membungkus
+       sendirian. auto-fit membagi rata berapa pun jumlahnya. */
+    .pd-bantu { display: flex; flex-direction: column; gap: 16px; }
+
+    .pd-bantu-medan {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
         align-items: start; gap: 14px;
     }
-    .pd-bantu-tombol { display: flex; align-items: center; gap: 9px; padding-top: 25px; }
+
+    .pd-bantu-kaki {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+        padding-top: 14px; border-top: 1px dashed var(--dsb-tepi);
+    }
+
+    /* Angka yang akan ditagihkan, di luar <select> supaya tidak bisa
+       terpotong oleh apa pun. */
+    .pd-bantu-tegas { margin: 0; font-size: .84rem; color: var(--dsb-redup); }
+    .pd-bantu-tegas strong {
+        font-size: 1.02rem; color: var(--orc-tinta); font-variant-numeric: tabular-nums;
+    }
+
+    /* margin-left:auto, bukan justify-content:space-between pada induknya:
+       saat angkanya belum ada, barisnya TIDAK merender apa pun di kiri, dan
+       space-between lalu melempar tombolnya ke kiri. */
+    .pd-bantu-tombol { display: flex; align-items: center; gap: 9px; margin-left: auto; }
 
     .pd-tagihan {
         margin-top: 16px; padding-top: 16px; border-top: 1px dashed var(--dsb-tepi);
@@ -301,13 +358,11 @@ Detail Pendaftaran || lemon
         .pd-tombol-wa:hover { background: #15803d; color: #fff; border-color: transparent; }
     }
 
-    @media (max-width: 991.98px) {
-        .pd-bantu { grid-template-columns: minmax(0, 1fr); }
-        /* padding-atas 25px itu penyejajar dengan label di sebelahnya; begitu
-           tombolnya turun ke barisnya sendiri, ia jadi rongga kosong. */
-        .pd-bantu-tombol { padding-top: 0; }
-    }
     @media (max-width: 575.98px) {
+        /* Di ponsel angkanya naik ke barisnya sendiri dan tombolnya
+           melebar penuh — tombol 1/3 lebar di 390px tidak muat teksnya. */
+        .pd-bantu-tombol { width: 100%; margin-left: 0; }
+
         .pd-bantu-tombol > *, .pd-tagihan-tombol > * {
             flex: 1 1 auto; min-width: 0; justify-content: center;
         }
@@ -2715,6 +2770,7 @@ Detail Pendaftaran || lemon
                         @if ($bukaBantu)
                             <div class="dsb-kartu-isi">
                                 <div class="pd-bantu">
+                                  <div class="pd-bantu-medan">
                                     <div class="dsb-medan">
                                         <label class="dsb-label" for="pd-bantu-jenis">Yang ditagih</label>
                                         <select id="pd-bantu-jenis" wire:model="bantuJenis" class="dsb-isian">
@@ -2801,6 +2857,30 @@ Detail Pendaftaran || lemon
                                         </select>
                                         <span class="dsb-label-ket">Tanyakan dulu ke pelanggan, lalu pilih di sini — halamannya langsung menampilkan yang itu saja.</span>
                                     </div>
+                                  </div>
+
+                                  <div class="pd-bantu-kaki">
+                                    {{-- Angka yang akan ditagihkan, DI LUAR dropdown.
+
+                                         Di dalam <select> ia bisa terpotong tanpa sisa —
+                                         elemen itu tidak membungkus dan tidak memberi
+                                         elipsis. Yang terbaca di tangkapan layar pemilik
+                                         proyek "Pelunasan — seluruh sisanya Rp", angkanya
+                                         hilang. Lebar dropdown-nya sudah dibetulkan, tapi
+                                         lebar bukan jaminan; baris inilah jaminannya.
+
+                                         Kode unik disebut di sini juga: yang masuk rekening
+                                         nanti BUKAN angka ini persis, dan admin yang
+                                         menyebutkan nominalnya lewat WhatsApp perlu tahu itu
+                                         sebelum menyebutkannya, bukan sesudah. --}}
+                                    @if ($bbNominalTerpilih > 0)
+                                        <p class="pd-bantu-tegas">
+                                            Yang akan ditagihkan <strong>{{ $bbRp($bbNominalTerpilih) }}</strong>,
+                                            ditambah kode unik dari Orcha.
+                                        </p>
+                                    @elseif ($bantuJenis === 'sebagian')
+                                        <p class="pd-bantu-tegas">Isi dulu berapa yang ditagih — angkanya muncul di sini.</p>
+                                    @endif
 
                                     <div class="pd-bantu-tombol">
                                         <button type="button" wire:click="buatkanTagihan"
@@ -2841,6 +2921,7 @@ Detail Pendaftaran || lemon
                                             <i class="bi bi-x-lg"></i><span>Tutup</span>
                                         </button>
                                     </div>
+                                  </div>
                                 </div>
 
                                 @if ($tagihanDoku !== [])

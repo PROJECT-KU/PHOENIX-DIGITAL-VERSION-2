@@ -464,3 +464,97 @@ test('nominalnya ditampilkan bertitik begitu isiannya ditinggalkan', function ()
         ->set('bantuNominal', '2000000')
         ->assertSet('bantuNominal', '2.000.000');
 });
+
+test('angka yang akan ditagihkan tercetak DI LUAR dropdown, bukan hanya di dalamnya', function () {
+    /*
+     | Dilaporkan pemilik proyek lewat tangkapan layar: dropdown "Yang
+     | ditagih" terbaca "Pelunasan — seluruh sisanya Rp" — angka uangnya
+     | terpotong habis, di layar yang justru dipakai untuk menagih.
+     |
+     | Sebabnya kartunya memakai kisi `1fr 1fr auto`, dan kolom `auto` itu
+     | tiga tombol berdampingan yang menghabiskan separuh lebar kartu. Dua
+     | dropdown-nya tinggal ±255px. `<select>` yang kesempitan TIDAK
+     | membungkus dan TIDAK memberi elipsis — ia memotong begitu saja, tanpa
+     | meninggalkan tanda bahwa ada yang hilang.
+     |
+     | Terukur di peramban: pilihan terpanjang butuh 367px. Sesudah tombolnya
+     | diturunkan ke barisnya sendiri, dropdown-nya 505px di 1470 dan 410px
+     | di 1280 — muat. Tetapi di 390px ia cuma 281px dan MASIH terpotong,
+     | dan memang tidak bisa tidak: layar selebar itu tidak muat kalimat
+     | sepanjang itu.
+     |
+     | Karena itu lebar saja TIDAK CUKUP sebagai perbaikan, dan baris inilah
+     | yang menjadi jaminannya: angkanya dicetak di luar dropdown, tempat
+     | tidak ada yang bisa memotongnya.
+     */
+    $html = Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->call('bukaBantuBayar')
+        ->set('bantuJenis', 'pelunasan')
+        ->html();
+
+    expect($html)->toContain('Yang akan ditagihkan');
+    expect($html)->toContain('<strong>Rp 8.000.000</strong>');
+
+    /*
+     | Kode unik ikut disebut di tempat yang sama. Yang masuk rekening nanti
+     | BUKAN angka ini persis, dan admin yang menyebutkan nominalnya lewat
+     | WhatsApp perlu tahu itu SEBELUM menyebutkannya — sesudah tagihannya
+     | terbit, angkanya tidak bisa ditarik lagi.
+     */
+    expect($html)->toContain('ditambah kode unik dari Orcha');
+});
+
+test('angkanya ikut berubah saat jenis tagihannya diganti', function () {
+    // Penjaga yang tidak ikut berubah adalah penjaga yang membohongi: angka
+    // yang tertinggal di jenis sebelumnya persis cacat yang paling mahal di
+    // sini — admin membacakan nominal yang bukan yang akan ditagihkan.
+    $uji = Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->call('bukaBantuBayar');
+
+    // DP 25% dari Rp 8.000.000.
+    $uji->set('bantuJenis', 'dp')->assertSee('<strong>Rp 2.000.000</strong>', false);
+
+    // Pelunasan: seluruh sisanya.
+    $uji->set('bantuJenis', 'pelunasan')->assertSee('<strong>Rp 8.000.000</strong>', false);
+});
+
+test('"Rp 0" tidak pernah tampil saat angkanya memang belum diisi', function () {
+    /*
+     | Jenis "Sebagian" nominalnya diketik admin. Sebelum diketik, angkanya
+     | nol — dan "Yang akan ditagihkan Rp 0" adalah kalimat yang salah dua
+     | kali: ia menyatakan nominal yang tidak mungkin ditagihkan, dan ia
+     | terbaca seperti kegagalan hitung. Yang benar menyuruh mengisinya.
+     */
+    $html = Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->call('bukaBantuBayar')
+        ->set('bantuJenis', 'sebagian')
+        ->set('bantuNominal', '')
+        ->html();
+
+    expect($html)->not->toContain('<strong>Rp 0</strong>');
+    expect($html)->toContain('Isi dulu berapa yang ditagih');
+});
+
+test('medan dan tombol dipisah dua baris, supaya dropdown tidak digencet tombol', function () {
+    $html = Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->call('bukaBantuBayar')
+        ->html();
+
+    expect($html)->toContain('class="pd-bantu-medan"');
+    expect($html)->toContain('class="pd-bantu-kaki"');
+
+    // Kisi tiga kolom lama — dua medan DITAMBAH tombol — tidak boleh hidup
+    // lagi: itu yang menggencet dropdown-nya sampai memotong angka.
+    expect($html)->not->toMatch('/\.pd-bantu\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) minmax\(0, 1fr\) auto/');
+
+    /*
+     | Medannya auto-fit, bukan dipatok dua kolom: jenis "Sebagian"
+     | memunculkan medan KETIGA, dan medan ketiga di kisi dua kolom
+     | membungkus sendirian dengan separuh baris kosong di sebelahnya.
+     */
+    expect($html)->toMatch('/\.pd-bantu-medan\s*\{[^}]*repeat\(auto-fit,\s*minmax\(min\(260px,\s*100%\),\s*1fr\)\)/');
+});
