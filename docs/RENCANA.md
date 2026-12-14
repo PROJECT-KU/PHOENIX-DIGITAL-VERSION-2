@@ -445,6 +445,28 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
   sama. Rugi: cuma kurang rapi — tidak menyentuh uang maupun data. Terukur sama
   di 390 dan 1470; 768 bersih karena kotaknya membungkus.
 
+- **[RINGAN] pembagian/index.blade.php — kartu nama masih berpetak putih saat
+  rombongannya kecil.** Ditemukan saat menutup lubang di rak Peserta & Tempat
+  Duduk; dikerjakan SEBAGIAN lalu dihentikan, karena sisanya tidak bisa ditutup
+  tanpa memindahkan isi antar-kartu.
+  Munculkan: rak Peserta + Tempat Duduk, 6 peserta pada bus 44 kursi, di 1600px.
+  Terjadi: sesudah daftar namanya dibuat mengisi kartu (dari 530px/574px turun
+  jadi 404px/385px), masih tersisa ~385px area kosong di bawah enam baris nama —
+  karena yang menentukan tinggi kartu itu petak kursinya, dan 44 kursi selalu
+  11 baris berapa pun jumlah pesertanya. Petak kursinya sendiri, sesudah
+  dilebarkan sampai 132px dan dipusatkan, menyisakan ~128px di kiri dan kanan.
+  Seharusnya: kolom kiri diisi sesuatu yang memang milik alur ini. Calon yang
+  paling masuk akal sudah ada di layarnya: PAPAN KAMAR, yang kini kartu k-12
+  tersendiri di bawah rak. Judul kartu namanya sendiri sudah menjanjikannya —
+  "Ketuk satu nama, lalu ketuk kursi ATAU KAMARNYA di bawah" — jadi menaruh
+  papan kamar di bawah daftar nama menyatukan kedua sasaran ketuk dengan
+  namanya, bukan menambah benda baru.
+  Rugi: cuma kurang rapi. Tidak menyentuh uang maupun data.
+  Yang sudah DICOBA dan ditolak, supaya tidak diulang: (a) lorong petak dibuat
+  menyerap sisa lebar — terpotret, petaknya terbaca sebagai dua bus
+  berdampingan; (b) kursi dibiarkan melar tanpa atap — 196px di atas tinggi
+  54px, ubinnya terbaca sebagai baris tabel.
+
 - **[RINGAN] `ArtikelAdminTest > simpan menyertakan tag, teks…` GOYAH di suite
   penuh.** Merah sekali pada 13 Des 2026, hijau pada putaran berikutnya dengan
   perintah yang sama, dan hijau sendirian (`pest tests/Feature/ArtikelAdminTest.php`

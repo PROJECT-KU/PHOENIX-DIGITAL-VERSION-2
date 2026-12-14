@@ -977,3 +977,70 @@ test('tombol tambah baris selebar barisnya, dan kaki kartu armada menjelaskan ap
         ->toContain('tidak ikut tersimpan')
         ->toMatch('/\.pbg-fasil-kaki-teks\s*\{[^}]*flex:\s*1 1 260px/');
 });
+
+test('daftar nama mengisi kartunya, dan tiap nama selebar baris penuh', function () {
+    /*
+     | Rak dasbor meregangkan kartu yang bersebelahan. Petak 44 kursi setinggi
+     | ~860px sementara daftar namanya dipatok max-height: 340px — terukur
+     | 530px petak putih di dasar kartu nama pada 1280px, 574px pada 1600px.
+     |
+     | Angka 340px itu yang keliru di sini: ia menahan daftar yang seharusnya
+     | sepanjang kartunya. Rombongan 40 orang tetap menggulir, tetapi di dalam
+     | ruang setinggi kartu — bukan di jendela sepertiga kartu dengan dua
+     | pertiga sisanya kosong.
+     |
+     | Hanya di >=1200px, lebar tempat kedua kartu benar-benar bersebelahan.
+     | Di bawah itu keduanya bertumpuk, dan daftar tanpa batas akan mendorong
+     | petak kursinya satu layar penuh ke bawah — persis jarak dua ketukan
+     | yang susunan ini dibuat untuk menghapus.
+     |
+     | Namanya juga dibuat selebar baris: sebagai keping yang menyusut
+     | mengikuti panjang namanya, tepi kanan daftarnya compang-camping dan
+     | sasaran ketuknya berubah-ubah per baris — padahal ketukan itu yang
+     | dipakai berulang-ulang di layar ini.
+     */
+    $html = Livewire::actingAs(adminPembagian())
+        ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
+        ->html();
+
+    expect($html)
+        ->toContain('dsb-kartu k-5 pbg-kartu-peserta')
+        ->toMatch('/@media \(min-width: 1200px\)\s*\{[^@]*\.pbg-kartu-peserta \.pbg-orang-deret\s*\{[^}]*max-height:\s*none/')
+        ->toMatch('/\.pbg-kartu-peserta \.pbg-orang\s*\{[^}]*width:\s*100%/')
+        // Batas 340px tetap berlaku di lebar sempit, tempat kartunya bertumpuk.
+        ->toMatch('/\.pbg-orang-deret\s*\{[^}]*max-height:\s*340px/');
+});
+
+test('kursi melar mengisi kartunya dengan lantai 84px, dan petaknya terpusat', function () {
+    /*
+     | Pada lebar tetap 84px, petak bus 2-2 cuma memakai ~400px dari kartu
+     | selebar 878px — terukur 460px kosong di kanan petak pada 1600px.
+     |
+     | Lantainya tetap 84px dan itu bukan angka bebas: di bawahnya nama
+     | peserta terpotong di huruf kedelapan, dan dua orang yang nama depannya
+     | sama tidak bisa dibedakan dari petak. Jadi di kartu sempit petaknya
+     | tetap bergulir, tidak diperas.
+     |
+     | Atapnya 132px. Tanpa atap, kursi jadi ~196px sementara tingginya tetap
+     | 54px — ubin 3,6:1 yang lebih mirip baris tabel daripada kursi bus.
+     |
+     | Sisa sesudah atap dibagi rata kiri-kanan. Memberikannya ke LORONG sudah
+     | dicoba dan terpotret: lorongnya menyerap ~340px dan petaknya terbaca
+     | sebagai dua bus berdampingan, bukan satu bus berlorong.
+     |
+     | Lebar ubinnya juga dilepas. Dikunci 84px, ubinnya mengambang di tengah
+     | lajur 132px dan jaraknya jadi tidak rata — juga terpotret.
+     */
+    $html = Livewire::actingAs(adminPembagian())
+        ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
+        ->html();
+
+    expect($html)
+        ->toContain('minmax(var(--pbg-kursi-w), var(--pbg-kursi-maks))')
+        ->toMatch('/--pbg-kursi-w:\s*84px/')
+        ->toMatch('/\.pbg-petak\s*\{\s*--pbg-kursi-maks:\s*132px/')
+        ->toMatch('/@media \(min-width: 1200px\)\s*\{\s*\.pbg-petak\s*\{[^}]*justify-content:\s*center/')
+        ->toMatch('/\.pbg-kursi\s*\{[^}]*width:\s*auto/')
+        // Lorongnya TIDAK ikut melar — bentuk yang sudah dicoba dan ditolak.
+        ->not->toContain('minmax(var(--pbg-lorong-w)');
+});

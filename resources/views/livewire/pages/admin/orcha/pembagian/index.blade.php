@@ -79,6 +79,38 @@ Bagi Kursi & Kamar || lemon
             max-height: 340px; overflow-y: auto; padding-right: 4px;
         }
 
+        /* Daftar nama MENGISI kartunya, bukan dipatok 340px.
+
+           Rak dasbor meregangkan kartu yang bersebelahan, dan petak kursi 44
+           kursi setinggi ~860px sementara daftarnya berhenti di 340px —
+           terukur 530px petak putih di dasar kartu nama pada 1280px, 574px
+           pada 1600px.
+
+           Angka 340px itu sendiri yang keliru di sini: ia menahan daftar yang
+           SEHARUSNYA sepanjang kartunya. Rombongan 40 orang tetap menggulir,
+           tetapi menggulirnya di dalam ruang setinggi kartu, bukan di dalam
+           jendela sepertiga kartu dengan dua pertiga sisanya kosong.
+
+           Hanya di ≥1200px, yaitu lebar tempat kedua kartu benar-benar
+           bersebelahan. Di bawah itu keduanya bertumpuk, dan daftar tanpa
+           batas akan mendorong petak kursinya satu layar penuh ke bawah —
+           persis jarak dua ketukan yang susunan ini dibuat untuk menghapus. */
+        @media (min-width: 1200px) {
+            .pbg-kartu-peserta { display: flex; flex-direction: column; }
+            .pbg-kartu-peserta > .dsb-kartu-isi {
+                flex: 1; min-height: 0; display: flex; flex-direction: column;
+            }
+            .pbg-kartu-peserta .pbg-orang-deret {
+                flex: 1; min-height: 0; max-height: none; align-content: flex-start;
+            }
+        }
+
+        /* Satu nama satu baris penuh. Sebagai keping yang menyusut mengikuti
+           panjang namanya, tepi kanan daftarnya compang-camping dan sasaran
+           ketuknya ikut berubah-ubah per baris — padahal justru ketukan itu
+           yang dipakai berulang-ulang di layar ini. */
+        .pbg-kartu-peserta .pbg-orang { width: 100%; }
+
         /* Ringkasan armada & kamar saat panelnya tertutup. */
         /* Bilah Bagi Otomatis: tombolnya MELAR, centangnya di ujung kanan.
 
@@ -250,8 +282,36 @@ Bagi Kursi & Kamar || lemon
            terbaca di petak. */
         .pbg-petak {
             --pbg-kursi-w: 84px;
+            --pbg-kursi-maks: 1fr;
             --pbg-lorong-w: 22px;
             display: grid; gap: 6px; justify-content: start;
+        }
+
+        /* Kursinya MELAR mengisi kartunya, dengan 84px sebagai lantai.
+
+           Pada lebar tetap 84px, petak bus 2-2 cuma memakai ~400px dari kartu
+           selebar 878px — terukur 460px kosong di kanan petak pada 1600px, dan
+           itu lubang terbesar di layar ini.
+
+           Lantainya tetap 84px dan itu bukan angka bebas: di bawahnya nama
+           peserta terpotong di huruf kedelapan, dan dua orang yang nama
+           depannya sama tidak bisa dibedakan dari petak. Jadi di kartu sempit
+           petaknya tetap bergulir seperti sebelumnya, tidak diperas.
+
+           Atapnya 132px, bukan 1fr telanjang: kursi selebar 196px berhenti
+           terbaca sebagai kursi bus — tingginya tetap 54px, jadi ubinnya jadi
+           3,6:1 dan lebih mirip baris tabel daripada kursi.
+
+           Sisa sesudah atap itu dibagi rata KIRI-KANAN, tidak diberikan ke
+           lorongnya. Memberikannya ke lorong sudah dicoba dan terpotret: pada
+           1600px lorongnya menyerap ~340px dan petaknya berhenti terbaca
+           sebagai satu bus berlorong — yang terlihat dua bus berdampingan.
+           Yang menahan sisa itu tidak terbaca sebagai lubang adalah
+           simetrinya: petak yang terpusat di kartunya terbaca sebagai denah,
+           bukan sebagai isi yang berhenti di tengah jalan. */
+        .pbg-petak { --pbg-kursi-maks: 132px; }
+        @media (min-width: 1200px) {
+            .pbg-petak { justify-content: center; }
         }
 
         /* 72px, bukan 54px.
@@ -261,7 +321,10 @@ Bagi Kursi & Kamar || lemon
            petak — padahal membedakan mereka justru gunanya. Dua barisnya juga
            dibolehkan, supaya "Rina Wulandari" terbaca utuh. */
         .pbg-kursi {
-            width: var(--pbg-kursi-w); min-height: 54px; border-radius: 9px; cursor: pointer;
+            /* Lebarnya datang dari LAJUR kisinya, bukan dikunci di ubinnya.
+               Dikunci 84px, ubinnya mengambang di tengah lajur yang lebih
+               lebar dan jaraknya jadi tidak rata — terpotret sekali. */
+            width: auto; min-width: 0; min-height: 54px; border-radius: 9px; cursor: pointer;
             background: #fff; border: 1px dashed #cbd5e1; color: #94a3b8;
             font-size: .7rem; line-height: 1.15; padding: 4px 3px;
             display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -1288,7 +1351,7 @@ Bagi Kursi & Kamar || lemon
              layar penuh: admin memilih nama, menggulir ke bawah, lalu lupa
              siapa yang sedang dipegangnya. --}}
         <div class="dsb-rak dsb-bagian">
-            <div class="dsb-kartu k-5">
+            <div class="dsb-kartu k-5 pbg-kartu-peserta">
                 <div class="dsb-kartu-kepala">
                     <div class="dsb-kartu-kepala-kiri">
                         <span class="dsb-ikon is-kecil" style="--c: #16a34a"><i class="bi bi-people-fill"></i></span>
@@ -1522,7 +1585,7 @@ Bagi Kursi & Kamar || lemon
                                     $kolomPetak = collect(range(0, max(0, ($kendaraanPetak['lebar'] ?? 5) - 1)))
                                         ->map(fn ($i) => $i === $posisiLorong
                                             ? 'var(--pbg-lorong-w)'
-                                            : 'var(--pbg-kursi-w)')
+                                            : 'minmax(var(--pbg-kursi-w), var(--pbg-kursi-maks))')
                                         ->implode(' ');
                                 @endphp
 
