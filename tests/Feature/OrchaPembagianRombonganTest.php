@@ -942,3 +942,38 @@ test('peringatan berbagi baris di kartu lebar, bukan satu per baris selebar kart
         // Bentuk lamanya satu kolom — tiap peringatan selebar kartu.
         ->not->toMatch('/\.pbg-awas\s*\{[^}]*flex-direction:\s*column/');
 });
+
+test('tombol tambah baris selebar barisnya, dan kaki kartu armada menjelaskan apa yang dibuang', function () {
+    /*
+     | Kartu armada yang TERBUKA punya satu petak yang jauh lebih besar dari
+     | yang lain: tombol "Tambah kendaraan" sebagai pil kecil di ujung kiri
+     | menyisakan 1302px kosong di kanannya pada 1600px — terukur sebagai
+     | sisa lebar di kanan kotak tombolnya, sementara tiap baris lain di
+     | badan kartu menyisakan 22px (padding badannya sendiri).
+     |
+     | Selebar baris dan bergaris putus-putus, tombolnya sekaligus
+     | menggambarkan apa yang akan terjadi: satu baris baru muncul di situ,
+     | tepat di bawah yang sudah ada.
+     |
+     | Tombol simpan yang tadinya berbagi baris dengan "Tambah satu kamar"
+     | jadi sendirian, maka ia pindah ke kaki yang MENJELASKAN. Kalimatnya
+     | bukan pengisi: simpanFasilitas() memang MEMBUANG baris yang namanya
+     | kosong atau jumlahnya nol (filter di aksinya), dan sebelum ini tidak
+     | ada satu pun tempat di layar yang mengatakannya.
+     */
+    $html = Livewire::actingAs(adminPembagian())
+        ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
+        ->set('bukaFasilitas', true)
+        ->html();
+
+    expect($html)
+        ->toContain('class="pbg-tambah-baris"')
+        ->toMatch('/\.pbg-tambah-baris\s*\{[^}]*width:\s*100%/')
+        ->toMatch('/\.pbg-tambah-baris\s*\{[^}]*border:\s*1px dashed/')
+        // Bentuk pil lamanya tidak boleh kembali untuk kedua tombol tambah ini.
+        ->not->toMatch('/dsb-tombol[^"]*"[^>]*wire:click="tambahKendaraan"/')
+        ->not->toMatch('/dsb-tombol[^"]*"[^>]*wire:click="tambahKamar"/')
+        ->toContain('class="pbg-fasil-kaki"')
+        ->toContain('tidak ikut tersimpan')
+        ->toMatch('/\.pbg-fasil-kaki-teks\s*\{[^}]*flex:\s*1 1 260px/');
+});

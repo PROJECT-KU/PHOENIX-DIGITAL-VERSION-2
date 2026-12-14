@@ -145,6 +145,41 @@ Bagi Kursi & Kamar || lemon
         }
         .pbg-fasil-keping { display: flex; flex-wrap: wrap; gap: 7px; }
         .pbg-fasil-belum { font-size: .78rem; color: var(--dsb-redup); }
+
+        /* Tombol tambah SELEBAR BARISNYA, bergaris putus-putus.
+
+           Sebagai pil kecil di ujung kiri ia menyisakan 1321px kosong di
+           kanannya pada 1600px — terukur, dan itu petak terbesar di kartu
+           yang terbuka. Bergaris putus-putus selebar baris ia sekaligus
+           menggambarkan apa yang akan terjadi: satu baris baru muncul di
+           situ, tepat di bawah yang sudah ada. */
+        .pbg-tambah-baris {
+            --c: #64748b;
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+            width: 100%; min-height: 44px; padding: 10px 14px;
+            border: 1px dashed color-mix(in srgb, var(--c) 42%, #fff);
+            border-radius: 12px; background: color-mix(in srgb, var(--c) 4%, #fff);
+            color: var(--c); font-size: .84rem; font-weight: 700;
+            cursor: pointer;
+            transition: border-color .18s ease, background .18s ease;
+        }
+        .pbg-tambah-baris:hover {
+            border-color: color-mix(in srgb, var(--c) 68%, #fff);
+            background: color-mix(in srgb, var(--c) 9%, #fff);
+        }
+
+        /* Kaki kartu armada: keterangan melar + tombol simpan. Bentuknya
+           sengaja sama dengan .pbg-simpan-bilah yang sudah dipakai layar ini
+           untuk ubahan yang belum tersimpan. */
+        .pbg-fasil-kaki {
+            display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+            margin-top: 14px; padding: 12px 15px;
+            border-radius: 13px; background: #faf5ff; border: 1px solid #e9d5ff;
+        }
+        .pbg-fasil-kaki-teks {
+            flex: 1 1 260px; min-width: 0; margin: 0;
+            font-size: .82rem; line-height: 1.5; color: #4c1d95;
+        }
         .pbg-fasil-cip {
             --c: #64748b;
             display: inline-flex; align-items: center; gap: 6px;
@@ -1091,7 +1126,7 @@ Bagi Kursi & Kamar || lemon
                             <p class="orcha-kosong">Belum ada kendaraan. Tambahkan satu supaya petak kursinya tergambar.</p>
                         @endforelse
 
-                        <button type="button" class="dsb-tombol is-lembut" style="--ikon: #0284c7"
+                        <button type="button" class="pbg-tambah-baris" style="--c: #0284c7"
                             wire:click="tambahKendaraan">
                             <i class="bi bi-plus-lg"></i><span>Tambah kendaraan</span>
                         </button>
@@ -1154,11 +1189,27 @@ Bagi Kursi & Kamar || lemon
                             <p class="orcha-kosong">Belum ada kamar. Pakai "Buat deretnya" kalau hotel memberi blok bernomor.</p>
                         @endforelse
 
-                        <div class="d-flex flex-wrap gap-2 justify-content-between mt-2">
-                            <button type="button" class="dsb-tombol is-lembut" style="--ikon: #db2777"
-                                wire:click="tambahKamar">
-                                <i class="bi bi-plus-lg"></i><span>Tambah satu kamar</span>
-                            </button>
+                        <button type="button" class="pbg-tambah-baris" style="--c: #db2777"
+                            wire:click="tambahKamar">
+                            <i class="bi bi-plus-lg"></i><span>Tambah satu kamar</span>
+                        </button>
+
+                        {{-- Kaki yang MENJELASKAN, bukan tombol sendirian.
+
+                             Sebagai satu tombol di ujung kanan ia menyisakan
+                             baris kosong selebar kartu, dan kalimat yang
+                             menemaninya bukan pengisi: baris yang namanya
+                             kosong atau jumlahnya nol memang DIBUANG diam-diam
+                             oleh simpanFasilitas(), dan sebelum ini tidak ada
+                             satu pun tempat yang mengatakannya. --}}
+                        <div class="pbg-fasil-kaki">
+                            <span class="dsb-ikon is-kecil" style="--c: #7c3aed"><i class="bi bi-info-circle-fill"></i></span>
+
+                            <p class="pbg-fasil-kaki-teks">
+                                Daftar ini baru berlaku setelah disimpan — petak kursi dan papan
+                                kamar di bawah mengikutinya. Baris yang namanya kosong atau
+                                jumlahnya nol tidak ikut tersimpan.
+                            </p>
 
                             <button type="button" class="dsb-tombol is-utama" wire:click="simpanFasilitas">
                                 <i class="bi bi-check2"></i><span>Simpan Kendaraan &amp; Kamar</span>
