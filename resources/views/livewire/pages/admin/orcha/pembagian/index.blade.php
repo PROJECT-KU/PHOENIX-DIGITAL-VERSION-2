@@ -105,6 +105,33 @@ Bagi Kursi & Kamar || lemon
             }
         }
 
+        /* ===== Seret & lepas =====
+
+           PENAMBAH, bukan pengganti. Ketuk-lalu-ketuk tetap jalan apa adanya,
+           dan itu bukan kehati-hatian berlebih: seret-lepas HTML5 tidak jalan
+           di layar sentuh sama sekali, sementara layar ini justru dipakai di
+           tablet. Kalau seret menggantikan ketuk, fiturnya hilang persis di
+           perangkat yang paling sering memakainya.
+
+           Kunci yang sedang diseret disimpan di window, bukan di dataTransfer.
+           Bukan kemalasan: peramban SENGAJA menutup isi dataTransfer selama
+           dragover demi privasi, jadi sasaran tidak bisa membaca apa yang
+           sedang dibawa sampai dilepas — padahal yang dibutuhkan di dragover
+           cuma "ada yang dibawa atau tidak". */
+        .pbg-orang.is-diseret, .pbg-kursi.is-diseret { opacity: .45; }
+        .pbg-kursi.is-sasaran, .pbg-kamar.is-sasaran {
+            border-color: #7c3aed; border-style: solid;
+            box-shadow: 0 0 0 2px rgba(124, 58, 237, .22);
+        }
+
+        /* Petunjuk seret hanya muncul pada perangkat BERTETIKUS.
+           Menuliskannya tanpa syarat berarti menjanjikan ke pengguna tablet
+           sesuatu yang tidak akan terjadi apa pun yang ia coba. */
+        .pbg-petunjuk-seret { display: none; }
+        @media (hover: hover) and (pointer: fine) {
+            .pbg-petunjuk-seret { display: inline; }
+        }
+
         /* Satu nama satu baris penuh. Sebagai keping yang menyusut mengikuti
            panjang namanya, tepi kanan daftarnya compang-camping dan sasaran
            ketuknya ikut berubah-ubah per baris — padahal justru ketukan itu
@@ -1358,7 +1385,8 @@ Bagi Kursi & Kamar || lemon
                         <span>
                             <h2 class="dsb-kartu-judul">Peserta Rombongan Ini</h2>
                             <span class="dsb-kartu-sub">
-                                Ketuk satu nama, lalu ketuk kursi atau kamarnya di bawah
+                                Ketuk satu nama, lalu ketuk kursi atau kamarnya di bawah<span
+                                    class="pbg-petunjuk-seret"> — atau seret namanya ke sana</span>
                             </span>
                         </span>
                     </div>
@@ -1405,6 +1433,9 @@ Bagi Kursi & Kamar || lemon
                                 <button type="button" wire:key="orang-{{ $satu['kunci'] }}"
                                     class="pbg-orang {{ $terpilih === $satu['kunci'] ? 'is-terpilih' : $rupa }}"
                                     wire:click="pilih(@js($satu['kunci']))"
+                                    x-data draggable="true"
+                                    x-on:dragstart="window.pbgSeret = @js($satu['kunci']); $el.classList.add('is-diseret')"
+                                    x-on:dragend="window.pbgSeret = null; $el.classList.remove('is-diseret')"
                                     title="{{ $satu['pemesan'] }} · {{ $satu['kode'] }}">
                                     @if ($satu['berubah'])
                                         <span class="pbg-belum-simpan" title="Belum tersimpan"></span>
@@ -1626,6 +1657,21 @@ Bagi Kursi & Kamar || lemon
                                                     <button type="button"
                                                         class="pbg-kursi {{ $rupaKursi }} {{ $jendela ? 'is-jendela' : '' }}"
                                                         wire:click="tempatkanKursi(@js($kendaraanPetak['nama']), @js($sel))"
+                                                        x-data
+                                                        @if ($orang)
+                                                            draggable="true"
+                                                            x-on:dragstart="window.pbgSeret = @js($orang['kunci']); $el.classList.add('is-diseret')"
+                                                            x-on:dragend="window.pbgSeret = null; $el.classList.remove('is-diseret')"
+                                                        @endif
+                                                        x-on:dragover.prevent="$el.classList.add('is-sasaran')"
+                                                        x-on:dragleave="$el.classList.remove('is-sasaran')"
+                                                        x-on:drop.prevent="
+                                                            $el.classList.remove('is-sasaran');
+                                                            if (window.pbgSeret) {
+                                                                $wire.seretKeKursi(window.pbgSeret, @js($kendaraanPetak['nama']), @js($sel));
+                                                                window.pbgSeret = null;
+                                                            }
+                                                        "
                                                         title="{{ $orang
                                                             ? $orang['nama'].' — '.$orang['pemesan'].' ('.$orang['kode'].')'
                                                             : 'Kursi '.$sel.' masih kosong' }}">
@@ -1708,6 +1754,16 @@ Bagi Kursi & Kamar || lemon
                                 <div class="pbg-kamar {{ $rupaKamar }} {{ $sisa === 0 ? 'is-penuh' : '' }}"
                                     wire:key="papan-kamar-{{ $namaKamar }}"
                                     wire:click="tempatkanKamar(@js($namaKamar))"
+                                    x-data
+                                    x-on:dragover.prevent="$el.classList.add('is-sasaran')"
+                                    x-on:dragleave="$el.classList.remove('is-sasaran')"
+                                    x-on:drop.prevent="
+                                        $el.classList.remove('is-sasaran');
+                                        if (window.pbgSeret) {
+                                            $wire.seretKeKamar(window.pbgSeret, @js($namaKamar));
+                                            window.pbgSeret = null;
+                                        }
+                                    "
                                     title="{{ $sisa === 0
                                         ? 'Kamar '.$namaKamar.' sudah penuh'
                                         : 'Ketuk untuk menaruh yang sedang dipegang di kamar '.$namaKamar }}">

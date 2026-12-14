@@ -176,6 +176,51 @@ class OrchaPembagianRombongan extends Component
         $this->terpilih = '';
     }
 
+    /**
+     * Seret & lepas: menempatkan satu peserta ke kursi dalam SATU tindakan.
+     *
+     * Dibuat terpisah, bukan dengan memanggil pilih() lalu tempatkanKursi()
+     * dari peramban, karena pilih() MENIHILKAN pilihan kalau kunci yang sama
+     * dikirim dua kali — menyeret nama yang kebetulan sedang dipegang akan
+     * melepaskannya lebih dulu, lalu tempatkanKursi() menolak dengan "pilih
+     * dulu namanya". Dua ketukan yang benar jadi satu seretan yang gagal.
+     *
+     * Kuncinya diperiksa harus milik rombongan ini. Wewenangnya sendiri tidak
+     * bertambah — peramban memang sudah bisa mengirim pilih() dengan kunci apa
+     * pun — tetapi jalur baru tidak boleh lebih longgar daripada yang lama,
+     * dan di sini pemeriksaannya gratis.
+     *
+     * Semua aturan penempatan tetap di tempatkanKursi(): kursi berpenghuni
+     * DITUKAR, bukan ditumpuk. Menyalinnya ke sini berarti dua salinan aturan
+     * yang pasti berbeda suatu hari.
+     */
+    public function seretKeKursi(string $kunci, string $bus, string $kursi): void
+    {
+        if (! $this->miliknya($kunci)) {
+            return;
+        }
+
+        $this->terpilih = $kunci;
+        $this->tempatkanKursi($bus, $kursi);
+    }
+
+    /** Seret & lepas ke kamar — lihat catatan di seretKeKursi(). */
+    public function seretKeKamar(string $kunci, string $nama): void
+    {
+        if (! $this->miliknya($kunci)) {
+            return;
+        }
+
+        $this->terpilih = $kunci;
+        $this->tempatkanKamar($nama);
+    }
+
+    /** Kunci peserta ini benar-benar ada di rombongan yang sedang dibuka. */
+    private function miliknya(string $kunci): bool
+    {
+        return collect($this->peserta())->contains('kunci', $kunci);
+    }
+
     /** Mengosongkan satu kursi tanpa memindahkan siapa pun ke sana. */
     public function kosongkanKursi(string $kunci): void
     {

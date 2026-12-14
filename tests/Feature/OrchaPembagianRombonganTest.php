@@ -1044,3 +1044,94 @@ test('kursi melar mengisi kartunya dengan lantai 84px, dan petaknya terpusat', f
         // Lorongnya TIDAK ikut melar — bentuk yang sudah dicoba dan ditolak.
         ->not->toContain('minmax(var(--pbg-lorong-w)');
 });
+
+test('seret nama ke kursi menempatkannya tanpa dipilih lebih dulu', function () {
+    /*
+     | Seret & lepas adalah PENAMBAH di atas ketuk-lalu-ketuk, bukan
+     | penggantinya — lihat uji "ketuk tetap jalan" di bawah.
+     */
+    Livewire::actingAs(adminPembagian())
+        ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
+        ->call('seretKeKursi', '7:0', 'Bus 1', '3')
+        ->assertSet('ubahan.7:0.bus', 'Bus 1')
+        ->assertSet('ubahan.7:0.kursi', '3')
+        ->assertSet('terpilih', '');
+});
+
+test('menyeret nama yang SEDANG dipegang tetap berhasil', function () {
+    /*
+     | Inilah sebabnya seretKeKursi() ada dan peramban tidak cukup memanggil
+     | pilih() lalu tempatkanKursi(): pilih() MENIHILKAN pilihan kalau kunci
+     | yang sama dikirim dua kali. Menyeret nama yang kebetulan sedang
+     | dipegang akan melepaskannya lebih dulu, lalu tempatkanKursi() menolak
+     | dengan "pilih dulu namanya" — dua ketukan yang benar jadi satu seretan
+     | yang gagal, dan gagalnya cuma terjadi pada nama yang sedang dipegang,
+     | jadi ia akan terbaca sebagai "kadang-kadang tidak jalan".
+     */
+    Livewire::actingAs(adminPembagian())
+        ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
+        ->call('pilih', '7:0')
+        ->assertSet('terpilih', '7:0')
+        ->call('seretKeKursi', '7:0', 'Bus 1', '4')
+        ->assertSet('ubahan.7:0.kursi', '4');
+});
+
+test('seret ke kursi berpenghuni MENUKAR, sama seperti ketuk', function () {
+    /*
+     | Aturannya tidak disalin ke seretKeKursi(); ia mendelegasikan ke
+     | tempatkanKursi(). Uji ini yang membuktikan delegasinya benar-benar
+     | terjadi — kalau suatu hari aturannya disalin lalu salah satu salinannya
+     | berubah, di sinilah ketahuannya.
+     */
+    Livewire::actingAs(adminPembagian())
+        ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
+        ->call('seretKeKursi', '7:0', 'Bus 1', '3')
+        ->call('seretKeKursi', '7:1', 'Bus 1', '3')
+        // Yang digeser mengambil kursi ASAL penyeretnya, bukan tergusur
+        // keluar: 7:1 belum punya kursi, jadi 7:0 jadi tanpa kursi.
+        ->assertSet('ubahan.7:1.kursi', '3')
+        ->assertSet('ubahan.7:0.kursi', null);
+});
+
+test('seret dengan kunci dari luar rombongan ini DITOLAK', function () {
+    /*
+     | Wewenangnya memang tidak bertambah — peramban sudah bisa mengirim
+     | pilih() dengan kunci apa pun. Tetapi jalur baru tidak boleh lebih
+     | longgar daripada yang lama, dan muatan Livewire bisa dikirim tanpa
+     | pernah menyentuh satu pun elemen yang bisa diseret.
+     */
+    Livewire::actingAs(adminPembagian())
+        ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
+        ->call('seretKeKursi', '999:0', 'Bus 1', '3')
+        ->assertSet('ubahan', [])
+        ->assertSet('terpilih', '');
+});
+
+test('seret TIDAK menggantikan ketuk, dan petunjuknya hanya untuk yang bertetikus', function () {
+    /*
+     | Seret & lepas HTML5 tidak jalan di layar sentuh sama sekali, sementara
+     | layar ini justru dipakai di tablet. Kalau seret menggantikan ketuk,
+     | fiturnya hilang persis di perangkat yang paling sering memakainya.
+     |
+     | Petunjuknya pun disembunyikan di perangkat tanpa tetikus: menjanjikan
+     | "seret namanya ke sana" kepada pengguna tablet berarti menjanjikan
+     | sesuatu yang tidak akan terjadi apa pun yang ia coba.
+     */
+    $html = Livewire::actingAs(adminPembagian())
+        ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
+        ->html();
+
+    expect($html)
+        // Jalur ketuk yang lama, utuh.
+        ->toContain('wire:click="pilih(')
+        ->toContain('wire:click="tempatkanKursi(')
+        ->toContain('wire:click="tempatkanKamar(')
+        // Jalur seret, sebagai tambahan.
+        ->toContain('draggable="true"')
+        ->toContain('seretKeKursi(window.pbgSeret')
+        ->toContain('seretKeKamar(window.pbgSeret')
+        // Petunjuknya bersyarat tetikus.
+        ->toContain('class="pbg-petunjuk-seret"')
+        ->toMatch('/\.pbg-petunjuk-seret\s*\{\s*display:\s*none/')
+        ->toMatch('/@media \(hover: hover\) and \(pointer: fine\)\s*\{\s*\.pbg-petunjuk-seret\s*\{\s*display:\s*inline/');
+});
