@@ -840,6 +840,14 @@ Route::middleware('permission:akses_orcha')->group(function () {
         ->whereNumber('keberangkatan')
         ->name('admin.orcha.pembagian.kamar');
 
+    // Keduanya sekaligus, untuk rombongan yang kursinya DAN kamarnya sudah
+    // dibagi. Satu berkas berarti kedua bagiannya pasti menggambarkan keadaan
+    // yang sama pada jam yang sama — dua unduhan terpisah tidak menjamin itu.
+    Route::get('/admin/orcha/rombongan/{keberangkatan}/kursi-kamar',
+        [OrchaEksporController::class, 'lembarRombongan'])
+        ->whereNumber('keberangkatan')
+        ->name('admin.orcha.pembagian.kursi-kamar');
+
     Route::get('/admin/orcha/paket-wisata', OrchaPaketList::class)->name('admin.orcha.paket');
     Route::get('/admin/orcha/paket-wisata/tambah', OrchaPaketForm::class)->name('admin.orcha.paket.tambah');
     Route::get('/admin/orcha/paket-wisata/{paket}/ubah', OrchaPaketForm::class)->name('admin.orcha.paket.ubah');

@@ -14,6 +14,7 @@ use App\Models\EmployeeDetail;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
 
 function adminCetakPbg(): User
@@ -335,4 +336,178 @@ test('daftar kamar terbit dalam satu halaman untuk rombongan sedang', function (
     ])->setPaper('a4')->output();
 
     expect(preg_match_all('#/Type\s*/Page[^s]#', $pdf))->toBe(1);
+});
+
+/* =============== POSISI JENDELA & LEMBAR GABUNGAN =============== */
+
+test('denah kursi menyebut yang mana yang dekat jendela', function () {
+    /*
+     | Diminta pemilik proyek. Permintaan pelanggan yang benar-benar datang
+     | berbunyi "ibu saya minta dekat jendela", dan sebelum ini admin
+     | menghitungnya sendiri dari gambar setiap kali — lalu salah pada bus yang
+     | tatanya bukan 2-2.
+     |
+     | Dijawab di DUA tempat karena dipakai untuk dua hal: di petaknya, untuk
+     | melihat bentuk busnya sekaligus; dan sebagai kolom di daftar per kursi,
+     | untuk mencari satu orang tertentu.
+     */
+    $html = view('exports.orcha-denah-kursi-pdf', [
+        'keberangkatan' => keadaanCetak()['keberangkatan'],
+        'petak' => keadaanCetak()['petak'],
+        'peserta' => keadaanCetak()['peserta'],
+    ])->render();
+
+    expect($html)->toContain('Posisi');
+    expect($html)->toContain('Jendela');
+    expect($html)->toContain('Lorong');
+
+    // Dan pertanyaan yang benar-benar ditanyakan saat ada permintaan baru.
+    expect($html)->toContain('Kursi jendela yang masih kosong');
+});
+
+test('kursi jendela yang masih kosong disebut NOMORNYA, dan "tidak ada" saat habis', function () {
+    /*
+     | Petak uji: 8 kursi 2-2, kursi 1 dan 2 terisi. Kursi jendela adalah
+     | 1, 4, 5, 8 — jadi yang masih kosong 4, 5, 8.
+     |
+     | Kalimat "tidak ada" diuji terpisah karena barisnya TIDAK boleh
+     | dihilangkan saat habis: baris yang lenyap terbaca sebagai bagian yang
+     | gagal tergambar, dan admin mencarinya ke tempat lain.
+     */
+    $html = view('exports.orcha-denah-kursi-pdf', [
+        'keberangkatan' => keadaanCetak()['keberangkatan'],
+        'petak' => keadaanCetak()['petak'],
+        'peserta' => keadaanCetak()['peserta'],
+    ])->render();
+
+    expect($html)->toContain('<strong>4, 5, 8</strong>');
+
+    // Semua kursi jendela terisi.
+    $penuh = collect(['1', '4', '5', '8'])->map(fn ($k, $i) => [
+        'kunci' => "9:$i", 'kode' => 'OT-X', 'pemesan' => 'Bu Sri',
+        'nama' => 'Peserta '.$k, 'bus' => 'Bus 1', 'kursi' => $k,
+        'kamar' => null, 'jenis_kelamin' => 'Perempuan',
+    ])->all();
+
+    $habis = view('exports.orcha-denah-kursi-pdf', [
+        'keberangkatan' => keadaanCetak()['keberangkatan'],
+        'petak' => keadaanCetak()['petak'],
+        'peserta' => $penuh,
+    ])->render();
+
+    expect($habis)->toContain('Kursi jendela yang masih kosong');
+    expect($habis)->toContain('<strong>tidak ada</strong>');
+});
+
+test('lembar gabungan terbit sebagai pdf dan memuat KEDUA bagiannya', function () {
+    $balasan = test()->actingAs(adminCetakPbg())
+        ->get('/admin/orcha/rombongan/11/kursi-kamar')
+        ->assertOk();
+
+    expect($balasan->headers->get('content-type'))->toContain('application/pdf');
+    expect($balasan->headers->get('content-disposition'))->toContain('KURSI-KAMAR');
+
+    $html = view('exports.orcha-rombongan-pdf', [
+        'keberangkatan' => keadaanCetak()['keberangkatan'],
+        'petak' => keadaanCetak()['petak'],
+        'kamar' => keadaanCetak()['kamar'],
+        'peserta' => keadaanCetak()['peserta'],
+    ])->render();
+
+    expect($html)
+        ->toContain('Petak Tempat Duduk')
+        ->toContain('Pembagian Kamar')
+        // Kedua angkanya disebut: lembar yang menyebut satu saja membuat yang
+        // lain dikira ikut beres.
+        ->toContain('Sudah dapat kursi')
+        ->toContain('Sudah dapat kamar');
+});
+
+test('lembar gabungan memakai ISI yang sama dengan lembar tunggalnya', function () {
+    /*
+     | Kenapa diuji: isi yang disalin akan berselisih suatu hari, dan yang
+     | dibawa ke lapangan cuma salah satunya. Dicocokkan lewat penanda yang
+     | hanya ada di partial — kalau suatu saat seseorang menyalin markupnya ke
+     | lembar gabungan dan partialnya berubah, uji ini merah.
+     */
+    $argumen = [
+        'keberangkatan' => keadaanCetak()['keberangkatan'],
+        'petak' => keadaanCetak()['petak'],
+        'kamar' => keadaanCetak()['kamar'],
+        'peserta' => keadaanCetak()['peserta'],
+    ];
+
+    $gabungan = view('exports.orcha-rombongan-pdf', $argumen)->render();
+    $denah = view('exports.orcha-denah-kursi-pdf', Arr::except($argumen, 'kamar'))->render();
+    $kamar = view('exports.orcha-daftar-kamar-pdf', Arr::except($argumen, 'petak'))->render();
+
+    foreach ([
+        'Kursi jendela yang masih kosong',
+        'Urut nomor kursi',
+        'di Janti nanti siapa saja yang naik',
+    ] as $tanda) {
+        if (str_contains($denah, $tanda)) {
+            expect($gabungan)->toContain($tanda);
+        }
+    }
+
+    foreach (['untuk perubahan daftar ini', 'mohon dikonfirmasi'] as $tanda) {
+        if (str_contains($kamar, $tanda)) {
+            expect($gabungan)->toContain($tanda);
+        }
+    }
+
+    // Dan penjaganya tidak boleh hampa: minimal satu penanda memang dicocokkan.
+    expect($denah)->toContain('Urut nomor kursi');
+    expect($kamar)->toContain('untuk perubahan daftar ini');
+});
+
+test('lembar gabungan DITOLAK bila salah satu bagiannya belum ada', function () {
+    /*
+     | Lembar gabungan yang separuhnya kosong lebih buruk daripada dua lembar
+     | terpisah: yang memegangnya mengira bagian yang kosong memang belum
+     | dibagi, padahal kendaraannya yang belum didaftarkan. Sebabnya disebut,
+     | dan sebutannya menunjuk tombol yang masih bisa dipakai.
+     */
+    config()->set('uji.cetak.keadaan', ['kamar' => []]);
+
+    test()->actingAs(adminCetakPbg())
+        ->get('/admin/orcha/rombongan/11/kursi-kamar')
+        ->assertNotFound();
+
+    config()->set('uji.cetak.keadaan', ['petak' => []]);
+
+    test()->actingAs(adminCetakPbg())
+        ->get('/admin/orcha/rombongan/11/kursi-kamar')
+        ->assertNotFound();
+});
+
+test('bangku belakang DITANDAI, karena kursinya tergambar melintasi kolom lorong', function () {
+    /*
+     | Cacat yang hanya terlihat dari PDF-nya, bukan dari tujuh angka:
+     | petak dari Orcha mengganjal bangku belakang di UJUNG baris
+     | (['16','17','18','19', null, null]), sedangkan baris biasa menaruh
+     | lorongnya di TENGAH. Akibatnya kursi ketiga bangku belakang tergambar
+     | tepat di kolom lorong — terbaca seolah ada orang duduk di lorong.
+     |
+     | Tidak dibetulkan dengan menggeser kursinya: susunan itu datang dari
+     | Orcha dan menggesernya di sini berarti lembar cetak bercerita lain
+     | daripada layar pembagian. Yang dibetulkan adalah KLAIMNYA — barisnya
+     | diberi tanda bahwa di situ tidak ada lorong sama sekali.
+     */
+    $html = view('exports.orcha-denah-kursi-pdf', keadaanCetak([
+        'petak' => [[
+            'nama' => 'Bus 1', 'tata' => '2-2', 'lebar' => 5, 'jumlah_kursi' => 9,
+            'baris' => [
+                ['1', '2', null, '3', '4'],
+                ['5', '6', '7', '8', '9'],
+            ],
+            'kursi' => ['1', '2', '3', '4', '5', '6', '7', '8', '9'],
+        ]],
+    ]))->render();
+
+    expect($html)->toContain('Bangku belakang, tanpa lorong');
+
+    // Dan tandanya TIDAK dipasang di baris biasa yang memang punya lorong.
+    expect(substr_count($html, 'Bangku belakang, tanpa lorong'))->toBe(1);
 });

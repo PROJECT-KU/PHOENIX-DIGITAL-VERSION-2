@@ -682,6 +682,23 @@ Bagi Kursi & Kamar || lemon
                     <i class="bi bi-filetype-pdf"></i><span>Cetak Daftar Kamar</span>
                 </a>
 
+                {{-- Dan keduanya sekaligus, untuk yang membawa satu map.
+
+                     Bukan pengganti dua tombol di atas: kursi dan kamar
+                     diserahkan ke dua orang yang berbeda, dan tidak semua
+                     rombongan menginap. Yang ditambahkan lembar untuk admin
+                     yang mencetak keduanya berurutan — dua unduhan pada waktu
+                     berbeda tidak menjamin kedua bagiannya menggambarkan
+                     keadaan yang sama, dan pembagian masih berubah sampai hari
+                     terakhir. --}}
+                <a href="{{ route('admin.orcha.pembagian.kursi-kamar', $keberangkatanId) }}"
+                    class="dsb-tombol is-lembut" style="--ikon: #7c3aed"
+                    title="Denah kursi dan pembagian kamar dalam satu berkas">
+                    <i class="bi bi-file-earmark-pdf"></i>
+                    <span class="d-none d-sm-inline">Cetak Kursi &amp; Kamar</span>
+                    <span class="d-sm-none">Kursi &amp; Kamar</span>
+                </a>
+
                 {{-- Jalan ke absensi hari H, dari layar yang menyusunnya.
 
                      Pembagian dikerjakan berhari-hari sebelum keberangkatan,

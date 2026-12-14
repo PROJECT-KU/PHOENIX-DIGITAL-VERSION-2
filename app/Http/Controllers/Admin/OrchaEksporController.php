@@ -160,6 +160,40 @@ class OrchaEksporController extends Controller
         );
     }
 
+    /**
+     * Denah kursi DAN pembagian kamar dalam satu berkas.
+     *
+     * Diminta pemilik proyek. Keduanya selama ini diunduh terpisah lalu dibawa
+     * dalam satu map, dan yang paling sering terjadi adalah salah satunya
+     * tercetak dari keadaan yang lebih lama — karena keduanya diambil pada
+     * waktu yang berbeda, dan pembagian masih berubah sampai hari terakhir.
+     * Satu berkas berarti keduanya pasti menggambarkan keadaan yang sama pada
+     * jam yang sama.
+     *
+     * Menuntut KEDUANYA ada. Lembar gabungan yang separuhnya kosong lebih
+     * buruk daripada dua lembar terpisah: yang memegangnya mengira bagian yang
+     * kosong memang belum dibagi, padahal kendaraannya yang belum didaftarkan.
+     */
+    public function lembarRombongan(Request $request, int $keberangkatan)
+    {
+        $data = $this->pembagian($keberangkatan);
+
+        abort_if(($data['petak'] ?? []) === [], 404,
+            'Rombongan ini belum punya kendaraan yang didaftarkan, jadi denah kursinya belum bisa dicetak.');
+
+        abort_if(($data['kamar'] ?? []) === [], 404,
+            'Rombongan ini belum punya kamar yang didaftarkan. Cetak denah kursinya saja lewat tombol di sebelahnya.');
+
+        return Pdf::loadView('exports.orcha-rombongan-pdf', [
+            'keberangkatan' => $data['keberangkatan'] ?? [],
+            'petak' => $data['petak'] ?? [],
+            'kamar' => $data['kamar'] ?? [],
+            'peserta' => $data['peserta'] ?? [],
+        ])->setPaper('a4')->download(
+            'KURSI-KAMAR-'.$this->namaRombongan($data).'.pdf'
+        );
+    }
+
     /** Keadaan pembagian satu rombongan, dari Orcha. */
     private function pembagian(int $keberangkatan): array
     {
