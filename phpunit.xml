@@ -18,6 +18,18 @@
         </include>
     </source>
     <php>
+        <!-- WAJIB. Suite ini duduk persis di garis 256M bawaan PHP CLI, dan
+             sudah pernah MATI di tengah: "Allowed memory size of 268435456
+             bytes exhausted" saat merender livewire.pages.admin.orcha.partials.gaya.
+             Yang berbahaya bukan matinya — melainkan bentuk matinya: prosesnya
+             berhenti TANPA pernah mencetak baris "Tests:", jadi keluarannya
+             terbaca seperti putaran yang selesai dengan tujuh kegagalan Breeze
+             yang memang sudah lama ada. Sudah benar-benar menipu sekali.
+
+             Harus di sini, bukan "php -d memory_limit=...": `php artisan test`
+             memanggil pest di proses BARU, jadi -d di baris perintah tidak
+             pernah sampai ke sana. -->
+        <ini name="memory_limit" value="1G"/>
         <env name="APP_ENV" value="testing"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>

@@ -41,6 +41,8 @@ Daftarkan Rombongan || lemon
             font-size: .85rem; line-height: 1.6; color: var(--dsb-tinta);
         }
         .dk-kotak > i.bi { font-size: 1rem; line-height: 1.5; flex-shrink: 0; }
+        /* Ikon yang ikut mengalir di dalam kalimat — lihat catatan di kotak draf. */
+        .dk-kotak-ikon { margin-right: 6px; }
         .dk-kotak.is-awas { background: #fffbeb; border-color: #fde68a; color: #92400e; }
         .dk-kotak.is-bahaya { background: #fef2f2; border-color: #fecaca; color: #9b2530; }
         /* Hijau, bukan kuning: "tidak ada yang perlu dipilih di sini" adalah
@@ -549,10 +551,25 @@ Daftarkan Rombongan || lemon
             <div class="dsb-bagian">
                 <div class="dsb-rak">
                     <div class="dsb-kartu k-12 dk-kartu">
+                        {{-- Ikonnya DI DALAM kalimatnya, bukan di samping blok.
+
+                             Kotak ini satu-satunya .dk-kotak yang memuat tombol
+                             sebaris, dan tombol itu membuat baris pertamanya
+                             setinggi 32px sementara ikonnya 16px. Sebagai anak
+                             langsung .dk-kotak (align-items: flex-start) ikonnya
+                             menempel di tepi ATAS kotak, jadi garis tengahnya
+                             jatuh 8px di atas garis tengah kalimatnya — terukur
+                             di 768 dan 1470, dan matanya membaca itu sebagai
+                             ikon yang melayang.
+
+                             Ditaruh di dalam kalimat, ia sejajar karena memang
+                             satu baris dengan kata-katanya — bukan karena ada
+                             angka tinggi yang dicocokkan dengan tangan dan akan
+                             basi begitu tombolnya berganti ukuran. --}}
                         <div class="dk-kotak is-awas mb-0">
-                            <i class="bi bi-clock-history"></i>
                             <span class="d-flex flex-wrap align-items-center gap-2">
                                 <span>
+                                    <i class="bi bi-clock-history dk-kotak-ikon"></i>
                                     <strong>Ada isian yang belum sempat disimpan</strong>
                                     dari {{ \Carbon\Carbon::parse($drafPada)->locale('id')->diffForHumans() }}.
                                 </span>

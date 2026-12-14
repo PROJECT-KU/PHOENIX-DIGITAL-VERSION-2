@@ -84,3 +84,37 @@ test('layar daftarkan rombongan punya lajur kanan di layar lebar', function () {
     expect($isi)->toContain('$this->perkiraanUntung()');
     expect($isi)->toContain('$this->modalPerKepala()');
 });
+
+test('ikon kotak draf mengalir di dalam kalimatnya, bukan menempel di tepi atas kotak', function () {
+    /*
+     | Terukur sebelum diperbaiki: garis tengah ikon 8px DI ATAS garis tengah
+     | baris pertama kalimatnya, di 768 maupun 1470.
+     |
+     | Sebabnya cuma di kotak ini. .dk-kotak memakai align-items: flex-start,
+     | dan kotak draf satu-satunya .dk-kotak yang memuat tombol sebaris —
+     | tombol itu membuat baris pertamanya setinggi 32px sementara ikonnya
+     | 16px, jadi ikonnya menempel di tepi atas sementara kalimatnya turun ke
+     | tengah. Delapan kotak .dk-kotak lain tidak punya tombol dan tidak
+     | terkena.
+     |
+     | Yang memperbaikinya BUKAN mencocokkan tinggi ikon dengan tinggi tombol:
+     | angka itu basi begitu tombolnya berganti ukuran, dan tidak ada yang
+     | akan mengingatkan. Ikonnya dipindah ke DALAM kalimat, jadi ia sejajar
+     | karena memang satu baris dengan kata-katanya — terukur 0 di 390, 768,
+     | dan 1470, termasuk saat kalimatnya membungkus dua baris di 390.
+     */
+    $isi = berkasDaftarkanRombongan();
+
+    // Ikonnya ada di dalam kalimat yang sama dengan kata pertamanya.
+    expect($isi)->toMatch(
+        '/<i class="bi bi-clock-history dk-kotak-ikon"><\/i>\s*<strong>Ada isian yang belum sempat disimpan<\/strong>/',
+        'ikon kotak draf tidak lagi mengalir bersama kalimatnya'
+    );
+
+    // Bentuk lamanya — ikon sebagai anak langsung .dk-kotak di kotak draf —
+    // tidak boleh kembali.
+    expect($isi)->not->toMatch(
+        '/<div class="dk-kotak is-awas mb-0">\s*<i class="bi bi-clock-history">/',
+        'ikon kotak draf kembali menempel di tepi atas kotak'
+    );
+});

@@ -384,7 +384,22 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
     dibayar) belum diberi peringatan sendiri. Uji `TagihanDokuHidupTest`
     sengaja tidak menuntutnya.
 
-- **[SEDANG] phpunit.xml — seluruh suite MATI di tengah pada 256M bawaan PHP CLI.**
+- **[SELESAI 14 Des 2026] [SEDANG] phpunit.xml — seluruh suite MATI di tengah
+  pada 256M bawaan PHP CLI.** `<ini name="memory_limit" value="1G"/>` dipasang di
+  blok `<php>`, persis seperti yang disarankan catatan ini. Dibuktikan lewat
+  perintah yang catatannya sebut tidak bisa dipakai: `php artisan test` (tanpa
+  `-d`) kini SELESAI dan mencetak ringkasannya — **3721 lulus, 7 gagal**, dan
+  ketujuhnya Breeze `tests/Feature/Auth/*` yang sudah lama ada. Dijaga oleh
+  `tests/Feature/PenjagaSuiteTest.php`, yang memeriksa `ini_get('memory_limit')`
+  — BUKAN isi phpunit.xml: berkas yang memuat barisnya tidak membuktikan
+  barisnya berlaku. Diuji mutasi: mencabut barisnya membuat penjaganya merah.
+  Satu hal yang catatan lamanya belum sebut dan layak diingat: kode keluarnya
+  memang 1 saat mati, jadi ini bukan salah-LULUS. Yang menipu bentuk
+  keluarannya — tanpa baris `Tests:`, tujuh ⨯ Breeze yang tercetak sebelum ia
+  mati terbaca seperti putaran utuh. Sudah benar-benar saya baca begitu sekali
+  di sesi ini sebelum memeriksanya.
+
+  Catatan aslinya, ditahan karena isinya masih berlaku:
   Ditemukan saat menutup kartu Uang Masuk, TIDAK dikerjakan karena berkas itu
   ditolak diubah dari sesi ini.
   Munculkan: `php artisan test` (tanpa `-d`), sampai ke berkas uji arsip surat.
@@ -407,8 +422,21 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
   bisa dipakai karena Pest menyusun namespace dari jalurnya dan ruas
   `736641109042` bukan awalan namespace yang sah.
 
-- **[RINGAN] daftarkan.blade.php:~516 — tombol di kotak draf tidak sejajar dengan
-  teksnya.** Ditemukan saat mengukur kartu 3, TIDAK dikerjakan sekarang karena
+- **[SELESAI 14 Des 2026] [RINGAN] daftarkan.blade.php — ikon di kotak draf
+  tidak sejajar dengan teksnya.** Terukur ulang sebelum dikerjakan, dan
+  dugaannya meleset sedikit: yang tidak sejajar bukan tombolnya melainkan
+  IKONnya — garis tengahnya 8px di atas garis tengah baris pertama kalimatnya,
+  di 768 maupun 1470. Sebabnya `.dk-kotak` memakai `align-items: flex-start`
+  dan kotak draf satu-satunya `.dk-kotak` yang memuat tombol sebaris; tombol itu
+  membuat baris pertamanya 32px sementara ikonnya 16px. Delapan `.dk-kotak`
+  lain tidak punya tombol dan tidak terkena, jadi aturan bersamanya TIDAK
+  disentuh. Ikonnya dipindah ke dalam kalimatnya — bukan dicocokkan tingginya
+  dengan tombol, angka begitu basi begitu tombolnya berganti ukuran. Terukur 0
+  di 390, 768, dan 1470, termasuk saat kalimatnya membungkus dua baris di 390.
+  Dijaga di `OrchaDaftarkanTataLetakTest`, diuji mutasi.
+
+  Catatan aslinya:
+  Ditemukan saat mengukur kartu 3, TIDAK dikerjakan sekarang karena
   tidak ada hubungannya dengan angka uang dan sudah ada sejak kotak itu dibuat.
   Munculkan: `node tests/browser/ukur.mjs <url> 1470 … periksa-rapi.js 900` pada
   layar Daftarkan Rombongan dengan draf tersimpan. Terjadi: `tombolTakSeragam=1`
