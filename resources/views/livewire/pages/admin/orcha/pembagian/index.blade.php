@@ -402,11 +402,32 @@ Bagi Kursi & Kamar || lemon
         .pbg-pegang-asal { display: block; font-size: .78rem; opacity: .85; }
 
         /* ===== Peringatan ===== */
-        .pbg-awas { display: flex; flex-direction: column; gap: 8px; }
+        /* Beberapa peringatan DUA SEBARIS di kartu lebar.
+
+           Satu kalimat pendek selebar kartu menyisakan 772px kosong di
+           kanannya pada 1600px — terukur. Dengan basis lentur, dua peringatan
+           berbagi baris dan yang ganjil melar menutup sisanya, jadi tidak
+           pernah ada petak yang menganga. */
+        .pbg-awas { display: flex; flex-direction: row; flex-wrap: wrap; gap: 8px; }
+        .pbg-awas > * { flex: 1 1 28rem; min-width: 0; }
+
         .pbg-awas-baris {
-            display: flex; align-items: flex-start; gap: 9px;
+            display: flex; align-items: flex-start; flex-wrap: wrap; gap: 6px 9px;
             padding: 10px 12px; border-radius: 11px; font-size: .82rem; line-height: 1.5;
         }
+
+        /* Keping jenis: yang membuat sepuluh baris kuning bisa dipilah tanpa
+           membaca kalimatnya satu per satu. Warnanya mengikuti stripnya, jadi
+           ia menegaskan — bukan menambah warna baru yang harus dipelajari. */
+        .pbg-awas-jenis {
+            flex: 0 0 auto;
+            padding: 1px 8px; border-radius: 999px;
+            font-size: .68rem; font-weight: 800; letter-spacing: .03em;
+            text-transform: uppercase; white-space: nowrap;
+        }
+        .pbg-awas-baris.is-merah .pbg-awas-jenis { background: #fee2e2; color: #991b1b; }
+        .pbg-awas-baris.is-kuning .pbg-awas-jenis { background: #fef3c7; color: #92400e; }
+        .pbg-awas-pesan { flex: 1 1 14rem; min-width: 0; }
         .pbg-awas-baris.is-merah { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
         .pbg-awas-baris.is-kuning { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
 
@@ -747,6 +768,14 @@ Bagi Kursi & Kamar || lemon
                                 <span class="dsb-kartu-sub">Dihitung dari yang sedang di layar, termasuk yang belum disimpan</span>
                             </span>
                         </div>
+
+                        {{-- Jumlahnya disebut di kepala, bukan dihitung sendiri oleh
+                             pembacanya. Pada rombongan besar daftarnya diringkas jadi
+                             satu baris lipat, dan tanpa angka di kepala tidak ada
+                             tempat lain yang menyebutkan skalanya. --}}
+                        <span class="dsb-lencana {{ collect($peringatan)->contains('jenis', 'kursi_kembar') ? 'is-merah' : 'is-kuning' }}">
+                            {{ count($peringatan) }} perlu diperiksa
+                        </span>
                     </div>
                     <div class="dsb-kartu-isi">
                         {{-- Diringkas dulu, baru bisa dibuka.
@@ -760,6 +789,23 @@ Bagi Kursi & Kamar || lemon
                         @php
                             $awasMerah = collect($peringatan)->where('jenis', 'kursi_kembar')->values();
                             $awasKuning = collect($peringatan)->where('jenis', '!=', 'kursi_kembar')->values();
+
+                            /*
+                             | Jenisnya disebut sebagai keping, bukan dibiarkan
+                             | tersembunyi di dalam kalimat.
+                             |
+                             | Ketiga peringatan ini menuntut tindakan yang BERBEDA —
+                             | yang satu dipindah, yang satu diisi datanya, yang satu
+                             | salah ketik kursi — dan admin yang membaca sepuluh baris
+                             | kuning perlu bisa memilah tanpa membaca kalimatnya satu
+                             | per satu. Datanya memang sudah ada ('jenis'); yang kurang
+                             | cuma menampilkannya.
+                             */
+                            $labelAwas = [
+                                'kamar_campur' => 'Kamar campur',
+                                'kamar_tanpa_kelamin' => 'L/P belum diisi',
+                                'kursi_kembar' => 'Kursi kembar',
+                            ];
                         @endphp
 
                         <div class="pbg-awas">
@@ -773,7 +819,8 @@ Bagi Kursi & Kamar || lemon
                                 @foreach ($awasMerah as $satu)
                                     <div class="pbg-awas-baris is-merah">
                                         <i class="bi bi-x-octagon-fill"></i>
-                                        <span>{{ $satu['pesan'] }}</span>
+                                        <span class="pbg-awas-jenis">{{ $labelAwas[$satu['jenis']] ?? 'Perlu diperiksa' }}</span>
+                                        <span class="pbg-awas-pesan">{{ $satu['pesan'] }}</span>
                                     </div>
                                 @endforeach
                             @endif
@@ -787,8 +834,8 @@ Bagi Kursi & Kamar || lemon
                                     <div class="pbg-awas mt-2">
                                         @foreach ($awasKuning as $satu)
                                             <div class="pbg-awas-baris is-kuning">
-                                                <i class="bi bi-dot"></i>
-                                                <span>{{ $satu['pesan'] }}</span>
+                                                <span class="pbg-awas-jenis">{{ $labelAwas[$satu['jenis']] ?? 'Perlu diperiksa' }}</span>
+                                                <span class="pbg-awas-pesan">{{ $satu['pesan'] }}</span>
                                             </div>
                                         @endforeach
                                     </div>
@@ -797,7 +844,8 @@ Bagi Kursi & Kamar || lemon
                                 @foreach ($awasKuning as $satu)
                                     <div class="pbg-awas-baris is-kuning">
                                         <i class="bi bi-exclamation-triangle-fill"></i>
-                                        <span>{{ $satu['pesan'] }}</span>
+                                        <span class="pbg-awas-jenis">{{ $labelAwas[$satu['jenis']] ?? 'Perlu diperiksa' }}</span>
+                                        <span class="pbg-awas-pesan">{{ $satu['pesan'] }}</span>
                                     </div>
                                 @endforeach
                             @endif

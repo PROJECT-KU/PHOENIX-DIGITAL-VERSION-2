@@ -846,3 +846,55 @@ test('centang Timpa berbentuk sama dengan tombol di sebelahnya, dan menyalanya t
         ->toMatch('/\.pbg-bagi-timpa\s*\{[^}]*border:\s*1px solid var\(--dsb-tepi\)/')
         ->toMatch('/\.pbg-bagi-timpa:has\(input:checked\)\s*\{[^}]*background:\s*#faf5ff/');
 });
+
+test('tiap peringatan menyebut JENISnya, dan jumlahnya disebut di kepala kartu', function () {
+    /*
+     | Terukur sebelum diperbaiki: satu kalimat pendek selebar kartu
+     | menyisakan 772px kosong di kanannya pada 1600px — kartu "Perlu
+     | Diperiksa" jadi kartu paling lapang di layar yang justru paling
+     | mendesak dibaca.
+     |
+     | Yang mengisinya BUKAN hiasan, melainkan keterangan yang datanya memang
+     | sudah ada dan selama ini tersembunyi di dalam kalimat. Ketiga jenis
+     | peringatan ini menuntut tindakan yang BERBEDA — yang satu dipindah,
+     | yang satu diisi datanya, yang satu salah ketik kursi — dan admin yang
+     | membaca sepuluh baris kuning perlu bisa memilah tanpa membaca
+     | kalimatnya satu per satu.
+     |
+     | Jumlahnya naik ke kepala kartu: pada rombongan besar daftarnya
+     | diringkas jadi satu baris lipat, dan tanpa angka di kepala tidak ada
+     | tempat lain yang menyebutkan skalanya.
+     */
+    config()->set('uji.pbg.keadaan', ['peserta' => [
+        orangPembagian('7:0', 'Budi', ['jenis_kelamin' => 'Laki-laki', 'kamar' => '201']),
+        orangPembagian('7:1', 'Siti', ['jenis_kelamin' => 'Perempuan', 'kamar' => '201']),
+    ]]);
+
+    $html = Livewire::actingAs(adminPembagian())
+        ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
+        ->html();
+
+    expect($html)
+        ->toContain('1 perlu diperiksa')
+        ->toContain('class="pbg-awas-jenis"')
+        ->toContain('Kamar campur')
+        ->toContain('class="pbg-awas-pesan"');
+});
+
+test('peringatan berbagi baris di kartu lebar, bukan satu per baris selebar kartu', function () {
+    /*
+     | Dengan basis lentur, dua peringatan berbagi baris dan yang ganjil melar
+     | menutup sisanya — jadi tidak pernah ada petak yang menganga. Terukur
+     | pada tiga peringatan di 1600px: ekor kosong tiap kalimat 56/18/28px,
+     | dari sebelumnya satu kalimat dengan ekor 772px.
+     */
+    $html = Livewire::actingAs(adminPembagian())
+        ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
+        ->html();
+
+    expect($html)
+        ->toMatch('/\.pbg-awas\s*\{[^}]*flex-direction:\s*row/')
+        ->toMatch('/\.pbg-awas > \*\s*\{[^}]*flex:\s*1 1 28rem/')
+        // Bentuk lamanya satu kolom — tiap peringatan selebar kartu.
+        ->not->toMatch('/\.pbg-awas\s*\{[^}]*flex-direction:\s*column/');
+});
