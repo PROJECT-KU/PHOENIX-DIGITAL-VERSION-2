@@ -671,3 +671,62 @@ test('memegang orang sambil ada ubahan menyisakan ruang untuk DUA bilah', functi
     expect($html)->toMatch('/class="dsb pbg-layar[^"]*is-dua-bilah/');
     expect($html)->toMatch('/<div class="pbg-pegang-bilah">/');
 });
+
+test('tombol perbuatan berdiri sebagai kartunya sendiri, bukan di dalam kepala', function () {
+    /*
+     | Permintaan pemilik proyek, sambil menunjuk layar Detail Pendaftaran
+     | sebagai contohnya: tombolnya dibuatkan kartu sendiri.
+     |
+     | Sederet tombol yang berdiri DI DALAM kepala membuat dua hal berbeda
+     | jenis berbagi satu kotak — kepala menjawab "ini layar apa", tombol
+     | menjawab "apa yang bisa saya lakukan". Dan karena kepala layar ini
+     | bergradien berhias bulatan, tombolnya berakhir menumpang di atas
+     | hiasan dengan lebar menganga di kanannya.
+     |
+     | Aturannya SATU dengan layar Detail Pendaftaran (.orcha-bilah di
+     | partials/gaya), bukan salinan kedua yang akan berbeda diam-diam.
+     */
+    $html = Livewire::actingAs(adminPembagian())
+        ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
+        ->html();
+
+    expect($html)->toContain('dsb-kartu orcha-bilah')
+        ->toContain('class="orcha-bilah-isi"');
+
+    /*
+     | Dan kepalanya tidak lagi memuat deret tombol itu.
+     |
+     | Dipotong dari MARKAHNYA (<header class="dsb-hero">), bukan dari
+     | penyebutan pertama "dsb-hero": penyebutan pertama ada di dalam <style>,
+     | dan aturan di sana memang menyebut .dsb-hero-aksi — penjaga yang
+     | menuduh gaya, bukan markah.
+     */
+    $awalKepala = strpos($html, '<header class="dsb-hero">');
+    $kepala = substr($html, $awalKepala, strpos($html, 'dsb-kartu orcha-bilah') - $awalKepala);
+
+    expect($kepala)->not->toContain('dsb-hero-aksi')
+        ->and($kepala)->not->toContain('Cetak Denah Kursi');
+});
+
+test('lima tombolnya sama lebar: jumlah kolom yang habis membagi lima, bukan tiga', function () {
+    /*
+     | Pita bawaan bilah disusun untuk ENAM tombol (layar Detail
+     | Pendaftaran): dua atau tiga sebaris, keduanya habis membagi enam.
+     | Layar ini punya LIMA, dan di kisi bertiga ia jatuh 3 + 2 — dua tombol
+     | baris kedua melar jadi 620px sementara baris pertama 411px. Itu
+     | keluhan "ukuran button nya tidak sama", cuma di layar lain.
+     |
+     | Lima hanya habis dibagi lima dan satu. Ambang 54rem-nya DIUKUR:
+     | "Daftar Pendaftaran" mulai meluber keluar tombolnya pada lebar 153px
+     | dan masih utuh pada 161px — dan karena .dsb-tombol memakai
+     | white-space: nowrap, luberan itu tidak terlihat dari tingginya.
+     */
+    $html = Livewire::actingAs(adminPembagian())
+        ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
+        ->html();
+
+    expect($html)
+        ->toContain('@container bilah-aksi (min-width: 54rem)')
+        ->toMatch('/:has\(> :nth-child\(5\):last-child\) > \.dsb-tombol,[^{]*\{\s*flex: 1 1 calc\(20% - 7px\)/')
+        ->toContain('@container bilah-aksi (max-width: 53.98rem)');
+});

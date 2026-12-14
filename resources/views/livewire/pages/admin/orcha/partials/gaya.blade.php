@@ -5524,6 +5524,116 @@
             min-width: 8.75rem;
         }
     }
+
+    /* ===== BILAH PERBUATAN: kartunya sendiri, bukan di dalam kepala =====
+
+       Sederet tombol yang berdiri DI DALAM kepala membuat dua hal berbeda
+       jenis berbagi satu kotak: kepala menjawab "ini layar apa", tombol
+       menjawab "apa yang bisa saya lakukan". Di layar yang kepalanya
+       bergradien berhias bulatan, tombolnya juga berakhir menumpang di atas
+       hiasan dan menyisakan lebar menganga di kanannya.
+
+       Bentuknya BILAH, bukan kartu isi: padding rendah, tanpa judul, isinya
+       perbuatan saja. Itu yang membedakannya dari kartu, yang di aplikasi ini
+       berarti "ada isi di sini" — dan dulu justru bobot kartu-isi itulah yang
+       membuat bilah pertama dikembalikan ke kepala.
+
+       Aturannya tinggal DI SINI, bukan di layar yang memakainya: layar
+       Pembagian memakai bentuk yang sama, dan dua salinan yang terpisah pasti
+       berbeda jawabannya suatu hari. `.pd-bilah` ikut dicocokkan karena layar
+       Detail Pendaftaran sudah memakai nama itu sejak sebelum aturannya
+       dipindah ke sini. */
+    .orcha-bilah, .pd-bilah {
+        margin-bottom: clamp(16px, 2vw, 22px);
+        container-type: inline-size; container-name: bilah-aksi;
+    }
+
+    .orcha-bilah-isi, .pd-bilah-isi {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+        padding: clamp(11px, 1.3vw, 14px) clamp(13px, 1.5vw, 16px);
+    }
+
+    /* >=1400px: tombolnya MELAR mengisi sisa lebar.
+
+       Dengan lebar sewajarnya, sisa di kanan tombol terakhir menganga makin
+       lebar makin besar layarnya — 92px di 1470, 542px di 1920, 1182px di
+       2560. Sisa itu dibagi rata, jadi lebar tiap tombol tetap sebanding
+       dengan panjang namanya dan tidak ada yang menganga. */
+    @media (min-width: 1400px) {
+        .orcha-bilah-isi > .dsb-tombol,
+        .orcha-bilah-isi > .pd-laci,
+        .pd-bilah-isi > .dsb-tombol,
+        .pd-bilah-isi > .pd-laci { flex: 1 1 auto; min-width: 0; justify-content: center; }
+        .orcha-bilah-isi > .pd-laci > summary,
+        .pd-bilah-isi > .pd-laci > summary { width: 100%; justify-content: center; }
+    }
+
+    /* 768–1399.98px: tiga sebaris, barisnya penuh. */
+    @media (min-width: 768px) and (max-width: 1399.98px) {
+        .orcha-bilah-isi > .dsb-tombol,
+        .orcha-bilah-isi > .pd-laci,
+        .pd-bilah-isi > .dsb-tombol,
+        .pd-bilah-isi > .pd-laci { flex: 1 1 calc(33.333% - 6px); min-width: 0; justify-content: center; }
+        .orcha-bilah-isi > .pd-laci > summary,
+        .pd-bilah-isi > .pd-laci > summary { width: 100%; justify-content: center; }
+    }
+
+    /* <768px: DUA sebaris, bukan satu.
+
+       Basisnya calc(50% - 6px), bukan 50%: jarak 8px di antara keduanya ikut
+       dihitung dari lebar baris. Dengan 50% keduanya berjumlah 100% + 8px dan
+       membungkus satu per baris lagi — gagal dengan cara yang terlihat persis
+       seperti sebelum dibetulkan. */
+    @media (max-width: 767.98px) {
+        .orcha-bilah-isi > .dsb-tombol,
+        .orcha-bilah-isi > .pd-laci,
+        .pd-bilah-isi > .dsb-tombol,
+        .pd-bilah-isi > .pd-laci { flex: 1 1 calc(50% - 6px); min-width: 0; justify-content: center; }
+        .orcha-bilah-isi > .pd-laci > summary,
+        .pd-bilah-isi > .pd-laci > summary { width: 100%; justify-content: center; }
+    }
+
+    @media (max-width: 575.98px) {
+        .orcha-bilah-isi > .dsb-tombol,
+        .pd-bilah-isi > .dsb-tombol { padding-left: 12px; padding-right: 12px; }
+    }
+
+    /* ===== LIMA tombol: jumlah kolomnya harus HABIS MEMBAGI lima =====
+
+       Pita di atas disusun untuk enam tombol (layar Detail Pendaftaran): dua
+       atau tiga sebaris, keduanya habis membagi enam. Layar Pembagian punya
+       LIMA, dan di kisi bertiga ia jatuh 3 + 2 — dua tombol baris kedua lalu
+       melar jadi 620px sementara baris pertama 411px. Itu keluhan yang sama
+       dengan "ukuran button nya tidak sama", cuma di layar lain.
+
+       Lima hanya habis dibagi lima dan satu. Jadi: lima sebaris selama
+       petaknya cukup lebar, dan satu-satu di bawah itu. Tidak ada bentuk
+       ketiga yang bisa sekaligus rata dan penuh.
+
+       Patokannya lebar BILAHNYA sendiri (@container), bukan lebar layar:
+       sidebar 300px baru muncul pada >=1200px, jadi bilah pada layar 1200px
+       lebih sempit daripada bilah pada layar 1100px.
+
+       Ambang 54rem DIUKUR, bukan dipilih dari daftar breakpoint. Tulisan
+       terpanjang di bilah ini ("Daftar Pendaftaran") mulai meluber keluar
+       tombolnya pada lebar tombol 153px dan masih utuh pada 161px —
+       dan karena .dsb-tombol memakai white-space: nowrap, luberan itu TIDAK
+       terlihat dari tingginya: tombolnya tetap 44px sementara hurufnya
+       keluar. Yang menangkapnya scrollWidth > clientWidth. Lima tombol
+       selebar 166px beserta empat jarak 8px butuh 864px = 54rem. */
+    @container bilah-aksi (min-width: 54rem) {
+        .orcha-bilah-isi:has(> :nth-child(5):last-child) > .dsb-tombol,
+        .pd-bilah-isi:has(> :nth-child(5):last-child) > .dsb-tombol {
+            flex: 1 1 calc(20% - 7px); min-width: 0; justify-content: center;
+        }
+    }
+
+    @container bilah-aksi (max-width: 53.98rem) {
+        .orcha-bilah-isi:has(> :nth-child(5):last-child) > .dsb-tombol,
+        .pd-bilah-isi:has(> :nth-child(5):last-child) > .dsb-tombol {
+            flex: 1 1 100%; min-width: 0; justify-content: center;
+        }
+    }
 </style>
 
 {{-- Isian rupiah dirapikan SAAT DIKETIK, di peramban.

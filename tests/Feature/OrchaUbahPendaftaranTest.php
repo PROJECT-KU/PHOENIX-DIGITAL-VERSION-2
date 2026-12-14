@@ -526,13 +526,24 @@ test('bilah perbuatan MENGISI lebarnya di tiap pita, tanpa sisa menganga di kana
         ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 9])
         ->html();
 
+    /*
+     | Dicocokkan pada ATURANNYA, bukan pada urutan pemilihnya.
+     |
+     | Aturan ini kini tinggal di partials/gaya — layar Pembagian memakai
+     | bentuk yang sama, dan dua salinan terpisah pasti berbeda jawabannya
+     | suatu hari. Daftar pemilihnya karena itu memuat .orcha-bilah-isi
+     | SEKALIGUS .pd-bilah-isi, dan pola yang menuntut keduanya berdampingan
+     | persis akan merah setiap kali satu nama ditambahkan — merah yang
+     | menunjuk urutan teks, bukan perilaku.
+     */
+
     // Pita lebar: enam sebaris, tumbuh mengisi sisa.
-    expect($html)->toMatch('/@media \(min-width: 1400px\) \{\s*\n\s*\.pd-bilah-isi > \.dsb-tombol,\s*\n\s*\.pd-bilah-isi > \.pd-laci \{[^}]*flex: 1 1 auto/',
+    expect($html)->toMatch('/@media \(min-width: 1400px\) \{(?:[^{}]|\{[^{}]*\})*?\.pd-bilah-isi > \.pd-laci \{[^}]*flex: 1 1 auto/',
         'tombol di layar lebar kembali memakai lebar sewajarnya — sisa 92px '
         .'di 1470 dan 1182px di 2560 akan menganga lagi di kanan');
 
     // Pita tengah: tiga sebaris, dua baris penuh.
-    expect($html)->toMatch('/@media \(min-width: 768px\) and \(max-width: 1399\.98px\) \{\s*\n\s*\.pd-bilah-isi > \.dsb-tombol,\s*\n\s*\.pd-bilah-isi > \.pd-laci \{[^}]*flex: 1 1 calc\(33\.333% - 6px\)/',
+    expect($html)->toMatch('/@media \(min-width: 768px\) and \(max-width: 1399\.98px\) \{(?:[^{}]|\{[^{}]*\})*?\.pd-bilah-isi > \.pd-laci \{[^}]*flex: 1 1 calc\(33\.333% - 6px\)/',
         'pita tengah hilang — enam tombol akan membungkus 5+1 dan yang '
         .'sendirian melebar sepenuh baris');
 
@@ -545,4 +556,11 @@ test('bilah perbuatan MENGISI lebarnya di tiap pita, tanpa sisa menganga di kana
      */
     expect(substr_count($html, '.pd-bilah-isi > .pd-laci > summary { width: 100%'))->toBe(3,
         'ada pita lebar yang lacinya tidak ikut melebar');
+
+    /*
+     | Dan aturannya memang yang BERSAMA, bukan salinan kedua di layar ini.
+     | Begitu layar ini menulis aturannya sendiri lagi, layar Pembagian yang
+     | memakai bentuk sama akan berbeda diam-diam.
+     */
+    expect($html)->toContain('.orcha-bilah-isi, .pd-bilah-isi {');
 });

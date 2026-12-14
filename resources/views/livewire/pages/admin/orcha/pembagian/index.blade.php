@@ -373,8 +373,21 @@ Bagi Kursi & Kamar || lemon
                     </span>
                 </p>
             </div>
+        </header>
 
-            <div class="dsb-hero-aksi">
+        {{-- ===== BILAH PERBUATAN: kartunya sendiri =====
+
+             Dulu kelima tombol ini berdiri DI DALAM kepala. Dua hal berbeda
+             jenis lalu berbagi satu kotak — kepala menjawab "ini layar apa",
+             tombol menjawab "apa yang bisa saya lakukan" — dan karena kepala
+             layar ini bergradien berhias bulatan, tombolnya berakhir
+             menumpang di atas hiasan dengan lebar menganga di kanannya.
+
+             Bentuk bilahnya sama persis dengan layar Detail Pendaftaran, dan
+             aturannya memang SATU: keduanya memakai .orcha-bilah dari
+             partials/gaya, bukan dua salinan yang akan berbeda diam-diam. --}}
+        <div class="dsb-kartu orcha-bilah">
+            <div class="orcha-bilah-isi">
                 <a href="{{ route('admin.orcha.pendaftaran', array_filter([
                         'rombongan' => $keberangkatan['id'] ?? null,
                     ])) }}" wire:navigate
@@ -420,7 +433,7 @@ Bagi Kursi & Kamar || lemon
                     <i class="bi bi-check2-circle"></i><span>Simpan Pembagian</span>
                 </button>
             </div>
-        </header>
+        </div>
 
         @include('livewire.pages.admin.orcha.partials.galat-dsb')
 

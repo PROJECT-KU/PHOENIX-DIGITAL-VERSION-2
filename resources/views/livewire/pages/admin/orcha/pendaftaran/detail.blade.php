@@ -155,11 +155,11 @@ Detail Pendaftaran || lemon
        Itulah yang dulu membuatnya dipindah ke kepala — bukan karena ia
        berdiri sendiri, melainkan karena ia memakai bobot kartu isi untuk
        sederet tombol. */
-    .pd-bilah { margin-bottom: clamp(16px, 2vw, 22px); }
-    .pd-bilah-isi {
-        display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-        padding: clamp(11px, 1.3vw, 14px) clamp(13px, 1.5vw, 16px);
-    }
+    /* Tata letaknya PINDAH ke partials/gaya: layar Pembagian memakai bentuk
+       yang sama, dan dua salinan yang terpisah pasti berbeda jawabannya suatu
+       hari. Nama .pd-bilah tetap dipakai di sini dan ikut dicocokkan di sana.
+       Yang tinggal di berkas ini hanya yang memang khas layar ini: penjaga
+       laci dan dua tombol yang perlakuannya berbeda. */
 
     /* Keadaan, di sepertiga kanan kepala.
 
@@ -220,22 +220,12 @@ Detail Pendaftaran || lemon
        kanan "Kirim WhatsApp", dan itu yang dipotret pemilik proyek. Sisa itu
        sekarang dibagi rata ke keenam tombol, jadi lebarnya tetap sebanding
        dengan panjang namanya dan tidak ada yang menganga. */
-    @media (min-width: 1400px) {
-        .pd-bilah-isi > .dsb-tombol,
-        .pd-bilah-isi > .pd-laci { flex: 1 1 auto; min-width: 0; justify-content: center; }
-        .pd-bilah-isi > .pd-laci > summary { width: 100%; justify-content: center; }
-    }
 
     /* 768–1399.98px: tiga sebaris, dua baris penuh.
 
        Sepertiga dari 655 (lebar tersempit di pita ini) = 213px, dan nama
        terpanjang — "Bagi Kursi & Kamar" — memakai 190px. Muat tanpa
        memendekkan namanya, jadi di pita ini namanya TIDAK dipendekkan. */
-    @media (min-width: 768px) and (max-width: 1399.98px) {
-        .pd-bilah-isi > .dsb-tombol,
-        .pd-bilah-isi > .pd-laci { flex: 1 1 calc(33.333% - 6px); min-width: 0; justify-content: center; }
-        .pd-bilah-isi > .pd-laci > summary { width: 100%; justify-content: center; }
-    }
 
     /* Di bawah 768px: DUA tombol sebaris, bukan satu.
 
@@ -250,17 +240,11 @@ Detail Pendaftaran || lemon
        membungkus satu per baris lagi — gagal dengan cara yang terlihat persis
        seperti sebelum dibetulkan. Dikurangi 6, bukan 4, supaya pembulatan
        sub-piksel tidak menjatuhkannya kembali. */
-    @media (max-width: 767.98px) {
-        .pd-bilah-isi > .dsb-tombol,
-        .pd-bilah-isi > .pd-laci { flex: 1 1 calc(50% - 6px); min-width: 0; justify-content: center; }
-        .pd-bilah-isi > .pd-laci > summary { width: 100%; justify-content: center; }
-    }
 
     /* Hanya di bawah 576px namanya dipendekkan dan Kembali jadi ikon saja.
        Di 576–767 separuh baris masih ≥231px — nama panjangnya muat, jadi
        tidak ada alasan memendekkannya. */
     @media (max-width: 575.98px) {
-        .pd-bilah-isi > .dsb-tombol { padding-left: 12px; padding-right: 12px; }
 
         /* Kembali menyusut jadi ikon saja — ia jalan keluar, bukan tindakan
            yang dicari orang di layar ini, dan satu baris penuh untuknya
