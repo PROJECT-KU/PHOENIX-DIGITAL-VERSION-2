@@ -530,3 +530,18 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
 - Titipan saldo dicatat sebagai `KonfirmasiPembayaran` berkanal `saldo`, bukan
   `transfer`: tidak ada uang yang berpindah rekening hari itu, dan mencatatnya
   sebagai transfer membuat admin mencari mutasi yang tidak akan pernah ada.
+
+- **[RINGAN] `TataKursi` (Orcha) mengganjal bangku belakang di UJUNG baris** —
+  `['16','17','18','19', null, null]` — sedangkan baris biasa menaruh lorongnya
+  di TENGAH. Akibatnya di lembar cetak kursi ketiga bangku belakang tergambar
+  tepat di kolom lorong.
+  Munculkan: cetak denah kursi untuk bus bertata 2-3 berbangku belakang dan
+    lihat PDF-nya; tujuh angka kerapian tidak menyentuhnya (ini PDF, bukan layar).
+  Terjadi:   di lemon barisnya kini DITANDAI "— Bangku belakang, tanpa lorong —"
+    supaya kolomnya tidak terbaca sebagai posisi sungguhan.
+  Seharusnya: ganjalnya ada di tempat lorongnya berada, jadi petaknya sejajar
+    tanpa perlu kalimat penjelas.
+  Rugi:      cuma kurang rapi — nomor kursinya tetap benar dan `PosisiKursi`
+    tidak pernah mengklaim bangku belakang sebagai jendela maupun lorong. Tidak
+    dikerjakan sekarang karena perbaikannya di Orcha dan menyentuh layar
+    pembagian, bukan hanya lembar cetak.

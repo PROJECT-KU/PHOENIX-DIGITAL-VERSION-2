@@ -617,14 +617,78 @@ Bagi Kursi & Kamar || lemon
             display: grid; gap: 9px; align-items: end; margin-bottom: 9px;
             grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) minmax(0, 1fr) auto;
         }
+        /* Empat kolom sejak baris "Terisi" ditambahkan. Lebarnya ditulis
+           semuanya: kolom tanpa lebar menyerap SELURUH sisa lebar panel, dan
+           lubangnya cuma berpindah tempat — sudah terjadi dua kali di layar
+           lain pada repo ini. */
         .pbg-kamar-baris {
             display: grid; gap: 9px; align-items: end; margin-bottom: 9px;
-            grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+            grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto auto;
         }
         @media (max-width: 575.98px) {
-            .pbg-fasilitas-baris, .pbg-kamar-baris { grid-template-columns: 1fr 1fr; }
+            .pbg-fasilitas-baris { grid-template-columns: 1fr 1fr; }
+            /* Nama kamar selebar baris, lalu isi · terisi · hapus berbagi baris
+               kedua. Dipaksa dua-dua, kolom "Terisi" turun sendirian ke baris
+               ketiga dan tombol hapusnya berakhir di baris keempat — satu baris
+               kamar jadi setinggi empat. */
+            .pbg-kamar-baris { grid-template-columns: minmax(0, 1fr) auto auto; }
+            .pbg-kamar-baris > :first-child { grid-column: 1 / -1; }
         }
         .pbg-deret { display: grid; gap: 9px; align-items: end; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+
+        /* Keterangan blok kamar. Bentuknya sengaja sama dengan .pbg-fasil-kaki
+           dan .pbg-fasil-awas-simpan — ketiganya menjawab "keadaannya sekarang
+           bagaimana", jadi mereka tidak boleh terlihat seperti tiga hal
+           berbeda. */
+        .pbg-blok-kamar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
+            padding: 11px 14px;
+            border-radius: 13px;
+            background: #fdf2f8;
+            border: 1px solid #fbcfe8;
+        }
+        .pbg-blok-teks {
+            flex: 1 1 260px;
+            min-width: 0;
+            margin: 0;
+            font-size: .82rem;
+            line-height: 1.5;
+            color: #831843;
+        }
+        /* Angka terisi. Warnanya tiga tingkat, dan nolnya TIDAK dikelabukan —
+           kamar kosong justru yang paling perlu terlihat saat membagi. */
+        .pbg-terisi {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 54px;
+            height: 48px;
+            padding: 0 10px;
+            border-radius: 11px;
+            font-size: .9375rem;
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+        }
+        /* Label dan angkanya sebaris, dan diratakan TENGAH terhadap kotak isian
+           di sebelahnya. Dibiarkan mengalir sebagai teks biasa, chipnya duduk di
+           garis dasar huruf — 4px lebih tinggi daripada kotak di sampingnya, dan
+           selisih sekecil itu justru yang membuat satu baris terbaca miring tanpa
+           bisa ditunjuk sebabnya. Tujuh angka kerapian tidak menangkapnya: chip
+           ini bukan tombol. */
+        .pbg-terisi-sel {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-height: 48px;
+        }
+        .pbg-terisi-sel .dsb-label { margin: 0; }
+        .pbg-terisi.is-kosong { background: #f1f5f9; color: #475569; }
+        .pbg-terisi.is-sebagian { background: #fef3c7; color: #92400e; }
+        .pbg-terisi.is-penuh { background: #dcfce7; color: #166534; }
     </style>
 
     <div class="dsb pbg-layar @if ($terpilih !== '' && $this->adaUbahan()) is-dua-bilah @endif">
@@ -1326,19 +1390,54 @@ Bagi Kursi & Kamar || lemon
                              dan mengetiknya satu per satu lima belas kali adalah
                              pekerjaan yang paling sering membuat fitur seperti ini
                              tidak dipakai sama sekali. --}}
+                        {{-- Keterangan bloknya, dalam satu kalimat.
+
+                             Admin yang baru pertama membuka rombongan ini melihat
+                             lima belas baris bernomor dan tidak ada satu pun kalimat
+                             yang menyebut itu blok apa. Diturunkan dari kamarnya
+                             sendiri, jadi tidak mungkin berbeda dari kenyataannya —
+                             lihat blokKamar() dan alasan kenapa ini BUKAN kolom. --}}
+                        @php $blok = $this->blokKamar(); $isiKamar = $this->isiKamar(); @endphp
+
+                        @if ($blok)
+                            <div class="pbg-blok-kamar">
+                                <span class="dsb-ikon is-kecil" style="--c: #db2777">
+                                    <i class="bi bi-door-closed-fill"></i>
+                                </span>
+
+                                <p class="pbg-blok-teks">
+                                    Blok yang dipakai sekarang:
+                                    <strong>{{ $blok['awal'] }} sampai {{ $blok['akhir'] }}</strong> —
+                                    {{ $blok['jumlah'] }} kamar, isi {{ $blok['kapasitas'] }} orang.
+                                    Isian di bawah sudah mengikutinya.
+                                </p>
+                            </div>
+                        @endif
+
                         <div class="pbg-deret mb-3">
                             <div>
                                 <label class="dsb-label">Nomor awal</label>
+                                {{-- value= ditulis, bukan diserahkan ke wire:model saja.
+
+                                     Tanpa itu ketiga isian ini terbit KOSONG pada
+                                     muatan pertama, dan kalimat "Isian di bawah sudah
+                                     mengikutinya" tepat di atasnya jadi bohong — yang
+                                     persis membatalkan gunanya bagi admin yang baru
+                                     pertama membuka rombongan ini. Tidak terlihat dari
+                                     tujuh angka; ketahuan dari potretnya. --}}
                                 <input type="text" class="dsb-isian" maxlength="20"
-                                    wire:model="deretAwal" placeholder="201">
+                                    wire:model="deretAwal" placeholder="201"
+                                    value="{{ $deretAwal }}">
                             </div>
                             <div>
                                 <label class="dsb-label">Berapa kamar</label>
-                                <input type="number" min="1" max="60" class="dsb-isian" wire:model="deretJumlah">
+                                <input type="number" min="1" max="60" class="dsb-isian"
+                                    wire:model="deretJumlah" value="{{ $deretJumlah }}">
                             </div>
                             <div>
                                 <label class="dsb-label">Isi per kamar</label>
-                                <input type="number" min="1" max="12" class="dsb-isian" wire:model="deretKapasitas">
+                                <input type="number" min="1" max="12" class="dsb-isian"
+                                    wire:model="deretKapasitas" value="{{ $deretKapasitas }}">
                             </div>
                             <div>
                                 <button type="button" class="dsb-tombol is-lembut" style="--ikon: #db2777"
@@ -1362,10 +1461,29 @@ Bagi Kursi & Kamar || lemon
                                         wire:model="kamar.{{ $urutan }}.kapasitas"
                                         value="{{ $satu['kapasitas'] ?? '' }}">
                                 </div>
+                                <div class="pbg-terisi-sel">
+                                    {{-- "Yang sudah kebagi mana" dijawab DI SINI.
+
+                                         Sebelumnya jawabannya cuma ada di papan kamar
+                                         di bawah, jadi admin harus menutup panel,
+                                         melihat, lalu membukanya lagi sambil
+                                         mengingat-ingat — dan yang paling mudah
+                                         terlewat justru kamar yang masih kosong. --}}
+                                    <label class="dsb-label">Terisi</label>
+                                    @php
+                                        $terisi = (int) ($isiKamar[trim((string) ($satu['nama'] ?? ''))] ?? 0);
+                                        $muat = (int) ($satu['kapasitas'] ?? 0);
+                                    @endphp
+                                    <span class="pbg-terisi {{ $terisi === 0 ? 'is-kosong' : ($terisi >= $muat && $muat > 0 ? 'is-penuh' : 'is-sebagian') }}">
+                                        {{ $terisi }}/{{ $muat ?: '—' }}
+                                    </span>
+                                </div>
                                 <div>
                                     <button type="button" class="orcha-hapus-baris"
                                         wire:click="hapusKamar({{ $urutan }})"
-                                        title="Hapus kamar ini dari daftar">
+                                        title="{{ $terisi > 0
+                                            ? 'Kamar ini masih berisi '.$terisi.' orang — menghapusnya mengeluarkan mereka'
+                                            : 'Hapus kamar ini dari daftar' }}">
                                         <i class="bi bi-trash3"></i>
                                     </button>
                                 </div>

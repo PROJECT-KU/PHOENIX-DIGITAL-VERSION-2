@@ -1258,3 +1258,197 @@ test('peringatan HILANG setelah disimpan, dan baris bernama kosong tidak menahan
     // Kalimatnya, bukan nama kelasnya: kelasnya selalu ada di <style> inline.
     expect($layar->html())->not->toContain('Angka dan daftar di kartu ini baru ada di layar');
 });
+
+/*
+ |--------------------------------------------------------------------------
+ | Blok kamar: keterangannya tidak boleh hilang saat halaman dimuat ulang
+ |--------------------------------------------------------------------------
+ |
+ | Keluhan pemilik proyek: "pembagian kamar masih hilang saat di refresh jadi
+ | di sembunyikan sehingga admin repot harus menulis mulai kamar berapa dan
+ | yang sudah ke bagi mana dll. padahal jika ada admin baru otomatis akan
+ | membingungkan."
+ |
+ | Yang hilang bukan kamarnya — kamarnya tersimpan di Orcha. Yang hilang
+ | KETERANGANNYA: isian "mulai kamar berapa" dikosongkan sesudah dipakai, jadi
+ | lima belas baris bernomor berdiri tanpa satu kalimat pun yang menyebut itu
+ | blok apa, dan admin berikutnya harus menyusunnya kembali di kepalanya.
+ */
+
+test('isian deret TIDAK dikosongkan sesudah dipakai, melainkan mengikuti kamarnya', function () {
+    /*
+     | Sebelum ini `tambahDeretKamar()` menutup dengan `$this->deretAwal = ''`.
+     | Akibatnya persis keluhan di atas: begitu tombolnya ditekan, satu-satunya
+     | tempat yang menyebut "blok 201" jadi kosong.
+     |
+     | Yang diuji bukan "isiannya masih terisi" — itu akan lulus hampa, karena
+     | nilainya memang baru saja DIKETIK oleh uji ini sendiri. Yang diuji
+     | isiannya DITURUNKAN ULANG dari kamar yang ada sekarang: diketik "mulai
+     | 203, 2 kamar", hasilnya 201..204, dan isiannya harus berbunyi 201 dan 4
+     | — angka yang tidak pernah diketik siapa pun.
+     */
+    Livewire::actingAs(adminPembagian())
+        ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
+        // Bawaan fixture: 201 dan 202, isi 2.
+        ->set('deretAwal', '203')
+        ->set('deretJumlah', 2)
+        ->set('deretKapasitas', 2)
+        ->call('tambahDeretKamar')
+        ->assertSet('deretAwal', '201')
+        ->assertSet('deretJumlah', 4)
+        ->assertSet('deretKapasitas', 2);
+});
+
+test('blok kamar terbaca ulang saat layar dimuat, bukan hanya sesudah tombolnya ditekan', function () {
+    /*
+     | Inilah bagian yang menjawab "admin baru akan kebingungan": ia tidak
+     | pernah menekan tombolnya sama sekali — ia hanya membuka halamannya.
+     */
+    config()->set('uji.pbg.keadaan', ['kamar' => [
+        ['nama' => '401', 'kapasitas' => 4],
+        ['nama' => '402', 'kapasitas' => 4],
+        ['nama' => '403', 'kapasitas' => 4],
+    ]]);
+
+    Livewire::actingAs(adminPembagian())
+        ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
+        ->assertSet('deretAwal', '401')
+        ->assertSet('deretJumlah', 3)
+        ->assertSet('deretKapasitas', 4)
+        ->assertSee('401')
+        ->assertSee('403');
+});
+
+test('keterangan bloknya DIAM kalau kamarnya memang bukan deret', function () {
+    /*
+     | "Melati", "Kenanga", "Anggrek" memang bukan blok bernomor. Mengarang
+     | keterangan blok untuknya lebih buruk daripada tidak berkata apa-apa —
+     | kalimat yang salah dipercaya, ketiadaan kalimat tidak.
+     |
+     | Lompatan nomor diuji di sini juga: 201, 202, 205 BUKAN "201 sampai 205".
+     | Menyebutnya begitu membuat admin mengira dua kamar yang tidak ada sedang
+     | menunggu diisi.
+     */
+    $layar = Livewire::actingAs(adminPembagian())
+        ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11]);
+
+    $komponen = $layar->instance();
+
+    $komponen->kamar = [
+        ['nama' => 'Melati', 'kapasitas' => 2],
+        ['nama' => 'Kenanga', 'kapasitas' => 2],
+    ];
+    expect($komponen->blokKamar())->toBeNull();
+
+    $komponen->kamar = [
+        ['nama' => '201', 'kapasitas' => 2],
+        ['nama' => '202', 'kapasitas' => 2],
+        ['nama' => '205', 'kapasitas' => 2],
+    ];
+    expect($komponen->blokKamar())->toBeNull();
+
+    // Kapasitas campur tidak bisa disebut "isi per kamar" dengan satu angka.
+    $komponen->kamar = [
+        ['nama' => '201', 'kapasitas' => 2],
+        ['nama' => '202', 'kapasitas' => 4],
+    ];
+    expect($komponen->blokKamar())->toBeNull();
+
+    // "7" bersama "07" bukan deret yang sama walau angkanya berurutan.
+    $komponen->kamar = [
+        ['nama' => '07', 'kapasitas' => 2],
+        ['nama' => '8', 'kapasitas' => 2],
+    ];
+    expect($komponen->blokKamar())->toBeNull();
+
+    // Dan yang MEMANG blok tetap terbaca, supaya penjaga di atas tidak lulus
+    // hampa hanya karena blokKamar() selalu null.
+    $komponen->kamar = [
+        ['nama' => 'A-07', 'kapasitas' => 2],
+        ['nama' => 'A-08', 'kapasitas' => 2],
+        ['nama' => 'A-09', 'kapasitas' => 2],
+    ];
+    expect($komponen->blokKamar())->toMatchArray([
+        'awal' => 'A-07', 'akhir' => 'A-09', 'jumlah' => 3, 'kapasitas' => 2,
+    ]);
+});
+
+test('"yang sudah kebagi mana" terjawab di panel Atur, termasuk yang BELUM disimpan', function () {
+    /*
+     | Dihitung dari peserta() dan bukan dari data['peserta'], supaya kamar
+     | yang baru saja diisi tidak terbaca masih kosong. Kamar yang terbaca
+     | kosong padahal sudah diisi adalah kamar yang diisi orang kedua.
+     */
+    config()->set('uji.pbg.keadaan', [
+        'kamar' => [['nama' => '201', 'kapasitas' => 2], ['nama' => '202', 'kapasitas' => 2]],
+        'peserta' => [
+            orangPembagian('7:0', 'Budi', ['jenis_kelamin' => 'Laki-laki', 'kamar' => '201']),
+            orangPembagian('7:1', 'Siti', ['jenis_kelamin' => 'Perempuan']),
+        ],
+    ]);
+
+    $layar = Livewire::actingAs(adminPembagian())
+        ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11]);
+
+    expect($layar->instance()->isiKamar())->toBe(['201' => 1]);
+
+    // Siti dimasukkan ke 201 tapi BELUM disimpan ke Orcha.
+    $layar->set('ubahan.7:1.kamar', '201');
+
+    expect($layar->instance()->isiKamar())->toBe(['201' => 2]);
+});
+
+test('keterangan blok muncul di layar dengan angka yang benar', function () {
+    config()->set('uji.pbg.keadaan', ['kamar' => [
+        ['nama' => '201', 'kapasitas' => 2],
+        ['nama' => '202', 'kapasitas' => 2],
+        ['nama' => '203', 'kapasitas' => 2],
+    ]]);
+
+    Livewire::actingAs(adminPembagian())
+        ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
+        // Keterangannya ada di dalam panel Atur — di situlah kamarnya diubah.
+        ->set('bukaFasilitas', true)
+        ->assertSee('Blok yang dipakai sekarang')
+        ->assertSeeHtml('<strong>201 sampai 203</strong>')
+        ->assertSee('3 kamar, isi 2 orang');
+});
+
+test('isian deret terbit SUDAH TERISI, bukan hanya terisi di belakang layar', function () {
+    /*
+     | Cacat yang tidak tersentuh tujuh angka kerapian dan ketahuan dari
+     | potretnya: ketiga isian deret ditulis tanpa atribut `value`, jadi
+     | nilainya hidup hanya di sisi server. Hasilnya kalimat "Isian di bawah
+     | sudah mengikutinya" berdiri tepat di atas tiga kotak KOSONG — yang
+     | persis membatalkan gunanya bagi admin yang baru pertama membuka
+     | rombongan ini.
+     */
+    config()->set('uji.pbg.keadaan', ['kamar' => [
+        ['nama' => '201', 'kapasitas' => 2],
+        ['nama' => '202', 'kapasitas' => 2],
+        ['nama' => '203', 'kapasitas' => 2],
+    ]]);
+
+    $html = Livewire::actingAs(adminPembagian())
+        ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
+        ->set('bukaFasilitas', true)
+        ->html();
+
+    /*
+     | Diperiksa PER TAG, bukan sebagai potongan teks di mana pun. `value="201"`
+     | juga ada di baris kamar 201, jadi penjaga yang cuma mencari potongan itu
+     | tetap hijau walaupun isian deretnya kosong — sudah terjadi pada percobaan
+     | pertama penjaga ini.
+     */
+    $nilai = function (string $model) use ($html): ?string {
+        if (! preg_match('/<input[^>]*wire:model="'.$model.'"[^>]*>/', $html, $tag)) {
+            return null;
+        }
+
+        return preg_match('/\svalue="([^"]*)"/', $tag[0], $v) ? $v[1] : null;
+    };
+
+    expect($nilai('deretAwal'))->toBe('201');
+    expect($nilai('deretJumlah'))->toBe('3');
+    expect($nilai('deretKapasitas'))->toBe('2');
+});

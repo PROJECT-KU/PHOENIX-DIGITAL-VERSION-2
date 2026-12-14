@@ -80,6 +80,10 @@ class OrchaPembagianRombongan extends Component
         $this->kamar = $this->data['kamar'] ?? [];
         $this->ubahan = [];
         $this->terpilih = '';
+
+        // Isian deretnya mengikuti kamar yang tersimpan, jadi memuat ulang
+        // halaman tidak menghapus keterangan bloknya.
+        $this->selaraskanDeret();
     }
 
     /**
@@ -534,7 +538,10 @@ class OrchaPembagianRombongan extends Component
             $ditambah++;
         }
 
-        $this->deretAwal = '';
+        // Isiannya TIDAK dikosongkan, melainkan diturunkan ulang dari kamar yang
+        // ada sekarang. Dikosongkan, admin kehilangan keterangan blok yang baru
+        // saja ia buat — dan admin berikutnya tidak pernah melihatnya sama sekali.
+        $this->selaraskanDeret();
 
         $this->dispatch('order-updated', message: $ditambah === $jumlah
             ? $ditambah.' kamar ditambahkan. Jangan lupa Simpan Kendaraan & Kamar.'
@@ -557,6 +564,11 @@ class OrchaPembagianRombongan extends Component
             $this->data['petak'] = $balasan['data']['petak'] ?? ($this->data['petak'] ?? []);
             $this->kendaraan = $this->data['kendaraan'];
             $this->kamar = $this->data['kamar'];
+
+            // Keterangan bloknya mengikuti apa yang BARU SAJA tersimpan, bukan
+            // apa yang tadi diketik — kalau Orcha membuang satu baris, isiannya
+            // harus ikut menyusut supaya tidak menjanjikan kamar yang tidak ada.
+            $this->selaraskanDeret();
 
             $this->dispatch('order-updated',
                 message: $balasan['pesan'] ?? 'Kendaraan dan kamar tersimpan.');
@@ -711,6 +723,130 @@ class OrchaPembagianRombongan extends Component
     public function peringatan(): array
     {
         return PembagianPeriksa::periksa($this->peserta());
+    }
+
+    /**
+     * Blok kamar yang terbaca dari kamar yang BENAR-BENAR ada.
+     *
+     * Kenapa diturunkan, bukan disimpan sebagai kolom sendiri: kolom "mulai
+     * kamar berapa" adalah sumber kebenaran KEDUA, dan dua sumber yang
+     * menjawab pertanyaan sama pasti berselisih suatu hari — admin menghapus
+     * kamar 201 dari daftarnya, kolomnya tetap berbunyi "mulai 201", dan yang
+     * dipercaya orang berikutnya adalah kalimat yang salah. Diturunkan dari
+     * daftarnya, keterangan ini tidak mungkin berbeda dari kenyataannya.
+     *
+     * Bentuknya persis kendaraan dibalik: di sana yang disimpan tatanannya dan
+     * petak kursinya diturunkan; di sini yang disimpan kamarnya dan keterangan
+     * bloknya yang diturunkan. Kedua arah sama-sama menjaga satu sumber saja.
+     *
+     * Mengembalikan null kalau namanya bukan deret bernomor berurutan dengan
+     * awalan yang sama — "Melati", "Kenanga", "Anggrek" memang bukan blok, dan
+     * mengarang keterangan blok untuknya lebih buruk daripada diam.
+     *
+     * @return array{awalan: string, awal: string, akhir: string, jumlah: int, kapasitas: int}|null
+     */
+    public function blokKamar(): ?array
+    {
+        $baris = collect($this->kamar)
+            ->map(fn ($satu) => [
+                'nama' => trim((string) ($satu['nama'] ?? '')),
+                'kapasitas' => (int) ($satu['kapasitas'] ?? 0),
+            ])
+            ->filter(fn ($satu) => $satu['nama'] !== '' && $satu['kapasitas'] > 0)
+            ->values();
+
+        if ($baris->count() < 2) {
+            return null;
+        }
+
+        // Kapasitasnya harus seragam: blok yang isinya campur 2 dan 4 orang
+        // tidak bisa disebut "isi per kamar" dengan satu angka.
+        if ($baris->pluck('kapasitas')->unique()->count() !== 1) {
+            return null;
+        }
+
+        $awalan = null;
+        $angka = [];
+        $lebar = null;
+
+        foreach ($baris as $satu) {
+            if (! preg_match('/^(\D*)(\d+)$/u', $satu['nama'], $cocok)) {
+                return null;
+            }
+
+            $awalan ??= $cocok[1];
+            $lebar ??= strlen($cocok[2]);
+
+            // Awalan dan lebar angkanya harus sama — "201" dan "A-07" dalam
+            // satu daftar bukan satu blok, dan "7" bersama "07" bukan deret
+            // yang sama walau angkanya berurutan.
+            if ($cocok[1] !== $awalan || strlen($cocok[2]) !== $lebar) {
+                return null;
+            }
+
+            $angka[] = (int) $cocok[2];
+        }
+
+        sort($angka);
+
+        // Harus BERURUTAN tanpa lompatan. 201, 202, 205 bukan "201 sampai 205":
+        // menyebutnya begitu membuat admin mengira dua kamar yang tidak ada
+        // sedang menunggu diisi.
+        foreach ($angka as $i => $n) {
+            if ($n !== $angka[0] + $i) {
+                return null;
+            }
+        }
+
+        return [
+            'awalan' => $awalan,
+            'awal' => $awalan.str_pad((string) $angka[0], $lebar, '0', STR_PAD_LEFT),
+            'akhir' => $awalan.str_pad((string) end($angka), $lebar, '0', STR_PAD_LEFT),
+            'jumlah' => count($angka),
+            'kapasitas' => $baris->first()['kapasitas'],
+        ];
+    }
+
+    /**
+     * Mengisi ketiga isian deret dari blok yang terbaca sekarang.
+     *
+     * Tanpa ini, memuat ulang halaman mengembalikan isiannya ke kosong/10/2 —
+     * dan admin harus mengingat sendiri blok mana yang sedang dipakai. Admin
+     * yang baru pertama membuka rombongan ini tidak punya apa pun untuk
+     * diingat.
+     */
+    private function selaraskanDeret(): void
+    {
+        $blok = $this->blokKamar();
+
+        if (! $blok) {
+            return;
+        }
+
+        $this->deretAwal = $blok['awal'];
+        $this->deretJumlah = $blok['jumlah'];
+        $this->deretKapasitas = $blok['kapasitas'];
+    }
+
+    /**
+     * Berapa orang yang sudah menempati tiap kamar, menurut keadaan di layar.
+     *
+     * Dipakai di panel Atur supaya pertanyaan "yang sudah kebagi mana" terjawab
+     * di tempat kamarnya diubah — bukan dengan menutup panel dulu, melihat
+     * papan kamar di bawah, lalu membukanya lagi dan mengingat-ingat.
+     *
+     * Dihitung dari peserta(), jadi perubahan yang belum disimpan ikut
+     * terhitung: kamar yang baru saja diisi tidak boleh terbaca masih kosong.
+     *
+     * @return array<string, int>
+     */
+    public function isiKamar(): array
+    {
+        return collect($this->peserta())
+            ->map(fn ($satu) => trim((string) ($satu['kamar'] ?? '')))
+            ->filter(fn ($nama) => $nama !== '')
+            ->countBy()
+            ->all();
     }
 
     public function render()
