@@ -59,19 +59,6 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
 ### Uang
 
 ```
-[BERAT] Orcha: app/Models/OpenTrip/Pembatalan.php — pengembalian dana tidak punya ANGKA, TANGGAL, maupun BUKTI
-  Munculkan: buka detail pembatalan yang statusnya 'dana_dikirim' di lemon
-  Terjadi:   yang tersimpan cuma status. Berapa yang benar-benar ditransfer,
-             kapan, oleh siapa, dan buktinya — tidak ada kolomnya
-  Seharusnya: nominal_dikembalikan, dikembalikan_pada, bukti_transfer,
-             dicatat_oleh; dan statusnya tidak boleh bisa jadi 'dana_dikirim'
-             tanpa ketiganya
-  Rugi:      uang keluar tanpa jejak. Pelanggan menagih kedua kali dan tidak
-             ada satu pun angka yang bisa membantahnya — persis cacat yang
-             melahirkan tabel titipan saldo
-```
-
-```
 [SEDANG] lemon: tidak ada satu pun layar untuk ANTREAN PENGINGAT pelunasan
   Munculkan: cari "pengingat" di menu Orcha
   Terjadi:   Orcha menyimpan pengingat_pelunasan_pada per pendaftaran dan
@@ -383,6 +370,53 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
     transfer manual, sehingga baris DOKU-nya tetap `menunggu` dan tetap bisa
     dibayar) belum diberi peringatan sendiri. Uji `TagihanDokuHidupTest`
     sengaja tidak menuntutnya.
+
+- **[SELESAI 15 Des 2026] [BERAT] Pengembalian dana pembatalan tidak punya
+  ANGKA, TANGGAL, maupun BUKTI.** Keempat kolom yang catatan ini sebut dipasang
+  di `tbl_pembatalan` (`nominal_dikembalikan`, `dikembalikan_pada`,
+  `bukti_transfer`, `dicatat_oleh`), dan status `dana_dikirim` kini DITOLAK 422
+  selama ketiganya belum tercatat. Endpoint barunya
+  `POST /api/v1/pembatalan/{id}/pengembalian`; layar lemon mendapat kartu
+  **Pengembalian Dana** yang mencatat sekaligus menampilkan jejaknya.
+
+  Tiga hal yang catatan aslinya belum sebut dan menentukan bentuknya:
+
+  1. **Bukti TIDAK dituntut saat nominalnya Rp 0.** Tidak ada transfer untuk
+     dibuktikan, dan menuntutnya memaksa admin mengunggah berkas karangan
+     supaya statusnya bisa maju — jejak palsu lebih berbahaya daripada tidak
+     ada jejak, karena ia dipercaya oleh orang berikutnya yang membacanya.
+  2. **Nominalnya dipagari agar tidak melebihi yang pernah DIBAYAR.** Satu nol
+     kelebihan mengubah 1.500.000 jadi 15.000.000, dan uangnya sudah berangkat
+     sebelum ada yang membaca ulang angkanya. Hanya server yang tahu angka itu,
+     jadi batasnya sengaja TIDAK ditiru di layar.
+  3. **`dicatat_oleh` disimpan di BARISNYA**, bukan hanya di jejak audit —
+     jejak audit bisa terpangkas prune, sedangkan pertanyaan "siapa yang
+     memutuskan transfer ini" datang berbulan-bulan kemudian.
+
+  Dua uji lama ikut DIPERBARUI, bukan dilonggarkan: `SelaraskanPembatalanTest`
+  dan `ApiDashboardTest` memakai `dana_dikirim` sebagai status yang kebetulan
+  mudah, dan keduanya kini mencatat jejaknya lebih dulu.
+
+  Delapan penjaga baru di `tests/Feature/ApiPengembalianDanaPembatalanTest.php`,
+  diuji mutasi: mencopot pagar status → 1 merah, mencopot batas "tidak melebihi
+  yang dibayar" → 1 merah, mencopot kewajiban bukti → 1 merah, dipulihkan →
+  8 hijau. Enam penjaga di sisi lemon.
+
+  Dua cacat ditemukan saat mengerjakannya, keduanya sudah diperbaiki:
+  `catch (App\Services\OrchaTidakTerjangkau)` menyebut kelas yang tidak ada
+  sehingga tidak akan pernah cocok — ditangkap `OrchaGalatTertangkapTest`, dan
+  sekarang ada uji yang benar-benar MENJALANKAN jalur gagalnya; dan peringatan
+  "ditolak selama ketiganya belum tercatat" tetap tergambar di bawah jejak yang
+  menunjukkan ketiganya sudah tercatat — ketahuan dari melihat tangkapannya,
+  ketujuh angka alat ukur tidak menyentuh isi kalimat.
+
+  Ukur: 390/768/1280/1600 pada tiga ragam (belum tercatat / tercatat / Rp 0) —
+  tujuh angka 0, tanpa baris TIDAK SAH. Orcha 2367 hijau, lemon 3739 hijau
+  dengan 7 merah Breeze yang sudah lama ada.
+
+  **Sengaja TIDAK dibangun:** penarikan kembali catatan pengembalian (butuh
+  alur persetujuan sendiri), dan pengembalian bertahap/cicilan — satu
+  pembatalan satu transfer. Menyimpan lagi MENIMPA, dan layarnya menyebut itu.
 
 - **[SELESAI 14 Des 2026] [SEDANG] phpunit.xml — seluruh suite MATI di tengah
   pada 256M bawaan PHP CLI.** `<ini name="memory_limit" value="1G"/>` dipasang di

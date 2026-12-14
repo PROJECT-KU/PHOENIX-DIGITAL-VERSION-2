@@ -2,8 +2,10 @@
 
 namespace App\Livewire\Pages\Admin\Orcha\Pembatalan;
 
+use App\Exceptions\OrchaTidakTerjangkau;
 use App\Livewire\Pages\Admin\Orcha\Concerns\MemanggilOrcha;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 /**
  * Satu pengajuan pembatalan, lengkap dengan dasar perhitungannya.
@@ -16,7 +18,7 @@ use Livewire\Component;
  */
 class OrchaPembatalanDetail extends Component
 {
-    use MemanggilOrcha;
+    use MemanggilOrcha, WithFileUploads;
 
     public int $pembatalanId;
 
@@ -34,6 +36,20 @@ class OrchaPembatalanDetail extends Component
      * langkah pertamanya.
      */
     public string $potongan = '';
+
+    /**
+     * Transfer pengembaliannya: berapa, kapan, buktinya.
+     *
+     * Dipisahkan dari $potongan dengan sengaja. Potongan adalah NIAT dan boleh
+     * berubah berkali-kali; ketiga medan ini adalah PERISTIWA — uang yang sudah
+     * berangkat. Satu tombol yang menyimpan keduanya sekaligus membuat angka
+     * transfer ikut tertulis setiap kali admin membetulkan potongannya.
+     */
+    public string $nominalKembali = '';
+
+    public string $tanggalKembali = '';
+
+    public $buktiKembali = null;
 
     /** Data pengajuan yang sedang dibuka; diisi ulang tiap kali digambar. */
     public array $data = [];
@@ -60,6 +76,62 @@ class OrchaPembatalanDetail extends Component
     public function updatedPotongan(): void
     {
         $this->potongan = number_format($this->angka($this->potongan), 0, ',', '.');
+    }
+
+    public function updatedNominalKembali(): void
+    {
+        $this->nominalKembali = number_format($this->angka($this->nominalKembali), 0, ',', '.');
+    }
+
+    /**
+     * Mencatat transfer pengembaliannya di Orcha.
+     *
+     * Berkasnya dikirim bernama 'bukti', bukan 'gambar' bawaan kirim(): yang
+     * diunggah di sini sering kwitansi PDF, dan medan bernama "gambar" yang
+     * menerima PDF adalah nama yang berbohong kepada orang berikutnya yang
+     * membaca endpoint-nya.
+     */
+    public function catatPengembalian(): void
+    {
+        /*
+         | Divalidasi di sini DAN di Orcha, dan itu bukan pengulangan sia-sia:
+         | yang di sini menahan salah ketik sebelum berkasnya terkirim, yang di
+         | Orcha menahan muatan yang tidak pernah melewati layar ini sama
+         | sekali. Batas "tidak melebihi yang pernah dibayar" sengaja TIDAK
+         | ditiru di sini — hanya server yang tahu angkanya dengan pasti, dan
+         | menyalinnya ke layar berarti dua sumber kebenaran yang bisa berbeda.
+         */
+        $this->validate([
+            'tanggalKembali' => 'required|date',
+            'buktiKembali' => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
+        ], [], [
+            'tanggalKembali' => 'tanggal transfer',
+            'buktiKembali' => 'bukti transfer',
+        ]);
+
+        try {
+            $this->orcha()->kirim(
+                "/pembatalan/{$this->pembatalanId}/pengembalian",
+                [
+                    'nominal_dikembalikan' => $this->angka($this->nominalKembali),
+                    'dikembalikan_pada' => $this->tanggalKembali,
+                ],
+                $this->buktiKembali,
+                [],
+                'bukti',
+            );
+
+            \App\Support\HitunganOrcha::lupakanSemua();
+            cache()->forget('orcha.perlu-ditindak');
+
+            // Berkasnya dilepas supaya menekan tombolnya dua kali tidak
+            // mengunggah lembar yang sama untuk kedua kalinya.
+            $this->buktiKembali = null;
+
+            $this->dispatch('order-updated', message: 'Pengembalian dana tercatat.');
+        } catch (OrchaTidakTerjangkau $e) {
+            $this->dispatch('toast-error', message: $e->getMessage());
+        }
     }
 
     /** "1.500.000" -> 1500000. Kosong berarti nol, bukan null. */
@@ -196,6 +268,21 @@ class OrchaPembatalanDetail extends Component
                 ?? ($this->data['perkiraan']['usulan'] ?? 0);
 
             $this->potongan = number_format((int) $awal, 0, ',', '.');
+
+            /*
+             | Isian transfernya berangkat dari yang SUDAH tercatat kalau ada,
+             | dan dari hitungan pengembalian kalau belum. Tanggalnya hari ini,
+             | karena transfer dicatat pada hari ia dikirim — bukan dikosongkan
+             | dan membuat admin mengetik tanggal hari ini satu per satu.
+             */
+            $kembali = $this->data['pengembalian'] ?? [];
+
+            $this->nominalKembali = number_format(
+                (int) ($kembali['nominal'] ?? ($this->data['perkiraan']['kembali'] ?? 0)),
+                0, ',', '.',
+            );
+
+            $this->tanggalKembali = (string) ($kembali['pada'] ?? now()->toDateString());
         }
 
         return view('livewire.pages.admin.orcha.pembatalan.detail', [

@@ -10,6 +10,10 @@ Detail Pembatalan || lemon
         : null;
 
     $p = $pembatalan['perkiraan'] ?? null;
+
+    // Jejak transfer pengembaliannya. Dipisahkan dari $p dengan sengaja:
+    // $p adalah perkiraan yang boleh berubah, ini peristiwa yang sudah terjadi.
+    $kembali = $pembatalan['pengembalian'] ?? [];
     $pesanan = $pembatalan['pesanan'] ?? null;
     $rekening = $pembatalan['rekening'] ?? [];
 
@@ -139,6 +143,44 @@ Detail Pembatalan || lemon
             letter-spacing: .04em; text-transform: uppercase;
         }
         .pb-belum-simpan[hidden] { display: none; }
+
+        /* ===== Pengembalian dana ===== */
+        .pb-lencana-tercatat {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: #dcfce7;
+            color: #166534;
+            font-size: .74rem;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+        /* Keempat butirnya melar sama rata dan membungkus — bukan grid empat
+           kolom tetap. Di 390px empat kolom menyisakan ±85px per butir, dan
+           angka rupiahnya pecah dua baris; pembacanya menduga digit yang
+           hilang, lalu memakainya untuk menjawab tagihan pelanggan. */
+        .pb-jejak {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px 18px;
+            margin-bottom: 16px;
+            padding: 14px 16px;
+            border-radius: 13px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+        }
+        .pb-jejak-butir {
+            flex: 1 1 11rem;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .pb-jejak-angka { font-size: 1.0625rem; color: #166534; }
+        .pb-wajib { color: #dc2626; font-weight: 800; }
+        .pb-galat { margin-top: 5px; font-size: .78rem; color: #b91c1c; }
 
         /* Pilihan status berdampingan, bukan daftar turun: menyetujui dan
            menolak adalah dua tindakan yang berbeda akibatnya, dan yang
@@ -584,6 +626,167 @@ Detail Pembatalan || lemon
             {{-- ============ TINDAK LANJUT ============ --}}
             <section class="dsb-bagian">
                 <div class="dsb-rak">
+                    {{-- ===== PENGEMBALIAN DANA =====
+
+                         Kartu tersendiri, dan letaknya SEBELUM Tindak Lanjut dengan
+                         sengaja: urutan bacanya jadi hitung → transfer → putuskan
+                         statusnya. Status "Dana dikirim" ditolak Orcha selama kartu ini
+                         belum diisi, jadi menaruhnya sesudah Tindak Lanjut berarti admin
+                         membaca penolakan lebih dulu dan baru mencari tempat mengisinya.
+
+                         Dipisahkan dari potongan karena keduanya hal yang berbeda:
+                         potongan adalah niat dan boleh berubah berkali-kali, ini
+                         peristiwa — uang yang sudah berangkat. --}}
+                    <div class="dsb-kartu k-12">
+                        <div class="dsb-kartu-kepala">
+                            <div class="dsb-kartu-kepala-kiri">
+                                <span class="dsb-ikon is-kecil" style="--c: #b45309"><i class="bi bi-cash-stack"></i></span>
+                                <div>
+                                    <h2 class="dsb-kartu-judul">Pengembalian Dana</h2>
+                                    <span class="dsb-kartu-sub">Berapa yang benar-benar ditransfer, kapan, dan buktinya.</span>
+                                </div>
+                            </div>
+
+                            @if ($kembali['tercatat'] ?? false)
+                                <span class="pb-lencana-tercatat">
+                                    <i class="bi bi-patch-check-fill"></i> Sudah tercatat
+                                </span>
+                            @endif
+                        </div>
+
+                        <div class="dsb-kartu-isi">
+                            {{-- Jejak yang sudah ada ditampilkan UTUH sebelum isiannya.
+
+                                 Yang ditanyakan berbulan-bulan kemudian selalu empat hal
+                                 yang sama — berapa, kapan, buktinya mana, siapa yang
+                                 memutuskan — dan tanpa menampilkan keempatnya di satu
+                                 tempat, jawabannya dicari ke jejak audit yang bisa
+                                 terpangkas prune. --}}
+                            @if ($kembali['tercatat'] ?? false)
+                                <div class="pb-jejak">
+                                    <div class="pb-jejak-butir">
+                                        <span class="dsb-label">Nominal ditransfer</span>
+                                        <strong class="pb-jejak-angka">{{ $kembali['nominal_teks'] ?? '—' }}</strong>
+                                    </div>
+
+                                    <div class="pb-jejak-butir">
+                                        <span class="dsb-label">Tanggal transfer</span>
+                                        <strong>{{ $tgl($kembali['pada'] ?? null, 'j F Y') ?? '—' }}</strong>
+                                    </div>
+
+                                    <div class="pb-jejak-butir">
+                                        <span class="dsb-label">Dicatat oleh</span>
+                                        <strong>{{ $kembali['dicatat_oleh'] ?: 'tidak diketahui' }}</strong>
+                                    </div>
+
+                                    <div class="pb-jejak-butir">
+                                        <span class="dsb-label">Bukti transfer</span>
+                                        @if ($kembali['bukti'] ?? null)
+                                            <a href="{{ $kembali['bukti'] }}" target="_blank" rel="noopener"
+                                                class="dsb-tombol is-lembut">
+                                                <i class="bi bi-receipt"></i><span>Buka bukti</span>
+                                            </a>
+                                        @else
+                                            {{-- Rp 0 tidak punya transfer untuk dibuktikan, dan itu
+                                                 disebut apa adanya — bukan dibiarkan kosong lalu
+                                                 terbaca sebagai bukti yang hilang. --}}
+                                            <strong>{{ (int) ($kembali['nominal'] ?? 0) === 0 ? 'Tidak ada transfer' : '—' }}</strong>
+                                        @endif
+                                    </div>
+                                </div>
+                            @endif
+
+                            <div class="dsb-rak">
+                                <div class="k-4">
+                                    <div class="dsb-medan">
+                                        <label class="dsb-label" for="pb-nominal-kembali">
+                                            Nominal yang ditransfer
+                                        </label>
+                                        <div class="orcha-rupiah">
+                                            <input type="text" id="pb-nominal-kembali" inputmode="numeric"
+                                                class="dsb-isian" wire:model.blur="nominalKembali">
+                                        </div>
+                                        <div class="dsb-label-ket">
+                                            Tidak boleh melebihi yang pernah dibayar pelanggan.
+                                            Isi <strong>0</strong> bila potongannya sebesar seluruh pembayaran.
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="k-4">
+                                    <div class="dsb-medan">
+                                        <label class="dsb-label" for="pb-tanggal-kembali">
+                                            Tanggal transfer <span class="pb-wajib" aria-hidden="true">*</span>
+                                            <span class="visually-hidden">(wajib diisi)</span>
+                                        </label>
+                                        <input type="date" id="pb-tanggal-kembali" class="dsb-isian"
+                                            wire:model="tanggalKembali">
+                                        @error('tanggalKembali')
+                                            <div class="pb-galat">{{ $message }}</div>
+                                        @enderror
+                                    </div>
+                                </div>
+
+                                <div class="k-4">
+                                    <div class="dsb-medan">
+                                        <label class="dsb-label" for="pb-bukti-kembali">Bukti transfer</label>
+                                        <input type="file" id="pb-bukti-kembali" class="dsb-isian"
+                                            accept=".jpg,.jpeg,.png,.webp,.pdf" wire:model="buktiKembali">
+                                        <div class="dsb-label-ket">
+                                            JPG, PNG, WEBP, atau PDF — paling besar 5 MB.
+                                            Wajib bila nominalnya di atas nol.
+                                        </div>
+                                        @error('buktiKembali')
+                                            <div class="pb-galat">{{ $message }}</div>
+                                        @enderror
+                                    </div>
+                                </div>
+                            </div>
+
+                            {{-- Peringatannya HILANG begitu tercatat.
+
+                                 Dibiarkan tergambar, ia berbunyi "ditolak selama ketiganya
+                                 belum tercatat" tepat di bawah jejak yang menunjukkan
+                                 ketiganya SUDAH tercatat — dan peringatan yang menyangkal
+                                 apa yang terlihat di layar yang sama membuat orang berhenti
+                                 memercayai peringatan berikutnya. --}}
+                            @if ($kembali['tercatat'] ?? false)
+                                <div class="pb-kotak is-kabar pb-kotak-baris mt-2">
+                                    <i class="bi bi-info-circle"></i>
+                                    <span>
+                                        Menyimpan lagi akan <strong>menimpa</strong> catatan di atas.
+                                        Catatan lama tidak disimpan di mana pun — yang tersisa hanya
+                                        jejak auditnya.
+                                    </span>
+                                </div>
+                            @else
+                                <div class="pb-kotak is-awas pb-kotak-baris mt-2">
+                                    <i class="bi bi-shield-exclamation"></i>
+                                    <span>
+                                        Status <strong>Dana dikirim</strong> ditolak selama ketiganya belum tercatat.
+                                        Pengembalian tanpa angka dan bukti tidak bisa dibantahkan saat
+                                        pelanggan menagih untuk kedua kalinya.
+                                    </span>
+                                </div>
+                            @endif
+
+                            <button type="button" class="dsb-tombol is-utama mt-3"
+                                wire:click="catatPengembalian" wire:target="catatPengembalian,buktiKembali"
+                                wire:loading.attr="disabled">
+                                {{-- Labelnya menyebut yang benar-benar terjadi. "Catat" di
+                                     atas catatan yang sudah ada menyembunyikan bahwa
+                                     tekanannya MENIMPA, bukan menambah. --}}
+                                <span wire:loading.remove wire:target="catatPengembalian,buktiKembali" class="orcha-ikon-teks">
+                                    <i class="bi bi-cash-stack"></i>
+                                    {{ ($kembali['tercatat'] ?? false) ? 'Perbarui Catatan' : 'Catat Pengembalian' }}
+                                </span>
+                                <span wire:loading wire:target="catatPengembalian,buktiKembali" class="orcha-ikon-teks">
+                                    <span class="dsb-putar is-kecil" aria-hidden="true"></span> Menyimpan…
+                                </span>
+                            </button>
+                        </div>
+                    </div>
+
                     <div class="dsb-kartu k-12">
                         <div class="dsb-kartu-kepala">
                             <div class="dsb-kartu-kepala-kiri">

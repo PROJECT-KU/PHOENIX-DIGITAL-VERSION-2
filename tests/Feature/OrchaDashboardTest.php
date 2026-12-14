@@ -2418,6 +2418,12 @@ function balasanPembatalan(array $ubah = []): array
             'ditetapkan' => false, 'usulan' => 500000, 'usulan_teks' => 'Rp 500.000',
         ],
         'potongan_ditetapkan' => null,
+        // Jejak transfer pengembaliannya. Bawaannya BELUM tercatat, karena
+        // itulah keadaan tiap pengajuan yang baru masuk.
+        'pengembalian' => [
+            'nominal' => null, 'nominal_teks' => null, 'pada' => null,
+            'bukti' => null, 'dicatat_oleh' => null, 'tercatat' => false,
+        ],
         'pesanan' => [
             'jenis' => 'open_trip', 'nama' => 'Suparjiman', 'whatsapp' => '081234567890',
             'email' => 'suparjiman@contoh.test', 'status' => 'lunas', 'status_label' => 'Lunas',
@@ -6891,4 +6897,152 @@ test('orcha yang tak terjangkau dikabarkan, bukan disamarkan jadi data kosong', 
         ->get('/admin/orcha/jejak-audit')->assertOk()->getContent());
 
     expect($isi)->toContain('Data Orcha belum bisa ditampilkan');
+});
+
+/*
+| ===== JEJAK PENGEMBALIAN DANA PEMBATALAN =====
+|
+| Dari cacat yang tercatat BERAT di RENCANA: status 'dana_dikirim' bisa
+| dipasang tanpa satu angka pun di belakangnya. Pagarnya ada di Orcha — layar
+| ini yang menyediakan tempat mencatatnya, dan menampilkan jejaknya supaya
+| pertanyaan "berapa, kapan, buktinya mana, siapa" terjawab di satu tempat.
+*/
+
+test('layar pembatalan menyediakan tempat mencatat transfer pengembaliannya', function () {
+    Http::fake([
+        '*/rujukan' => Http::response(['data' => ['status_pembatalan' => ['disetujui' => 'Disetujui']]]),
+        '*' => Http::response(balasanPembatalan(['status' => 'disetujui', 'status_label' => 'Disetujui'])),
+    ]);
+
+    Livewire::actingAs(adminOrcha())
+        ->test(OrchaPembatalanDetail::class, ['id' => 6])
+        ->assertSee('Pengembalian Dana')
+        ->assertSee('Nominal yang ditransfer')
+        ->assertSee('Tanggal transfer')
+        // Kenapa pagarnya ada disebutkan DI LAYAR, bukan cuma saat ditolak:
+        // admin yang baru tahu sesudah ditolak sudah terlanjur mengira
+        // pekerjaannya selesai.
+        ->assertSee('ditolak selama ketiganya belum tercatat');
+});
+
+test('isian pengembalian berangkat dari hitungan, bukan dari nol', function () {
+    /*
+     | Kenapa diuji: isian kosong memaksa admin mengetik ulang angka yang baru
+     | saja dibacanya di kartu di atasnya — dan angka yang diketik ulang adalah
+     | angka yang bisa salah ketik. Tanggalnya hari ini, karena transfer
+     | dicatat pada hari ia dikirim.
+     */
+    Http::fake([
+        '*/rujukan' => Http::response(['data' => ['status_pembatalan' => ['disetujui' => 'Disetujui']]]),
+        '*' => Http::response(balasanPembatalan(['status' => 'disetujui', 'status_label' => 'Disetujui'])),
+    ]);
+
+    Livewire::actingAs(adminOrcha())
+        ->test(OrchaPembatalanDetail::class, ['id' => 6])
+        ->assertSet('nominalKembali', '1.500.000')
+        ->assertSet('tanggalKembali', now()->toDateString());
+});
+
+test('jejak yang sudah tercatat ditampilkan UTUH — berapa, kapan, siapa, buktinya', function () {
+    Http::fake([
+        '*/rujukan' => Http::response(['data' => ['status_pembatalan' => ['dana_dikirim' => 'Dana Dikirim']]]),
+        '*' => Http::response(balasanPembatalan([
+            'status' => 'dana_dikirim', 'status_label' => 'Dana Dikirim',
+            'pengembalian' => [
+                'nominal' => 1500000, 'nominal_teks' => 'Rp 1.500.000',
+                'pada' => '2026-12-10', 'bukti' => '/storage/pengembalian/x.webp?signature=abc',
+                'dicatat_oleh' => 'Asthana', 'tercatat' => true,
+            ],
+        ])),
+    ]);
+
+    Livewire::actingAs(adminOrcha())
+        ->test(OrchaPembatalanDetail::class, ['id' => 6])
+        ->assertSee('Sudah tercatat')
+        ->assertSee('Rp 1.500.000')
+        ->assertSee('10 Desember 2026')
+        ->assertSee('Asthana')
+        ->assertSee('Buka bukti');
+});
+
+test('pengembalian Rp 0 menyebut "Tidak ada transfer", bukan bukti yang kosong', function () {
+    /*
+     | Kenapa diuji: buktinya memang tidak ada — tidak ada transfer untuk
+     | dibuktikan. Dibiarkan kosong, petaknya terbaca sebagai bukti yang HILANG,
+     | dan orang berikutnya akan mencarinya ke mana-mana.
+     */
+    Http::fake([
+        '*/rujukan' => Http::response(['data' => ['status_pembatalan' => ['dana_dikirim' => 'Dana Dikirim']]]),
+        '*' => Http::response(balasanPembatalan([
+            'status' => 'dana_dikirim', 'status_label' => 'Dana Dikirim',
+            'pengembalian' => [
+                'nominal' => 0, 'nominal_teks' => 'Rp 0', 'pada' => '2026-12-10',
+                'bukti' => null, 'dicatat_oleh' => 'Asthana', 'tercatat' => true,
+            ],
+        ])),
+    ]);
+
+    Livewire::actingAs(adminOrcha())
+        ->test(OrchaPembatalanDetail::class, ['id' => 6])
+        ->assertSee('Tidak ada transfer')
+        ->assertDontSee('Buka bukti');
+});
+
+test('tanggal transfer kosong ditahan SEBELUM berkasnya terkirim', function () {
+    Http::fake([
+        '*/rujukan' => Http::response(['data' => ['status_pembatalan' => ['disetujui' => 'Disetujui']]]),
+        '*' => Http::response(balasanPembatalan(['status' => 'disetujui', 'status_label' => 'Disetujui'])),
+    ]);
+
+    Livewire::actingAs(adminOrcha())
+        ->test(OrchaPembatalanDetail::class, ['id' => 6])
+        ->set('tanggalKembali', '')
+        ->call('catatPengembalian')
+        ->assertHasErrors('tanggalKembali');
+});
+
+test('peringatan "belum tercatat" HILANG begitu jejaknya ada, dan tombolnya menyebut menimpa', function () {
+    /*
+     | Kenapa diuji: peringatan yang menyangkal apa yang terlihat di layar yang
+     | sama membuat orang berhenti memercayai peringatan berikutnya. Ketahuan
+     | dari melihat tangkapannya — ketujuh angka alat ukur tidak menyentuh isi
+     | kalimat sama sekali.
+     */
+    Http::fake([
+        '*/rujukan' => Http::response(['data' => ['status_pembatalan' => ['dana_dikirim' => 'Dana Dikirim']]]),
+        '*' => Http::response(balasanPembatalan([
+            'status' => 'dana_dikirim', 'status_label' => 'Dana Dikirim',
+            'pengembalian' => [
+                'nominal' => 1500000, 'nominal_teks' => 'Rp 1.500.000',
+                'pada' => '2026-12-10', 'bukti' => '/storage/pengembalian/x.webp?signature=abc',
+                'dicatat_oleh' => 'Asthana', 'tercatat' => true,
+            ],
+        ])),
+    ]);
+
+    Livewire::actingAs(adminOrcha())
+        ->test(OrchaPembatalanDetail::class, ['id' => 6])
+        ->assertDontSee('ditolak selama ketiganya belum tercatat')
+        ->assertSee('Perbarui Catatan')
+        ->assertDontSee('Catat Pengembalian');
+});
+
+test('Orcha yang tidak terjangkau saat mencatat pengembalian jadi toast, bukan galat mentah', function () {
+    /*
+     | Kenapa diuji: catch-nya sempat menyebut App\Services\OrchaTidakTerjangkau
+     | — kelas yang tidak ada — jadi ia TIDAK AKAN PERNAH cocok, dan kegagalan
+     | Orcha akan naik sebagai galat mentah di layar admin. OrchaGalatTertangkapTest
+     | menangkapnya dari teksnya; uji ini menjalankan jalurnya.
+     */
+    Http::fake([
+        '*/rujukan' => Http::response(['data' => ['status_pembatalan' => ['disetujui' => 'Disetujui']]]),
+        '*/pengembalian' => Http::response(['pesan' => 'meledak'], 500),
+        '*' => Http::response(balasanPembatalan(['status' => 'disetujui', 'status_label' => 'Disetujui'])),
+    ]);
+
+    Livewire::actingAs(adminOrcha())
+        ->test(OrchaPembatalanDetail::class, ['id' => 6])
+        ->call('catatPengembalian')
+        ->assertHasNoErrors()
+        ->assertDispatched('toast-error');
 });
