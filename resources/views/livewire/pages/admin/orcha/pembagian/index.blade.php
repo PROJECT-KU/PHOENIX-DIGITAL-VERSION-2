@@ -92,17 +92,44 @@ Bagi Kursi & Kamar || lemon
            tetap lebih lebar daripada tetangganya. */
         .pbg-bagi-bilah { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
         .pbg-bagi-bilah > .dsb-tombol { flex: 1 1 11rem; min-width: 0; justify-content: center; }
-        .pbg-bagi-timpa {
-            flex: 0 0 auto; margin-left: auto;
-            display: inline-flex; align-items: center; gap: 8px;
-            font-size: .82rem; color: var(--dsb-redup); cursor: pointer;
-        }
+        /* Centangnya BERBENTUK sama dengan tombol di sebelahnya.
 
-        /* Di kartu sempit centangnya turun selebar barisnya sendiri: ditambat
-           kanan, ia merapat ke satu sisi dan menyisakan separuh baris kosong
-           di kirinya. */
+           Sebagai tulisan telanjang ia jadi satu-satunya benda di baris itu
+           yang tanpa bingkai dan tanpa tinggi yang sama — tiga pil besar lalu
+           sepotong teks, dan teks itu terbaca sebagai sisa yang lupa
+           dirapikan, bukan sebagai pilihan yang bisa ditekan.
+
+           Tingginya 44px, sama dengan .dsb-tombol: bukan ditebak melainkan
+           disalin dari aturannya, supaya tetap sejajar kalau tombolnya
+           berubah tinggi suatu hari.
+
+           Keadaan TERCENTANG diberi tint ungu — tanpa itu satu-satunya
+           penanda bahwa ia menyala adalah kotak centang 16px, dan pilihan
+           yang akibatnya menimpa pekerjaan tangan orang tidak boleh
+           bergantung pada tanda sekecil itu. */
+        .pbg-bagi-timpa {
+            flex: 1 1 15rem; min-width: 0; margin-left: auto;
+            display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+            height: 44px; padding: 0 14px;
+            border: 1px solid var(--dsb-tepi); border-radius: 12px; background: #fff;
+            font-size: .82rem; font-weight: 600; line-height: 1.25;
+            color: var(--dsb-redup); cursor: pointer;
+            transition: border-color .18s ease, background .18s ease, color .18s ease;
+        }
+        .pbg-bagi-timpa:has(input:checked) {
+            border-color: #c4b5fd; background: #faf5ff; color: #5b21b6;
+        }
+        .pbg-bagi-timpa > input { flex: 0 0 auto; }
+
+        /* Di kartu sempit tulisannya boleh dua baris: dipaksa setinggi 44px
+           ia terpotong, dan yang hilang justru kata "sendiri" yang membedakan
+           artinya. */
         @media (max-width: 575.98px) {
-            .pbg-bagi-timpa { margin-left: 0; flex: 1 1 100%; }
+            .pbg-bagi-timpa {
+                margin-left: 0; flex: 1 1 100%;
+                height: auto; min-height: 44px; padding: 9px 14px;
+                justify-content: flex-start;
+            }
         }
 
         /* Tinggi kartu TIDAK disamakan di rak ini — lihat catatan di markahnya. */

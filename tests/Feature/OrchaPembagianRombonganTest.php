@@ -821,3 +821,28 @@ test('kartu riwayat dan kartu armada tidak diregangkan sama tinggi', function ()
         ->toContain('dsb-rak dsb-bagian pbg-rak-setara')
         ->toMatch('/\.pbg-rak-setara\s*\{\s*align-items:\s*start/');
 });
+
+test('centang Timpa berbentuk sama dengan tombol di sebelahnya, dan menyalanya terlihat', function () {
+    /*
+     | Sebagai tulisan telanjang ia jadi satu-satunya benda di barisnya yang
+     | tanpa bingkai dan tanpa tinggi yang sama: tiga pil besar lalu sepotong
+     | teks, dan teks itu terbaca sebagai sisa yang lupa dirapikan — bukan
+     | sebagai pilihan yang bisa ditekan.
+     |
+     | Tingginya 44px, disalin dari .dsb-tombol dan bukan ditebak, supaya
+     | tetap sejajar kalau tombolnya berubah tinggi suatu hari. Terukur di
+     | sembilan lebar: beda tinggi antaranggota baris 0, sisa kanan 0.
+     |
+     | Keadaan TERCENTANG diberi tint: tanpa itu satu-satunya penanda bahwa
+     | ia menyala adalah kotak 16px — dan pilihan yang akibatnya MENIMPA
+     | pekerjaan tangan orang tidak boleh bergantung pada tanda sekecil itu.
+     */
+    $html = Livewire::actingAs(adminPembagian())
+        ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
+        ->html();
+
+    expect($html)
+        ->toMatch('/\.pbg-bagi-timpa\s*\{[^}]*height:\s*44px/')
+        ->toMatch('/\.pbg-bagi-timpa\s*\{[^}]*border:\s*1px solid var\(--dsb-tepi\)/')
+        ->toMatch('/\.pbg-bagi-timpa:has\(input:checked\)\s*\{[^}]*background:\s*#faf5ff/');
+});
