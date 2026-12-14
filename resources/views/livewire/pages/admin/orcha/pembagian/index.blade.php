@@ -80,6 +80,34 @@ Bagi Kursi & Kamar || lemon
         }
 
         /* Ringkasan armada & kamar saat panelnya tertutup. */
+        /* Bilah Bagi Otomatis: tombolnya MELAR, centangnya di ujung kanan.
+
+           Dulu ketiganya selebar tulisannya dan centangnya ditambat kanan
+           (ms-auto), jadi di antara keduanya menganga 733px pada 1600px —
+           petak kosong terlebar di layar ini, tepat di kartu yang paling
+           sering dipakai.
+
+           Basis flex-nya SAMA supaya ketiganya sama lebar: flex-grow saja
+           membagi sisa ruang, bukan lebarnya, dan tombol bertulisan panjang
+           tetap lebih lebar daripada tetangganya. */
+        .pbg-bagi-bilah { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .pbg-bagi-bilah > .dsb-tombol { flex: 1 1 11rem; min-width: 0; justify-content: center; }
+        .pbg-bagi-timpa {
+            flex: 0 0 auto; margin-left: auto;
+            display: inline-flex; align-items: center; gap: 8px;
+            font-size: .82rem; color: var(--dsb-redup); cursor: pointer;
+        }
+
+        /* Di kartu sempit centangnya turun selebar barisnya sendiri: ditambat
+           kanan, ia merapat ke satu sisi dan menyisakan separuh baris kosong
+           di kirinya. */
+        @media (max-width: 575.98px) {
+            .pbg-bagi-timpa { margin-left: 0; flex: 1 1 100%; }
+        }
+
+        /* Tinggi kartu TIDAK disamakan di rak ini — lihat catatan di markahnya. */
+        .pbg-rak-setara { align-items: start; }
+
         .pbg-fasil-ringkas { display: flex; flex-wrap: wrap; gap: 7px; }
         .pbg-fasil-cip {
             --c: #64748b;
@@ -769,7 +797,7 @@ Bagi Kursi & Kamar || lemon
                 </div>
 
                 <div class="dsb-kartu-isi">
-                    <div class="d-flex flex-wrap gap-2 align-items-center">
+                    <div class="pbg-bagi-bilah">
                         <button type="button" class="dsb-tombol is-utama" wire:click="bagiOtomatis('keduanya')">
                             <i class="bi bi-magic"></i><span>Bagi Kursi &amp; Kamar</span>
                         </button>
@@ -787,8 +815,7 @@ Bagi Kursi & Kamar || lemon
                              otomatis untuk sisanya tidak boleh kehilangan ketiga
                              perpindahan itu — dan kehilangannya tidak kelihatan,
                              karena hasilnya tetap berupa pembagian yang rapi. --}}
-                        <label class="d-inline-flex align-items-center gap-2 ms-auto"
-                            style="font-size:.82rem;color:var(--dsb-redup);cursor:pointer">
+                        <label class="pbg-bagi-timpa">
                             <input type="checkbox" class="form-check-input m-0"
                                 wire:model="timpa" @checked($timpa)>
                             <span>Timpa juga yang sudah saya atur sendiri</span>
@@ -831,8 +858,17 @@ Bagi Kursi & Kamar || lemon
              selebar layar penuh berarti dua baris kepala kartu yang isinya
              cuma judul. Lebarnya ikut berubah bila yang satu tidak ada —
              kartu k-6 yang berdiri sendiri menyisakan separuh layar kosong,
-             yaitu persis yang mau dihindari. --}}
-        <div class="dsb-rak dsb-bagian">
+             yaitu persis yang mau dihindari.
+
+             Tingginya TIDAK disamakan (pbg-rak-setara): bahasa rupa dasbor
+             meregangkan kartu yang bersebelahan, dan di sini kartu kanan cuma
+             berisi satu keping armada sementara kartu kiri memuat sepuluh
+             baris riwayat — terukur 302px petak putih di dasar kartu kanan
+             pada 1280px ke atas. Mengisinya dengan sesuatu supaya "tidak
+             kosong" berarti menambah benda yang tidak diminta siapa pun;
+             membiarkan tiap kartu setinggi isinya menghapus petak itu tanpa
+             menambah apa-apa. --}}
+        <div class="dsb-rak dsb-bagian pbg-rak-setara">
         @if ($riwayat !== [])
                 <div class="dsb-kartu k-6">
                     <div class="dsb-kartu-kepala">

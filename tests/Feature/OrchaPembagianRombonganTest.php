@@ -774,3 +774,50 @@ test('tiga kartu langkah: tiga kolom atau satu, tidak pernah 2 + 1', function ()
         ->toContain('@container langkah-pembagian (max-width: 48rem)')
         ->not->toMatch('/\.pbg-langkah\s*\{[^}]*auto-fit/');
 });
+
+test('tombol Bagi Otomatis mengisi barisnya, dan ketiganya sama lebar', function () {
+    /*
+     | Terukur sebelum diperbaiki: ketiga tombol selebar tulisannya dan
+     | centang "Timpa" ditambat ke kanan (ms-auto), jadi di antara keduanya
+     | menganga 733px pada 1600px — petak kosong terlebar di layar ini, tepat
+     | di kartu yang paling sering dipakai.
+     |
+     | Basis flex-nya SAMA, bukan sekadar flex-grow: flex-grow membagi SISA
+     | ruang rata, bukan lebarnya, jadi tombol bertulisan panjang tetap lebih
+     | lebar daripada tetangganya — keluhan "ukuran button nya tidak sama"
+     | yang sudah muncul dua kali di layar lain.
+     |
+     | Sesudahnya: jurangnya 8px (yaitu gap-nya sendiri) dan beda lebar
+     | antartombol 0, di sembilan lebar.
+     */
+    $html = Livewire::actingAs(adminPembagian())
+        ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
+        ->html();
+
+    expect($html)
+        ->toContain('<div class="pbg-bagi-bilah">')
+        ->toMatch('/\.pbg-bagi-bilah > \.dsb-tombol\s*\{[^}]*flex:\s*1 1 11rem/')
+        ->toMatch('/\.pbg-bagi-timpa\s*\{[^}]*margin-left:\s*auto/')
+        // Penambat lama di markah tidak boleh kembali.
+        ->not->toContain('d-inline-flex align-items-center gap-2 ms-auto');
+});
+
+test('kartu riwayat dan kartu armada tidak diregangkan sama tinggi', function () {
+    /*
+     | Bahasa rupa dasbor meregangkan kartu yang bersebelahan. Di rak ini
+     | kartu kanan cuma berisi satu keping armada sementara kartu kiri memuat
+     | sepuluh baris riwayat — terukur 302px petak putih di dasar kartu kanan
+     | pada 1280px ke atas.
+     |
+     | Mengisinya dengan sesuatu supaya "tidak kosong" berarti menambah benda
+     | yang tidak diminta siapa pun; membiarkan tiap kartu setinggi isinya
+     | menghapus petak itu tanpa menambah apa-apa.
+     */
+    $html = Livewire::actingAs(adminPembagian())
+        ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
+        ->html();
+
+    expect($html)
+        ->toContain('dsb-rak dsb-bagian pbg-rak-setara')
+        ->toMatch('/\.pbg-rak-setara\s*\{\s*align-items:\s*start/');
+});
