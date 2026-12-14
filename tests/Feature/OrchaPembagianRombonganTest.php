@@ -730,3 +730,47 @@ test('lima tombolnya sama lebar: jumlah kolom yang habis membagi lima, bukan tig
         ->toMatch('/:has\(> :nth-child\(5\):last-child\) > \.dsb-tombol,[^{]*\{\s*flex: 1 1 calc\(20% - 7px\)/')
         ->toContain('@container bilah-aksi (max-width: 53.98rem)');
 });
+
+test('angka ringkas memakai bentuk Pesanan Toko: kelompok berkepala, bukan deret telanjang', function () {
+    /*
+     | Permintaan pemilik proyek: "buatkan seperti yang ada di pemesanan toko".
+     |
+     | Dan bungkus .pt-grup itu BUKAN hiasan. Di bawah 768px komponen
+     | bersamanya (.pt-kartu-deret) sengaja jadi pita geser, dan penanda
+     | "masih ada lagi" — kabut tipis di tepi kanan — digambar oleh
+     | .pt-grup::after. Layar ini dulu memakai deretnya tanpa bungkusnya,
+     | jadi penandanya tidak pernah ada: dari enam ubin hanya tiga setengah
+     | yang terlihat di 390px, terpotong rata di tepi kartu dan terbaca
+     | sebagai "memang cuma segitu".
+     |
+     | Cacat itu sudah dicatat di kartu-tab-gaya ("tiap layar yang memakai
+     | deret ini punya cacat yang sama"), dan layar inilah yang mengulanginya.
+     */
+    $html = Livewire::actingAs(adminPembagian())
+        ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
+        ->html();
+
+    expect($html)
+        ->toContain('<div class="pt-grup-deret">')
+        ->toContain('<nav class="pt-grup" aria-label="Angka ringkas rombongan">')
+        ->toContain('class="pt-grup-judul"')
+        ->toMatch('/pt-grup-kepala.*?Angka Ringkas/s')
+        // Deret angkanya memang di dalam bungkus itu.
+        ->toMatch('/pt-grup-kepala.*?pt-kartu-deret pbg-angka-deret/s');
+});
+
+test('tiga kartu langkah: tiga kolom atau satu, tidak pernah 2 + 1', function () {
+    /*
+     | auto-fit menghitung kolom dari lebar, dan pada kartu selebar ~690–800px
+     | ia memberi DUA: langkah ketiga duduk sendirian dengan satu petak kosong
+     | di sebelahnya. Tiga hanya habis dibagi tiga dan satu.
+     */
+    $html = Livewire::actingAs(adminPembagian())
+        ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
+        ->html();
+
+    expect($html)
+        ->toMatch('/\.pbg-langkah\s*\{[^}]*grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\)/')
+        ->toContain('@container langkah-pembagian (max-width: 48rem)')
+        ->not->toMatch('/\.pbg-langkah\s*\{[^}]*auto-fit/');
+});

@@ -30,9 +30,20 @@ Bagi Kursi & Kamar || lemon
         /* ===== Tiga langkah =====
            Penunjuk urutan, bukan tab: isinya memang perlu terlihat bersamaan
            saat membagi. Yang sudah beres menyala hijau sendiri. */
+        /* ===== Tiga langkah: tiga kolom atau satu, tidak pernah 2 + 1 =====
+
+           auto-fit menghitung kolom dari lebar, dan pada kartu selebar
+           ~690–800px ia memberi DUA — langkah ketiga lalu duduk sendirian
+           dengan satu petak kosong di sebelahnya. Tiga hanya habis dibagi
+           tiga dan satu. */
         .pbg-langkah {
             display: grid; gap: 10px; margin: 0; padding: 0; list-style: none;
-            grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .pbg-langkah-wadah { container-type: inline-size; container-name: langkah-pembagian; }
+
+        @container langkah-pembagian (max-width: 48rem) {
+            .pbg-langkah { grid-template-columns: minmax(0, 1fr); }
         }
         .pbg-langkah > li {
             display: flex; align-items: flex-start; gap: 11px;
@@ -539,7 +550,25 @@ Bagi Kursi & Kamar || lemon
         <section class="dsb-bagian">
             <div class="dsb-rak">
                 <div class="k-12">
-                    <div class="pt-kartu-deret pbg-angka-deret" style="--n: 6">
+                    {{-- Bentuknya SAMA dengan Pesanan Toko: satu kelompok
+                         berkepala, deret ubin di dalamnya.
+
+                         Bungkus .pt-grup bukan hiasan — ia yang menggambar
+                         kabut di tepi kanan saat deretnya digulir di layar
+                         sempit. Tanpa bungkus itu (bentuk layar ini
+                         sebelumnya), ubin terakhir terpotong rata di tepi
+                         kartu dan terbaca sebagai "memang cuma segitu", bukan
+                         "masih ada lagi, geser" — cacat yang justru sudah
+                         dicatat di kartu-tab-gaya, dan layar ini
+                         mengulanginya. --}}
+                    <div class="pt-grup-deret">
+                        <nav class="pt-grup" aria-label="Angka ringkas rombongan">
+                            <div class="pt-grup-kepala">
+                                <span class="pt-grup-judul">Angka Ringkas</span>
+                                <span class="pt-grup-ket">Siapa yang ikut, dan berapa yang sudah kebagian</span>
+                            </div>
+
+                            <div class="pt-kartu-deret pbg-angka-deret" style="--n: 6">
                         <span class="pt-kartu-tab" style="--c: #16a34a">
                             <span class="pt-kartu-ikon"><i class="bi bi-people-fill"></i></span>
                             <span class="pt-kartu-teks">
@@ -589,6 +618,8 @@ Bagi Kursi & Kamar || lemon
                                 <span class="pt-kartu-label">Kamar terisi</span>
                             </span>
                         </span>
+                            </div>
+                        </nav>
                     </div>
                 </div>
             </div>
@@ -611,7 +642,7 @@ Bagi Kursi & Kamar || lemon
 
         <section class="dsb-bagian">
             <div class="dsb-rak">
-                <div class="k-12">
+                <div class="k-12 pbg-langkah-wadah">
                     <ol class="pbg-langkah">
                         <li class="{{ $langkahSiap ? 'is-beres' : 'is-kini' }}">
                             <span class="pbg-langkah-no">{{ $langkahSiap ? '✓' : '1' }}</span>
