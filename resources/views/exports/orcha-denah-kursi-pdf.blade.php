@@ -6,8 +6,26 @@
      jadi posisi sambil berdiri di parkiran.
 
      Daftar nama berurut tetap ikut di halaman berikutnya — itu yang dipakai
-     memanggil nama sebelum naik, dan petak tidak bisa dipakai untuk itu. --}}
+     memanggil nama sebelum naik, dan petak tidak bisa dipakai untuk itu.
+
+     TAMPILANNYA MENGIKUTI orcha-manifest-pdf, bukan gayanya sendiri. Keduanya
+     terbit dari rombongan yang sama dan sering dicetak berbarengan lalu
+     diserahkan ke orang yang sama; dua lembar bergaya berbeda terbaca sebagai
+     dua dokumen dari dua tempat, dan yang satu lebih dipercaya daripada yang
+     lain tanpa alasan. Yang disamakan presentasinya saja — isi dan urutannya
+     tidak berubah sedikit pun.
+
+     Dompdf tidak mengenal flexbox, jadi tata letaknya memakai tabel. --}}
 @php
+    // Berkasnya disalin ke lemon supaya dompdf tidak perlu mengunduh gambar
+    // dari server Orcha saat merender — kalau servernya lambat, berkasnya
+    // terbit tanpa logo. Sama persis dengan manifes.
+    $logo = file_exists(public_path('orcha-logo.png')) ? public_path('orcha-logo.png') : null;
+
+    $navy = '#0f2d4a';
+    $ocean = '#1d6fa5';
+    $emas = '#ffc74e';
+
     $penghuni = [];
 
     foreach ($peserta as $satu) {
@@ -19,51 +37,147 @@
     }
 
     $belum = collect($peserta)->filter(fn ($s) => blank($s['kursi'] ?? null))->values();
+
+    $rombongan = trim((string) ($keberangkatan['rentang_tanggal'] ?? '')) ?: '—';
 @endphp
 
-<!doctype html>
+<!DOCTYPE html>
 <html lang="id">
+
 <head>
     <meta charset="utf-8">
-    <title>Denah Kursi</title>
+    <title>Denah Kursi {{ $rombongan }}</title>
     <style>
-        @page { margin: 14mm 12mm; }
-        body { font-family: DejaVu Sans, sans-serif; font-size: 10px; color: #16202b; margin: 0; }
-        h1 { font-size: 16px; margin: 0 0 2px; }
-        .ket { color: #5b6876; font-size: 10px; margin: 0 0 12px; }
-        .bus { margin-bottom: 16px; page-break-inside: avoid; }
-        .bus-nama { font-size: 12px; font-weight: bold; margin: 0 0 6px; }
+        /* Seluruh blok ini disalin dari orcha-manifest-pdf dengan sengaja.
+           Kalau salah satunya berubah, yang satu lagi harus ikut — dua lembar
+           yang terbit bersama tidak boleh bergaya berbeda. */
+        @page { margin: 0 0 56px; }
+        body { font-family: Helvetica, Arial, sans-serif; font-size: 11px; color: #475569; margin: 0; }
+        .isi { padding: 0 30px 10px; }
+        .pita { background-color: {{ $navy }}; padding: 16px 30px 14px; }
+        .merek { font-size: 15px; font-weight: bold; color: #fff; letter-spacing: .5px; }
+        .merek span { color: {{ $emas }}; }
+        .slogan { font-size: 7px; color: #7fb4d6; letter-spacing: 1.8px; text-transform: uppercase; padding-top: 2px; }
+        .garis-emas { height: 3px; background-color: {{ $emas }}; font-size: 0; line-height: 0; }
+        .judul { font-size: 19px; font-weight: bold; color: {{ $navy }}; }
+        .label { font-size: 8px; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px; }
+        .nilai { font-size: 11.5px; color: {{ $navy }}; font-weight: bold; }
+        .bagian { font-size: 8.5px; letter-spacing: 2px; text-transform: uppercase; color: {{ $ocean }}; font-weight: bold; }
+        .rule { height: 2px; width: 30px; background-color: {{ $emas }}; font-size: 0; line-height: 0; margin-top: 4px; }
+        .kotak-kuning { background-color: #fffaf0; border-left: 4px solid {{ $emas }}; }
+        .kotak-kuning td { padding: 10px 18px 10px 20px; }
+        .kaki-luar { position: fixed; bottom: -56px; left: 0; right: 0; }
+        .kaki-emas { height: 2px; background-color: {{ $emas }}; font-size: 0; line-height: 0; }
+        .kaki { background-color: {{ $navy }}; padding: 8px 30px; font-size: 8px; color: #7fb4d6; }
+
+        /* ===== Yang khas denah ===== */
+        .bus { margin-top: 16px; page-break-inside: avoid; }
+        .bus-nama { background-color: {{ $navy }}; color: #fff; padding: 6px 12px;
+            font-size: 11px; font-weight: bold; margin: 0 0 6px; }
+        .depan { font-size: 8px; color: #94a3b8; margin: 0 0 5px;
+            letter-spacing: 1.6px; text-transform: uppercase; }
         table.petak { border-collapse: separate; border-spacing: 3px; }
-        table.petak td { width: 86px; height: 40px; vertical-align: middle; }
-        .kursi {
-            border: 1px solid #b9c6d2; border-radius: 5px; padding: 3px 4px;
-            height: 100%; box-sizing: border-box;
-        }
-        .kursi .no { font-size: 8px; color: #6b7785; }
-        .kursi .nm { font-size: 9px; font-weight: bold; line-height: 1.15; }
-        .kursi.kosong { border-style: dashed; color: #9aa6b2; }
-        .kursi.L { background: #eaf5fd; border-color: #8fc6e8; }
-        .kursi.P { background: #fdeef5; border-color: #eaa3c4; }
+        table.petak td { width: 86px; vertical-align: middle; }
+        /* Tingginya ANGKA TETAP, bukan 100%.
+           Cacat lama yang baru ketahuan saat lembar ini diukur: height:100%
+           pada kotak di dalam sel bertinggi tetap membuat dompdf menghitung
+           satu sel setinggi satu halaman penuh, dan petak 16 kursi terbit
+           TERBELAH satu baris per halaman — empat halaman untuk satu bus.
+           Terbukti dengan menghapus baris itu saja: 5 halaman jadi 1. */
+        .kursi { border: 1px solid #cbd9e5; border-radius: 5px; padding: 4px 5px;
+            height: 32px; box-sizing: border-box; }
+        .kursi .no { font-size: 7.5px; color: #94a3b8; letter-spacing: .5px; }
+        .kursi .nm { font-size: 9px; font-weight: bold; line-height: 1.15; color: {{ $navy }}; }
+        /* Kursi kosong dibuat putus-putus DAN pucat, bukan salah satunya:
+           di cetakan hitam-putih warna tintnya hilang, dan garis putus-putus
+           itulah yang tersisa untuk membedakan terisi dari belum. */
+        .kursi.kosong { border-style: dashed; border-color: #cbd9e5; color: #94a3b8; }
+        .kursi.L { background-color: #eaf2f9; border-color: #9cc3de; }
+        .kursi.P { background-color: #fdf0f6; border-color: #e3a8c6; }
         .lorong { width: 22px; }
-        .depan { font-size: 9px; color: #6b7785; margin: 0 0 4px; letter-spacing: 1px; }
         table.daftar { width: 100%; border-collapse: collapse; margin-top: 4px; }
-        table.daftar th, table.daftar td { border: 1px solid #d8e2ea; padding: 4px 6px; text-align: left; }
-        table.daftar th { background: #eef6fb; font-size: 9px; }
-        .awas { background: #fff7e6; border: 1px solid #f3d49b; padding: 6px 8px; margin-top: 10px; }
+        table.daftar th { padding: 5px 10px; font-size: 7.5px; letter-spacing: 1px;
+            text-transform: uppercase; color: #94a3b8; text-align: left;
+            border-bottom: 1px solid #e9eff5; }
+        table.daftar td { padding: 6px 10px; font-size: 10.5px;
+            border-bottom: 1px solid #e9eff5; }
     </style>
 </head>
+
 <body>
-    <h1>Denah Tempat Duduk</h1>
-    <p class="ket">
-        {{ $keberangkatan['paket']['nama'] ?? 'Paket' }} &middot;
-        Rombongan {{ $keberangkatan['rentang_tanggal'] ?? '—' }} &middot;
-        dicetak {{ now()->locale('id')->translatedFormat('d F Y, H:i') }} WIB
-    </p>
+    {{-- Kaki tetap, sama dengan manifes. Dompdf mengukur bottom dari tepi DALAM
+         margin halaman, jadi offsetnya negatif sebesar margin itu supaya
+         pitanya menempel ke tepi kertas. --}}
+    <div class="kaki-luar">
+        <div class="kaki-emas"></div>
+        <table width="100%" cellpadding="0" cellspacing="0" class="kaki">
+            <tr>
+                <td valign="middle">
+                    <span style="color:#fff;font-weight:bold;font-size:9px;letter-spacing:.6px;">
+                        ORCHA <span style="color:{{ $emas }};">JOURNEY</span>
+                    </span>
+                    <div style="font-size:7.5px;padding-top:1px;">
+                        Denah kursi &middot; dibawa sopir dan tour leader &middot; tidak memuat data kesehatan
+                    </div>
+                </td>
+                <td align="right" valign="middle">
+                    <div style="font-size:6.5px;color:#6f9cbd;letter-spacing:1.4px;text-transform:uppercase;">
+                        Rombongan
+                    </div>
+                    <div style="color:{{ $emas }};font-weight:bold;font-size:9px;">{{ $rombongan }}</div>
+                </td>
+            </tr>
+        </table>
+    </div>
+
+    <table width="100%" cellpadding="0" cellspacing="0" class="pita">
+        <tr>
+            @if ($logo)
+                <td width="46" valign="middle">
+                    {{-- Keping putih di belakang lambang: lambangnya berlatar tembus
+                         dan hijau tuanya cuma ~2,2:1 di atas navy. Sama dengan manifes. --}}
+                    <div style="width:38px;height:38px;background-color:#fff;border-radius:8px;">
+                        <img src="{{ $logo }}" width="30" height="30" alt="" style="margin:4px;">
+                    </div>
+                </td>
+            @endif
+            <td valign="middle" style="{{ $logo ? 'padding-left:10px;' : '' }}">
+                <div class="merek">ORCHA <span>JOURNEY</span></div>
+                <div class="slogan">{{ config('orcha.slogan', 'Teman Setia Perjalanan Anda!') }}</div>
+            </td>
+            <td align="right" style="color:#7fb4d6;font-size:9px;">
+                Denah Tempat Duduk<br>
+                Dicetak {{ now()->locale('id')->translatedFormat('d M Y, H:i') }} WIB
+            </td>
+        </tr>
+    </table>
+    <div class="garis-emas"></div>
+
+    <div class="isi">
+        <table width="100%" cellpadding="0" cellspacing="0" style="margin-top:18px;">
+            <tr>
+                <td>
+                    <div class="judul">{{ $keberangkatan['paket']['nama'] ?? 'Paket' }}</div>
+                    <div style="font-size:10px;color:#64748b;padding-top:3px;">
+                        Rombongan {{ $rombongan }}
+                    </div>
+                </td>
+                <td align="right">
+                    <div class="label">Sudah dapat kursi</div>
+                    <div class="nilai">{{ count($penghuni) }} dari {{ count($peserta) }} orang</div>
+                </td>
+            </tr>
+        </table>
+
+        <div style="margin-top:16px;">
+            <div class="bagian">Petak Tempat Duduk</div>
+            <div class="rule"></div>
+        </div>
 
     @foreach ($petak as $bus)
         <div class="bus">
-            <p class="bus-nama">{{ $bus['nama'] }} &middot; {{ $bus['jumlah_kursi'] }} kursi</p>
-            <p class="depan">— DEPAN / SOPIR —</p>
+            <div class="bus-nama">{{ $bus['nama'] }} &middot; {{ $bus['jumlah_kursi'] }} kursi</div>
+            <div class="depan">&mdash; Depan / sopir &mdash;</div>
 
             <table class="petak">
                 @foreach ($bus['baris'] as $baris)
@@ -95,12 +209,15 @@
 
          Dipakai memanggil nama sebelum naik — pekerjaan yang tidak bisa
          dilakukan dari petak, karena mata harus melompat baris demi baris. --}}
-    <div style="page-break-before: always">
-        <h1>Daftar Peserta per Kursi</h1>
-        <p class="ket">Urut nomor kursi — untuk memanggil nama sebelum berangkat.</p>
+    <div style="page-break-before: always; padding-top:18px;">
+        <div class="judul" style="font-size:16px;">Daftar Peserta per Kursi</div>
+        <div style="font-size:10px;color:#64748b;padding:3px 0 2px;">
+            Urut nomor kursi — untuk memanggil nama sebelum berangkat.
+        </div>
+        <div class="rule"></div>
 
         @foreach ($petak as $bus)
-            <p class="bus-nama">{{ $bus['nama'] }}</p>
+            <div class="bus-nama" style="margin-top:12px;">{{ $bus['nama'] }}</div>
             <table class="daftar">
                 <tr>
                     <th style="width:40px">Kursi</th>
@@ -137,7 +254,7 @@
             @endphp
 
             @if ($naikDiSini->isNotEmpty())
-                <p class="bus-nama" style="margin-top:12px">Titik jemput — {{ $bus['nama'] }}</p>
+                <div class="bus-nama" style="margin-top:14px;">Titik jemput — {{ $bus['nama'] }}</div>
                 <table class="daftar">
                     <tr>
                         <th style="width:160px">Naik di</th>
@@ -165,11 +282,16 @@
              daftar lengkap, dan yang kurang baru ketahuan saat orangnya berdiri
              di parkiran tanpa nama di kertas. --}}
         @if ($belum->isNotEmpty())
-            <div class="awas">
-                <strong>{{ $belum->count() }} peserta belum dapat kursi:</strong>
-                {{ $belum->pluck('nama')->implode(', ') }}.
-            </div>
+            <table width="100%" cellpadding="0" cellspacing="0" class="kotak-kuning" style="margin-top:14px;">
+                <tr>
+                    <td style="font-size:10px;color:#8a6410;">
+                        <strong>{{ $belum->count() }} peserta belum dapat kursi:</strong>
+                        {{ $belum->pluck('nama')->implode(', ') }}.
+                    </td>
+                </tr>
+            </table>
         @endif
     </div>
+</div>
 </body>
 </html>

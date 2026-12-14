@@ -100,8 +100,16 @@ test('denah kursi memuat nama di kursinya dan menyebut yang belum kebagian', fun
     // Yang belum dapat kursi disebut namanya.
     expect($html)->toContain('1 peserta belum dapat kursi');
     expect($html)->toContain('Agus Priyanto');
-    // Arah bacanya dinyatakan — tour leader berdiri di depan lorong.
-    expect($html)->toContain('DEPAN / SOPIR');
+    /*
+     | Arah bacanya dinyatakan — tour leader berdiri di depan lorong.
+     |
+     | Dicocokkan dalam huruf kecil karena hurufnya dibesarkan oleh CSS
+     | (text-transform), persis seperti .label dan .bagian di manifes. Dompdf
+     | memang menerapkannya: lembar yang dirender berbunyi "DEPAN / SOPIR".
+     | Yang ditulis di markup tetap kalimat biasa, supaya kapitalnya satu
+     | keputusan di lembar gaya — bukan dua puluh keputusan di markup.
+     */
+    expect($html)->toContain('Depan / sopir');
 });
 
 test('daftar kamar menandai kamar yang tercampur', function () {
@@ -182,4 +190,72 @@ test('denah kursi menjawab "di titik ini siapa saja yang naik"', function () {
     expect($html)->toContain('Janti');
     // Nama beserta nomor kursinya, bukan nama saja.
     expect($html)->toContain('Budi Santoso (1)');
+});
+
+test('denah kursi memakai kop yang SAMA dengan manifes tour leader', function () {
+    /*
+     | Kenapa diuji: keduanya terbit dari rombongan yang sama, sering dicetak
+     | berbarengan, dan diserahkan ke orang yang sama. Dua lembar bergaya
+     | berbeda terbaca sebagai dua dokumen dari dua tempat — dan yang satu
+     | lebih dipercaya daripada yang lain tanpa alasan. Diminta tegas oleh
+     | pemilik proyek.
+     |
+     | Yang diperiksa potongan gaya yang KHAS kop itu, bukan sekadar kata
+     | "ORCHA": kata itu muncul juga di nama paket dan di teks lain, jadi
+     | penjaganya akan lulus hampa.
+     */
+    $denah = view('exports.orcha-denah-kursi-pdf', [
+        'keberangkatan' => keadaanCetak()['keberangkatan'],
+        'petak' => keadaanCetak()['petak'],
+        'peserta' => keadaanCetak()['peserta'],
+    ])->render();
+
+    foreach ([
+        'background-color: #0f2d4a',   // pita navy
+        'background-color: #ffc74e',   // garis emas
+        'class="pita"',
+        'class="garis-emas"',
+        'class="kaki-luar"',
+        'font-family: Helvetica',
+    ] as $tanda) {
+        expect($denah)->toContain($tanda);
+    }
+
+    // Dan TIDAK lagi memakai gaya sendirinya yang dulu.
+    expect($denah)->not->toContain('DejaVu Sans');
+});
+
+test('petak kursi tidak terbelah antar-halaman', function () {
+    /*
+     | Cacat LAMA, bukan akibat penyeragaman: lembar sebelum perubahan ini pun
+     | terbelah sama persis. Penyebabnya .kursi { height: 100% } di dalam sel
+     | bertinggi tetap — dompdf menghitung satu sel setinggi satu halaman
+     | penuh, jadi petak 16 kursi terbit satu BARIS per halaman: empat halaman
+     | untuk satu bus, dan tour leader memegang denah yang tidak bisa dibaca
+     | sebagai bentuk bus sama sekali.
+     |
+     | Dibuktikan dengan menghitung halaman PDF yang benar-benar terbit, bukan
+     | dengan memeriksa ada-tidaknya baris CSS-nya: baris CSS bisa diganti
+     | dengan yang lain yang sama buruknya.
+     */
+    $petak = [[
+        'nama' => 'Bus 1', 'tata' => '2-2', 'lebar' => 5, 'jumlah_kursi' => 16,
+        'baris' => array_map(fn ($b) => [
+            (string) ($b * 4 + 1), (string) ($b * 4 + 2), null,
+            (string) ($b * 4 + 3), (string) ($b * 4 + 4),
+        ], range(0, 3)),
+        'kursi' => array_map('strval', range(1, 16)),
+    ]];
+
+    $pdf = Barryvdh\DomPDF\Facade\Pdf::loadView('exports.orcha-denah-kursi-pdf', [
+        'keberangkatan' => keadaanCetak()['keberangkatan'],
+        'petak' => $petak,
+        'peserta' => keadaanCetak()['peserta'],
+    ])->setPaper('a4')->output();
+
+    $halaman = preg_match_all('#/Type\s*/Page[^s]#', $pdf);
+
+    // Dua halaman: petaknya, lalu daftar nama berurut yang memang sengaja
+    // dipisah ke halaman sendiri.
+    expect($halaman)->toBeLessThanOrEqual(2);
 });
