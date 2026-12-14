@@ -802,24 +802,68 @@ test('tombol Bagi Otomatis mengisi barisnya, dan ketiganya sama lebar', function
         ->not->toContain('d-inline-flex align-items-center gap-2 ms-auto');
 });
 
-test('kartu riwayat dan kartu armada tidak diregangkan sama tinggi', function () {
+test('kartu armada dan kartu riwayat BERTUMPUK, bukan berdampingan', function () {
     /*
-     | Bahasa rupa dasbor meregangkan kartu yang bersebelahan. Di rak ini
-     | kartu kanan cuma berisi satu keping armada sementara kartu kiri memuat
-     | sepuluh baris riwayat — terukur 302px petak putih di dasar kartu kanan
-     | pada 1280px ke atas.
+     | Dua kali salah di tempat yang sama, dan ini rekamannya.
      |
-     | Mengisinya dengan sesuatu supaya "tidak kosong" berarti menambah benda
-     | yang tidak diminta siapa pun; membiarkan tiap kartu setinggi isinya
-     | menghapus petak itu tanpa menambah apa-apa.
+     | Keduanya pernah jadi dua kartu k-6 dalam satu rak. Isinya terlalu
+     | timpang: kartu armada setinggi kepala ditambah sebaris keping (terukur
+     | 156px), kartu riwayat 426px pada empat baris. Dua kartu bersebelahan
+     | cuma punya dua akhir dan keduanya buruk — diregangkan sama tinggi, yang
+     | pendek dapat 302px petak PUTIH di dalam badannya; dibiarkan setinggi
+     | isinya, yang pendek dapat 270px petak LATAR di bawahnya. Perbaikan
+     | pertama memindahkan petaknya dari dalam kartu ke luar kartu, lalu
+     | pemilik proyek menunjuknya lagi.
+     |
+     | Bertumpuk tidak punya petak itu sama sekali: terukur 0 di 1100, 1280,
+     | 1366, dan 1600.
      */
+    config()->set('uji.pbg.keadaan', keadaanPembagian([
+        'riwayat' => [[
+            'urutan' => 1, 'sebab' => 'diatur tangan', 'pada' => '2026-12-13 22:10:00',
+            'sudah_kursi' => 6, 'sudah_kamar' => 0, 'oleh' => 'Asthana',
+        ]],
+    ]));
+
     $html = Livewire::actingAs(adminPembagian())
         ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
         ->html();
 
     expect($html)
-        ->toContain('dsb-rak dsb-bagian pbg-rak-setara')
-        ->toMatch('/\.pbg-rak-setara\s*\{\s*align-items:\s*start/');
+        // Keduanya selebar penuh; tidak ada lagi sepasang k-6 di rak ini.
+        ->toContain('Kendaraan &amp; Kamar yang Disiapkan')
+        ->toContain('Kembalikan ke Pembagian Sebelumnya')
+        ->not->toContain('pbg-rak-setara')
+        // Baris riwayat berbasis lentur: baris terakhir pun melar menutup
+        // sisanya, jadi tidak ada ekor yang menganga di dalam kartunya.
+        ->toMatch('/\.pbg-riwayat\s*\{[^}]*flex-wrap:\s*wrap/')
+        ->toMatch('/\.pbg-riwayat-baris\s*\{[^}]*flex:\s*1 1 19rem/')
+        ->not->toMatch('/\.pbg-riwayat\s*\{[^}]*flex-direction:\s*column/');
+});
+
+test('badan kartu armada menyebut kamar walau belum ada satu pun', function () {
+    /*
+     | Bentuk lamanya cuma merangkai keping yang ADA. Rombongan yang busnya
+     | sudah didaftarkan tetapi kamarnya belum melihat satu keping bus lalu
+     | ekor kosong selebar kartu — dan tidak ada apa pun di badan kartu yang
+     | membedakan "kamarnya memang belum didaftarkan" dari "kamarnya gagal
+     | tampil".
+     |
+     | Dua kelompok berbasis sama (flex: 1 1 18rem) membelah barisnya, jadi
+     | menjawab pertanyaan itu sekaligus menutup ekornya.
+     */
+    config()->set('uji.pbg.keadaan', keadaanPembagian(['kamar' => []]));
+
+    $html = Livewire::actingAs(adminPembagian())
+        ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
+        ->html();
+
+    expect($html)
+        ->toContain('class="pbg-fasil-grup"')
+        ->toContain('>Kendaraan</span>')
+        ->toContain('>Kamar</span>')
+        ->toContain('papan kamarnya belum bisa diisi')
+        ->toMatch('/\.pbg-fasil-grup\s*\{[^}]*flex:\s*1 1 18rem/');
 });
 
 test('centang Timpa berbentuk sama dengan tombol di sebelahnya, dan menyalanya terlihat', function () {

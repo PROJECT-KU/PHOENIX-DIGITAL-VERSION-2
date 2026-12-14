@@ -132,10 +132,19 @@ Bagi Kursi & Kamar || lemon
             }
         }
 
-        /* Tinggi kartu TIDAK disamakan di rak ini — lihat catatan di markahnya. */
-        .pbg-rak-setara { align-items: start; }
-
-        .pbg-fasil-ringkas { display: flex; flex-wrap: wrap; gap: 7px; }
+        /* Badan armada dibagi dua kelompok yang sama-sama melar: selebar
+           kartu penuh, satu keping bus sendirian menyisakan ekor hampir
+           selebar layar. Dua kelompok berbasis sama membelah barisnya, dan
+           masing-masing menyebut sisinya walau kosong. */
+        .pbg-fasil-ringkas { display: flex; flex-wrap: wrap; gap: 10px 14px; }
+        .pbg-fasil-grup { flex: 1 1 18rem; min-width: 0; }
+        .pbg-fasil-label {
+            display: block; margin-bottom: 6px;
+            font-size: .68rem; font-weight: 800; letter-spacing: .04em;
+            text-transform: uppercase; color: var(--dsb-redup);
+        }
+        .pbg-fasil-keping { display: flex; flex-wrap: wrap; gap: 7px; }
+        .pbg-fasil-belum { font-size: .78rem; color: var(--dsb-redup); }
         .pbg-fasil-cip {
             --c: #64748b;
             display: inline-flex; align-items: center; gap: 6px;
@@ -372,8 +381,14 @@ Bagi Kursi & Kamar || lemon
         .pbg-awas-lipat[open] > summary { margin-bottom: 4px; }
 
         /* ===== Riwayat pembagian ===== */
-        .pbg-riwayat { display: flex; flex-direction: column; gap: 8px; }
+        /* Barisnya MENYAMPING di kartu lebar. Satu kolom selebar kartu penuh
+           berarti tiap baris berisi tanggal pendek lalu ekor kosong, dan
+           sepuluh baris begitu membuat kartunya menjulang tanpa menambah
+           apa pun. Dengan basis lentur, baris terakhir pun melar menutup
+           sisanya — tidak pernah ada ekor yang menganga. */
+        .pbg-riwayat { display: flex; flex-wrap: wrap; gap: 8px; }
         .pbg-riwayat-baris {
+            flex: 1 1 19rem; min-width: 0;
             display: flex; align-items: center; gap: 11px; flex-wrap: wrap;
             padding: 10px 13px; border-radius: 12px;
             background: #fff; border: 1px solid var(--dsb-tepi); font-size: .82rem;
@@ -928,82 +943,31 @@ Bagi Kursi & Kamar || lemon
              pembagian yang rapi — jadi tanpa ini, kesalahannya baru ketahuan
              di hari keberangkatan.
 
-             Berdampingan dengan kartu Kendaraan & Kamar dalam SATU rak: dua
-             panel yang sama-sama tertutup secara bawaan, dan masing-masing
-             selebar layar penuh berarti dua baris kepala kartu yang isinya
-             cuma judul. Lebarnya ikut berubah bila yang satu tidak ada —
-             kartu k-6 yang berdiri sendiri menyisakan separuh layar kosong,
-             yaitu persis yang mau dihindari.
+             BERTUMPUK, bukan berdampingan — dan ini sudah dua kali salah.
 
-             Tingginya TIDAK disamakan (pbg-rak-setara): bahasa rupa dasbor
-             meregangkan kartu yang bersebelahan, dan di sini kartu kanan cuma
-             berisi satu keping armada sementara kartu kiri memuat sepuluh
-             baris riwayat — terukur 302px petak putih di dasar kartu kanan
-             pada 1280px ke atas. Mengisinya dengan sesuatu supaya "tidak
-             kosong" berarti menambah benda yang tidak diminta siapa pun;
-             membiarkan tiap kartu setinggi isinya menghapus petak itu tanpa
-             menambah apa-apa. --}}
-        <div class="dsb-rak dsb-bagian pbg-rak-setara">
-        @if ($riwayat !== [])
-                <div class="dsb-kartu k-6">
-                    <div class="dsb-kartu-kepala">
-                        <div class="dsb-kartu-kepala-kiri">
-                            <span class="dsb-ikon is-kecil" style="--c: #64748b"><i class="bi bi-clock-history"></i></span>
-                            <span>
-                                <h2 class="dsb-kartu-judul">Kembalikan ke Pembagian Sebelumnya</h2>
-                                <span class="dsb-kartu-sub">
-                                    Sepuluh perubahan terakhir. Yang dikembalikan penempatannya —
-                                    peserta yang sudah batal tidak ikut dihidupkan lagi.
-                                </span>
-                            </span>
-                        </div>
-                    </div>
+             Keduanya pernah dipasang sebagai dua kartu k-6 dalam satu rak.
+             Isinya terlalu timpang untuk itu: kartu armada cuma setinggi
+             kepala ditambah sebaris keping (terukur 156px), sedangkan kartu
+             riwayat memuat empat sampai sepuluh baris (426px pada empat).
+             Dua kartu bersebelahan hanya punya dua akhir, dan keduanya buruk:
+             diregangkan sama tinggi, yang pendek dapat 302px petak PUTIH di
+             dalam badannya; dibiarkan setinggi isinya, yang pendek dapat
+             270px petak LATAR di bawahnya. Perbaikan pertama cuma memindahkan
+             petaknya dari dalam kartu ke luar kartu, dan pemilik proyek
+             menunjuknya lagi.
 
-                    <div class="dsb-kartu-isi">
-                        <div class="pbg-riwayat">
-                            @foreach ($riwayat as $potret)
-                                <div class="pbg-riwayat-baris" wire:key="potret-{{ $potret['urutan'] }}">
-                                    <span class="dsb-lencana is-abu">
-                                        {{ $potret['sebab'] }}
-                                    </span>
-
-                                    <div class="pbg-riwayat-teks">
-                                        <strong>
-                                            {{ ! empty($potret['pada'])
-                                                ? \Carbon\Carbon::parse($potret['pada'])->locale('id')->translatedFormat('d F Y, H:i').' WIB'
-                                                : 'waktu tidak tercatat' }}
-                                        </strong>
-                                        <span>
-                                            {{ $potret['sudah_kursi'] }} dapat kursi &middot;
-                                            {{ $potret['sudah_kamar'] }} dapat kamar
-                                            @if (! empty($potret['oleh']))
-                                                &middot; oleh {{ $potret['oleh'] }}
-                                            @endif
-                                        </span>
-                                    </div>
-
-                                    <button type="button" class="dsb-tombol is-lembut" style="--ikon: #b45309"
-                                        x-data="{ tanya: @js('Pembagian dikembalikan ke keadaan sebelum "'.$potret['sebab'].'". Yang sekarang ikut dipotret dulu, jadi langkah ini juga bisa dibatalkan.') }"
-                                        x-on:click="
-                                            if (await window.orchaKonfirmasi(tanya, { judul: 'Kembalikan?', tombol: 'Ya, kembalikan' })) {
-                                                $wire.kembalikan({{ (int) $potret['urutan'] }});
-                                            }
-                                        ">
-                                        <i class="bi bi-arrow-counterclockwise"></i><span>Kembalikan</span>
-                                    </button>
-                                </div>
-                            @endforeach
-                        </div>
-                    </div>
-                </div>
-        @endif
-
+             Bertumpuk tidak punya petak itu sama sekali: tidak ada kolom
+             sebelah yang harus diisi. Yang tersisa cuma ekor mendatar di
+             dalam tiap kartu, dan itu ditangani di tempatnya — baris riwayat
+             memakai basis lentur supaya tiap barisnya penuh, badan armada
+             dibagi dua kelompok yang sama-sama melar. --}}
+        <div class="dsb-rak dsb-bagian">
         {{-- ===== KENDARAAN & KAMAR YANG DISIAPKAN =====
 
              Dipisahkan dari penempatan orangnya. Armada dan blok kamar
              ditentukan sekali saat dipesan ke vendor; penempatan orangnya
              berubah sampai hari terakhir. --}}
-            <div class="dsb-kartu {{ $riwayat !== [] ? 'k-6' : 'k-12' }}">
+            <div class="dsb-kartu k-12">
                 <div class="dsb-kartu-kepala">
                     <div class="dsb-kartu-kepala-kiri">
                         <span class="dsb-ikon is-kecil" style="--c: #0f766e"><i class="bi bi-sliders"></i></span>
@@ -1025,14 +989,19 @@ Bagi Kursi & Kamar || lemon
                     </button>
                 </div>
 
-                {{-- Tertutup pun badannya TERISI.
+                {{-- Tertutup pun badannya TERISI, dan KEDUA sisinya disebut.
 
-                     Kartu ini berdampingan dengan kartu riwayat yang lebih
-                     tinggi, dan bahasa rupa dasbor menyamakan tinggi kartu
-                     yang bersebelahan — badan kosong berarti petak putih
-                     setinggi kartu sebelahnya. Yang ditaruh di sini bukan
-                     pengisi: daftar armada & blok kamar adalah hal pertama
-                     yang ditanya admin sebelum membagi ("busnya berapa?"). --}}
+                     Daftar armada & blok kamar adalah hal pertama yang
+                     ditanya admin sebelum membagi ("busnya berapa?"), jadi
+                     ini bukan pengisi.
+
+                     Kamar ikut disebut walau belum ada satu pun. Bentuk
+                     lamanya cuma merangkai keping yang ADA, jadi rombongan
+                     tanpa kamar melihat satu keping bus lalu ekor kosong
+                     selebar kartu — dan tidak ada apa pun di badan kartu yang
+                     memberi tahu bahwa kamarnya memang belum didaftarkan,
+                     bukan gagal tampil. Dua kelompok yang sama-sama melar
+                     mengisi barisnya sekaligus menjawab pertanyaan itu. --}}
                 @if (! $bukaFasilitas)
                     <div class="dsb-kartu-isi">
                         @if ($kendaraan === [] && $kamar === [])
@@ -1043,21 +1012,41 @@ Bagi Kursi & Kamar || lemon
                             </p>
                         @else
                             <div class="pbg-fasil-ringkas">
-                                @foreach ($kendaraan as $satu)
-                                    <span class="pbg-fasil-cip" style="--c: #0284c7">
-                                        <i class="bi bi-bus-front"></i>
-                                        {{ $satu['nama'] ?? '—' }}
-                                        <small>{{ (int) ($satu['jumlah_kursi'] ?? 0) }} kursi · {{ $satu['tata'] ?? '' }}</small>
-                                    </span>
-                                @endforeach
+                                <div class="pbg-fasil-grup">
+                                    <span class="pbg-fasil-label">Kendaraan</span>
 
-                                @foreach ($kamar as $satu)
-                                    <span class="pbg-fasil-cip" style="--c: #db2777">
-                                        <i class="bi bi-door-closed"></i>
-                                        {{ $satu['nama'] ?? '—' }}
-                                        <small>{{ (int) ($satu['kapasitas'] ?? 0) }} orang</small>
-                                    </span>
-                                @endforeach
+                                    <div class="pbg-fasil-keping">
+                                        @forelse ($kendaraan as $satu)
+                                            <span class="pbg-fasil-cip" style="--c: #0284c7">
+                                                <i class="bi bi-bus-front"></i>
+                                                {{ $satu['nama'] ?? '—' }}
+                                                <small>{{ (int) ($satu['jumlah_kursi'] ?? 0) }} kursi · {{ $satu['tata'] ?? '' }}</small>
+                                            </span>
+                                        @empty
+                                            <span class="pbg-fasil-belum">
+                                                Belum didaftarkan — petak kursinya belum bisa digambar.
+                                            </span>
+                                        @endforelse
+                                    </div>
+                                </div>
+
+                                <div class="pbg-fasil-grup">
+                                    <span class="pbg-fasil-label">Kamar</span>
+
+                                    <div class="pbg-fasil-keping">
+                                        @forelse ($kamar as $satu)
+                                            <span class="pbg-fasil-cip" style="--c: #db2777">
+                                                <i class="bi bi-door-closed"></i>
+                                                {{ $satu['nama'] ?? '—' }}
+                                                <small>{{ (int) ($satu['kapasitas'] ?? 0) }} orang</small>
+                                            </span>
+                                        @empty
+                                            <span class="pbg-fasil-belum">
+                                                Belum didaftarkan — papan kamarnya belum bisa diisi.
+                                            </span>
+                                        @endforelse
+                                    </div>
+                                </div>
                             </div>
                         @endif
                     </div>
@@ -1178,6 +1167,60 @@ Bagi Kursi & Kamar || lemon
                     </div>
                 @endif
             </div>
+
+        @if ($riwayat !== [])
+                <div class="dsb-kartu k-12">
+                    <div class="dsb-kartu-kepala">
+                        <div class="dsb-kartu-kepala-kiri">
+                            <span class="dsb-ikon is-kecil" style="--c: #64748b"><i class="bi bi-clock-history"></i></span>
+                            <span>
+                                <h2 class="dsb-kartu-judul">Kembalikan ke Pembagian Sebelumnya</h2>
+                                <span class="dsb-kartu-sub">
+                                    Sepuluh perubahan terakhir. Yang dikembalikan penempatannya —
+                                    peserta yang sudah batal tidak ikut dihidupkan lagi.
+                                </span>
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="dsb-kartu-isi">
+                        <div class="pbg-riwayat">
+                            @foreach ($riwayat as $potret)
+                                <div class="pbg-riwayat-baris" wire:key="potret-{{ $potret['urutan'] }}">
+                                    <span class="dsb-lencana is-abu">
+                                        {{ $potret['sebab'] }}
+                                    </span>
+
+                                    <div class="pbg-riwayat-teks">
+                                        <strong>
+                                            {{ ! empty($potret['pada'])
+                                                ? \Carbon\Carbon::parse($potret['pada'])->locale('id')->translatedFormat('d F Y, H:i').' WIB'
+                                                : 'waktu tidak tercatat' }}
+                                        </strong>
+                                        <span>
+                                            {{ $potret['sudah_kursi'] }} dapat kursi &middot;
+                                            {{ $potret['sudah_kamar'] }} dapat kamar
+                                            @if (! empty($potret['oleh']))
+                                                &middot; oleh {{ $potret['oleh'] }}
+                                            @endif
+                                        </span>
+                                    </div>
+
+                                    <button type="button" class="dsb-tombol is-lembut" style="--ikon: #b45309"
+                                        x-data="{ tanya: @js('Pembagian dikembalikan ke keadaan sebelum "'.$potret['sebab'].'". Yang sekarang ikut dipotret dulu, jadi langkah ini juga bisa dibatalkan.') }"
+                                        x-on:click="
+                                            if (await window.orchaKonfirmasi(tanya, { judul: 'Kembalikan?', tombol: 'Ya, kembalikan' })) {
+                                                $wire.kembalikan({{ (int) $potret['urutan'] }});
+                                            }
+                                        ">
+                                        <i class="bi bi-arrow-counterclockwise"></i><span>Kembalikan</span>
+                                    </button>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                </div>
+        @endif
         </div>
 
         {{-- ===== PESERTA & TEMPAT DUDUK, BERDAMPINGAN =====
