@@ -205,6 +205,47 @@ Bagi Kursi & Kamar || lemon
         .pbg-fasil-keping { display: flex; flex-wrap: wrap; gap: 7px; }
         .pbg-fasil-belum { font-size: .78rem; color: var(--dsb-redup); }
 
+        /* Bilah "belum tersimpan" di badan kartu armada. Bentuknya sengaja
+           sama dengan .pbg-fasil-kaki di panel terbukanya — keduanya
+           menjawab pertanyaan yang sama ("ini sudah tersimpan belum?"),
+           jadi mereka tidak boleh terlihat seperti dua hal berbeda. */
+        .pbg-fasil-awas-simpan {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 14px;
+            padding: 12px 15px;
+            border-radius: 13px;
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+        }
+        .pbg-fasil-awas-teks {
+            flex: 1 1 260px;
+            min-width: 0;
+            font-size: .82rem;
+            line-height: 1.5;
+            color: #78350f;
+        }
+        /* Satu beda satu baris. Bentuk pertama merangkainya jadi satu kalimat
+           bercetak tebal, dan di 390px dua beda berarti tujuh baris tebal
+           beruntun — terbaca sebagai paragraf, bukan sebagai daftar yang bisa
+           dicocokkan satu per satu dengan apa yang barusan diubah. */
+        .pbg-fasil-awas-daftar {
+            margin: 0;
+            padding-left: 1.1em;
+            font-weight: 700;
+        }
+        .pbg-fasil-awas-daftar li + li { margin-top: 2px; }
+        .pbg-fasil-awas-daftar:has(li:only-child) {
+            padding-left: 0;
+            list-style: none;
+        }
+        .pbg-fasil-awas-kaki {
+            margin: 4px 0 0;
+            font-weight: 400;
+        }
+
         /* Tombol tambah SELEBAR BARISNYA, bergaris putus-putus.
 
            Sebagai pil kecil di ujung kiri ia menyisakan 1321px kosong di
@@ -1128,7 +1169,44 @@ Bagi Kursi & Kamar || lemon
                      bukan gagal tampil. Dua kelompok yang sama-sama melar
                      mengisi barisnya sekaligus menjawab pertanyaan itu. --}}
                 @if (! $bukaFasilitas)
+                    @php $fasilBelum = $this->fasilitasBelumTersimpan(); @endphp
+
                     <div class="dsb-kartu-isi">
+                        {{-- Yang terbaca di badan kartu ini adalah keadaan LAYAR.
+
+                             Selama belum disimpan, angka di kepala kartu dan
+                             keping di bawahnya menampilkan baris yang tidak
+                             ada di mana pun selain layar ini. Tanpa bilah ini,
+                             satu-satunya cara mengetahuinya adalah memuat
+                             ulang halaman — dan saat itu angkanya sudah
+                             terbaca sebagai data yang hilang. --}}
+                        @if ($fasilBelum !== [])
+                            <div class="pbg-fasil-awas-simpan">
+                                <span class="dsb-ikon is-kecil" style="--c: #b45309">
+                                    <i class="bi bi-exclamation-triangle-fill"></i>
+                                </span>
+
+                                <div class="pbg-fasil-awas-teks">
+                                    <ul class="pbg-fasil-awas-daftar">
+                                        @foreach ($fasilBelum as $satuPesan)
+                                            <li>{{ $satuPesan }}</li>
+                                        @endforeach
+                                    </ul>
+
+                                    <p class="pbg-fasil-awas-kaki">
+                                        Angka dan daftar di kartu ini baru ada di layar — dimuat
+                                        ulang tanpa disimpan, semuanya kembali seperti sebelumnya.
+                                    </p>
+                                </div>
+
+                                <button type="button" class="dsb-tombol is-utama"
+                                    wire:click="simpanFasilitas">
+                                    <i class="bi bi-check2"></i>
+                                    <span>Simpan sekarang</span>
+                                </button>
+                            </div>
+                        @endif
+
                         @if ($kendaraan === [] && $kamar === [])
                             <p class="orcha-kosong mb-0">
                                 Belum ada kendaraan maupun kamar. Tekan <strong>Atur</strong> untuk

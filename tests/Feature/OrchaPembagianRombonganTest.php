@@ -1135,3 +1135,126 @@ test('seret TIDAK menggantikan ketuk, dan petunjuknya hanya untuk yang bertetiku
         ->toMatch('/\.pbg-petunjuk-seret\s*\{\s*display:\s*none/')
         ->toMatch('/@media \(hover: hover\) and \(pointer: fine\)\s*\{\s*\.pbg-petunjuk-seret\s*\{\s*display:\s*inline/');
 });
+
+test('deret kamar yang dibuat tetapi BELUM disimpan tidak boleh terbaca sebagai tersimpan', function () {
+    config()->set('uji.pbg.keadaan', keadaanPembagian(['kamar' => []]));
+
+    /*
+     | Cacat yang dilaporkan pemilik proyek: "sudah di setting dan sudah di
+     | simpan lalu di refresh kenapa jadi 0".
+     |
+     | Orcha-nya sendiri benar — dibuktikan di ApiPembagianRombonganTest:
+     | sepuluh kamar tersimpan dan terbaca ulang. Yang berbohong layarnya.
+     |
+     | "Buat deretnya" hanya mengisi $this->kamar di layar. Kalau panelnya
+     | ditutup lewat tombol Tutup — bukan lewat Simpan — kepala kartu tetap
+     | berbunyi "10 kamar (20 tempat tidur)" dan sepuluh kepingnya tetap
+     | terlihat, karena keduanya menggambar keadaan LAYAR, bukan keadaan yang
+     | tersimpan. Tidak ada satu pun tanda yang membedakan keduanya, jadi
+     | satu-satunya cara admin mengetahuinya adalah dengan memuat ulang —
+     | dan saat itu pekerjaannya sudah hilang.
+     */
+    $layar = Livewire::actingAs(adminPembagian())
+        ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
+        ->set('bukaFasilitas', true)
+        ->set('deretAwal', '201')
+        ->set('deretJumlah', 10)
+        ->set('deretKapasitas', 2)
+        ->call('tambahDeretKamar');
+
+    // Sepuluh kamar ada DI LAYAR...
+    expect($layar->get('kamar'))->toHaveCount(10);
+
+    // ...tetapi tidak satu pun terkirim ke Orcha.
+    expect($layar->get('data')['kamar'] ?? [])->not->toHaveCount(10);
+
+    $html = $layar->set('bukaFasilitas', false)->html();
+
+    /*
+     | Penandanya diperiksa lewat kelas MILIK kartu ini, bukan lewat frasa
+     | "belum tersimpan" telanjang: frasa itu sudah dipakai bilah peserta di
+     | halaman yang sama, jadi penjaganya akan lulus hampa — ia lulus bahkan
+     | ketika kartu armadanya diam sama sekali. Sudah terjadi sekali pada
+     | percobaan pertama uji ini.
+     |
+     | Namanya pun dipilih yang TIDAK menjadi awalan kelas lain: percobaan
+     | kedua memakai "pbg-fasil-belum", dan itu cocok dengan .pbg-fasil-belum
+     | yang sudah ada di lembar gayanya — lulus lagi tanpa penandanya ada.
+     |
+     | Percobaan KETIGA memakai nama kelasnya sendiri, dan itu pun lulus hampa:
+     | gaya layar ini ditulis INLINE di bladenya (public/build tidak ikut
+     | deploy), jadi ".pbg-fasil-awas-simpan {" selalu ada di HTML-nya walau
+     | bilahnya tidak pernah digambar. Yang diperiksa sekarang kalimatnya —
+     | kalimat itu hanya ada di markup bilahnya.
+     */
+    expect($html)
+        ->toContain('Angka dan daftar di kartu ini baru ada di layar')
+        ->toContain('10 kamar yang baru dibuat belum tersimpan');
+});
+
+test('jumlah di peringatan dihitung PER BARIS, bukan dari selisih jumlahnya', function () {
+    /*
+     | Kenapa diuji: perhitungan pertama memakai count(layar) - count(tersimpan).
+     | Keadaan di bawah membuktikan itu menyebut angka yang salah — dua kamar
+     | lama dibuang dan tiga kamar baru dibuat, selisihnya 1, dan kalimatnya
+     | akan berbunyi "1 kamar yang baru dibuat". Peringatan yang menyebut angka
+     | salah lebih berbahaya daripada yang tidak menyebut angka: ia terdengar
+     | pasti, jadi admin memakainya untuk memutuskan perlu menyimpan atau tidak.
+     */
+    config()->set('uji.pbg.keadaan', keadaanPembagian([
+        'kamar' => [
+            ['nama' => '201', 'kapasitas' => 2],
+            ['nama' => '202', 'kapasitas' => 2],
+        ],
+    ]));
+
+    $html = Livewire::actingAs(adminPembagian())
+        ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
+        ->set('kamar', [
+            ['nama' => '301', 'kapasitas' => 3],
+            ['nama' => '302', 'kapasitas' => 3],
+            ['nama' => '303', 'kapasitas' => 3],
+        ])
+        ->set('kendaraan', [
+            ['nama' => 'Bus 1', 'tata' => '2-2', 'jumlah_kursi' => 8],
+            ['nama' => 'Elf', 'tata' => '2-1', 'jumlah_kursi' => 15],
+        ])
+        ->html();
+
+    expect($html)
+        ->toContain('3 kamar yang baru dibuat belum tersimpan')
+        ->toContain('2 kamar yang dibuang belum tersimpan')
+        ->not->toContain('1 kamar yang baru dibuat');
+
+    /*
+     | Dua beda sekaligus harus terbaca sebagai DUA butir, bukan satu kalimat
+     | yang disambung. Bentuk pertama menyambungnya dengan "&middot;" di dalam
+     | {{ }} — dan Blade meng-escape-nya, jadi yang tercetak di tengah kalimat
+     | adalah "&middot;" mentah. Ketujuh angka alat ukur tidak menyentuh itu
+     | sama sekali; ketahuannya dari melihat tangkapannya.
+     */
+    expect($html)
+        ->toContain('1 kendaraan yang baru dibuat belum tersimpan')
+        ->not->toContain('&amp;middot;');
+});
+
+test('peringatan HILANG setelah disimpan, dan baris bernama kosong tidak menahannya', function () {
+    /*
+     | Kenapa diuji: peringatan yang tidak bisa hilang mengajari orang untuk
+     | mengabaikannya. Dua jalan membuatnya tersangkut, keduanya nyata di layar
+     | ini: (1) pembandingnya memakai aturan sendiri, sehingga baris bernama
+     | kosong — yang SELALU dibuang sebelum dikirim — terbaca sebagai beda
+     | selamanya; (2) $this->data tidak ikut diperbarui sesudah simpan.
+     */
+    config()->set('uji.pbg.keadaan', keadaanPembagian());
+
+    $layar = Livewire::actingAs(adminPembagian())
+        ->test(OrchaPembagianRombongan::class, ['keberangkatan' => 11])
+        ->set('bukaFasilitas', true)
+        ->call('tambahKamar')                       // baris kosong, tidak akan terkirim
+        ->call('simpanFasilitas')
+        ->set('bukaFasilitas', false);
+
+    // Kalimatnya, bukan nama kelasnya: kelasnya selalu ada di <style> inline.
+    expect($layar->html())->not->toContain('Angka dan daftar di kartu ini baru ada di layar');
+});

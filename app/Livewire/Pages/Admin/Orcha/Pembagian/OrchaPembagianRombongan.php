@@ -543,24 +543,8 @@ class OrchaPembagianRombongan extends Component
 
     public function simpanFasilitas(): void
     {
-        $kendaraan = collect($this->kendaraan)
-            ->map(fn ($satu) => [
-                'nama' => trim((string) ($satu['nama'] ?? '')),
-                'tata' => (string) ($satu['tata'] ?? '2-2'),
-                'jumlah_kursi' => (int) ($satu['jumlah_kursi'] ?? 0),
-            ])
-            ->filter(fn ($satu) => $satu['nama'] !== '' && $satu['jumlah_kursi'] > 0)
-            ->values()
-            ->all();
-
-        $kamar = collect($this->kamar)
-            ->map(fn ($satu) => [
-                'nama' => trim((string) ($satu['nama'] ?? '')),
-                'kapasitas' => (int) ($satu['kapasitas'] ?? 0),
-            ])
-            ->filter(fn ($satu) => $satu['nama'] !== '' && $satu['kapasitas'] > 0)
-            ->values()
-            ->all();
+        $kendaraan = $this->rapikanKendaraan($this->kendaraan);
+        $kamar = $this->rapikanKamar($this->kamar);
 
         try {
             $balasan = $this->orcha()->ubah(
@@ -579,6 +563,115 @@ class OrchaPembagianRombongan extends Component
         } catch (OrchaTidakTerjangkau $e) {
             $this->dispatch('toast-error', message: $e->getMessage());
         }
+    }
+
+    /**
+     * Membuang baris yang tidak akan ikut tersimpan dan menyeragamkan tipenya.
+     *
+     * Dipakai DUA kali dengan sengaja: sekali untuk apa yang dikirim ke Orcha,
+     * sekali untuk membandingkan layar dengan yang sudah tersimpan. Kalau
+     * pembandingnya memakai aturan sendiri, baris bernama kosong akan terbaca
+     * sebagai "belum tersimpan" selamanya — padahal ia memang tidak pernah
+     * dikirim, dan peringatannya tidak akan pernah bisa hilang.
+     *
+     * @param  array<int, array<string, mixed>>  $baris
+     * @return list<array<string, mixed>>
+     */
+    private function rapikanKendaraan(array $baris): array
+    {
+        return collect($baris)
+            ->map(fn ($satu) => [
+                'nama' => trim((string) ($satu['nama'] ?? '')),
+                'tata' => (string) ($satu['tata'] ?? '2-2'),
+                'jumlah_kursi' => (int) ($satu['jumlah_kursi'] ?? 0),
+            ])
+            ->filter(fn ($satu) => $satu['nama'] !== '' && $satu['jumlah_kursi'] > 0)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $baris
+     * @return list<array<string, mixed>>
+     */
+    private function rapikanKamar(array $baris): array
+    {
+        return collect($baris)
+            ->map(fn ($satu) => [
+                'nama' => trim((string) ($satu['nama'] ?? '')),
+                'kapasitas' => (int) ($satu['kapasitas'] ?? 0),
+            ])
+            ->filter(fn ($satu) => $satu['nama'] !== '' && $satu['kapasitas'] > 0)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Apa yang ada DI LAYAR tetapi belum pernah sampai ke Orcha.
+     *
+     * Lahir dari cacat nyata yang dilaporkan pemilik proyek: "sudah di setting
+     * dan sudah di simpan lalu di refresh kenapa jadi 0". Penyebabnya bukan
+     * Orcha — endpoint fasilitasnya terbukti menyimpan 10 kamar dan
+     * membacanya kembali utuh. Penyebabnya layar ini: tambahDeretKamar() dan
+     * kawan-kawannya hanya mengisi $this->kamar, sedangkan kepala kartu dan
+     * kepingnya menampilkan angka dari situ juga. Jadi menekan "Tutup" alih-alih
+     * "Simpan Kendaraan & Kamar" meninggalkan layar yang menampilkan 10 kamar
+     * yang tidak ada di mana pun — dan tidak ada satu pun tanda bahwa itu baru
+     * ada di layar. Dimuat ulang, angkanya kembali nol, dan terbaca sebagai
+     * data hilang padahal tidak pernah tersimpan.
+     *
+     * @return list<string>
+     */
+    public function fasilitasBelumTersimpan(): array
+    {
+        $pasangan = [
+            ['kendaraan',
+                $this->rapikanKendaraan($this->kendaraan),
+                $this->rapikanKendaraan($this->data['kendaraan'] ?? [])],
+            ['kamar',
+                $this->rapikanKamar($this->kamar),
+                $this->rapikanKamar($this->data['kamar'] ?? [])],
+        ];
+
+        $pesan = [];
+
+        foreach ($pasangan as [$sebutan, $layar, $tersimpan]) {
+            if ($layar === $tersimpan) {
+                continue;
+            }
+
+            /*
+             | Dihitung PER BARIS, bukan dari selisih jumlahnya.
+             |
+             | Selisih jumlah menyebut angka yang salah begitu baris lama ikut
+             | terhapus: membuat 10 kamar baru sementara 2 kamar lama dibuang
+             | menghasilkan selisih 8, dan kalimatnya akan berbunyi "8 kamar
+             | yang baru dibuat" — padahal yang baru ada 10 dan yang hilang
+             | ada 2. Angka yang salah di peringatan lebih buruk daripada
+             | tidak ada angkanya sama sekali: ia terdengar pasti.
+             */
+            $baru = collect($layar)->reject(fn ($satu) => in_array($satu, $tersimpan, true))->count();
+            $hilang = collect($tersimpan)->reject(fn ($satu) => in_array($satu, $layar, true))->count();
+
+            $bagian = [];
+
+            if ($baru > 0) {
+                $bagian[] = $baru.' '.$sebutan.' yang baru dibuat belum tersimpan';
+            }
+
+            if ($hilang > 0) {
+                $bagian[] = $hilang.' '.$sebutan.' yang dibuang belum tersimpan';
+            }
+
+            // Isinya berubah tanpa ada yang bertambah atau hilang hanya mungkin
+            // kalau urutannya yang bergeser — tetap harus disebut, karena
+            // urutan kendaraan menentukan urutan petak kursinya.
+            $pesan[] = $bagian === []
+                ? 'Urutan '.$sebutan.' sudah diubah tetapi belum tersimpan'
+                : implode(' dan ', $bagian);
+        }
+
+        return $pesan;
     }
 
     /**
