@@ -259,3 +259,80 @@ test('petak kursi tidak terbelah antar-halaman', function () {
     // dipisah ke halaman sendiri.
     expect($halaman)->toBeLessThanOrEqual(2);
 });
+
+test('daftar kamar memakai kop yang SAMA dengan manifes dan denah kursi', function () {
+    /*
+     | Alasannya sama dengan denah kursi: ketiga lembar ini terbit dari
+     | rombongan yang sama dan sering dicetak sekaligus. Begitu dua di antaranya
+     | diseragamkan, yang ketiga justru menjadi lembar yang terlihat asing.
+     */
+    $kamar = view('exports.orcha-daftar-kamar-pdf', [
+        'keberangkatan' => keadaanCetak()['keberangkatan'],
+        'kamar' => keadaanCetak()['kamar'],
+        'peserta' => keadaanCetak()['peserta'],
+    ])->render();
+
+    foreach ([
+        'background-color: #0f2d4a',
+        'background-color: #ffc74e',
+        'class="pita"',
+        'class="garis-emas"',
+        'class="kaki-luar"',
+        'font-family: Helvetica',
+    ] as $tanda) {
+        expect($kamar)->toContain($tanda);
+    }
+
+    expect($kamar)->not->toContain('DejaVu Sans');
+});
+
+test('kelas yang bentrok dengan kop bersama DIGANTI namanya, bukan dibiarkan', function () {
+    /*
+     | Kenapa diuji: lembar ini dulu memakai .isi untuk sel penghuni dan .kaki
+     | untuk baris "hubungi". Kop bersamanya memakai kedua nama itu untuk hal
+     | yang sama sekali berbeda — pembungkus halaman berpadding 30px dan pita
+     | kaki berlatar navy. Dibiarkan, sel penghuni mendapat padding halaman dan
+     | baris "hubungi" terbit sebagai teks biru di atas navy, nyaris tak
+     | terbaca. Bentrokan seperti ini tidak menimbulkan galat apa pun; ia cuma
+     | membuat lembarnya salah, dan hanya ketahuan dari melihat hasilnya.
+     */
+    $kamar = view('exports.orcha-daftar-kamar-pdf', [
+        'keberangkatan' => keadaanCetak()['keberangkatan'],
+        'kamar' => keadaanCetak()['kamar'],
+        'peserta' => keadaanCetak()['peserta'],
+    ])->render();
+
+    expect($kamar)->toContain('class="penghuni"')
+        ->toContain('class="hubungi"')
+        // .isi tetap ada — tapi HANYA sebagai pembungkus halaman, sekali.
+        ->not->toContain('<td class="isi"');
+
+    // Dan barisnya memang masih terbit.
+    expect($kamar)->toContain('untuk perubahan daftar ini');
+});
+
+test('daftar kamar terbit dalam satu halaman untuk rombongan sedang', function () {
+    /*
+     | Penjaga yang sama dengan petak kursi, karena cacatnya satu keluarga:
+     | nilai tinggi berbasis persen di dalam sel membuat dompdf memecah tabel
+     | per baris. Lembar ini tidak memakainya sekarang — penjaga ini yang
+     | menahan kalau suatu saat dipakai.
+     */
+    $peserta = [];
+    foreach (range(0, 11) as $i) {
+        $peserta[] = [
+            'kunci' => "7:$i", 'kode' => 'OT-1711-R7', 'pemesan' => 'Bu Sri',
+            'nama' => 'Peserta Nomor '.($i + 1),
+            'kamar' => (string) (201 + intdiv($i, 2)),
+            'jenis_kelamin' => $i % 2 ? 'Perempuan' : 'Laki-laki',
+        ];
+    }
+
+    $pdf = Barryvdh\DomPDF\Facade\Pdf::loadView('exports.orcha-daftar-kamar-pdf', [
+        'keberangkatan' => keadaanCetak()['keberangkatan'],
+        'kamar' => array_map(fn ($n) => ['nama' => (string) (200 + $n), 'kapasitas' => 2], range(1, 6)),
+        'peserta' => $peserta,
+    ])->setPaper('a4')->output();
+
+    expect(preg_match_all('#/Type\s*/Page[^s]#', $pdf))->toBe(1);
+});
