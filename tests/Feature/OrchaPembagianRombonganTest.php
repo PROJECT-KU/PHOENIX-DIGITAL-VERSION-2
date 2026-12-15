@@ -1483,3 +1483,39 @@ test('baris "Buat deretnya" tidak meninggalkan lubang di kanan tombolnya', funct
     expect($blade)->toContain('.pbg-deret > div:last-child { flex: 1 1 auto; }');
     expect($blade)->toContain('.pbg-deret > div:last-child .dsb-tombol { width: 100%; }');
 });
+
+test('ringkasan armada tidak membagi lebarnya rata antara kendaraan dan kamar', function () {
+    /*
+     | Dilaporkan pemilik proyek dengan potret: "masih terlihat kurang rapi dan
+     | menarik. banyak space kosong nya".
+     |
+     | Sebabnya `.pbg-fasil-grup { flex: 1 1 18rem }` pada KEDUA kelompok: satu
+     | keping bus memegang separuh kartu. Terukur sebelum diperbaiki, pada
+     | rombongan 1 bus + 10 kamar — kolom Kendaraan 736px lebar untuk 146px
+     | isi di 1600px, dan 430px menganga di 1280px.
+     |
+     | Jumlah kendaraan hampir selalu satu atau dua; jumlah kamar belasan.
+     | Membagi rata berarti menjamin lubangnya, bukan sekadar membiarkannya.
+     |
+     | Sesudah diperbaiki, pada potret yang sama: sisa lebar di kolom Kendaraan
+     | 0px di 390/768/1280/1600, dan tinggi barisnya turun 95px → 55px di
+     | 1600px karena kepingnya muat satu baris.
+     |
+     | Diperiksa di SUMBERNYA karena yang menentukan satu aturan CSS; tujuh
+     | angka kerapian tidak menangkapnya — `wadahKosong` mencari kotak yang
+     | KOSONG, dan kolom ini berisi satu keping yang tidak mengisinya.
+     */
+    $blade = file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/pembagian/index.blade.php'));
+
+    // Bentuk lama — kedua kelompok berbasis sama — tidak boleh kembali.
+    expect($blade)->not->toContain('.pbg-fasil-grup { flex: 1 1 18rem; min-width: 0; }');
+
+    // Kiri seukuran isinya, kanan menyerap sisanya.
+    expect($blade)->toContain('.pbg-fasil-grup { flex: 0 1 auto; min-width: 0; }');
+    expect($blade)->toContain('.pbg-fasil-grup + .pbg-fasil-grup { flex: 1 1 18rem; }');
+
+    // align-items: flex-start — tanpa itu kelompok kiri ikut setinggi kanan
+    // (terukur: kotak 95px untuk isi 55px), dan selisihnya kosong.
+    expect($blade)->toContain('.pbg-fasil-ringkas { display: flex; flex-wrap: wrap; align-items: flex-start;');
+});

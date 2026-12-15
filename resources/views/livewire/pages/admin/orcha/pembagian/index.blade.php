@@ -195,8 +195,15 @@ Bagi Kursi & Kamar || lemon
            kartu penuh, satu keping bus sendirian menyisakan ekor hampir
            selebar layar. Dua kelompok berbasis sama membelah barisnya, dan
            masing-masing menyebut sisinya walau kosong. */
-        .pbg-fasil-ringkas { display: flex; flex-wrap: wrap; gap: 10px 14px; }
-        .pbg-fasil-grup { flex: 1 1 18rem; min-width: 0; }
+        /* Kedua kelompok TIDAK dibagi rata.
+           Dengan `flex: 1 1 18rem` pada keduanya, satu keping bus memegang
+           separuh kartu: terukur 736px lebar untuk 146px isi di 1600px, dan
+           430px menganga di 1280px. Jumlah kendaraan hampir selalu satu atau
+           dua, jumlah kamar belasan — membagi rata berarti menjamin lubang.
+           Kiri seukuran isinya, kanan menyerap sisanya. */
+        .pbg-fasil-ringkas { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 18px; }
+        .pbg-fasil-grup { flex: 0 1 auto; min-width: 0; }
+        .pbg-fasil-grup + .pbg-fasil-grup { flex: 1 1 18rem; }
         .pbg-fasil-label {
             display: block; margin-bottom: 6px;
             font-size: .68rem; font-weight: 800; letter-spacing: .04em;
