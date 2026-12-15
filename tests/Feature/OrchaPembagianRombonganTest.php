@@ -1452,3 +1452,34 @@ test('isian deret terbit SUDAH TERISI, bukan hanya terisi di belakang layar', fu
     expect($nilai('deretJumlah'))->toBe('3');
     expect($nilai('deretKapasitas'))->toBe('2');
 });
+
+test('baris "Buat deretnya" tidak meninggalkan lubang di kanan tombolnya', function () {
+    /*
+     | Dilaporkan pemilik proyek dengan potret: "masih ada space kosong".
+     |
+     | Sebabnya `grid-template-columns: repeat(auto-fit, minmax(130px, 1fr))` —
+     | barisnya dibagi empat kolom sama lebar sementara tombol "Buat deretnya"
+     | cuma seukuran isinya, jadi sisa kolomnya menganga. Tujuh angka kerapian
+     | tidak menangkapnya: `wadahKosong` mencari kotak yang KOSONG, dan kolom
+     | itu tidak kosong — ia berisi tombol yang tidak mengisinya.
+     |
+     | Terukur sesudah diperbaiki (ukur.mjs, sisa lebar di kanan tombol):
+     | 390/440/500/575/640/680/768/992/1280/1600 → 0px semuanya. Sebelumnya
+     | 341px di 575px, dan 269–405px di seluruh pita ±490–675px tempat
+     | tombolnya turun sendirian.
+     |
+     | Diperiksa di SUMBERNYA karena yang menentukan satu aturan CSS; penjaga
+     | yang merender HTML tidak bisa melihat lebar apa pun tanpa peramban.
+     */
+    $blade = file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/pembagian/index.blade.php'));
+
+    // Bentuk lama tidak boleh kembali.
+    expect($blade)->not->toContain('.pbg-deret { display: grid');
+
+    // Bobot tumbuhnya 100 lawan 1 — itu yang membuat tombolnya tetap seukuran
+    // isinya saat sebaris, dan mengisi penuh saat turun sendirian.
+    expect($blade)->toContain('.pbg-deret > div { flex: 100 1 130px; min-width: 0; }');
+    expect($blade)->toContain('.pbg-deret > div:last-child { flex: 1 1 auto; }');
+    expect($blade)->toContain('.pbg-deret > div:last-child .dsb-tombol { width: 100%; }');
+});

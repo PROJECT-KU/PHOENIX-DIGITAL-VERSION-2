@@ -634,7 +634,29 @@ Bagi Kursi & Kamar || lemon
             .pbg-kamar-baris { grid-template-columns: minmax(0, 1fr) auto auto; }
             .pbg-kamar-baris > :first-child { grid-column: 1 / -1; }
         }
-        .pbg-deret { display: grid; gap: 9px; align-items: end; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+        /* Lentur, BUKAN grid auto-fit.
+           Dengan auto-fit barisnya dibagi empat kolom sama lebar, dan tombol
+           "Buat deretnya" cuma seukuran isinya — sisa kolomnya jadi lubang di
+           sebelah kanan, terlihat jelas di layar lebar. Ketiga isian yang
+           menyerap sisa lebar, tombolnya tetap seukuran isinya; membuat
+           tombolnya selebar kolom akan membuatnya menyaingi "Simpan Kendaraan
+           & Kamar", padahal satu layar hanya punya satu tindakan utama. */
+        .pbg-deret { display: flex; flex-wrap: wrap; gap: 9px; align-items: end; }
+        .pbg-deret > div { flex: 100 1 130px; min-width: 0; }
+        /* Bobot tumbuh tombolnya 1 lawan 100, bukan 0 — dan itu yang menutup
+           DUA lubang sekaligus tanpa satu pun media query:
+
+           - Saat tombolnya sebaris dengan isian, sisa lebarnya jatuh 100:100:100:1,
+             jadi tombolnya praktis tetap seukuran isinya dan isianlah yang melebar.
+           - Saat tombolnya TURUN SENDIRIAN (terjadi di ±490–675px, terukur), ia
+             satu-satunya yang bisa tumbuh di baris itu, jadi ia mengisi penuh —
+             sama seperti "Tambah satu kamar" di bawahnya.
+
+           Dengan flex: 0 0 auto lubangnya 341px di 575px; dengan tombol selebar
+           kolom di semua lebar ia menyaingi "Simpan Kendaraan & Kamar", padahal
+           satu layar hanya punya satu tindakan utama. */
+        .pbg-deret > div:last-child { flex: 1 1 auto; }
+        .pbg-deret > div:last-child .dsb-tombol { width: 100%; }
 
         /* Keterangan blok kamar. Bentuknya sengaja sama dengan .pbg-fasil-kaki
            dan .pbg-fasil-awas-simpan — ketiganya menjawab "keadaannya sekarang
