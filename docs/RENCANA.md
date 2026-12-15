@@ -595,3 +595,37 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
     di tengah pita). Tidak dikerjakan sekarang karena membaca warna berarti
     melacak keadaan grafis dompdf (warna berlaku sampai diganti), itu
     pekerjaan tersendiri.
+
+- **[SEDANG] Bilah perbuatan bersama diduga meluber di 390px, di layar SELAIN
+  Absensi Hari H** — `.orcha-bilah-isi` menaruh dua tombol sebaris di bawah
+  768px sementara `.dsb-tombol` memakai `white-space: nowrap`.
+  Munculkan: di 390px, Absensi Hari H TERUKUR meluber 7px pada tombol
+    "Daftar Pendaftaran" dan "Bagi Kursi & Kamar" (kotak 140px, isi 145px) —
+    dan luberannya menindih tombol sebelahnya, bukan turun baris. Layar Bagi
+    Kursi & Kamar serta Detail Pendaftaran memakai bilah, kelas tombol, dan
+    label "Daftar Pendaftaran" yang SAMA PERSIS.
+  Terjadi:   belum diketahui. Percobaan mengukurnya memakai tangkapan layar
+    Pembagian dari putaran sebelumnya GAGAL — `ukur.mjs` menandainya
+    `TIDAK SAH` karena stylesheet-nya menunjuk `file://`, jadi angkanya tidak
+    dipakai. Jadi ini DUGAAN dari CSS bersamanya, bukan cacat yang terbukti.
+  Seharusnya: diukur dengan tangkapan Pembagian yang sah; kalau benar meluber,
+    perbaikannya di partial bersama (`partials/gaya`), bukan per layar.
+  Rugi:      tulisan dua tombol bertabrakan di ponsel — salah-tekan pada layar
+    yang tombolnya mencetak berkas dan membuka layar lain. Absensi Hari H
+    sendiri sudah dibetulkan (satu tombol per baris di bawah 576px); yang
+    tersisa layar lainnya.
+
+- **[RINGAN] `OrchaDashboardTest > sambungan belum disetel tidak membuat
+  halaman gagal` kadang merah di suite penuh, hijau sendirian** —
+  bergantung urutan, bukan pada kodenya.
+  Munculkan: `php artisan test` beberapa kali. Terukur pada berkas SEBELUM
+    pekerjaan kop/absensi apa pun: 8, 8, lalu 7 kegagalan dari tiga kali
+    jalan; `php artisan test --filter=OrchaDashboard` sendirian 270 lulus.
+  Terjadi:   `Http::assertNothingSent()` sesekali menemukan panggilan yang
+    dikirim — diduga sisa cache/konfigurasi dari berkas uji yang berjalan
+    sebelumnya, tetapi sebabnya BELUM dilacak.
+  Seharusnya: ujinya berdiri sendiri — kosongkan cache yang dipakainya di
+    `beforeEach`, atau nyatakan ketergantungannya.
+  Rugi:      cuma membuat "hijau" sulit dibaca: orang berikutnya akan ragu
+    apakah merahnya pekerjaannya sendiri. BUKAN kemunduran dari pekerjaan
+    ini — sudah diukur ada sebelumnya.

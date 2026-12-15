@@ -162,9 +162,38 @@ test('kursi yang belum bernama disebut, bukan dibiarkan terbaca sebagai rombonga
      | lengkap. Yang menanggungnya tour leader, dengan absen kurang satu baris
      | yang tidak bisa dilengkapi siapa pun di parkiran.
      */
+    $layar = Livewire::actingAs(adminHariH())
+        ->test(OrchaRombonganHariH::class, ['keberangkatan' => 11]);
+
+    /*
+     | Sejak layar ini memakai bahasa rupa dasbor, angkanya tidak lagi satu
+     | kalimat di lencana ("1 kursi belum bernama") melainkan kartu angka:
+     | label, angka, lalu kalimat yang menerangkan akibatnya. Yang dituntut
+     | di sini tetap sama — angkanya TERBACA — tetapi dipaku ke petak
+     | angkanya, bukan ke potongan kalimat yang bisa saja muncul di tempat
+     | lain di halaman.
+     */
+    $layar->assertSee('Kursi belum bernama')
+        ->assertSee('<p class="dsb-stat-nilai">
+                            1<span class="dsb-stat-satuan">kursi</span>', false)
+        ->assertSee('belum ada namanya');
+});
+
+test('kursi yang semuanya sudah bernama tetap dijawab, bukan dibiarkan kosong', function () {
+    /*
+     | Kartunya TETAP ADA walau angkanya nol, dan itu lahir dari bentuk
+     | lamanya: lencana peringatan hanya muncul saat angkanya di atas nol,
+     | jadi tidak adanya lencana terbaca sama dengan "belum sempat
+     | diperiksa". "0 kursi" adalah jawaban; tidak ada apa-apa di situ bukan.
+     */
+    $keadaan = keadaanHariH();
+    $keadaan['ringkasan']['kursi_tanpa_nama'] = 0;
+    config()->set('uji.harih.keadaan', $keadaan);
+
     Livewire::actingAs(adminHariH())
         ->test(OrchaRombonganHariH::class, ['keberangkatan' => 11])
-        ->assertSee('1 kursi belum bernama');
+        ->assertSee('Kursi belum bernama')
+        ->assertSee('Semua kursi terbayar sudah ada namanya');
 });
 
 test('pesanan yang belum lunas beserta sisanya terbaca tanpa membuka layar pesanan', function () {
@@ -175,8 +204,13 @@ test('pesanan yang belum lunas beserta sisanya terbaca tanpa membuka layar pesan
      */
     Livewire::actingAs(adminHariH())
         ->test(OrchaRombonganHariH::class, ['keberangkatan' => 11])
-        ->assertSee('1 pesanan belum lunas')
-        ->assertSee('Rp 750.000')
+        // Nominalnya di kartu angka "Belum lunas", BUKAN lagi di lencana.
+        // Dipaku ke petak nilainya supaya tetap memerah kalau angkanya
+        // hilang — "Belum lunas" saja akan lulus walaupun rupiahnya lenyap.
+        ->assertSee('<p class="dsb-stat-nilai hh-uang is-merah">
+                            Rp 750.000', false)
+        ->assertSee('Dari 1 pesanan.')
+        // Dan per pemesan, di tabel pemesanan di bawah daftar namanya.
         ->assertSee('Sisa Rp 750.000');
 });
 
@@ -266,7 +300,12 @@ test('"hanya yang belum naik" menyisakan yang belum, dan menyebut jumlahnya', fu
      */
     Livewire::actingAs(adminHariH())
         ->test(OrchaRombonganHariH::class, ['keberangkatan' => 11])
-        ->assertSee('Belum naik (3)')
+        // Angkanya kini duduk di kartu tabnya sendiri, bukan di dalam kurung
+        // pada teks pil. Dipaku ke petak angkanya supaya tetap memerah kalau
+        // kartunya kehilangan angkanya — "Belum naik" saja akan tetap lulus
+        // walaupun angka 3-nya hilang.
+        ->assertSee('<span class="pt-kartu-angka">3</span>', false)
+        ->assertSee('<span class="pt-kartu-label">Belum naik</span>', false)
         ->set('hanyaBelum', true)
         ->assertSee('Siti Aminah')
         ->assertSee('Agus Priyanto')
@@ -372,15 +411,87 @@ test('layar pembagian menautkan ke absensi hari H', function () {
     expect($isi)->toContain('Absensi Hari H');
 });
 
-test('layar ini tidak memakai kosakata dsb-* tanpa pembungkusnya', function () {
+test('layar ini memakai bahasa rupa dasbor LENGKAP: pembungkus, berkas gaya, dan kartu tabnya', function () {
     /*
-     | Peubah --dsb-* ditetapkan pada kelas .dsb, bukan pada :root. Aturan yang
-     | merujuk peubah yang tidak ada DIBUANG seluruhnya — bukan dilemahkan —
-     | jadi kotaknya kehilangan tepinya tanpa satu pun galat. Dijaga juga oleh
-     | OrchaDashboardTest; diulang di sini supaya cacatnya terbaca di berkas
-     | layarnya sendiri.
+     | Uji ini DIBALIK, dan pembalikannya itu sendiri yang jadi buktinya.
+     |
+     | Dulu ia melarang: layar ini belum memakai bahasa rupa dasbor, jadi satu
+     | pun kelas dsb-* di sini berarti kotak tanpa tepi. Peubah --dsb-*
+     | ditetapkan pada kelas .dsb, bukan pada :root, dan aturan yang merujuk
+     | peubah yang tidak ada DIBUANG seluruhnya — bukan dilemahkan. Tidak ada
+     | galat apa pun; halamannya tetap 200 sambil tergambar telanjang.
+     |
+     | Sekarang layarnya sudah dipindahkan, jadi yang dijaga berbalik: ketiga
+     | bagiannya harus ADA sekaligus. Memakai kelasnya tanpa memuat berkas
+     | gayanya adalah cacat yang sama persis, cuma dari arah sebaliknya.
      */
     $isi = file_get_contents(resource_path('views/livewire/pages/admin/orcha/rombongan/hari-h.blade.php'));
 
-    expect($isi)->not->toContain('class="dsb-');
+    // 1. Berkas gayanya dimuat — tanpa ini seluruh kelas dsb-* tak bergaya.
+    expect($isi)->toContain("@include('livewire.pages.admin.partials.dasbor-gaya')");
+    // 2. Kartu tab memakai definisi BERSAMA, bukan salinan yang akan
+    //    berbeda diam-diam dari Pesanan Toko.
+    expect($isi)->toContain("@include('livewire.pages.admin.partials.kartu-tab-gaya')");
+    // 3. Pembungkusnya ada — tempat peubah --dsb-* benar-benar ditetapkan.
+    expect($isi)->toMatch('/class="dsb(\s[^"]*)?"/');
+    // 4. Dan kelasnya memang dipakai, kalau tidak ketiganya lulus hampa.
+    expect($isi)->toContain('class="dsb-');
+});
+
+test('daftar peserta berupa tabel berkolom, bukan baris yang isinya menumpuk di tepi kiri', function () {
+    /*
+     | Bentuk lamanya satu baris flex: nama, lalu dua kalimat kecil abu-abu
+     | yang memuat bus, kursi, kamar, titik jemput, dan kode sekaligus. Di
+     | 1280px itu menyisakan lajur putih selebar ±900px di kanan tiap baris,
+     | dan yang dicari mata di hari H — kursi, kamar, titik jemput orang yang
+     | berdiri di depannya — justru yang paling kecil tulisannya.
+     |
+     | Yang dipaku di sini kolomnya, bukan rupanya: .dsb-tabel sudah tahu
+     | sendiri cara berubah jadi kartu di bawah 768px, dan label kartunya
+     | datang dari data-judul. Kolom tanpa data-judul akan kehilangan
+     | labelnya di ponsel tanpa satu pun galat.
+     */
+    $isi = file_get_contents(resource_path('views/livewire/pages/admin/orcha/rombongan/hari-h.blade.php'));
+
+    expect($isi)->toContain('<table class="dsb-tabel hh-tabel">');
+
+    foreach (['Bus &amp; kursi', 'Kamar', 'Titik jemput', 'Keadaan'] as $kolom) {
+        expect($isi)->toContain('data-judul="'.$kolom.'"');
+    }
+
+    /*
+     | Kolom tombol justru TIDAK boleh punya data-judul, dan itu kebalikan
+     | dari aturan di atas — jadi dipaku, bukan dibiarkan jadi kelalaian
+     | yang kelak "dirapikan" orang berikutnya.
+     |
+     | Tombolnya selebar penuh di mode kartu; dengan label, ia tidak muat di
+     | sebelahnya dan turun baris, meninggalkan "NAIK" sendirian dengan
+     | ruang kosong selebar kartu di kanannya. Judul kolomnya tetap ada di
+     | <thead> untuk mode tabel.
+     */
+    expect($isi)->not->toContain('data-judul="Naik"');
+    expect($isi)->toContain('<th class="hh-kolom-aksi">Naik</th>');
+});
+
+test('palang jumlah menempel, dan ia BUKAN anak .dsb-kartu', function () {
+    /*
+     | Angka "sudah berapa" ditanya terus-menerus; menggulir ke atas untuk
+     | melihatnya berarti kehilangan posisi di daftar 44 nama.
+     |
+     | Jebakannya halus: .dsb-kartu memakai overflow:hidden untuk memotong
+     | sudutnya, dan ancestor ber-overflow membuat position:sticky berhenti
+     | bekerja terhadap layar. Tidak ada galat — palangnya cuma ikut
+     | menggulir pergi. Karena itu palangnya duduk di SEBELAH kartunya.
+     */
+    $isi = file_get_contents(resource_path('views/livewire/pages/admin/orcha/rombongan/hari-h.blade.php'));
+
+    expect($isi)->toContain('position: sticky');
+
+    // Palangnya dibuka SEBELUM kartu daftarnya, sebagai saudara — bukan
+    // dibuka di dalamnya.
+    $palang = strpos($isi, '<div class="hh-lekat">');
+    $kartu = strpos($isi, '<div class="dsb-kartu hh-daftar">');
+
+    expect($palang)->toBeGreaterThan(0)
+        ->and($kartu)->toBeGreaterThan($palang);
 });
