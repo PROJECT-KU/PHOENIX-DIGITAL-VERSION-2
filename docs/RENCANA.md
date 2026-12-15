@@ -629,3 +629,22 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
   Rugi:      cuma membuat "hijau" sulit dibaca: orang berikutnya akan ragu
     apakah merahnya pekerjaannya sendiri. BUKAN kemunduran dari pekerjaan
     ini — sudah diukur ada sebelumnya.
+
+- **[RINGAN] `KopPdfBerulangTest` merah pada jalan PERTAMA sesudah
+  `view:clear`, hijau pada jalan berikutnya** — dan uji yang merah
+  berpindah-pindah.
+  Munculkan: `php artisan view:clear && php artisan test --filter=KopPdfBerulang`,
+    lalu ulangi tanpa membersihkan lagi.
+  Terjadi:   jalan pertama 1–2 uji merah dengan pesan yang berbeda tiap kali
+    ("lembar kop-saja tidak menghasilkan halaman", atau kop hilang di satu
+    lembar); jalan berikutnya 6 lulus, 865 pernyataan, berkali-kali. Terukur
+    sama persis pada berkas manifes yang BELUM diubah (3 kali jalan, 1 merah
+    terus) — jadi ini perilaku ujinya, bukan kode yang diuji.
+  Seharusnya: uji yang hasilnya bergantung pada hangat-dinginnya cache Blade
+    tidak bisa dipercaya. Kemungkinan harness-nya membaca sumber view lalu
+    merendernya lewat `Blade::render`, sementara `@once` di partial bersama
+    berperilaku beda saat kompilasi pertama.
+  Rugi:      BERBAHAYA sebagai alat ukur, bukan sebagai cacat produk: dua
+    kali dalam satu sesi merahnya sempat disangka kemunduran dari pekerjaan
+    yang sedang berjalan, dan sekali hampir membuat perbaikan yang benar
+    dibatalkan. Kertasnya sendiri tidak terpengaruh.

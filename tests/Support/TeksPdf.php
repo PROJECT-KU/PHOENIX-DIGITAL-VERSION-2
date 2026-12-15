@@ -147,6 +147,63 @@ class TeksPdf
     }
 
     /**
+     * Teks BESERTA letaknya, halaman pertama, dalam piksel CSS.
+     *
+     * geometriPerHalaman() memberi x/y tanpa isi, perHalaman() memberi isi
+     * tanpa x/y — dan untuk membuktikan dua tabel BERKOLOM SAMA, keduanya
+     * harus dipasangkan: yang dibandingkan letak kolom "Kesehatan" pada
+     * kelompok pertama lawan kelompok kedua, bukan sekadar "ada sembilan
+     * teks di baris itu".
+     *
+     * Satu potong = satu blok BT…ET, yaitu satu kali dompdf menaruh teks.
+     * Kata yang dipotong jadi dua baris karena selnya sempit muncul sebagai
+     * DUA potong pada y berbeda — itulah yang membuat pecahnya judul
+     * ("NAIK" jadi "NAI" lalu "K") bisa ditangkap uji.
+     *
+     * @return array<int, array{x: float, y: float, teks: string}>
+     */
+    public static function teksBerposisi(string $pdf): array
+    {
+        if (! preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', $pdf, $cocok)) {
+            return [];
+        }
+
+        foreach ($cocok[1] as $mentah) {
+            $isi = @gzuncompress($mentah);
+
+            if ($isi === false) {
+                $isi = @gzinflate($mentah);
+            }
+
+            if (! is_string($isi) || ! self::aliranHalaman($isi)) {
+                continue;
+            }
+
+            $keluar = [];
+
+            preg_match_all('/BT ([\d.]+) ([\d.]+) Td(.*?)ET/s', $isi, $blok, PREG_SET_ORDER);
+
+            foreach ($blok as $satu) {
+                $teks = trim(self::teks($satu[3]));
+
+                if ($teks === '') {
+                    continue;
+                }
+
+                $keluar[] = [
+                    'x' => round(((float) $satu[1]) / 0.75, 1),
+                    'y' => round(((float) $satu[2]) / 0.75, 1),
+                    'teks' => $teks,
+                ];
+            }
+
+            return $keluar;
+        }
+
+        return [];
+    }
+
+    /**
      * Aliran ini isi halaman, bukan font?
      *
      * Menyaring dengan 'TJ' saja TIDAK cukup: stream font TrueType yang

@@ -74,6 +74,41 @@
         .rule { height: 2px; width: 30px; background-color: {{ $emas }}; font-size: 0; line-height: 0; margin-top: 4px; }
         .titik { background-color: {{ $navy }}; color: #fff; padding: 6px 12px; font-size: 11px; font-weight: bold; }
         .orang td { padding: 7px 12px; border-bottom: 1px solid #e9eff5; font-size: 11px; }
+        /* ===== Lebar kolom DIKUNCI, bukan disarankan =====================
+
+           `width="24%"` di dalam <td> cuma SARAN selama tata letak tabelnya
+           otomatis: dompdf (seperti peramban) menghitung ulang lebar kolom
+           dari isi yang sebenarnya, lalu membagi sisanya. Akibatnya tiap
+           kelompok titik jemput — masing-masing tabelnya sendiri — berakhir
+           dengan lebar kolom yang berbeda-beda, dan di atas kertas kolomnya
+           tidak segaris antar-kelompok.
+
+           Terukur pada manifes dua kelompok (satu kelompok kolom bus & kontak
+           daruratnya kosong, satu lagi terisi): kolom "Bus & kamar" mulai di
+           x=603,4 pada kelompok pertama dan x=569,4 pada kelompok kedua —
+           bergeser 34px; "Kode & WhatsApp" bergeser 50,2px. Mata membacanya
+           sebagai lembar yang dicetak asal-asalan, dan yang memegangnya
+           menghitung kolom lagi dari awal di tiap kelompok.
+
+           `table-layout: fixed` membuat lebar yang tertulis BENAR-BENAR
+           dipakai, diambil dari baris pertama (baris tajuk). Syaratnya satu:
+           persennya harus berjumlah tepat 100 — kalau lebih, sisanya dibagi
+           ulang dan kuncinya kehilangan arti.
+
+           word-wrap: break-word menyertainya, bukan hiasan: dengan lebar
+           terkunci, satu kata panjang yang tidak muat (nama peserta tanpa
+           spasi, kode pendaftaran) akan MELUBER keluar selnya alih-alih
+           melipat. */
+        .orang { table-layout: fixed; }
+        .orang td { word-wrap: break-word; }
+        /* Dua kolom tersempit memakai jarak dalam yang lebih rapat.
+
+           Dengan lebar terkunci, jarak 12px kiri-kanan memakan 24px dari
+           kolom "Naik" yang cuma ~66px — dan judulnya pecah jadi "NAI"
+           lalu "K" di baris berikutnya. Terukur sesudah table-layout: fixed
+           dipasang; sebelum itu tata letak otomatis diam-diam melebarkan
+           kolomnya supaya muat. */
+        .orang td.sempit { padding-left: 6px; padding-right: 6px; }
         .kotak-absen { width: 13px; height: 13px; border: 1.4px solid {{ $navy }}; font-size: 0; line-height: 0; }
         .tajuk-orang td { padding: 4px 12px; font-size: 7.5px; letter-spacing: 1px;
             text-transform: uppercase; color: #94a3b8; border-bottom: 1px solid #e9eff5; }
@@ -278,14 +313,13 @@
                          berdiri di parkiran tetap mengatur tempat duduk dengan
                          tangan. Dua kolom sempit sudah cukup — yang dibaca di
                          lapangan nomornya, bukan kalimatnya. --}}
-                    <td width="6%" align="center">Naik</td>
-                    <td width="4%">No</td>
-                    <td width="24%">Nama peserta</td>
-                    <td width="13%">Bus &amp; kursi</td>
+                    <td width="9%" align="center" class="sempit">Naik</td>
+                    <td width="5%" class="sempit">No</td>
+                    <td width="21%">Nama peserta</td>
+                    <td width="12%">Bus &amp; kursi</td>
                     <td width="8%">Kamar</td>
                     <td width="21%">Kesehatan</td>
-                    <td width="20%">Kontak darurat</td>
-                    <td width="4%"></td>
+                    <td width="24%">Kontak darurat</td>
                 </tr>
                 @foreach ($orang as $nama)
                     @php
@@ -294,20 +328,42 @@
                         $awas = ($k['tingkat_perhatian'] ?? '') === 'tinggi';
                     @endphp
                     <tr class="{{ $awas ? 'awas' : '' }}">
-                        <td width="6%" align="center">
+                        <td width="9%" align="center" class="sempit">
                             <table cellpadding="0" cellspacing="0" align="center">
                                 <tr><td class="kotak-absen">&nbsp;</td></tr>
                             </table>
                         </td>
-                        <td width="4%">{{ $loop->iteration }}.</td>
-                        <td width="24%">
+                        <td width="5%" class="sempit">{{ $loop->iteration }}.</td>
+                        {{-- Cap "perhatian" duduk DI BAWAH NAMANYA, bukan di kolom
+                             sendiri di ujung kanan.
+
+                             Dulu ia punya kolom 4% sendiri. Selama lebar kolomnya
+                             cuma saran, dompdf diam-diam melebarkan kolom itu supaya
+                             kata "PERHATIAN" muat — dan pelebaran itu salah satu
+                             sebab kolom antar-kelompok tidak pernah segaris:
+                             kelompok tanpa peserta berperhatian khusus tidak perlu
+                             melebar. Sesudah lebarnya dikunci, 4% itu tinggal ~5px
+                             bersih dan capnya tercetak MENURUN, satu huruf per baris.
+
+                             Jadi kolomnya dihapus dan 4%-nya dikembalikan ke kolom
+                             yang memang berisi. Tempatnya sekarang tepat di bawah
+                             nama orangnya — lebih dekat ke yang dibaca: "orang INI
+                             perlu perhatian", bukan tanda di tepi kertas yang harus
+                             ditarik kembali ke barisnya dengan mata. Latar merah muda
+                             barisnya tetap ada sebagai penanda kedua. --}}
+                        <td width="21%">
                             <strong style="color:{{ $navy }};">{{ $nama }}</strong>
                             @php $lp = $p['jenis_kelamin'] ?? ($k['jenis_kelamin'] ?? null); @endphp
                             @if (filled($lp))
                                 <span style="font-size:9px;color:#64748b;"> ({{ mb_substr($lp, 0, 1) }})</span>
                             @endif
+                            @if ($awas)
+                                <br><span class="cap-awas">PERHATIAN</span>
+                            @elseif (($k['tingkat_perhatian'] ?? '') === 'sedang')
+                                <br><span style="font-size:9px;color:#8a6410;">catatan</span>
+                            @endif
                         </td>
-                        <td width="13%" style="font-size:10px;">
+                        <td width="12%" style="font-size:10px;">
                             @if (filled($p['kursi'] ?? null))
                                 <strong style="color:{{ $navy }};">{{ $p['bus'] }} &middot; {{ $p['kursi'] }}</strong>
                             @elseif (filled($p['bus'] ?? null))
@@ -331,19 +387,12 @@
                                 <span style="color:#94a3b8;">data kesehatan belum diisi</span>
                             @endif
                         </td>
-                        <td width="20%" style="font-size:10px;">
+                        <td width="24%" style="font-size:10px;">
                             @if (data_get($k, 'kontak_darurat.hp'))
                                 {{ data_get($k, 'kontak_darurat.nama') }}
                                 {{ data_get($k, 'kontak_darurat.hp') }}
                             @else
                                 <span style="color:#94a3b8;">—</span>
-                            @endif
-                        </td>
-                        <td width="4%" align="right">
-                            @if ($awas)
-                                <span class="cap-awas">PERHATIAN</span>
-                            @elseif (($k['tingkat_perhatian'] ?? '') === 'sedang')
-                                <span style="font-size:9px;color:#8a6410;">catatan</span>
                             @endif
                         </td>
                     </tr>
