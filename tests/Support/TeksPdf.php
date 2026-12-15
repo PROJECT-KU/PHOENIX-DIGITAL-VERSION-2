@@ -136,14 +136,16 @@ class TeksPdf
         return $hasil;
     }
 
-    /**
-     * Aliran ini isi halaman, bukan font?
-     *
-     * Menyaring dengan 'TJ' saja TIDAK cukup: stream font TrueType yang
-     * ditanam memuat urutan byte itu secara kebetulan, dan dua "halaman"
-     * berisi sampah ikut terhitung. Operator penempatan teks `BT x y Td`
-     * hanya muncul di aliran isi.
-     */
+    /** Tinggi kertas dalam PIKSEL CSS (A4 tegak = 1122,5px). */
+    public static function tinggiKertas(string $pdf): float
+    {
+        if (preg_match('/MediaBox\s*\[\s*[\d.]+\s+[\d.]+\s+([\d.]+)\s+([\d.]+)\s*\]/', $pdf, $kotak)) {
+            return round(((float) $kotak[2]) / 0.75, 1);
+        }
+
+        return round(841.89 / 0.75, 1);
+    }
+
     /**
      * Aliran ini isi halaman, bukan font?
      *

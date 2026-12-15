@@ -167,6 +167,7 @@
     {{-- KOP:SELESAI --}}
 
     {{-- ===== Footer fixed ===== --}}
+    {{-- KAKI:MULAI --}}
     <div class="doc-footer">
         <div class="footer-strip"></div>
         <div class="footer-band">
@@ -182,6 +183,7 @@
             </table>
         </div>
     </div>
+    {{-- KAKI:SELESAI --}}
 
     {{-- ===== Konten ===== --}}
     <table class="meta-table">

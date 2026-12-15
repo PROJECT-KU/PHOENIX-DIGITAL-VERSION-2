@@ -1,6 +1,7 @@
 {{-- Kaki tetap. Dompdf mengukur bottom dari tepi DALAM margin halaman, jadi
      offsetnya dibuat negatif sebesar margin itu supaya pitanya menempel ke
      tepi kertas — bukan mengambang dengan pias putih di bawahnya. --}}
+{{-- KAKI:MULAI --}}
 <div class="kaki-luar">
     <div class="kaki-emas"></div>
     <table width="100%" cellpadding="0" cellspacing="0" class="kaki">
@@ -24,3 +25,4 @@
         </tr>
     </table>
 </div>
+{{-- KAKI:SELESAI --}}

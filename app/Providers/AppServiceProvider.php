@@ -28,6 +28,25 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(PromoService::class, function ($app) {
             return new PromoService;
         });
+
+        /*
+         | Setiap PDF aplikasi ini membubuhkan "Halaman N dari T".
+         |
+         | Diikat di SINI, bukan ditambahkan di 21 pemanggil Pdf::loadView().
+         | Kalau tiap pemanggil harus ingat, ekspor ke-22 terbit tanpa nomor
+         | halaman dan tidak ada yang menyadarinya sampai ada tumpukan yang
+         | tercecer. Jumlah halaman juga cuma diketahui SESUDAH render, jadi
+         | tempatnya memang di pembungkus, bukan di Blade: CSS counter(pages)
+         | di dompdf 3.1.4 selalu menghasilkan 0.
+         |
+         | Aditif: PdfBernomorHalaman::render() memanggil render() bawaan
+         | lalu menggambar di atas hasilnya. Tidak ada alur yang berubah.
+         */
+        $this->app->bind('dompdf.wrapper', function ($app) {
+            return new \App\Support\PdfBernomorHalaman(
+                $app['dompdf'], $app['config'], $app['files'], $app['view']
+            );
+        });
     }
 
     /**

@@ -563,13 +563,35 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
     berarti memindahkan ~90 baris CSS manifes ke partial bersama, dan itu
     pekerjaan tersendiri yang menyentuh lembar yang sedang dipakai.
 
-- **[RINGAN] Kop berulang TIDAK membawa nomor halaman** — tiap halaman kini
-  berkepala, tetapi tidak ada "Halaman 2 dari 5" di mana pun.
-  Munculkan: cetak manifes 4 halaman, jatuhkan tumpukannya.
-  Terjadi:   lembarnya bisa dikenali miliknya siapa, tapi urutannya tidak.
-  Seharusnya: nomor halaman di kaki. dompdf menyediakannya lewat
-    `$pdf->getCanvas()->page_text(...)`, jadi harus dipasang di pemanggilnya
-    (controller/komponen), bukan di Blade-nya.
-  Rugi:      cuma kurang rapi. Tidak dikerjakan sekarang karena pemilik proyek
-    meminta KOP di tiap halaman, dan nomor halaman adalah pekerjaan lain yang
-    menyentuh 21 pemanggil, bukan 21 view.
+- **[RINGAN] Nilai kanan pita kaki Orcha duduk tepat di tepi kertas** —
+  garis dasarnya terukur 1121,9px pada kertas setinggi 1122,5px.
+  Munculkan: cetak denah kursi/manifes untuk rombongan yang namanya memuat
+    huruf berekor bawah, mis. "Gunung Bromo Sunrise Jeep".
+  Terjadi:   ekor huruf g/j/y pada nama rombongan terpotong tepi bawah kertas.
+    Nama tanpa huruf berekor (dan nama berhuruf besar semua) tidak terlihat
+    bermasalah, jadi cacatnya muncul hanya untuk sebagian rombongan.
+  Seharusnya: pita kaki menyisakan ruang turun ±4px, atau padding bawahnya
+    ditambah.
+  Rugi:      cuma kurang rapi. BUKAN kemunduran dari pekerjaan kop/nomor
+    halaman: tepi bawah lembar ini tidak disentuh — `@page` margin bawah 56px
+    dan `.kaki-luar { bottom: -56px }` keduanya sama seperti sebelumnya, jadi
+    letak pitanya terhadap tepi kertas tidak berubah. Ditemukan saat mengukur
+    letak nomor halaman, bukan dilaporkan pengguna.
+
+- **[RINGAN] Warna nomor halaman tidak dijaga satu uji pun** —
+  `KopPdfBerulangTest` membaca TEKS tiap halaman, bukan warnanya.
+  Munculkan: mutasi — di `PdfBernomorHalaman::aturanNomorHalaman()`, buat
+    lengan `'warna' => …` mengabaikan nilai metanya (`'warna' => null`), lalu
+    `php artisan view:clear && php artisan test --filter=KopPdfBerulang`.
+  Terjadi:   6 lulus (865 pernyataan). Padahal nomor halaman lembar Orcha
+    kembali ke abu-abu `#64748b` dan dicetak di ATAS pita kaki biru tua —
+    hampir tidak terbaca. `<meta name="nomor-halaman" content="warna:…">`
+    jadi setelan yang bisa dilanggar tanpa satu uji pun memerah.
+  Seharusnya: `TeksPdf` juga membaca operator warna isi (`rg`/`g`) yang
+    mendahului `BT` tiap potongan teks, dan uji Orcha menuntut nomornya
+    BUKAN warna bawaan.
+  Rugi:      cuma kurang rapi — dan hanya kalau ada yang menyentuh berkas itu;
+    warnanya hari ini sudah benar dan sudah dilihat di PNG (nomor biru muda
+    di tengah pita). Tidak dikerjakan sekarang karena membaca warna berarti
+    melacak keadaan grafis dompdf (warna berlaku sampai diganti), itu
+    pekerjaan tersendiri.

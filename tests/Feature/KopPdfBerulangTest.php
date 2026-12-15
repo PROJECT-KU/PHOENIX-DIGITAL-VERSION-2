@@ -74,6 +74,27 @@ function cetakUjiKop(string $berkas, array $data = [], string $kertas = 'a4', st
 
     expect($kop)->not->toBeEmpty("$berkas: penanda KOP:MULAI/KOP:SELESAI tidak ditemukan");
 
+    // Kaki tetap ikut dicetak kalau ada. Dua lembar punya pita kaki gelap
+    // yang memenuhi tepi bawah kertas, dan di situlah nomor halaman bisa
+    // tertimpa — tanpa kakinya ikut, ujinya mengukur halaman yang lebih
+    // lapang daripada yang sebenarnya terbit.
+    $kaki = ['', ''];
+
+    if (! preg_match('/\{\{--\s*KAKI:MULAI\s*--\}\}(.*?)\{\{--\s*KAKI:SELESAI\s*--\}\}/s', $sumber, $kaki)) {
+        foreach (($inc[1] ?? []) as $partial) {
+            $isiPartial = file_get_contents(resource_path(
+                'views/'.str_replace('.', '/', $partial).'.blade.php'));
+
+            if (preg_match('/\{\{--\s*KAKI:MULAI\s*--\}\}(.*?)\{\{--\s*KAKI:SELESAI\s*--\}\}/s', $isiPartial, $kaki)) {
+                break;
+            }
+        }
+    }
+
+    // <meta name="nomor-halaman"> menentukan warna dan letak nomornya;
+    // tanpa ikut dibawa, lembar yang menggantinya diuji dengan bawaan.
+    preg_match('/<meta\s+name="nomor-halaman"[^>]*>/i', $sumber, $metaNomor);
+
     $isi = '';
     for ($i = 1; $i <= $ganjal; $i++) {
         $isi .= '<p style="margin:0 0 8px;">Baris pengganjal nomor '.$i.'.</p>';
@@ -82,7 +103,8 @@ function cetakUjiKop(string $berkas, array $data = [], string $kertas = 'a4', st
     $lembar = '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">'
         .implode("\n", $gaya[0])
         .implode("\n", $gayaInc[0])
-        .'</head><body>'.$kop[1].$isi.'</body></html>';
+        .($metaNomor[0] ?? '')
+        .'</head><body>'.$kop[1].($kaki[1] ?? '').$isi.'</body></html>';
 
     return Pdf::loadHTML(Blade::render($lembar, $data))
         ->setPaper($kertas, $arah)
@@ -114,6 +136,39 @@ function periksaKop(string $berkas, string $penanda, array $data = [], string $k
     }
 
     periksaKopTidakTertimpa($berkas, $pdf, $data, $kertas, $arah);
+    periksaNomorHalaman($berkas, $pdf, $halaman);
+}
+
+/**
+ * Tiap halaman menyebut nomornya SENDIRI, dan jumlah yang sama.
+ *
+ * Kop berulang memberi tahu lembar APA ini; nomor halaman memberi tahu
+ * apakah tumpukannya LENGKAP. Yang kedua tidak bisa diturunkan dari yang
+ * pertama — halaman 3 yang hilang dari tumpukan berkop lengkap tetap tidak
+ * kelihatan hilang.
+ *
+ * Yang gampang salah dan karena itu diperiksa satu per satu: nomor yang
+ * SAMA tercetak di semua halaman. Itu bentuk kegagalan yang paling mungkin,
+ * karena {PAGE_NUM} dibubuhkan sekali untuk seluruh dokumen dan diganti
+ * per halaman oleh dompdf — kalau penggantinya tidak jalan, semua halaman
+ * memakai angka yang sama dan "berhasil" kelihatan sama saja.
+ */
+function periksaNomorHalaman(string $berkas, string $pdf, array $halaman): void
+{
+    $jumlah = count($halaman);
+
+    foreach ($halaman as $i => $teks) {
+        $nomor = $i + 1;
+        $harapan = "Halaman $nomor dari $jumlah";
+
+        expect(str_contains($teks, $harapan))->toBeTrue(
+            "$berkas: halaman $nomor tidak menyebut \"$harapan\"");
+
+        // Sekali per halaman. Dua kali berarti ada yang membubuhkannya lagi
+        // di Blade selain pembungkus PDF-nya.
+        expect(substr_count($teks, 'Halaman '))->toBe(1,
+            "$berkas: nomor halaman tergambar lebih dari sekali di halaman $nomor");
+    }
 }
 
 /**
@@ -140,6 +195,19 @@ function periksaKopTidakTertimpa(string $berkas, string $pdf, array $data, strin
     $barisKop = array_map(fn ($t) => $t['atas'], $geoKop[0]['teks']);
     expect($barisKop)->not->toBeEmpty("$berkas: kop tidak menggambar teks apa pun");
 
+    // Hanya GUGUS ATAS yang dihitung sebagai kop.
+    //
+    // Lembar kop-saja ternyata tidak hanya memuat kop: ada kaki tetap (dua
+    // lembar punya pita kaki) dan nomor halaman yang dibubuhkan pembungkus
+    // PDF di tepi bawah. Sempat ikut terhitung, dan "tepi bawah kop" jadi
+    // 1100px — ujinya merah dengan jarak -1002px untuk kop yang benar.
+    // Kop selalu di atas, kaki dan nomor halaman selalu di bawah; batas 45%
+    // tinggi kertas memisahkan keduanya tanpa perlu menebak tinggi kop.
+    $batasAtas = TeksPdf::tinggiKertas($kopSaja) * 0.45;
+    $barisAtas = array_values(array_filter($barisKop, fn ($a) => $a < $batasAtas));
+
+    expect($barisAtas)->not->toBeEmpty("$berkas: tidak ada teks kop di separuh atas kertas");
+
     // Tinta kop yang paling bawah, TEKS MAUPUN PERSEGI.
     //
     // Mula-mula hanya teks yang dihitung, dan cacat sungguhan lolos:
@@ -148,9 +216,13 @@ function periksaKopTidakTertimpa(string $berkas, string $pdf, array $data, strin
     // di balik pita, dan uji ini hijau. Ketahuan dengan MELIHAT PNG-nya.
     // Latar berwarna, garis pemisah, dan pita penuh semuanya persegi —
     // justru itulah bagian kop yang paling sering paling bawah.
-    $kopTerbawah = max($barisKop);
+    $kopTerbawah = max($barisAtas);
 
     foreach ($geoKop[0]['persegi'] as $persegi) {
+        if ($persegi['atas'] >= $batasAtas) {
+            continue;
+        }
+
         $kopTerbawah = max($kopTerbawah, $persegi['atas'] + $persegi['tinggi']);
     }
 
@@ -161,9 +233,9 @@ function periksaKopTidakTertimpa(string $berkas, string $pdf, array $data, strin
     // pada mutasi margin 88px → 40px: garis dasar judulnya jatuh di -0,3px,
     // judulnya terpotong, dan ujinya lolos. Lantai 12px: garis dasar
     // serendah itu sudah menempelkan ujung huruf ke tepi kertas.
-    expect(min($barisKop))->toBeGreaterThan(12.0,
+    expect(min($barisAtas))->toBeGreaterThan(12.0,
         "$berkas: kop keluar dari kertas di sisi atas (garis dasar teratas "
-        .min($barisKop).'px)');
+        .min($barisAtas).'px)');
 
     $geo = TeksPdf::geometriPerHalaman($pdf);
     expect(count($geo))->toBeGreaterThanOrEqual(2, "$berkas: butuh halaman 2 untuk memeriksa tumpang tindih");
@@ -258,8 +330,17 @@ test('lima lembar cetak Orcha mencetak pita kepalanya di setiap halaman', functi
         'exports/orcha-manifest-daftar-pdf.blade.php',
     ];
 
+    // Penandanya SLOGAN, bukan 'ORCHA': kaki tetapnya juga memuat
+    // "ORCHA JOURNEY", jadi penanda itu cocok dua kali per halaman dan
+    // pemeriksaan "kop cuma sekali" memerah untuk kop yang benar.
+    //
+    // HURUF BESAR semua, karena .slogan memakai text-transform: uppercase
+    // dan dompdf menuliskannya ke PDF sudah dalam bentuk jadi — yang ada di
+    // berkas cetakan bukan lagi teks yang ditulis di config.
+    $slogan = mb_strtoupper(config('orcha.slogan', 'Teman Setia Perjalanan Anda!'));
+
     foreach ($lembar as $berkas) {
-        periksaKop($berkas, 'ORCHA', $data);
+        periksaKop($berkas, $slogan, $data);
     }
 
     // Sekali lagi DENGAN lambang. Keping lambangnya 38px, lebih tinggi
@@ -270,7 +351,7 @@ test('lima lembar cetak Orcha mencetak pita kepalanya di setiap halaman', functi
     $berlambang = array_merge($data, ['logo' => public_path('orcha-logo.png')]);
 
     foreach ($lembar as $berkas) {
-        periksaKop($berkas, 'ORCHA', $berlambang);
+        periksaKop($berkas, $slogan, $berlambang);
     }
 })->group('kop-pdf');
 

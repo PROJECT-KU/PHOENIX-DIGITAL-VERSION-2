@@ -7,9 +7,30 @@
      yang terlewat baru ketahuan di kertas.
 
      Seluruh CSS kedua isi ikut di sini, bukan dipecah per isi, karena dompdf
-     membaca <style> di <head>. Ada untungnya: bentrokan nama kelas jadi
-     terlihat di satu layar. Itu bukan kekhawatiran karangan — lembar daftar
-     kamar dulu memakai .isi dan .kaki untuk hal yang berbeda dari kop ini. --}}
+     membaca blok gaya di dalam <head>. Ada untungnya: bentrokan nama kelas
+     jadi terlihat di satu layar. Itu bukan kekhawatiran karangan — lembar
+     daftar kamar dulu memakai .isi dan .kaki untuk hal yang berbeda dari
+     kop ini. --}}
+
+{{-- Nomor halaman dibubuhkan pembungkus PDF (App\Support\PdfBernomorHalaman),
+     bukan oleh CSS: jumlah halaman baru diketahui sesudah render, dan
+     counter(pages) di dompdf 3.1.4 selalu 0.
+
+     Lembar ini MENGGANTI letak bawaannya. Bawaannya abu-abu tua rata kanan
+     di dalam margin bawah — dan margin bawah lembar ini bukan kertas kosong,
+     melainkan pita kaki navy yang menempel ke tepi bawah (terukur: pita dari
+     1096px sampai tepi kertas 1122,5px). Abu-abu tua di atas navy tidak
+     terbaca sama sekali.
+
+     Jadi: biru muda yang sama dengan slogan di pita atas, dan rata TENGAH —
+     sisi kiri pita sudah dipakai merek, sisi kanan oleh nama rombongan.
+
+     dari-bawah 14pt bukan angka bulat yang enak dilihat, melainkan hasil
+     menyetel: garis dasar nomornya jatuh di 1113,1px sementara garis dasar
+     merek di kakinya 1112,8px. Nomor yang rata tengah tapi garis dasarnya
+     beda beberapa piksel dari tetangga kiri-kanannya terbaca sebagai
+     tempelan, bukan bagian dari pita. --}}
+<meta name="nomor-halaman" content="warna:#7fb4d6;rata:tengah;dari-bawah:14">
 @php
     $navy = '#0f2d4a';
     $ocean = '#1d6fa5';

@@ -44,6 +44,20 @@
 <head>
     <meta charset="utf-8">
     <title>Manifes {{ $pendaftaran['kode'] }}</title>
+    {{-- Nomor halaman dibubuhkan pembungkus PDF (App\Support\PdfBernomorHalaman),
+         bukan oleh CSS: jumlah halaman baru diketahui sesudah render, dan
+         counter(pages) di dompdf 3.1.4 selalu 0.
+
+         Lembar ini MENGGANTI letak bawaannya. Bawaannya abu-abu tua rata kanan
+         di dalam margin bawah — dan margin bawah lembar ini bukan kertas kosong,
+         melainkan pita kaki navy yang menempel ke tepi bawah (terukur: pita dari
+         1085px sampai tepi kertas 1122px). Abu-abu tua di atas navy tidak
+         terbaca sama sekali.
+
+         Jadi: warna biru muda yang sama dengan slogan di pita atas, dan rata
+         TENGAH — sisi kiri pita sudah dipakai merek, sisi kanan oleh nama
+         rombongan. --}}
+    <meta name="nomor-halaman" content="warna:#7fb4d6;rata:tengah;dari-bawah:14">
     <style>
         @page { margin: 80px 0 56px; }
         body { font-family: Helvetica, Arial, sans-serif; font-size: 11px; color: #475569; margin: 0; }
