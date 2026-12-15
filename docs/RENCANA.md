@@ -684,3 +684,22 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
     terpotret SAMA PERSIS dengan website dan lolos sebagai "sudah diukur"
     padahal cabangnya tidak pernah tersentuh. Sudah hampir terjadi di sesi
     ini — ketahuan hanya karena tinggi kedua potret sama persis 3102px.
+
+- **[RINGAN] `pendaftaran/index.blade.php` — isi laci "Unduh" ikut ditata
+  letak walau lacinya TERTUTUP, dan yang menyembunyikannya cuma
+  `overflow: hidden` milik `.dsb-hero`.**
+  Munculkan: probe `scrollWidth`/perpotongan kotak di lebar 390px pada
+    tampilan WEBSITE (bukan PWA) — `.pd-laci-judul` ("Untuk tour leader di
+    lapangan", "Untuk kantor") melaporkan kotak 33..325 sementara
+    pemotongnya 37..353.
+  Terjadi:   `<details>` yang tertutup seharusnya tidak punya kotak sama
+    sekali; di sini ia punya, berarti ada gaya yang menggantikan cara
+    peramban menyembunyikannya. Tidak terlihat karena terpotong, bukan
+    karena disembunyikan.
+  Seharusnya: yang tertutup tidak ikut ditata letak. Kalau `.pd-laci-isi`
+    memang diposisikan absolut, penyembunyiannya harus eksplisit.
+  Rugi:      tidak ada yang salah di layar — tetapi penyembunyian yang
+    bergantung pada `overflow` leluhur akan BOCOR begitu leluhur itu diberi
+    `overflow: visible`, dan aturan semacam itu sudah ada satu di layar ini
+    (`.dsb-hero:has(.pd-laci[open])`). Pre-existing, bukan dari pekerjaan
+    rupa PWA — terukur sama persis pada tampilan website.

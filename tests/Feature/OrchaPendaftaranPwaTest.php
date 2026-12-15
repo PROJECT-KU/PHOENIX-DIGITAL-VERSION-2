@@ -129,6 +129,9 @@ test('aturan rupa PWA ditulis DI DALAM gerbangnya, bukan di luar', function () {
         '.pd-daftar .pd-tabel tbody td[data-judul]::before { content: none; }',
         '.pd-daftar .pd-tabel tbody td.pd-td-centang {',
         '.pd-daftar .dsb-hero-ket span.d-block + span.d-block { display: none !important; }',
+        // Kanvas abu: kalau yang ini bocor, SELURUH lemon di peramban ikut
+        // berubah latar — aturannya menyentuh <body>, bukan satu kartu.
+        'body:has(.pd-daftar) #main { background: #eef1f5; }',
     ];
 
     foreach ($khasPwa as $aturan) {
@@ -202,4 +205,52 @@ test('tampilan dipisah lewat CSS saja — tidak ada cabang PWA di PHP', function
     expect(str_contains($php, 'standalone'))->toBeFalse('Ada deteksi PWA di luar CSS.');
     expect(str_contains($php, 'display-mode'))->toBeFalse('Ada deteksi PWA di luar CSS.');
     expect(strlen($php))->toBeLessThan(strlen($sumber), 'Blok <style> tidak ketemu — pemeriksaan ini lolos hampa.');
+});
+
+test('tiap pendaftaran jadi kartunya sendiri, dan bayangannya tidak terpotong', function () {
+    /*
+     | Yang membuat daftar terasa aplikasi bukan kerapatannya, melainkan tiap
+     | benda punya kartunya sendiri dengan jarak di antaranya — jarak itulah
+     | yang memberi tahu ibu jari di mana satu benda berakhir, tanpa perlu
+     | membaca garis pemisah.
+     |
+     | Dan satu hal yang mudah sekali hilang saat dirapikan: .dsb-kartu
+     | bawaannya `overflow: hidden`. Tanpa membukanya, bayangan kartu baris
+     | terpotong RATA di tepi pembungkusnya — hasilnya garis gelap lurus di
+     | kiri dan kanan daftar, persis hal yang hendak dihilangkan.
+     */
+    $blok = isiBlokMedia(
+        sumberLayarPendaftaran(),
+        '@media (display-mode: standalone) and (max-width: 767.98px) {'
+    );
+
+    foreach ([
+        'background: #fff; border-radius: 18px; border: 0;',
+        'margin-bottom: 10px;',
+        'background: none; box-shadow: none; overflow: visible;',
+    ] as $aturan) {
+        expect(str_contains($blok, $aturan))->toBeTrue("Hilang dari rupa kartu daftar: {$aturan}");
+    }
+});
+
+test('satu tindakan utama berwarna pekat, sisanya tidak', function () {
+    /*
+     | Tiga tombol bergaris putih membuat mata tidak tahu harus ke mana lebih
+     | dulu. "Daftarkan Rombongan" satu-satunya yang MEMBUAT sesuatu; dua
+     | lainnya memindahkan ke tempat lain.
+     |
+     | Dijaga juga bahwa yang pekat TEPAT SATU: dua tombol pekat sama saja
+     | dengan tidak ada yang pekat.
+     */
+    $blok = isiBlokMedia(
+        sumberLayarPendaftaran(),
+        '@media (display-mode: standalone) and (max-width: 767.98px) {'
+    );
+
+    expect(substr_count($blok, 'background: #16181d;'))->toBe(1,
+        'Tindakan utama pekat harus tepat satu.');
+    expect(str_contains($blok, '.pd-daftar .dsb-hero-aksi > a:first-child {'))->toBeTrue(
+        'Pil pekat tidak lagi menempel pada tombol pertama.');
+    expect(str_contains($blok, '.pd-daftar .dsb-hero-aksi > a:not(:first-child),'))->toBeTrue(
+        'Tombol sekunder tidak lagi dibedakan dari yang utama.');
 });

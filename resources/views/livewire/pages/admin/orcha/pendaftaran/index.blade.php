@@ -1575,6 +1575,109 @@ Pendaftaran Trip || lemon
                masih ada lanjutannya; di aplikasi tanpa bilah peramban, tepi
                itu juga tempat garis geser sistem berada. */
             .pd-daftar { padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+
+            /* ===============================================================
+               BAHASA RUPA APLIKASI — kanvas abu, kartu mengambang, pil hitam
+               ===============================================================
+
+               Padat saja belum berarti terasa aplikasi. Sesudah putaran
+               pertama layarnya memang 26% lebih pendek, tetapi masih terbaca
+               sebagai website yang dipadatkan: kotak putih bergaris rambut di
+               atas latar putih, tombol bergaris, dan satu daftar panjang di
+               dalam satu kotak.
+
+               Yang membedakan aplikasi ponsel dari halaman web bukan
+               kerapatannya, melainkan tiga hal ini — dan ketiganya disalin
+               dari acuan yang diberikan pemilik proyek:
+
+                 1. KANVAS BERWARNA. Latar halaman abu lembut, isinya putih.
+                    Yang memisahkan satu bagian dari bagian lain warnanya,
+                    bukan garisnya — garis rambut di atas putih praktis tidak
+                    terlihat di layar ponsel di bawah matahari.
+                 2. KARTU MENGAMBANG. Sudut besar (22px) dan bayangan lembut,
+                    tanpa garis tepi. Benda yang mengambang terbaca bisa
+                    disentuh; kotak bergaris terbaca sebagai bingkai bacaan.
+                 3. SATU TINDAKAN UTAMA BERWARNA PEKAT. Di acuan itu pil hitam
+                    "Start Flight". Tombol yang semuanya bergaris putih
+                    membuat mata tidak tahu harus ke mana lebih dulu.
+
+               Semuanya tetap di dalam gerbang PWA: website tidak berubah. */
+
+            /* Kanvas. :has() dipakai supaya aturan latar ini hanya berlaku di
+               layar ini — berkas gaya ini milik satu layar, dan mewarnai
+               <body> tanpa syarat akan ikut terbawa ke layar lain yang
+               kebetulan memuatnya. */
+            body:has(.pd-daftar),
+            body:has(.pd-daftar) #main { background: #eef1f5; }
+
+            /* --- Kepala: bukan kartu lagi -----------------------------
+               Di acuan, baris identitas duduk LANGSUNG di atas kanvas, dan
+               kartu pertama baru datang sesudahnya. Kepala yang juga berupa
+               kotak putih membuat halaman dibuka dengan dua kotak beruntun
+               yang tidak ada bedanya — dan judul layar kehilangan
+               kedudukannya sebagai judul. */
+            .pd-daftar .dsb-hero {
+                background: none; border: 0; box-shadow: none;
+                margin: 0 0 6px; padding: 2px 4px 10px; border-radius: 0;
+            }
+
+            /* --- Satu tindakan utama, pil pekat -----------------------
+               "Daftarkan Rombongan" tombol pertama sekaligus satu-satunya
+               yang MEMBUAT sesuatu; dua lainnya memindahkan ke tempat lain.
+               Dipakai :first-child, bukan kelas baru, supaya tidak ada
+               markah yang perlu diubah — dan kalau urutannya diubah kelak,
+               yang berubah cuma tombol mana yang pekat, bukan rusak. */
+            .pd-daftar .dsb-hero-aksi > a:first-child {
+                background: #16181d; border-color: #16181d; color: #fff;
+                box-shadow: 0 6px 16px -6px rgba(16, 24, 40, .5);
+            }
+            .pd-daftar .dsb-hero-aksi > a:first-child i.bi { color: #fff; }
+
+            /* Sisanya putih mengambang, bukan bergaris. */
+            .pd-daftar .dsb-hero-aksi > *:not(:first-child) .dsb-tombol,
+            .pd-daftar .dsb-hero-aksi > a:not(:first-child),
+            .pd-daftar .dsb-hero-aksi > details.pd-laci > summary {
+                background: #fff; border-color: transparent;
+                box-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 6px 16px -10px rgba(16, 24, 40, .35);
+            }
+
+            /* --- Kartu mengambang ------------------------------------- */
+            .pd-daftar .dsb-kartu {
+                border: 0; border-radius: 22px;
+                box-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 10px 26px -14px rgba(16, 24, 40, .4);
+            }
+
+            /* --- Daftar: tiap pendaftaran kartunya SENDIRI -------------
+
+               Satu kotak putih berisi dua puluh baris bergaris pemisah itu
+               bentuk tabel, dan tabel adalah bentuk layar lebar. Di acuan,
+               tiap benda punya kartunya sendiri dengan jarak di antaranya —
+               dan jarak itulah yang membuat ibu jari tahu batas satu benda
+               tanpa harus membaca garisnya.
+
+               Kartu pembungkusnya karena itu dibuat tembus: ia tinggal jadi
+               pengelompok, bukan kotak. overflow-nya dibuka — .dsb-kartu
+               bawaannya overflow: hidden, dan bayangan kartu baris akan
+               terpotong rata di tepinya. */
+            .pd-daftar .dsb-kartu:has(.pd-tabel) {
+                background: none; box-shadow: none; overflow: visible;
+            }
+            .pd-daftar .dsb-kartu:has(.pd-tabel) > .dsb-kartu-isi { padding-left: 2px; padding-right: 2px; }
+            .pd-daftar .dsb-tabel-bungkus { overflow: visible; }
+
+            .pd-daftar .pd-tabel tbody tr {
+                background: #fff; border-radius: 18px; border: 0;
+                margin-bottom: 10px;
+                box-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 8px 20px -14px rgba(16, 24, 40, .45);
+            }
+            /* Garis pemisah antar-baris dari putaran sebelumnya DICABUT:
+               begitu tiap baris jadi kartu sendiri, garis di antaranya
+               menggambar batas kedua di tempat yang sudah punya batas. */
+            .pd-daftar .pd-tabel tbody tr + tr { border-top: 0; }
+
+            /* Kaki (penomoran halaman) duduk di kanvas, bukan di dalam
+               kotak yang sudah tidak ada. */
+            .pd-daftar .pd-kaki { padding-top: 10px; }
         }
     </style>
     @include('livewire.pages.admin.orcha.partials.skrip')
