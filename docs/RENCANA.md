@@ -545,3 +545,31 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
     tidak pernah mengklaim bangku belakang sebagai jendela maupun lorong. Tidak
     dikerjakan sekarang karena perbaikannya di Orcha dan menyentuh layar
     pembagian, bukan hanya lembar cetak.
+
+- **[RINGAN] Pita kepala Orcha ditulis di DUA tempat** — `exports/partials/`
+  `orcha-cetak-gaya.blade.php` (dipakai denah kursi, daftar kamar, lembar
+  gabungan) dan salinan sebaris-demi-sebaris di dalam `orcha-manifest-pdf` serta
+  `orcha-manifest-daftar-pdf`.
+  Munculkan: ubah satu warna atau tinggi pita di partial gaya, lalu cetak
+    manifes — manifesnya tidak ikut berubah.
+  Terjadi:   aturan `.pita`, `.merek`, `.slogan`, `.garis-emas`, `.kop-luar`,
+    dan `@page { margin: 80px 0 56px }` ada di tiga berkas. Saat kop tetap
+    dipasang, ketiganya harus disunting satu per satu.
+  Seharusnya: kedua manifes memakai `orcha-cetak-gaya` + `orcha-cetak-kop`
+    yang sama, seperti tiga lembar cetak rombongan.
+  Rugi:      cuma kurang rapi — tidak ada yang salah di kertas hari ini, dan
+    `KopPdfBerulangTest` mencetak kelimanya sungguhan jadi salah satu yang
+    tertinggal akan memerah. Tidak dikerjakan sekarang karena menyatukannya
+    berarti memindahkan ~90 baris CSS manifes ke partial bersama, dan itu
+    pekerjaan tersendiri yang menyentuh lembar yang sedang dipakai.
+
+- **[RINGAN] Kop berulang TIDAK membawa nomor halaman** — tiap halaman kini
+  berkepala, tetapi tidak ada "Halaman 2 dari 5" di mana pun.
+  Munculkan: cetak manifes 4 halaman, jatuhkan tumpukannya.
+  Terjadi:   lembarnya bisa dikenali miliknya siapa, tapi urutannya tidak.
+  Seharusnya: nomor halaman di kaki. dompdf menyediakannya lewat
+    `$pdf->getCanvas()->page_text(...)`, jadi harus dipasang di pemanggilnya
+    (controller/komponen), bukan di Blade-nya.
+  Rugi:      cuma kurang rapi. Tidak dikerjakan sekarang karena pemilik proyek
+    meminta KOP di tiap halaman, dan nomor halaman adalah pekerjaan lain yang
+    menyentuh 21 pemanggil, bukan 21 view.

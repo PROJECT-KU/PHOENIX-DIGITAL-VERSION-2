@@ -11,7 +11,29 @@
     <meta charset="utf-8">
     <title>Berita Acara {{ $ba->nomor }}</title>
     <style>
-        @page { margin: 18mm 16mm; }
+        @page { margin: 114px 61px 68px; }
+
+        /* ===== Kop tetap: tercetak di SETIAP halaman =====
+
+           Judul lembar ini dulu MENGALIR, jadi cuma tergambar di halaman 1.
+           Berita acara memuat DAFTAR berkas yang dimusnahkan, jadi panjangnya
+           mengikuti jumlah berkas. Nomor berita acaranya hanya tercetak di
+           halaman 1, padahal justru nomor itu yang mengikat lembar-lembarnya
+           jadi satu dokumen resmi.
+
+           dompdf menggambar ulang elemen position:fixed di tiap halaman.
+           `top` dihitung dari tepi DALAM margin halaman: margin atas 114px
+           dengan `top: -46px` menaruh judulnya 68px dari tepi kertas —
+           sama persis dengan margin atas yang dulu dipakai (18mm = 68px), jadi
+           halaman 1 tidak berubah tampilannya.
+
+           Margin atas WAJIB >= 68 + tinggi kop; kalau kurang, kopnya ikut
+           naik dan terpotong tepi kertas. Dijaga KopPdfBerulangTest. */
+        .kop-tetap {
+            position: fixed;
+            top: -46px; left: 0; right: 0;
+            height: 34px;
+        }
         body { font-family: DejaVu Sans, sans-serif; font-size: 10.5px; color: #111827; line-height: 1.5; }
         h1 { font-size: 14px; margin: 0; text-align: center; letter-spacing: .5px; }
         .nomor { text-align: center; font-size: 10px; margin: 2px 0 14px; }
@@ -27,8 +49,12 @@
     </style>
 </head>
 <body>
-    <h1>BERITA ACARA PEMUSNAHAN ARSIP</h1>
-    <p class="nomor">Nomor: {{ $ba->nomor }}</p>
+{{-- KOP:MULAI --}}
+    <div class="kop-tetap">
+        <h1>BERITA ACARA PEMUSNAHAN ARSIP</h1>
+        <p class="nomor">Nomor: {{ $ba->nomor }}</p>
+    </div>
+    {{-- KOP:SELESAI --}}
 
     <p>
         Pada hari ini, {{ $ba->tanggal?->locale('id')->translatedFormat('l, d F Y') }}, telah dilaksanakan

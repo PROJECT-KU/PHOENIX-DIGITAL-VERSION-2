@@ -17,7 +17,7 @@
 @endphp
 
 <style>
-    @page { margin: 0 0 56px; }
+    @page { margin: 80px 0 56px; }
     body { font-family: Helvetica, Arial, sans-serif; font-size: 11px; color: #475569; margin: 0; }
     .isi { padding: 0 30px 10px; }
     .pita { background-color: {{ $navy }}; padding: 16px 30px 14px; }
@@ -32,6 +32,26 @@
     .rule { height: 2px; width: 30px; background-color: {{ $emas }}; font-size: 0; line-height: 0; margin-top: 4px; }
     .kotak-kuning { background-color: #fffaf0; border-left: 4px solid {{ $emas }}; }
     .kotak-kuning td { padding: 10px 18px 10px 20px; }
+    /* ===== Kop tetap: tercetak di SETIAP halaman =====
+
+       Pita kepala yang MENGALIR cuma tergambar sekali, di halaman 1. Denah
+       kursi satu rombongan besar, daftar kamar, dan manifes hampir selalu
+       lebih dari satu halaman — dan halaman 2 dan seterusnya terbit tanpa
+       kepala: tanpa nama rombongan, tanpa tanggal cetak, tanpa lambang.
+       Lembar-lembar ini dibagikan TERCERAI ke panitia; yang tanpa kepala
+       tidak bisa dikenali lagi milik rombongan mana.
+
+       dompdf menggambar ULANG elemen position:fixed di tiap halaman; itu
+       satu-satunya cara punya kop berulang di sini. Kakinya sudah memakai
+       cara yang sama sejak awal — kop ini menyusul, tidak menemukan apa pun
+       yang baru.
+
+       `top` dihitung dari tepi DALAM margin halaman, sama seperti `bottom`
+       pada kaki. Margin atas 80px dengan `top: -80px` menempelkan pita ke
+       tepi kertas, persis seperti saat ia masih mengalir. Margin itu WAJIB
+       >= tinggi pita; kalau kurang, pitanya ikut naik dan terpotong tepi
+       kertas. Dijaga KopPdfBerulangTest. */
+    .kop-luar { position: fixed; top: -80px; left: 0; right: 0; }
     .kaki-luar { position: fixed; bottom: -56px; left: 0; right: 0; }
     .kaki-emas { height: 2px; background-color: {{ $emas }}; font-size: 0; line-height: 0; }
     .kaki { background-color: {{ $navy }}; padding: 8px 30px; font-size: 8px; color: #7fb4d6; }

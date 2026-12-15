@@ -6,9 +6,6 @@
     <style>
         * { font-family: DejaVu Sans, sans-serif; }
         body { margin: 0; color: #1c1f26; font-size: 10px; }
-        .kepala { border-bottom: 2px solid #7c3aed; padding-bottom: 8px; margin-bottom: 12px; }
-        .kepala h1 { margin: 0 0 3px; font-size: 16px; }
-        .kepala p { margin: 0; font-size: 9px; color: #64748b; }
         .ringkas { margin-bottom: 10px; font-size: 9px; color: #334155; }
         .ringkas b { color: #1c1f26; }
         table { width: 100%; border-collapse: collapse; }
@@ -24,12 +21,10 @@
         .naskah .ringkasan { margin: 0 0 6px; font-size: 9px; color: #334155; font-style: italic; }
         .naskah .isi { margin: 0; font-size: 9px; line-height: 1.55; text-align: justify; white-space: pre-line; }
     </style>
+    @include('exports.partials.kop-pdf-gaya')
 </head>
 <body>
-    <div class="kepala">
-        <h1>Daftar Artikel Blog — Phoenix Digital</h1>
-        <p>Dicetak {{ now()->locale('id')->translatedFormat('l, d F Y H:i') }} oleh {{ auth()->user()?->name }}</p>
-    </div>
+    @include('exports.partials.kop-pdf', ['judulLembar' => 'Daftar Artikel Blog'])
 
     <div class="ringkas">
         <b>{{ $artikel->count() }}</b> artikel ·

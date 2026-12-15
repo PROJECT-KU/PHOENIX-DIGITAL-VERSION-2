@@ -5,8 +5,37 @@
     <meta charset="utf-8">
     <title>Bukti Pemesanan {{ $order->order_number }}</title>
     <style>
+        /* Margin atas mencadangkan tempat untuk kop tetap; margin bawah
+           supaya isi halaman 2 tidak menempel tepi kertas — dengan margin 0
+           ia dulu benar-benar menempel, karena padding .content hanya
+           berlaku sekali di halaman pertama. */
         @page {
-            margin: 0;
+            margin: 126px 0 36px;
+        }
+
+        /* ===== Kop tetap: tercetak di SETIAP halaman =====
+
+           Pita ungu bermerek ini dulu MENGALIR, jadi cuma tergambar di
+           halaman 1. Bukti pemesanan dengan banyak barang melimpah ke
+           halaman 2, dan lembar kedua terbit tanpa nama toko dan TANPA NOMOR
+           PESANAN — padahal nomor itu satu-satunya yang menyambungkannya ke
+           pesanan yang mana.
+
+           `top: -126px` dengan margin atas 126px menempelkan pita ke tepi
+           kertas, sama seperti saat ia masih mengalir; `left/right: 0`
+           mengikuti kolom isi, yang di sini sama dengan tepi kertas karena
+           margin samping halaman 0.
+
+           Tingginya 118,3px TERUKUR — bukan dihitung dari padding + ukuran
+           font. Taksiran pertama saya 94px, dan cadangan 100px yang lahir
+           darinya membuat baris pertama halaman 2 tersembunyi UTUH di balik
+           pita. Ketahuan dengan MELIHAT PNG halamannya; tujuh assertion
+           ujinya hijau, karena waktu itu ia cuma membandingkan garis dasar
+           TEKS kop — dan yang menimpa di sini persegi berwarnanya, bukan
+           teksnya. Ujinya sudah diperbaiki ikut menghitung persegi. */
+        .kop-tetap {
+            position: fixed;
+            top: -126px; left: 0; right: 0;
         }
 
         * {
@@ -348,23 +377,27 @@
         }
     @endphp
 
-    <!-- HEADER -->
-    <div class="header">
-        <table style="width:100%; border-collapse:collapse;">
-            <tr>
-                <td style="vertical-align:top;">
-                    <div class="brand-name">PHOENIX DIGITAL WAREHOUSE</div>
-                    <div class="brand-sub">phoenixdigitalwarehouse.com &bull; IG: phoenixdigital_warehouse</div>
-                </td>
-                <td style="vertical-align:top;">
-                    <div class="doc-type">BUKTI PEMESANAN</div>
-                    <div class="doc-no">No. {{ $order->order_number }}</div>
-                    <div class="doc-no">{{ $order->created_at->translatedFormat('d F Y, H:i') }} WIB</div>
-                </td>
-            </tr>
-        </table>
+    {{-- KOP:MULAI --}}
+    <div class="kop-tetap">
+        <!-- HEADER -->
+        <div class="header">
+            <table style="width:100%; border-collapse:collapse;">
+                <tr>
+                    <td style="vertical-align:top;">
+                        <div class="brand-name">PHOENIX DIGITAL WAREHOUSE</div>
+                        <div class="brand-sub">phoenixdigitalwarehouse.com &bull; IG: phoenixdigital_warehouse</div>
+                    </td>
+                    <td style="vertical-align:top;">
+                        <div class="doc-type">BUKTI PEMESANAN</div>
+                        <div class="doc-no">No. {{ $order->order_number }}</div>
+                        <div class="doc-no">{{ $order->created_at->translatedFormat('d F Y, H:i') }} WIB</div>
+                    </td>
+                </tr>
+            </table>
+        </div>
+        <div class="accent-bar"></div>
     </div>
-    <div class="accent-bar"></div>
+    {{-- KOP:SELESAI --}}
 
     <div class="content">
         <!-- INFO -->

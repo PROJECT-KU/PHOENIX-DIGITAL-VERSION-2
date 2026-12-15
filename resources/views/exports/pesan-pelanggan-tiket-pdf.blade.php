@@ -6,9 +6,6 @@
     <style>
         * { font-family: DejaVu Sans, sans-serif; }
         body { margin: 0; color: #1c1f26; font-size: 11px; }
-        .kepala { border-bottom: 2px solid #7c3aed; padding-bottom: 8px; margin-bottom: 14px; }
-        .kepala h1 { margin: 0 0 3px; font-size: 16px; }
-        .kepala p { margin: 0; font-size: 9px; color: #64748b; }
         .rinci { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
         .rinci td { padding: 5px 7px; border-bottom: 1px solid #eef2f7; vertical-align: top; }
         .rinci td.judul { width: 110px; color: #64748b; font-size: 9px; text-transform: uppercase; letter-spacing: .04em; }
@@ -20,12 +17,10 @@
         .baris .isi { margin-top: 4px; padding: 7px 9px; background: #f8fafc; border: 1px solid #eef2f7; white-space: pre-wrap; }
         .kaki { margin-top: 18px; font-size: 8.5px; color: #94a3b8; text-align: right; }
     </style>
+    @include('exports.partials.kop-pdf-gaya')
 </head>
 <body>
-    <div class="kepala">
-        <h1>Tiket {{ $pesan->ticket }} — Phoenix Digital</h1>
-        <p>Dicetak {{ now()->locale('id')->translatedFormat('l, d F Y H:i') }} oleh {{ auth()->user()?->name }}</p>
-    </div>
+    @include('exports.partials.kop-pdf', ['judulLembar' => 'Tiket '.$pesan->ticket])
 
     <table class="rinci">
         <tr><td class="judul">Pengirim</td><td>{{ $pesan->name }}</td></tr>

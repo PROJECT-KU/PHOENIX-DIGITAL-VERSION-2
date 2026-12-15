@@ -10,8 +10,57 @@
     @endphp
     <style>
         * { font-family: 'DejaVu Sans', sans-serif; margin: 0; padding: 0; box-sizing: border-box; }
-        @page { size: A4 landscape; margin: 0; }
-        body { color: #1f2937; font-size: 10.5px; line-height: 1.45; padding: 28px 32px 16px; }
+        /* `!important` di sini BUKAN kebiasaan buruk, dan tanpa itu seluruh
+           kop tetap di bawah tidak berfungsi.
+
+           Berkas ini membuka dengan `* { margin: 0 }`. Di dompdf pemilih
+           bintang itu ikut mengenai KOTAK HALAMAN, jadi margin @page
+           tertimpa nol — berapa pun nilainya, dan tidak peduli urutannya:
+           terukur, isi halaman 2 tetap mulai di 15,6px dari tepi kertas baik
+           @page ditulis sebelum maupun sesudah reset. Itulah sebabnya berkas
+           ini dulu memakai `@page { margin: 0 }` + padding badan; padding
+           badan hanya berlaku sekali, jadi halaman 2 menempel tepi kertas.
+
+           Tiga jalan keluar diukur: `!important` (jalan ini), membuang
+           `margin: 0` dari reset bintang, dan `*:not(body)`. Dua yang
+           terakhir mengubah jarak SETIAP elemen di lembar ini — harga yang
+           jauh lebih mahal daripada satu kata di satu baris. */
+        @page { size: A4 landscape; margin: 132px 0 34px !important; }
+        body { color: #1f2937; font-size: 10.5px; line-height: 1.45; padding: 0 32px; }
+
+        /* ===== Kop tetap: tercetak di SETIAP halaman =====
+
+           Kop yang mengalir cuma tergambar sekali, di halaman 1. Lembar ini
+           bisa lebih dari satu halaman, dan halaman 2 dan seterusnya terbit
+           tanpa kepala: tidak ada nama perusahaan, tidak ada judul, tidak
+           ada tanggal cetak. Lembar yang tercerai dari tumpukannya tidak
+           bisa dikenali lagi. dompdf menggambar ULANG elemen position:fixed
+           di tiap halaman — itu satu-satunya caranya.
+
+           Tiga angka yang menentukan, dan ketiganya DIUKUR, bukan dikira:
+
+           - 1px CSS = 0,75pt di dompdf.
+           - `top` dihitung dari tepi DALAM margin halaman. Dengan margin atas
+             132px, `top: -108px` menaruh kop 24px dari tepi kertas.
+           - `left: 0` mengikuti kolom isi (= tepi kertas di sini, karena
+             margin samping halaman 0), jadi padding sampingnya harus
+             disamakan sendiri dengan padding badan: 32px.
+
+           Margin atas halaman WAJIB >= 24 + tinggi kop. Kalau kurang,
+           kopnya TIDAK menimpa isi melainkan ikut naik dan terpotong tepi
+           kertas — dua kegagalan yang berbeda, dan keduanya dijaga
+           KopPdfBerulangTest.
+
+           Padding atas/bawah badan pindah ke @page. Padding badan hanya
+           berlaku SEKALI (sebelum isi pertama dan sesudah isi terakhir),
+           jadi dengan margin halaman 0 isi halaman 2 dulu menempel tepi
+           kertas atas dan bawah. */
+        .kop-tetap {
+            position: fixed;
+            top: -108px; left: 0; right: 0;
+            height: 100px;
+            padding: 0 32px;
+        }
 
         /* ===== Kop ===== */
         .header { width: 100%; border-collapse: collapse; }
@@ -63,19 +112,23 @@
 
 <body>
     {{-- ===== Kop ===== --}}
-    <table class="header">
-        <tr>
-            <td>
-                <table style="border-collapse:collapse; border:none; margin:0;"><tr><td style="width:86px; vertical-align:middle; padding:0 12px 0 0; border:none;"><img src="{{ storage_path('app/public/img/archive/logo-icon.png') }}" style="width:72px; height:66px;" alt=""></td><td style="vertical-align:middle; border:none; padding:0;"><div class="brand">PT. Asthana Cipta Mandiri<small>SISTEM MANAJEMEN KEUANGAN</small></div></td></tr></table>
-            </td>
-            <td class="doc-title">
-                <h1>LAPORAN PENGELUARAN</h1>
-                <span class="badge">{{ $konteks }}</span>
-                <span class="printed">Dicetak: {{ now()->locale('id')->translatedFormat('d F Y, H:i') }} WIB</span>
-            </td>
-        </tr>
-    </table>
-    <div class="divider"></div>
+    {{-- KOP:MULAI --}}
+    <div class="kop-tetap">
+        <table class="header">
+            <tr>
+                <td>
+                    <table style="border-collapse:collapse; border:none; margin:0;"><tr><td style="width:86px; vertical-align:middle; padding:0 12px 0 0; border:none;"><img src="{{ storage_path('app/public/img/archive/logo-icon.png') }}" style="width:72px; height:66px;" alt=""></td><td style="vertical-align:middle; border:none; padding:0;"><div class="brand">PT. Asthana Cipta Mandiri<small>SISTEM MANAJEMEN KEUANGAN</small></div></td></tr></table>
+                </td>
+                <td class="doc-title">
+                    <h1>LAPORAN PENGELUARAN</h1>
+                    <span class="badge">{{ $konteks }}</span>
+                    <span class="printed">Dicetak: {{ now()->locale('id')->translatedFormat('d F Y, H:i') }} WIB</span>
+                </td>
+            </tr>
+        </table>
+        <div class="divider"></div>
+    </div>
+    {{-- KOP:SELESAI --}}
 
     {{-- ===== Ringkasan ===== --}}
     <div class="section-title">Ringkasan Pengeluaran</div>

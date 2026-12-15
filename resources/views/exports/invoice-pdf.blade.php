@@ -144,6 +144,7 @@
 
 <body>
     {{-- ===== Header fixed ===== --}}
+    {{-- KOP:MULAI --}}
     <div class="doc-header">
         <table class="doc-header-bar">
             <tr>
@@ -163,6 +164,7 @@
         <div class="header-rule"></div>
         <div class="header-rule-soft"></div>
     </div>
+    {{-- KOP:SELESAI --}}
 
     {{-- ===== Footer fixed ===== --}}
     <div class="doc-footer">

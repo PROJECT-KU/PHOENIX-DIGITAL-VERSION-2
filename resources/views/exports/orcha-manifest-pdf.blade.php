@@ -45,7 +45,7 @@
     <meta charset="utf-8">
     <title>Manifes {{ $pendaftaran['kode'] }}</title>
     <style>
-        @page { margin: 0 0 56px; }
+        @page { margin: 80px 0 56px; }
         body { font-family: Helvetica, Arial, sans-serif; font-size: 11px; color: #475569; margin: 0; }
         .isi { padding: 0 30px 10px; }
         .pita { background-color: {{ $navy }}; padding: 16px 30px 14px; }
@@ -74,6 +74,22 @@
         /* Dompdf mengukur bottom dari tepi DALAM margin halaman, jadi offsetnya
            dibuat negatif sebesar margin itu supaya pitanya menempel ke tepi
            kertas — bukan mengambang dengan pias putih di bawahnya. */
+        /* ===== Kop tetap: tercetak di SETIAP halaman =====
+
+           Pita kepala yang MENGALIR cuma tergambar sekali, di halaman 1.
+           Manifes selalu lebih dari satu halaman, dan halaman 2 dan
+           seterusnya terbit tanpa kepala — tanpa nama rombongan, tanpa
+           tanggal cetak. Lembar manifes dibagikan TERCERAI ke panitia.
+
+           `top` dihitung dari tepi DALAM margin halaman, sama seperti
+           `bottom` pada kaki yang sudah memakai cara ini sejak awal. Margin
+           atas 80px dengan `top: -80px` menempelkan pita ke tepi kertas,
+           persis seperti saat ia masih mengalir. Dijaga KopPdfBerulangTest.
+
+           CATATAN: aturan yang sama ada di exports/partials/orcha-cetak-gaya
+           untuk tiga lembar cetak rombongan. Kedua tempat itu belum
+           disatukan — lihat docs/RENCANA.md. */
+        .kop-luar { position: fixed; top: -80px; left: 0; right: 0; }
         .kaki-luar { position: fixed; bottom: -56px; left: 0; right: 0; }
         .kaki-emas { height: 2px; background-color: {{ $emas }}; font-size: 0; line-height: 0; }
         .kaki { background-color: {{ $navy }};
@@ -82,33 +98,37 @@
 </head>
 
 <body>
-    <table width="100%" cellpadding="0" cellspacing="0" class="pita">
-        <tr>
-            {{-- Logo dibaca dari berkas di lemon, bukan tautan ke server Orcha:
-                 dompdf mengunduh gambar jarak jauh saat merender, dan kalau
-                 servernya sedang lambat berkasnya terbit tanpa logo. --}}
-            @if ($logo)
-                <td width="46" valign="middle">
-                    {{-- Keping putih di belakang lambang: lambangnya berlatar tembus
-                         dan hijau tuanya cuma ~2,2:1 di atas navy — tanpa keping ini
-                         ia nyaris lenyap. Kepingnya disengaja dan dibentuk, bukan
-                         sisa latar PNG seperti pada lambang lama. --}}
-                    <div style="width:38px;height:38px;background-color:#fff;border-radius:8px;">
-                        <img src="{{ $logo }}" width="30" height="30" alt="" style="margin:4px;">
-                    </div>
+    {{-- KOP:MULAI --}}
+    <div class="kop-luar">
+        <table width="100%" cellpadding="0" cellspacing="0" class="pita">
+            <tr>
+                {{-- Logo dibaca dari berkas di lemon, bukan tautan ke server Orcha:
+                     dompdf mengunduh gambar jarak jauh saat merender, dan kalau
+                     servernya sedang lambat berkasnya terbit tanpa logo. --}}
+                @if ($logo)
+                    <td width="46" valign="middle">
+                        {{-- Keping putih di belakang lambang: lambangnya berlatar tembus
+                             dan hijau tuanya cuma ~2,2:1 di atas navy — tanpa keping ini
+                             ia nyaris lenyap. Kepingnya disengaja dan dibentuk, bukan
+                             sisa latar PNG seperti pada lambang lama. --}}
+                        <div style="width:38px;height:38px;background-color:#fff;border-radius:8px;">
+                            <img src="{{ $logo }}" width="30" height="30" alt="" style="margin:4px;">
+                        </div>
+                    </td>
+                @endif
+                <td valign="middle" style="{{ $logo ? 'padding-left:10px;' : '' }}">
+                    <div class="merek">ORCHA <span>JOURNEY</span></div>
+                    <div class="slogan">{{ config('orcha.slogan', 'Teman Setia Perjalanan Anda!') }}</div>
                 </td>
-            @endif
-            <td valign="middle" style="{{ $logo ? 'padding-left:10px;' : '' }}">
-                <div class="merek">ORCHA <span>JOURNEY</span></div>
-                <div class="slogan">{{ config('orcha.slogan', 'Teman Setia Perjalanan Anda!') }}</div>
-            </td>
-            <td align="right" style="color:#7fb4d6;font-size:9px;">
-                Manifes Tour Leader<br>
-                Dicetak {{ now()->locale('id')->translatedFormat('d M Y, H:i') }} WIB
-            </td>
-        </tr>
-    </table>
-    <div class="garis-emas"></div>
+                <td align="right" style="color:#7fb4d6;font-size:9px;">
+                    Manifes Tour Leader<br>
+                    Dicetak {{ now()->locale('id')->translatedFormat('d M Y, H:i') }} WIB
+                </td>
+            </tr>
+        </table>
+        <div class="garis-emas"></div>
+    </div>
+    {{-- KOP:SELESAI --}}
 
     <div class="isi">
         <table width="100%" cellpadding="0" cellspacing="0" style="margin-top:18px;">

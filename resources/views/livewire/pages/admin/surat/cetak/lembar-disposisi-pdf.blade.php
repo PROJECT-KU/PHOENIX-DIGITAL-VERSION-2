@@ -12,7 +12,28 @@
     <meta charset="utf-8">
     <title>Lembar Disposisi {{ $surat->nomor_agenda }}</title>
     <style>
-        @page { margin: 16mm 14mm; }
+        @page { margin: 102px 53px 61px; }
+
+        /* ===== Kop tetap: tercetak di SETIAP halaman =====
+
+           Judul lembar ini dulu MENGALIR, jadi cuma tergambar di halaman 1.
+           Lembar disposisi biasanya satu halaman, tetapi yang disposisinya
+           panjang melimpah ke halaman 2 — dan lembar kedua tanpa judul
+           tidak bisa dikenali sebagai bagian dari disposisi yang mana.
+
+           dompdf menggambar ulang elemen position:fixed di tiap halaman.
+           `top` dihitung dari tepi DALAM margin halaman: margin atas 102px
+           dengan `top: -42px` menaruh judulnya 60px dari tepi kertas —
+           sama persis dengan margin atas yang dulu dipakai (16mm = 60px), jadi
+           halaman 1 tidak berubah tampilannya.
+
+           Margin atas WAJIB >= 60 + tinggi kop; kalau kurang, kopnya ikut
+           naik dan terpotong tepi kertas. Dijaga KopPdfBerulangTest. */
+        .kop-tetap {
+            position: fixed;
+            top: -42px; left: 0; right: 0;
+            height: 32px;
+        }
         body { font-family: DejaVu Sans, sans-serif; font-size: 10px; color: #111827; }
         h1 { font-size: 15px; margin: 0; text-align: center; letter-spacing: .5px; }
         .sub { text-align: center; font-size: 9px; color: #6b7280; margin: 2px 0 10px; }
@@ -30,8 +51,12 @@
     </style>
 </head>
 <body>
-    <h1>LEMBAR DISPOSISI</h1>
-    <p class="sub">Dicetak {{ now()->locale('id')->translatedFormat('d F Y, H.i') }}</p>
+{{-- KOP:MULAI --}}
+    <div class="kop-tetap">
+        <h1>LEMBAR DISPOSISI</h1>
+        <p class="sub">Dicetak {{ now()->locale('id')->translatedFormat('d F Y, H.i') }}</p>
+    </div>
+    {{-- KOP:SELESAI --}}
 
     @if ($surat->sifat === 'rahasia')
         <span class="rahasia">RAHASIA</span>

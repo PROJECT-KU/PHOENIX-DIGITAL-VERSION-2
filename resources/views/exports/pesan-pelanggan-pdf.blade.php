@@ -6,9 +6,6 @@
     <style>
         * { font-family: DejaVu Sans, sans-serif; }
         body { margin: 0; color: #1c1f26; font-size: 10px; }
-        .kepala { border-bottom: 2px solid #7c3aed; padding-bottom: 8px; margin-bottom: 12px; }
-        .kepala h1 { margin: 0 0 3px; font-size: 16px; }
-        .kepala p { margin: 0; font-size: 9px; color: #64748b; }
         .ringkas { margin-bottom: 10px; font-size: 9px; color: #334155; }
         .ringkas b { color: #1c1f26; }
         table { width: 100%; border-collapse: collapse; }
@@ -17,12 +14,10 @@
         .kecil { color: #64748b; font-size: 8px; }
         .tengah { text-align: center; }
     </style>
+    @include('exports.partials.kop-pdf-gaya')
 </head>
 <body>
-    <div class="kepala">
-        <h1>Pesan Pelanggan (Helpdesk) — Phoenix Digital</h1>
-        <p>Dicetak {{ now()->locale('id')->translatedFormat('l, d F Y H:i') }} oleh {{ auth()->user()?->name }}</p>
-    </div>
+    @include('exports.partials.kop-pdf', ['judulLembar' => 'Pesan Pelanggan (Helpdesk)'])
 
     <div class="ringkas">
         <b>{{ $pesan->count() }}</b> pesan

@@ -12,7 +12,27 @@
     <meta charset="utf-8">
     <title>Buku Agenda Surat</title>
     <style>
-        @page { margin: 14mm 10mm; }
+        @page { margin: 110px 38px 53px; }
+
+        /* ===== Kop tetap: tercetak di SETIAP halaman =====
+
+           Judul lembar ini dulu MENGALIR, jadi cuma tergambar di halaman 1.
+           Buku agenda adalah DAFTAR — hampir selalu berlembar-lembar, dan
+           halaman 2 dan seterusnya terbit tanpa judul maupun tanggal cetak.
+
+           dompdf menggambar ulang elemen position:fixed di tiap halaman.
+           `top` dihitung dari tepi DALAM margin halaman: margin atas 110px
+           dengan `top: -57px` menaruh judulnya 53px dari tepi kertas —
+           sama persis dengan margin atas yang dulu dipakai (14mm = 53px), jadi
+           halaman 1 tidak berubah tampilannya.
+
+           Margin atas WAJIB >= 53 + tinggi kop; kalau kurang, kopnya ikut
+           naik dan terpotong tepi kertas. Dijaga KopPdfBerulangTest. */
+        .kop-tetap {
+            position: fixed;
+            top: -57px; left: 0; right: 0;
+            height: 46px;
+        }
         body { font-family: DejaVu Sans, sans-serif; font-size: 8.5px; color: #1f2937; }
         h1 { font-size: 14px; margin: 0 0 2px; }
         .ket { font-size: 8px; color: #6b7280; margin: 0 0 1px; }
@@ -27,9 +47,13 @@
     </style>
 </head>
 <body>
-    <h1>BUKU AGENDA SURAT</h1>
-    <p class="ket">{{ $ringkasan }}</p>
-    <p class="ket">Dicetak {{ now()->locale('id')->translatedFormat('d F Y, H.i') }} &middot; {{ $surat->count() }} surat</p>
+{{-- KOP:MULAI --}}
+    <div class="kop-tetap">
+        <h1>BUKU AGENDA SURAT</h1>
+        <p class="ket">{{ $ringkasan }}</p>
+        <p class="ket">Dicetak {{ now()->locale('id')->translatedFormat('d F Y, H.i') }} &middot; {{ $surat->count() }} surat</p>
+    </div>
+    {{-- KOP:SELESAI --}}
 
     @if ($surat->isEmpty())
         <p class="kosong">Tidak ada surat yang cocok dengan saringan ini.</p>
