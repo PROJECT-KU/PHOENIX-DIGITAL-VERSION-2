@@ -648,3 +648,39 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
     kali dalam satu sesi merahnya sempat disangka kemunduran dari pekerjaan
     yang sedang berjalan, dan sekali hampir membuat perbaikan yang benar
     dibatalkan. Kertasnya sendiri tidak terpengaruh.
+
+- **[RINGAN] `kartu-tab-gaya.blade.php:108` — jalur geser ber-snap diberi
+  padding tanpa `scroll-padding-left`, di SEMUA layar yang memakainya.**
+  Munculkan: buka layar mana pun yang memuat `kartu-tab-gaya` di lebar
+    ponsel; `.pt-kartu-deret` memakai `padding: 0 12px 2px` bersama
+    `scroll-snap-type: x mandatory` tanpa `scroll-padding-left` yang
+    sepadan.
+  Terjadi:   snap mengabaikan padding kirinya, jadi jalur itu bisa menggeser
+    sendiri saat dimuat dan kartu pertama menempel tepi.
+  Seharusnya: `scroll-padding-left: 12px` menyertai paddingnya, di
+    partial bersamanya — bukan per layar.
+  Rugi:      cuma kurang rapi, tidak ada data yang salah. Diperbaiki hanya
+    untuk layar Pendaftaran Trip dalam rupa PWA (gerbang display-mode);
+    partial bersamanya sengaja TIDAK disentuh dalam pekerjaan ini supaya
+    puluhan layar lain tidak ikut berubah tanpa diukur satu per satu.
+
+- **[RINGAN] Alat ukur: `Emulation.setEmulatedMedia` MENERIMA `display-mode`
+  tanpa galat tetapi tidak memberlakukannya.**
+  Munculkan: `Emulation.setEmulatedMedia` dengan
+    `features: [{name:'display-mode', value:'standalone'}]` lewat CDP
+    (Chrome 159), lalu `matchMedia('(display-mode: standalone)').matches`.
+  Terjadi:   perintahnya membalas `{"result":{}}` — sukses — dan halamannya
+    tetap melaporkan `false`. Dipanggil sebelum maupun sesudah
+    `Page.navigate`, hasilnya sama.
+  Seharusnya: pengukuran rupa PWA tidak boleh bersandar padanya. Dua jalan
+    yang TERBUKTI jalan: (a) Chrome `--app=<url>` memberi standalone yang
+    sungguhan — dibuktikan dengan halaman yang melaporkan dirinya sendiri
+    lewat permintaan gambar yang terbaca di log server; (b) mengukur salinan
+    halaman yang gerbang `display-mode`-nya dilepas, sehingga yang diukur
+    ATURANNYA sementara gerbangnya dibuktikan terpisah. Cara (a) membuat
+    `ukur.mjs` menggantung saat menyambung ke jendela mode aplikasi — belum
+    ditelusuri.
+  Rugi:      BERBAHAYA sebagai alat ukur: tanpa menyadarinya, rupa PWA
+    terpotret SAMA PERSIS dengan website dan lolos sebagai "sudah diukur"
+    padahal cabangnya tidak pernah tersentuh. Sudah hampir terjadi di sesi
+    ini — ketahuan hanya karena tinggi kedua potret sama persis 3102px.
