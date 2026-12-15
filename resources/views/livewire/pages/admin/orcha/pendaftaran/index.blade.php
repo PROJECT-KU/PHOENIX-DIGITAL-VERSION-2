@@ -1410,42 +1410,13 @@ Pendaftaran Trip || lemon
            yang masing-masing menyisakan ruang di kanannya. */
         @media (display-mode: standalone) and (max-width: 767.98px) {
 
-            /* --- Bilah aplikasi ---------------------------------------
-               Hero jadi bilah judul setinggi satu baris yang menempel di
-               atas: di aplikasi, nama layar tidak ikut tergulung pergi,
-               sebab tidak ada bilah alamat yang menyebutkan sedang di mana.
-               Hiasan bulatannya dilepas — di petak sependek ini ia cuma
-               menyisakan warna tanpa isi. */
-            /* TIDAK menempel, dan itu keputusan yang diukur: dengan judul,
-               tanggal, dan tiga tombol di dalamnya, kepala ini setinggi 215px
-               — seperempat layar 844px yang tidak pernah bisa digulir pergi.
-               Bilah menempel baru menguntungkan kalau ia setinggi satu baris;
-               yang ini bukan, jadi ia menggulung bersama isinya. */
-            .pd-daftar .dsb-hero {
-                margin: 0 calc(-1 * clamp(4px, 1.4vw, 18px)) 12px;
-                padding: 11px 14px 12px;
-                border-width: 0 0 1px; border-radius: 0;
-                background: #fff;
-                gap: 10px;
-            }
-            .pd-daftar .dsb-hero::before,
-            .pd-daftar .dsb-hero::after { display: none; }
-            .pd-daftar .dsb-salam { font-size: 1.16rem; margin: 0; }
+            /* Rupa aplikasinya sendiri — kanvas, kartu mengambang, bentuk
+               bulat, tiap baris jadi kartu — datang dari berkas gaya bersama
+               Orcha (partials/gaya.blade.php), yang dimuat oleh ketiga puluh
+               lima layar ber-dsb. Yang tinggal di sini HANYA yang tidak
+               berlaku untuk layar lain. */
 
-            /* Baris tanggal TETAP; kalimat "Semua orang yang mendaftar trip
-               — dari website maupun yang Anda masukkan sendiri" dilepas.
-               Ia menerangkan layar yang sedang dibuka kepada orang yang baru
-               saja menekan ikonnya sendiri dari layar depan; di bilah
-               setinggi 44px, tiga baris penjelasan itu mendorong daftarnya
-               turun satu layar penuh. Penjelasannya tetap ada di website. */
-            .pd-daftar .dsb-hero-ket { font-size: .78rem; margin-top: 2px; }
-            /* !important TERPAKSA, bukan kebiasaan: .d-block milik Bootstrap
-               ditulis `display: block !important`, jadi aturan biasa seberapa
-               pun khususnya kalah. Terukur sebelum ini: kedua baris tetap
-               `block` dan kalimatnya tidak pernah hilang. */
-            .pd-daftar .dsb-hero-ket span.d-block + span.d-block { display: none !important; }
-
-            /* --- Tombol aksi -----------------------------------------
+            /* --- Tombol aksi di kepala -------------------------------
                Dua kolom, bukan satu. Petak @container memberi satu kolom di
                bawah 34rem — benar untuk tombol selebar meja, berlebihan
                untuk tombol yang tulisannya boleh melipat. Tiga tombol
@@ -1457,41 +1428,27 @@ Pendaftaran Trip || lemon
             .pd-daftar .dsb-hero-aksi .dsb-tombol,
             .pd-daftar .dsb-hero-aksi > details.pd-laci > summary {
                 /* Melipat, BUKAN nowrap. .dsb-tombol bawaannya
-                   white-space: nowrap, dan "Daftarkan Rombongan" butuh
-                   ±132px sementara petaknya ±173px — muat. Tetapi
-                   "Tawarkan ke Daftar Tunggu" butuh ±168px dan akan luber
-                   menimpa tetangganya tanpa satu pun galat, persis cacat
-                   yang sudah pernah terjadi di bilah Absensi Hari H. */
+                   white-space: nowrap, dan "Tawarkan ke Daftar Tunggu" butuh
+                   ±168px sementara petaknya ±173px — akan luber menimpa
+                   tetangganya tanpa satu pun galat, persis cacat yang sudah
+                   pernah terjadi di bilah Absensi Hari H. */
                 white-space: normal; line-height: 1.25; text-align: center;
                 min-height: 44px; padding: 8px 10px; font-size: .78rem; gap: 6px;
             }
 
-            /* --- Kartu tab -------------------------------------------
-               Satu kartu sendirian tidak boleh tinggal selebar 104px.
-               Kelompok "Perlu dikerjakan hari ini" isinya memang satu kartu,
-               dan di jalur geser ia menyisakan dua pertiga lebar kosong di
-               kanannya — terukur 104px terpakai dari 313px. Sendirian, ia
-               mengisi jalurnya. */
-            .pd-daftar .pt-kartu-deret:has(> .pt-kartu-tab:only-child) > .pt-kartu-tab {
-                /* Melebar SAJA tidak cukup, dan itu ketahuan dari potretnya:
-                   kartu jadi selebar 300px tetapi isinya tetap tersusun ke
-                   bawah dan rata tengah, jadi lubang 2/3 lebar tadi cuma
-                   berpindah ke kiri dan kanan isinya. Sendirian, kartu ini
-                   berbaring: ikon di kiri, angka dan namanya di sebelahnya —
-                   tingginya turun dari 104px ke ±62px dan tidak ada sisi yang
-                   kosong. */
-                flex: 1 1 auto; flex-direction: row; justify-content: flex-start;
-                gap: 12px; min-height: 0; padding: 11px 14px; text-align: left;
-            }
-            .pd-daftar .pt-kartu-deret:has(> .pt-kartu-tab:only-child) .pt-kartu-teks {
-                align-items: flex-start;
-            }
+            /* Satu tindakan utama berwarna pekat.
 
-            /* scroll-padding WAJIB menyertai padding pada jalur ber-snap:
-               tanpa itu snap mengabaikan padding kiri dan jalurnya menggeser
-               sendiri saat dimuat, kartu pertama menempel tepi. */
-            .pd-daftar .pt-kartu-deret { scroll-padding-left: 12px; }
-            .pd-daftar .pt-grup-deret { gap: 10px; }
+               Tombol pertama satu-satunya yang MEMBUAT sesuatu; dua lainnya
+               memindahkan ke tempat lain. Dipakai :first-child, bukan kelas
+               baru, karena ketiganya .dsb-tombol.is-lembut di markah dan
+               tidak ada yang perlu diubah di HTML-nya. Warnanya dari
+               --orc-primer, sama dengan tombol utama di layar Orcha lain. */
+            .pd-daftar .dsb-hero-aksi > a:first-child {
+                background: var(--orc-primer, #7c3aed);
+                border-color: var(--orc-primer, #7c3aed); color: #fff;
+                box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--orc-primer, #7c3aed) 55%, transparent);
+            }
+            .pd-daftar .dsb-hero-aksi > a:first-child i.bi { color: #fff; }
 
             /* --- Saringan --------------------------------------------
 
@@ -1515,17 +1472,17 @@ Pendaftaran Trip || lemon
                terukur: satu pendaftaran setinggi ±390px — hampir satu layar
                penuh untuk satu orang — dengan tujuh label huruf besar
                ("YANG MENDAFTAR", "DATA KESEHATAN") yang mengulang hal yang
-               sudah jelas dari isinya sendiri, dan ruang kosong di tengah
-               tiap baris karena label pendek berhadapan dengan nilai pendek.
+               sudah jelas dari isinya sendiri.
 
-               Di aplikasi, satu pendaftaran dibaca seperti satu baris pesan:
-               nama dan kodenya sebagai judul, sisanya sebagai keterangan
-               yang mengalir. Labelnya dilepas karena isinya sudah menyebut
-               dirinya sendiri — "4 – 6 Des 2026" tidak perlu diberi tahu
-               bahwa ia tanggal berangkat. */
+               PELEPASAN JUDUL KOLOM TINGGAL DI LAYAR INI, tidak disebarkan
+               ke berkas gaya bersama. Di sini isinya menyebut dirinya
+               sendiri — "4 – 6 Des 2026" tidak perlu diberi tahu bahwa ia
+               tanggal berangkat. Di layar keuangan, "Rp 2.000.000" tanpa
+               label "Sisa" adalah angka tanpa arti, dan menebak salah di situ
+               berarti menagih orang yang sudah membayar. */
             .pd-daftar .pd-tabel tbody tr {
                 display: flex; flex-wrap: wrap; align-items: center;
-                gap: 7px 10px; padding: 13px 15px 12px; position: relative;
+                gap: 7px 10px;
             }
             .pd-daftar .pd-tabel tbody td {
                 display: block; padding: 0; flex: 0 1 auto; min-width: 0;
@@ -1544,8 +1501,7 @@ Pendaftaran Trip || lemon
                .dsb-tabel-teks di sel Berangkat) memang menghapus satu baris
                setengah kosong — tetapi mendorong lencana "0 dari 2 orang"
                turun ke baris sendiri, dan tinggi satu pendaftaran NAIK dari
-               236px ke 253px. Dibiarkan bertumpuk. Catatan ini ditinggal
-               supaya percobaan yang sama tidak diulang sebagai "perbaikan". */
+               236px ke 253px. Dibiarkan bertumpuk. */
 
             /* Kotak centang pindah ke pojok, bukan jadi baris sendiri.
                Sebagai baris berlabel "PILIH" ia memakan 30px di paling atas
@@ -1555,6 +1511,7 @@ Pendaftaran Trip || lemon
                 position: absolute; top: 12px; right: 14px;
                 flex: 0 0 auto; padding: 0;
             }
+            .pd-daftar .pd-tabel tbody tr { position: relative; }
 
             /* Keadaan dan tombol buka turun ke baris terakhir bersama:
                yang satu menyatakan keadaannya, yang lain jalan keluarnya. */
@@ -1564,120 +1521,15 @@ Pendaftaran Trip || lemon
             }
             .pd-daftar .pd-pilih-status { max-width: none; width: 100%; }
 
-            /* Garis pemisah antar-pendaftaran, bukan jarak: di daftar yang
-               digulir cepat, garis memberi tahu di mana satu orang berakhir
-               tanpa menambah tinggi. */
-            .pd-daftar .pd-tabel tbody tr + tr { border-top: 1px solid #eef2f7; }
-            .pd-daftar .pd-tabel tbody tr { border-bottom: 0; }
-
-            /* --- Ruang bawah ------------------------------------------
-               Daftar yang berakhir tepat di tepi bawah layar terbaca seperti
-               masih ada lanjutannya; di aplikasi tanpa bilah peramban, tepi
-               itu juga tempat garis geser sistem berada. */
-            .pd-daftar { padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
-
-            /* ===============================================================
-               BAHASA RUPA APLIKASI — kanvas abu, kartu mengambang, pil hitam
-               ===============================================================
-
-               Padat saja belum berarti terasa aplikasi. Sesudah putaran
-               pertama layarnya memang 26% lebih pendek, tetapi masih terbaca
-               sebagai website yang dipadatkan: kotak putih bergaris rambut di
-               atas latar putih, tombol bergaris, dan satu daftar panjang di
-               dalam satu kotak.
-
-               Yang membedakan aplikasi ponsel dari halaman web bukan
-               kerapatannya, melainkan tiga hal ini — dan ketiganya disalin
-               dari acuan yang diberikan pemilik proyek:
-
-                 1. KANVAS BERWARNA. Latar halaman abu lembut, isinya putih.
-                    Yang memisahkan satu bagian dari bagian lain warnanya,
-                    bukan garisnya — garis rambut di atas putih praktis tidak
-                    terlihat di layar ponsel di bawah matahari.
-                 2. KARTU MENGAMBANG. Sudut besar (22px) dan bayangan lembut,
-                    tanpa garis tepi. Benda yang mengambang terbaca bisa
-                    disentuh; kotak bergaris terbaca sebagai bingkai bacaan.
-                 3. SATU TINDAKAN UTAMA BERWARNA PEKAT. Di acuan itu pil hitam
-                    "Start Flight". Tombol yang semuanya bergaris putih
-                    membuat mata tidak tahu harus ke mana lebih dulu.
-
-               Semuanya tetap di dalam gerbang PWA: website tidak berubah. */
-
-            /* Kanvas. :has() dipakai supaya aturan latar ini hanya berlaku di
-               layar ini — berkas gaya ini milik satu layar, dan mewarnai
-               <body> tanpa syarat akan ikut terbawa ke layar lain yang
-               kebetulan memuatnya. */
-            body:has(.pd-daftar),
-            body:has(.pd-daftar) #main { background: #eef1f5; }
-
-            /* --- Kepala: bukan kartu lagi -----------------------------
-               Di acuan, baris identitas duduk LANGSUNG di atas kanvas, dan
-               kartu pertama baru datang sesudahnya. Kepala yang juga berupa
-               kotak putih membuat halaman dibuka dengan dua kotak beruntun
-               yang tidak ada bedanya — dan judul layar kehilangan
-               kedudukannya sebagai judul. */
-            .pd-daftar .dsb-hero {
-                background: none; border: 0; box-shadow: none;
-                margin: 0 0 6px; padding: 2px 4px 10px; border-radius: 0;
-            }
-
-            /* --- Satu tindakan utama, pil pekat -----------------------
-               "Daftarkan Rombongan" tombol pertama sekaligus satu-satunya
-               yang MEMBUAT sesuatu; dua lainnya memindahkan ke tempat lain.
-               Dipakai :first-child, bukan kelas baru, supaya tidak ada
-               markah yang perlu diubah — dan kalau urutannya diubah kelak,
-               yang berubah cuma tombol mana yang pekat, bukan rusak. */
-            .pd-daftar .dsb-hero-aksi > a:first-child {
-                background: #16181d; border-color: #16181d; color: #fff;
-                box-shadow: 0 6px 16px -6px rgba(16, 24, 40, .5);
-            }
-            .pd-daftar .dsb-hero-aksi > a:first-child i.bi { color: #fff; }
-
-            /* Sisanya putih mengambang, bukan bergaris. */
-            .pd-daftar .dsb-hero-aksi > *:not(:first-child) .dsb-tombol,
-            .pd-daftar .dsb-hero-aksi > a:not(:first-child),
-            .pd-daftar .dsb-hero-aksi > details.pd-laci > summary {
-                background: #fff; border-color: transparent;
-                box-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 6px 16px -10px rgba(16, 24, 40, .35);
-            }
-
-            /* --- Kartu mengambang ------------------------------------- */
-            .pd-daftar .dsb-kartu {
-                border: 0; border-radius: 22px;
-                box-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 10px 26px -14px rgba(16, 24, 40, .4);
-            }
-
-            /* --- Daftar: tiap pendaftaran kartunya SENDIRI -------------
-
-               Satu kotak putih berisi dua puluh baris bergaris pemisah itu
-               bentuk tabel, dan tabel adalah bentuk layar lebar. Di acuan,
-               tiap benda punya kartunya sendiri dengan jarak di antaranya —
-               dan jarak itulah yang membuat ibu jari tahu batas satu benda
-               tanpa harus membaca garisnya.
-
-               Kartu pembungkusnya karena itu dibuat tembus: ia tinggal jadi
-               pengelompok, bukan kotak. overflow-nya dibuka — .dsb-kartu
-               bawaannya overflow: hidden, dan bayangan kartu baris akan
-               terpotong rata di tepinya. */
-            .pd-daftar .dsb-kartu:has(.pd-tabel) {
-                background: none; box-shadow: none; overflow: visible;
-            }
-            .pd-daftar .dsb-kartu:has(.pd-tabel) > .dsb-kartu-isi { padding-left: 2px; padding-right: 2px; }
-            .pd-daftar .dsb-tabel-bungkus { overflow: visible; }
-
-            .pd-daftar .pd-tabel tbody tr {
-                background: #fff; border-radius: 18px; border: 0;
-                margin-bottom: 10px;
-                box-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 8px 20px -14px rgba(16, 24, 40, .45);
-            }
-            /* Garis pemisah antar-baris dari putaran sebelumnya DICABUT:
-               begitu tiap baris jadi kartu sendiri, garis di antaranya
-               menggambar batas kedua di tempat yang sudah punya batas. */
-            .pd-daftar .pd-tabel tbody tr + tr { border-top: 0; }
-
-            /* Kaki (penomoran halaman) duduk di kanvas, bukan di dalam
-               kotak yang sudah tidak ada. */
+            /* Kaki (penomoran halaman) duduk di kanvas, bukan di dalam kotak
+               yang sudah dibuat tembus oleh gaya bersama. */
             .pd-daftar .pd-kaki { padding-top: 10px; }
+
+            /* SUDAH DICOBA, DITOLAK ANGKANYA: kepala yang menempel (sticky).
+               Dengan judul, tanggal, dan tiga tombol di dalamnya, kepala ini
+               setinggi 215px — seperempat layar 844px yang tidak pernah bisa
+               digulir pergi. Bilah menempel baru menguntungkan kalau ia
+               setinggi satu baris. */
         }
     </style>
     @include('livewire.pages.admin.orcha.partials.skrip')

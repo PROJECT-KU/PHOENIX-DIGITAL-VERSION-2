@@ -5634,6 +5634,181 @@
             flex: 1 1 100%; min-width: 0; justify-content: center;
         }
     }
+
+    /* ===================================================================
+       RUPA APLIKASI (PWA) — berlaku untuk SEMUA layar Orcha ber-dsb
+       ===================================================================
+
+       Dipasang di sini, bukan disalin ke tiap layar: ketiga puluh lima layar
+       Orcha yang memakai bahasa rupa dasbor SUDAH meng-include berkas ini —
+       terhitung 35 dari 35. Menyalin tiga ratus baris ke tiap berkas berarti
+       tiga puluh lima tempat yang harus diubah bersamaan setiap kali satu
+       sudut dirapikan, dan yang terlewat satu akan terlihat seperti layar
+       dari aplikasi lain.
+
+       GERBANGNYA DUA LAPIS, dan keduanya perlu:
+
+         @media (display-mode: standalone) — peramban melaporkannya hanya saat
+         halaman berjalan sebagai aplikasi yang sudah dipasang. Di tab biasa
+         pertanyaannya tidak pernah cocok, jadi seluruh blok ini mati dan
+         tampilan website tidak tersentuh satu piksel pun.
+
+         and (max-width: 767.98px) — aplikasi yang dipasang di Chrome MEJA
+         juga melapor standalone, di jendela selebar 1400px. Tanpa batas
+         lebar, meja kerja mendapat daftar berbentuk kartu ponsel.
+
+       BAHASA RUPANYA mengikuti acuan yang diberikan pemilik proyek (aplikasi
+       resort): kanvas nyaris putih bersemu biru, kartu putih mengambang
+       bersudut besar tanpa garis tepi, cip membulat penuh, dan satu tindakan
+       utama berwarna pekat.
+
+       WARNANYA MEMAKAI --orc-primer, BUKAN biru acuan. Acuan itu memakai biru
+       karena biru merek produknya; warna di sini menandai sedang melihat data
+       Orcha. Memakai biru acuan akan membuat Orcha terbaca sebagai produk
+       ketiga, dan bertabrakan dengan warna status yang sudah punya arti
+       (hijau lunas, merah tunggakan, kuning menunggu). Kalau kelak memang
+       diminta biru, yang diubah SATU nilai: --orc-primer di atas.
+
+       YANG SENGAJA TIDAK DISEBARKAN: pelepasan judul kolom tabel. Di layar
+       Pendaftaran Trip isinya menyebut dirinya sendiri — "4 – 6 Des 2026"
+       tidak perlu diberi tahu bahwa ia tanggal berangkat. Di layar keuangan,
+       "Rp 2.000.000" tanpa label "Sisa" adalah angka tanpa arti, dan menebak
+       salah di situ berarti menagih orang yang sudah membayar. Pelepasan itu
+       tinggal di layarnya sendiri. */
+    @media (display-mode: standalone) and (max-width: 767.98px) {
+
+        /* --- Kanvas ---------------------------------------------------
+           Yang memisahkan satu bagian dari bagian lain warnanya, bukan
+           garisnya: garis rambut di atas latar putih praktis tidak terlihat
+           di layar ponsel di luar ruangan.
+
+           :has() dipakai supaya latar ini hanya berlaku di layar yang
+           memang memakai bahasa rupa dasbor — berkas ini juga dimuat layar
+           Orcha lama yang masih Bootstrap, dan mewarnai <body> tanpa syarat
+           akan mengubah layar yang belum pernah diukur. */
+        body:has(.dsb),
+        body:has(.dsb) #main { background: #eef2f8; }
+
+        /* --- Kepala: judul di atas kanvas, bukan kotak ----------------
+           Di acuan, baris identitas duduk LANGSUNG di atas kanvas dan kartu
+           pertama baru datang sesudahnya. Kepala yang juga kotak putih
+           membuat halaman dibuka dengan dua kotak beruntun yang tidak ada
+           bedanya — dan judul layar kehilangan kedudukannya sebagai judul. */
+        .dsb .dsb-hero {
+            background: none; border: 0; box-shadow: none;
+            margin: 0 0 6px; padding: 2px 4px 10px; border-radius: 0;
+            gap: 10px;
+        }
+        .dsb .dsb-hero::before,
+        .dsb .dsb-hero::after { display: none; }
+        .dsb .dsb-salam { font-size: 1.16rem; margin: 0; }
+        .dsb .dsb-hero-ket { font-size: .78rem; margin-top: 2px; }
+
+        /* Baris keterangan KEDUA dilepas: yang pertama biasanya tanggal atau
+           angka, yang kedua kalimat yang menerangkan layar kepada orang yang
+           baru saja menekan ikonnya sendiri dari layar depan.
+
+           !important terpaksa, bukan kebiasaan: .d-block milik Bootstrap
+           ditulis `display: block !important`, jadi aturan biasa seberapa pun
+           khususnya kalah. Terukur: tanpa ini kedua baris tetap tampil. */
+        .dsb .dsb-hero-ket span.d-block + span.d-block { display: none !important; }
+
+        /* --- Kartu mengambang ----------------------------------------
+           Benda yang mengambang terbaca bisa disentuh; kotak bergaris
+           terbaca sebagai bingkai bacaan. Sudutnya 24px mengikuti acuan —
+           lebih bulat daripada 18px bawaan layar lebar. */
+        .dsb .dsb-kartu {
+            border: 0; border-radius: 24px;
+            box-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 10px 26px -14px rgba(16, 24, 40, .4);
+        }
+
+        /* --- Daftar: tiap baris kartunya SENDIRI ----------------------
+
+           Satu kotak putih berisi dua puluh baris bergaris pemisah itu bentuk
+           tabel, dan tabel bentuk layar lebar. Di acuan tiap benda punya
+           kartunya sendiri dengan jarak di antaranya — dan jarak itulah yang
+           memberi tahu ibu jari di mana satu benda berakhir, tanpa perlu
+           membaca garisnya.
+
+           Pembungkusnya karena itu dibuat tembus: ia tinggal jadi pengelompok,
+           bukan kotak.
+
+           overflow: visible WAJIB menyertainya. .dsb-kartu bawaannya
+           `overflow: hidden`, dan tanpa dibuka, bayangan tiap kartu baris
+           terpotong RATA di tepi pembungkusnya — hasilnya dua garis gelap
+           lurus di kiri dan kanan daftar, persis hal yang hendak
+           dihilangkan. */
+        .dsb .dsb-kartu:has(.dsb-tabel) {
+            background: none; box-shadow: none; overflow: visible;
+        }
+        .dsb .dsb-kartu:has(.dsb-tabel) > .dsb-kartu-isi {
+            padding-left: 2px; padding-right: 2px;
+        }
+        .dsb .dsb-tabel-bungkus { overflow: visible; }
+
+        .dsb .dsb-tabel tbody tr {
+            background: #fff; border-radius: 18px; border: 0;
+            margin-bottom: 10px; padding: 13px 15px 12px;
+            box-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 8px 20px -14px rgba(16, 24, 40, .45);
+        }
+        .dsb .dsb-tabel tbody tr + tr { border-top: 0; }
+
+        /* Judul kolom TETAP ADA di layar selain Pendaftaran Trip — lihat
+           catatan di kepala blok ini. Yang berubah cuma rupanya: lebih kecil
+           dan lebih redup, supaya nilainya yang terbaca lebih dulu. */
+        .dsb .dsb-tabel tbody td[data-judul]::before {
+            font-size: .68rem; letter-spacing: .04em; color: #94a3b8;
+        }
+
+        /* --- Satu tindakan utama berwarna pekat -----------------------
+           Tombol yang semuanya bergaris putih membuat mata tidak tahu harus
+           ke mana lebih dulu. Warnanya dari --orc-primer, jadi ia satu
+           keluarga dengan sisa aplikasi Orcha. */
+        .dsb .dsb-tombol.is-utama {
+            background: var(--orc-primer, #7c3aed);
+            border-color: var(--orc-primer, #7c3aed); color: #fff;
+            box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--orc-primer, #7c3aed) 55%, transparent);
+        }
+        .dsb .dsb-tombol.is-utama i.bi { color: #fff; }
+
+        /* Tombol lain: putih mengambang, bukan bergaris. */
+        .dsb .dsb-tombol:not(.is-utama),
+        .dsb .dsb-tautan {
+            background: #fff; border-color: transparent;
+            box-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 6px 16px -10px rgba(16, 24, 40, .35);
+        }
+
+        /* --- Bentuk yang lebih bulat, mengikuti acuan ----------------- */
+        .dsb .dsb-isian { border-radius: 14px; }
+        .dsb .dsb-chip,
+        .dsb .dsb-lencana { border-radius: 999px; }
+
+        /* --- Jalur geser kartu tab ------------------------------------
+           scroll-padding WAJIB menyertai padding pada jalur ber-snap: tanpa
+           itu snap mengabaikan padding kiri dan jalurnya menggeser sendiri
+           saat dimuat, kartu pertama menempel tepi. */
+        .dsb .pt-kartu-deret { scroll-padding-left: 12px; }
+        .dsb .pt-grup-deret { gap: 10px; }
+
+        /* Satu kartu sendirian BERBARING. Melebar saja tidak cukup: isinya
+           tetap tersusun ke bawah dan rata tengah, jadi lubang di kanannya
+           cuma berpindah ke kiri dan kanan isinya. Terukur di Pendaftaran
+           Trip: 104px terpakai dari 313px, dan tingginya turun 104px -> 62px
+           begitu dibaringkan. */
+        .dsb .pt-kartu-deret:has(> .pt-kartu-tab:only-child) > .pt-kartu-tab {
+            flex: 1 1 auto; flex-direction: row; justify-content: flex-start;
+            gap: 12px; min-height: 0; padding: 11px 14px; text-align: left;
+        }
+        .dsb .pt-kartu-deret:has(> .pt-kartu-tab:only-child) .pt-kartu-teks {
+            align-items: flex-start;
+        }
+
+        /* --- Ruang bawah ----------------------------------------------
+           Daftar yang berakhir tepat di tepi bawah layar terbaca seperti
+           masih ada lanjutannya; di aplikasi tanpa bilah peramban, tepi itu
+           juga tempat garis geser sistem berada. */
+        .dsb { padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+    }
 </style>
 
 {{-- Isian rupiah dirapikan SAAT DIKETIK, di peramban.

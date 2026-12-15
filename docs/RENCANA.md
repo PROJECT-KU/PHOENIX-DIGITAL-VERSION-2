@@ -703,3 +703,37 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
     `overflow: visible`, dan aturan semacam itu sudah ada satu di layar ini
     (`.dsb-hero:has(.pd-laci[open])`). Pre-existing, bukan dari pekerjaan
     rupa PWA — terukur sama persis pada tampilan website.
+
+- **[RINGAN] `rab/master-harga.blade.php` — `div.mh-saring` tetap tersembunyi
+  karena `x-cloak` tidak pernah dilepas (Alpine tidak menyalakannya).**
+  Munculkan: `node ukur.mjs` atas layar Master Harga di 390px —
+    `cloakTersisa=1`, penyebutnya `div.mh-saring`.
+  Terjadi:   saringan lanjutannya tidak pernah muncul.
+  Seharusnya: `x-data` pada elemen itu terbentuk, atau `x-cloak`-nya dilepas.
+  Rugi:      satu saringan tidak bisa dipakai. PRE-EXISTING, bukan dari
+    pekerjaan rupa PWA — terukur ANGKA YANG SAMA pada tangkapan tampilan
+    website (gerbang tertutup), jadi bukan akibat gaya baru.
+
+- **[SEDANG] Rupa PWA Orcha baru diukur pada 8 dari 35 layar ber-dsb.**
+  Munculkan: `tests/browser` atas tangkapan Pendaftaran Trip, RAB, Vendor,
+    Galeri, Master Harga, Pembayaran, Dashboard Orcha, dan Absensi Hari H —
+    tujuh angka 0 di semuanya (kecuali Master Harga, lihat butir di atas).
+  Terjadi:   dua puluh tujuh layar lain memakai gaya bersama yang sama
+    tetapi belum pernah dirender di peramban. Bentuk yang paling mungkin
+    bermasalah: layar BORANG (rab/borang, vendor/borang, paket-wisata/form)
+    — isinya medan isian di dalam kartu, dan aturan "pembungkus daftar
+    dibuat tembus" tidak menyentuhnya, tetapi sudut 24px dan bayangan
+    mengambang belum pernah dilihat di sana.
+  Seharusnya: tiap layar dilihat sekali di 390px sebelum dinyatakan rapi.
+  Rugi:      tampilan, bukan data. Dicatat supaya tidak disangka sudah
+    diperiksa seluruhnya.
+
+- **[RINGAN] Pasangan `.hh-lekat` + `.hh-daftar` di Absensi Hari H belum
+  pernah dilihat BERISI BARIS dalam rupa PWA.**
+  Munculkan: layar itu dirender dengan rombongan tanpa peserta (fikstur
+    Orcha untuk peserta mahal), jadi `.dsb-kartu:has(.dsb-tabel)` — aturan
+    yang membuat pembungkus daftar tembus — tidak pernah menyala di sana.
+  Terjadi:   keadaan kosongnya terukur bersih; keadaan berisinya belum.
+  Seharusnya: dirender dengan beberapa peserta lalu diukur.
+  Rugi:      tampilan. Bilahnya sendiri sudah dibulatkan penuh justru untuk
+    keadaan berisi itu — tetapi perbaikannya belum dilihat mata.

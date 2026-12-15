@@ -222,6 +222,29 @@ Absensi Hari H || lemon
         @media (min-width: 768px) {
             .hh-ketuk-kata { display: none; }
         }
+
+        /* ===============================================================
+           RUPA APLIKASI (PWA) — penyesuaian khusus layar ini
+           ===============================================================
+
+           Bahasa rupanya datang dari berkas gaya bersama Orcha. Yang perlu
+           disesuaikan di sini satu hal, dan ia lahir dari bentuk layar ini
+           sendiri: .hh-lekat sengaja MENYATU dengan kartu daftar di bawahnya
+           — sudut bawahnya persegi, garis bawahnya nyaris tak terlihat,
+           supaya keduanya terbaca sebagai satu kotak dengan kepala yang
+           menempel.
+
+           Begitu kartu daftarnya dibuat tembus dan tiap baris jadi kartunya
+           sendiri, tidak ada lagi yang bisa disatukan: yang tersisa bilah
+           putih bersudut bawah persegi yang menggantung di atas kanvas.
+           Jadi di dalam aplikasi ia berdiri sendiri — membulat penuh dan
+           mengambang, sama seperti kartu lain. */
+        @media (display-mode: standalone) and (max-width: 767.98px) {
+            .hh-lekat {
+                border: 0; border-radius: 20px; margin-bottom: 10px;
+                box-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 10px 26px -14px rgba(16, 24, 40, .4);
+            }
+        }
     </style>
 
     @php
