@@ -849,8 +849,10 @@ test('badan kartu armada menyebut kamar walau belum ada satu pun', function () {
      | membedakan "kamarnya memang belum didaftarkan" dari "kamarnya gagal
      | tampil".
      |
-     | Dua kelompok berbasis sama (flex: 1 1 18rem) membelah barisnya, jadi
-     | menjawab pertanyaan itu sekaligus menutup ekornya.
+     | Dua kelompok yang SELALU disebut — walau yang satu kosong — menjawab
+     | pertanyaan itu. Bentuk tata letaknya sudah berubah dua kali sejak uji
+     | ini ditulis (berdampingan → bertumpuk); yang dijaga di SINI cuma
+     | "kamarnya tetap disebut", lebarnya dijaga ujinya sendiri.
      */
     config()->set('uji.pbg.keadaan', keadaanPembagian(['kamar' => []]));
 
@@ -862,8 +864,7 @@ test('badan kartu armada menyebut kamar walau belum ada satu pun', function () {
         ->toContain('class="pbg-fasil-grup"')
         ->toContain('>Kendaraan</span>')
         ->toContain('>Kamar</span>')
-        ->toContain('papan kamarnya belum bisa diisi')
-        ->toMatch('/\.pbg-fasil-grup\s*\{[^}]*flex:\s*1 1 18rem/');
+        ->toContain('papan kamarnya belum bisa diisi');
 });
 
 test('centang Timpa berbentuk sama dengan tombol di sebelahnya, dan menyalanya terlihat', function () {
@@ -1484,38 +1485,78 @@ test('baris "Buat deretnya" tidak meninggalkan lubang di kanan tombolnya', funct
     expect($blade)->toContain('.pbg-deret > div:last-child .dsb-tombol { width: 100%; }');
 });
 
-test('ringkasan armada tidak membagi lebarnya rata antara kendaraan dan kamar', function () {
+test('ringkasan armada bertumpuk \u2014 kendaraan di atas kamar, bukan berdampingan', function () {
     /*
-     | Dilaporkan pemilik proyek dengan potret: "masih terlihat kurang rapi dan
-     | menarik. banyak space kosong nya".
+     | Dilaporkan pemilik proyek dua kali dengan potret. Yang pertama:
+     | "masih terlihat kurang rapi dan menarik. banyak space kosong nya".
+     | Sebabnya `.pbg-fasil-grup { flex: 1 1 18rem }` pada KEDUA kelompok \u2014
+     | satu keping bus memegang separuh kartu (terukur 736px untuk 146px isi
+     | di 1600px). Kiri diberi lebar seukuran isinya, dan itu menutup lubang
+     | kasus 1 bus.
      |
-     | Sebabnya `.pbg-fasil-grup { flex: 1 1 18rem }` pada KEDUA kelompok: satu
-     | keping bus memegang separuh kartu. Terukur sebelum diperbaiki, pada
-     | rombongan 1 bus + 10 kamar — kolom Kendaraan 736px lebar untuk 146px
-     | isi di 1600px, dan 430px menganga di 1280px.
+     | Yang kedua: pada 2 bus + 20 kamar kolom kanan jadi tiga baris dan
+     | ruang di bawah dua keping bus menganga lagi. 2 lawan 20 tidak pernah
+     | seimbang berdampingan. Keputusan pemilik proyek: BERTUMPUK.
      |
-     | Jumlah kendaraan hampir selalu satu atau dua; jumlah kamar belasan.
-     | Membagi rata berarti menjamin lubangnya, bukan sekadar membiarkannya.
+     | Terukur sesudahnya \u2014 sisaKanan kolom Kendaraan tidak lagi berarti
+     | karena tidak ada kolom tetangga; yang hilang adalah barisnya:
+     | 2 bus + 20 kamar di 1600px, tinggi kelompok kamar 95px \u2192 83px dan
+     | tidak ada lagi sisi kiri yang pendek sendiri.
      |
-     | Sesudah diperbaiki, pada potret yang sama: sisa lebar di kolom Kendaraan
-     | 0px di 390/768/1280/1600, dan tinggi barisnya turun 95px → 55px di
-     | 1600px karena kepingnya muat satu baris.
+     | Yang DIBAYAR dan diterima: tinggi kartunya naik, 55px \u2192 86px di
+     | 1600px pada 1 bus + 10 kamar.
      |
-     | Diperiksa di SUMBERNYA karena yang menentukan satu aturan CSS; tujuh
-     | angka kerapian tidak menangkapnya — `wadahKosong` mencari kotak yang
+     | Diperiksa di SUMBERNYA karena yang menentukan aturan CSS-nya; tujuh
+     | angka kerapian tidak menangkapnya \u2014 `wadahKosong` mencari kotak yang
      | KOSONG, dan kolom ini berisi satu keping yang tidak mengisinya.
      */
     $blade = file_get_contents(resource_path(
         'views/livewire/pages/admin/orcha/pembagian/index.blade.php'));
 
-    // Bentuk lama — kedua kelompok berbasis sama — tidak boleh kembali.
+    // Kedua bentuk berdampingan \u2014 dibagi rata maupun kiri-seukuran-isi \u2014
+    // tidak boleh kembali.
     expect($blade)->not->toContain('.pbg-fasil-grup { flex: 1 1 18rem; min-width: 0; }');
+    expect($blade)->not->toContain('.pbg-fasil-grup { flex: 0 1 auto; min-width: 0; }');
+    expect($blade)->not->toContain('.pbg-fasil-grup + .pbg-fasil-grup { flex: 1 1 18rem; }');
 
-    // Kiri seukuran isinya, kanan menyerap sisanya.
-    expect($blade)->toContain('.pbg-fasil-grup { flex: 0 1 auto; min-width: 0; }');
-    expect($blade)->toContain('.pbg-fasil-grup + .pbg-fasil-grup { flex: 1 1 18rem; }');
+    // Bertumpuk: tiap kelompok memakai seluruh lebar kartu.
+    expect($blade)->toContain('.pbg-fasil-ringkas { display: flex; flex-direction: column; }');
 
-    // align-items: flex-start — tanpa itu kelompok kiri ikut setinggi kanan
-    // (terukur: kotak 95px untuk isi 55px), dan selisihnya kosong.
-    expect($blade)->toContain('.pbg-fasil-ringkas { display: flex; flex-wrap: wrap; align-items: flex-start;');
+    // Label sebaris dengan kepingnya, dengan pemisah antar-kelompok \u2014 tanpa
+    // pemisah, dua baris berlabel kecil terbaca sebagai satu daftar panjang.
+    expect($blade)->toContain('.pbg-fasil-label {
+            flex: 0 0 5.25rem; margin: 0;');
+    expect($blade)->toContain(
+        '.pbg-fasil-grup + .pbg-fasil-grup { border-top: 1px dashed var(--dsb-tepi); }');
+});
+
+test('aturan ponsel ringkasan armada ditulis SESUDAH aturan dasarnya', function () {
+    /*
+     | Cacat nyata, ketahuan dari pengukuran dan bukan dari membaca.
+     |
+     | Aturan `@media (max-width: 575.98px)` untuk ringkasan armada mula-mula
+     | saya taruh di blok @media yang sudah ada di ATAS aturan dasarnya.
+     | Media query TIDAK menambah kekhususan, jadi `.pbg-fasil-grup { gap: 12px }`
+     | yang ditulis belakangan menimpanya dan seluruh blok itu mati \u2014 diam-diam,
+     | tanpa galat. Di 390px label masih terukur sebaris (kelompok Kendaraan
+     | memakai 242px: label 84 + jarak 12 + keping 146) padahal seharusnya
+     | kepingnya mendapat 313px penuh.
+     |
+     | Dijaga di sini karena satu-satunya gejalanya adalah angka pengukuran,
+     | dan pengukuran itu tidak dijalankan di CI.
+     */
+    $blade = file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/pembagian/index.blade.php'));
+
+    // Jangkarnya aturan DASAR itu sendiri, bukan '.pbg-fasil-grup {' \u2014 nama
+    // itu muncul juga di dalam blok @media, jadi versi yang dipindah ke atas
+    // pun mencocokinya dan ujinya lolos hampa. Terbukti: mutasi pertama
+    // (blok ponsel dipindah ke @media di atas) LOLOS sampai jangkarnya
+    // diperbaiki ke sini.
+    $dasar = strpos($blade, ".pbg-fasil-grup {\n            display: flex; align-items: baseline;");
+    $ponsel = strpos($blade, '.pbg-fasil-label { flex: 1 0 100%; }');
+
+    expect($dasar)->not->toBeFalse();
+    expect($ponsel)->not->toBeFalse();
+    expect($ponsel)->toBeGreaterThan($dasar);
 });

@@ -191,26 +191,65 @@ Bagi Kursi & Kamar || lemon
             }
         }
 
-        /* Badan armada dibagi dua kelompok yang sama-sama melar: selebar
-           kartu penuh, satu keping bus sendirian menyisakan ekor hampir
-           selebar layar. Dua kelompok berbasis sama membelah barisnya, dan
-           masing-masing menyebut sisinya walau kosong. */
-        /* Kedua kelompok TIDAK dibagi rata.
-           Dengan `flex: 1 1 18rem` pada keduanya, satu keping bus memegang
-           separuh kartu: terukur 736px lebar untuk 146px isi di 1600px, dan
-           430px menganga di 1280px. Jumlah kendaraan hampir selalu satu atau
-           dua, jumlah kamar belasan — membagi rata berarti menjamin lubang.
-           Kiri seukuran isinya, kanan menyerap sisanya. */
-        .pbg-fasil-ringkas { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 18px; }
-        .pbg-fasil-grup { flex: 0 1 auto; min-width: 0; }
-        .pbg-fasil-grup + .pbg-fasil-grup { flex: 1 1 18rem; }
+        /* Kendaraan DI ATAS Kamar, bertumpuk — bukan berdampingan.
+           Diminta pemilik proyek, dan sebabnya terukur: berdampingan, kolom
+           Kendaraan 736px lebar untuk 146px isi di 1600px. Memberi kiri
+           lebar seukuran isinya menutup lubang itu, tapi hanya untuk kasus
+           1 bus; pada 2 bus lawan 20 kamar kolom kanan jadi tiga baris dan
+           ruang di bawah dua keping bus menganga lagi. 2 lawan 20 tidak
+           pernah seimbang berdampingan. Bertumpuk, tiap kelompok memakai
+           SELURUH lebar kartu — tidak ada kolom yang disisakan, berapa pun
+           perbandingan isinya.
+
+           Yang DIBAYAR: tingginya naik. Terukur pada 1 bus + 10 kamar,
+           86px di 1600 melawan 55px berdampingan; pada 2 bus + 20 kamar,
+           126px melawan 95px. Itu harga yang disetujui pemilik proyek —
+           ruang kosong di bawah satu baris penuh terbaca sebagai jeda,
+           ruang kosong di samping kolom tetangga terbaca sebagai lubang.
+
+           Labelnya SEBARIS dengan kepingnya. Bukan karena lebih pendek —
+           itu dugaan saya dan ternyata SALAH saat diukur: label di atas
+           115px melawan 126px di 1280 (kepingnya dapat lebar penuh,
+           barisnya berkurang satu), tapi 154px melawan 126px di 1600.
+           Tingginya praktis seri, jadi yang menentukan bacaannya: sebaris,
+           tiap kelompok satu baris "Kendaraan: …" yang labelnya menempel
+           pada kepingnya. Di atas, kartunya jadi empat blok teks beruntun
+           dan pasangan label–keping hanya ditahan oleh kedekatan.
+
+           Garis putus-putus memisahkan keduanya. Tanpa pemisah, dua baris
+           berlabel kecil yang warnanya sama terbaca sebagai satu daftar
+           panjang, dan keping kamar pertama tampak masih milik Kendaraan. */
+        .pbg-fasil-ringkas { display: flex; flex-direction: column; }
+        .pbg-fasil-grup {
+            display: flex; align-items: baseline; gap: 12px;
+            min-width: 0; padding: 10px 0;
+        }
+        .pbg-fasil-grup:first-child { padding-top: 0; }
+        .pbg-fasil-grup:last-child { padding-bottom: 0; }
+        .pbg-fasil-grup + .pbg-fasil-grup { border-top: 1px dashed var(--dsb-tepi); }
         .pbg-fasil-label {
-            display: block; margin-bottom: 6px;
+            flex: 0 0 5.25rem; margin: 0;
             font-size: .68rem; font-weight: 800; letter-spacing: .04em;
             text-transform: uppercase; color: var(--dsb-redup);
         }
-        .pbg-fasil-keping { display: flex; flex-wrap: wrap; gap: 7px; }
+        .pbg-fasil-keping { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; gap: 7px; }
         .pbg-fasil-belum { font-size: .78rem; color: var(--dsb-redup); }
+
+        /* Media query ini WAJIB berada SESUDAH aturan dasarnya, bukan di
+           blok @media yang sudah ada di atas. Media query tidak menambah
+           kekhususan: ditaruh lebih dulu, `gap: 12px` pada aturan dasar
+           menimpanya dan seluruh blok ini mati diam-diam. Sudah terjadi —
+           ketahuan karena di 390px label masih terukur sebaris (g0 memakai
+           242px: label 84 + jarak 12 + keping 146), bukan karena dibaca.
+
+           Di 390px lebar isi kartu cuma 313px. Label sebaris menyisakan
+           ±217px untuk kepingnya, dan satu keping bus saja 146px — keping
+           kedua pasti turun, dan nama kamar panjang ("Anggrek Belakang")
+           pecah. Label naik ke atas supaya kepingnya dapat 313px penuh. */
+        @media (max-width: 575.98px) {
+            .pbg-fasil-grup { flex-wrap: wrap; gap: 6px; }
+            .pbg-fasil-label { flex: 1 0 100%; }
+        }
 
         /* Bilah "belum tersimpan" di badan kartu armada. Bentuknya sengaja
            sama dengan .pbg-fasil-kaki di panel terbukanya — keduanya
