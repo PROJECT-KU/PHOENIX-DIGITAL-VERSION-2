@@ -16,6 +16,8 @@
         $waktu = $peserta['diisi_pada'] ?? $peserta['dibuat_pada'] ?? null;
         $warnaTipe = ['E' => '#0284c7', 'F' => '#d97706', 'K' => '#16a34a', 'T' => '#7c3aed'];
         $adaDominan = $kecenderungan[0]['dominan'] ?? false;
+        $rute = $peserta['rute'] ?? [];
+        $alternatif = $peserta['alternatif'] ?? [];
     @endphp
 
     <div class="dsb fyj-rinci">
@@ -200,8 +202,29 @@
                                 <p class="fyj-tempat is-samar">Tempat pertamanya belum sempat dipilih</p>
                             @endif
                         @endif
+
+                        {{-- ===== DUA ALTERNATIF =====
+                             Ditaruh tepat di bawah destinasinya, karena ia
+                             dibaca di saat yang sama: begitu tawaran pertama
+                             ditolak di telepon, inilah gantinya. Dan tidak
+                             dikarang staf sendiri — halaman kuis sudah
+                             menyaringnya ke katalog Orcha dan ke waktu yang
+                             dipunya peserta, dengan aturan penilaian yang
+                             sama persis dengan destinasi akhirnya. --}}
+                        @if ($alternatif !== [])
+                            <div class="fyj-alt">
+                                <p class="fyj-alt-judul">Kalau bukan ke sana</p>
+                                <div class="dsb-chip-deret">
+                                    @foreach ($alternatif as $a)
+                                        <span class="dsb-chip">{{ $a }}</span>
+                                    @endforeach
+                                </div>
+                                <p class="fyj-alt-ket">Sudah disaring ke katalog Orcha dan ke waktu yang ia punya — langsung bisa ditawarkan.</p>
+                            </div>
+                        @endif
                     </div>
                 </article>
+
             </div>
 
             <div class="fyj-kolom">
@@ -307,6 +330,76 @@
             </div>
         </div>
 
+        {{-- ===== SINGGAHAN DI PETA =====
+
+             Kartu SENDIRI, bukan disambung ke kartu destinasi, dan itu
+             disengaja. Isinya dipilih dari kecocokan jawaban DIKURANGI jarak
+             dari singgahan sebelumnya, ditambah undian kecil pemecah seri —
+             jadi ia bercerita tentang perjalanan di layar, bukan tentang minat
+             peserta, dan BOLEH memuat wilayah yang tidak ada di katalog Orcha.
+             Halaman kuisnya menyebutnya sendiri: "singgahan cuma pemandangan
+             di peta, bukan tawaran."
+
+             Disatukan dengan destinasi, deretan nama ini terbaca sebagai
+             daftar tawaran, dan staf menjanjikan tempat yang tidak dilayani.
+             Janji yang tidak bisa ditepati lebih buruk daripada tidak
+             menjanjikan apa-apa.
+
+             SELEBAR HALAMAN, di bawah kedua tumpukan. Ditaruh di salah satu
+             kolom, terukur di 1280, kolom kiri jadi 1256px sementara kanan
+             661px — lubang 595px, persis cacat yang baru saja ditutup.
+             Selebar halaman, kedua tumpukan tetap 692 lawan 643, dan rutenya
+             justru mendapat bentuk yang lebih cocok: mendatar, searah
+             perjalanannya dibaca. --}}
+        @if ($rute !== [])
+            <article class="dsb-kartu dsb-bagian fyj-rute-kartu">
+                <div class="dsb-kartu-kepala">
+                    <div class="dsb-kartu-kepala-kiri">
+                        <span class="dsb-ikon is-kecil" style="--c: #0284c7"><i class="bi bi-signpost-split"></i></span>
+                        <span>
+                            <h2 class="dsb-kartu-judul">Lewat mana saja di peta</h2>
+                            <span class="dsb-kartu-sub">Bahan pembuka obrolan, bukan daftar tawaran</span>
+                        </span>
+                    </div>
+                </div>
+
+                <div class="dsb-kartu-isi">
+                    <ol class="fyj-rute">
+                        {{-- Titik berangkat ikut digambar walau tidak
+                             disimpan: sama untuk semua peserta, dan
+                             tanpa ia singgahan pertama terbaca seperti
+                             tempat peserta memulai. --}}
+                        <li class="fyj-rute-butir is-awal">
+                            <span class="fyj-rute-titik"><i class="bi bi-airplane-engines"></i></span>
+                            <span class="fyj-rute-nama">Yogyakarta</span>
+                            <span class="fyj-rute-ket">berangkat</span>
+                        </li>
+
+                        {{-- Nomornya BUKAN hiasan: mendatar, deretnya bisa
+                             membungkus ke baris berikutnya, dan di situ urutan
+                             hilang kalau cuma mengandalkan letak — mata membaca
+                             kiri-ke-kanan lalu turun, jadi singgahan di ujung
+                             kanan terbaca sesudah singgahan di awal baris
+                             berikutnya. Nomornya yang menahan urutannya. --}}
+                        @foreach ($rute as $singgah)
+                            <li class="fyj-rute-butir">
+                                <span class="fyj-rute-titik">{{ $loop->iteration }}</span>
+                                <span class="fyj-rute-nama">{{ $singgah }}</span>
+                            </li>
+                        @endforeach
+
+                        @if (($peserta['wilayah'] ?? '') !== '')
+                            <li class="fyj-rute-butir is-akhir">
+                                <span class="fyj-rute-titik"><i class="bi bi-geo-alt-fill"></i></span>
+                                <span class="fyj-rute-nama">{{ $peserta['wilayah'] }}</span>
+                                <span class="fyj-rute-ket">destinasinya</span>
+                            </li>
+                        @endif
+                    </ol>
+                </div>
+            </article>
+        @endif
+
         @endif
     </div>
 
@@ -404,6 +497,46 @@
         .fyj-rinci .fyj-wilayah { font-size: 1.22rem; font-weight: 700; color: #0f172a; margin: 0 0 4px; line-height: 1.25; }
         .fyj-rinci .fyj-tempat { font-size: .86rem; color: #475569; margin: 0; display: flex; align-items: center; gap: 6px; }
         .fyj-rinci .fyj-tempat.is-samar { color: #94a3b8; font-style: italic; }
+
+        .fyj-rinci .fyj-alt { margin-top: 14px; padding-top: 12px; border-top: 1px dashed #e2e8f0; }
+        .fyj-rinci .fyj-alt-judul {
+            margin: 0 0 7px; font-size: .72rem; font-weight: 700;
+            letter-spacing: .06em; text-transform: uppercase; color: #94a3b8;
+        }
+        .fyj-rinci .fyj-alt-ket { margin: 7px 0 0; font-size: .74rem; color: #94a3b8; line-height: 1.5; }
+
+        /* Rute digambar MENDATAR, searah perjalanannya dibaca, dan boleh
+           membungkus. Yang menahan urutannya nomor di tiap butir, bukan
+           letaknya — lihat komentar di markupnya. */
+        .fyj-rinci .fyj-rute {
+            list-style: none; margin: 0; padding: 0;
+            display: flex; flex-wrap: wrap; align-items: center; gap: 8px 6px;
+        }
+        .fyj-rinci .fyj-rute-butir {
+            display: inline-flex; align-items: center; gap: 7px;
+            padding: 5px 11px 5px 6px; border-radius: 99px;
+            border: 1px solid #e8edf4; background: #fff; min-width: 0;
+        }
+        /* Tanda panah antar butir ditarik dengan ::after supaya tidak ada
+           elemen kosong di markup — `wadahKosong` menghitungnya, dan benar:
+           elemen yang isinya cuma hiasan tidak punya urusan di DOM. */
+        .fyj-rinci .fyj-rute-butir:not(:last-child)::after {
+            content: '\203A'; margin-left: 2px; margin-right: -4px;
+            color: #cbd5e1; font-size: 1rem; line-height: 1;
+        }
+        .fyj-rinci .fyj-rute-titik {
+            flex: 0 0 20px; height: 20px; border-radius: 50%;
+            display: grid; place-items: center;
+            background: #f1f5f9; color: #64748b;
+            font-size: .66rem; font-weight: 700;
+        }
+        .fyj-rinci .fyj-rute-butir.is-awal { background: #f8fafc; border-color: #e2e8f0; }
+        .fyj-rinci .fyj-rute-butir.is-awal .fyj-rute-titik { background: #e0f2fe; color: #0284c7; }
+        .fyj-rinci .fyj-rute-butir.is-akhir { border-color: #99f6e4; background: #f0fdfa; }
+        .fyj-rinci .fyj-rute-butir.is-akhir .fyj-rute-titik { background: #ccfbf1; color: #0f766e; }
+        .fyj-rinci .fyj-rute-nama { font-size: .84rem; color: #475569; }
+        .fyj-rinci .fyj-rute-butir.is-akhir .fyj-rute-nama { font-weight: 700; color: #0f172a; }
+        .fyj-rinci .fyj-rute-ket { font-size: .7rem; color: #94a3b8; white-space: nowrap; }
 
         @media (max-width: 575.98px) {
             /* Lencana tipe turun ke bawah jawabannya. Sebaris, ia menyisakan

@@ -89,6 +89,17 @@ class OrchaFyjList extends Component
              */
             'Wilayah tujuan' => fn ($r) => $r['wilayah'] ?? '',
             'Tempat pilihan' => fn ($r) => $r['tempat'] ?? '',
+            /*
+             | Dua alternatif ikut, karena itulah yang dicari staf saat
+             | tawaran pertama ditolak - dan keduanya sudah disaring ke
+             | katalog Orcha oleh halaman kuisnya, jadi langsung bisa
+             | ditawarkan. Rutenya ikut juga, tapi dipisah kolomnya dan
+             | dinamai apa adanya: isinya singgahan di peta, BOLEH memuat
+             | wilayah yang tidak dilayani Orcha, jadi ia bahan pembuka
+             | obrolan - bukan daftar yang boleh dikirim sebagai penawaran.
+             */
+            'Alternatif tujuan' => fn ($r) => implode('; ', $r['alternatif'] ?? []),
+            'Rute di peta' => fn ($r) => implode(' > ', $r['rute'] ?? []),
             'Minat' => fn ($r) => $r['minat_teks'] ?? '',
             'Rencana trip' => fn ($r) => $r['rencana'] ?? '',
             'Gathering kantor' => fn ($r) => $r['gathering'] ?? '',

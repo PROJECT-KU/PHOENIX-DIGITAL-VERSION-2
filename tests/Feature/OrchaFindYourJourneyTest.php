@@ -60,6 +60,8 @@ function pesertaFyj(int $n, int $mulai = 1): array
         'jawaban' => 'EEEEE',
         'wilayah' => 'Labuan Bajo & Komodo',
         'tempat' => 'Pulau Padar',
+        'rute' => ['Malang & Batu', 'Banyuwangi', 'Lombok & Rinjani', 'Sumba', 'Raja Ampat'],
+        'alternatif' => ['Kepulauan Derawan', 'Wakatobi'],
         'diisi_pada' => '2026-12-02T07:00:00+00:00',
         'dibuat_pada' => '2026-12-02T07:00:00+00:00',
     ])->all();
@@ -252,6 +254,62 @@ test('destinasi hasil kuis ikut ke layar dan ke CSV', function () {
         ->and($csv)->toContain('Tempat pilihan')
         ->and($csv)->toContain('Labuan Bajo & Komodo')
         ->and($csv)->toContain('Pulau Padar');
+});
+
+test('alternatif dan rute ikut ke CSV, dengan nama kolom yang membedakannya', function () {
+    /*
+     | CSV inilah yang dibawa ke tim penjualan sesudah pameran, jadi di sinilah
+     | dua kolom baru itu paling berguna — dan paling berbahaya kalau namanya
+     | kabur.
+     |
+     | Alternatif SUDAH disaring ke katalog Orcha oleh halaman kuisnya: boleh
+     | langsung ditawarkan. Rute TIDAK: isinya singgahan yang dipilih dari
+     | jarak dan undian, dan boleh memuat wilayah yang tidak dilayani Orcha.
+     | Digabung jadi satu kolom "Destinasi lain", staf menawarkan tempat yang
+     | tidak ada paketnya. Karena itu dua kolom, dengan nama yang menyebut
+     | isinya apa.
+     */
+    Http::fake(fn () => Http::response([
+        'data' => pesertaFyj(1),
+        'meta' => ['halaman' => 1, 'per_halaman' => 200, 'total' => 1, 'halaman_terakhir' => 1],
+    ]));
+
+    ob_start();
+    Livewire::actingAs(adminFyj())->test(OrchaFyjList::class)->instance()->unduhCsv()->sendContent();
+    $csv = ob_get_clean();
+
+    expect($csv)->toContain('Alternatif tujuan')
+        ->and($csv)->toContain('Rute di peta')
+        ->and($csv)->toContain('Kepulauan Derawan; Wakatobi')
+        // Urutan singgahan ikut, karena itulah isinya.
+        ->and($csv)->toContain('Malang & Batu > Banyuwangi > Lombok & Rinjani > Sumba > Raja Ampat');
+
+});
+
+test('peserta tanpa alternatif dan rute menulis sel kosong di CSV, bukan tanda hubung', function () {
+    /*
+     | Berkasnya dibaca MESIN (WhatsApp blast, impor ke tim penjualan), dan
+     | '-' ikut terkirim sebagai teks. Aturan yang sama sudah berlaku untuk
+     | wilayah dan tempat; dua kolom baru tidak boleh memilih caranya sendiri.
+     |
+     | Uji sendiri, bukan disambung ke uji di atas: `Http::fake()` yang
+     | dipanggil dua kali TIDAK mengganti tiruan pertama — callback-nya
+     | ditumpuk dan yang pertama cocok duluan, jadi separuh keduanya menguji
+     | data yang sama. Sudah terjadi persis di sini.
+     */
+    Http::fake(fn () => Http::response([
+        'data' => collect(pesertaFyj(1))->map(fn ($r) => ['rute' => [], 'alternatif' => []] + $r)->all(),
+        'meta' => ['halaman' => 1, 'per_halaman' => 200, 'total' => 1, 'halaman_terakhir' => 1],
+    ]));
+
+    ob_start();
+    Livewire::actingAs(adminFyj())->test(OrchaFyjList::class)->instance()->unduhCsv()->sendContent();
+    $csv = ob_get_clean();
+
+    // Kolomnya tetap ada — yang hilang isinya, bukan kolomnya.
+    expect($csv)->toContain('Alternatif tujuan')->and($csv)->toContain('Rute di peta');
+    expect($csv)->not->toContain('Kepulauan Derawan');
+    expect($csv)->not->toContain('-,');
 });
 
 test('peserta lama tanpa destinasi tetap tampil utuh', function () {
@@ -478,6 +536,102 @@ test('kartu di dua tumpukan tidak memakai kelas rentang kolom', function () {
 
     // Penjaganya jangan lolos hampa: markup-nya memang berisi kartu.
     expect(substr_count($markup, '<article class="dsb-kartu'))->toBeGreaterThanOrEqual(3);
+});
+
+test('seluruh perjalanan tergambar, bukan cuma destinasi terakhirnya', function () {
+    /*
+     | Permintaan pemilik proyek. Lima singgahan dan dua alternatif sudah
+     | tampil di layar peserta lalu hilang; sejak disimpan, keduanya harus
+     | sampai ke orang yang menelepon.
+     |
+     | URUTAN singgahan ikut dijaga: itulah yang membuatnya terbaca sebagai
+     | perjalanan. Diperiksa dari letaknya di HTML, bukan sekadar "ada",
+     | karena "ada" tetap hijau walau urutannya terbalik.
+     */
+    Http::fake(['*' => Http::response(['data' => pesertaRinciFyj()])]);
+
+    $html = Livewire::actingAs(adminFyj())->test(OrchaFyjDetail::class, ['voucher' => 'ORCHA-UJI001'])
+        ->assertOk()
+        ->assertSee('Lewat mana saja di peta')
+        ->assertSee('Kalau bukan ke sana')
+        ->assertSee('Kepulauan Derawan')
+        ->assertSee('Wakatobi')
+        ->html();
+
+    /*
+     | Diperiksa di dalam KARTUNYA saja, bukan di seluruh halaman. Berkas gaya
+     | yang ikut tersisip memuat nama wilayah di komentar CSS-nya ("Open Trip
+     | Banyuwangi" sebagai contoh lebar kolom), dan letak komentar itu membuat
+     | pemeriksaan urutan merah tanpa ada yang salah di kartunya. Sudah
+     | terjadi saat uji ini ditulis.
+     */
+    $mulai = strpos($html, 'Lewat mana saja di peta');
+    expect($mulai)->not->toBeFalse();
+    $kartu = substr($html, $mulai, strpos($html, '</article>', $mulai) - $mulai);
+
+    $letak = array_map(fn ($nama) => strpos($kartu, $nama), [
+        'Malang &amp; Batu', 'Banyuwangi', 'Lombok &amp; Rinjani', 'Sumba', 'Raja Ampat',
+    ]);
+
+    foreach ($letak as $i => $posisi) {
+        expect($posisi)->not->toBeFalse("singgahan ke-$i tidak tergambar");
+    }
+
+    $urut = $letak;
+    sort($urut);
+    expect($letak)->toBe($urut, 'singgahan tidak tergambar menurut urutan peserta melewatinya');
+
+    // Titik berangkat ikut digambar walau tidak disimpan: tanpa ia, singgahan
+    // pertama terbaca seperti tempat peserta memulai perjalanannya.
+    expect(strpos($kartu, 'Yogyakarta'))->toBeLessThan($letak[0]);
+
+    // Dan destinasinya menutup rutenya, bukan menggantung di kartu lain.
+    expect(strpos($kartu, 'Labuan Bajo &amp; Komodo'))->toBeGreaterThan(max($letak));
+});
+
+test('singgahan tidak disatukan dengan destinasi di layar', function () {
+    /*
+     | Singgahan dipilih dari kecocokan DIKURANGI jarak, ditambah undian kecil
+     | pemecah seri, dan isinya BOLEH memuat wilayah yang tidak ada di katalog
+     | Orcha — halaman kuisnya menyebutnya sendiri "cuma pemandangan di peta,
+     | bukan tawaran". Disatukan dengan destinasi di satu kartu, deretan nama
+     | itu terbaca sebagai daftar tawaran, dan staf menjanjikan tempat yang
+     | tidak dilayani. Janji yang tidak bisa ditepati lebih buruk daripada
+     | tidak menjanjikan apa-apa.
+     |
+     | Jadi: kartunya sendiri, dan keterangannya menyebut apa isinya.
+     */
+    Http::fake(['*' => Http::response(['data' => pesertaRinciFyj()])]);
+
+    $html = Livewire::actingAs(adminFyj())->test(OrchaFyjDetail::class, ['voucher' => 'ORCHA-UJI001'])->html();
+
+    $kartuRute = strpos($html, 'Lewat mana saja di peta');
+    $kartuDestinasi = strpos($html, 'Destinasi dari kuisnya');
+
+    expect($kartuRute)->not->toBeFalse();
+    expect($kartuDestinasi)->not->toBeFalse();
+    // Dua kartu terpisah, bukan dua judul di dalam satu kartu.
+    expect(substr_count(substr($html, min($kartuRute, $kartuDestinasi), abs($kartuRute - $kartuDestinasi)), '</article>'))
+        ->toBeGreaterThanOrEqual(1);
+
+    expect(str_contains($html, 'bukan daftar tawaran'))
+        ->toBeTrue('kartu singgahan tidak menyebutkan bahwa isinya bukan tawaran');
+});
+
+test('peserta lama tanpa rute tidak menggambar kartu kosong', function () {
+    /*
+     | Peserta yang mengisi sebelum kolomnya ada tidak punya singgahan maupun
+     | alternatif. Kartunya harus HILANG, bukan tergambar kosong: kotak
+     | berjudul tanpa isi terbaca sebagai data yang gagal dimuat, dan staf
+     | mencarinya lagi di tempat lain.
+     */
+    Http::fake(['*' => Http::response(['data' => pesertaRinciFyj(['rute' => [], 'alternatif' => []])])]);
+
+    Livewire::actingAs(adminFyj())->test(OrchaFyjDetail::class, ['voucher' => 'ORCHA-UJI001'])
+        ->assertOk()
+        ->assertSee('Labuan Bajo &amp; Komodo', false)
+        ->assertDontSee('Lewat mana saja di peta')
+        ->assertDontSee('Kalau bukan ke sana');
 });
 
 test('nomor WhatsApp jadi tautan wa.me yang benar', function () {
