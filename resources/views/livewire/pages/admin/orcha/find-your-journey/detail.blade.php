@@ -568,12 +568,32 @@
             min-height: 34px; padding: 0 13px 0 5px; border-radius: 99px;
             border: 1px solid #e8edf4; background: #fff;
         }
-        /* Tanda panah antar butir ditarik dengan ::after supaya tidak ada
-           elemen kosong di markup — `wadahKosong` menghitungnya, dan benar:
-           elemen yang isinya cuma hiasan tidak punya urusan di DOM. */
+        /* Penyambung antar singgahan: GARIS PUTUS-PUTUS berujung panah, bukan
+           tanda '›'.
+
+           Glifnya dulu memang sebuah tanda lebih-besar yang diperkecil, dan
+           di antara dua pil ia terbaca sebagai tanda baca yang nyasar —
+           bukan sebagai perjalanan. Bentuk ini meminjam garis putus-putus
+           yang dipakai peta di halaman kuisnya sendiri untuk menggambar rute
+           penerbangan, jadi kartunya bercerita hal yang sama dengan layar
+           yang dilihat peserta.
+
+           Digambar sebagai SVG sebaris di ::after: tidak ada elemen kosong di
+           DOM (`wadahKosong` menghitungnya, dan benar — elemen yang isinya
+           cuma hiasan tidak punya urusan di sana), dan tidak ada satu pun
+           permintaan jaringan untuk sebuah hiasan. */
         .fyj-rinci .fyj-rute-butir:not(:last-child)::after {
-            content: '\203A'; margin: 0 -3px 0 7px;
-            color: #cbd5e1; font-size: 1.05rem; line-height: 1;
+            content: ''; flex: none; width: 26px; height: 10px; margin: 0 -1px 0 5px;
+            background: no-repeat center/26px 10px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='10'%3E%3Cpath d='M1 5h14' stroke='%23cbd5e1' stroke-width='2' stroke-linecap='round' stroke-dasharray='1 4.5'/%3E%3Cpath d='M19 1.8 22.2 5 19 8.2' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+        }
+        /* Penyambung SESUDAH titik berangkat dan SEBELUM destinasi diberi
+           warna singgahannya sendiri, supaya kedua ujung perjalanan terbaca
+           sebagai ujung: biru di pangkal, toska di muara. */
+        .fyj-rinci .fyj-rute-butir.is-awal::after {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='10'%3E%3Cpath d='M1 5h14' stroke='%23bae6fd' stroke-width='2' stroke-linecap='round' stroke-dasharray='1 4.5'/%3E%3Cpath d='M19 1.8 22.2 5 19 8.2' fill='none' stroke='%230284c7' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+        }
+        .fyj-rinci .fyj-rute-butir:nth-last-child(2)::after {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='10'%3E%3Cpath d='M1 5h14' stroke='%2399f6e4' stroke-width='2' stroke-linecap='round' stroke-dasharray='1 4.5'/%3E%3Cpath d='M19 1.8 22.2 5 19 8.2' fill='none' stroke='%230f766e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
         }
         .fyj-rinci .fyj-rute-titik {
             flex: 0 0 20px; height: 20px; border-radius: 50%;

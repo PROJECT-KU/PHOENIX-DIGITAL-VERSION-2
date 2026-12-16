@@ -691,6 +691,35 @@ test('pil singgahan tidak pecah di dalam pilnya, dan tingginya dikunci', functio
         ->toBeFalse('nama singgahan dipotong elipsis; nama tempat yang terpotong tidak bisa dikenali');
 });
 
+test('penyambung antar singgahan digambar, bukan diketik sebagai tanda baca', function () {
+    /*
+     | Permintaan pemilik proyek: panahnya kurang menarik.
+     |
+     | Yang dipakai dulu glif '\u203a' — sebuah tanda lebih-besar yang
+     | diperkecil. Di antara dua pil ia terbaca sebagai tanda baca yang
+     | nyasar, bukan sebagai perjalanan. Sekarang garis putus-putus berujung
+     | panah, meminjam bentuk yang dipakai peta di halaman kuisnya sendiri
+     | untuk menggambar rute penerbangan — jadi kartunya bercerita hal yang
+     | sama dengan layar yang dilihat peserta.
+     |
+     | Digambar SVG SEBARIS, bukan berkas: satu hiasan tidak boleh berarti
+     | satu permintaan jaringan, dan tidak boleh menambah elemen kosong ke
+     | DOM (`wadahKosong` menghitungnya, dan benar).
+     */
+    $berkas = resource_path('views/livewire/pages/admin/orcha/find-your-journey/detail.blade.php');
+    $isi = file_get_contents($berkas);
+
+    expect(str_contains($isi, "content: '\\203A'"))
+        ->toBeFalse('penyambung rute kembali jadi glif tanda baca');
+
+    expect(preg_match("/\.fyj-rute-butir:not\(:last-child\)::after \{[^}]*data:image\/svg\+xml/s", $isi))
+        ->toBe(1, 'penyambung rute tidak lagi digambar sebagai SVG sebaris');
+
+    // Dan tidak ditarik dari luar: tidak ada url(http…) di seluruh berkas ini.
+    expect(preg_match('/url\(["\']?https?:/', $isi))
+        ->toBe(0, 'ada aset yang ditarik dari jaringan untuk sebuah hiasan');
+});
+
 test('peserta lama tanpa rute tidak menggambar kartu kosong', function () {
     /*
      | Peserta yang mengisi sebelum kolomnya ada tidak punya singgahan maupun
