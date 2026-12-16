@@ -589,6 +589,39 @@ test('seluruh perjalanan tergambar, bukan cuma destinasi terakhirnya', function 
     expect(strpos($kartu, 'Labuan Bajo &amp; Komodo'))->toBeGreaterThan(max($letak));
 });
 
+test('chip alternatif mewarisi --c, kalau tidak garis dan warnanya hilang diam-diam', function () {
+    /*
+     | Cacat nyata, dan jenis yang paling sulit ketahuan.
+     |
+     | `.dsb-chip` merakit garis DAN warnanya dengan
+     | `color-mix(in srgb, var(--c) 20%, #fff)`. Tanpa `--c`, kedua deklarasi
+     | itu TIDAK SAH sekaligus — chip-nya kehilangan garis dan warnanya, lalu
+     | tergambar sebagai teks tebal yang mengambang di tengah kartu. Tidak ada
+     | galat di mana pun, dan tidak satu pun dari tujuh angka tata letak
+     | bergerak: yang hilang gaya, bukan ruang. Ketahuan hanya karena
+     | kartunya dipandang.
+     */
+    $berkas = resource_path('views/livewire/pages/admin/orcha/find-your-journey/detail.blade.php');
+    $isi = file_get_contents($berkas);
+
+    expect(str_contains($isi, '.fyj-rinci .fyj-alt { --c:'))
+        ->toBeTrue('blok alternatif tidak lagi menetapkan --c — chip-nya akan kehilangan garis dan warnanya');
+
+    // Dan chip-nya memang digambar DI DALAM blok itu, bukan di tempat lain
+    // yang tidak mewarisi --c.
+    Http::fake(['*' => Http::response(['data' => pesertaRinciFyj()])]);
+
+    $html = Livewire::actingAs(adminFyj())->test(OrchaFyjDetail::class, ['voucher' => 'ORCHA-UJI001'])->html();
+
+    $mulai = strpos($html, 'class="fyj-alt"');
+    expect($mulai)->not->toBeFalse();
+    $blok = substr($html, $mulai, strpos($html, '</div>', strpos($html, 'fyj-alt-ket', $mulai)) - $mulai);
+
+    foreach (['Kepulauan Derawan', 'Wakatobi'] as $nama) {
+        expect(str_contains($blok, $nama))->toBeTrue("alternatif $nama digambar di luar blok yang memegang --c");
+    }
+});
+
 test('singgahan tidak disatukan dengan destinasi di layar', function () {
     /*
      | Singgahan dipilih dari kecocokan DIKURANGI jarak, ditambah undian kecil

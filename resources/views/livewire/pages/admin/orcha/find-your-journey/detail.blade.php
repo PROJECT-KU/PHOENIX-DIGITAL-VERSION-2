@@ -195,12 +195,24 @@
                                 </p>
                             </div>
                         @else
-                            <p class="fyj-wilayah">{{ $peserta['wilayah'] }}</p>
-                            @if (($peserta['tempat'] ?? '') !== '')
-                                <p class="fyj-tempat"><i class="bi bi-pin-map"></i>Mau mulai dari <b>{{ $peserta['tempat'] }}</b></p>
-                            @else
-                                <p class="fyj-tempat is-samar">Tempat pertamanya belum sempat dipilih</p>
-                            @endif
+                            {{-- Peniti besar di kiri, bukan nama yang berdiri
+                                 sendirian. Tanpa ia, isi kartu ini cuma dua
+                                 baris teks rata kiri dengan dua pertiga lebar
+                                 kartu kosong di kanannya — dan nama destinasi,
+                                 satu-satunya hal yang dicari orang saat membuka
+                                 halaman ini, tidak punya apa pun yang
+                                 menunjuknya. --}}
+                            <div class="fyj-dest">
+                                <span class="fyj-dest-peniti"><i class="bi bi-geo-alt-fill"></i></span>
+                                <div class="fyj-dest-teks">
+                                    <p class="fyj-wilayah">{{ $peserta['wilayah'] }}</p>
+                                    @if (($peserta['tempat'] ?? '') !== '')
+                                        <p class="fyj-tempat"><i class="bi bi-flag-fill"></i>Mau mulai dari <b>{{ $peserta['tempat'] }}</b></p>
+                                    @else
+                                        <p class="fyj-tempat is-samar"><i class="bi bi-dash-circle"></i>Tempat pertamanya belum sempat dipilih</p>
+                                    @endif
+                                </div>
+                            </div>
                         @endif
 
                         {{-- ===== DUA ALTERNATIF =====
@@ -213,10 +225,10 @@
                              sama persis dengan destinasi akhirnya. --}}
                         @if ($alternatif !== [])
                             <div class="fyj-alt">
-                                <p class="fyj-alt-judul">Kalau bukan ke sana</p>
+                                <p class="fyj-alt-judul"><i class="bi bi-arrow-left-right"></i>Kalau bukan ke sana</p>
                                 <div class="dsb-chip-deret">
                                     @foreach ($alternatif as $a)
-                                        <span class="dsb-chip">{{ $a }}</span>
+                                        <span class="dsb-chip"><i class="bi bi-geo-alt"></i>{{ $a }}</span>
                                     @endforeach
                                 </div>
                                 <p class="fyj-alt-ket">Sudah disaring ke katalog Orcha dan ke waktu yang ia punya — langsung bisa ditawarkan.</p>
@@ -494,16 +506,51 @@
         .fyj-rinci .fyj-bar { height: 8px; border-radius: 99px; background: #f1f5f9; overflow: hidden; }
         .fyj-rinci .fyj-bar span { display: block; height: 100%; border-radius: 99px; background: var(--c); }
 
-        .fyj-rinci .fyj-wilayah { font-size: 1.22rem; font-weight: 700; color: #0f172a; margin: 0 0 4px; line-height: 1.25; }
-        .fyj-rinci .fyj-tempat { font-size: .86rem; color: #475569; margin: 0; display: flex; align-items: center; gap: 6px; }
+        .fyj-rinci .fyj-wilayah { font-size: 1.24rem; font-weight: 700; color: #0f172a; margin: 0 0 3px; line-height: 1.22; letter-spacing: -.01em; }
+        /* Baris ini ALIRAN TEKS BIASA, bukan flex.
+           Sebagai flex, "Mau mulai dari" dan nama tempatnya jadi dua butir
+           yang tidak berbagi satu baris teks: di 390px kalimatnya pecah jadi
+           "Mau mulai / dari" di kiri dan nama tempatnya menumpuk dua baris di
+           kanan. Tidak ada angka tata letak yang bergerak — terlihat hanya
+           di tangkapan 390. Ikonnya cukup inline dengan jarak kanan. */
+        .fyj-rinci .fyj-tempat { font-size: .85rem; color: #475569; margin: 0; line-height: 1.45; }
+        .fyj-rinci .fyj-tempat i { color: #0f766e; font-size: .76rem; margin-right: 6px; }
         .fyj-rinci .fyj-tempat.is-samar { color: #94a3b8; font-style: italic; }
+        .fyj-rinci .fyj-tempat.is-samar i { color: #cbd5e1; }
 
-        .fyj-rinci .fyj-alt { margin-top: 14px; padding-top: 12px; border-top: 1px dashed #e2e8f0; }
+        /* ===== Blok destinasi =====
+           Peniti sebagai jangkar visual di kiri, teksnya di kanan. Bentuk
+           sebelumnya cuma dua baris rata kiri, dan di kartu selebar 540px itu
+           berarti dua pertiga lebarnya kosong dengan nama destinasi — hal
+           yang paling dicari orang di halaman ini — tidak punya apa pun yang
+           menunjuknya. */
+        .fyj-rinci .fyj-dest { display: flex; align-items: center; gap: 14px; min-width: 0; }
+        .fyj-rinci .fyj-dest-peniti {
+            flex: 0 0 46px; height: 46px; border-radius: 14px;
+            display: grid; place-items: center;
+            background: linear-gradient(140deg, #ccfbf1, #e0f2fe);
+            color: #0f766e; font-size: 1.22rem;
+            box-shadow: inset 0 0 0 1px rgba(15, 118, 110, .12);
+        }
+        .fyj-rinci .fyj-dest-teks { min-width: 0; }
+
+        .fyj-rinci .fyj-alt { margin-top: 14px; padding-top: 13px; border-top: 1px dashed #e2e8f0; }
         .fyj-rinci .fyj-alt-judul {
-            margin: 0 0 7px; font-size: .72rem; font-weight: 700;
+            display: flex; align-items: center; gap: 6px;
+            margin: 0 0 8px; font-size: .72rem; font-weight: 700;
             letter-spacing: .06em; text-transform: uppercase; color: #94a3b8;
         }
-        .fyj-rinci .fyj-alt-ket { margin: 7px 0 0; font-size: .74rem; color: #94a3b8; line-height: 1.5; }
+        .fyj-rinci .fyj-alt-judul i { font-size: .8rem; }
+        /* `--c` HARUS diisi di sini. `.dsb-chip` merakit garis dan warnanya
+           dengan `color-mix(... var(--c) ...)`, dan tanpa `--c` seluruh
+           deklarasi itu TIDAK SAH — chip-nya kehilangan garis dan warnanya
+           sekaligus, lalu tergambar sebagai teks tebal yang mengambang.
+           Tidak ada galat, tidak ada angka tata letak yang bergerak; terlihat
+           hanya kalau kartunya dipandang. */
+        .fyj-rinci .fyj-alt { --c: #0f766e; }
+        .fyj-rinci .fyj-alt .dsb-chip-deret { margin-top: 0; }
+        .fyj-rinci .fyj-alt .dsb-chip { font-size: .78rem; padding: 6px 12px; }
+        .fyj-rinci .fyj-alt-ket { margin: 9px 0 0; font-size: .74rem; color: #94a3b8; line-height: 1.5; }
 
         /* Rute digambar MENDATAR, searah perjalanannya dibaca, dan boleh
            membungkus. Yang menahan urutannya nomor di tiap butir, bukan
