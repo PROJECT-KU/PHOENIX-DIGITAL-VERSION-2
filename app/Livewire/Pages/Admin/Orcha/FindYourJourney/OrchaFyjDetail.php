@@ -68,8 +68,13 @@ class OrchaFyjDetail extends Component
      * di layar hasil, padahal separuh jawabannya mengarah ke trip keluarga —
      * dan itu persis yang perlu diketahui orang yang menawarinya paket.
      *
+     * Yang teratas ditandai `dominan` HANYA kalau jumlahnya benar-benar
+     * melebihi yang berikutnya. Pada hasil seri 2–2–1, menandai salah satu
+     * sebagai "yang dipakai" adalah kebohongan kecil yang mahal: staf
+     * menawarkan paket menurut tipe yang sebetulnya tidak menang.
+     *
      * @param  array<int, array<string, mixed>>  $rinci
-     * @return array<int, array{tipe: string, nama: string, jumlah: int, persen: int}>
+     * @return array<int, array{tipe: string, nama: string, jumlah: int, persen: int, dominan: bool}>
      */
     public function kecenderungan(array $rinci): array
     {
@@ -98,12 +103,22 @@ class OrchaFyjDetail extends Component
         $total = array_sum($jumlah);
         arsort($jumlah);
 
-        return collect($jumlah)->map(fn ($n, $t) => [
-            'tipe' => $t,
-            'nama' => $nama[$t],
-            'jumlah' => $n,
-            'persen' => (int) round($n / $total * 100),
-        ])->values()->all();
+        $nilai = array_values($jumlah);
+        $menang = ($nilai[0] ?? 0) > ($nilai[1] ?? 0);
+
+        $keluar = [];
+
+        foreach ($jumlah as $tipe => $n) {
+            $keluar[] = [
+                'tipe' => $tipe,
+                'nama' => $nama[$tipe],
+                'jumlah' => $n,
+                'persen' => (int) round($n / $total * 100),
+                'dominan' => $keluar === [] && $menang,
+            ];
+        }
+
+        return $keluar;
     }
 
     public function render()

@@ -394,6 +394,92 @@ test('kecenderungan dihitung dari jawabannya, bukan dari label hasil', function 
     expect($hasil[1]['tipe'])->toBe('K');
 });
 
+test('tipe yang dipakai di layar hasil hanya ditandai kalau benar-benar menang', function () {
+    /*
+     | Cacat yang dicegah: bar teratas terbaca sebagai "ini tipenya" walaupun
+     | hasilnya SERI. Pada 2-2 tidak ada yang menang, dan staf yang menawarkan
+     | paket menurut bar teratas menawarkan tipe yang sebetulnya kalah undi.
+     | Karena itu `dominan` menuntut jumlahnya MELEBIHI yang berikutnya,
+     | bukan sekadar berada di urutan pertama.
+     */
+    $layar = Livewire::actingAs(adminFyj())->test(OrchaFyjDetail::class, ['voucher' => 'ORCHA-UJI001']);
+    $k = $layar->instance();
+
+    // 2 E lawan 1 K — ada pemenang.
+    $menang = $k->kecenderungan(pesertaRinciFyj()['jawaban_rinci']);
+    expect($menang[0]['dominan'])->toBeTrue();
+    expect($menang[1]['dominan'])->toBeFalse();
+
+    // 1 E lawan 1 K — seri, tidak ada yang boleh ditandai.
+    $seri = $k->kecenderungan([
+        ['nomor' => 1, 'jawaban' => 'a', 'tipe' => 'E', 'tipe_nama' => 'Si Penjelajah'],
+        ['nomor' => 2, 'jawaban' => 'b', 'tipe' => 'K', 'tipe_nama' => 'Si Penjaga Kenangan'],
+    ]);
+    expect($seri)->toHaveCount(2);
+    foreach ($seri as $baris) {
+        expect($baris['dominan'])->toBeFalse();
+    }
+});
+
+test('hasil seri menyebutkan bahwa tidak ada yang menonjol', function () {
+    /*
+     | Lanjutan penjaga di atas, di sisi layar: pada hasil seri penandanya
+     | HILANG, dan kalau tidak ada kalimat penggantinya kartunya jadi empat bar
+     | tanpa keterangan — persis bentuk yang terbaca "yang atas pemenangnya".
+     */
+    Http::fake(['*' => Http::response(['data' => pesertaRinciFyj([
+        'jawaban_rinci' => [
+            ['nomor' => 1, 'pertanyaan' => 'Satu', 'jawaban' => 'a', 'tipe' => 'E', 'tipe_nama' => 'Si Penjelajah'],
+            ['nomor' => 2, 'pertanyaan' => 'Dua', 'jawaban' => 'b', 'tipe' => 'K', 'tipe_nama' => 'Si Penjaga Kenangan'],
+        ],
+    ])])]);
+
+    Livewire::actingAs(adminFyj())->test(OrchaFyjDetail::class, ['voucher' => 'ORCHA-UJI001'])
+        ->assertOk()
+        ->assertDontSee('dipakai di hasilnya')
+        ->assertSee('tidak ada tipe yang menonjol');
+});
+
+test('tipe pemenang ditandai di layar, bukan cuma di hitungannya', function () {
+    /*
+     | Sisi sebaliknya dari penjaga di atas — dipisah jadi uji sendiri karena
+     | `Http::fake()` yang dipanggil dua kali TIDAK mengganti tiruan pertama:
+     | callback-nya ditumpuk dan yang pertama cocok duluan, jadi separuh kedua
+     | uji gabungan sebenarnya menguji data yang sama. Lolos hampa.
+     */
+    Http::fake(['*' => Http::response(['data' => pesertaRinciFyj()])]);
+
+    Livewire::actingAs(adminFyj())->test(OrchaFyjDetail::class, ['voucher' => 'ORCHA-UJI001'])
+        ->assertOk()
+        ->assertSee('dipakai di hasilnya')
+        ->assertDontSee('tidak ada tipe yang menonjol');
+});
+
+test('kartu di dua tumpukan tidak memakai kelas rentang kolom', function () {
+    /*
+     | `k-5`/`k-7` adalah rentang kolom untuk `.dsb-rak` yang 12 kolom. Dipakai
+     | di dalam `.fyj-kolom` — grid satu lajur — `grid-column: span 7` membuat
+     | enam kolom bayangan, dan kartunya menyusut jadi sepertujuh lebar.
+     | Tidak terbaca dari angka tata letak mana pun; karena itu dijaga di
+     | sumbernya.
+     */
+    $berkas = resource_path('views/livewire/pages/admin/orcha/find-your-journey/detail.blade.php');
+    $isi = file_get_contents($berkas);
+
+    $susun = strpos($isi, 'class="fyj-susun');
+    $gaya = strpos($isi, '<style>');
+    expect($susun)->not->toBeFalse();
+    expect($gaya)->toBeGreaterThan($susun);
+
+    $markup = substr($isi, $susun, $gaya - $susun);
+
+    expect(preg_match('/class="dsb-kartu[^"]*\bk-\d/', $markup))
+        ->toBe(0, 'kartu di dalam .fyj-susun masih memakai kelas rentang kolom .dsb-rak');
+
+    // Penjaganya jangan lolos hampa: markup-nya memang berisi kartu.
+    expect(substr_count($markup, '<article class="dsb-kartu'))->toBeGreaterThanOrEqual(3);
+});
+
 test('nomor WhatsApp jadi tautan wa.me yang benar', function () {
     $layar = Livewire::actingAs(adminFyj())->test(OrchaFyjDetail::class, ['voucher' => 'ORCHA-UJI001']);
     $k = $layar->instance();
