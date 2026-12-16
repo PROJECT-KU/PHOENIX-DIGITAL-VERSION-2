@@ -720,6 +720,76 @@ test('penyambung antar singgahan digambar, bukan diketik sebagai tanda baca', fu
         ->toBe(0, 'ada aset yang ditarik dari jaringan untuk sebuah hiasan');
 });
 
+test('medali kepala memakai huruf awal nama peserta, bukan huruf tetap', function () {
+    /*
+     | Kepala halaman dulu mulai langsung dengan nama rata kiri, dan di layar
+     | lebar itu berarti satu blok teks yang menggantung sendirian dengan
+     | separuh pita kosong di kanannya. Medali ini menjangkarnya.
+     |
+     | Yang dijaga di sini bukan ada-tidaknya medali, melainkan bahwa isinya
+     | DITURUNKAN dari nama: huruf yang diketik tetap akan terlihat benar pada
+     | peserta pertama yang dibuka dan salah pada semua peserta berikutnya.
+     */
+    Http::fake(['*' => Http::response(['data' => pesertaRinciFyj(['nama' => 'Wulandari'])])]);
+
+    $html = Livewire::actingAs(adminFyj())->test(OrchaFyjDetail::class, ['voucher' => 'ORCHA-UJI001'])->html();
+
+    expect(preg_match('/<span class="fyj-medali"[^>]*>\s*W\s*<\/span>/', $html))
+        ->toBe(1, 'medali kepala tidak memakai huruf awal nama peserta');
+});
+
+test('nama kosong tidak membuat medali kepala jadi kotak hampa', function () {
+    /*
+     | Nama datang dari borang pengunjung di booth. Validator server mewajibkan
+     | nama, tapi layar ini juga menggambar baris lama dan balasan yang
+     | bentuknya tidak terduga — dan medali tanpa isi adalah kotak hampa 52px
+     | di pojok kiri kepala halaman, yang terbaca sebagai gambar yang gagal
+     | dimuat.
+     */
+    Http::fake(['*' => Http::response(['data' => pesertaRinciFyj(['nama' => ''])])]);
+
+    $html = Livewire::actingAs(adminFyj())->test(OrchaFyjDetail::class, ['voucher' => 'ORCHA-UJI001'])->html();
+
+    expect(preg_match('/<span class="fyj-medali"[^>]*>\s*\?\s*<\/span>/', $html))
+        ->toBe(1, 'medali kepala kosong saat nama peserta kosong');
+});
+
+test('penanda di kepala halaman sama tinggi dan tidak berdempetan', function () {
+    /*
+     | Permintaan pemilik proyek, dua putaran berturut-turut: lencananya
+     | terlalu rapat, lalu yang membungkus ke bawah terlalu dekat dengan baris
+     | di atasnya.
+     |
+     | Jarak BARIS dibuat lebih besar daripada jarak kolom (14 lawan 10), dan
+     | itu bukan ketidakrapian: dua lencana bersebelahan sudah dipisahkan oleh
+     | ujung bulatnya masing-masing, sedangkan dua lencana yang BERTUMPUK
+     | punya sisi atas-bawah yang lurus — pada jarak yang sama keduanya
+     | terbaca sebagai satu blok warna yang menempel.
+     |
+     | Dan tingginya disamakan. Terukur sebelum diperbaiki: kode voucher 26px
+     | bersebelahan dengan lencana 21–23px. Tidak tertangkap angka tata letak
+     | mana pun — itu bukan tumpang tindih dan bukan wadah kosong — dan jarak
+     | yang baru direnggangkan justru membuatnya lebih kelihatan.
+     */
+    $berkas = resource_path('views/livewire/pages/admin/orcha/find-your-journey/detail.blade.php');
+    $isi = file_get_contents($berkas);
+
+    expect(preg_match('/\.fyj-lencana-kepala \{[^}]*gap: 14px 10px/', $isi))
+        ->toBe(1, 'jarak baris lencana kepala tidak lagi lebih besar daripada jarak kolomnya');
+
+    expect(str_contains($isi, '.fyj-rinci .fyj-lencana-kepala > * { min-height: 26px; }'))
+        ->toBeTrue('tinggi penanda di kepala halaman tidak lagi disamakan');
+
+    /*
+     | Jarak ikon ke kalimatnya ditulis di berkas ini, tidak dititipkan ke
+     | `me-1` punya Bootstrap: kelas itu milik berkas lain yang bisa berubah
+     | tanpa halaman ini ikut diperiksa, dan kalau ia hilang ikonnya menempel
+     | ke huruf pertama tanpa ada yang menyadarinya.
+     */
+    expect(str_contains($isi, '.fyj-rinci .dsb-hero-ket .bi-calendar3 { margin-right'))
+        ->toBeTrue('jarak ikon tanggal kembali bergantung pada kelas Bootstrap');
+});
+
 test('peserta lama tanpa rute tidak menggambar kartu kosong', function () {
     /*
      | Peserta yang mengisi sebelum kolomnya ada tidak punya singgahan maupun

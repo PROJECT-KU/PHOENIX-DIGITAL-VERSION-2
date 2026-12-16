@@ -49,7 +49,16 @@
 
         {{-- ================== KEPALA ================== --}}
         <header class="dsb-hero">
-            <div class="dsb-hero-teks">
+            <div class="dsb-hero-teks fyj-kepala">
+                {{-- Huruf awal namanya, bukan gambar. Kepala halaman ini dulu
+                     mulai langsung dengan nama rata kiri, dan di layar lebar
+                     itu berarti satu blok teks yang menggantung sendirian
+                     dengan separuh pita kosong di kanannya. Medali ini
+                     menjangkarnya, dan bentuknya sama dengan medali di kartu
+                     destinasi — satu bahasa rupa, bukan dua. --}}
+                <span class="fyj-medali" aria-hidden="true">{{ \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr(trim((string) ($peserta['nama'] ?? '')), 0, 1)) ?: '?' }}</span>
+
+                <div class="fyj-kepala-teks">
                 <h1 class="dsb-salam">{{ $peserta['nama'] }}</h1>
                 <p class="dsb-hero-ket">
                     <span class="d-block">
@@ -59,7 +68,12 @@
                             : 'pada waktu yang tidak tercatat' }}
                     </span>
                     <span class="d-block fyj-lencana-kepala">
-                        <span class="orcha-kode">{{ $peserta['voucher'] }}</span>
+                        {{-- Kode voucher diberi wadahnya sendiri. Telanjang di
+                             antara lencana berwarna, ia terbaca seperti lencana
+                             yang lupa diberi warna — padahal ia bukan status,
+                             melainkan nomor yang dibacakan peserta lewat
+                             telepon. --}}
+                        <span class="orcha-kode fyj-kode"><i class="bi bi-ticket-perforated"></i>{{ $peserta['voucher'] }}</span>
 
                         @if ($peserta['tipe'] ?? '')
                             <span class="dsb-lencana is-biru"><i class="bi bi-person-badge"></i>{{ $peserta['tipe'] }}</span>
@@ -80,6 +94,7 @@
                         @endif
                     </span>
                 </p>
+                </div>
             </div>
 
             <div class="dsb-hero-aksi">
@@ -418,7 +433,72 @@
     <style>
         /* Gaya khusus layar ini. Tidak disebar ke berkas gaya bersama: yang
            di bawah hanya berarti di halaman yang isinya jawaban kuis. */
-        .fyj-rinci .fyj-lencana-kepala { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+        /* ===== Kepala halaman =====
+           Medali huruf + blok teks, sejajar di atas supaya medalinya berbaris
+           dengan nama, bukan melayang di tengah dua baris keterangan. */
+        .fyj-rinci .fyj-kepala { display: flex; align-items: flex-start; gap: 14px; }
+        .fyj-rinci .fyj-kepala-teks { min-width: 0; }
+        .fyj-rinci .fyj-medali {
+            flex: 0 0 52px; height: 52px; border-radius: 16px;
+            display: grid; place-items: center;
+            font-family: 'Plus Jakarta Sans', 'Poppins', sans-serif;
+            font-size: 1.45rem; font-weight: 800; line-height: 1;
+            color: #475569; background: rgba(255, 255, 255, .72);
+            box-shadow: inset 0 0 0 1px rgba(15, 23, 42, .08);
+        }
+        @media (max-width: 575.98px) {
+            /* 52px dari 358px lebar isi di 390px terlalu mahal untuk sebuah
+               jangkar: nama sepanjang "Bagas Dwi Prakoso" lalu pecah tiga
+               baris. Dikecilkan, tidak dihilangkan. */
+            .fyj-rinci .fyj-kepala { gap: 11px; }
+            .fyj-rinci .fyj-medali { flex-basis: 42px; height: 42px; font-size: 1.2rem; border-radius: 13px; }
+        }
+
+        /* Jarak antar lencana DIRENGGANGKAN, dan bukan demi lapang semata.
+           Tiap lencana punya latarnya sendiri; berjarak 6px, dua latar yang
+           bersebelahan hampir bersentuhan dan terbaca sebagai satu blok
+           panjang — "The Explorer Gathering kantor sedang direncanakan"
+           butuh sepersekian detik untuk dipisahkan mata. 10px cukup untuk
+           memisahkannya tanpa membuat barisnya pecah lebih cepat.
+
+           Jarak BARIS lebih besar daripada jarak kolom (14 lawan 10), dan itu
+           bukan ketidakrapian. Dua lencana bersebelahan sudah dipisahkan oleh
+           ujung bulatnya masing-masing; dua lencana yang BERTUMPUK tidak —
+           sisi atas dan sisi bawahnya lurus, jadi pada jarak yang sama
+           keduanya terbaca sebagai satu blok warna yang menempel. Terlihat
+           persis begitu di tangkapan pemilik proyek, saat "Mau berangkat
+           < 3 bulan" membungkus ke bawah tiga lencana di atasnya. */
+        .fyj-rinci .fyj-lencana-kepala { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 10px; margin-top: 14px; }
+        /* Tinggi SEMUA penanda di baris ini disamakan. Terukur sebelumnya:
+           kode voucher 26px bersebelahan dengan lencana 21–23px — tiga pil
+           sebaris yang tidak satu pun setinggi tetangganya. Tidak tertangkap
+           angka mana pun (itu bukan tumpang tindih dan bukan wadah kosong),
+           dan jarak yang baru direnggangkan justru membuatnya lebih kelihatan:
+           begitu pil-pilnya tidak lagi berdempetan, tepi atas-bawahnya yang
+           tidak lurus mulai terbaca. */
+        .fyj-rinci .fyj-lencana-kepala > * { min-height: 26px; }
+        /* Baris tanggal dan baris lencana dipisah lebih lebar daripada 2px
+           bawaan: keduanya jenis keterangan yang berbeda — yang satu kalimat,
+           yang satu deretan penanda — dan berdempetan keduanya terbaca
+           sebagai satu paragraf yang terpotong. */
+        .fyj-rinci .dsb-hero-ket span.d-block + span.d-block { margin-top: 14px; }
+        /* Jarak ikon ke kalimatnya ditulis di sini, tidak dititipkan ke
+           `me-1` punya Bootstrap: kelas itu milik berkas lain yang bisa
+           berubah tanpa halaman ini ikut diperiksa, dan kalau ia hilang
+           ikonnya menempel ke huruf pertama tanpa ada yang menyadarinya. */
+        .fyj-rinci .dsb-hero-ket .bi-calendar3 { margin-right: 7px; }
+        /* Kode voucher: wadah sendiri, bukan teks telanjang di antara lencana
+           berwarna. Garisnya samar dan latarnya putih — ia harus terbaca
+           sebagai NOMOR yang disalin, bukan sebagai status seperti
+           tetangganya. */
+        .fyj-rinci .fyj-kode {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 3px 10px; border-radius: 8px;
+            background: rgba(255, 255, 255, .78);
+            box-shadow: inset 0 0 0 1px rgba(15, 23, 42, .1);
+            font-size: .8rem; letter-spacing: .01em;
+        }
+        .fyj-rinci .fyj-kode i { font-size: .82rem; color: #94a3b8; }
 
         /* DUA TUMPUKAN, bukan dua baris grid.
 
