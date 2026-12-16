@@ -3,173 +3,392 @@ Peserta Find Your Journey || lemon
 @stop
 
 <div>
+    {{-- Dipindahkan ke bahasa rupa dasbor (dsb-*), sebangun dengan
+         Pendaftaran Trip.
+
+         Sebelumnya layar ini memakai kartu Bootstrap mentah
+         (card border-0 shadow-sm rounded-4) dengan ikon ber-gradien —
+         bahasa rupa yang TIDAK dipakai layar Orcha mana pun lagi. Dua daftar
+         peserta yang dibuka bergantian oleh orang yang sama dalam satu sesi
+         jadi menuntut dipelajari dua kali: kotak carinya berbeda, tombolnya
+         berbeda, dan keadaan kosongnya berbeda. --}}
+    @include('livewire.pages.admin.partials.dasbor-gaya')
     @include('livewire.pages.admin.orcha.partials.gaya')
 
-    <div class="container-fluid">
-        @include('livewire.pages.admin.orcha.partials.kepala', [
-            'judul' => 'Find Your Journey',
-            'keterangan' => 'Peserta kuis di website Orcha — biasanya diisi bergantian di booth pameran.',
-        ])
+    @php
+        $adaSaringan = $this->adaSaringan();
+        $targetMuat = 'cari,filterStatus,filterRencana,bersihkanSaringan,keHalaman';
+    @endphp
 
-        {{-- Tiga angka ringkasan, dan ketiganya menghitung KESELURUHAN, bukan
-             halaman yang sedang tampil. Yang dipakai menilai hasil pameran
-             adalah totalnya; angka yang ikut berubah tiap kali saringan
-             ditekan tidak bisa dipakai menjawab apa pun. --}}
-        <div class="row g-3 mb-4">
+    <div class="dsb fyj-daftar">
+        {{-- ================== KEPALA ================== --}}
+        <header class="dsb-hero">
+            <div class="dsb-hero-teks">
+                <h1 class="dsb-salam">Find Your Journey</h1>
+                <p class="dsb-hero-ket">
+                    <span class="d-block">
+                        <i class="bi bi-calendar3 me-1"></i>{{ now()->locale('id')->translatedFormat('l, d F Y') }}
+                    </span>
+                    <span class="d-block">
+                        Peserta kuis di website Orcha — biasanya diisi bergantian di booth pameran.
+                    </span>
+                </p>
+            </div>
+
+            <div class="dsb-hero-aksi">
+                {{-- Unduhan mengambil SELURUH peserta yang cocok saringan,
+                     bukan halaman yang tampil — itulah gunanya data ini
+                     dikumpulkan. Judulnya menyebutkannya supaya admin tidak
+                     mengira cuma sepuluh baris yang terbawa. --}}
+                <button type="button" class="dsb-tombol is-lembut" style="--ikon: #0284c7"
+                    wire:click="unduhCsv" wire:loading.attr="disabled" wire:target="unduhCsv"
+                    title="Unduh seluruh peserta yang cocok saringan, bukan hanya halaman ini">
+                    <i class="bi bi-download"></i>
+                    <span wire:loading.remove wire:target="unduhCsv">Unduh CSV</span>
+                    <span wire:loading wire:target="unduhCsv">Menyiapkan…</span>
+                </button>
+            </div>
+        </header>
+
+        @include('livewire.pages.admin.orcha.partials.galat-dsb')
+
+        {{-- ================== ANGKA RINGKASAN ==================
+             Ketiganya menghitung KESELURUHAN, bukan halaman yang tampil.
+             Yang dipakai menilai hasil pameran adalah totalnya; angka yang
+             ikut berubah tiap kali saringan ditekan tidak bisa dipakai
+             menjawab apa pun. --}}
+        <div class="dsb-rak dsb-bagian">
             @foreach ([
-                ['Peserta', $meta['total_peserta'] ?? 0, 'bi-people-fill', 'bg-gradient-purple'],
-                ['Prospek gathering kantor', $meta['prospek_gathering'] ?? 0, 'bi-building', 'bg-gradient-green'],
-                ['Mau trip < 3 bulan', $meta['trip_dekat'] ?? 0, 'bi-calendar-event', 'bg-gradient-blue'],
-            ] as [$label, $angka, $ikon, $warna])
-                <div class="col-12 col-md-4">
-                    <div class="card border-0 shadow-sm rounded-4 h-100">
-                        <div class="card-body d-flex align-items-center gap-3 p-3 p-lg-4">
-                            <div class="stat-icon-wrapper {{ $warna }}">
-                                <i class="bi {{ $ikon }}"></i>
-                            </div>
-                            <div>
-                                <div class="fw-bold" style="font-size:1.6rem;line-height:1.1">{{ number_format($angka, 0, ',', '.') }}</div>
-                                <div class="text-muted" style="font-size:.82rem">{{ $label }}</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                ['Peserta', $meta['total_peserta'] ?? null, 'bi-people-fill', '#7c3aed', 'Semua yang pernah mengisi kuis'],
+                ['Prospek gathering kantor', $meta['prospek_gathering'] ?? null, 'bi-building', '#16a34a', 'Menjawab "Ya, sedang direncanakan"'],
+                ['Mau trip < 3 bulan', $meta['trip_dekat'] ?? null, 'bi-calendar-event', '#0284c7', 'Yang paling pantas ditelepon lebih dulu'],
+            ] as [$label, $angka, $ikon, $warna, $ket])
+                <article class="dsb-stat k-4" style="--c: {{ $warna }}">
+                    <span class="dsb-ikon"><i class="bi {{ $ikon }}"></i></span>
+                    <p class="dsb-stat-label">{{ $label }}</p>
+                    {{-- Angkanya hilang jadi "–", bukan "0", bila Orcha belum
+                         mengirimnya: nol yang keliru lebih buruk daripada
+                         tidak ada angka sama sekali — ia terbaca sebagai
+                         "pameran kemarin tidak menghasilkan siapa pun". --}}
+                    <p class="dsb-stat-nilai">{{ $angka === null ? '–' : number_format($angka, 0, ',', '.') }}</p>
+                    <p class="dsb-stat-ket"><i class="bi bi-info-circle"></i><span>{{ $ket }}</span></p>
+                </article>
             @endforeach
         </div>
 
-        <div class="card border-0 shadow-sm rounded-4 mb-4">
-            <div class="card-body p-3 p-lg-4">
-                <div class="row g-3 align-items-center">
-                    <div class="col-12 col-lg-5">
-                        @include('livewire.pages.admin.orcha.partials.cari', ['petunjuk' => 'Cari nama, WhatsApp, email, instansi, atau kode voucher...'])
-                    </div>
+        {{-- ================== SARINGAN ================== --}}
+        <div class="dsb-rak dsb-bagian">
+            <div class="dsb-kartu k-12">
+                <div class="dsb-kartu-isi">
+                    <div class="fyj-saring">
+                        <div class="dsb-medan">
+                            <label class="dsb-label">Cari orangnya</label>
+                            @include('livewire.pages.admin.orcha.partials.cari', [
+                                'petunjuk' => 'Nama, WhatsApp, email, instansi, atau kode voucher',
+                                'rupa' => 'dsb',
+                            ])
+                        </div>
 
-                    <div class="col-12 col-sm-6 col-lg-3">
-                        <select wire:model.live="filterStatus" class="form-select" aria-label="Saring agenda gathering">
-                            <option value="" @selected((string) $this->filterStatus === '')>Semua gathering</option>
-                            @foreach (['Ya, sedang direncanakan', 'Mungkin', 'Tidak'] as $pilihan)
-                                <option value="{{ $pilihan }}" @selected((string) $this->filterStatus === $pilihan)>{{ $pilihan }}</option>
-                            @endforeach
-                        </select>
-                    </div>
+                        <div class="dsb-medan">
+                            <label class="dsb-label" for="fyj-gathering">Gathering kantor</label>
+                            <select id="fyj-gathering" wire:model.live="filterStatus" class="dsb-isian">
+                                <option value="" @selected((string) $this->filterStatus === '')>Semua jawaban</option>
+                                @foreach (['Ya, sedang direncanakan', 'Mungkin', 'Tidak'] as $pilihan)
+                                    <option value="{{ $pilihan }}" @selected((string) $this->filterStatus === $pilihan)>{{ $pilihan }}</option>
+                                @endforeach
+                            </select>
+                        </div>
 
-                    <div class="col-12 col-sm-6 col-lg-2">
-                        <select wire:model.live="filterRencana" class="form-select" aria-label="Saring rencana trip">
-                            <option value="" @selected((string) $this->filterRencana === '')>Semua rencana</option>
-                            @foreach (['< 3 bulan', '3–6 bulan', '> 6 bulan', 'Belum tahu'] as $pilihan)
-                                <option value="{{ $pilihan }}" @selected((string) $this->filterRencana === $pilihan)>{{ $pilihan }}</option>
-                            @endforeach
-                        </select>
-                    </div>
+                        <div class="dsb-medan">
+                            <label class="dsb-label" for="fyj-rencana">Rencana trip</label>
+                            <select id="fyj-rencana" wire:model.live="filterRencana" class="dsb-isian">
+                                <option value="" @selected((string) $this->filterRencana === '')>Semua rencana</option>
+                                @foreach (['< 3 bulan', '3–6 bulan', '> 6 bulan', 'Belum tahu'] as $pilihan)
+                                    <option value="{{ $pilihan }}" @selected((string) $this->filterRencana === $pilihan)>{{ $pilihan }}</option>
+                                @endforeach
+                            </select>
+                        </div>
 
-                    {{-- Unduhan mengambil SELURUH peserta yang cocok saringan,
-                         bukan halaman yang tampil — itulah gunanya data ini
-                         dikumpulkan. Teksnya menyebutkannya supaya admin tidak
-                         mengira cuma sepuluh baris yang terbawa. --}}
-                    <div class="col-12 col-lg-2">
-                        <button type="button" class="btn btn-primary w-100"
-                            wire:click="unduhCsv" wire:loading.attr="disabled" wire:target="unduhCsv"
-                            title="Unduh seluruh peserta yang cocok saringan">
-                            <span wire:loading.remove wire:target="unduhCsv"><i class="bi bi-download"></i> Unduh CSV</span>
-                            <span wire:loading wire:target="unduhCsv">Menyiapkan…</span>
-                        </button>
+                        @if ($adaSaringan)
+                            <div class="dsb-medan fyj-medan-bersih">
+                                <label class="dsb-label">&nbsp;</label>
+                                <button type="button" class="dsb-tombol is-lembut w-100" style="--ikon: #dc2626"
+                                    wire:click="bersihkanSaringan">
+                                    <i class="bi bi-x-circle"></i><span>Bersihkan saringan</span>
+                                </button>
+                            </div>
+                        @endif
                     </div>
                 </div>
             </div>
         </div>
 
-        <div class="card border-0 shadow-sm rounded-4">
-            <div class="card-body p-3 p-lg-4">
-                <div class="orcha-gulung">
-                    <table class="table table-hover align-middle orcha-tabel mb-0">
-                        <thead>
-                            <tr>
-                                <th>Peserta</th>
-                                <th>Instansi</th>
-                                <th>Tipe &amp; minat</th>
-                                <th>Destinasi</th>
-                                <th>Rencana</th>
-                                <th>Gathering</th>
-                                <th>Voucher</th>
-                                <th>Mengisi</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse ($daftar as $baris)
-                                <tr wire:key="fyj-{{ $baris['id'] }}">
-                                    <td>
-                                        <div class="fw-semibold" style="color:var(--orc-tinta)">{{ $baris['nama'] }}</div>
-                                        <div class="text-muted" style="font-size:.78rem">
-                                            {{ $baris['wa'] }}{{ $baris['email'] ? ' · '.$baris['email'] : '' }}
-                                        </div>
-                                    </td>
-                                    <td>
-                                        @if ($baris['instansi'])
-                                            <div style="font-size:.86rem">{{ $baris['instansi'] }}</div>
-                                            <div class="text-muted" style="font-size:.76rem">{{ $baris['jabatan'] }}</div>
-                                        @else
-                                            <span class="text-muted">—</span>
-                                        @endif
-                                    </td>
-                                    <td>
-                                        <div class="fw-semibold" style="font-size:.84rem">{{ $baris['tipe'] ?: '—' }}</div>
-                                        <div class="text-muted" style="font-size:.76rem">{{ $baris['minat_teks'] ?: '—' }}</div>
-                                    </td>
-                                    <td>
-                                        {{-- Wilayah = hasil rute dari jawaban kuis; tempat = satu
-                                             lokasi yang dipilih peserta di wilayah itu. Keduanya
-                                             bisa kosong: peserta lama mengisi sebelum pertanyaan
-                                             ini ada. Kosong ditandai '—' supaya tidak terbaca
-                                             sebagai sel yang gagal dimuat. --}}
-                                        <div class="fw-semibold" style="font-size:.84rem">{{ ($baris['wilayah'] ?? '') ?: '—' }}</div>
-                                        <div class="text-muted" style="font-size:.76rem">{{ ($baris['tempat'] ?? '') ?: '—' }}</div>
-                                    </td>
-                                    <td style="font-size:.84rem">{{ $baris['rencana'] ?: '—' }}</td>
-                                    <td>
-                                        {{-- Prospek gathering ditandai, bukan sekadar
-                                             ditulis: inilah satu-satunya baris yang
-                                             biasanya ditindaklanjuti lebih dulu. --}}
-                                        @if (($baris['gathering'] ?? '') === 'Ya, sedang direncanakan')
-                                            <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">
-                                                <i class="bi bi-building"></i> Direncanakan
-                                            </span>
-                                        @else
-                                            <span class="text-muted" style="font-size:.82rem">{{ $baris['gathering'] ?: '—' }}</span>
-                                        @endif
-                                    </td>
-                                    <td><code style="font-size:.78rem">{{ $baris['voucher'] }}</code></td>
-                                    <td>
-                                        @php
-                                            $waktu = $baris['diisi_pada'] ?? $baris['dibuat_pada'] ?? null;
-                                        @endphp
-                                        @if ($waktu)
-                                            <div style="font-size:.82rem">{{ \Carbon\Carbon::parse($waktu)->locale('id')->translatedFormat('d M Y') }}</div>
-                                            <div class="text-muted" style="font-size:.74rem">{{ \Carbon\Carbon::parse($waktu)->format('H:i') }} WIB</div>
-                                        @else
-                                            <span class="text-muted">—</span>
-                                        @endif
-                                    </td>
-                                </tr>
-                            @empty
+        {{-- ================== DAFTAR ================== --}}
+        <div class="dsb-rak dsb-bagian">
+            <div class="dsb-kartu k-12" wire:loading.class="dsb-sedang-muat" wire:target="{{ $targetMuat }}">
+                @if (count($daftar) === 0)
+                    <div class="dsb-kartu-isi">
+                        <div class="dsb-kosong">
+                            <span class="dsb-kosong-ikon">
+                                <i class="bi {{ $adaSaringan ? 'bi-funnel' : 'bi-compass' }}"></i>
+                            </span>
+                            <p class="dsb-kosong-judul">
+                                {{ $adaSaringan ? 'Tidak ada yang cocok' : 'Belum ada yang mengisi kuis' }}
+                            </p>
+                            <p class="dsb-kosong-ket">
+                                {{ $adaSaringan
+                                    ? 'Coba ganti kata pencarian atau pilih jawaban lain.'
+                                    : 'Peserta yang mengisi di booth akan muncul di sini sendiri.' }}
+                            </p>
+                        </div>
+                    </div>
+                @else
+                    <div class="dsb-tabel-bungkus">
+                        <table class="dsb-tabel fyj-tabel">
+                            <thead>
                                 <tr>
-                                    <td colspan="8" class="text-center py-5">
-                                        <div class="empty-state-icon-wrapper mx-auto mb-2">
-                                            <i class="bi bi-compass"></i>
-                                        </div>
-                                        <p class="text-muted mb-0">
-                                            {{ $this->adaSaringan() ? 'Tidak ada peserta yang cocok dengan saringan.' : 'Belum ada yang mengisi kuis Find Your Journey.' }}
-                                        </p>
-                                    </td>
+                                    <th>Peserta</th>
+                                    <th>Instansi</th>
+                                    <th>Tipe &amp; minat</th>
+                                    <th>Destinasi</th>
+                                    <th>Rencana</th>
+                                    <th>Mengisi</th>
+                                    <th class="text-end">Buka</th>
                                 </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
+                            </thead>
+                            <tbody>
+                                @foreach ($daftar as $baris)
+                                    @php
+                                        $waktu = $baris['diisi_pada'] ?? $baris['dibuat_pada'] ?? null;
+                                        $urlRinci = route('admin.orcha.find-your-journey.detail', $baris['voucher']);
+                                    @endphp
+                                    <tr wire:key="fyj-{{ $baris['id'] }}">
+                                        {{-- ===== Peserta ===== --}}
+                                        <td data-judul="Peserta">
+                                            <a wire:navigate href="{{ $urlRinci }}" class="dsb-tabel-utama fyj-tautan">
+                                                <span class="dsb-tabel-teks">
+                                                    <span class="dsb-tabel-judul">{{ $baris['nama'] }}</span>
+                                                    <span class="dsb-tabel-meta">
+                                                        <span class="orcha-kode">{{ $baris['voucher'] }}</span>
+                                                        <span><i class="bi bi-whatsapp"></i>{{ $baris['wa'] }}</span>
+                                                    </span>
+                                                    @if ($baris['email'])
+                                                        <span class="dsb-tabel-samar"><i class="bi bi-envelope"></i>{{ $baris['email'] }}</span>
+                                                    @endif
+                                                </span>
+                                            </a>
 
-                @include('livewire.pages.admin.orcha.partials.paginasi')
+                                            {{-- Prospek gathering ditandai, bukan sekadar
+                                                 ditulis di kolomnya sendiri: inilah
+                                                 satu-satunya baris yang biasanya
+                                                 ditindaklanjuti lebih dulu, dan kolom
+                                                 tersendiri untuknya memakan lebar yang
+                                                 sama untuk semua baris yang bukan itu. --}}
+                                            @if (($baris['gathering'] ?? '') === 'Ya, sedang direncanakan')
+                                                <span class="dsb-lencana is-hijau">
+                                                    <i class="bi bi-building"></i>Gathering direncanakan
+                                                </span>
+                                            @endif
+                                        </td>
+
+                                        {{-- ===== Instansi ===== --}}
+                                        <td data-judul="Instansi">
+                                            @if ($baris['instansi'])
+                                                <span class="dsb-tabel-teks">
+                                                    <span class="dsb-tabel-judul">{{ $baris['instansi'] }}</span>
+                                                    @if ($baris['jabatan'])
+                                                        <span class="dsb-tabel-samar">{{ $baris['jabatan'] }}</span>
+                                                    @endif
+                                                </span>
+                                            @else
+                                                <span class="fyj-sel-kosong">bukan dari instansi</span>
+                                            @endif
+                                        </td>
+
+                                        {{-- ===== Tipe & minat ===== --}}
+                                        <td data-judul="Tipe &amp; minat">
+                                            <span class="dsb-tabel-teks">
+                                                <span class="dsb-tabel-judul">{{ $baris['tipe'] ?: '—' }}</span>
+                                                @if ($baris['minat'] ?? [])
+                                                    <span class="dsb-chip-deret">
+                                                        @foreach ($baris['minat'] as $minat)
+                                                            <span class="dsb-chip">{{ $minat }}</span>
+                                                        @endforeach
+                                                    </span>
+                                                @else
+                                                    <span class="fyj-sel-kosong">minatnya tidak diisi</span>
+                                                @endif
+                                            </span>
+                                        </td>
+
+                                        {{-- ===== Destinasi =====
+                                             Wilayah = hasil rute dari jawaban kuis;
+                                             tempat = satu lokasi yang dipilih peserta di
+                                             wilayah itu. Keduanya bisa kosong: peserta
+                                             lama mengisi sebelum pertanyaan ini ada.
+                                             Kosong disebutkan SEBABNYA, bukan ditandai
+                                             '—' saja — tanda hubung di kolom ini pernah
+                                             terbaca sebagai sel yang gagal dimuat. --}}
+                                        <td data-judul="Destinasi">
+                                            @if (($baris['wilayah'] ?? '') !== '')
+                                                <span class="dsb-tabel-teks">
+                                                    <span class="dsb-tabel-judul">{{ $baris['wilayah'] }}</span>
+                                                    @if (($baris['tempat'] ?? '') !== '')
+                                                        <span class="dsb-tabel-meta">
+                                                            <span><i class="bi bi-pin-map"></i>{{ $baris['tempat'] }}</span>
+                                                        </span>
+                                                    @endif
+                                                </span>
+                                            @else
+                                                <span class="fyj-sel-kosong">mengisi sebelum kuis punya destinasi</span>
+                                            @endif
+                                        </td>
+
+                                        {{-- ===== Rencana ===== --}}
+                                        <td data-judul="Rencana">
+                                            @if (($baris['rencana'] ?? '') === '< 3 bulan')
+                                                <span class="dsb-lencana is-merah"><i class="bi bi-hourglass-split"></i>&lt; 3 bulan</span>
+                                            @elseif ($baris['rencana'])
+                                                <span class="dsb-lencana is-abu">{{ $baris['rencana'] }}</span>
+                                            @else
+                                                <span class="fyj-sel-kosong">belum diisi</span>
+                                            @endif
+                                        </td>
+
+                                        {{-- ===== Mengisi ===== --}}
+                                        <td data-judul="Mengisi">
+                                            @if ($waktu)
+                                                <span class="dsb-tabel-teks">
+                                                    <span class="dsb-tabel-judul">{{ \Carbon\Carbon::parse($waktu)->locale('id')->translatedFormat('d M Y') }}</span>
+                                                    <span class="dsb-tabel-samar">{{ \Carbon\Carbon::parse($waktu)->format('H:i') }} WIB</span>
+                                                </span>
+                                            @else
+                                                <span class="fyj-sel-kosong">waktunya tidak tercatat</span>
+                                            @endif
+                                        </td>
+
+                                        {{-- ===== Buka ===== --}}
+                                        <td data-judul="Buka" class="text-end">
+                                            <a wire:navigate href="{{ $urlRinci }}" class="dsb-tabel-btn"
+                                                title="Lihat jawaban kuis {{ $baris['nama'] }}">
+                                                <i class="bi bi-arrow-right-short"></i><span>Buka</span>
+                                            </a>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
+
+                {{-- Kaki penomoran HANYA saat ada barisnya.
+
+                     Diukur: dengan daftar kosong, partial paginasi tidak
+                     menggambar apa pun, dan yang tersisa kotak berisi padding
+                     18px di bawah keadaan kosong — satu lubang di tata letak
+                     tepat di layar yang sudah menyatakan "tidak ada apa-apa".
+                     Ketahuan oleh `wadahKosong: 1`, bukan oleh mata. --}}
+                @if (count($daftar) > 0)
+                    <div class="dsb-kartu-isi fyj-kaki">
+                        @include('livewire.pages.admin.orcha.partials.paginasi')
+                    </div>
+                @endif
             </div>
         </div>
     </div>
+
+    <style>
+        /* Saringan: pencarian mengambil sisa lebar, dua pemilih berdampingan.
+           Di ponsel semuanya selebar penuh — tiga kontrol sebaris di 390px
+           menyisakan ±110px masing-masing, dan "Ya, sedang direncanakan"
+           tidak terbaca sama sekali di lebar itu. */
+        .fyj-daftar .fyj-saring {
+            display: grid; gap: 12px;
+            grid-template-columns: 1fr;
+        }
+        @media (min-width: 768px) {
+            .fyj-daftar .fyj-saring { grid-template-columns: 2fr 1fr 1fr; }
+            .fyj-daftar .fyj-medan-bersih { grid-column: 1 / -1; justify-self: start; min-width: 220px; }
+        }
+        @media (min-width: 1200px) {
+            .fyj-daftar .fyj-saring { grid-template-columns: 2fr 1fr 1fr auto; }
+            .fyj-daftar .fyj-medan-bersih { grid-column: auto; min-width: 200px; }
+        }
+
+        .fyj-daftar .fyj-tautan { text-decoration: none; color: inherit; display: block; }
+        .fyj-daftar .fyj-tautan:hover .dsb-tabel-judul { text-decoration: underline; }
+        .fyj-daftar .fyj-kaki { padding-top: 10px; }
+        .fyj-daftar .dsb-tabel-btn { white-space: nowrap; }
+
+        /* Teks pengganti sel kosong TIDAK boleh memakai .dsb-tabel-samar.
+           Kelas itu sengaja `display:none` di ≥1200px — ia untuk keterangan
+           TAMBAHAN (email, jabatan, jam) yang boleh hilang saat kolomnya
+           sempit. Dipakai untuk kalimat pengganti, sel yang datanya kosong
+           tergambar BENAR-BENAR kosong di layar desktop: lubang di tabel,
+           dan `wadahKosong` pun tidak menangkapnya karena teksnya ada di DOM.
+           Ketahuan dengan membaca gaya bersamanya, bukan dari angka. */
+        .fyj-daftar .fyj-sel-kosong {
+            display: inline-flex; align-items: center; gap: 5px;
+            font-size: .76rem; color: #94a3b8; font-style: italic;
+        }
+
+        /* Kolom dipatok persen supaya satu kolom tidak menyerap sisa lebar.
+           Tanpa ini "Instansi" yang panjang mendesak Destinasi sampai tiap
+           namanya membungkus tiga baris, dan tinggi barisnya berubah-ubah
+           menurut isi — daftar yang barisnya tak sama tinggi sulit dipindai. */
+        @media (min-width: 992px) {
+            .fyj-daftar .fyj-tabel { table-layout: fixed; }
+            .fyj-daftar .fyj-tabel th:nth-child(1) { width: 23%; }
+            .fyj-daftar .fyj-tabel th:nth-child(2) { width: 14%; }
+            .fyj-daftar .fyj-tabel th:nth-child(3) { width: 17%; }
+            .fyj-daftar .fyj-tabel th:nth-child(4) { width: 17%; }
+            .fyj-daftar .fyj-tabel th:nth-child(5) { width: 10%; }
+            /* Tanggalnya tidak boleh pecah dua baris: "02 Des / 2026"
+               menaikkan tinggi SELURUH baris demi satu kata. Terukur saat
+               kolomnya 9%. */
+            .fyj-daftar .fyj-tabel th:nth-child(6) { width: 11%; }
+            /* 6% TERUKUR tidak cukup: tombolnya pecah jadi "Bu / ka" di
+               1280px — kelihatan di tangkapan layar, dan tidak satu pun dari
+               angka tata letak menyentuhnya (tombolnya memang tidak melebar,
+               ia MEMBUNGKUS). Lebar dinaikkan DAN labelnya dilarang
+               membungkus, supaya kolom yang menyempit lagi gagal dengan cara
+               yang terlihat, bukan diam-diam jadi dua baris. */
+            .fyj-daftar .fyj-tabel th:nth-child(7) { width: 9%; }
+            .fyj-daftar .fyj-tabel td { overflow-wrap: anywhere; }
+            .fyj-daftar .fyj-tabel td[data-judul="Buka"],
+            .fyj-daftar .fyj-tabel td[data-judul="Mengisi"] { overflow-wrap: normal; }
+        }
+
+        /* Di bawah lg tabelnya jadi kartu. Tabel tujuh kolom yang dipaksa ke
+           ponsel menuntut gulir mendatar, dan kolom yang harus digeser untuk
+           dilihat sama saja tidak ada. */
+        @media (max-width: 991.98px) {
+            .fyj-daftar .fyj-tabel thead { display: none; }
+            .fyj-daftar .fyj-tabel,
+            .fyj-daftar .fyj-tabel tbody { display: block; }
+            .fyj-daftar .fyj-tabel tbody tr {
+                display: grid; gap: 8px 12px;
+                grid-template-columns: 1fr auto;
+                padding: 12px 14px; border-bottom: 1px solid #e2e8f0;
+            }
+            .fyj-daftar .fyj-tabel tbody td { display: block; padding: 0; min-width: 0; }
+            .fyj-daftar .fyj-tabel tbody td[data-judul]::before {
+                content: attr(data-judul);
+                display: block; font-size: .68rem; letter-spacing: .04em;
+                text-transform: uppercase; color: #94a3b8; margin-bottom: 2px;
+            }
+            /* Nama tidak perlu diberi tahu bahwa ia nama. Judul kolomnya
+               dilepas HANYA di sel yang isinya menyebut dirinya sendiri. */
+            .fyj-daftar .fyj-tabel tbody td[data-judul="Peserta"] {
+                grid-column: 1 / -1;
+            }
+            .fyj-daftar .fyj-tabel tbody td[data-judul="Peserta"]::before { content: none; }
+            .fyj-daftar .fyj-tabel tbody td[data-judul="Buka"] {
+                grid-column: 2; align-self: center;
+            }
+            .fyj-daftar .fyj-tabel tbody td[data-judul="Buka"]::before { content: none; }
+        }
+    </style>
 
     @include('livewire.pages.admin.orcha.partials.skrip')
 </div>

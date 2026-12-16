@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Pages\Admin\Orcha\FindYourJourney\OrchaFyjDetail;
 use App\Livewire\Pages\Admin\Orcha\FindYourJourney\OrchaFyjList;
 use App\Models\EmployeeDetail;
 use App\Models\Permission;
@@ -114,7 +115,9 @@ test('keadaan kosong membedakan belum ada data dari saringan yang tidak cocok', 
      | saja ada, hanya tidak cocok. Admin yang membacanya akan berhenti
      | mencari.
      */
-    $layar->set('cari', 'tidak ada')->assertSee('cocok dengan saringan');
+    $layar->set('cari', 'tidak ada')
+        ->assertSee('Tidak ada yang cocok')
+        ->assertDontSee('Belum ada yang mengisi');
 });
 
 test('bersihkan saringan ikut menghapus saringan rencana', function () {
@@ -280,23 +283,251 @@ test('peserta lama tanpa destinasi tetap tampil utuh', function () {
     expect($csv)->toContain('Wilayah tujuan')->and($csv)->toContain('Tempat pilihan');
 });
 
-test('jumlah kolom kepala tabel sama dengan colspan baris kosong', function () {
+test('jumlah sel baris sama dengan jumlah judul kolom', function () {
     /*
      | Lahir dari cacat nyata: kolom "Destinasi" ditambahkan dan colspan baris
-     | "belum ada data" tertinggal di 7. Akibatnya baris itu berhenti di tengah
-     | tabel dan menyisakan sel kosong di ujung — terbaca sebagai tabel rusak,
-     | bukan sebagai "belum ada data". Penjaga ini menghitung SUMBERNYA supaya
-     | penambahan kolom berikutnya gagal di sini, bukan di mata orang.
+     | "belum ada data" tertinggal di 7, sehingga baris itu berhenti di tengah
+     | tabel dan menyisakan sel kosong di ujung.
+     |
+     | Bentuk penjaganya BERUBAH bersama layarnya, tidak dihapus. Keadaan
+     | kosong sekarang blok .dsb-kosong di luar tabel — sama seperti
+     | Pendaftaran Trip — jadi tidak ada colspan lagi yang bisa tertinggal,
+     | dan penjaga lama berhenti menjaga apa pun sambil tetap hijau. Yang
+     | masih bisa bergeser sekarang jumlah <td> terhadap jumlah <th>: tambah
+     | satu kolom dan lupa satu selnya, seluruh baris bergeser satu kolom ke
+     | kiri tanpa satu pun galat.
      */
     $isi = file_get_contents(resource_path('views/livewire/pages/admin/orcha/find-your-journey/index.blade.php'));
 
     $jumlahTh = preg_match_all('/<th[ >]/', $isi);
     expect($jumlahTh)->toBeGreaterThan(5);
 
-    preg_match_all('/colspan="(\d+)"/', $isi, $cocok);
-    expect($cocok[1])->not->toBeEmpty();
+    $jumlahTd = preg_match_all('/<td[ >]/', $isi);
+    expect($jumlahTd)->toBe($jumlahTh,
+        'jumlah sel baris data tidak sama dengan jumlah judul kolom'
+    );
 
-    foreach ($cocok[1] as $n) {
-        expect((int) $n)->toBe($jumlahTh);
+    /*
+     | Dan keadaan kosong TIDAK boleh kembali jadi baris tabel. Sebagai
+     | <tr><td colspan> ia mewarisi lagi persoalan yang baru saja hilang, dan
+     | di lebar ponsel — tempat tabelnya berubah jadi kartu — ia ikut
+     | tergambar sebagai kartu bergrid dua kolom.
+     */
+    expect($isi)->not->toContain('colspan=');
+    expect($isi)->toContain('dsb-kosong');
+});
+
+test('tiap baris punya jalan ke layar rincinya', function () {
+    /*
+     | Inti dari layar rinci: daftar sendirian tidak pernah bisa memuat lima
+     | jawaban kuis, dan jawaban itulah satu-satunya hal yang benar-benar
+     | diketahui tentang apa yang dicari peserta. Tanpa tautannya, staf yang
+     | menelepon membuka daftar, melihat nama dan nomor, lalu menelepon tanpa
+     | bahan apa pun untuk memulai pembicaraan.
+     */
+    Http::fake(['*' => Http::response([
+        'data' => pesertaFyj(1),
+        'meta' => ['halaman' => 1, 'per_halaman' => 10, 'total' => 1, 'halaman_terakhir' => 1],
+    ])]);
+
+    Livewire::actingAs(adminFyj())->test(OrchaFyjList::class)
+        ->assertOk()
+        // Tautannya dikunci VOUCHER, bukan id baris: voucher itulah yang ada
+        // di tangan peserta dan bisa dibacakan lewat telepon.
+        ->assertSee(route('admin.orcha.find-your-journey.detail', 'ORCHA-UJI001'), false);
+});
+
+/*
+|--------------------------------------------------------------------------
+| Layar rinci satu peserta
+|--------------------------------------------------------------------------
+|
+| Kenapa ada, padahal daftarnya sudah memuat semua kolomnya: yang paling
+| berguna justru TIDAK muat di baris tabel. Jawaban kuis tersimpan sebagai
+| lima huruf dan tidak pernah ditampilkan di mana pun, sedangkan kalimat
+| yang dipilih peserta adalah satu-satunya hal yang benar-benar diketahui
+| tentang apa yang ia cari.
+*/
+
+function pesertaRinciFyj(array $ganti = []): array
+{
+    return array_merge(pesertaFyj(1)[0], [
+        'jawaban_rinci' => [
+            ['nomor' => 1, 'pertanyaan' => 'Liburan idealmu itu seperti apa?', 'jawaban' => 'Pantai dan pulau eksotis', 'tipe' => 'E', 'tipe_nama' => 'Si Penjelajah'],
+            ['nomor' => 2, 'pertanyaan' => 'Biasanya kamu pergi bareng siapa?', 'jawaban' => 'Keluarga', 'tipe' => 'K', 'tipe_nama' => 'Si Penjaga Kenangan'],
+            ['nomor' => 3, 'pertanyaan' => 'Apa yang bikin sebuah trip berkesan?', 'jawaban' => 'Pemandangan dan petualangannya', 'tipe' => 'E', 'tipe_nama' => 'Si Penjelajah'],
+        ],
+    ], $ganti);
+}
+
+test('layar rinci menampilkan pertanyaan beserta jawaban yang dipilih', function () {
+    Http::fake(['*' => Http::response(['data' => pesertaRinciFyj()])]);
+
+    Livewire::actingAs(adminFyj())->test(OrchaFyjDetail::class, ['voucher' => 'ORCHA-UJI001'])
+        ->assertOk()
+        ->assertSee('Peserta 1')
+        ->assertSee('Liburan idealmu itu seperti apa?')
+        ->assertSee('Pantai dan pulau eksotis')
+        // Destinasi hasil kuis ikut, karena itu yang ditanyakan peserta di
+        // telepon: "katanya saya cocok ke mana?"
+        ->assertSee('Labuan Bajo & Komodo')
+        ->assertSee('Pulau Padar');
+});
+
+test('kecenderungan dihitung dari jawabannya, bukan dari label hasil', function () {
+    /*
+     | Berguna justru ketika hasilnya TIDAK bulat. Peserta di bawah menjawab
+     | 2 Penjelajah dan 1 Penjaga Kenangan, tetapi layar hasil cuma menyebut
+     | "The Explorer" — padahal sepertiga jawabannya mengarah ke trip
+     | keluarga, dan itu persis yang perlu diketahui orang yang menawarinya
+     | paket.
+     */
+    $layar = Livewire::actingAs(adminFyj())->test(OrchaFyjDetail::class, ['voucher' => 'ORCHA-UJI001']);
+
+    $hasil = $layar->instance()->kecenderungan(pesertaRinciFyj()['jawaban_rinci']);
+
+    expect($hasil)->toHaveCount(2);
+    // Terbanyak lebih dulu: yang dibaca pertama harus yang paling menentukan.
+    expect($hasil[0]['tipe'])->toBe('E');
+    expect($hasil[0]['jumlah'])->toBe(2);
+    expect($hasil[0]['persen'])->toBe(67);
+    expect($hasil[1]['tipe'])->toBe('K');
+});
+
+test('nomor WhatsApp jadi tautan wa.me yang benar', function () {
+    $layar = Livewire::actingAs(adminFyj())->test(OrchaFyjDetail::class, ['voucher' => 'ORCHA-UJI001']);
+    $k = $layar->instance();
+
+    /*
+     | 0 di depan diganti 62. Dibiarkan, wa.me gagal DIAM-DIAM: tautannya
+     | terbuka, WhatsApp berkata nomornya tidak terdaftar, dan staf
+     | menyimpulkan pesertanya memberi nomor palsu.
+     */
+    expect($k->tautanWa('081234567890'))->toBe('https://wa.me/6281234567890');
+    expect($k->tautanWa('+62 812-3456-7890'))->toBe('https://wa.me/6281234567890');
+    // Nomor kosong TIDAK menghasilkan tautan: tombol yang membuka percakapan
+    // ke nomor hampa membuat staf mengira pesannya terkirim.
+    expect($k->tautanWa(''))->toBe('');
+    expect($k->tautanWa(null))->toBe('');
+});
+
+test('jawaban yang pertanyaannya sudah tidak ada tetap tergambar', function () {
+    /*
+     | Barisnya dibuang berarti peserta itu kehilangan jejak bahwa ia pernah
+     | menjawabnya, dan jumlah jawaban di layar diam-diam berbeda dari yang
+     | tersimpan.
+     */
+    Http::fake(['*' => Http::response(['data' => pesertaRinciFyj([
+        'jawaban_rinci' => [
+            ['nomor' => 1, 'pertanyaan' => null, 'jawaban' => null, 'tipe' => 'T', 'tipe_nama' => 'Si Kapten Tim'],
+        ],
+    ])])]);
+
+    Livewire::actingAs(adminFyj())->test(OrchaFyjDetail::class, ['voucher' => 'ORCHA-UJI001'])
+        ->assertOk()
+        ->assertSee('Pertanyaan ini sudah tidak ada di kuis')
+        ->assertSee('Si Kapten Tim');
+});
+
+test('peserta tanpa jawaban kuis tetap membuka halaman, bukan layar kosong', function () {
+    Http::fake(['*' => Http::response(['data' => pesertaRinciFyj(['jawaban_rinci' => []])])]);
+
+    Livewire::actingAs(adminFyj())->test(OrchaFyjDetail::class, ['voucher' => 'ORCHA-UJI001'])
+        ->assertOk()
+        ->assertSee('Peserta 1')
+        ->assertSee('Jawabannya tidak tercatat');
+});
+
+test('voucher yang tidak ada memberi jalan pulang, bukan halaman setengah jadi', function () {
+    /*
+     | Orcha membalas 404; OrchaClient mengubahnya jadi OrchaTidakTerjangkau,
+     | jadi $peserta kosong. Tanpa keadaan kosong yang disengaja, blade
+     | membaca $peserta['nama'] pada larik kosong dan halamannya mati — admin
+     | yang salah mengetik satu huruf kode voucher melihat layar error, bukan
+     | kalimat yang memberitahunya cara kembali.
+     */
+    Http::fake(['*' => Http::response(['message' => 'Tidak ditemukan'], 404)]);
+
+    Livewire::actingAs(adminFyj())->test(OrchaFyjDetail::class, ['voucher' => 'ORCHA-ZZZ99'])
+        ->assertOk()
+        ->assertSee('Peserta ini tidak ditemukan')
+        ->assertSee('ORCHA-ZZZ99');
+});
+
+test('layar rinci hanya untuk pemegang akses Orcha', function () {
+    Http::fake(['*' => Http::response(['data' => pesertaRinciFyj()])]);
+
+    /*
+     | Wewenang diperiksa di komponennya, bukan cuma di menu: muatan Livewire
+     | bisa dikirim tanpa pernah melewati bilah samping mana pun.
+     */
+    $this->actingAs(adminFyj(izin: []))
+        ->get(route('admin.orcha.find-your-journey.detail', 'ORCHA-UJI001'))
+        ->assertForbidden();
+});
+
+test('layar rinci tidak menampilkan alamat IP peserta', function () {
+    /*
+     | IP dicatat Orcha untuk menelusuri penyalahgunaan pembatas laju. Kalau
+     | suatu saat ia ikut terkirim, layar ini tidak boleh jadi tempat ia
+     | muncul: tidak ada satu pun pekerjaan di sini yang membutuhkannya.
+     */
+    Http::fake(['*' => Http::response(['data' => pesertaRinciFyj(['ip' => '203.0.113.9'])])]);
+
+    Livewire::actingAs(adminFyj())->test(OrchaFyjDetail::class, ['voucher' => 'ORCHA-UJI001'])
+        ->assertOk()
+        ->assertDontSee('203.0.113.9');
+});
+
+test('balasan yang bentuknya bukan satu peserta tidak mematikan halaman', function () {
+    /*
+     | Cacat nyata, ketemu saat menulis tangkapan layar: balasan berbentuk
+     | DAFTAR peserta membuat $peserta terisi tapi berindeks angka, dan blade
+     | membaca $peserta['nama'] lalu seluruh halaman mati dengan "Undefined
+     | array key".
+     |
+     | Bisa terjadi di luar uji: alamat yang salah, pengalihan, atau API yang
+     | berubah bentuk. Yang dilihat admin lalu layar galat — bukan kalimat
+     | yang memberitahunya kodenya salah dan cara kembali ke daftar.
+     */
+    Http::fake(['*' => Http::response(['data' => pesertaFyj(3)])]);
+
+    Livewire::actingAs(adminFyj())->test(OrchaFyjDetail::class, ['voucher' => 'ORCHA-UJI001'])
+        ->assertOk()
+        ->assertSee('Peserta ini tidak ditemukan');
+});
+
+test('teks pengganti sel kosong tidak memakai kelas yang disembunyikan di desktop', function () {
+    /*
+     | Cacat nyata, ketemu dengan MEMBACA gaya bersamanya — bukan dari angka.
+     |
+     | .dsb-tabel-samar sengaja `display: none` di ≥1200px: ia untuk
+     | keterangan TAMBAHAN (email, jabatan, jam) yang boleh hilang saat
+     | kolomnya sempit. Dipakai untuk kalimat PENGGANTI ("belum diisi"),
+     | selnya tergambar benar-benar kosong di layar desktop — lubang di
+     | tabel, tepat di baris yang datanya memang tidak ada.
+     |
+     | Dan `wadahKosong` tidak menangkapnya: teksnya ada di DOM, cuma tidak
+     | tergambar. Satu-satunya yang menangkapnya penjaga ini.
+     */
+    $isi = file_get_contents(resource_path('views/livewire/pages/admin/orcha/find-your-journey/index.blade.php'));
+
+    $pengganti = [
+        'bukan dari instansi',
+        'minatnya tidak diisi',
+        'mengisi sebelum kuis punya destinasi',
+        'belum diisi',
+        'waktunya tidak tercatat',
+    ];
+
+    foreach ($pengganti as $frasa) {
+        // toContain menerima BANYAK jarum, bukan pesan — pesannya ditaruh di
+        // ->and(...)->toBeTrue() supaya kegagalannya menyebut frasanya.
+        expect(str_contains($isi, '<span class="fyj-sel-kosong">'.$frasa.'</span>'))
+            ->toBeTrue("teks pengganti \"$frasa\" tidak memakai .fyj-sel-kosong");
+        expect($isi)->not->toContain('<span class="dsb-tabel-samar">'.$frasa.'</span>');
     }
+
+    // Dan kelasnya memang punya gaya yang terlihat di layar ini.
+    expect($isi)->toContain('.fyj-sel-kosong {');
 });

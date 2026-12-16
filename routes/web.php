@@ -48,6 +48,7 @@ use App\Livewire\Pages\Admin\Orcha\Dashboard\OrchaDashboard;
 use App\Livewire\Pages\Admin\Orcha\Etalase\OrchaDestinasiForm;
 use App\Livewire\Pages\Admin\Orcha\Etalase\OrchaEtalaseList;
 // Data Order
+use App\Livewire\Pages\Admin\Orcha\FindYourJourney\OrchaFyjDetail;
 use App\Livewire\Pages\Admin\Orcha\FindYourJourney\OrchaFyjList;
 use App\Livewire\Pages\Admin\Orcha\JejakAudit\OrchaJejakAuditList;
 use App\Livewire\Pages\Admin\Orcha\Keuntungan\OrchaKeuntunganList;
@@ -782,6 +783,22 @@ Route::middleware('permission:akses_orcha')->group(function () {
      | melihat siapa saja yang mengisi dan membawa daftarnya keluar.
      */
     Route::get('/admin/orcha/find-your-journey', OrchaFyjList::class)->name('admin.orcha.find-your-journey');
+
+    /*
+     | Satu peserta, dikunci VOUCHER — bukan id baris.
+     |
+     | Voucher itulah yang ada di tangan peserta dan di layar hasil yang
+     | difotonya, jadi ia satu-satunya penanda yang bisa dibacakan lewat
+     | telepon. Alamat halaman ini pun lalu bisa dirakit dari kode yang
+     | disebut peserta, tanpa mencari barisnya lebih dulu.
+     |
+     | Polanya dibatasi sama dengan yang divalidasi Orcha saat menyimpan,
+     | supaya alamat yang salah berhenti di penghalaan — bukan jadi panggilan
+     | API yang pasti gagal.
+     */
+    Route::get('/admin/orcha/find-your-journey/{voucher}', OrchaFyjDetail::class)
+        ->where('voucher', 'ORCHA-[A-Z0-9]{3,16}')
+        ->name('admin.orcha.find-your-journey.detail');
 
     /*
      | Jejak audit: siapa mengubah apa, kapan.
