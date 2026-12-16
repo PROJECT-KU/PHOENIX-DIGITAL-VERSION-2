@@ -87,6 +87,7 @@ Peserta Find Your Journey || lemon
                                 <th>Peserta</th>
                                 <th>Instansi</th>
                                 <th>Tipe &amp; minat</th>
+                                <th>Destinasi</th>
                                 <th>Rencana</th>
                                 <th>Gathering</th>
                                 <th>Voucher</th>
@@ -113,6 +114,15 @@ Peserta Find Your Journey || lemon
                                     <td>
                                         <div class="fw-semibold" style="font-size:.84rem">{{ $baris['tipe'] ?: '—' }}</div>
                                         <div class="text-muted" style="font-size:.76rem">{{ $baris['minat_teks'] ?: '—' }}</div>
+                                    </td>
+                                    <td>
+                                        {{-- Wilayah = hasil rute dari jawaban kuis; tempat = satu
+                                             lokasi yang dipilih peserta di wilayah itu. Keduanya
+                                             bisa kosong: peserta lama mengisi sebelum pertanyaan
+                                             ini ada. Kosong ditandai '—' supaya tidak terbaca
+                                             sebagai sel yang gagal dimuat. --}}
+                                        <div class="fw-semibold" style="font-size:.84rem">{{ ($baris['wilayah'] ?? '') ?: '—' }}</div>
+                                        <div class="text-muted" style="font-size:.76rem">{{ ($baris['tempat'] ?? '') ?: '—' }}</div>
                                     </td>
                                     <td style="font-size:.84rem">{{ $baris['rencana'] ?: '—' }}</td>
                                     <td>
@@ -142,7 +152,7 @@ Peserta Find Your Journey || lemon
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="7" class="text-center py-5">
+                                    <td colspan="8" class="text-center py-5">
                                         <div class="empty-state-icon-wrapper mx-auto mb-2">
                                             <i class="bi bi-compass"></i>
                                         </div>

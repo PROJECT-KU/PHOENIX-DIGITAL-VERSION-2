@@ -57,6 +57,8 @@ function pesertaFyj(int $n, int $mulai = 1): array
         'gathering' => 'Ya, sedang direncanakan',
         'tipe' => 'The Explorer',
         'jawaban' => 'EEEEE',
+        'wilayah' => 'Labuan Bajo & Komodo',
+        'tempat' => 'Pulau Padar',
         'diisi_pada' => '2026-12-02T07:00:00+00:00',
         'dibuat_pada' => '2026-12-02T07:00:00+00:00',
     ])->all();
@@ -217,4 +219,84 @@ test('layar hanya untuk pemegang akses Orcha', function () {
     $this->actingAs($user->fresh())
         ->get(route('admin.orcha.find-your-journey'))
         ->assertForbidden();
+});
+
+test('destinasi hasil kuis ikut ke layar dan ke CSV', function () {
+    /*
+     | Halaman Find Your Journey tidak lagi berakhir di tempat yang sama untuk
+     | semua orang: rutenya disusun dari jawaban kuis, dan di wilayah terakhir
+     | peserta memilih satu tempat. Dua keterangan itulah yang paling berguna
+     | bagi tim penjualan — tahu seseorang "The Explorer" jauh kurang berguna
+     | daripada tahu ia ingin ke Pulau Padar. Kalau kolomnya tidak ikut
+     | terbawa, datanya tersimpan di server Orcha tapi tidak pernah terbaca
+     | siapa pun, dan itu sama saja dengan tidak dikumpulkan.
+     */
+    Http::fake(fn () => Http::response([
+        'data' => pesertaFyj(1),
+        'meta' => ['halaman' => 1, 'per_halaman' => 200, 'total' => 1, 'halaman_terakhir' => 1],
+    ]));
+
+    $layar = Livewire::actingAs(adminFyj())->test(OrchaFyjList::class);
+
+    $layar->assertSee('Labuan Bajo & Komodo')
+        ->assertSee('Pulau Padar');
+
+    ob_start();
+    $layar->instance()->unduhCsv()->sendContent();
+    $csv = ob_get_clean();
+
+    expect($csv)->toContain('Wilayah tujuan')
+        ->and($csv)->toContain('Tempat pilihan')
+        ->and($csv)->toContain('Labuan Bajo & Komodo')
+        ->and($csv)->toContain('Pulau Padar');
+});
+
+test('peserta lama tanpa destinasi tetap tampil utuh', function () {
+    /*
+     | Peserta yang mengisi SEBELUM pertanyaan destinasi ada tidak punya kedua
+     | kolom itu sama sekali — kuncinya tidak ada di balasan API, bukan sekadar
+     | bernilai kosong. Baris seperti ini dulu membuat layar melempar
+     | "Undefined array key". Yang benar: barisnya tetap tampil, selnya diberi
+     | penanda, dan CSV-nya berisi sel kosong (bukan '-', karena berkas itu
+     | dibaca mesin untuk WhatsApp blast).
+     */
+    $tanpa = pesertaFyj(1);
+    unset($tanpa[0]['wilayah'], $tanpa[0]['tempat']);
+
+    Http::fake(fn () => Http::response([
+        'data' => $tanpa,
+        'meta' => ['halaman' => 1, 'per_halaman' => 200, 'total' => 1, 'halaman_terakhir' => 1],
+    ]));
+
+    $layar = Livewire::actingAs(adminFyj())->test(OrchaFyjList::class);
+
+    $layar->assertOk()->assertSee('Peserta 1');
+
+    ob_start();
+    $layar->instance()->unduhCsv()->sendContent();
+    $csv = ob_get_clean();
+
+    // Judul kolomnya tetap ada supaya jumlah kolom tiap baris tidak bergeser.
+    expect($csv)->toContain('Wilayah tujuan')->and($csv)->toContain('Tempat pilihan');
+});
+
+test('jumlah kolom kepala tabel sama dengan colspan baris kosong', function () {
+    /*
+     | Lahir dari cacat nyata: kolom "Destinasi" ditambahkan dan colspan baris
+     | "belum ada data" tertinggal di 7. Akibatnya baris itu berhenti di tengah
+     | tabel dan menyisakan sel kosong di ujung — terbaca sebagai tabel rusak,
+     | bukan sebagai "belum ada data". Penjaga ini menghitung SUMBERNYA supaya
+     | penambahan kolom berikutnya gagal di sini, bukan di mata orang.
+     */
+    $isi = file_get_contents(resource_path('views/livewire/pages/admin/orcha/find-your-journey/index.blade.php'));
+
+    $jumlahTh = preg_match_all('/<th[ >]/', $isi);
+    expect($jumlahTh)->toBeGreaterThan(5);
+
+    preg_match_all('/colspan="(\d+)"/', $isi, $cocok);
+    expect($cocok[1])->not->toBeEmpty();
+
+    foreach ($cocok[1] as $n) {
+        expect((int) $n)->toBe($jumlahTh);
+    }
 });

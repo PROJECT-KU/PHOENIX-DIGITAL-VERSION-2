@@ -78,6 +78,17 @@ class OrchaFyjList extends Component
             'Instansi' => fn ($r) => $r['instansi'] ?? '',
             'Jabatan' => fn ($r) => $r['jabatan'] ?? '',
             'Tipe pelancong' => fn ($r) => $r['tipe'] ?? '',
+            /*
+             | Dua kolom ini lahir belakangan: halaman Find Your Journey
+             | kini menyusun rute dari jawaban kuis, lalu menanyakan satu
+             | tempat di wilayah terakhir. Keduanya SENGAJA bisa kosong -
+             | peserta lama mengisi sebelum pertanyaan itu ada, dan peserta
+             | baru boleh melewatkannya. Kosong ditulis apa adanya, bukan
+             | diisi tanda hubung: berkas ini dibaca mesin (WhatsApp blast,
+             | tim penjualan), dan '-' akan ikut terkirim sebagai teks.
+             */
+            'Wilayah tujuan' => fn ($r) => $r['wilayah'] ?? '',
+            'Tempat pilihan' => fn ($r) => $r['tempat'] ?? '',
             'Minat' => fn ($r) => $r['minat_teks'] ?? '',
             'Rencana trip' => fn ($r) => $r['rencana'] ?? '',
             'Gathering kantor' => fn ($r) => $r['gathering'] ?? '',
