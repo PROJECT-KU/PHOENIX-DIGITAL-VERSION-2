@@ -557,19 +557,23 @@
            letaknya — lihat komentar di markupnya. */
         .fyj-rinci .fyj-rute {
             list-style: none; margin: 0; padding: 0;
-            display: flex; flex-wrap: wrap; align-items: center; gap: 8px 6px;
+            display: flex; flex-wrap: wrap; align-items: center; gap: 10px 4px;
         }
         .fyj-rinci .fyj-rute-butir {
-            display: inline-flex; align-items: center; gap: 7px;
-            padding: 5px 11px 5px 6px; border-radius: 99px;
-            border: 1px solid #e8edf4; background: #fff; min-width: 0;
+            display: inline-flex; align-items: center; gap: 8px;
+            /* Tinggi DIKUNCI, bukan dibiarkan tumbuh dari isinya. Dibiarkan,
+               satu nama yang pecah dua baris meninggikan pilnya sendiri dan
+               deretnya jadi bergerigi — "Bali" 34px bersebelahan dengan
+               "Bandung & Lembang" 56px. */
+            min-height: 34px; padding: 0 13px 0 5px; border-radius: 99px;
+            border: 1px solid #e8edf4; background: #fff;
         }
         /* Tanda panah antar butir ditarik dengan ::after supaya tidak ada
            elemen kosong di markup — `wadahKosong` menghitungnya, dan benar:
            elemen yang isinya cuma hiasan tidak punya urusan di DOM. */
         .fyj-rinci .fyj-rute-butir:not(:last-child)::after {
-            content: '\203A'; margin-left: 2px; margin-right: -4px;
-            color: #cbd5e1; font-size: 1rem; line-height: 1;
+            content: '\203A'; margin: 0 -3px 0 7px;
+            color: #cbd5e1; font-size: 1.05rem; line-height: 1;
         }
         .fyj-rinci .fyj-rute-titik {
             flex: 0 0 20px; height: 20px; border-radius: 50%;
@@ -581,9 +585,32 @@
         .fyj-rinci .fyj-rute-butir.is-awal .fyj-rute-titik { background: #e0f2fe; color: #0284c7; }
         .fyj-rinci .fyj-rute-butir.is-akhir { border-color: #99f6e4; background: #f0fdfa; }
         .fyj-rinci .fyj-rute-butir.is-akhir .fyj-rute-titik { background: #ccfbf1; color: #0f766e; }
-        .fyj-rinci .fyj-rute-nama { font-size: .84rem; color: #475569; }
+        /* Nama singgahan TIDAK boleh pecah di dalam pilnya. Pecah, pil itu
+           jadi dua baris sementara tetangganya satu, dan deret yang
+           seharusnya terbaca sebagai satu perjalanan jadi tumpukan kotak
+           yang tingginya berbeda-beda. Yang mengalah barisnya: kalau tidak
+           muat, pil berikutnya turun utuh — dan urutannya tetap terbaca
+           karena nomornya ikut turun bersamanya. */
+        .fyj-rinci .fyj-rute-nama { font-size: .84rem; color: #475569; white-space: nowrap; }
         .fyj-rinci .fyj-rute-butir.is-akhir .fyj-rute-nama { font-weight: 700; color: #0f172a; }
         .fyj-rinci .fyj-rute-ket { font-size: .7rem; color: #94a3b8; white-space: nowrap; }
+        /* Di layar sempit nama BOLEH pecah lagi — dan itu bukan pengecualian
+           yang malas.
+
+           Yang dicegah nowrap di layar lebar adalah deret BERGERIGI: satu pil
+           dua baris di antara pil-pil satu baris. Di 390px tidak ada deret:
+           pilnya turun satu-satu, jadi pecah baris tidak membuat apa pun
+           bergerigi.
+
+           Dicoba lebih dulu memotongnya dengan elipsis supaya tetap satu
+           baris. Terukur: "Taman Nasional Bromo Tengger Semeru" butuh 265px
+           dan cuma dapat 187px — sepertiga namanya hilang, pada kartu yang
+           seluruh isinya nama tempat. Nama yang terpotong lebih buruk
+           daripada pil yang dua baris. */
+        @media (max-width: 575.98px) {
+            .fyj-rinci .fyj-rute-butir { max-width: 100%; }
+            .fyj-rinci .fyj-rute-nama { white-space: normal; min-width: 0; }
+        }
 
         @media (max-width: 575.98px) {
             /* Lencana tipe turun ke bawah jawabannya. Sebaris, ia menyisakan

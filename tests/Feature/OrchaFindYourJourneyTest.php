@@ -651,6 +651,46 @@ test('singgahan tidak disatukan dengan destinasi di layar', function () {
         ->toBeTrue('kartu singgahan tidak menyebutkan bahwa isinya bukan tawaran');
 });
 
+test('pil singgahan tidak pecah di dalam pilnya, dan tingginya dikunci', function () {
+    /*
+     | Permintaan pemilik proyek: dirapikan. Cacatnya terlihat di tangkapan
+     | 1280 dan tidak tersentuh satu pun angka tata letak.
+     |
+     | Nama seperti "Malang & Batu", "Bandung & Lembang" dan "Dataran Tinggi
+     | Dieng" pecah dua baris DI DALAM pilnya, jadi pil itu 56px sementara
+     | "Bali" di sebelahnya 34px — deret yang seharusnya terbaca sebagai satu
+     | perjalanan jadi tumpukan kotak yang tingginya berbeda-beda.
+     |
+     | Dua aturan yang menutupnya, dan keduanya harus ada: `nowrap` supaya
+     | namanya tidak pecah, dan `min-height` supaya pil yang isinya pendek
+     | tetap setinggi tetangganya.
+     |
+     | Dijaga di sumbernya karena tidak ada angka yang bisa menangkapnya:
+     | tinggi yang tidak seragam bukan tumpang tindih, bukan gulir mendatar,
+     | dan bukan wadah kosong.
+     */
+    $berkas = resource_path('views/livewire/pages/admin/orcha/find-your-journey/detail.blade.php');
+    $isi = file_get_contents($berkas);
+
+    expect(preg_match('/\.fyj-rute-nama \{[^}]*white-space: nowrap/', $isi))
+        ->toBe(1, 'nama singgahan boleh pecah lagi — deret pilnya akan bergerigi');
+
+    expect(preg_match('/\.fyj-rute-butir \{[^}]*min-height: 34px/s', $isi))
+        ->toBe(1, 'tinggi pil singgahan tidak lagi dikunci');
+
+    /*
+     | Dan di layar sempit namanya justru BOLEH pecah lagi. Di 390px pilnya
+     | turun satu-satu, jadi tidak ada deret yang bisa bergerigi; yang dicoba
+     | lebih dulu — memotongnya dengan elipsis — membuang sepertiga nama
+     | "Taman Nasional Bromo Tengger Semeru" (265px dapat 187px) di kartu yang
+     | seluruh isinya nama tempat.
+     */
+    expect(str_contains($isi, '.fyj-rinci .fyj-rute-nama { white-space: normal;'))
+        ->toBeTrue('nama singgahan di layar sempit tidak lagi boleh pecah — ia akan terpotong');
+    expect(str_contains($isi, 'text-overflow: ellipsis'))
+        ->toBeFalse('nama singgahan dipotong elipsis; nama tempat yang terpotong tidak bisa dikenali');
+});
+
 test('peserta lama tanpa rute tidak menggambar kartu kosong', function () {
     /*
      | Peserta yang mengisi sebelum kolomnya ada tidak punya singgahan maupun
