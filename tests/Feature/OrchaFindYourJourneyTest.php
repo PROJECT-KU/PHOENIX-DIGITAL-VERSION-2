@@ -825,11 +825,17 @@ test('penanda di kepala halaman sama tinggi dan tidak berdempetan', function () 
      | terlalu rapat, lalu yang membungkus ke bawah terlalu dekat dengan baris
      | di atasnya.
      |
-     | Jarak BARIS dibuat lebih besar daripada jarak kolom (14 lawan 10), dan
-     | itu bukan ketidakrapian: dua lencana bersebelahan sudah dipisahkan oleh
-     | ujung bulatnya masing-masing, sedangkan dua lencana yang BERTUMPUK
-     | punya sisi atas-bawah yang lurus — pada jarak yang sama keduanya
-     | terbaca sebagai satu blok warna yang menempel.
+     | Jarak BARIS dibuat jauh lebih besar daripada jarak kolom (18 lawan 10),
+     | dan itu bukan ketidakrapian: dua lencana bersebelahan sudah dipisahkan
+     | oleh ujung bulatnya masing-masing, sedangkan dua lencana yang BERTUMPUK
+     | punya sisi atas-bawah yang lurus sepanjang pil — pada jarak yang sama
+     | keduanya terbaca sebagai satu blok warna yang menempel.
+     |
+     | Angkanya dinaikkan DUA KALI atas laporan pemilik proyek: 6 → 14 → 18.
+     | 14px pun masih terbaca rapat, dan itu masuk akal — lencananya 26px,
+     | jadi 14px cuma 54% tinggi pil. 18px (69%) barulah terbaca sebagai dua
+     | baris yang berbeda. Dijaga angkanya supaya tidak diam-diam turun lagi
+     | saat ada yang "merapikan" nilainya.
      |
      | Dan tingginya disamakan. Terukur sebelum diperbaiki: kode voucher 26px
      | bersebelahan dengan lencana 21–23px. Tidak tertangkap angka tata letak
@@ -839,8 +845,8 @@ test('penanda di kepala halaman sama tinggi dan tidak berdempetan', function () 
     $berkas = resource_path('views/livewire/pages/admin/orcha/find-your-journey/detail.blade.php');
     $isi = file_get_contents($berkas);
 
-    expect(preg_match('/\.fyj-lencana-kepala \{[^}]*gap: 14px 10px/', $isi))
-        ->toBe(1, 'jarak baris lencana kepala tidak lagi lebih besar daripada jarak kolomnya');
+    expect(preg_match('/\.fyj-lencana-kepala \{[^}]*gap: 18px 10px/', $isi))
+        ->toBe(1, 'jarak baris lencana kepala tidak lagi 18px — dua baris lencana akan menempel');
 
     expect(str_contains($isi, '.fyj-rinci .fyj-lencana-kepala > * { min-height: 26px; }'))
         ->toBeTrue('tinggi penanda di kepala halaman tidak lagi disamakan');

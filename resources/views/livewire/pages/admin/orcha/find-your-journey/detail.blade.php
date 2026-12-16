@@ -461,14 +461,21 @@
            butuh sepersekian detik untuk dipisahkan mata. 10px cukup untuk
            memisahkannya tanpa membuat barisnya pecah lebih cepat.
 
-           Jarak BARIS lebih besar daripada jarak kolom (14 lawan 10), dan itu
-           bukan ketidakrapian. Dua lencana bersebelahan sudah dipisahkan oleh
-           ujung bulatnya masing-masing; dua lencana yang BERTUMPUK tidak —
-           sisi atas dan sisi bawahnya lurus, jadi pada jarak yang sama
-           keduanya terbaca sebagai satu blok warna yang menempel. Terlihat
-           persis begitu di tangkapan pemilik proyek, saat "Mau berangkat
-           < 3 bulan" membungkus ke bawah tiga lencana di atasnya. */
-        .fyj-rinci .fyj-lencana-kepala { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 10px; margin-top: 14px; }
+           Jarak BARIS jauh lebih besar daripada jarak kolom (18 lawan 10),
+           dan itu bukan ketidakrapian.
+
+           Dua lencana bersebelahan sudah dipisahkan oleh ujung bulatnya
+           masing-masing: di sela 10px itu masih ada lengkung dua pil, jadi
+           putihnya terbaca lebih lebar daripada angkanya. Dua lencana yang
+           BERTUMPUK tidak punya lengkung itu — sisi atas dan sisi bawahnya
+           lurus sepanjang pil, jadi 10px yang sama terbaca sebagai garis
+           tipis dan keduanya menempel jadi satu blok warna.
+
+           Angkanya sudah dinaikkan dua kali. 14px pun masih terbaca rapat
+           oleh pemilik proyek — dan itu masuk akal: lencananya 26px, jadi
+           14px cuma 54% tinggi pil. 18px (69%) barulah terbaca sebagai dua
+           baris yang berbeda, bukan satu blok yang terpotong. */
+        .fyj-rinci .fyj-lencana-kepala { display: flex; flex-wrap: wrap; align-items: center; gap: 18px 10px; margin-top: 14px; }
         /* Tinggi SEMUA penanda di baris ini disamakan. Terukur sebelumnya:
            kode voucher 26px bersebelahan dengan lencana 21–23px — tiga pil
            sebaris yang tidak satu pun setinggi tetangganya. Tidak tertangkap
