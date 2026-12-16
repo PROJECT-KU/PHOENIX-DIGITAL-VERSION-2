@@ -312,6 +312,71 @@ test('peserta tanpa alternatif dan rute menulis sel kosong di CSV, bukan tanda h
     expect($csv)->not->toContain('-,');
 });
 
+test('tombol buka di daftar berbentuk sama dengan Pendaftaran Trip', function () {
+    /*
+     | Permintaan pemilik proyek: "buat sama seperti pendaftaran trip supaya
+     | seragam". Dua daftar yang dibuka orang yang sama dalam satu sesi tidak
+     | boleh menuntut dipelajari dua kali.
+     |
+     | Dibandingkan dengan berkas Pendaftaran Trip ITU SENDIRI, bukan dengan
+     | bentuk yang disalin ke dalam uji ini: salinan akan tetap hijau setelah
+     | Pendaftaran Trip berubah, dan "seragam" justru berhenti berlaku persis
+     | ketika salah satunya bergerak.
+     */
+    $pendaftaran = file_get_contents(resource_path('views/livewire/pages/admin/orcha/pendaftaran/index.blade.php'));
+    $fyj = file_get_contents(resource_path('views/livewire/pages/admin/orcha/find-your-journey/index.blade.php'));
+
+    foreach (['pendaftaran' => $pendaftaran, 'find-your-journey' => $fyj] as $nama => $isi) {
+        $i = strpos($isi, 'data-judul="Buka"');
+        expect($i)->not->toBeFalse("$nama tidak punya kolom Buka");
+
+        $sel = substr($isi, $i, strpos($isi, '</td>', $i) - $i);
+
+        expect(str_contains($sel, 'class="dsb-tabel-aksi"'))
+            ->toBeTrue("tombol buka di $nama tidak dibungkus .dsb-tabel-aksi");
+        expect(str_contains($sel, 'class="dsb-tabel-btn"'))
+            ->toBeTrue("tombol buka di $nama bukan .dsb-tabel-btn");
+        // Ikon saja. Label di dalam tombol ikon membuat lebarnya ikut panjang
+        // kata, dan dua daftar lalu punya tombol yang berbeda bentuk.
+        expect(preg_match('/<span>[^<]/', $sel))
+            ->toBe(0, "tombol buka di $nama memakai label teks, bukan ikon saja");
+    }
+});
+
+test('daftar tidak mematok lebar kolom dengan persen', function () {
+    /*
+     | Persennya dulu dipasang untuk satu sebab yang sudah hilang: tombol
+     | "Buka" yang BERLABEL membungkus jadi "Bu / ka" kalau kolomnya sempit,
+     | jadi kolomnya dipatok 9% dan enam kolom lain ikut dipatok supaya
+     | jumlahnya 100%. Tombolnya kini ikon 34px yang tidak bisa membungkus.
+     |
+     | Yang tersisa dari patokan itu cuma ruginya, dan ruginya terukur: kolom
+     | Destinasi dipaksa 17%, dan "Taman Nasional Bunaken" pecah dua baris di
+     | layar 1440px yang sebenarnya lapang. Pendaftaran Trip tidak memakai
+     | `table-layout: fixed` sama sekali.
+     */
+    $isi = file_get_contents(resource_path('views/livewire/pages/admin/orcha/find-your-journey/index.blade.php'));
+
+    /*
+     | Komentar DIBUANG lebih dulu. Tanpa itu penjaga ini merah karena
+     | komentar yang menjelaskan kenapa aturannya dilepas — ia memuat kata
+     | yang dicarinya sendiri. Penjaga yang merah oleh penjelasannya sendiri
+     | mengajari orang menghapus penjelasannya.
+     */
+    $gaya = preg_replace('/\/\*.*?\*\//s', '', $isi);
+
+    expect(str_contains($gaya, 'table-layout: fixed'))
+        ->toBeFalse('daftar kembali mematok lebar kolomnya; kolom destinasi akan pecah dua baris');
+    expect(preg_match('/\.fyj-tabel th:nth-child\(\d+\) \{ width: \d+%/', $gaya))
+        ->toBe(0, 'lebar kolom daftar kembali dipatok persen');
+
+    // Dua patokan yang TETAP berlaku, dan masing-masing punya sebabnya.
+    expect(str_contains($isi, '.fyj-daftar .fyj-tabel td[data-judul="Mengisi"] { white-space: nowrap; }'))
+        ->toBeTrue('tanggal boleh pecah dua baris lagi \u2014 tinggi seluruh baris naik demi satu kata');
+    expect(str_contains($isi, 'td[data-judul="Buka"] { width: 1%; white-space: nowrap; }'))
+        ->toBeTrue('kolom tombol tidak lagi selebar isinya');
+});
+
 test('peserta lama tanpa destinasi tetap tampil utuh', function () {
     /*
      | Peserta yang mengisi SEBELUM pertanyaan destinasi ada tidak punya kedua

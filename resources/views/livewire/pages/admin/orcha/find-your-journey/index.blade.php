@@ -185,8 +185,10 @@ Peserta Find Your Journey || lemon
                                                  tersendiri untuknya memakan lebar yang
                                                  sama untuk semua baris yang bukan itu. --}}
                                             @if (($baris['gathering'] ?? '') === 'Ya, sedang direncanakan')
-                                                <span class="dsb-lencana is-hijau">
-                                                    <i class="bi bi-building"></i>Gathering direncanakan
+                                                <span class="fyj-cip-deret">
+                                                    <span class="dsb-lencana is-hijau">
+                                                        <i class="bi bi-building"></i>Gathering direncanakan
+                                                    </span>
                                                 </span>
                                             @endif
                                         </td>
@@ -269,10 +271,20 @@ Peserta Find Your Journey || lemon
 
                                         {{-- ===== Buka ===== --}}
                                         <td data-judul="Buka" class="text-end">
-                                            <a wire:navigate href="{{ $urlRinci }}" class="dsb-tabel-btn"
-                                                title="Lihat jawaban kuis {{ $baris['nama'] }}">
-                                                <i class="bi bi-arrow-right-short"></i><span>Buka</span>
-                                            </a>
+                                            {{-- Bentuknya SAMA dengan Pendaftaran Trip: tombol
+                                                 ikon 34px di dalam .dsb-tabel-aksi, bukan pil
+                                                 berlabel. Dua daftar yang dibuka orang yang sama
+                                                 dalam satu sesi tidak boleh menuntut dipelajari
+                                                 dua kali — dan pil berlabel "Buka" memakan kolom
+                                                 selebar 9% yang di sini lebih berguna untuk nama
+                                                 destinasi. Ikonnya pun ikon yang sama: yang
+                                                 dibuka memang orangnya. --}}
+                                            <span class="dsb-tabel-aksi">
+                                                <a wire:navigate href="{{ $urlRinci }}" class="dsb-tabel-btn"
+                                                    title="Lihat jawaban kuis {{ $baris['nama'] }}">
+                                                    <i class="bi bi-person-lines-fill"></i>
+                                                </a>
+                                            </span>
                                         </td>
                                     </tr>
                                 @endforeach
@@ -315,10 +327,13 @@ Peserta Find Your Journey || lemon
             .fyj-daftar .fyj-medan-bersih { grid-column: auto; min-width: 200px; }
         }
 
+        /* Sama persis dengan .pd-tautan di Pendaftaran Trip, termasuk warna
+           sorotnya: dua daftar yang dibuka orang yang sama dalam satu sesi
+           tidak boleh memberi isyarat "bisa diklik" yang berbeda. */
         .fyj-daftar .fyj-tautan { text-decoration: none; color: inherit; display: block; }
-        .fyj-daftar .fyj-tautan:hover .dsb-tabel-judul { text-decoration: underline; }
+        .fyj-daftar .fyj-tautan:hover .dsb-tabel-judul { color: #4f46e5; }
+        .fyj-daftar .fyj-cip-deret { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
         .fyj-daftar .fyj-kaki { padding-top: 10px; }
-        .fyj-daftar .dsb-tabel-btn { white-space: nowrap; }
 
         /* Teks pengganti sel kosong TIDAK boleh memakai .dsb-tabel-samar.
            Kelas itu sengaja `display:none` di ≥1200px — ia untuk keterangan
@@ -332,28 +347,30 @@ Peserta Find Your Journey || lemon
             font-size: .76rem; color: #94a3b8; font-style: italic;
         }
 
-        /* Kolom dipatok persen supaya satu kolom tidak menyerap sisa lebar.
-           Tanpa ini "Instansi" yang panjang mendesak Destinasi sampai tiap
-           namanya membungkus tiga baris, dan tinggi barisnya berubah-ubah
-           menurut isi — daftar yang barisnya tak sama tinggi sulit dipindai. */
+        /* Lebar kolom DILEPAS, mengikuti Pendaftaran Trip yang tidak memakai
+           `table-layout: fixed` sama sekali.
+
+           Persennya dulu dipasang untuk satu sebab yang sudah hilang: tombol
+           "Buka" yang berlabel membungkus jadi "Bu / ka" kalau kolomnya
+           sempit, jadi kolomnya dipatok 9% dan enam kolom lain ikut dipatok
+           supaya jumlahnya 100%. Tombolnya kini ikon 34px yang tidak bisa
+           membungkus, jadi patokan itu tinggal menyisakan ruginya: kolom
+           Destinasi dipaksa 17% dan "Taman Nasional Bunaken" pecah dua baris
+           di layar yang sebenarnya lapang.
+
+           Yang TETAP dipatok cuma dua, dan keduanya punya sebab yang masih
+           berlaku. */
         @media (min-width: 992px) {
-            .fyj-daftar .fyj-tabel { table-layout: fixed; }
-            .fyj-daftar .fyj-tabel th:nth-child(1) { width: 23%; }
-            .fyj-daftar .fyj-tabel th:nth-child(2) { width: 14%; }
-            .fyj-daftar .fyj-tabel th:nth-child(3) { width: 17%; }
-            .fyj-daftar .fyj-tabel th:nth-child(4) { width: 17%; }
-            .fyj-daftar .fyj-tabel th:nth-child(5) { width: 10%; }
-            /* Tanggalnya tidak boleh pecah dua baris: "02 Des / 2026"
-               menaikkan tinggi SELURUH baris demi satu kata. Terukur saat
-               kolomnya 9%. */
-            .fyj-daftar .fyj-tabel th:nth-child(6) { width: 11%; }
-            /* 6% TERUKUR tidak cukup: tombolnya pecah jadi "Bu / ka" di
-               1280px — kelihatan di tangkapan layar, dan tidak satu pun dari
-               angka tata letak menyentuhnya (tombolnya memang tidak melebar,
-               ia MEMBUNGKUS). Lebar dinaikkan DAN labelnya dilarang
-               membungkus, supaya kolom yang menyempit lagi gagal dengan cara
-               yang terlihat, bukan diam-diam jadi dua baris. */
-            .fyj-daftar .fyj-tabel th:nth-child(7) { width: 9%; }
+            /* Tanggalnya tidak boleh pecah dua baris: "16 Des / 2026"
+               menaikkan tinggi SELURUH baris demi satu kata. */
+            .fyj-daftar .fyj-tabel td[data-judul="Mengisi"] { white-space: nowrap; }
+            /* Kolom tombol selebar isinya saja — tanpa ini ia ikut membesar
+               saat tabelnya melebar, dan tombol 34px melayang di tengah sel
+               selebar 150px. */
+            .fyj-daftar .fyj-tabel th:last-child,
+            .fyj-daftar .fyj-tabel td[data-judul="Buka"] { width: 1%; white-space: nowrap; }
+            /* Nama panjang tanpa spasi (surel, nama tempat bersambung) tetap
+               boleh dipecah supaya tidak melebarkan tabelnya. */
             .fyj-daftar .fyj-tabel td { overflow-wrap: anywhere; }
             .fyj-daftar .fyj-tabel td[data-judul="Buka"],
             .fyj-daftar .fyj-tabel td[data-judul="Mengisi"] { overflow-wrap: normal; }
