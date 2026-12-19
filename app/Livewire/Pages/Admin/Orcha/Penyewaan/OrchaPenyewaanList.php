@@ -86,6 +86,69 @@ class OrchaPenyewaanList extends Component
     ];
 
     /**
+     * Pilihan urutan: kunci Orcha => label.
+     *
+     * Kuncinya SAMA PERSIS dengan PenyewaanController::URUT di Orcha. Kunci
+     * yang tidak dikenal diabaikan di sana tanpa galat, jadi salah ketik di
+     * sini menghasilkan daftar yang urutannya tidak berubah sama sekali —
+     * tanpa satu pun tanda bahwa pilihannya tidak sampai.
+     *
+     * Denda tidak bisa diurut: totalnya dihitung PHP di Orcha dari tiga kolom
+     * denda beserta aturan keterlambatannya, dan menulis ulang hitungan itu
+     * sebagai SQL berarti dua hitungan untuk satu angka uang.
+     */
+    public const URUT = [
+        'terbaru' => 'Terbaru memesan',
+        'terlama' => 'Paling lama memesan',
+        'pakai_dekat' => 'Paling dekat dipakai',
+        'pakai_jauh' => 'Paling jauh dipakai',
+        'nama' => 'Nama A → Z',
+        'nama_z' => 'Nama Z → A',
+        'tagihan_besar' => 'Tagihan terbesar',
+        'tagihan_kecil' => 'Tagihan terkecil',
+    ];
+
+    #[\Livewire\Attributes\Url(as: 'urut', except: 'terbaru')]
+    public string $urut = 'terbaru';
+
+    /**
+     * Rentang pemakaian yang sedang dilihat.
+     *
+     * Menyaring yang BERSINGGUNGAN dengan rentangnya, bukan yang mulai di
+     * dalamnya — sewa lima hari yang berangkat akhir bulan masih berjalan
+     * sepanjang awal bulan berikutnya, dan unitnya memang sedang di luar.
+     * Aturannya hidup di Orcha; di sini cuma dikirim.
+     */
+    #[\Livewire\Attributes\Url(as: 'dari', except: '')]
+    public string $dari = '';
+
+    #[\Livewire\Attributes\Url(as: 'sampai', except: '')]
+    public string $sampai = '';
+
+    public function updatedUrut(): void
+    {
+        // Kunci yang tidak dikenal dipulangkan ke bawaannya di SINI, bukan
+        // dibiarkan sampai ke Orcha: di sana ia diabaikan tanpa galat, dan
+        // pemilih yang menampilkan pilihan yang tidak berlaku adalah
+        // keterangan yang salah.
+        if (! array_key_exists($this->urut, self::URUT)) {
+            $this->urut = 'terbaru';
+        }
+
+        $this->halaman = 1;
+    }
+
+    public function updatedDari(): void
+    {
+        $this->halaman = 1;
+    }
+
+    public function updatedSampai(): void
+    {
+        $this->halaman = 1;
+    }
+
+    /**
      * Pindah tab.
      *
      * Menerjemahkan satu pilihan jadi dua keadaan di balik layar. Admin tidak
@@ -115,14 +178,26 @@ class OrchaPenyewaanList extends Component
      */
     public function bersihkanSaringan(): void
     {
-        $this->reset(['cari', 'filterStatus', 'belumKembali', 'tanpaVendor']);
+        // Urutan IKUT dipulangkan. Tombolnya berbunyi "Tampilkan semua lagi",
+        // dan daftar yang muncul sesudahnya dengan urutan yang tidak pernah
+        // dipilih lagi oleh admin terbaca seperti daftar yang lain.
+        $this->reset(['cari', 'filterStatus', 'belumKembali', 'tanpaVendor', 'urut', 'dari', 'sampai']);
         $this->tabAktif = 'semua';
         $this->halaman = 1;
     }
 
     public function adaSaringan(): bool
     {
-        return $this->cari !== '' || $this->filterStatus !== '' || $this->belumKembali || $this->tanpaVendor;
+        return $this->cari !== ''
+            || $this->filterStatus !== ''
+            || $this->belumKembali
+            || $this->tanpaVendor
+            || $this->dari !== ''
+            || $this->sampai !== ''
+            // Urutan ikut dihitung sebagai saringan hidup: ia mengubah apa
+            // yang terlihat di halaman pertama, dan admin yang tidak ingat
+            // pernah menggantinya mencari barisnya di daftar yang salah.
+            || $this->urut !== 'terbaru';
     }
 
     public function ubahStatus(int $id, string $status): void
@@ -137,6 +212,12 @@ class OrchaPenyewaanList extends Component
             // parameternya ada, dan daftar biasa ikut tersaring.
             'telat' => $this->belumKembali ? 1 : null,
             'tanpa_vendor' => $this->tanpaVendor ? 1 : null,
+            // Bawaannya tidak dikirim: "terbaru" sudah urutan bawaan Orcha,
+            // dan parameter yang isinya sama dengan bawaan cuma menambah
+            // panjang alamat.
+            'urut' => $this->urut === 'terbaru' ? null : $this->urut,
+            'dari' => $this->dari !== '' ? $this->dari : null,
+            'sampai' => $this->sampai !== '' ? $this->sampai : null,
         ], fn ($nilai) => $nilai !== null)));
 
         $meta = $hasil['meta'] ?? [];
@@ -145,6 +226,7 @@ class OrchaPenyewaanList extends Component
             'daftar' => $hasil['data'] ?? [],
             'meta' => $meta,
             'pilihanStatus' => $this->rujukan('status_penyewaan'),
+            'pilihanUrut' => self::URUT,
             'tabs' => self::TAB,
             'grupTab' => self::GRUP_TAB,
             /*

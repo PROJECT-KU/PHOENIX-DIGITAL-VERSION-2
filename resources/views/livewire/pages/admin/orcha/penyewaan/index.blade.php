@@ -37,14 +37,65 @@ Sewa Kendaraan Masuk || lemon
            yang tidak ada di sana. Inline, bukan lewat Vite: public/build masuk
            .gitignore dan tidak ikut ter-deploy. */
 
-        /* ===== Saringan ===== */
-        /* Pencarian melebar, tombol bersihkan di ujung. Statusnya sudah pindah
-           ke tab, jadi bilah ini tinggal satu medan — dan medan tunggal yang
-           tetap dibagi dua kolom menyisakan separuh kartu kosong. */
-        .sw-saring { display: grid; gap: 12px; align-items: end; grid-template-columns: minmax(0, 1fr) auto; }
-        .sw-medan-aksi { display: flex; align-items: flex-end; }
+        /* ===== Saringan =====
+
+           Patokannya .pd-saring di Pendaftaran Trip, titik demi titik: flex
+           ber-container query, bukan grid berkolom tetap.
+
+           Grid dua kolom yang dipakai sebelumnya lahir saat bilah ini cuma
+           punya satu medan, dan petak keduanya diisi tombol tanpa label —
+           separuh kartu berdiri kosong di sebelah kotak cari. Dengan flex,
+           medan yang bertambah membagi barisnya sendiri tanpa template kolom
+           yang harus ditulis ulang tiap kali. */
+        .sw-saring {
+            display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;
+            container-type: inline-size; container-name: saring-penyewaan;
+        }
+        .sw-saring > .dsb-medan { flex: 1 1 100%; min-width: 0; }
+
+        /* Dua-dua begitu kartunya cukup lebar. Empat medan sebaris di lebar
+           ini menyisakan ±120px masing-masing, dan medan tanggal tidak muat
+           menampilkan hh/bb/tttt di situ. */
+        @container saring-penyewaan (min-width: 34rem) {
+            .sw-saring > .dsb-medan { flex-basis: calc(50% - 6px); }
+        }
+
+        /* Kotak cari dua kali lebih lebar daripada medan pilihan: yang
+           diketik di sana nama orang, bukan pilihan dari daftar. Sama dengan
+           patokan .pd-saring. */
+        @container saring-penyewaan (min-width: 58rem) {
+            .sw-saring > .dsb-medan { flex: 1 1 11rem; }
+            .sw-saring > .dsb-medan:first-child { flex: 2 1 20rem; }
+        }
+
+        /* ===== Bilah "sedang disaring" =====
+
+           Sebentuk dengan .pd-catatan. Tombol "Tampilkan semua lagi" tinggal
+           DI SINI, bukan jadi medan kedua di baris saringan.
+
+           Di baris saringan ia satu-satunya benda tanpa label, jadi ia
+           menuntut satu petak penuh untuk tombol selebar 205px dan menyisakan
+           lubang di sebelah kotak cari. Cacat yang sama sudah diperbaiki
+           lebih dulu di Pendaftaran Trip; layar ini masih mengulanginya.
+           Di bilah ini ia menempel pada kalimat yang menerangkan kenapa ia
+           ada. */
+        .sw-catatan {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px;
+            padding: 9px 11px; border-radius: 10px; font-size: .8rem; line-height: 1.5;
+            background: #fffbeb; border: 1px solid #fde68a; color: #92400e;
+        }
+        .sw-catatan > span { flex: 1 1 14rem; min-width: 0; }
+
+        /* Ikon mengikuti baris pertama kalimatnya: sebagai benda sebaris ia
+           duduk pada garis dasar huruf, bukan pada tepi atas bilahnya. */
+        .sw-catatan > span > i.bi { margin-right: 6px; }
+        .sw-catatan-aksi { flex: 0 0 auto; margin-left: auto; }
+
+        /* Di lebar ponsel tombolnya selebar bilahnya: ditambat ke kanan, ia
+           turun ke barisnya sendiri dan menyisakan separuh bilah kosong di
+           kirinya. @media, bukan @container — bilah ini di luar .sw-saring. */
         @media (max-width: 575.98px) {
-            .sw-saring { grid-template-columns: minmax(0, 1fr); }
+            .sw-catatan-aksi { width: 100%; margin-left: 0; justify-content: center; }
         }
 
         /* Kolom kendaraan diberi lebar terendah.
@@ -260,7 +311,9 @@ Sewa Kendaraan Masuk || lemon
                 </div>
 
                 {{-- ================== SARINGAN ==================
-                     Tinggal pencarian: statusnya sudah pindah ke tab. --}}
+                     Statusnya sudah pindah ke tab; yang tinggal di sini
+                     pertanyaan yang tidak bisa dijawab tab: siapa orangnya,
+                     kapan dipakai, dan mau dilihat dari mana urutannya. --}}
                 <div class="dsb-kartu k-12">
                     <div class="dsb-kartu-isi">
                         <div class="sw-saring">
@@ -272,18 +325,71 @@ Sewa Kendaraan Masuk || lemon
                                 ])
                             </div>
 
-                            {{-- @if DI LUAR <div>: Blade meninggalkan spasi di dalamnya saat
-                                 bernilai salah, dan :empty menolak elemen yang berisi spasi
-                                 sekalipun — petaknya tetap berdiri sebagai lubang di ujung
-                                 baris saringan. Riwayat lengkapnya di pendaftaran/index. --}}
-                            @if ($adaSaringan)
-                                <div class="dsb-medan sw-medan-aksi">
-                                    <button type="button" wire:click="bersihkanSaringan" class="dsb-tombol is-lembut">
-                                        <i class="bi bi-arrow-counterclockwise"></i><span>Tampilkan semua lagi</span>
-                                    </button>
-                                </div>
-                            @endif
+                            {{-- Rentang pemakaian, dua medan berdampingan.
+
+                                 Menyaring yang BERSINGGUNGAN dengan rentangnya,
+                                 bukan yang mulai di dalamnya: sewa lima hari yang
+                                 berangkat akhir bulan masih berjalan sepanjang awal
+                                 bulan berikutnya, dan unitnya memang sedang di luar
+                                 pada minggu yang sedang ditanyakan. Aturannya hidup
+                                 di Orcha; di sini cuma dikirim.
+
+                                 Keduanya boleh diisi sendiri-sendiri — "dari" saja
+                                 berarti sejak tanggal itu sampai kapan pun. --}}
+                            <div class="dsb-medan">
+                                <label class="dsb-label" for="sw-dari">Dipakai dari</label>
+                                <input type="date" id="sw-dari" class="dsb-isian"
+                                    wire:model.live="dari" max="{{ $sampai ?: '' }}">
+                            </div>
+
+                            <div class="dsb-medan">
+                                <label class="dsb-label" for="sw-sampai">Sampai</label>
+                                <input type="date" id="sw-sampai" class="dsb-isian"
+                                    wire:model.live="sampai" min="{{ $dari ?: '' }}">
+                            </div>
+
+                            {{-- Pemilih urutan, berlabel dan bertulisan penuh.
+
+                                 Sebelum ini urutan daftar terkunci pada yang terbaru
+                                 memesan, dan pertanyaan "mana yang paling dekat
+                                 dipakai" cuma bisa dijawab dengan membuka halaman
+                                 satu per satu. --}}
+                            <div class="dsb-medan">
+                                <label class="dsb-label" for="sw-urut">Urutkan</label>
+                                <select id="sw-urut" wire:model.live="urut" class="dsb-isian">
+                                    @foreach ($pilihanUrut as $kunci => $label)
+                                        <option value="{{ $kunci }}" @selected($urut === $kunci)>{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
                         </div>
+
+                        {{-- Bilah "sedang disaring", beserta tombol pembersihnya —
+                             sebentuk dengan Pendaftaran Trip.
+
+                             Tombolnya DULU jadi medan kedua di baris saringan di
+                             atas, dan di sana ia satu-satunya benda tanpa label: ia
+                             menuntut satu petak penuh dan menyisakan lubang di
+                             sebelah kotak cari. Di sini ia menempel pada kalimat
+                             yang menerangkan kenapa ia ada.
+
+                             Kalimatnya menyebut AKIBATNYA, bukan sekadar "ada
+                             saringan": angka di kepala daftar ikut tersaring, jadi
+                             "3 pemesanan" di bawah bukan jumlah seluruhnya. --}}
+                        @if ($adaSaringan)
+                            <div class="sw-catatan">
+                                <span>
+                                    <i class="bi bi-funnel-fill"></i>
+                                    Daftar sedang disaring — jumlah di bawah menghitung yang
+                                    lolos saringan saja, bukan seluruh pemesanan sewa.
+                                </span>
+
+                                <button type="button" wire:click="bersihkanSaringan"
+                                    class="dsb-tombol is-lembut sw-catatan-aksi">
+                                    <i class="bi bi-arrow-counterclockwise"></i><span>Tampilkan semua lagi</span>
+                                </button>
+                            </div>
+                        @endif
                     </div>
                 </div>
             </div>

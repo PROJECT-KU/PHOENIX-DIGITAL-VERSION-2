@@ -253,3 +253,190 @@ test('tombol lihat detail yang menduplikasi tautan nama sudah dibuang', function
     // Satu tautan ke halaman detail per baris, bukan dua.
     expect(substr_count($tbody, '/admin/orcha/penyewaan/1"'))->toBe(1);
 });
+
+test('tombol pembersih saringan tinggal di bilah catatan, bukan jadi medan tanpa label', function () {
+    /*
+     | Cacat yang diperbaiki: tombol "Tampilkan semua lagi" dulu berdiri
+     | sebagai medan kedua di baris saringan — satu-satunya benda di sana
+     | tanpa label. Karena baris itu cuma punya SATU medan sungguhan (status
+     | sudah pindah ke tab), grid dua kolomnya menyisakan separuh kartu
+     | kosong di sebelah kotak cari.
+     |
+     | Bentuk yang benar sudah lebih dulu ada di Pendaftaran Trip
+     | (.pd-catatan): tombolnya menempel pada kalimat yang menerangkan kenapa
+     | ia ada. Uji ini menahan layar Sewa supaya tidak kembali ke bentuk lama.
+     */
+    $layar = Livewire::actingAs(swAdmin())
+        ->test(OrchaPenyewaanList::class)
+        ->set('cari', 'budi');
+
+    $html = $layar->html();
+
+    /*
+     | Yang dicari MARKUP-nya, bukan nama kelasnya.
+     |
+     | Gaya layar ini ditulis inline di blade (public/build tidak ikut
+     | ter-deploy), jadi "sw-catatan" SELALU ada di halaman — di dalam blok
+     | <style>. Memeriksa nama kelas telanjang membuat penjaga ini lolos
+     | hampa: ia tetap hijau walau bilahnya tidak pernah dirender.
+     */
+    expect($html)->toContain('<div class="sw-catatan">')
+        ->and($html)->toContain('is-lembut sw-catatan-aksi');
+
+    // Bentuk lamanya hilang sama sekali, bukan sekadar tersembunyi.
+    expect($html)->not->toContain('sw-medan-aksi');
+
+    // Kalimatnya menyebut AKIBATNYA, bukan cuma "ada saringan": angka di
+    // kepala daftar ikut tersaring, dan admin yang membacanya sebagai jumlah
+    // seluruh pemesanan akan salah menghitung pekerjaannya.
+    expect($html)->toContain('bukan seluruh pemesanan sewa');
+});
+
+test('tanpa saringan hidup, bilah catatan tidak ikut berdiri', function () {
+    /*
+     | Bilah yang selalu tampak berhenti berarti. Ia hanya muncul saat memang
+     | ada yang disaring — dan saat itulah tombol pembersihnya dibutuhkan.
+     */
+    $html = Livewire::actingAs(swAdmin())
+        ->test(OrchaPenyewaanList::class)
+        ->html();
+
+    // Markup-nya, bukan nama kelasnya: .sw-catatan hidup di blok <style>
+    // yang selalu ikut terkirim.
+    expect($html)->not->toContain('<div class="sw-catatan">');
+});
+
+test('pilihan urutan sampai ke Orcha, dan bawaannya tidak ikut dikirim', function () {
+    /*
+     | Kuncinya ditulis dua kali — di OrchaPenyewaanList::URUT dan di
+     | PenyewaanController::URUT pada Orcha. Yang tidak dikenal di sana
+     | diabaikan TANPA galat, jadi kunci yang salah menghasilkan daftar yang
+     | urutannya tidak berubah sama sekali, tanpa satu pun tanda bahwa
+     | pilihannya tidak sampai. Uji ini memeriksa parameter yang benar-benar
+     | terkirim, bukan sekadar properti yang tersimpan.
+     */
+    Livewire::actingAs(swAdmin())
+        ->test(OrchaPenyewaanList::class)
+        ->set('urut', 'pakai_dekat');
+
+    expect(swParameterTerakhir())->toHaveKey('urut', 'pakai_dekat');
+
+    // Bawaannya TIDAK dikirim: "terbaru" sudah urutan bawaan Orcha, dan
+    // parameter yang isinya sama dengan bawaan cuma memanjangkan alamat.
+    Livewire::actingAs(swAdmin())->test(OrchaPenyewaanList::class);
+
+    expect(swParameterTerakhir())->not->toHaveKey('urut');
+});
+
+test('kunci urutan yang tidak dikenal dipulangkan ke bawaannya di lemon', function () {
+    /*
+     | Dipulangkan DI SINI, bukan dibiarkan sampai ke Orcha: di sana ia
+     | diabaikan diam-diam, dan pemilih yang menampilkan pilihan yang tidak
+     | berlaku adalah keterangan yang salah.
+     */
+    $layar = Livewire::actingAs(swAdmin())
+        ->test(OrchaPenyewaanList::class)
+        ->set('urut', 'warna_favorit');
+
+    $layar->assertSet('urut', 'terbaru');
+    expect(swParameterTerakhir())->not->toHaveKey('urut');
+});
+
+test('rentang pemakaian sampai ke Orcha, dan kedua batasnya berdiri sendiri', function () {
+    // Aturan singgungannya hidup di Orcha; yang dijaga di sini cuma bahwa
+    // kedua batas benar-benar terkirim, termasuk saat hanya satu yang diisi.
+    Livewire::actingAs(swAdmin())
+        ->test(OrchaPenyewaanList::class)
+        ->set('dari', '2026-07-01')
+        ->set('sampai', '2026-07-07');
+
+    expect(swParameterTerakhir())
+        ->toHaveKey('dari', '2026-07-01')
+        ->toHaveKey('sampai', '2026-07-07');
+
+    Livewire::actingAs(swAdmin())
+        ->test(OrchaPenyewaanList::class)
+        ->set('dari', '2026-07-01');
+
+    expect(swParameterTerakhir())
+        ->toHaveKey('dari', '2026-07-01')
+        ->not->toHaveKey('sampai');
+});
+
+test('mengubah urutan atau rentang mengembalikan daftar ke halaman satu', function () {
+    /*
+     | Tanpa ini admin yang sedang di halaman 3 lalu mengganti urutan tetap
+     | berada di halaman 3 sebuah daftar yang isinya sudah lain — dan yang
+     | ia cari ada di halaman 1.
+     */
+    $layar = Livewire::actingAs(swAdmin())
+        ->test(OrchaPenyewaanList::class)
+        ->set('halaman', 3)
+        ->set('urut', 'nama');
+
+    $layar->assertSet('halaman', 1)
+        ->set('halaman', 3)
+        ->set('dari', '2026-07-01')
+        ->assertSet('halaman', 1)
+        ->set('halaman', 3)
+        ->set('sampai', '2026-07-09')
+        ->assertSet('halaman', 1);
+});
+
+test('tampilkan semua lagi ikut memulangkan urutan dan rentangnya', function () {
+    /*
+     | Tombolnya berbunyi "Tampilkan semua lagi". Daftar yang muncul
+     | sesudahnya dengan urutan yang tidak pernah dipilih lagi oleh admin —
+     | atau masih terpotong rentang tanggal — membuat tombolnya terbaca
+     | seperti tidak bekerja.
+     */
+    $layar = Livewire::actingAs(swAdmin())
+        ->test(OrchaPenyewaanList::class)
+        ->set('cari', 'budi')
+        ->set('urut', 'tagihan_besar')
+        ->set('dari', '2026-07-01')
+        ->set('sampai', '2026-07-07');
+
+    expect($layar->instance()->adaSaringan())->toBeTrue();
+
+    $layar->call('bersihkanSaringan')
+        ->assertSet('cari', '')
+        ->assertSet('urut', 'terbaru')
+        ->assertSet('dari', '')
+        ->assertSet('sampai', '')
+        ->assertSet('tabAktif', 'semua');
+
+    expect($layar->instance()->adaSaringan())->toBeFalse();
+});
+
+test('urutan yang bukan bawaan dihitung sebagai saringan hidup', function () {
+    /*
+     | Ia mengubah apa yang terlihat di halaman pertama. Admin yang tidak
+     | ingat pernah menggantinya akan mencari barisnya di daftar yang salah,
+     | dan tanpa bilah "sedang disaring" tidak ada satu pun petunjuk kenapa.
+     */
+    $layar = Livewire::actingAs(swAdmin())
+        ->test(OrchaPenyewaanList::class)
+        ->set('urut', 'nama');
+
+    expect($layar->instance()->adaSaringan())->toBeTrue()
+        ->and($layar->html())->toContain('<div class="sw-catatan">');
+});
+
+test('baris saringan punya empat medan, bukan satu', function () {
+    /*
+     | Inilah lubang yang dilaporkan: kartu saringan berisi satu kotak cari
+     | dan tidak ada apa-apa lagi, sementara Pendaftaran Trip punya tiga
+     | sampai empat medan di baris yang sama.
+     */
+    $html = Livewire::actingAs(swAdmin())
+        ->test(OrchaPenyewaanList::class)
+        ->html();
+
+    expect($html)->toContain('id="sw-dari"')
+        ->and($html)->toContain('id="sw-sampai"')
+        ->and($html)->toContain('id="sw-urut"')
+        // Pilihannya benar-benar terbit, bukan select kosong.
+        ->and($html)->toContain('Paling dekat dipakai')
+        ->and($html)->toContain('Tagihan terbesar');
+});
