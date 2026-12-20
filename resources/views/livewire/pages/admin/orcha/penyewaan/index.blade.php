@@ -68,6 +68,69 @@ Sewa Kendaraan Masuk || lemon
             .sw-saring > .dsb-medan:first-child { flex: 2 1 20rem; }
         }
 
+        /* ===== Pita ringkasan rentang =====
+
+           Disalin dari .pd-ringkas di Pendaftaran Trip, termasuk dua keputusan
+           yang di sana lahir dari pengukuran — bukan ditulis ulang dengan
+           angka karangan sendiri. */
+
+        /* Tanpa jarak bawah, pita ini menempel rapat ke kepala tabel dan
+           "PENYEWA" terbaca seolah bagian dari pita, bukan judul kolom. */
+        .sw-ringkas-wadah { padding-bottom: 14px; }
+
+        .sw-ringkas {
+            display: flex; align-items: center; gap: 13px; flex-wrap: wrap;
+            padding: 13px 15px; border-radius: 14px;
+            background: #f0f9ff; border: 1px solid #bae6fd;
+            container-type: inline-size; container-name: ringkas-rentang;
+        }
+        .sw-ringkas-judul { display: flex; flex-direction: column; gap: 1px; flex: 0 1 auto; min-width: 0; }
+        .sw-ringkas-judul > strong { font-size: .9rem; color: #0c4a6e; }
+        .sw-ringkas-judul > span { font-size: .76rem; color: #0369a1; }
+
+        .sw-ringkas-angka {
+            flex: 1 1 22rem; min-width: 0;
+            display: flex; flex-wrap: wrap; gap: 10px; margin-left: auto;
+        }
+
+        /* Basis yang SAMA, bukan lebar menurut isi: dengan basis sama dan
+           flex-grow sama, tiap ubin pada satu baris berakhir selebar
+           tetangganya — persis yang tidak terjadi kalau lebarnya mengikuti
+           panjang angkanya. Dan di sini angkanya memang panjang tak seragam:
+           "Rp 27.150.000" di sebelah "3". */
+        .sw-ringkas-angka > span {
+            flex: 1 1 7.5rem; min-width: 0;
+            display: flex; flex-direction: column; gap: 1px;
+            padding: 7px 11px; border-radius: 10px;
+            background: #fff; border: 1px solid #bae6fd;
+        }
+
+        /* Satu ubin per baris begitu pitanya sesempit ponsel — bukan dua.
+           Alasannya terukur di Pendaftaran Trip: pada jumlah ubin GANJIL yang
+           terakhir duduk sendirian lalu melar dua kali lipat (beda 228px), dan
+           satu-satunya hal yang dijanjikan kelompok ini — bahwa angkanya
+           sebanding — justru hilang. */
+        @container ringkas-rentang (max-width: 30rem) {
+            .sw-ringkas-angka > span { flex-basis: 100%; }
+        }
+
+        .sw-ringkas-angka small {
+            font-size: .68rem; font-weight: 700; letter-spacing: .04em;
+            text-transform: uppercase; color: #0369a1;
+        }
+
+        /* tabular-nums: tanpa itu angka rupiah di empat ubin bersebelahan
+           tidak pernah sejajar titik ribuannya. */
+        .sw-ringkas-angka b {
+            font-size: .95rem; color: #0c4a6e;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+        .sw-ringkas-angka b i { font-style: normal; font-weight: 600; opacity: .55; margin-left: 2px; }
+        .sw-ringkas-angka b.is-denda { color: #b91c1c; }
+        .sw-ringkas-angka b.is-perlu { color: #b45309; }
+        .sw-ringkas-angka b.is-beres { color: #15803d; }
+
         /* ===== Bilah "sedang disaring" =====
 
            Sebentuk dengan .pd-catatan. Tombol "Tampilkan semua lagi" tinggal
@@ -419,6 +482,95 @@ Sewa Kendaraan Masuk || lemon
                             </span>
                         </div>
                     </div>
+
+                    {{-- ===== Pita ringkasan rentang =====
+
+                         Sebentuk dengan .pd-ringkas di Pendaftaran Trip, dan
+                         terbit dengan syarat yang sama: hanya saat daftarnya
+                         sudah dipersempit. Di sana per rombongan, di sini per
+                         rentang pemakaian. Orcha yang memutuskan — ia tidak
+                         mengirim meta.rentang kalau tak ada tanggal diminta,
+                         karena menjumlahkan seluruh sewa yang pernah ada
+                         menghasilkan angka yang tidak bisa dipakai memutuskan
+                         apa pun.
+
+                         Angkanya menjawab RENTANGNYA, bukan daftar yang sedang
+                         tampil: saringan cari dan tab sengaja tidak ikut. Yang
+                         batal juga tidak ikut — pesanan yang dibatalkan bukan
+                         uang, dan minggu yang banyak batalnya akan terbaca
+                         seperti minggu yang ramai.
+
+                         Tidak satu pun angkanya mengulang kartu tab di atas
+                         ("Belum kembali", "Belum ada vendor"). Cip jumlah &
+                         telat pernah dibuang dari kepala layar ini persis
+                         karena itu: dua tempat untuk satu angka adalah dua
+                         angka yang suatu saat berbeda. --}}
+                    @if ($ringkasanRentang)
+                        @php
+                            $tglPita = fn ($t) => $t
+                                ? \Carbon\Carbon::parse($t)->locale('id')->translatedFormat('j M Y')
+                                : null;
+
+                            $mulaiPita = $tglPita($ringkasanRentang['dari'] ?? null);
+                            $sampaiPita = $tglPita($ringkasanRentang['sampai'] ?? null);
+
+                            // Satu batas saja tetap sebuah rentang, dan
+                            // kalimatnya harus tetap terbaca sebagai kalimat.
+                            $labelPita = match (true) {
+                                $mulaiPita && $sampaiPita => $mulaiPita.' → '.$sampaiPita,
+                                (bool) $mulaiPita => 'Sejak '.$mulaiPita,
+                                default => 'Sampai '.$sampaiPita,
+                            };
+                        @endphp
+
+                        <div class="dsb-kartu-isi sw-ringkas-wadah">
+                            <div class="sw-ringkas">
+                                <span class="dsb-ikon is-kecil" style="--c: #0284c7"><i class="bi bi-calendar-range"></i></span>
+
+                                <div class="sw-ringkas-judul">
+                                    <strong>Dipakai {{ $labelPita }}</strong>
+                                    <span>
+                                        {{ number_format($ringkasanRentang['pemesanan'], 0, ',', '.') }} pemesanan,
+                                        yang batal tidak dihitung
+                                    </span>
+                                </div>
+
+                                <div class="sw-ringkas-angka">
+                                    <span>
+                                        <small>Sewa</small>
+                                        <b>Rp {{ number_format($ringkasanRentang['sewa'], 0, ',', '.') }}</b>
+                                    </span>
+
+                                    {{-- Merah hanya kalau memang ada dendanya. Denda
+                                         Rp 0 yang tetap merah membuat merahnya
+                                         berhenti berarti di baris berikutnya. --}}
+                                    <span>
+                                        <small>Denda</small>
+                                        <b class="{{ $ringkasanRentang['denda'] > 0 ? 'is-denda' : '' }}">
+                                            Rp {{ number_format($ringkasanRentang['denda'], 0, ',', '.') }}
+                                        </b>
+                                    </span>
+
+                                    <span>
+                                        <small>Tagihan</small>
+                                        <b>Rp {{ number_format($ringkasanRentang['tagihan'], 0, ',', '.') }}</b>
+                                    </span>
+
+                                    {{-- Sebuah HITUNGAN, bukan uang, dan itu disengaja:
+                                         menjumlahkan untung dari sebagian pesanan saja
+                                         sementara tagihannya dari semuanya menghasilkan
+                                         dua angka yang tidak bisa dibandingkan. --}}
+                                    <span>
+                                        <small>Modal belum dicatat</small>
+                                        <b class="{{ $ringkasanRentang['modal_kosong'] > 0 ? 'is-perlu' : 'is-beres' }}">
+                                            {{ number_format($ringkasanRentang['modal_kosong'], 0, ',', '.') }}
+                                            @if ($ringkasanRentang['modal_kosong'] > 0)<i>pesanan</i>@endif
+                                        </b>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
 
                     @if ($daftar === [])
                         <div class="dsb-kosong">

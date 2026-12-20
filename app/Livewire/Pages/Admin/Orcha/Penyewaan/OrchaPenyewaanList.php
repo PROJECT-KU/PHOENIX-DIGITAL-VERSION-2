@@ -227,6 +227,14 @@ class OrchaPenyewaanList extends Component
             'meta' => $meta,
             'pilihanStatus' => $this->rujukan('status_penyewaan'),
             'pilihanUrut' => self::URUT,
+            /*
+             | Ringkasan satu rentang pemakaian. null saat tidak ada rentang
+             | yang diminta — Orcha sengaja tidak mengirimnya, karena angka
+             | yang menjumlahkan seluruh sewa yang pernah ada tidak menjawab
+             | apa pun. Dibaca dengan ?? supaya Orcha yang belum dideploy
+             | tidak menjatuhkan halaman ini.
+             */
+            'ringkasanRentang' => $meta['rentang'] ?? null,
             'tabs' => self::TAB,
             'grupTab' => self::GRUP_TAB,
             /*

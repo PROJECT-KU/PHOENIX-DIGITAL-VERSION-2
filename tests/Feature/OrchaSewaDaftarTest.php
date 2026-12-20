@@ -79,6 +79,9 @@ beforeEach(function () {
     config()->set('orcha.kunci', 'kunci-uji');
     cache()->forget('orcha.rujukan');
     config()->set('uji.sewa.daftar', null);
+    // Pita ringkasan rentang. Orcha hanya mengirimnya saat ada tanggal yang
+    // diminta, jadi bawaannya di sini TIDAK ADA — bukan array kosong.
+    config()->set('uji.sewa.rentang', null);
 
     Http::fake(function ($p) {
         if (str_contains($p->url(), '/rujukan')) {
@@ -90,13 +93,14 @@ beforeEach(function () {
 
         return Http::response([
             'data' => config('uji.sewa.daftar') ?? [swBaris(1)],
-            'meta' => [
+            'meta' => array_filter([
+                'rentang' => config('uji.sewa.rentang'),
                 'halaman' => 1, 'halaman_terakhir' => 1, 'total' => 1,
                 'jumlah_tab' => [
                     'semua' => 27, 'baru' => 4, 'dikonfirmasi' => 6, 'dp_masuk' => 3,
                     'berjalan' => 5, 'selesai' => 8, 'batal' => 1, 'telat' => 2,
                 ],
-            ],
+            ], fn ($nilai) => $nilai !== null),
         ]);
     });
 });
@@ -505,4 +509,113 @@ test('warna status dipakai bersama daftar dan halaman detail sewa', function () 
         ->html();
 
     expect($html)->toContain('orcha-status-ringkas');
+});
+
+/** Pita ringkasan yang dikirim Orcha, dengan angka yang mudah dikenali. */
+function swRentang(array $ubah = []): array
+{
+    return array_merge([
+        'dari' => '2026-07-01',
+        'sampai' => '2026-07-07',
+        'pemesanan' => 4,
+        'sewa' => 12_300_000,
+        'denda' => 450_000,
+        'tagihan' => 12_750_000,
+        'modal_kosong' => 2,
+    ], $ubah);
+}
+
+test('pita ringkasan terbit saat Orcha mengirim rentangnya', function () {
+    /*
+     | Syaratnya ditentukan ORCHA, bukan lemon: ia tidak mengirim meta.rentang
+     | kalau tak ada tanggal yang diminta. Lemon tidak boleh memutuskannya
+     | sendiri — dua tempat yang memutuskan hal yang sama cepat atau lambat
+     | memutuskannya berbeda.
+     */
+    config()->set('uji.sewa.rentang', swRentang());
+
+    $html = Livewire::actingAs(swAdmin())->test(OrchaPenyewaanList::class)->html();
+
+    expect($html)->toContain('<div class="sw-ringkas">')
+        // Rentangnya tertulis sebagai tanggal yang terbaca, bukan 2026-07-01.
+        ->and($html)->toContain('1 Jul 2026 → 7 Jul 2026')
+        // Keempat angkanya benar-benar terbit, berformat rupiah Indonesia.
+        ->and($html)->toContain('Rp 12.300.000')
+        ->and($html)->toContain('Rp 450.000')
+        ->and($html)->toContain('Rp 12.750.000')
+        ->and($html)->toContain('4 pemesanan');
+});
+
+test('tanpa rentang dari Orcha, pita tidak ikut berdiri', function () {
+    // Pita yang selalu tampak berhenti berarti — dan tanpa rentang, angkanya
+    // akan menjumlahkan seluruh sewa yang pernah ada.
+    $html = Livewire::actingAs(swAdmin())->test(OrchaPenyewaanList::class)->html();
+
+    expect($html)->not->toContain('<div class="sw-ringkas">');
+});
+
+test('satu batas rentang saja tetap terbaca sebagai kalimat', function () {
+    /*
+     | "dari" saja berarti sejak tanggal itu sampai kapan pun. Dirangkai
+     | sebagai "1 Jul 2026 → " ia terbaca seperti tanggal yang gagal dimuat.
+     */
+    config()->set('uji.sewa.rentang', swRentang(['sampai' => null]));
+
+    $html = Livewire::actingAs(swAdmin())->test(OrchaPenyewaanList::class)->html();
+
+    expect($html)->toContain('Dipakai Sejak 1 Jul 2026')
+        ->and($html)->not->toContain('1 Jul 2026 →');
+
+    config()->set('uji.sewa.rentang', swRentang(['dari' => null]));
+
+    expect(Livewire::actingAs(swAdmin())->test(OrchaPenyewaanList::class)->html())
+        ->toContain('Dipakai Sampai 7 Jul 2026');
+});
+
+test('pita tidak mengulang satu pun angka yang sudah ada di kartu tab', function () {
+    /*
+     | Cip jumlah & telat pernah DIBUANG dari kepala layar ini justru karena
+     | ini: dua tempat untuk satu angka adalah dua angka yang suatu saat
+     | berbeda. Dan di sini keduanya pasti berbeda — angka tab dihitung dari
+     | seluruh data, angka pita dari satu rentang. Memasang "Belum kembali"
+     | di pita berarti memasang angka yang BERTENTANGAN dengan tab di atasnya.
+     */
+    config()->set('uji.sewa.rentang', swRentang());
+
+    $html = Livewire::actingAs(swAdmin())->test(OrchaPenyewaanList::class)->html();
+
+    // Dipotong ke pitanya saja: label itu memang ada di kartu tab, dan
+    // memeriksa seluruh halaman akan selalu menemukannya.
+    $awal = strpos($html, '<div class="sw-ringkas">');
+    $pita = substr($html, $awal, strpos($html, '</div>', strpos($html, 'sw-ringkas-angka')) - $awal);
+
+    expect($awal)->not->toBeFalse()
+        ->and($pita)->not->toContain('Belum kembali')
+        ->and($pita)->not->toContain('Belum ada vendor');
+});
+
+test('denda nol tidak diwarnai merah', function () {
+    /*
+     | Merah di pita ini berarti "ada uang yang belum beres". Denda Rp 0 yang
+     | tetap merah membuat merahnya berhenti berarti pada baris berikutnya —
+     | yang dendanya sungguhan.
+     */
+    config()->set('uji.sewa.rentang', swRentang(['denda' => 0]));
+
+    $html = Livewire::actingAs(swAdmin())->test(OrchaPenyewaanList::class)->html();
+
+    /*
+     | Yang dicari ATRIBUTNYA, bukan nama kelasnya: gaya layar ini ditulis
+     | inline di blade (public/build tidak ikut ter-deploy), jadi string
+     | "is-denda" SELALU ada di halaman — di dalam blok <style>. Versi
+     | pertama uji ini memeriksa nama kelas telanjang dan langsung merah
+     | karena itu.
+     */
+    expect($html)->toContain('<div class="sw-ringkas">')
+        ->and($html)->not->toContain('class="is-denda"');
+
+    config()->set('uji.sewa.rentang', swRentang(['denda' => 1]));
+
+    expect(Livewire::actingAs(swAdmin())->test(OrchaPenyewaanList::class)->html())
+        ->toContain('class="is-denda"');
 });
