@@ -36,6 +36,18 @@ class OrchaPenyewaanDetail extends Component
 
     public bool $borangVendor = false;
 
+    /* ---- Borang "tanya vendor": siapa yang sudah ditelepon untuk pesanan ini ---- */
+
+    public bool $borangTanya = false;
+
+    public string $tanyaVendorId = '';
+
+    public string $tanyaJawaban = 'menunggu';
+
+    public string $tanyaHarga = '';
+
+    public string $tanyaCatatan = '';
+
     public function mount(int $penyewaan): void
     {
         $this->penyewaanId = $penyewaan;
@@ -91,6 +103,107 @@ class OrchaPenyewaanDetail extends Component
         }
 
         $this->dispatch('order-updated', message: 'Angka katalog dimasukkan. Periksa dulu, lalu tekan Simpan.');
+    }
+
+    public function bukaBorangTanya(?int $vendorId = null): void
+    {
+        /*
+         | Dibuka dengan vendor yang sudah terpilih kalau barisnya yang ditekan
+         | — tombol "ubah jawaban" pada baris penawaran memakai jalan yang sama
+         | dengan tombol "tanya vendor" di kepala, jadi tidak ada dua borang
+         | yang harus dijaga tetap sama.
+         */
+        $ada = collect($this->data['penawaran'] ?? [])
+            ->firstWhere('vendor_id', $vendorId);
+
+        $this->tanyaVendorId = $vendorId !== null ? (string) $vendorId : '';
+        $this->tanyaJawaban = $ada['jawaban'] ?? 'menunggu';
+        $this->tanyaHarga = ($ada['harga'] ?? null) !== null
+            ? number_format((int) $ada['harga'], 0, ',', '.')
+            : '';
+        $this->tanyaCatatan = (string) ($ada['catatan'] ?? '');
+        $this->borangTanya = true;
+    }
+
+    public function tutupBorangTanya(): void
+    {
+        $this->borangTanya = false;
+    }
+
+    /**
+     * Catat satu vendor sebagai sudah ditanya, atau perbarui jawabannya.
+     *
+     * Satu baris per vendor per pesanan — peladen yang menegakkannya, jadi
+     * menekan ini dua kali untuk vendor yang sama memperbarui barisnya, bukan
+     * menambah baris kembar.
+     */
+    public function simpanTanya(): void
+    {
+        if ($this->tanyaVendorId === '') {
+            $this->dispatch('toast-error', message: 'Pilih dulu vendor yang ditanya.');
+
+            return;
+        }
+
+        $angka = preg_replace('/\D/', '', $this->tanyaHarga);
+
+        $this->kirimPerubahan(
+            "/penyewaan/{$this->penyewaanId}/penawaran",
+            [
+                'vendor_id' => (int) $this->tanyaVendorId,
+                'jawaban' => $this->tanyaJawaban,
+                /*
+                 | Kosong dikirim sebagai null, BUKAN nol. Vendor yang menjawab
+                 | "bisa" tanpa menyebut harga adalah keadaan sehari-hari; nol
+                 | di situ terbaca sebagai unit gratis begitu angkanya dipakai
+                 | jadi modal.
+                 */
+                'harga' => $angka === '' ? null : (int) $angka,
+                'catatan' => $this->tanyaCatatan !== '' ? $this->tanyaCatatan : null,
+            ],
+            'Jawaban vendor dicatat di Orcha.',
+            metode: 'post',
+        );
+
+        $this->borangTanya = false;
+    }
+
+    public function hapusTanya(int $penawaranId): void
+    {
+        $this->kirimPerubahan(
+            "/penyewaan/{$this->penyewaanId}/penawaran/{$penawaranId}",
+            [],
+            'Catatan penawaran dihapus.',
+            metode: 'delete',
+        );
+    }
+
+    /**
+     * Pakai harga satu penawaran sebagai modal, dan vendornya sebagai vendor.
+     *
+     * Hanya MENGISI borangnya — Simpan tetap ditekan sendiri. Penawaran adalah
+     * proses mencari; memasang vendor begitu tombol ini ditekan menghapus
+     * langkah di mana admin masih bisa berubah pikiran.
+     */
+    public function pakaiPenawaran(int $vendorId): void
+    {
+        $baris = collect($this->data['penawaran'] ?? [])->firstWhere('vendor_id', $vendorId);
+
+        if (! is_array($baris)) {
+            return;
+        }
+
+        $this->bukaBorangVendor();
+        $this->vendorId = (string) $vendorId;
+
+        // Harga yang belum disebut tidak mengosongkan modal yang sudah ada:
+        // yang diminta tombolnya adalah memakai penawaran ini, dan penawaran
+        // tanpa harga tidak punya angka untuk dipakai.
+        if (($baris['harga'] ?? null) !== null) {
+            $this->modal = number_format((int) $baris['harga'], 0, ',', '.');
+        }
+
+        $this->dispatch('order-updated', message: 'Vendor dan harganya dimasukkan. Periksa dulu, lalu tekan Simpan.');
     }
 
     /**

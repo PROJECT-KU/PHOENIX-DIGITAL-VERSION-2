@@ -220,10 +220,22 @@ trait MemanggilOrcha
      * Ubah data di Orcha lalu tampilkan hasilnya lewat SweetAlert yang sama
      * dengan halaman lemon lain.
      */
-    protected function kirimPerubahan(string $jalur, array $data, string $pesanSukses): void
+    /**
+     * @param  string  $metode  patch (bawaan), post, atau delete.
+     *                          Ditambahkan supaya endpoint yang MEMBUAT atau
+     *                          MENGHAPUS tidak perlu menyalin ulang penanganan
+     *                          galat dan pelupaan simpanan di bawah ini — tiga
+     *                          salinan berarti tiga tempat yang bisa lupa
+     *                          melupakan simpanannya.
+     */
+    protected function kirimPerubahan(string $jalur, array $data, string $pesanSukses, string $metode = 'patch'): void
     {
         try {
-            $this->orcha()->ubah($jalur, $data);
+            match ($metode) {
+                'post' => $this->orcha()->kirim($jalur, $data),
+                'delete' => $this->orcha()->hapus($jalur, $data),
+                default => $this->orcha()->ubah($jalur, $data),
+            };
             cache()->forget('orcha.perlu-ditindak');
 
             /*

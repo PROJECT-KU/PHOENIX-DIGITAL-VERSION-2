@@ -90,6 +90,74 @@ Detail Sewa Kendaraan || lemon
         @media (max-width: 575.98px) {
             .sw-saran-aksi { width: 100%; margin-left: 0; }
         }
+
+        /* Daftar vendor yang sudah ditanya. Dipisahkan dari isi kartu di
+           atasnya dengan garis rambut, bukan dengan latar berwarna: ia bagian
+           dari kartu yang sama, cuma bagian yang berbeda. */
+        .sw-tanya-blok { margin-top: 14px; padding-top: 14px; border-top: 1px solid #e5e7eb; }
+
+        .sw-tanya-kepala {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-start;
+            gap: 10px;
+        }
+
+        .sw-tanya-kepala > div:first-child { flex: 1 1 14rem; min-width: 0; }
+
+        .sw-tanya-ket { display: block; font-size: .8125rem; line-height: 1.45; color: #6b7280; }
+
+        .sw-tanya-aksi { flex: 0 0 auto; margin-left: auto; }
+
+        .sw-tanya-borang { margin-top: 12px; }
+
+        .sw-tanya-daftar { list-style: none; margin: 12px 0 0; padding: 0; }
+
+        .sw-tanya-baris {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-start;
+            gap: 8px;
+            padding: 9px 0;
+            border-top: 1px solid #f1f5f9;
+        }
+
+        .sw-tanya-baris:first-child { border-top: 0; }
+
+        .sw-tanya-isi { flex: 1 1 15rem; min-width: 0; }
+
+        .sw-tanya-nama { font-weight: 600; margin-right: 6px; }
+
+        .sw-tanya-harga { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+        .sw-tanya-catatan { display: block; font-size: .8125rem; color: #6b7280; line-height: 1.45; }
+
+        .sw-tanya-tombol { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+
+        /* Lencana jawaban. Warnanya mengikuti kosakata yang sudah dipakai
+           status pesanan — hijau selesai, kuning menunggu, merah batal — supaya
+           admin tidak perlu belajar palet kedua di layar yang sama.
+           Merah yang dipakai 9b2530 (6,36:1 di atas fee2e2), bukan merah pekat
+           yang cuma 4,15:1: baris yang paling perlu dibaca sebelum memutuskan
+           tidak boleh jadi yang paling sulit dibaca. */
+        .sw-lencana-jawab {
+            display: inline-block;
+            padding: 1px 8px;
+            border-radius: 999px;
+            font-size: .75rem;
+            font-weight: 600;
+            border: 1px solid transparent;
+            margin-right: 6px;
+        }
+
+        .sw-lencana-jawab.is-bisa { border-color: #cbe8d4; background: #e6f4ea; color: #1f7a44; }
+        .sw-lencana-jawab.is-menunggu { border-color: #f3ddb0; background: #fff4e0; color: #8a5a09; }
+        .sw-lencana-jawab.is-tidak { border-color: #f6c9cd; background: #fee2e2; color: #9b2530; }
+
+        @media (max-width: 575.98px) {
+            .sw-tanya-aksi { width: 100%; margin-left: 0; }
+            .sw-tanya-tombol { width: 100%; margin-left: 0; }
+        }
     </style>
 
     <div class="dsb sw-detail">
@@ -528,6 +596,151 @@ Detail Sewa Kendaraan || lemon
                                 </div>
                             @endif
                         @endif
+
+                        {{-- Jejak pencarian unitnya: siapa sudah ditanya, jawabannya apa.
+                             Tanpa ini layar cuma memperlihatkan vendor yang AKHIRNYA
+                             dipakai — tiga vendor yang menolak lebih dulu tidak terekam,
+                             jadi admin berikutnya menelepon ulang yang kemarin menolak.
+
+                             Tidak terbit untuk unit milik sendiri: unit itu tidak perlu
+                             dicarikan ke siapa pun. --}}
+                        @unless ($sewa['milik_sendiri'] ?? false)
+                            @php
+                                $penawaran = $sewa['penawaran'] ?? [];
+                                $menunggu = (int) ($sewa['penawaran_menunggu'] ?? 0);
+                            @endphp
+                            <div class="sw-tanya-blok">
+                                <div class="sw-tanya-kepala">
+                                    <div>
+                                        <strong>Vendor yang sudah ditanya</strong>
+                                        <span class="sw-tanya-ket">
+                                            @if ($penawaran === [])
+                                                Belum ada satu pun yang dicatat. Dicatat di sini supaya
+                                                admin berikutnya tidak menelepon ulang vendor yang sudah menolak.
+                                            @else
+                                                {{ count($penawaran) }} vendor dicatat@if ($menunggu > 0), {{ $menunggu }} belum membalas@endif.
+                                            @endif
+                                        </span>
+                                    </div>
+                                    @unless ($borangTanya)
+                                        <button type="button" class="dsb-tombol is-lembut sw-tanya-aksi"
+                                            wire:click="bukaBorangTanya">
+                                            <i class="bi bi-telephone-plus"></i><span>Tanya vendor</span>
+                                        </button>
+                                    @endunless
+                                </div>
+
+                                @if ($borangTanya)
+                                    <div class="row g-3 sw-tanya-borang">
+                                        <div class="col-12 col-lg-6">
+                                            <label class="form-label small fw-semibold" for="sw-tanya-vendor">
+                                                Vendor yang ditanya
+                                            </label>
+                                            <select class="form-select" id="sw-tanya-vendor" wire:model="tanyaVendorId">
+                                                <option value="" @selected($this->tanyaVendorId === '')>— pilih vendor —</option>
+                                                @foreach ($daftarVendor as $v)
+                                                    <option value="{{ $v['id'] }}" @selected((string) $this->tanyaVendorId === (string) $v['id']) @disabled(! ($v['aktif'] ?? true) && (string) $this->tanyaVendorId !== (string) $v['id'])>
+                                                        {{ $v['nama'] }}{{ ($v['aktif'] ?? true) ? '' : ' (nonaktif)' }}
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                        <div class="col-12 col-lg-6">
+                                            <label class="form-label small fw-semibold" for="sw-tanya-jawaban">
+                                                Jawabannya
+                                            </label>
+                                            <select class="form-select" id="sw-tanya-jawaban" wire:model="tanyaJawaban">
+                                                @foreach (['menunggu' => 'Belum menjawab', 'bisa' => 'Bisa', 'tidak' => 'Tidak bisa'] as $kunci => $label)
+                                                    <option value="{{ $kunci }}" @selected($this->tanyaJawaban === $kunci)>{{ $label }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                        <div class="col-12 col-lg-6">
+                                            <label class="form-label small fw-semibold" for="sw-tanya-harga">
+                                                Harga yang disebut vendor
+                                            </label>
+                                            <input type="text" inputmode="numeric" class="form-control orcha-uang"
+                                                id="sw-tanya-harga" wire:model.blur="tanyaHarga"
+                                                placeholder="Kosongkan bila belum menyebut">
+                                            {{-- Kosong dan nol dibedakan di sini juga: vendor yang
+                                                 bilang "bisa" tanpa menyebut harga itu biasa. --}}
+                                            <div class="form-text">
+                                                Dikosongkan berarti <strong>belum menyebut harga</strong>.
+                                            </div>
+                                        </div>
+                                        <div class="col-12 col-lg-6">
+                                            <label class="form-label small fw-semibold" for="sw-tanya-catatan">
+                                                Catatan
+                                            </label>
+                                            <input type="text" class="form-control" id="sw-tanya-catatan"
+                                                wire:model.blur="tanyaCatatan"
+                                                placeholder="mis. bisa tapi tanpa sopir">
+                                        </div>
+                                        <div class="col-12 d-flex flex-wrap gap-2">
+                                            <button type="button" class="dsb-tombol is-utama"
+                                                wire:click="simpanTanya" wire:target="simpanTanya"
+                                                wire:loading.attr="disabled">
+                                                <span wire:loading.remove wire:target="simpanTanya">
+                                                    <i class="bi bi-save"></i><span>Simpan</span>
+                                                </span>
+                                                <span wire:loading wire:target="simpanTanya">
+                                                    <span class="spinner-border spinner-border-sm me-2"
+                                                        role="status" aria-hidden="true"></span>Menyimpan…
+                                                </span>
+                                            </button>
+                                            <button type="button" class="dsb-tombol is-lembut"
+                                                wire:click="tutupBorangTanya">
+                                                <i class="bi bi-x-lg"></i><span>Batal</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                @endif
+
+                                @if ($penawaran !== [])
+                                    <ul class="sw-tanya-daftar">
+                                        @foreach ($penawaran as $t)
+                                            <li class="sw-tanya-baris">
+                                                <div class="sw-tanya-isi">
+                                                    <span class="sw-tanya-nama">{{ $t['vendor'] ?? 'Vendor terhapus' }}</span>
+                                                    <span class="sw-lencana-jawab is-{{ $t['jawaban'] }}">{{ $t['jawaban_label'] }}</span>
+                                                    <span class="sw-tanya-harga">
+                                                        {{-- null disebut apa adanya. "Rp 0" di sini akan
+                                                             dipakai jadi modal dan membuat untung terbaca
+                                                             sebesar seluruh harga sewa. --}}
+                                                        {{ ($t['harga'] ?? null) !== null ? 'Rp '.number_format((int) $t['harga'], 0, ',', '.') : 'harga belum disebut' }}
+                                                    </span>
+                                                    @if (! empty($t['catatan']))
+                                                        <span class="sw-tanya-catatan">{{ $t['catatan'] }}</span>
+                                                    @endif
+                                                </div>
+                                                <div class="sw-tanya-tombol">
+                                                    @if ($t['jawaban'] === 'bisa')
+                                                        <button type="button" class="dsb-tombol is-lembut"
+                                                            wire:click="pakaiPenawaran({{ (int) $t['vendor_id'] }})">
+                                                            <i class="bi bi-check2-square"></i><span>Pakai ini</span>
+                                                        </button>
+                                                    @endif
+                                                    <button type="button" class="dsb-tombol is-lembut"
+                                                        wire:click="bukaBorangTanya({{ (int) $t['vendor_id'] }})">
+                                                        <i class="bi bi-pencil"></i><span>Ubah</span>
+                                                    </button>
+                                                    {{-- Konfirmasi seragam repo: Swal lewat pcek-konfirmasi,
+                                                         judulnya menyebut APA yang dihapus. Dialognya bukan
+                                                         pengamannya — wewenangnya diperiksa di Orcha. --}}
+                                                    <button type="button" class="dsb-tombol is-lembut pcek-konfirmasi"
+                                                        data-action="hapusTanya" data-arg="{{ (int) $t['id'] }}"
+                                                        data-title="Hapus catatan {{ $t['vendor'] ?? 'vendor ini' }}?"
+                                                        data-text="Catatan bahwa vendor ini pernah ditanya akan hilang. Pesanan dan vendor yang terpasang tidak ikut berubah."
+                                                        data-confirm="Ya, hapus" data-icon="warning">
+                                                        <i class="bi bi-trash3"></i><span>Hapus</span>
+                                                    </button>
+                                                </div>
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                @endif
+                            </div>
+                        @endunless
                     </div>
                 </div>
             </div>
