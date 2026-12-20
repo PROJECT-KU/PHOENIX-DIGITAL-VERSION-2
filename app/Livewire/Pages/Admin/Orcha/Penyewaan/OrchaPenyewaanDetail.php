@@ -62,6 +62,38 @@ class OrchaPenyewaanDetail extends Component
     }
 
     /**
+     * Isi borang dari saran katalog unit.
+     *
+     * Modal SELALU diisi — itu yang diminta tombolnya. Vendor hanya diisi kalau
+     * pemilihnya masih kosong: admin yang sudah memilih vendor lain melakukannya
+     * dengan alasan (unit aslinya dipakai pesanan lain, vendornya tidak angkat
+     * telepon), dan tombol yang menimpanya membatalkan keputusan itu tanpa
+     * memberi tahu.
+     *
+     * Tidak menyimpan apa pun. Angkanya masih bisa dikoreksi, dan Simpan tetap
+     * harus ditekan — saran yang langsung tersimpan adalah saran yang tidak
+     * pernah sempat ditolak.
+     */
+    public function pakaiSaranModal(): void
+    {
+        $saran = $this->data['saran_modal'] ?? null;
+
+        if (! is_array($saran) || ($saran['jumlah'] ?? null) === null) {
+            return;
+        }
+
+        $this->modal = number_format((int) $saran['jumlah'], 0, ',', '.');
+
+        $vendorSaran = $saran['vendor']['id'] ?? null;
+
+        if ($vendorSaran !== null && $this->vendorId === '') {
+            $this->vendorId = (string) $vendorSaran;
+        }
+
+        $this->dispatch('order-updated', message: 'Angka katalog dimasukkan. Periksa dulu, lalu tekan Simpan.');
+    }
+
+    /**
      * Simpan vendor pemasok unit dan modal yang dibayarkan kepadanya.
      *
      * Modal kosong dikirim sebagai null, BUKAN nol. Nol berarti gratis;

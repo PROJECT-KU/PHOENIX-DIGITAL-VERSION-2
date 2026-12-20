@@ -196,3 +196,89 @@ test('peladen lama yang belum mengirim rekam jejak tidak melumpuhkan daftarnya',
      */
     expect($isi)->toMatch('/<option value="9"(?![^>]*disabled)[^>]*>\s*CV Rekanan\s*<\/option>/');
 });
+
+/* ------------------- SARAN MODAL DARI KATALOG UNIT ------------------- */
+
+/** Komponen detail dengan borang vendor terbuka, siap dipanggil metodenya. */
+function jvBorang(array $sewa = [], array $vendor = []): \Livewire\Features\SupportTesting\Testable
+{
+    Http::fake([
+        '*/vendor*' => Http::response(['data' => $vendor, 'meta' => []]),
+        '*/penyewaan*' => Http::response(['data' => jvSewa($sewa)]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    return Livewire::actingAs(jvAdmin())
+        ->test(App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaBorangVendor');
+}
+
+test('saran katalog terbit di borang, berikut vendor pemilik unitnya', function () {
+    /*
+     | Sebelum ini borang modal terbuka KOSONG: tidak ada satu pun angka
+     | pembanding sebelum admin menelepon vendor, jadi apa pun yang diketik di
+     | situ tidak bisa dibandingkan dengan apa pun.
+     */
+    $isi = jvBorang(['saran_modal' => [
+        'jumlah' => 600000,
+        'rincian' => [['label' => 'Modal 3 hari', 'keterangan' => '3 × 200.000', 'jumlah' => 600000]],
+        'vendor' => ['id' => 9, 'nama' => 'CV Pemilik Unit', 'aktif' => true],
+    ]])->html();
+
+    expect($isi)->toContain('Menurut katalog unit ini')
+        ->toContain('Rp 600.000')
+        ->toContain('CV Pemilik Unit')
+        // Disebut supaya tombolnya tidak terbaca sebagai "simpan".
+        ->toContain('Ini perkiraan, bukan kesepakatan');
+});
+
+test('tanpa saran katalog, pitanya tidak terbit sama sekali', function () {
+    // Pita kosong terbaca sebagai "katalognya bilang nol", dan nol berarti
+    // unitnya gratis.
+    $isi = jvBorang(['saran_modal' => null])->html();
+
+    expect($isi)->not->toContain('Menurut katalog unit ini');
+});
+
+test('pakai angka ini mengisi borang, tetapi TIDAK menyimpan apa pun', function () {
+    /*
+     | Saran yang langsung tersimpan adalah saran yang tidak pernah sempat
+     | ditolak. Angkanya masih harus bisa dikoreksi, dan Simpan tetap ditekan
+     | sendiri — jadi tombol ini tidak boleh mengirim PATCH apa pun.
+     */
+    jvBorang(['saran_modal' => [
+        'jumlah' => 600000, 'rincian' => [],
+        'vendor' => ['id' => 9, 'nama' => 'CV Pemilik Unit', 'aktif' => true],
+    ]])
+        ->call('pakaiSaranModal')
+        ->assertSet('modal', '600.000')
+        ->assertSet('vendorId', '9');
+
+    Http::assertNotSent(fn ($r) => $r->method() === 'PATCH');
+});
+
+test('saran tidak menimpa vendor yang sudah dipilih admin', function () {
+    /*
+     | Admin yang sudah memilih vendor LAIN melakukannya dengan alasan — unit
+     | aslinya dipakai pesanan lain, atau vendornya tidak angkat telepon.
+     | Tombol yang menimpanya membatalkan keputusan itu tanpa memberi tahu.
+     | Modalnya tetap diisi: itu yang diminta tombolnya.
+     */
+    jvBorang(['saran_modal' => [
+        'jumlah' => 600000, 'rincian' => [],
+        'vendor' => ['id' => 9, 'nama' => 'CV Pemilik Unit', 'aktif' => true],
+    ]])
+        ->set('vendorId', '77')
+        ->call('pakaiSaranModal')
+        ->assertSet('vendorId', '77')
+        ->assertSet('modal', '600.000');
+});
+
+test('tanpa saran, tombolnya tidak mengubah apa-apa', function () {
+    // Muatan Livewire bisa dikirim tanpa pernah melewati tombol yang terbit.
+    // Metodenya harus diam, bukan mengisi "0".
+    jvBorang(['saran_modal' => null])
+        ->set('modal', '')
+        ->call('pakaiSaranModal')
+        ->assertSet('modal', '');
+});

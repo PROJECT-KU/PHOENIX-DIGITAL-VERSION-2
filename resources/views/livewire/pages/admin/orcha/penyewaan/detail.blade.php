@@ -45,6 +45,51 @@ Detail Sewa Kendaraan || lemon
         @media (max-width: 1399.98px) {
             .sw-detail .dsb-rak > .dsb-stat { grid-column: span 6; }
         }
+
+        /* Pita saran katalog di borang vendor.
+
+           Biru, bukan kuning seperti pita "ada yang perlu dibereskan": ini
+           keterangan, bukan peringatan, dan warna yang sama membuat keduanya
+           berhenti berarti. Tombolnya is-lembut, bukan is-utama — satu layar
+           satu tindakan utama, dan tindakan utama di borang ini Simpan. */
+        .sw-saran {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 10px 12px;
+            border: 1px solid #bae6fd;
+            border-radius: 10px;
+            background: #f0f9ff;
+            color: #0c4a6e;
+        }
+
+        /* min-width:0 bukan hiasan: tanpa itu anak flex memakai min-width:auto,
+           dan keterangan panjang melebarkan seluruh borang. */
+        .sw-saran-isi { flex: 1 1 16rem; min-width: 0; }
+
+        .sw-saran-judul {
+            display: block;
+            font-size: .75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: .02em;
+            opacity: .85;
+        }
+
+        .sw-saran-isi b {
+            font-size: 1.0625rem;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+
+        .sw-saran-ket { display: block; font-size: .8125rem; line-height: 1.45; }
+
+        .sw-saran-aksi { flex: 0 0 auto; margin-left: auto; }
+
+        @media (max-width: 575.98px) {
+            .sw-saran-aksi { width: 100%; margin-left: 0; }
+        }
     </style>
 
     <div class="dsb sw-detail">
@@ -362,6 +407,54 @@ Detail Sewa Kendaraan || lemon
                                         unitnya benar-benar gratis.
                                     </div>
                                 </div>
+
+                                {{-- Saran dari katalog unitnya: angka pembanding SEBELUM
+                                     menelepon vendor. Sebelumnya borang ini terbuka kosong
+                                     dan apa pun yang diketik di situ tidak bisa dibandingkan
+                                     dengan apa pun. --}}
+                                @php
+                                    $saranModal = $data['saran_modal'] ?? null;
+
+                                    /*
+                                     | Keterangannya dirangkai di PHP, bukan lewat @if beruntun
+                                     | di dalam kalimat.
+                                     |
+                                     | Bentuk itu sudah dicoba dan RUSAK: Blade tidak mengenali
+                                     | `@endif@if` yang berdempetan tanpa spasi — yang pertama
+                                     | terkompilasi, sisanya tinggal sebagai teks harfiah, dan
+                                     | halamannya mati dengan "unexpected end of file, expecting
+                                     | endif". php -l pada berkas blade TIDAK menangkapnya;
+                                     | yang menangkap adalah php -l pada hasil kompilasinya.
+                                     */
+                                    $saranSyarat = collect([
+                                        $data['durasi_label'] ?? null,
+                                        ! empty($data['luar_kota']) ? 'luar kota' : null,
+                                        ! empty($data['dengan_sopir']) ? 'dengan sopir' : null,
+                                    ])->filter()->implode(', ');
+                                @endphp
+                                @if (is_array($saranModal) && ($saranModal['jumlah'] ?? null) !== null)
+                                    <div class="col-12">
+                                        <div class="sw-saran">
+                                            <div class="sw-saran-isi">
+                                                <span class="sw-saran-judul">Menurut katalog unit ini</span>
+                                                <b>Rp {{ number_format((int) $saranModal['jumlah'], 0, ',', '.') }}</b>
+                                                <span class="sw-saran-ket">
+                                                    untuk {{ $saranSyarat !== '' ? $saranSyarat : 'masa sewa ini' }}.
+                                                    @if (! empty($saranModal['vendor']['nama']))
+                                                        Unitnya tercatat milik
+                                                        <strong>{{ $saranModal['vendor']['nama'] }}</strong>{{ ($saranModal['vendor']['aktif'] ?? true) ? '' : ' (sudah nonaktif)' }}.
+                                                    @endif
+                                                    {{-- Disebut supaya tombolnya tidak terbaca sebagai "simpan". --}}
+                                                    Ini perkiraan, bukan kesepakatan — angkanya masih bisa diubah.
+                                                </span>
+                                            </div>
+                                            <button type="button" class="dsb-tombol is-lembut sw-saran-aksi"
+                                                wire:click="pakaiSaranModal">
+                                                <i class="bi bi-arrow-down-left-square"></i><span>Pakai angka ini</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                @endif
 
                                 <div class="col-12 d-flex flex-wrap gap-2">
                                     <button type="button" class="dsb-tombol is-utama"

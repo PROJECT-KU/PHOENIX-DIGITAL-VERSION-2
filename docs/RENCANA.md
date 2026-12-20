@@ -737,3 +737,24 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
   Seharusnya: dirender dengan beberapa peserta lalu diukur.
   Rugi:      tampilan. Bilahnya sendiri sudah dibulatkan penuh justru untuk
     keadaan berisi itu — tetapi perbaikannya belum dilihat mata.
+
+- **[RINGAN] Penjaga kop PDF (`KopPdfBerulangTest`) GOYAH di suite penuh —
+  lulus/gagal berganti-ganti, dan uji yang gagal bukan yang sama.**
+  Munculkan: `php artisan test` berulang kali. Tercatat tiga nama berbeda
+    pada jalan yang berbeda: "lima lembar cetak Orcha…", "lima lembar daftar
+    berkop ungu…", "enam lembar berkop PT Asthana…". Sendirian
+    (`--filter`) keempatnya lulus empat kali berturut-turut.
+  Terjadi:   `TeksPdf::geometriPerHalaman()` menerima PDF tanpa halaman,
+    lalu `expect($geoKop)->not->toBeEmpty()` merah. Sebabnya bukan tata
+    letak: `cetakUjiKop()` merender 150 paragraf pengganjal lewat dompdf
+    untuk SETIAP lembar, dan di jalan panjang render itu kehabisan sumber
+    daya lalu mengembalikan dokumen kosong.
+  Seharusnya: penjaga yang mengukur kop tidak boleh bergantung pada apakah
+    dompdf sempat menyelesaikan 150 paragraf. Pengganjalnya cukup beberapa
+    halaman, atau hasil render yang kosong dibedakan dari hasil render yang
+    kopnya salah — sekarang keduanya merah dengan pesan yang sama.
+  Rugi:      tidak ada data maupun uang. Yang rusak kepercayaan pada suite:
+    merah yang bukan kemunduran mengajari orang mengabaikan merah.
+  Catatan:   BUKAN kemunduran dari pekerjaan vendor. Terbukti merah juga di
+    HEAD pada kombinasi `--filter=SelectCariOrchaTest|KopPdfBerulangTest|
+    OrchaSewaTest` tanpa berkas uji baru sama sekali.
