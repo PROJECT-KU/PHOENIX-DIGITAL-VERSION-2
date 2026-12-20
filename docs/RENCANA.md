@@ -773,5 +773,12 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
   Rugi:      tidak ada data maupun uang; admin ponsel kehilangan jalan cepat
     ke tab "Belum ada vendor" dan "Belum kembali", dua tab yang paling sering
     dipakai.
-  Catatan:   pre-existing, bukan dari perapian baris tabel. Tidak dikerjakan
-    sekarang supaya satu putaran QA tidak melebar.
+  Catatan:   pre-existing, bukan dari perapian baris tabel.
+  SELESAI 20 Des 2026 — dikerjakan bersama "tabelnya jangan perlu digeser",
+    karena keduanya cacat yang sama: sesuatu yang harus digeser dulu supaya
+    terbaca. Deretnya kini petak auto-fill (bukan flex-wrap: pada flex baris
+    terakhir yang isinya satu MELAR selebar kartu, dan "Batal" sendirian
+    terbaca seperti pengumuman). Terukur di 360/390/480/640/767px: tujuh pil
+    terlihat tujuh, geser 0, label tidak ada yang meluber. Kabut penanda
+    "masih ada lagi ke kanan" ikut dibuang — ia mengakui masalahnya tanpa
+    menyelesaikannya. Dijaga `GayaOrchaSampaiTest`.

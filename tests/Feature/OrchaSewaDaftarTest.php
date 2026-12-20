@@ -671,9 +671,7 @@ test('patokan lebar hanya berlaku saat barisnya benar-benar tabel', function () 
      | sel tanggal dan tagihan akan terjepit jadi satu titik. Jadi aturannya
      | wajib duduk di dalam media query, bukan di luar.
      */
-    $isi = Livewire::actingAs(swAdmin())->test(OrchaPenyewaanList::class)->html();
-
-    expect($isi)->toMatch('/@media \(min-width: 768px\)\s*\{[^@]*width:\s*1%/s');
+    expect(swBlok('@media (min-width: 768px)'))->toMatch('/width:\s*1%/');
 });
 
 test('kolom yang disembunyikan punya salinannya, termasuk nama unitnya', function () {
@@ -696,20 +694,35 @@ test('kolom yang disembunyikan punya salinannya, termasuk nama unitnya', functio
     $isi = Livewire::actingAs(swAdmin())->test(OrchaPenyewaanList::class)->html();
 
     // Salinan unitnya ada, dan ia memang di dalam baris meta yang samar.
-    expect($isi)->toMatch('/class="dsb-tabel-samar"[^>]*>.*?Bus OH 1526/s');
+    // Kelasnya sendiri, bukan .dsb-tabel-samar polos: ia harus bisa
+    // disingkirkan sendirian saat kolom Kendaraan terbit kembali.
+    expect($isi)->toMatch('/class="dsb-tabel-samar sw-salin-unit"[^>]*>.*?Bus OH 1526/s');
 });
 
 test('salinan tanggal hanya terbit saat kolom Dipakai benar-benar hilang', function () {
     /*
-     | .dsb-tabel-samar terbit di 768–1199,98px, tetapi kolom Dipakai
-     | (.k-sedang) baru menghilang di bawah 992px. Tanpa kelas pembatasnya,
-     | pada 992–1199,98px tanggalnya tertulis DUA KALI berdampingan — sekali
-     | di salinan, sekali di kolomnya sendiri yang masih tampil.
+     | Tuntutannya tidak berubah — tanggal tidak boleh tertulis dua kali
+     | berdampingan — tetapi yang menjaganya sudah berganti, dan itu perlu
+     | dicatat di sini supaya uji berikutnya tidak memulihkan bentuk lamanya.
+     |
+     | Dulu: @media (min-width: 992px). Ia menebak kapan kolom Dipakai hilang
+     | dari lebar LAYAR, padahal yang menentukan lebar KARTU — dan pada 1200px
+     | kartunya justru menyempit karena sidebar terbit. Tebakan itu meleset
+     | tepat di lebar yang paling banyak dipakai.
+     |
+     | Sekarang: satu blok @container menyalakan kolomnya dan memadamkan
+     | salinannya sekaligus, jadi keduanya tidak bisa bergeser sendiri-sendiri.
      */
     $isi = Livewire::actingAs(swAdmin())->test(OrchaPenyewaanList::class)->html();
 
-    expect($isi)->toContain('sw-salin-dipakai')
-        ->toMatch('/@media \(min-width: 992px\)\s*\{\s*\.sw-tabel \.sw-salin-dipakai\s*\{\s*display:\s*none/s');
+    expect($isi)->toContain('sw-salin-dipakai');
+
+    $lima = swBlokContainer(980);
+    expect($lima)->toMatch('/\.sw-tabel \.sw-salin-dipakai\s*\{\s*display:\s*none/')
+        ->and($lima)->toMatch('/\.sw-tabel \.k-sedang\s*\{\s*display:\s*revert/');
+
+    // Dan bentuk lamanya benar-benar pergi, bukan sekadar tertimpa.
+    expect($isi)->not->toMatch('/@media \(min-width: 992px\)\s*\{\s*\.sw-tabel \.sw-salin-dipakai/');
 });
 
 test('salinan penanda vendor tidak memakai kelas yang menimpa display-nya', function () {
@@ -724,4 +737,193 @@ test('salinan penanda vendor tidak memakai kelas yang menimpa display-nya', func
     $isi = Livewire::actingAs(swAdmin())->test(OrchaPenyewaanList::class)->html();
 
     expect($isi)->not->toContain('dsb-tabel-samar sw-vendor');
+});
+
+/*
+ |--------------------------------------------------------------------------
+ | Tabelnya tidak boleh perlu DIGESER ke samping
+ |--------------------------------------------------------------------------
+ |
+ | Cacat yang dijaga di bawah ini lolos dari putaran QA sebelumnya, dan lolos
+ | karena alat ukurnya menanyakan hal yang salah: ia memeriksa gulir HALAMAN,
+ | sementara gulirnya ada di dalam .dsb-tabel-bungkus. Tujuh angka bersih,
+ | tabel tetap tidak muat. Terukur pada potret statis sesudah itu:
+ |
+ |     layar 768px  → kartu 681px, tabel 726px → geser  45px
+ |     layar 1024px → kartu 929px, tabel 1033px → geser 104px
+ |     layar 1200px → kartu 800px, tabel 1248px → geser 448px
+ |     layar 1366px → kartu 964px, tabel 1248px → geser 284px
+ |     layar 1440px → kartu 1038px, tabel 1248px → geser 210px
+ |
+ | Yang digeser keluar layar selalu bagian paling kanan: kolom Aksi, yaitu
+ | satu-satunya tombol yang dipunyai baris itu.
+ */
+
+/** Berkas Blade layar ini, diturunkan dari kelasnya — bukan jalur yang diketik. */
+function swSumber(): string
+{
+    return file_get_contents(
+        resource_path('views/livewire/pages/admin/orcha/penyewaan/index.blade.php')
+    );
+}
+
+/**
+ * Isi satu blok CSS { … } yang dibuka oleh $penanda, kurung dalamnya ikut.
+ *
+ * Dipakai supaya uji ini menanyakan "aturan ini ADA DI DALAM blok itu",
+ * bukan "teksnya berdekatan". Pola lama memakai [^@]* untuk memaksa
+ * kedekatan, dan pola itu patah begitu sebuah @container disisipkan di
+ * tengah blok — merah tanpa satu pun cacat.
+ */
+function swBlok(string $penanda): string
+{
+    $sumber = swSumber();
+    $awal = strpos($sumber, $penanda);
+
+    expect($awal)->not->toBeFalse("Blok \"{$penanda}\" tidak ada.");
+
+    $buka = strpos($sumber, '{', $awal);
+    $dalam = 1;
+    $i = $buka + 1;
+    while ($dalam > 0 && $i < strlen($sumber)) {
+        $dalam += ($sumber[$i] === '{') - ($sumber[$i] === '}');
+        $i++;
+    }
+
+    return substr($sumber, $buka, $i - $buka);
+}
+
+/** Isi blok @container swtabel dengan ambang $ambang. */
+function swBlokContainer(int $ambang): string
+{
+    return swBlok("@container swtabel (min-width: {$ambang}px)");
+}
+
+test('kolom dilepas menurut lebar kartu, bukan lebar layar', function () {
+    /*
+     | Akar cacatnya satu kalimat: sidebar terbit pada 1200px dan kolom
+     | Kendaraan (.k-lebar) terbit pada lebar yang SAMA, karena aturannya
+     | @media (max-width: 1199.98px). Jadi di 1200px tabel kehilangan 129px
+     | ruang dan menambah kolom 215px dalam satu langkah.
+     |
+     | Lebar layar tidak pernah bisa menjawab "muat atau tidak"; yang bisa
+     | cuma lebar kartunya. Karena itu @container, dan karena itu pembungkusnya
+     | harus benar-benar menjadi wadah ukur — tanpa container-type, seluruh
+     | blok @container di bawahnya diam-diam tidak pernah menyala.
+     */
+    $sumber = swSumber();
+
+    expect($sumber)->toContain('class="dsb-tabel-bungkus sw-bungkus"')
+        ->and($sumber)->toMatch('/\.sw-bungkus\s*\{[^}]*container-type:\s*inline-size/')
+        ->and($sumber)->toMatch('/\.sw-bungkus\s*\{[^}]*container-name:\s*swtabel/');
+});
+
+test('tiap kolom yang terbit MENYINGKIRKAN salinannya di baris meta, di blok yang sama', function () {
+    /*
+     | Dua tempat untuk satu keterangan adalah dua keterangan yang suatu saat
+     | berbeda — dan di sini sudah terjadi: pada 992–1199,98px tanggalnya
+     | tertulis dua kali berdampingan, sementara pada 1024px nama unitnya
+     | tidak ada di mana pun.
+     |
+     | Yang menjamin itu tidak terulang bukan nilai ambangnya, melainkan
+     | letaknya: kolom dan salinannya WAJIB diputuskan oleh blok yang sama.
+     | Dipisah ke dua aturan, keduanya akan bergeser sendiri-sendiri.
+     */
+    $lima = swBlokContainer(980);
+    expect($lima)->toContain('.k-sedang')
+        ->and($lima)->toContain('.sw-salin-dipakai');
+
+    $enam = swBlokContainer(1180);
+    expect($enam)->toContain('.k-lebar')
+        ->and($enam)->toContain('.sw-salin-unit')
+        // Penanda vendor tinggal di kolom Kendaraan, jadi ia ikut kolom itu.
+        ->and($enam)->toContain('.sw-salin-vendor');
+});
+
+test('tidak ada @media yang memutuskan kapan salinan terbit', function () {
+    /*
+     | Aturan lama: @media (min-width: 992px) { .sw-salin-dipakai { … } }.
+     | Ia menebak kapan kolom Dipakai hilang dari lebar LAYAR, dan tebakan itu
+     | meleset persis di lebar tempat sidebar mengubah lebar kartunya.
+     |
+     | Uji ini menolak kelas kembalinya aturan semacam itu, bukan satu nilai
+     | 992px-nya: yang salah bentuknya, bukan angkanya.
+     */
+    $sumber = swSumber();
+
+    foreach (['sw-salin-dipakai', 'sw-salin-unit'] as $salinan) {
+        // Lebih dulu: salinannya memang ada. Tanpa ini penjaganya lolos
+        // hampa — kelas yang dihapus seluruhnya akan membuat setiap
+        // pemeriksaan di bawah benar tanpa memeriksa apa pun.
+        expect($sumber)->toContain($salinan);
+
+        // Satu-satunya aturan @media yang boleh menyebutnya aturan ponsel,
+        // yang justru MEMATIKAN seluruh baris samar di bawah 767,98px.
+        preg_match_all('/@media \(([^)]+)\)[^{]*\{(?:[^{}]|\{[^{}]*\})*\.sw-tabel \.'.$salinan.'/s', $sumber, $cocok);
+
+        foreach ($cocok[1] as $syarat) {
+            expect($syarat)->toBe('min-width: 768px',
+                "Salinan .{$salinan} diputuskan oleh @media ({$syarat}), bukan oleh lebar kartunya.");
+        }
+    }
+});
+
+test('lantai 720px milik tabel dasbor dilepas, dan kolom pertama tidak melar lagi', function () {
+    /*
+     | Dua angka yang masing-masing sendirian membuat tabelnya tidak muat:
+     |
+     | 1. .dsb-tabel { min-width: 720px } dari sistem desain. Bentuk tersempit
+     |    layar ini cuma butuh 649px, sementara kartunya pada layar 768px
+     |    menyediakan 681px — jadi 720px itu sendiri yang digeser, 39px.
+     | 2. min-width 340px pada kolom pertama. Diukur saat kolom Dipakai masih
+     |    ikut berdesakan; sesudah kolom itu pindah ke baris meta, 340px cuma
+     |    menahan tabel supaya tidak muat.
+     */
+    $sumber = swSumber();
+
+    expect($sumber)->toMatch('/\.sw-tabel\s*\{\s*min-width:\s*0;/');
+
+    preg_match('/\.sw-tabel th:first-child, \.sw-tabel td:first-child \{ min-width: (\d+)px/', $sumber, $m);
+    expect($m)->not->toBeEmpty()
+        ->and((int) $m[1])->toBeLessThanOrEqual(280);
+});
+
+test('ambang enam kolom lebih tinggi daripada ambang lima kolom', function () {
+    /*
+     | Terbalik atau sama, kolom Kendaraan akan terbit sebelum kolom Dipakai —
+     | padahal Kendaraan yang paling lebar. Urutan inilah isi sebenarnya dari
+     | kedua ambang itu; nilainya boleh disetel ulang sesudah diukur lagi,
+     | urutannya tidak.
+     |
+     | Jaraknya juga dijaga: ambang yang kurang dari lebar yang dibutuhkan
+     | bukan toleransi, melainkan cacat yang sama dalam ukuran kecil — ambang
+     | 960px pernah dipakai dan pada layar 1366px kartunya 964px, lolos ambang
+     | tapi tetap kurang 9px.
+     */
+    $sumber = swSumber();
+    preg_match_all('/@container swtabel \(min-width: (\d+)px\)/', $sumber, $m);
+
+    $ambang = array_map('intval', $m[1]);
+
+    expect($ambang)->toHaveCount(2)
+        ->and($ambang[1])->toBeGreaterThan($ambang[0])
+        // Lima kolom terukur 973px, enam kolom 1173px.
+        ->and($ambang[0])->toBeGreaterThanOrEqual(973)
+        ->and($ambang[1])->toBeGreaterThanOrEqual(1173);
+});
+
+test('aturan wadah tidak menyentuh bentuk kartu di ponsel', function () {
+    /*
+     | Di bawah 768px barisnya bukan tabel lagi melainkan kartu bertumpuk, dan
+     | di sana .k-lebar/.k-sedang justru HARUS tampil sebagai baris berlabel.
+     | Kalau aturan "sembunyikan dulu" bocor ke bawah 768px, kartu ponsel
+     | kehilangan nama unit DAN tanggalnya sekaligus — tanpa satu pun salinan,
+     | karena salinannya memang dimatikan di sana.
+     */
+    $blok = swBlok('@media (min-width: 768px)');
+
+    expect($blok)->toContain('.sw-bungkus { container-type: inline-size')
+        ->and($blok)->toMatch('/\.sw-tabel \.k-lebar, \.sw-tabel \.k-sedang \{ display: none/')
+        ->and($blok)->toContain('@container swtabel (min-width: 980px)')
+        ->and($blok)->toContain('@container swtabel (min-width: 1180px)');
 });

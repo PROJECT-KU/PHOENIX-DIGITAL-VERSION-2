@@ -92,7 +92,23 @@
     }
     .pt-kartu-teks { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; }
     .pt-kartu-angka { font-size: 1.2rem; font-weight: 800; line-height: 1.1; color: #1c1f26; font-variant-numeric: tabular-nums; }
-    .pt-kartu-label { font-size: .76rem; font-weight: 700; line-height: 1.25; color: #64748b; white-space: nowrap; }
+    /* Label BOLEH melipat, dan itu koreksi — dulunya white-space: nowrap.
+
+       nowrap pada petak grid minmax(0, 1fr) tidak membuat petaknya melebar;
+       ia membuat tulisannya KELUAR dari kartunya dan menimpa label tetangga.
+       Terukur di layar Sewa Kendaraan pada 1200px, tujuh pil dalam kartu
+       selebar ~660px: enam label meluber dan empat pasang benar-benar
+       bertindihan — "Baru masukSudah dijawabaru bayar DPedang dipakai".
+       Pada 1280px masih tiga pasang. Yang hilang bukan kerapiannya: label
+       itu satu-satunya yang menyebut angka di atasnya menghitung apa.
+
+       break-word, bukan anywhere: satu kata yang memang lebih lebar daripada
+       kartunya baru dipenggal sebagai jalan terakhir, bukan setiap kata
+       dipenggal begitu baris pertama penuh. */
+    .pt-kartu-label {
+        font-size: .76rem; font-weight: 700; line-height: 1.25; color: #64748b;
+        overflow-wrap: break-word;
+    }
     .pt-kartu-tab.is-nol .pt-kartu-angka { color: #cbd5e1; }
     .pt-kartu-tab.is-aktif {
         background: color-mix(in srgb, var(--c) 8%, #fff); border-color: color-mix(in srgb, var(--c) 45%, #fff);
@@ -104,31 +120,42 @@
     @media (hover: hover) and (pointer: fine) {
         .pt-kartu-tab:not(.is-aktif):hover { background: #fff; border-color: color-mix(in srgb, var(--c) 30%, #fff); transform: translateY(-1px); }
     }
-    /* Layar sempit: kartu mendatar yang bisa digulir, bukan tumpukan panjang. */
+    /* Layar sempit: kartu MEMBUNGKUS ke baris berikutnya, tidak digulir.
+
+       Dulu di sini satu jalur mendatar yang bisa digeser, lengkap dengan
+       kabut penanda di tepi kanannya. Bentuk itu dibuang, dan alasannya
+       terukur pada daftar Sewa Kendaraan di 390px: dari tujuh pil, yang
+       terlihat cuma "Semua", "Baru masuk", dan separuh "Sudah dijawab".
+       Empat sisanya — termasuk "Belum ada vendor" dan "Belum kembali",
+       dua yang paling sering dituju — baru ada kalau seseorang menggesernya.
+
+       Pil yang harus dicari dengan menggeser sama saja dengan tidak ada.
+       Dan yang hilang bersamanya bukan cuma namanya: ANGKA di sebelah nama
+       itulah isi utamanya, satu-satunya yang menjawab "ada pekerjaan di sana
+       atau tidak" tanpa menekan apa pun dulu. Kabut penanda tadi mengakui
+       masalahnya tanpa menyelesaikannya — ia memberi tahu ada yang
+       tersembunyi, bukan menampilkannya.
+
+       Yang ditukar cuma tinggi: tiga baris pil menggantikan satu jalur yang
+       setengah isinya di luar layar. Menggulir ke bawah memang sudah menjadi
+       cara orang membaca halaman; menggulir ke samping tidak. */
     @media (max-width: 767.98px) {
-        .pt-kartu-deret {
-            display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
-            margin: 0 -12px; padding: 0 12px 2px; -webkit-overflow-scrolling: touch;
-        }
-        .pt-kartu-deret::-webkit-scrollbar { display: none; }
-        .pt-kartu-tab { flex: 0 0 104px; min-height: 96px; scroll-snap-align: start; }
+        /* Tetap petak, cuma jumlah kolomnya yang dihitung sendiri oleh
+           browser: --n (tujuh) tidak muat di ponsel mana pun.
 
-        /* Tanda bahwa deretnya masih berlanjut ke kanan.
+           auto-fill, BUKAN flex-wrap. Keduanya sama-sama membungkus, tapi
+           pada flex baris terakhir yang isinya satu akan MELAR selebar
+           kartunya — "Batal" sendirian terbaca seperti pengumuman, bukan
+           seperti salah satu dari tujuh pilihan yang setara. Dengan petak,
+           kolomnya tetap selebar yang lain dan sisanya kosong begitu saja,
+           persis seperti baris terakhir daftar mana pun.
 
-           Bilah gulungnya sengaja disembunyikan, dan tanpa penggantinya kartu
-           terakhir terpotong rata di tepi layar — terbaca sebagai "memang
-           cuma segitu", bukan sebagai "masih ada lagi, geser". Kabut tipis
-           ini satu-satunya petunjuknya. Dipasang di sistem desain, bukan di
-           satu layar: tiap layar yang memakai deret ini punya cacat yang sama.
-
-           pointer-events: none — kalau tidak, kabutnya menelan sentuhan pada
-           kartu di bawahnya dan tab paling kanan tidak bisa ditekan. */
-        .pt-grup { position: relative; }
-        .pt-grup::after {
-            content: ''; position: absolute; top: 0; right: 0; bottom: 0; width: 26px;
-            pointer-events: none; border-radius: 0 18px 18px 0;
-            background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff 78%);
-        }
+           minmax(104px, 1fr) + min-width: 0 pada kartunya: tanpa itu nama
+           terpanjang ("Belum ada vendor") menolak menyusut di bawah lebar
+           katanya dan deretnya melebarkan dirinya sendiri — gulir mendatar
+           yang sama, lewat pintu lain. */
+        .pt-kartu-deret { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+        .pt-kartu-tab { min-width: 0; min-height: 96px; }
     }
 </style>
 @endonce

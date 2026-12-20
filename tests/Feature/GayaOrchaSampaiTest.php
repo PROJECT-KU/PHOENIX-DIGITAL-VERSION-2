@@ -154,6 +154,82 @@ test('kartu status Master Harga dan Pesanan Toko memakai satu definisi', functio
     }
 });
 
+test('label pil berangka boleh melipat, tidak boleh menimpa tetangganya', function () {
+    /*
+     | white-space: nowrap pada petak grid minmax(0, 1fr) tidak membuat
+     | petaknya melebar — ia membuat tulisannya KELUAR dari kartunya dan
+     | menimpa label di sebelahnya.
+     |
+     | Terukur di layar Sewa Kendaraan, tujuh pil dalam kartu selebar ~660px:
+     |
+     |     layar 1200px → 6 label meluber, 4 pasang bertindihan
+     |     layar 1280px → 4 label meluber, 3 pasang bertindihan
+     |     layar 1366px → 2 label meluber
+     |
+     | Yang terbaca di 1200px: "Baru masukSudah dijawabaru bayar DPedang
+     | dipakai". Label itu satu-satunya yang menyebut angka di atasnya
+     | menghitung apa, jadi yang hilang bukan kerapiannya.
+     |
+     | Dijaga di sistem desainnya, bukan di satu layar: tiap layar yang
+     | memakai deret ini punya cacat yang sama, dan Pesanan Toko, Master
+     | Harga, Pembayaran serta Pendaftaran Trip semuanya memakainya.
+     */
+    $gaya = file_get_contents(
+        resource_path('views/livewire/pages/admin/partials/kartu-tab-gaya.blade.php')
+    );
+
+    preg_match('/\.pt-kartu-label\s*\{(.*?)\}/s', $gaya, $m);
+
+    expect($m)->not->toBeEmpty()
+        ->and($m[1])->not->toContain('nowrap')
+        // Satu kata yang memang lebih lebar daripada kartunya tetap harus
+        // menyerah, kalau tidak nowrap cuma berpindah nama.
+        ->and($m[1])->toContain('overflow-wrap');
+});
+
+test('deret pil di ponsel membungkus, tidak digulir mendatar', function () {
+    /*
+     | Terukur pada daftar Sewa Kendaraan di 390px, sebelum diperbaiki: dari
+     | tujuh pil yang terlihat cuma "Semua", "Baru masuk", dan separuh
+     | "Sudah dijawab". Empat sisanya — termasuk "Belum ada vendor" dan
+     | "Belum kembali", dua yang paling sering dituju — baru ada kalau ada
+     | yang menggesernya.
+     |
+     | Alat ukur TIDAK menangkapnya: gulirnya di dalam kartu, jadi
+     | `gulirMendatar` halaman tetap 0 dan layarnya lolos sebagai bersih.
+     | Itu sebabnya penjaganya di sini, membaca aturannya langsung.
+     |
+     | Sesudah diperbaiki, terukur di 360/390/480/640/767px: tujuh pil
+     | terlihat tujuh, geser 0 di ketiga deret.
+     */
+    $gaya = file_get_contents(
+        resource_path('views/livewire/pages/admin/partials/kartu-tab-gaya.blade.php')
+    );
+
+    preg_match('/@media \(max-width: 767\.98px\)\s*\{(.*?)\n    \}/s', $gaya, $m);
+    expect($m)->not->toBeEmpty('Aturan ponsel untuk deret pil tidak ada.');
+
+    /*
+     | Komentarnya dibuang lebih dulu, dan itu bukan kerapian.
+     |
+     | Versi pertama penjaga ini memeriksa 'auto-fill' pada SELURUH isi
+     | blok, dan uji mutasi membuktikan ia tidak menggigit: aturannya
+     | dikembalikan ke repeat(var(--n), …) dan ujinya tetap hijau, karena
+     | kata "auto-fill" masih tertulis di komentar yang menjelaskan aturan
+     | itu. Penjaga yang mencocok prosanya sendiri selalu lulus.
+     */
+    $aturan = preg_replace('#/\*.*?\*/#s', '', $m[1]);
+
+    expect($aturan)->not->toContain('overflow-x')
+        ->and($aturan)->not->toContain('scroll-snap')
+        // Kolomnya dihitung sendiri; --n (tujuh) tidak muat di ponsel mana pun.
+        ->and($aturan)->toMatch('/\.pt-kartu-deret \{[^}]*grid-template-columns:\s*repeat\(auto-fill/');
+
+    // Kabut penanda "masih ada lagi ke kanan" ikut pergi: ia mengakui
+    // masalahnya tanpa menyelesaikannya, dan kini tidak ada yang tersembunyi.
+    expect($gaya)->not->toContain('.pt-grup::after');
+});
+
 test('kolom tabel tidak disembunyikan lewat nomor urutnya', function () {
     /*
      | Nomor kolom adalah patokan yang diam-diam berubah arti.

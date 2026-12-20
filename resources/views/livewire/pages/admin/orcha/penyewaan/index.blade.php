@@ -220,7 +220,7 @@ Sewa Kendaraan Masuk || lemon
         /* Pil status dibuat selebar kolomnya, bukan selebar isinya: sederet
            pil yang panjangnya berbeda-beda terbaca sebagai daftar yang
            berantakan, padahal isinya cuma satu kata. */
-        .sw-tabel .orcha-status-ringkas { min-width: 128px; }
+        .sw-tabel .orcha-status-ringkas { min-width: 112px; }
 
         /* ===== HP =====
            TIDAK ada kolom yang disembunyikan lewat :nth-child.
@@ -265,15 +265,11 @@ Sewa Kendaraan Masuk || lemon
            yang tidak nyambung. Ia juga yang menaikkan tinggi seluruh barisnya. */
         .sw-wa { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 
-        /* Salinan "Dipakai" hanya saat kolomnya BENAR-BENAR hilang.
-
-           .dsb-tabel-samar terbit di 768–1199,98px, tetapi kolom Dipakai
-           (.k-sedang) baru menghilang di bawah 992px. Tanpa aturan ini,
-           pada 992–1199,98px tanggalnya tertulis dua kali berdampingan —
-           sekali di salinan, sekali di kolomnya sendiri yang masih tampil. */
-        @media (min-width: 992px) {
-            .sw-tabel .sw-salin-dipakai { display: none !important; }
-        }
+        /* Salinan kolom diurus bersama kolomnya di blok @container di bawah:
+           keduanya harus berpatokan pada hal yang SAMA, kalau tidak ada lebar
+           yang menulis tanggalnya dua kali dan lebar lain yang tidak menulisnya
+           sama sekali. Dulu di sini ada aturan @media (min-width: 992px) yang
+           menebak kapan kolomnya hilang; tebakan itulah yang salah. */
 
         /* Salinan penanda vendor mewarisi warna peringatannya, TIDAK display-nya.
 
@@ -311,6 +307,74 @@ Sewa Kendaraan Masuk || lemon
            melainkan kartu berlabel, dan width pada anak flex di sana
            menyusutkan selnya alih-alih kolomnya. */
         @media (min-width: 768px) {
+            /* ===== Kolom dilepas menurut lebar KARTUNYA, bukan lebar layar ====
+
+               Ini cacat yang paling mahal di layar ini, dan @media tidak akan
+               pernah bisa memperbaikinya. Terukur pada potret statis:
+
+                   layar  1024px → kartu 929px
+                   layar  1200px → kartu 800px   ← MENYEMPIT
+                   layar  1366px → kartu 964px
+                   layar  1440px → kartu 1038px
+
+               Kartunya MENYUSUT 129px saat layar MELEBAR dari 1024 ke 1200,
+               karena di situlah sidebar terbit. Dan persis di lebar itu juga
+               bahasa rupa dasbor mengembalikan kolom Kendaraan (.k-lebar,
+               min 215px), sebab aturannya @media (max-width: 1199.98px).
+               Jadi pada 1200px tabel kehilangan 129px ruang dan menambah satu
+               kolom 215px dalam satu langkah: butuh 1248px di dalam 800px, dan
+               448px paling kanan — SELURUH kolom Aksi, satu-satunya tombol
+               baris ini — hanya bisa dicapai dengan menggeser tabel ke samping.
+               Terukur di lima lebar: geser 45 / 104 / 448 / 284 / 210px.
+
+               Yang menentukan muat atau tidak adalah lebar KARTU, dan hanya
+               @container yang bisa menanyakannya. Ambangnya bukan selera,
+               melainkan jumlah min-width kolom yang tampil pada bentuk itu
+               (diukur, lihat tiap angka di bawah).
+
+               revert, bukan table-cell: .k-sedang juga dipakai pada <span>
+               label di dalam tombol Aksi — label itu ikut hilang saat kolom
+               tanggalnya hilang, dan itu memang yang diinginkan (tombolnya
+               tinggal ikon, 178px → 68px). table-cell akan merusak span-nya. */
+            .sw-bungkus { container-type: inline-size; container-name: swtabel; }
+
+            /* Bawaan di >=768px: dua kolom terlebar DILEPAS, salinannya yang
+               berdiri. Bentuk tersempit — Penyewa + Tagihan + Keadaan + tombol
+               ikon — butuh 649px, dan kartu tersempit yang masih berbentuk
+               tabel (layar 768px) menyediakan 681px. */
+            .sw-tabel .k-lebar, .sw-tabel .k-sedang { display: none; }
+            .sw-tabel .dsb-tabel-samar { display: inline-flex; }
+
+            /* Lantai 720px milik tabel dasbor dilepas di layar ini.
+
+               Angka itu menjaga tabel enam kolom supaya kolomnya tidak remuk,
+               dan benar untuk tabel yang kolomnya tetap. Di sini kolomnya
+               dilepas lebih dulu, jadi bentuk tersempit cuma butuh 649px —
+               sementara lantainya memaksa 720px ke dalam kartu selebar 681px
+               pada layar 768px. Terukur: geser 39px, persis selisihnya, dan
+               satu-satunya yang digeser adalah lantai itu sendiri. */
+            .sw-tabel { min-width: 0; }
+
+            /* Lima kolom butuh 280+198+147+170+178 = 973px — diukur, bukan
+               dijumlah dari min-width (pil keadaan 112px duduk di dalam sel
+               ber-padding 14px, jadi kolomnya 170px). Ambangnya 980px: pernah
+               960px, dan pada layar 1366px kartunya 964px — lolos ambang,
+               tetap kurang 9px. Ambang yang lebih rendah daripada kebutuhannya
+               bukan toleransi, melainkan cacat yang sama dalam ukuran kecil. */
+            @container swtabel (min-width: 980px) {
+                .sw-tabel .k-sedang { display: revert; }
+                .sw-tabel .sw-salin-dipakai { display: none; }
+            }
+
+            /* Enam kolom butuh 973+200 = 1173px. Di bawah itu nama unit dan
+               penanda "vendor belum dicarikan" pindah ke baris meta — bukan
+               lenyap: itu janji bahasa rupa dasbor, dan melanggarnya pernah
+               membuat nama unit tidak ada di mana pun pada 1024px. */
+            @container swtabel (min-width: 1180px) {
+                .sw-tabel .k-lebar { display: revert; }
+                .sw-tabel .sw-salin-unit, .sw-tabel .sw-salin-vendor { display: none; }
+            }
+
             .sw-tabel th.k-sedang, .sw-tabel td.k-sedang,
             .sw-tabel th.k-tagihan, .sw-tabel td.k-tagihan,
             .sw-tabel th.k-keadaan, .sw-tabel td.k-keadaan,
@@ -319,8 +383,16 @@ Sewa Kendaraan Masuk || lemon
             /* Nama unit "Medium Bus Pariwisata" + barisan metanya patah tiga
                baris pada 165px. 215px memuat metanya dalam dua baris, dan
                sisanya tetap mengalir ke kolom Penyewa karena kolom lain sudah
-               menyusut ke isinya. */
-            .sw-tabel th.k-lebar, .sw-tabel td.k-lebar { min-width: 215px; }
+               menyusut ke isinya.
+
+               200px, turun dari 215px: enam kolom butuh 973+215 = 1188px,
+               sementara kartu pada layar 1600px — layar terlebar yang lazim
+               dipakai di kantor ini — cuma 1198px. Selisih 10px itu akan
+               memutuskan kolom Kendaraan terbit atau tidak, dan memutuskannya
+               dengan cara yang tidak bisa ditebak siapa pun yang membaca
+               kodenya. 200px membuat kebutuhannya 1173px, jadi ambang 1180px
+               punya jarak yang sama dengan ambang lima kolom. */
+            .sw-tabel th.k-lebar, .sw-tabel td.k-lebar { min-width: 200px; }
 
             /* Kolom pertama dipatok, karena width:1% saja tidak cukup.
 
@@ -330,12 +402,13 @@ Sewa Kendaraan Masuk || lemon
                bisa patah. Hasilnya di 1024px kolom pertama cuma ~245px dan
                salinan unitnya pecah dua baris.
 
-               340px bukan angka selera. Diukur di 1024px dengan tiga baris
-               contoh: 260px → tinggi baris 160/160/117, 300px → 141/160/117,
-               340px → 117/117/97, dan 380px maupun 420px tidak memperbaikinya
-               lagi. Jadi 340px titik jenuhnya — dipakai yang terkecil supaya
-               kolom lain kehilangan ruang sesedikit mungkin. */
-            .sw-tabel th:first-child, .sw-tabel td:first-child { min-width: 340px; }
+               280px, turun dari 340px. 340px diukur saat kolom Dipakai masih
+               ikut berdesakan di 1024px; sesudah kolom itu pindah ke baris meta
+               menurut lebar kartunya, desakan itu tidak ada lagi, dan 340px
+               berubah dari penyelamat jadi 60px yang menahan tabel supaya tidak
+               muat. Yang dijaga 280px tetap sama: nomor WhatsApp dan kode
+               pesanan tidak patah. */
+            .sw-tabel th:first-child, .sw-tabel td:first-child { min-width: 280px; }
         }
 
         .sw-aksi { display: inline-flex; align-items: center; gap: 7px; justify-content: flex-end; }
@@ -665,7 +738,7 @@ Sewa Kendaraan Masuk || lemon
                             </p>
                         </div>
                     @else
-                        <div class="dsb-tabel-bungkus">
+                        <div class="dsb-tabel-bungkus sw-bungkus">
                             <table class="dsb-tabel sw-tabel">
                                 <thead>
                                     <tr>
@@ -737,7 +810,7 @@ Sewa Kendaraan Masuk || lemon
                                                                  Jadi salinan unit yang duduk di sini, dan salinan
                                                                  tanggal diberi kelasnya sendiri supaya hanya terbit
                                                                  saat kolom Dipakai benar-benar hilang. --}}
-                                                            <span class="dsb-tabel-samar"><i class="bi bi-truck-front"></i>{{ $baris['kendaraan']['nama'] }} · {{ $baris['kendaraan']['transmisi'] }} · {{ $baris['durasi_label'] }}</span>
+                                                            <span class="dsb-tabel-samar sw-salin-unit"><i class="bi bi-truck-front"></i>{{ $baris['kendaraan']['nama'] }} · {{ $baris['kendaraan']['transmisi'] }} · {{ $baris['durasi_label'] }}</span>
                                                             {{-- Penanda vendor ikut hilang bersama kolomnya, dan itu
                                                                  penanda yang menuntut tindakan — bukan keterangan. --}}
                                                             @if (! ($baris['milik_sendiri'] ?? false)
