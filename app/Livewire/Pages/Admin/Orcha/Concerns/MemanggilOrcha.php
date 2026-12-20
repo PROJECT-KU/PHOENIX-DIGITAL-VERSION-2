@@ -306,11 +306,29 @@ trait MemanggilOrcha
      * access array offset on int". Borang armada tidak boleh jatuh hanya
      * karena daftar vendornya tidak bisa dibaca.
      *
+     * Membawa rekam jejak sewa tiap vendor (`rekam_sewa=1`): berapa kali
+     * dipakai, marginnya, terakhir kapan. Itu yang membedakan dua vendor yang
+     * sama-sama bisa memasok Avanza dengan harga yang sama — tanpanya pemilih
+     * ini cuma daftar nama, dan pilihannya jatuh pada yang paling atas.
+     *
      * @return array<int, array{id: int, nama: string, jenis: ?string}>
      */
     protected function daftarVendorOrcha(): array
     {
-        $balasan = $this->muat('/vendor', ['per_halaman' => 200, 'aktif' => 1]);
+        /*
+         | `hanya_aktif` TIDAK dikirim, dan itu disengaja.
+         |
+         | Sebelumnya di sini ada `'aktif' => 1` dengan maksud menyembunyikan
+         | vendor yang sudah tidak bekerja sama. Parameter itu tidak pernah
+         | dibaca peladen — yang dibacanya `hanya_aktif` — jadi selama ini
+         | tidak menyaring apa pun, dan kalau diperbaiki menjadi `hanya_aktif`
+         | ia akan MERUSAK: pesanan lama yang vendornya kini nonaktif kehilangan
+         | opsinya dari <select>, peramban jatuh ke "belum ditentukan", dan
+         | menyimpan borangnya MENGHAPUS vendor yang sebenarnya memasok unit
+         | itu. Daftarnya dimuat utuh; yang nonaktif dilumpuhkan di borang,
+         | kecuali yang memang sedang terpasang.
+         */
+        $balasan = $this->muat('/vendor', ['per_halaman' => 200, 'rekam_sewa' => 1]);
 
         return collect($balasan['data'] ?? [])
             ->filter(fn ($baris) => is_array($baris) && isset($baris['id'], $baris['nama']))
@@ -319,6 +337,16 @@ trait MemanggilOrcha
                 'nama' => (string) $baris['nama'],
                 'jenis' => $baris['jenis'] ?? null,
                 'armada' => strcasecmp(trim((string) ($baris['jenis'] ?? '')), 'Armada') === 0,
+                /*
+                 | Nonaktif hanya kalau peladen benar-benar bilang begitu.
+                 | Kunci yang hilang berarti "tidak tahu", dan menebaknya
+                 | sebagai nonaktif akan melumpuhkan seluruh daftar pada
+                 | peladen versi lama yang belum mengirim kunci ini.
+                 */
+                'aktif' => ! array_key_exists('aktif', $baris) || (bool) $baris['aktif'],
+                'pesanan' => isset($baris['sewa_pesanan']) ? (int) $baris['sewa_pesanan'] : null,
+                'margin' => isset($baris['sewa_margin_persen']) ? (float) $baris['sewa_margin_persen'] : null,
+                'terakhir' => $baris['sewa_terakhir'] ?? null,
             ])
             /*
              | Vendor armada didahulukan, tetapi yang lain TIDAK disembunyikan.

@@ -271,12 +271,62 @@ Detail Sewa Kendaraan || lemon
                                         @php
                                             $vArmada = collect($daftarVendor)->where('armada', true);
                                             $vLain = collect($daftarVendor)->where('armada', false);
+
+                                            /*
+                                             | Rekam jejak di teks opsinya sendiri.
+                                             |
+                                             | Di dalam sebuah opsi hanya teks yang dirender, jadi
+                                             | keterangannya ikut di baris yang sama — bukan di
+                                             | panel terpisah di bawah select. Panel itu sempat
+                                             | dipertimbangkan dan dibuang: vendorId terikat
+                                             | wire:model BIASA (bukan .live), jadi panelnya baru
+                                             | ikut berubah setelah borang disimpan — ia akan
+                                             | memperlihatkan rekam jejak vendor LAMA sementara
+                                             | yang terpilih di layar sudah vendor lain.
+                                             */
+                                            $jejakVendor = function (array $v): string {
+                                                if (($v['pesanan'] ?? null) === null) {
+                                                    return '';
+                                                }
+
+                                                if ($v['pesanan'] === 0) {
+                                                    return ' · belum pernah dipakai';
+                                                }
+
+                                                $teks = ' · '.$v['pesanan'].'× dipakai';
+
+                                                // Margin null berarti "belum bisa dihitung" —
+                                                // modalnya belum pernah dicatat. Menuliskannya
+                                                // 0% membuat vendor yang belum tercatat terbaca
+                                                // sebagai vendor paling merugi.
+                                                if (($v['margin'] ?? null) !== null) {
+                                                    $teks .= ', untung '.rtrim(rtrim(number_format($v['margin'], 1, ',', '.'), '0'), ',').'%';
+                                                } else {
+                                                    $teks .= ', modal belum dicatat';
+                                                }
+
+                                                return $teks;
+                                            };
+
+                                            /*
+                                             | Nonaktif dilumpuhkan, KECUALI yang sedang terpasang.
+                                             |
+                                             | Vendor yang sudah tidak bekerja sama tidak boleh
+                                             | dipilih lagi — tetapi pesanan lama yang memang
+                                             | memakainya harus tetap punya opsinya. Tanpa
+                                             | pengecualian ini <select> kehilangan nilai
+                                             | terpilihnya, peramban jatuh ke "belum ditentukan",
+                                             | dan menyimpan borang MENGHAPUS vendor yang
+                                             | sebenarnya memasok unit itu.
+                                             */
+                                            $lumpuh = fn (array $v): bool => ! ($v['aktif'] ?? true)
+                                                && (string) $this->vendorId !== (string) $v['id'];
                                         @endphp
                                         @if ($vArmada->isNotEmpty())
                                             <optgroup label="Vendor armada">
                                                 @foreach ($vArmada as $v)
-                                                    <option value="{{ $v['id'] }}" @selected((string) $this->vendorId === (string) $v['id'])>
-                                                        {{ $v['nama'] }}
+                                                    <option value="{{ $v['id'] }}" @selected((string) $this->vendorId === (string) $v['id']) @disabled($lumpuh($v))>
+                                                        {{ $v['nama'] }}{{ ($v['aktif'] ?? true) ? '' : ' (nonaktif)' }}{{ $jejakVendor($v) }}
                                                     </option>
                                                 @endforeach
                                             </optgroup>
@@ -284,14 +334,17 @@ Detail Sewa Kendaraan || lemon
                                         @if ($vLain->isNotEmpty())
                                             <optgroup label="Vendor lain">
                                                 @foreach ($vLain as $v)
-                                                    <option value="{{ $v['id'] }}" @selected((string) $this->vendorId === (string) $v['id'])>
-                                                        {{ $v['nama'] }}{{ ! empty($v['jenis']) ? ' · '.$v['jenis'] : '' }}
+                                                    <option value="{{ $v['id'] }}" @selected((string) $this->vendorId === (string) $v['id']) @disabled($lumpuh($v))>
+                                                        {{ $v['nama'] }}{{ ! empty($v['jenis']) ? ' · '.$v['jenis'] : '' }}{{ ($v['aktif'] ?? true) ? '' : ' (nonaktif)' }}{{ $jejakVendor($v) }}
                                                     </option>
                                                 @endforeach
                                             </optgroup>
                                         @endif
                                     </select>
                                     <div class="form-text">
+                                        Angka di samping nama = rekam jejaknya di sewa kendaraan:
+                                        berapa kali dipakai dan untungnya berapa persen. Pesanan
+                                        yang batal tidak ikut dihitung.
                                         Belum ada di daftar? Tambahkan dulu lewat menu Vendor.
                                     </div>
                                 </div>
