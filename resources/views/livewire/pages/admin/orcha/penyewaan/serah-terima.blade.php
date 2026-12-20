@@ -115,6 +115,71 @@ Serah Terima Kendaraan || lemon
            kotak setinggi 48px berdiri di samping tiga benda bertumpuk dan
            menyisakan lubang setinggi dua tombol. Terlihat oleh mata, TIDAK
            oleh tujuh angka: wadahnya tidak kosong, ia cuma kurang terisi. */
+        /* Kotak pemberitahuan di dalam kartu.
+
+           Sebelumnya .alert .alert-warning Bootstrap: slab kuning pekat
+           selebar kartu, tanpa ikon, dengan sudut dan bobot yang bukan milik
+           bahasa rupa halaman ini. Di layar yang punya DUA pemberitahuan
+           bertumpuk — usulan denda dan "belum tersimpan" — keduanya sama
+           beratnya dengan kartu yang memuatnya, dan mata kehilangan mana
+           yang isi mana yang catatan.
+
+           Warnanya BUKAN warna baru: persis .orcha-alasan-sedang dan
+           -tinggi yang sudah dipakai di layar ini untuk alasan penandaan.
+           Yang ditambahkan cuma tempat ikon, supaya jenis catatannya
+           terbaca sebelum kalimatnya dibaca. */
+        .sw-serah .sw-nota {
+            display: flex; gap: 10px; align-items: flex-start;
+            font-size: .85rem; line-height: 1.55;
+            padding: 12px 14px; border-radius: 14px;
+            border-left: 3px solid var(--aksen);
+            background: var(--latar); color: var(--tinta);
+        }
+        .sw-serah .sw-nota > i {
+            flex: 0 0 auto; font-size: 1rem; line-height: 1.5; color: var(--aksen);
+        }
+        .sw-serah .sw-nota > div { min-width: 0; }
+        .sw-serah .sw-nota.is-awas { --aksen: #f59e0b; --latar: #fffaf0; --tinta: #78350f; }
+        .sw-serah .sw-nota.is-bahaya { --aksen: #dc2626; --latar: #fff5f5; --tinta: #7f1d1d; }
+
+        /* Tabel kerusakan berhenti jadi tabel di ponsel.
+
+           Terukur di 390px: tabelnya 600px lebar di dalam kartu selebar
+           282px, dan isian biayanya duduk di 509..669 — SELURUHNYA di luar
+           kartu. Bukan "kurang rapi": kolom yang berisi UANG, dan yang harus
+           disunting agar cocok dengan nota bengkel, tidak bisa dicapai sama
+           sekali dari ponsel. Yang tampak cuma nama bagian dan panahnya,
+           lalu "Total kerusakan" tanpa angka — terbaca seperti nol.
+
+           Tidak tertangkap tujuh angka: tidak ada gulir mendatar yang
+           terbentuk karena kelebihannya terpotong, bukan menggulung. Yang
+           menemukannya tangkapan layar yang dibuka dan DILIHAT. */
+        @media (max-width: 767.98px) {
+            /* min-width:0 WAJIB ikut, bukan kelebihan. Tema admin memberi
+               .table min-width 600px, dan min-width selalu mengalahkan
+               width — tanpa ini, width:auto tidak berpengaruh sama sekali
+               dan tabelnya tetap 600px di dalam kartu selebar 282px.
+               Terukur: itu persis yang terjadi pada percobaan pertama. */
+            .sw-serah .sw-tabel-rusak,
+            .sw-serah .sw-tabel-rusak tbody,
+            .sw-serah .sw-tabel-rusak tr,
+            .sw-serah .sw-tabel-rusak td {
+                display: block; width: auto !important; min-width: 0 !important;
+            }
+            .sw-serah .sw-tabel-rusak tr {
+                padding: 8px 0; border-bottom: 1px solid rgba(185, 28, 28, .16);
+            }
+            .sw-serah .sw-tabel-rusak tr:last-child { border-bottom: 0; padding-bottom: 0; }
+            .sw-serah .sw-tabel-rusak td { padding: 2px 0 !important; text-align: left !important; }
+            .sw-serah .sw-tabel-rusak .orcha-rupiah { margin-top: 4px; }
+        }
+
+        /* Catatan denda: kalimat yang DIBACAKAN ke penyewa saat menagih,
+           bukan sepotong keterangan. Dua baris memaksa menggulung di dalam
+           kotak untuk membaca ulang apa yang sudah ditulis — tepat sebelum
+           membacakannya kepada orang yang sedang berdiri menunggu. */
+        .sw-serah .sw-catatan-denda { min-height: 132px; resize: vertical; }
+
         /* Tombol pengisi waktu: BARIS SENDIRI di bawah isiannya, bukan di
            sampingnya.
 
@@ -530,8 +595,7 @@ Serah Terima Kendaraan || lemon
                                      sudah mentransfer padahal statusnya masih "Baru". --}}
                                 @if ($adaMenunggu)
                                     <div class="col-12">
-                                        <div class="alert alert-warning border-0 rounded-3 mb-0 d-flex gap-2 align-items-start"
-                                            style="font-size:.85rem">
+                                        <div class="sw-nota is-awas">
                                             <i class="bi bi-clock-history"></i>
                                             <div>
                                                 <strong>{{ $rp($menunggu['nominal']) }} sudah dilaporkan penyewa, tapi buktinya belum dicek.</strong>
@@ -549,8 +613,7 @@ Serah Terima Kendaraan || lemon
                                     </div>
                                 @elseif ($diterima <= 0)
                                     <div class="col-12">
-                                        <div class="alert alert-danger border-0 rounded-3 mb-0 d-flex gap-2 align-items-start"
-                                            style="font-size:.85rem">
+                                        <div class="sw-nota is-bahaya">
                                             <i class="bi bi-exclamation-octagon-fill"></i>
                                             <div>
                                                 <strong>Belum ada pembayaran yang masuk.</strong>
@@ -1003,12 +1066,15 @@ Serah Terima Kendaraan || lemon
                     <div class="dsb-kartu-isi">
                         <div>
                             @if (($sewa['denda_keterlambatan_usulan'] ?? 0) > 0)
-                                <div class="alert alert-warning border-0 rounded-3 mt-2" style="font-size:.84rem">
+                                <div class="sw-nota is-awas mt-2">
+                                    <i class="bi bi-lightbulb-fill"></i>
+                                    <div>
                                     Usulan sistem untuk keterlambatan:
                                     <strong>Rp {{ number_format($sewa['denda_keterlambatan_usulan'], 0, ',', '.') }}</strong>
                                     — {{ config('orcha.denda_sewa.persen_tarif_harian_per_jam', 10) }}% tarif harian per jam,
                                     setelah tenggang {{ config('orcha.denda_sewa.tenggang_menit', 30) }} menit.
                                     Ubah bila keterlambatannya bukan kesalahan penyewa.
+                                    </div>
                                 </div>
                             @endif
 
@@ -1036,7 +1102,7 @@ Serah Terima Kendaraan || lemon
                                          penyewa jadi tidak cocok dengan angka yang ditagih — dan
                                          rincian yang tidak cocok lebih buruk daripada tidak ada
                                          rincian sama sekali. --}}
-                                    <table class="table table-sm mb-0 mt-1" style="font-size:.82rem">
+                                    <table class="table table-sm mb-0 mt-1 sw-tabel-rusak" style="font-size:.82rem">
                                         @foreach ($sewa['rincian_denda_kerusakan'] as $satu)
                                             <tr>
                                                 <td class="ps-0 border-0 align-middle">{{ $satu['bagian'] }}</td>
@@ -1099,8 +1165,7 @@ Serah Terima Kendaraan || lemon
                                      paling mudah untuk salah. --}}
                                 @if ($belumTersimpan)
                                     <div class="col-12">
-                                        <div class="alert alert-warning border-0 rounded-3 mb-0 d-flex gap-2 align-items-start"
-                                            style="font-size:.85rem">
+                                        <div class="sw-nota is-awas">
                                             <i class="bi bi-exclamation-circle-fill"></i>
                                             <div>
                                                 <strong>Angka di bawah ini belum tersimpan.</strong>
@@ -1188,7 +1253,15 @@ Serah Terima Kendaraan || lemon
                                                 @foreach ([
                                                     ['Denda keterlambatan', $angka($dendaKeterlambatan),
                                                         ($sewa['terlambat'] ?? false)
-                                                            ? \App\Support\LamaTerlambat::jam((int) ($sewa['terlambat_menit'] ?? 0)).' lewat tenggat'
+                                                            {{-- Dua bentuk sekaligus, dan dua-duanya perlu.
+                                                                 "2677 jam 41 menit" tidak bisa dibaca sebagai
+                                                                 lama waktu — tidak ada yang tahu itu berapa
+                                                                 hari tanpa membagi di kepala. Tapi jam-nya
+                                                                 TIDAK boleh hilang: tarifnya per jam, dan
+                                                                 penyewa yang menanyakan asal angkanya berhak
+                                                                 melihat suku yang dikalikan. --}}
+                                                            ? 'Lewat '.\App\Support\LamaTerlambat::ringkas((int) ($sewa['terlambat_menit'] ?? 0))
+                                                                .' — '.\App\Support\LamaTerlambat::jam((int) ($sewa['terlambat_menit'] ?? 0)).' dihitung'
                                                             : null],
                                                     ['Denda kerusakan', $angka($dendaKerusakan),
                                                         collect($sewa['rincian_denda_kerusakan'] ?? [])
@@ -1284,7 +1357,7 @@ Serah Terima Kendaraan || lemon
 
                                 <div class="col-12">
                                     <label class="form-label small fw-semibold">Catatan denda</label>
-                                    <textarea rows="2" class="form-control" wire:model="catatanDenda"
+                                    <textarea rows="4" class="form-control sw-catatan-denda" wire:model="catatanDenda"
                                         placeholder="Mis. kaca spion kanan retak, diganti di bengkel langganan."></textarea>
                                     <div class="form-text">
                                         Catatan ini yang dibacakan ke penyewa saat menagih. Sebutkan bagian dan

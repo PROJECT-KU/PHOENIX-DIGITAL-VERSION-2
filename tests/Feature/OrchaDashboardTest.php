@@ -5408,7 +5408,16 @@ test('rincian tagihan menyatukan biaya sewa dengan tiap dendanya', function () {
         ->assertSee('Rp 300.000 × 1 hari')
         // Lalu tiap dendanya, dengan sebabnya
         ->assertSee('Denda keterlambatan')
-        ->assertSee('77 jam 38 menit lewat tenggat')
+        /*
+         | Dua bentuk sekaligus, dan dua-duanya ditagih artinya. Bentuk
+         | ringkasnya ("Lewat 3 hari") yang bisa dibaca sebagai lama waktu —
+         | 4658 menit sebagai "77 jam 38 menit" tidak memberi tahu siapa pun
+         | itu berapa hari tanpa membagi di kepala. Jamnya tetap tertulis
+         | karena tarifnya PER JAM: penyewa yang menanyakan asal angkanya
+         | berhak melihat suku yang dikalikan, bukan cuma hasilnya.
+         */
+        ->assertSee('Lewat 3 hari')
+        ->assertSee('77 jam 38 menit dihitung')
         ->assertSee('Denda kerusakan')
         ->assertSee('Bodi samping kiri')
         // Ditutup satu total

@@ -358,8 +358,16 @@ it('ubin keterlambatan memakai bentuk ringkas, baris denda tetap berjam', functi
     expect($ubin)->toContain('LamaTerlambat::ringkas')
         ->and($ubin)->not->toContain('LamaTerlambat::jam');
 
-    // Dan bentuk berjam memang masih dipakai, di baris rinciannya.
-    expect($sumber)->toContain("LamaTerlambat::jam((int) (\$sewa['terlambat_menit'] ?? 0)).' lewat tenggat'");
+    /*
+     | Dan bentuk berjam memang masih dipakai, di baris rinciannya — bersama
+     | bentuk ringkasnya, karena dua-duanya perlu. "2677 jam 41 menit" tidak
+     | bisa dibaca sebagai lama waktu; tak ada yang tahu itu berapa hari
+     | tanpa membagi di kepala. Tapi jamnya TIDAK boleh hilang: tarifnya per
+     | jam, dan penyewa yang menanyakan asal angkanya berhak melihat suku
+     | yang dikalikan.
+     */
+    expect($sumber)->toContain("'Lewat '.\App\Support\LamaTerlambat::ringkas((int) (\$sewa['terlambat_menit'] ?? 0))")
+        ->toContain(".' — '.\App\Support\LamaTerlambat::jam((int) (\$sewa['terlambat_menit'] ?? 0)).' dihitung'");
 });
 
 it('tabel pemeriksaan berhenti jadi tabel di ponsel', function () {
@@ -1004,4 +1012,102 @@ test('kedua panel waktu punya baris tombolnya sendiri', function () {
 
     // Kata pada tombolnya tidak boleh disembunyikan lagi lewat jalan mana pun.
     expect($sumber)->not->toContain('sw-tombol-kata');
+});
+
+test('kotak pemberitahuan di dalam kartu bukan lagi slab Bootstrap', function () {
+    $sumber = stSumber();
+
+    /*
+     | .alert .alert-warning adalah slab kuning pekat selebar kartu, tanpa
+     | ikon, dengan sudut dan bobot yang bukan milik bahasa rupa halaman ini.
+     | Di kartu Denda & Tagihan ada DUA bertumpuk — usulan denda dan "belum
+     | tersimpan" — dan keduanya sama beratnya dengan kartu yang memuatnya,
+     | jadi mata kehilangan mana yang isi dan mana yang catatan.
+     |
+     | Yang tersisa satu: galat tingkat halaman, yang memang bukan di dalam
+     | kartu dan memang harus berteriak.
+     */
+    expect(substr_count($sumber, 'alert alert-'))->toBe(1)
+        ->and($sumber)->toContain('<div class="alert alert-warning border-0 rounded-4">{{ $galat }}</div>');
+
+    expect(substr_count($sumber, 'class="sw-nota'))->toBeGreaterThanOrEqual(4);
+
+    /*
+     | Dan warnanya BUKAN warna baru. Kalau tiap kotak memilih kuningnya
+     | sendiri, "kuning = perlu diperhatikan" berhenti terbaca sebagai aturan
+     | — persis sebab .orcha-alasan-sedang dibuat dulu. Nilainya harus sama
+     | persis dengan yang sudah dipakai di layar ini.
+     */
+    preg_match('/\.sw-serah \.sw-nota\.is-awas \{(.*?)\}/s', $sumber, $awas);
+    preg_match('/\.sw-serah \.sw-nota\.is-bahaya \{(.*?)\}/s', $sumber, $bahaya);
+
+    $gaya = file_get_contents(resource_path('views/livewire/pages/admin/orcha/partials/gaya.blade.php'));
+    preg_match('/\.orcha-alasan-sedang \{(.*?)\}/s', $gaya, $sedang);
+    preg_match('/\.orcha-alasan-tinggi \{(.*?)\}/s', $gaya, $tinggi);
+
+    foreach ([[$awas[1] ?? '', $sedang[1] ?? ''], [$bahaya[1] ?? '', $tinggi[1] ?? '']] as [$baru, $lama]) {
+        expect($baru)->not->toBeEmpty();
+        expect($lama)->not->toBeEmpty();
+
+        // Ketiga warnanya (aksen, latar, tinta) harus muncul di keduanya.
+        preg_match_all('/#[0-9a-f]{3,6}/i', $lama, $warnaLama);
+        expect($warnaLama[0])->toHaveCount(3);
+
+        foreach ($warnaLama[0] as $w) {
+            expect(str_contains(strtolower($baru), strtolower($w)))->toBeTrue(
+                "warna {$w} dari .orcha-alasan tidak dipakai ulang di .sw-nota");
+        }
+    }
+});
+
+test('catatan denda diberi ruang — ia kalimat yang dibacakan, bukan keterangan', function () {
+    $sumber = stSumber();
+
+    /*
+     | Dua baris memaksa menggulung di DALAM kotak untuk membaca ulang apa
+     | yang sudah ditulis — tepat sebelum membacakannya kepada orang yang
+     | sedang berdiri menunggu di loket.
+     */
+    expect($sumber)->toContain('<textarea rows="4" class="form-control sw-catatan-denda"')
+        ->not->toContain('<textarea rows="2" class="form-control" wire:model="catatanDenda"');
+
+    preg_match('/\.sw-serah \.sw-catatan-denda \{(.*?)\}/s', $sumber, $c);
+    expect($c[1] ?? '')->not->toBeEmpty()
+        ->toContain('min-height')
+        // Bisa diperbesar sendiri: catatan bengkel kadang panjang, dan yang
+        // tidak bisa dilihat utuh tidak bisa diperiksa sebelum ditagihkan.
+        ->toContain('resize: vertical');
+});
+
+test('tabel kerusakan berhenti jadi tabel di ponsel — kolom uangnya bisa dicapai', function () {
+    $sumber = stSumber();
+
+    /*
+     | Terukur di 390px SEBELUM diperbaiki: tabelnya 600px di dalam kartu
+     | selebar 282px, dan isian biayanya duduk di 509..669 — seluruhnya di
+     | luar kartu. Bukan "kurang rapi": kolom yang berisi UANG, dan yang
+     | harus disunting agar cocok dengan nota bengkel, tidak bisa dicapai
+     | sama sekali dari ponsel. Yang tampak cuma nama bagian dan panahnya,
+     | lalu "Total kerusakan" tanpa angka — terbaca seperti nol.
+     |
+     | Tujuh angka melaporkan BERSIH: tidak ada gulir mendatar yang
+     | terbentuk karena kelebihannya terpotong, bukan menggulung. Yang
+     | menemukannya tangkapan layar yang dibuka dan dilihat.
+     |
+     | Sesudah diperbaiki, di 390px: tabel 254px, isian 69..324, kartu
+     | 54..336 — seluruhnya di dalam.
+     */
+    expect($sumber)->toContain('sw-tabel-rusak');
+
+    $potong = substr($sumber, strpos($sumber, '.sw-serah .sw-tabel-rusak,'));
+    $potong = substr($potong, 0, strpos($potong, '}') + 1);
+
+    expect($potong)->toContain('display: block')
+        /*
+         | min-width:0 WAJIB ikut. Tema admin memberi .table min-width 600px,
+         | dan min-width SELALU mengalahkan width — tanpa ini width:auto
+         | tidak berpengaruh sama sekali. Itu bukan dugaan: percobaan
+         | pertama memakai width:auto saja dan tabelnya tetap 600px.
+         */
+        ->toContain('min-width: 0 !important');
 });
