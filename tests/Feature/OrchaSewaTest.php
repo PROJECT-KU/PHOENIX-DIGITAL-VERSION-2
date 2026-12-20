@@ -1120,6 +1120,43 @@ function sdSumber(): string
     );
 }
 
+/*
+ | Potong MARKUP-nya, dan jangan pernah berjangkar pada nama kelas saja.
+ |
+ | CSS layar ini ditulis inline di dalam blade-nya — aset build di-gitignore
+ | dan tidak ikut ter-deploy, jadi memang harus begitu. Akibatnya setiap nama
+ | kelas muncul DI ATAS markupnya, di dalam <style>, dan strpos('sw-apa-pun')
+ | mendarat di aturan CSS. Irisan yang dihasilkan lalu dipotong di '</div>'
+ | pertama yang kebetulan lewat, isinya bukan yang dicari, dan penjaganya
+ | merah — atau lebih buruk, HIJAU atas bagian yang salah.
+ |
+ | Sudah menggigit tiga kali dalam satu putaran: dua penjaga dan satu skrip
+ | pengukur. Karena itu pembantu ini menuntut tag pembuka yang lengkap, dan
+ | menolak irisan kosong, bukan mengembalikannya diam-diam.
+ */
+function sdIris(string $sumber, string $tagPembuka, string $penutup): string
+{
+    $tanpaKomentar = preg_replace('/\{\{--.*?--\}\}/s', '', $sumber);
+
+    expect(str_starts_with($tagPembuka, '<'))->toBeTrue(
+        "Jangkar harus tag pembuka lengkap, bukan nama kelas: {$tagPembuka}");
+
+    $awal = strpos($tanpaKomentar, $tagPembuka);
+
+    expect($awal)->not->toBeFalse("Tag pembuka tidak ditemukan: {$tagPembuka}");
+
+    $sisa = substr($tanpaKomentar, $awal);
+    $akhir = strpos($sisa, $penutup);
+
+    expect($akhir)->not->toBeFalse("Penutup tidak ditemukan sesudah {$tagPembuka}");
+
+    $iris = substr($sisa, 0, $akhir);
+
+    expect(strlen($iris))->toBeGreaterThan(strlen($tagPembuka));
+
+    return $iris;
+}
+
 test('kepala Detail Sewa satu tinggi — bukan campuran 44px dan 34px', function () {
     $sumber = sdSumber();
 
@@ -1312,10 +1349,21 @@ test('nominal rupiah tidak kehilangan digit di ponsel', function () {
      | yang masih terbaca. Bukan pula dipecah dua baris: nominal yang patah di
      | tengah dibaca ulang dengan salah.
      */
-    preg_match('/@media \(max-width: 575\.98px\) \{\s*\.sw-detail \.dsb-rak > \.dsb-stat \{([^}]*)\}/s', $sumber, $c);
+    preg_match('/@media \(max-width: 639\.98px\) \{\s*\.sw-detail \.dsb-rak > \.dsb-stat \{([^}]*)\}/s', $sumber, $c);
 
     expect($c[1] ?? '')->not->toBeEmpty()
         ->toContain('span 12');
+
+    /*
+     | Ambangnya 640, dan itu sudah salah sekali. Dipasang 576 lebih dulu,
+     | dan pada 576px TEPAT ubinnya kembali berdua sebaris: nilainya dapat
+     | 138px sementara nominalnya butuh ~160px, jadi ia PATAH DUA BARIS —
+     | "Rp" sendirian di atas angkanya. Tidak terpotong, jadi probe terpotong
+     | diam; ketahuan dari PNG-nya. 620 muat dengan sisa satu piksel, 640
+     | dengan sisa sepuluh.
+     */
+    expect($sumber)->not->toContain('@media (max-width: 575.98px) {
+            .sw-detail .dsb-rak > .dsb-stat');
 
     // Aturan 1400px yang lama tetap ada — ini tambahan, bukan penggantinya.
     preg_match('/@media \(max-width: 1399\.98px\) \{\s*\.sw-detail \.dsb-rak > \.dsb-stat \{([^}]*)\}/s', $sumber, $d);
@@ -1369,4 +1417,225 @@ test('vendor yang belum dicatat tidak diceritakan dua kali', function () {
     // Dan kalimatnya tetap ada — kalau ikut hilang, layarnya jadi diam soal
     // sesuatu yang membuat pesanan ini batal di hari H.
     expect($sumber)->toContain('Unitnya belum dicarikan ke vendor mana pun.');
+});
+
+test('spinner Simpan tidak berputar sebelum tombolnya ditekan', function () {
+    $sumber = sdSumber();
+
+    /*
+     | Cacat yang dipotret pemilik proyek: "Simpan ⟳ Menyimpan…" berdiri
+     | permanen, spinnernya berputar tanpa ada yang menekan apa pun.
+     |
+     | Sebabnya bukan Livewire, melainkan CSS layar ini. Livewire
+     | menyembunyikan elemen wire:loading pada keadaan diam lewat gaya yang
+     | ia suntikkan sendiri ke <head>:
+     |
+     |     [wire\:loading][wire\:loading] { display: none }
+     |
+     | Atributnya ditulis DUA KALI supaya kekhususannya (0,2,0) — cukup
+     | tinggi untuk mengalahkan satu kelas. Tapi .sw-detail .sw-lipat juga
+     | (0,2,0), dan seri dimenangkan urutan sumber. Gaya layar ini ditulis
+     | INLINE di <body> (aset build tidak ikut deploy, jadi memang harus
+     | inline), sehingga ia selalu ada SESUDAH <head> dan selalu menang.
+     | Penyembunyinya kalah, spinnernya terbit.
+     |
+     | Yang dijaga: .sw-lipat hanya boleh menempel pada wire:loading.remove.
+     | Nama atribut itu TIDAK ikut dalam pemilih di atas, jadi di sana aman.
+     */
+    preg_match_all('/<span[^>]*class="[^"]*sw-lipat[^"]*"[^>]*>/', $sumber, $cocok);
+
+    expect($cocok[0])->not->toBeEmpty();
+
+    foreach ($cocok[0] as $tag) {
+        expect($tag)->toContain('wire:loading.remove');
+    }
+
+    /*
+     | Dan sebaliknya: tidak boleh ada aturan display apa pun yang menyasar
+     | elemen wire:loading biasa. Dipindai dari sumbernya, karena bentuk yang
+     | salah TIDAK terlihat di uji Livewire mana pun — ia cacat CSS, dan
+     | assertSee tetap hijau sementara layarnya salah.
+     */
+    preg_match_all('/<span\s+wire:loading\s+[^>]*>/', $sumber, $polos);
+
+    expect($polos[0])->not->toBeEmpty();
+
+    foreach ($polos[0] as $tag) {
+        expect($tag)->not->toContain('class=');
+    }
+});
+
+test('ikon tombol tidak menempel ke tulisannya', function () {
+    $sumber = sdSumber();
+
+    /*
+     | Terpotret: "⤓Simpan" tanpa spasi.
+     |
+     | .dsb-tombol memberi jarak 8px antar ANAK-nya lewat flex gap. Begitu
+     | ikon dan tulisan dibungkus satu <span> — dan di sini pembungkus itu
+     | DIBUTUHKAN wire:loading — keduanya berhenti jadi anak tombol, gap-nya
+     | tidak berlaku lagi, dan tidak ada yang tersisa di antara mereka.
+     |
+     | Yang dibuang bobot kotak pembungkusnya (display: contents), bukan
+     | pembungkusnya. Terukur sesudah perbaikan: 8px pada ketujuh tombol di
+     | kartu ini, di 390/768/1440px.
+     */
+    expect($sumber)->toContain('.sw-detail .sw-lipat { display: contents; }');
+
+    // Pembungkusnya memang membungkus ikon DAN tulisan — kalau tidak,
+    // aturan di atas tidak menyentuh apa pun dan penjaganya lolos hampa.
+    expect($sumber)->toContain('<span class="sw-lipat" wire:loading.remove wire:target="simpanVendor">');
+});
+
+test('kartu Vendor tidak menyisakan pita kosong di bawah kepalanya', function () {
+    $sumber = sdSumber();
+
+    /*
+     | Terukur sebelum diperbaiki: 38px dari garis kepala kartu ke notis
+     | "Unitnya belum dicarikan", sementara kartu yang sama dengan borang
+     | terbuka cuma 22px. Selisihnya mt-3 yang dulu memisahkan notis itu dari
+     | empat baris data di atasnya — baris yang sejak putaran lalu TIDAK
+     | terbit lagi saat vendornya belum dicatat. Jarak yang memisahkan dari
+     | sesuatu yang sudah tidak ada menjadi pita kosong.
+     |
+     | Notis RUGI (modal melebihi harga sewa) tetap memakai mt-3: ia hanya
+     | terbit ketika modalnya sudah dicatat, dan saat itu empat baris data
+     | memang berdiri di atasnya.
+     */
+    /*
+     | Komentar Blade dibuang dulu. Kalimat yang dicari di sini juga DIKUTIP
+     | di komentar beberapa baris di atas markupnya — menerangkan kenapa
+     | empat baris strip tidak lagi diterbitkan — dan strpos menemukan
+     | kutipan itu lebih dulu. Pembuka <div> terdekat sebelumnya lalu jatuh
+     | ke notis yang sama sekali lain (orcha-alasan-tenang), dan penjaganya
+     | merah karena membaca tempat yang salah. Terjadi dalam putaran ini;
+     | jebakan sejenis dengan "jangkar harus markup, bukan nama kelas".
+     */
+    $tanpaKomentar = preg_replace('/\{\{--.*?--\}\}/s', '', $sumber);
+
+    $pembukaNotis = function (string $isi, string $kalimat): string {
+        $i = strpos($isi, $kalimat);
+        $blok = substr($isi, strrpos(substr($isi, 0, $i), '<div class="orcha-alasan'));
+
+        return substr($blok, 0, strpos($blok, '>') + 1);
+    };
+
+    expect($pembukaNotis($tanpaKomentar, 'Unitnya belum dicarikan ke vendor mana pun'))
+        ->toContain('orcha-alasan-sedang')
+        ->not->toContain('mt-3');
+
+    // Notis rugi tetap berjarak: ia hanya terbit saat empat baris data
+    // memang berdiri di atasnya.
+    expect($pembukaNotis($tanpaKomentar, 'Modalnya lebih besar daripada harga sewanya'))
+        ->toContain('mt-3');
+});
+
+test('borang Vendor memakai bahasa rupa dasbor, bukan Bootstrap', function () {
+    $sumber = sdSumber();
+
+    /*
+     | Permintaan pemilik proyek: "rapi menarik dan clean seperti pendaftaran
+     | trip". Yang membuatnya terbaca lain bukan jaraknya melainkan
+     | DIALEKNYA: borang ini satu-satunya di layar yang masih memakai
+     | .form-label/.form-select/.form-control Bootstrap, sementara Detail
+     | Pendaftaran Trip — dan sisa layar ini — memakai .dsb-label/.dsb-isian.
+     | Dua dialek dalam satu kartu terbaca sebagai layar yang belum selesai
+     | dipindahkan, bukan sebagai pilihan.
+     */
+    /*
+     | Irisannya mulai dari @elseif ($borangVendor), BUKAN dari tulisan
+     | "Vendor pemasok unit".
+     |
+     | Bentuk pertama mulai tepat di teks labelnya — yaitu SESUDAH tag
+     | <label class="…"> dibuka, sehingga kelas label itu sendiri tidak
+     | pernah ikut terperiksa. Terbukti dalam putaran ini: mengembalikan
+     | label ke class="form-label small fw-semibold" membuat penjaganya tetap
+     | HIJAU. Penjaga yang lolos hampa lebih buruk daripada tidak ada, karena
+     | ia membuat orang berhenti memeriksa.
+     */
+    $tanpaKomentar = preg_replace('/\{\{--.*?--\}\}/s', '', $sumber);
+    $borang = substr($tanpaKomentar, strpos($tanpaKomentar, '@elseif ($borangVendor)'));
+    $borang = substr($borang, 0, strpos($borang, 'Vendor yang sudah ditanya'));
+
+    // Irisannya memang memuat borangnya, bukan potongan kosong.
+    expect($borang)->toContain('Vendor pemasok unit')
+        ->toContain('Modal dibayarkan ke vendor');
+
+    expect($borang)->not->toBeEmpty()
+        ->toContain('class="dsb-label"')
+        ->toContain('class="dsb-isian"')
+        ->toContain('class="dsb-isian orcha-uang"')
+        // Tidak ada sisa dialek Bootstrap di kartu ini.
+        ->not->toContain('form-label')
+        ->not->toContain('form-select')
+        ->not->toContain('form-control')
+        ->not->toContain('form-text');
+
+    // Teks bantunya punya kelas sendiri, dan aturannya ada.
+    expect($borang)->toContain('class="sw-bantu"');
+
+    preg_match('/\.sw-detail \.sw-bantu \{([^}]*)\}/s', $sumber, $c);
+
+    expect($c[1] ?? '')->not->toBeEmpty()
+        ->toContain('font-size')
+        ->toContain('--dsb-redup');
+});
+
+test('kaki borang Vendor TERISI, bukan digeser ke salah satu sisi', function () {
+    $sumber = sdSumber();
+
+    /*
+     | Dua bentuk sudah dipotret pemilik proyek dan dua-duanya berlubang:
+     |
+     |   rata kiri  → "di samping tombol batal jadi ada space kosong"
+     |                (terukur 786px kosong di kanan pada 1440px, 1266px
+     |                 pada 1920px — sisa yang MELEBAR seiring layar)
+     |   rata kanan → "jadi nya di sebelah kiri button batal ada space kosong"
+     |
+     | Pelajarannya: menggeser baris tidak pernah menutup lubang, ia cuma
+     | memindahkannya. Yang menutupnya MENGISI baris itu — keterangan di
+     | kiri yang menyerap seluruh sisa lebar (flex: 1 1 240px), tombol di
+     | kanan. Terukur sesudahnya: jarak antara keduanya tepat 10px (jarak
+     | flex-nya sendiri) dan 8px ke tepi kartu (padding kolomnya), di
+     | 768/900/1024/1200/1440/1920.
+     |
+     | Di bawah 768px keduanya tidak muat sebaris (butuh 466px isi, sedangkan
+     | 576px cuma memberi 462px) — di situ keterangannya memakai barisnya
+     | sendiri dan kedua tombol MEMBAGI baris berikutnya.
+     */
+    $kaki = sdIris($sumber, '<div class="col-12 sw-kaki-borang">', '<div class="dsb-data">');
+
+    expect($kaki)->toContain('sw-kaki-ket')
+        ->toContain('sw-kaki-aksi')
+        // Urutannya: Batal dulu, tindakan utamanya terakhir.
+        ->and(strpos($kaki, 'tutupBorangVendor'))->toBeLessThan(strpos($kaki, 'simpanVendor'));
+
+    /*
+     | Keterangannya MELAR, bukan selebar tulisannya. Dengan lebar sewajarnya
+     | sisa barisnya kembali menganga di antara kalimat dan tombol — lubang
+     | yang sama, pindah ke tengah.
+     */
+    preg_match('/\.sw-detail \.sw-kaki-ket \{([^}]*)\}/s', $sumber, $c);
+
+    expect($c[1] ?? '')->not->toBeEmpty()
+        ->toContain('flex: 1 1 240px');
+
+    // Dan di bawah 768px kedua tombol membagi baris.
+    preg_match(
+        '/@media \(max-width: 767\.98px\) \{\s*\.sw-detail \.sw-kaki-aksi \{[^}]*\}\s*\.sw-detail \.sw-kaki-aksi > \.dsb-tombol \{([^}]*)\}/s',
+        $sumber,
+        $d
+    );
+
+    expect($d[1] ?? '')->not->toBeEmpty()->toContain('50%');
+
+    /*
+     | Kalimatnya harus benar-benar MENAMBAH, bukan menyumbat ruang: isinya
+     | berbeda menurut keadaan pesanan. Kalimat tunggal untuk kedua keadaan
+     | pasti salah di salah satunya — "keluar dari tab Belum ada vendor"
+     | tidak berlaku bagi pesanan yang vendornya memang sudah tercatat.
+     */
+    expect($kaki)->toContain('@if ($sewa[\'vendor_ditentukan\'] ?? false)')
+        ->toContain('untung kotor')
+        ->toContain('Belum ada vendor');
 });

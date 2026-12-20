@@ -28,6 +28,91 @@ Detail Sewa Kendaraan || lemon
         /* Pemilih keadaan duduk sebaris dengan tombol di kepala, jadi lebarnya
            mengikuti isinya — bukan melar memenuhi baris seperti .dsb-isian
            bawaan yang dipakai di dalam borang. */
+        /* Kaki borang: keterangan menyerap sisa lebar, tombol di tepi kanan.
+
+           flex: 1 1 240px pada keterangannya — BUKAN flex: 0 1 auto. Dengan
+           lebar sewajarnya, sisa barisnya kembali menganga di antara
+           kalimatnya dan tombol, dan lubangnya cuma pindah ke tengah. Basis
+           240px, bukan 0: di bawah itu kalimatnya pecah per dua-tiga kata
+           dan terbaca seperti kolom koran.
+
+           margin-left: auto pada kelompok tombolnya mempertahankan tombolnya
+           di kanan juga ketika kalimatnya pendek atau tidak terbit. */
+        .sw-detail .sw-kaki-borang {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+        }
+        .sw-detail .sw-kaki-ket {
+            flex: 1 1 240px; min-width: 0; margin: 0;
+            font-size: .78rem; line-height: 1.5; color: var(--dsb-redup);
+        }
+        .sw-detail .sw-kaki-ket strong { color: var(--dsb-tinta); }
+        .sw-detail .sw-kaki-aksi { display: flex; gap: 8px; margin-left: auto; }
+
+        /* Di bawah 768px kalimatnya memakai barisnya sendiri dan kedua tombol
+           MEMBAGI baris berikutnya.
+
+           Ambangnya 768, bukan 576, dan itu diukur. Satu baris baru muat
+           kalau isi kakinya >= 240 (basis kalimat) + 10 (jarak) + 216
+           (kedua tombol) = 466px. Lebar isi kaki terukur begini:
+
+               360 → 252   390 → 281   576 → 462   768 → 647
+               1024 → 885  1200 → 756  1440 → 994  1920 → 1474
+
+           Jadi 576 MELESET 4px dan membungkus — dan begitu membungkus,
+           kalimatnya memanjang penuh sementara kedua tombol duduk 216px di
+           kanan baris berikutnya: 246px kosong di kirinya, yaitu lubang yang
+           sama yang dipotret pemilik proyek, cuma di lebar lain. Dengan
+           ambang 768 tidak ada satu pun lebar terukur yang membungkus
+           setengah-setengah.
+
+           Perhatikan 1200 lebih sempit daripada 1024: sidebar 300px baru
+           muncul pada >=1200px. Karena itu angkanya diukur, bukan diurutkan
+           dari daftar breakpoint. */
+        @media (max-width: 767.98px) {
+            .sw-detail .sw-kaki-aksi { width: 100%; margin-left: 0; }
+            .sw-detail .sw-kaki-aksi > .dsb-tombol {
+                flex: 1 1 calc(50% - 4px); min-width: 0; justify-content: center;
+            }
+        }
+
+        /* Teks bantu di bawah isian, menggantikan .form-text Bootstrap.
+
+           Bukan sekadar ganti nama: .form-text membawa ukuran dan warna
+           Bootstrap yang tidak sepadan dengan .dsb-label di atasnya — di
+           kartu yang seluruh isinya bahasa rupa dasbor, satu keterangan
+           berwarna lain terbaca sebagai sisa dari layar yang belum selesai
+           dipindahkan. Angkanya disamakan dengan .pd-bantu di Detail
+           Pendaftaran Trip supaya kedua layar terbaca satu tangan. */
+        .sw-detail .sw-bantu {
+            margin-top: 5px; font-size: .76rem; line-height: 1.5;
+            color: var(--dsb-redup);
+        }
+
+        /* Pembungkus yang TIDAK membentuk kotak: anak-anaknya tetap jadi
+           anak tombolnya, jadi flex gap 8px milik .dsb-tombol tetap berlaku
+           di antara ikon dan tulisannya.
+
+           HANYA untuk wire:loading.remove — JANGAN dipasang pada elemen
+           wire:loading biasa. Livewire menyembunyikan elemen wire:loading
+           pada keadaan diam lewat gaya yang ia suntikkan sendiri:
+
+               [wire\:loading][wire\:loading] { display: none }
+
+           Pemilih itu memakai atribut yang sama DUA KALI, jadi
+           kekhususannya (0,2,0) — persis sama dengan .sw-detail .sw-lipat.
+           Seri dimenangkan urutan sumber, dan gaya Livewire ada di <head>
+           sementara gaya layar ini ditulis inline di <body> (aset build
+           tidak ikut deploy). Yang menang gaya layar ini, penyembunyinya
+           kalah, dan "Menyimpan…" berdiri permanen di sebelah "Simpan".
+
+           Sudah terjadi dalam putaran ini: dipasang pada keduanya, dan
+           terpotret. wire:loading.remove TIDAK ikut pemilih di atas —
+           nama atributnya berbeda — jadi di sana aturan ini aman.
+           Penyembunyian saat sedang memuat tetap jalan di kedua elemen
+           karena Livewire memakai gaya INLINE (el.style.display), yang
+           mengalahkan kelas apa pun. */
+        .sw-detail .sw-lipat { display: contents; }
+
         /* ===== Bilah perbuatan: nama pendek, dan lima sebaris lebih awal =====
 
            Dua hal, satu sebab: nama terpanjang di bilah INI lebih pendek
@@ -161,8 +246,28 @@ Detail Sewa Kendaraan || lemon
 
            Satu per baris, bukan huruf diperkecil: 107px tidak muat di 60px
            berapa pun ukurannya yang masih terbaca. Juga bukan dipecah dua
-           baris — nominal yang patah di tengah dibaca ulang dengan salah. */
-        @media (max-width: 575.98px) {
+           baris — nominal yang patah di tengah dibaca ulang dengan salah.
+
+           Ambangnya 620px, bukan 576px. Pertama kali dipasang di 576 dan itu
+           MELESET: pada 576px tepat, ubinnya kembali berdua sebaris dan
+           nilainya dapat 138px sementara "Rp 15.000.000" butuh ~160px — ia
+           tidak terpotong (jadi probe terpotong diam) melainkan PATAH DUA
+           BARIS, "Rp" sendirian di atas angkanya. Persis yang dilarang
+           kalimat di atas, dibuat oleh perbaikannya sendiri, dan ketahuan
+           lagi-lagi dari PNG-nya. Terukur per lebar:
+
+               480 → 311px 1 baris    576 → 138px 2 BARIS
+               640 → 169px 1 baris    700 → 198px 1 baris
+
+           Dipakai 640, bukan 620. Pada 620 nilainya dapat 159px dan muat —
+           tapi muat dengan sisa SATU piksel, dan ambang setipis itu akan
+           patah oleh perubahan sekecil apa pun pada paddingnya. Pada 640
+           sisanya 169px.
+
+           Catatan untuk yang mengubahnya nanti: angka ini diukur untuk
+           nominal delapan digit. Nominal yang lebih panjang (ratusan juta)
+           butuh pengukuran ulang, bukan penyesuaian kira-kira. */
+        @media (max-width: 639.98px) {
             .sw-detail .dsb-rak > .dsb-stat { grid-column: span 12; }
         }
 
@@ -541,8 +646,8 @@ Detail Sewa Kendaraan || lemon
                         @elseif ($borangVendor)
                             <div class="row g-3">
                                 <div class="col-12 col-lg-6">
-                                    <label class="form-label small fw-semibold">Vendor pemasok unit</label>
-                                    <select class="form-select" wire:model="vendorId">
+                                    <label class="dsb-label">Vendor pemasok unit</label>
+                                    <select class="dsb-isian" wire:model="vendorId">
                                         <option value="" @selected($this->vendorId === '')>— belum ditentukan —</option>
                                         {{-- Dikelompokkan, bukan disaring: vendor transportasi
                                              yang jenisnya terlanjur diisi "Lainnya" tetap bisa
@@ -621,7 +726,7 @@ Detail Sewa Kendaraan || lemon
                                             </optgroup>
                                         @endif
                                     </select>
-                                    <div class="form-text">
+                                    <div class="sw-bantu">
                                         Angka di samping nama = rekam jejaknya di sewa kendaraan:
                                         berapa kali dipakai dan untungnya berapa persen. Pesanan
                                         yang batal tidak ikut dihitung.
@@ -630,14 +735,14 @@ Detail Sewa Kendaraan || lemon
                                 </div>
 
                                 <div class="col-12 col-lg-6">
-                                    <label class="form-label small fw-semibold">Modal dibayarkan ke vendor</label>
+                                    <label class="dsb-label">Modal dibayarkan ke vendor</label>
                                     <div class="orcha-rupiah">
-                                        <input type="text" inputmode="numeric" class="form-control orcha-uang"
+                                        <input type="text" inputmode="numeric" class="dsb-isian orcha-uang"
                                             wire:model.blur="modal" placeholder="Kosongkan bila belum tahu">
                                     </div>
                                     {{-- Kosong dan nol dibedakan, dan bedanya disebut
                                          supaya admin tidak mengisi 0 untuk "belum tahu". --}}
-                                    <div class="form-text">
+                                    <div class="sw-bantu">
                                         Dikosongkan berarti <strong>belum dicatat</strong>; diisi 0 berarti
                                         unitnya benar-benar gratis.
                                     </div>
@@ -691,22 +796,60 @@ Detail Sewa Kendaraan || lemon
                                     </div>
                                 @endif
 
-                                <div class="col-12 d-flex flex-wrap gap-2">
-                                    <button type="button" class="dsb-tombol is-utama"
-                                        wire:click="simpanVendor" wire:target="simpanVendor"
-                                        wire:loading.attr="disabled">
-                                        <span wire:loading.remove wire:target="simpanVendor">
-                                            <i class="bi bi-save"></i><span>Simpan</span>
-                                        </span>
-                                        <span wire:loading wire:target="simpanVendor">
-                                            <span class="spinner-border spinner-border-sm me-2"
-                                                role="status" aria-hidden="true"></span>Menyimpan…
-                                        </span>
-                                    </button>
-                                    <button type="button" class="dsb-tombol is-lembut"
-                                        wire:click="tutupBorangVendor">
-                                        <i class="bi bi-x-lg"></i><span>Batal</span>
-                                    </button>
+                {{-- Kaki borang: keterangan di kiri, tombol di kanan.
+
+                     Dua bentuk sudah dicoba dan DUA-DUANYA berlubang, dan itu
+                     sebabnya bentuk ketiga ini bukan selera:
+
+                       rata kiri  → sisa 786px menganga di kanan Batal (1440px),
+                                    1266px di 1920px — terukur, dan dipotret.
+                       rata kanan → lubang yang sama pindah ke kiri. Dipotret juga.
+
+                     Menggeser baris tidak pernah menutup lubang; yang menutupnya
+                     MENGISI baris itu. Keterangannya flex: 1 1 240px, jadi ia
+                     yang menyerap seluruh sisa lebar berapa pun layarnya, dan
+                     tombolnya tetap berakhir di tepi kanan kartu.
+
+                     Kalimatnya dipilih yang benar-benar menambah, bukan penyumbat
+                     ruang: ia menyebut APA yang berubah setelah disimpan, dan itu
+                     berbeda menurut keadaan pesanannya. --}}
+                <div class="col-12 sw-kaki-borang">
+                    <p class="sw-kaki-ket">
+                        @if ($sewa['vendor_ditentukan'] ?? false)
+                            Modal yang dicatat di sini yang dipakai menghitung untung kotor.
+                        @else
+                            Begitu vendornya dipilih dan disimpan, pesanan ini keluar dari
+                            tab <strong>Belum ada vendor</strong>.
+                        @endif
+                    </p>
+                    <div class="sw-kaki-aksi">
+                                        <button type="button" class="dsb-tombol is-lembut"
+                                            wire:click="tutupBorangVendor">
+                                            <i class="bi bi-x-lg"></i><span>Batal</span>
+                                        </button>
+                                        <button type="button" class="dsb-tombol is-utama"
+                                            wire:click="simpanVendor" wire:target="simpanVendor"
+                                            wire:loading.attr="disabled">
+                                            {{-- display:contents, bukan span biasa.
+
+                                                 .dsb-tombol memberi jarak 8px antar ANAK-nya lewat
+                                                 flex gap. Dibungkus satu <span>, ikon dan tulisan
+                                                 berhenti jadi anak tombol — keduanya jadi isi span
+                                                 itu, gap-nya tidak berlaku lagi, dan yang terbaca
+                                                 "⤓Simpan" tanpa spasi. Terpotret pemilik proyek.
+                                                 Pembungkusnya dibutuhkan wire:loading, jadi yang
+                                                 dibuang BOBOT KOTAKNYA, bukan pembungkusnya. --}}
+                                            <span class="sw-lipat" wire:loading.remove wire:target="simpanVendor">
+                                                <i class="bi bi-save"></i><span>Simpan</span>
+                                            </span>
+                                            {{-- Yang INI sengaja tanpa .sw-lipat, dan itu bukan
+                                                 kelupaan — lihat catatan di gayanya. --}}
+                                            <span wire:loading wire:target="simpanVendor">
+                                                <span class="spinner-border spinner-border-sm me-2"
+                                                    role="status" aria-hidden="true"></span>Menyimpan…
+                                            </span>
+                                        </button>
+                    </div>
                                 </div>
                             </div>
                         @else
@@ -747,7 +890,17 @@ Detail Sewa Kendaraan || lemon
                                 {{-- Pesanan yang unitnya tidak pernah dicarikan berakhir
                                      dibatalkan di hari H. Disebut di sini, bukan hanya
                                      dihitung di tab daftar. --}}
-                                <div class="orcha-alasan orcha-alasan-sedang mt-3 mb-0 d-flex gap-2 align-items-start">
+                                {{-- Tanpa mt-3, dan itu bukan kelalaian.
+
+                                     Jarak itu dulu memisahkan notis ini dari empat baris data
+                                     di atasnya. Baris-baris itu sekarang TIDAK terbit saat
+                                     vendornya belum dicatat (mereka cuma empat strip yang
+                                     mengatakan hal yang sama), jadi yang tersisa di atas notis
+                                     tinggal garis kepala kartu — dan 16px tambahan di situ jadi
+                                     pita kosong: terukur 38px dari garis kepala ke notis,
+                                     sementara borang di keadaan lain cuma 22px. Pemilik proyek
+                                     memotretnya sebagai "space kosong". --}}
+                                <div class="orcha-alasan orcha-alasan-sedang mb-0 d-flex gap-2 align-items-start">
                                     <i class="bi bi-exclamation-circle-fill"></i>
                                     <div>
                                         <strong>Unitnya belum dicarikan ke vendor mana pun.</strong>
