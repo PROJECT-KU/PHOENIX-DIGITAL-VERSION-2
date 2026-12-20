@@ -302,7 +302,7 @@ Detail Sewa Kendaraan || lemon
                         ($sewa['total_denda'] ?? 0) > 0 ? '#b45309' : '#64748b'],
                     ['Total tagihan', $rp($sewa['total_tagihan'] ?? 0), 'bi-receipt', '#4f46e5'],
                     ['Keterlambatan', ($sewa['terlambat'] ?? false)
-                        ? floor(($sewa['terlambat_menit'] ?? 0) / 60) . ' jam ' . (($sewa['terlambat_menit'] ?? 0) % 60) . ' mnt'
+                        ? \App\Support\LamaTerlambat::ringkas((int) ($sewa['terlambat_menit'] ?? 0))
                         : 'Tepat waktu', 'bi-hourglass-split',
                         ($sewa['terlambat'] ?? false) ? '#b91c1c' : '#047857'],
                 ] as [$label, $nilai, $ikon, $warna])
@@ -1077,8 +1077,7 @@ Detail Sewa Kendaraan || lemon
                             @foreach ([
                                 ['Denda keterlambatan', $sewa['denda_keterlambatan'] ?? 0,
                                     ($sewa['terlambat'] ?? false)
-                                        ? (int) floor(($sewa['terlambat_menit'] ?? 0) / 60).' jam '
-                                            .(($sewa['terlambat_menit'] ?? 0) % 60).' menit lewat tenggat'
+                                        ? \App\Support\LamaTerlambat::jam((int) ($sewa['terlambat_menit'] ?? 0)).' lewat tenggat'
                                         : null],
                                 ['Denda kerusakan', $sewa['denda_kerusakan'] ?? 0,
                                     collect($kerusakan)->pluck('bagian')->filter()->implode(', ') ?: null],

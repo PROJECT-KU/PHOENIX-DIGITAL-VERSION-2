@@ -619,3 +619,109 @@ test('denda nol tidak diwarnai merah', function () {
     expect(Livewire::actingAs(swAdmin())->test(OrchaPenyewaanList::class)->html())
         ->toContain('class="is-denda"');
 });
+
+/* ---------------- KERAPIAN BARIS DAFTAR ---------------- */
+
+test('nomor WhatsApp dan penanda vendor tidak boleh patah dua baris', function () {
+    /*
+     | Terlihat di tangkapan 1440px: "0895-4217-" di satu baris, "35441" di
+     | baris berikutnya; "Vendor belum dicarikan" juga terbelah dua.
+     |
+     | Nomor yang terbelah salah dibaca saat diketik ulang ke telepon dan
+     | salah tersalin saat diblok dengan tetikus — dua kesalahan yang tidak
+     | meninggalkan jejak selain panggilan yang tidak nyambung. Keduanya juga
+     | yang menaikkan tinggi SETIAP baris, karena hampir semua pesanan punya
+     | nomor dan sebagian besar belum punya vendor.
+     */
+    $isi = Livewire::actingAs(swAdmin())->test(OrchaPenyewaanList::class)->html();
+
+    // Diperiksa pada aturannya sendiri, bukan pada ada-tidaknya kata
+    // "nowrap" di halaman: kata itu dipakai belasan aturan lain di berkas
+    // yang sama, jadi penjaga longgar akan hijau tanpa menjaga apa pun.
+    expect($isi)->toMatch('/\.sw-wa\s*\{[^}]*white-space:\s*nowrap/')
+        ->toMatch('/\.sw-vendor\s*\{[^}]*white-space:\s*nowrap/');
+});
+
+test('kolom berisi tetap menyusut ke isinya supaya sisa lebar jatuh ke tulisan', function () {
+    /*
+     | Sebelum ini tidak ada kolom yang dipatok selain min-width, jadi SELURUH
+     | sisa lebar jatuh ke kolom Keadaan — kolom yang isinya satu pil selebar
+     | 128px. Hasilnya lubang kosong selebar jari antara pil keadaan dan
+     | tombol aksi, sementara kolom Penyewa begitu sempit sampai nomornya
+     | patah.
+     |
+     | Yang dijaga: keempat kolom berisi tetap tersebut dalam aturan width,
+     | DAN kolom Keadaan punya kelasnya sendiri. Tanpa kelas itu satu-satunya
+     | cara memataknya adalah :nth-child — patokan yang diam-diam berubah arti
+     | begitu ada kolom disisipkan, dan Master Harga pernah kehilangan tombol
+     | ubah & hapus persis begitu.
+     */
+    $isi = Livewire::actingAs(swAdmin())->test(OrchaPenyewaanList::class)->html();
+
+    expect($isi)->toContain('class="k-keadaan"')
+        ->toMatch('/\.sw-tabel th\.k-keadaan[^{]*\{[^}]*width:\s*1%/s')
+        // Dan TIDAK lewat nomor kolom.
+        ->not->toContain('.sw-tabel td:nth-child');
+});
+
+test('patokan lebar hanya berlaku saat barisnya benar-benar tabel', function () {
+    /*
+     | Di bawah 768px barisnya bukan tabel lagi melainkan kartu berlabel, dan
+     | width pada anak flex di sana menyusutkan SELNYA, bukan kolomnya — isi
+     | sel tanggal dan tagihan akan terjepit jadi satu titik. Jadi aturannya
+     | wajib duduk di dalam media query, bukan di luar.
+     */
+    $isi = Livewire::actingAs(swAdmin())->test(OrchaPenyewaanList::class)->html();
+
+    expect($isi)->toMatch('/@media \(min-width: 768px\)\s*\{[^@]*width:\s*1%/s');
+});
+
+test('kolom yang disembunyikan punya salinannya, termasuk nama unitnya', function () {
+    /*
+     | Bahasa rupa dasbor menjanjikan satu hal tentang kolom yang
+     | disembunyikan: "yang disembunyikan selalu punya salinan di baris meta,
+     | jadi tidak ada informasi yang lenyap bersama kolomnya". Layar ini
+     | melanggarnya, dan akibatnya terukur pada 1024px.
+     |
+     | .dsb-tabel-samar terbit tepat di 768–1199,98px — band yang sama persis
+     | dengan band tersembunyinya .k-lebar, yaitu kolom KENDARAAN. Tetapi yang
+     | ditaruh di sana tanggalnya, milik .k-sedang yang baru hilang di bawah
+     | 992px. Jadi di seluruh band itu nama unitnya TIDAK ADA di mana pun pada
+     | barisnya: tidak ada cara tahu pesanan itu Bus OH 1526 atau Brio.
+     */
+    config()->set('uji.sewa.daftar', [swBaris(1, [
+        'kendaraan' => ['nama' => 'Bus OH 1526', 'transmisi' => 'Manual'],
+    ])]);
+
+    $isi = Livewire::actingAs(swAdmin())->test(OrchaPenyewaanList::class)->html();
+
+    // Salinan unitnya ada, dan ia memang di dalam baris meta yang samar.
+    expect($isi)->toMatch('/class="dsb-tabel-samar"[^>]*>.*?Bus OH 1526/s');
+});
+
+test('salinan tanggal hanya terbit saat kolom Dipakai benar-benar hilang', function () {
+    /*
+     | .dsb-tabel-samar terbit di 768–1199,98px, tetapi kolom Dipakai
+     | (.k-sedang) baru menghilang di bawah 992px. Tanpa kelas pembatasnya,
+     | pada 992–1199,98px tanggalnya tertulis DUA KALI berdampingan — sekali
+     | di salinan, sekali di kolomnya sendiri yang masih tampil.
+     */
+    $isi = Livewire::actingAs(swAdmin())->test(OrchaPenyewaanList::class)->html();
+
+    expect($isi)->toContain('sw-salin-dipakai')
+        ->toMatch('/@media \(min-width: 992px\)\s*\{\s*\.sw-tabel \.sw-salin-dipakai\s*\{\s*display:\s*none/s');
+});
+
+test('salinan penanda vendor tidak memakai kelas yang menimpa display-nya', function () {
+    /*
+     | Sudah terjadi dan terukur: memakai .sw-vendor apa adanya pada salinan
+     | membuat display:inline-flex miliknya menimpa display:none milik
+     | .dsb-tabel-samar — kedua pemilih sama kuat dan gaya layar ini dimuat
+     | belakangan. Penandanya lalu terbit di SEMUA lebar dan tertulis dua kali
+     | berdampingan di 1440px; tinggi baris naik 86px → 93px tanpa satu pun
+     | keterangan baru.
+     */
+    $isi = Livewire::actingAs(swAdmin())->test(OrchaPenyewaanList::class)->html();
+
+    expect($isi)->not->toContain('dsb-tabel-samar sw-vendor');
+});

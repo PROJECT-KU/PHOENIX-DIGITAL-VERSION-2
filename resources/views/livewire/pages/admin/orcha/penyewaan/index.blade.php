@@ -256,7 +256,87 @@ Sewa Kendaraan Masuk || lemon
             .sw-tabel .sw-aksi { width: 100%; justify-content: flex-end; flex-wrap: wrap; }
         }
 
-        .sw-wa { display: inline-flex; align-items: center; gap: 5px; }
+        /* Nomor telepon TIDAK boleh patah.
+
+           Terlihat di tangkapan 1440px: "0895-4217-" di satu baris dan "35441"
+           di baris berikutnya. Nomor yang terbelah salah dibaca saat diketik
+           ulang ke telepon, dan salah tersalin saat diblok dengan tetikus —
+           dua kesalahan yang tidak meninggalkan jejak apa pun selain panggilan
+           yang tidak nyambung. Ia juga yang menaikkan tinggi seluruh barisnya. */
+        .sw-wa { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+
+        /* Salinan "Dipakai" hanya saat kolomnya BENAR-BENAR hilang.
+
+           .dsb-tabel-samar terbit di 768–1199,98px, tetapi kolom Dipakai
+           (.k-sedang) baru menghilang di bawah 992px. Tanpa aturan ini,
+           pada 992–1199,98px tanggalnya tertulis dua kali berdampingan —
+           sekali di salinan, sekali di kolomnya sendiri yang masih tampil. */
+        @media (min-width: 992px) {
+            .sw-tabel .sw-salin-dipakai { display: none !important; }
+        }
+
+        /* Salinan penanda vendor mewarisi warna peringatannya, TIDAK display-nya.
+
+           Memakai .sw-vendor apa adanya di sini sudah dicoba dan salah:
+           display:inline-flex miliknya menimpa display:none milik
+           .dsb-tabel-samar — kedua pemilih sama kuat dan gaya layar ini
+           dimuat belakangan — sehingga penandanya terbit di SEMUA lebar dan
+           tertulis dua kali berdampingan pada 1440px. Terukur: tinggi baris
+           naik 86px → 93px tanpa satu pun keterangan baru. */
+        .sw-salin-vendor { color: #b45309; font-weight: 600; }
+        .sw-salin-vendor i.bi { font-size: .9em; }
+
+        /* Penanda vendor sebaris, dengan alasan yang sama: "Vendor belum
+           dicarikan" terbelah jadi dua baris di kolom selebar 165px, dan itu
+           sendirian menambah satu baris tinggi pada setiap pesanan yang
+           vendornya memang belum dicari — yaitu baris yang paling banyak. */
+        .sw-vendor { white-space: nowrap; }
+
+        /* ===== Pembagian lebar kolom (hanya saat benar-benar tabel) =====
+
+           Sebelum ini tidak ada satu kolom pun yang dipatok selain min-width,
+           jadi seluruh sisa lebar jatuh ke kolom Keadaan — kolom yang isinya
+           satu pil selebar 128px. Akibatnya terlihat di 1440px: ada lubang
+           kosong selebar jari di antara pil keadaan dan tombol aksinya,
+           sementara kolom Penyewa di sebelah kiri begitu sempit sampai nomor
+           WhatsApp-nya patah dua.
+
+           Caranya bukan menetapkan persen untuk semuanya — itu menuntut
+           dihitung ulang setiap kali ada kolom ditambah. Yang dipatok cukup
+           kolom yang isinya memang setetap itu (tanggal, angka, pil, tombol):
+           width:1% membuatnya menyusut ke isinya, dan seluruh sisa lebar
+           otomatis jatuh ke dua kolom yang isinya tulisan orang.
+
+           Dibatasi ke >=768px: di bawah itu barisnya bukan tabel lagi
+           melainkan kartu berlabel, dan width pada anak flex di sana
+           menyusutkan selnya alih-alih kolomnya. */
+        @media (min-width: 768px) {
+            .sw-tabel th.k-sedang, .sw-tabel td.k-sedang,
+            .sw-tabel th.k-tagihan, .sw-tabel td.k-tagihan,
+            .sw-tabel th.k-keadaan, .sw-tabel td.k-keadaan,
+            .sw-tabel th:last-child, .sw-tabel td:last-child { width: 1%; }
+
+            /* Nama unit "Medium Bus Pariwisata" + barisan metanya patah tiga
+               baris pada 165px. 215px memuat metanya dalam dua baris, dan
+               sisanya tetap mengalir ke kolom Penyewa karena kolom lain sudah
+               menyusut ke isinya. */
+            .sw-tabel th.k-lebar, .sw-tabel td.k-lebar { min-width: 215px; }
+
+            /* Kolom pertama dipatok, karena width:1% saja tidak cukup.
+
+               Pada tabel ber-layout auto, width:1% cuma SARAN: browser tetap
+               membagi menurut isi, dan isi kolom pertama boleh membungkus —
+               jadi ia yang mengalah, bukan kolom tanggal yang isinya tidak
+               bisa patah. Hasilnya di 1024px kolom pertama cuma ~245px dan
+               salinan unitnya pecah dua baris.
+
+               340px bukan angka selera. Diukur di 1024px dengan tiga baris
+               contoh: 260px → tinggi baris 160/160/117, 300px → 141/160/117,
+               340px → 117/117/97, dan 380px maupun 420px tidak memperbaikinya
+               lagi. Jadi 340px titik jenuhnya — dipakai yang terkecil supaya
+               kolom lain kehilangan ruang sesedikit mungkin. */
+            .sw-tabel th:first-child, .sw-tabel td:first-child { min-width: 340px; }
+        }
 
         .sw-aksi { display: inline-flex; align-items: center; gap: 7px; justify-content: flex-end; }
         .sw-lanjut {
@@ -601,7 +681,7 @@ Sewa Kendaraan Masuk || lemon
                                         <th class="k-lebar">Kendaraan</th>
                                         <th class="k-sedang">Dipakai</th>
                                         <th class="k-tagihan" style="text-align: right;">Tagihan</th>
-                                        <th>Keadaan</th>
+                                        <th class="k-keadaan">Keadaan</th>
                                         <th style="text-align: right;">Aksi</th>
                                     </tr>
                                 </thead>
@@ -638,8 +718,34 @@ Sewa Kendaraan Masuk || lemon
                                                                  jadi menyamarkannya berarti ia hilang sama sekali di
                                                                  desktop, padahal itu yang dipakai menghubungi penyewa. --}}
                                                             <span class="sw-wa"><i class="bi bi-whatsapp"></i>{{ $baris['whatsapp'] }}</span>
-                                                            {{-- Salinan kolom Mulai & Kembali, yang menghilang di layar sempit. --}}
-                                                            <span class="dsb-tabel-samar"><i class="bi bi-calendar-event"></i>{{ $tgl($baris['tanggal_mulai']) ?: '—' }} → {{ $tgl($baris['tanggal_selesai']) ?: '—' }}</span>
+                                                            {{-- ===== Salinan kolom yang menghilang =====
+
+                                                                 Bahasa rupa dasbor menjanjikan satu hal tentang kolom
+                                                                 yang disembunyikan: "yang disembunyikan selalu punya
+                                                                 salinan di baris meta, jadi tidak ada informasi yang
+                                                                 lenyap bersama kolomnya". Layar ini melanggarnya.
+
+                                                                 .dsb-tabel-samar terbit tepat pada 768–1199,98px — band
+                                                                 yang sama persis dengan band tersembunyinya .k-lebar,
+                                                                 yaitu kolom KENDARAAN. Tetapi yang ditaruh di sini
+                                                                 tanggalnya, milik .k-sedang yang baru hilang di bawah
+                                                                 992px. Akibatnya terukur pada 1024px: nama unitnya
+                                                                 TIDAK ADA di mana pun pada barisnya — tidak ada cara
+                                                                 tahu pesanan itu Bus OH 1526 atau Brio — sementara
+                                                                 tanggalnya tertulis DUA KALI berdampingan.
+
+                                                                 Jadi salinan unit yang duduk di sini, dan salinan
+                                                                 tanggal diberi kelasnya sendiri supaya hanya terbit
+                                                                 saat kolom Dipakai benar-benar hilang. --}}
+                                                            <span class="dsb-tabel-samar"><i class="bi bi-truck-front"></i>{{ $baris['kendaraan']['nama'] }} · {{ $baris['kendaraan']['transmisi'] }} · {{ $baris['durasi_label'] }}</span>
+                                                            {{-- Penanda vendor ikut hilang bersama kolomnya, dan itu
+                                                                 penanda yang menuntut tindakan — bukan keterangan. --}}
+                                                            @if (! ($baris['milik_sendiri'] ?? false)
+                                                                && ! data_get($baris, 'vendor.nama')
+                                                                && ! in_array($baris['status'] ?? '', ['selesai', 'batal'], true))
+                                                                <span class="dsb-tabel-samar sw-salin-vendor"><i class="bi bi-building-exclamation"></i>Vendor belum dicarikan</span>
+                                                            @endif
+                                                            <span class="dsb-tabel-samar sw-salin-dipakai"><i class="bi bi-calendar-event"></i>{{ $tgl($baris['tanggal_mulai']) ?: '—' }} → {{ $tgl($baris['tanggal_selesai']) ?: '—' }}</span>
                                                         </span>
                                                     </span>
                                                 </a>
@@ -708,7 +814,7 @@ Sewa Kendaraan Masuk || lemon
                                                     @elseif ($telatBaris)
                                                         <span class="dsb-lencana is-merah">
                                                             <i class="bi bi-exclamation-triangle-fill"></i>
-                                                            telat {{ (int) floor($baris['terlambat_menit'] / 60) }} jam
+                                                            telat {{ \App\Support\LamaTerlambat::ringkas((int) $baris['terlambat_menit']) }}
                                                         </span>
                                                     @endif
                                                 @else
@@ -726,7 +832,7 @@ Sewa Kendaraan Masuk || lemon
                                                 @endif
                                             </td>
 
-                                            <td data-judul="Status">
+                                            <td class="k-keadaan" data-judul="Status">
                                                 {{-- Bila daftar statusnya TIDAK sampai, yang digambar
                                                      tulisannya — bukan kotak pilih kosong.
 

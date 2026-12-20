@@ -110,8 +110,7 @@ Serah Terima Kendaraan || lemon
                                 <div class="orcha-label-kecil"><i class="bi bi-hourglass-split"></i> Keterlambatan</div>
                                 <div class="angka" style="font-size:1.05rem">
                                     @if ($sewa['terlambat'] ?? false)
-                                        {{ (int) floor(($sewa['terlambat_menit'] ?? 0) / 60) }} jam
-                                        {{ ($sewa['terlambat_menit'] ?? 0) % 60 }} menit
+                                        {{ \App\Support\LamaTerlambat::jam((int) ($sewa['terlambat_menit'] ?? 0)) }}
                                     @else
                                         Tepat waktu
                                     @endif
@@ -765,8 +764,7 @@ Serah Terima Kendaraan || lemon
                                             @foreach ([
                                                 ['Denda keterlambatan', $angka($dendaKeterlambatan),
                                                     ($sewa['terlambat'] ?? false)
-                                                        ? (int) floor(($sewa['terlambat_menit'] ?? 0) / 60).' jam '
-                                                            .(($sewa['terlambat_menit'] ?? 0) % 60).' menit lewat tenggat'
+                                                        ? \App\Support\LamaTerlambat::jam((int) ($sewa['terlambat_menit'] ?? 0)).' lewat tenggat'
                                                         : null],
                                                 ['Denda kerusakan', $angka($dendaKerusakan),
                                                     collect($sewa['rincian_denda_kerusakan'] ?? [])

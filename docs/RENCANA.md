@@ -758,3 +758,20 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
   Catatan:   BUKAN kemunduran dari pekerjaan vendor. Terbukti merah juga di
     HEAD pada kombinasi `--filter=SelectCariOrchaTest|KopPdfBerulangTest|
     OrchaSewaTest` tanpa berkas uji baru sama sekali.
+
+- **[RINGAN] Pil "Keadaan pemesanan" di layar Sewa digulir mendatar di 390px —
+  empat dari tujuh pil tidak terlihat sampai ada yang menggesernya.**
+  Munculkan: tangkapan 390px daftar Sewa Kendaraan (diukur 20 Des 2026).
+    Terlihat hanya "Semua", "Baru masuk", dan separuh "Sudah dijawab".
+  Terjadi:   jalurnya menggulir mendatar di dalam kartunya sendiri —
+    `gulirMendatar` halaman tetap 0, jadi alat ukur TIDAK menangkapnya.
+    Tidak ada potongan kartu berikutnya yang menyembul, sehingga tidak ada
+    tanda bahwa jalurnya bisa digeser sama sekali.
+  Seharusnya: membungkus ke baris berikutnya (flex-wrap), bukan menggulir.
+    Pil yang harus dicari dengan menggeser sama saja dengan tidak ada — dan
+    angka di sebelah namanya, yang justru isi utamanya, ikut hilang.
+  Rugi:      tidak ada data maupun uang; admin ponsel kehilangan jalan cepat
+    ke tab "Belum ada vendor" dan "Belum kembali", dua tab yang paling sering
+    dipakai.
+  Catatan:   pre-existing, bukan dari perapian baris tabel. Tidak dikerjakan
+    sekarang supaya satu putaran QA tidak melebar.
