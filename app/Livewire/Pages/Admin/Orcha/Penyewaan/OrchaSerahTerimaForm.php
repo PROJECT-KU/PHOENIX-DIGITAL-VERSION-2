@@ -36,6 +36,21 @@ class OrchaSerahTerimaForm extends Component
 
     public string $dikembalikanPada = '';
 
+    /** Jadwal sewa dalam bentuk isian, untuk mengisikan dan untuk dibaca. */
+    public string $jadwalMulai = '';
+
+    public string $jadwalSelesai = '';
+
+    /**
+     * Benar kalau waktu diserahkan datang dari JADWAL, bukan dari catatan.
+     *
+     * Bedanya harus terbaca di layar. Angka yang sudah tercatat adalah
+     * kenyataan; angka dari jadwal baru dugaan yang kebetulan hampir selalu
+     * benar. Admin yang mengira keduanya sama akan melewatkan penyerahan yang
+     * molor dua jam — dan dua jam itu tidak pernah tercatat di mana pun.
+     */
+    public bool $diserahkanDariJadwal = false;
+
     public $kilometerAwal = '';
 
     public $kilometerAkhir = '';
@@ -118,6 +133,39 @@ class OrchaSerahTerimaForm extends Component
 
         $this->diserahkanPada = $this->waktuIsian($baris['diserahkan_pada'] ?? null);
         $this->dikembalikanPada = $this->waktuIsian($baris['dikembalikan_pada'] ?? null);
+
+        $this->jadwalMulai = $this->waktuIsian(
+            $this->gabungJadwal($baris['tanggal_mulai'] ?? null, $baris['jam_mulai'] ?? null)
+        );
+        $this->jadwalSelesai = $this->waktuIsian(
+            ($baris['jadwal_selesai'] ?? null)
+                ?: $this->gabungJadwal($baris['tanggal_selesai'] ?? null, $baris['jam_selesai'] ?? null)
+        );
+
+        /*
+         | Waktu DISERAHKAN diisikan dari jadwal; waktu KEMBALI tidak. Bukan
+         | karena yang satu lebih tepat, melainkan karena akibat salahnya jauh
+         | berbeda.
+         |
+         | Jam penyerahan tidak menentukan apa pun: tagihannya dari durasi,
+         | dendanya dari jadwal selesai lawan waktu kembali. Salah sedikit di
+         | sini salah catatan, bukan salah uang.
+         |
+         | Waktu kembali menentukan DUA hal sekaligus — status sewa menjadi
+         | Selesai, dan denda keterlambatan. Mengisikannya lebih dulu berarti
+         | admin yang membuka lembar ini cuma untuk memotret KTP, lalu menekan
+         | Simpan, menutup sewa yang unitnya masih di jalan DAN menghapus
+         | keterlambatan yang sebenarnya terjadi. Jadi ia tetap kosong sampai
+         | ada yang menekannya sendiri — "Sekarang" atau "Sesuai jadwal".
+         |
+         | Yang sudah pernah disimpan tidak pernah ditimpa: kalau jadwalnya
+         | berubah (reschedule) setelah unit diserahkan, catatan penyerahan
+         | yang sungguhan yang menang.
+         */
+        if ($this->diserahkanPada === '' && $this->jadwalMulai !== '') {
+            $this->diserahkanPada = $this->jadwalMulai;
+            $this->diserahkanDariJadwal = true;
+        }
         $this->kilometerAwal = $baris['kilometer_awal'] ?? '';
         $this->kilometerAkhir = $baris['kilometer_akhir'] ?? '';
         $this->bahanBakarAwal = $baris['bahan_bakar_awal'] ?? '';
@@ -160,9 +208,53 @@ class OrchaSerahTerimaForm extends Component
      * dan jam sendiri hanya menambah peluang salah ketik — dan salah ketik di
      * sini berarti denda keterlambatan yang salah.
      */
+    /**
+     * Menandai unit diserahkan sekarang juga.
+     *
+     * Sepadan dengan tombol di kolom kembali, dan ada alasannya sendiri:
+     * waktu penyerahan TERISI dari jadwal, dan unit yang keluar telat satu
+     * jam akan tercatat tepat waktu kalau tidak ada jalan cepat membetulkannya.
+     * Mengetik tanggal dan jam sendiri terlalu mahal untuk pembetulan yang
+     * kecil — dan yang terlalu mahal tidak dilakukan.
+     */
+    public function diserahkanSekarang(): void
+    {
+        $this->diserahkanPada = now()->format('Y-m-d\TH:i');
+        $this->diserahkanDariJadwal = false;
+    }
+
     public function kembaliSekarang(): void
     {
         $this->dikembalikanPada = now()->format('Y-m-d\TH:i');
+    }
+
+    /**
+     * Menandai unit kembali TEPAT pada jadwalnya.
+     *
+     * Terdengar seperti kemudahan kecil, padahal ia menutup satu cara membuat
+     * denda palsu: unit kembali jam 08:00 sesuai jadwal, admin baru sempat
+     * mencatatnya jam 09:30. Menekan "Sekarang" di situ menuliskan 09:30 dan
+     * penyewa tertagih satu setengah jam keterlambatan yang tidak pernah ada.
+     * Satu-satunya jalan lain adalah mengetik tanggal dan jamnya sendiri —
+     * yang justru paling mudah salah.
+     */
+    public function kembaliSesuaiJadwal(): void
+    {
+        if ($this->jadwalSelesai !== '') {
+            $this->dikembalikanPada = $this->jadwalSelesai;
+        }
+    }
+
+    /**
+     * Begitu admin menyentuh waktu penyerahan, ia bukan lagi angka jadwal.
+     *
+     * Penanda ini yang membuat keterangan "terisi dari jadwal" hilang. Kalau
+     * ia tetap tertinggal sesudah diubah, keterangannya berbohong — dan
+     * keterangan yang pernah berbohong tidak dibaca lagi lain kali.
+     */
+    public function updatedDiserahkanPada(): void
+    {
+        $this->diserahkanDariJadwal = false;
     }
 
     /**
@@ -248,6 +340,22 @@ class OrchaSerahTerimaForm extends Component
                 ];
             })
             ->all();
+    }
+
+    /**
+     * Tanggal + jam dari Orcha jadi satu waktu.
+     *
+     * Jamnya bisa tidak ada; yang tersisa tanggalnya saja, dan tengah malam
+     * adalah tebakan yang lebih buruk daripada tidak menebak sama sekali —
+     * "diserahkan 00:00" terbaca seperti fakta, padahal cuma kekosongan.
+     */
+    private function gabungJadwal(?string $tanggal, ?string $jam): ?string
+    {
+        if (! $tanggal || ! $jam) {
+            return null;
+        }
+
+        return $tanggal.' '.$jam;
     }
 
     /** Bentuk yang diterima isian datetime-local di peramban. */

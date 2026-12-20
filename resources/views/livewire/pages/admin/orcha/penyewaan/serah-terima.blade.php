@@ -115,6 +115,33 @@ Serah Terima Kendaraan || lemon
            kotak setinggi 48px berdiri di samping tiga benda bertumpuk dan
            menyisakan lubang setinggi dua tombol. Terlihat oleh mata, TIDAK
            oleh tujuh angka: wadahnya tidak kosong, ia cuma kurang terisi. */
+        /* Tombol pengisi waktu: BARIS SENDIRI di bawah isiannya, bukan di
+           sampingnya.
+
+           Sebaris dengan isiannya, dua tombol menyisakan 44px untuk isian
+           waktu di 1200px dan 80px di 1280 — terukur. Isian datetime-local
+           butuh ±180px untuk menampilkan "20/12/2026, 12:30"; di bawah itu
+           peramban memotong angkanya sendiri, dan pemotongan itu tidak
+           terbaca oleh probe scrollWidth karena yang terpotong bagian dalam
+           isian, bukan teksnya.
+
+           Menyembunyikan kata pada tombolnya sempat dicoba dan ditolak: yang
+           tersisa dua ikon kelabu tanpa satu kata pun, di layar sentuh yang
+           tidak punya hover untuk membaca title-nya — padahal salah satunya
+           menentukan denda.
+
+           Kedua panel sama-sama punya baris ini, dan itu yang menjaga baris
+           Kilometer tetap sejajar: panel yang bertambah 56px sendirian
+           membuat dua kolom yang gunanya dibandingkan tidak lagi bisa dibaca
+           menyamping. */
+        .sw-serah .sw-waktu-aksi {
+            display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap;
+        }
+        .sw-serah .sw-waktu-aksi .dsb-tombol { flex: 1 1 auto; white-space: nowrap; }
+
+        /* Angka yang datang dari jadwal ditandai, karena ia belum kenyataan. */
+        .sw-serah .sw-dari-jadwal { color: #7c3aed; font-weight: 600; }
+
         .sw-serah .sw-jaminan-kiri { display: flex; flex-direction: column; }
         .sw-serah .sw-jaminan-kiri textarea.form-control {
             flex: 1 1 auto; min-height: 92px; resize: vertical;
@@ -569,13 +596,38 @@ Serah Terima Kendaraan || lemon
                                     <div class="row g-3">
                                         <div class="col-12">
                                             <label class="form-label small fw-semibold">Waktu diserahkan</label>
-                                            <input type="datetime-local" class="form-control" wire:model="diserahkanPada">
+                                            {{-- value= ditulis sendiri, dan itu bukan kelebihan.
+                                                 Livewire TIDAK merender value untuk wire:model —
+                                                 isiannya baru diisi skrip sesudah halaman hidup.
+                                                 Untuk isian yang diketik admin itu tidak apa-apa;
+                                                 untuk yang TERISI SENDIRI dari jadwal, artinya
+                                                 angkanya tidak ada di HTML sama sekali: tidak
+                                                 terlihat sebelum skrip jalan, dan tidak bisa
+                                                 diperiksa tanpa menjalankan peramban. --}}
+                                            <input type="datetime-local" class="form-control"
+                                                value="{{ $diserahkanPada }}" wire:model.blur="diserahkanPada">
                                             {{-- Keterangan sepadan dengan kolom sebelah. Tanpa ini
                                                  baris kilometer di kedua kolom tidak sejajar, dan
                                                  dua kolom yang gunanya dibandingkan justru tidak
-                                                 bisa dibaca menyamping. --}}
+                                                 bisa dibaca menyamping.
+
+                                                 Satu baris, dua kemungkinan isi — bukan dua baris
+                                                 yang muncul bergantian: tinggi kolomnya harus tetap
+                                                 sama apa pun keadaannya. --}}
                                             <div class="form-text">
-                                                Diisi saat unit keluar, sebelum kunci diserahkan.
+                                                @if ($diserahkanDariJadwal)
+                                                    <span class="sw-dari-jadwal">
+                                                        <i class="bi bi-magic"></i> Terisi dari jadwal — ubah kalau tidak sesuai.
+                                                    </span>
+                                                @else
+                                                    Diisi saat unit keluar, sebelum kunci diserahkan.
+                                                @endif
+                                            </div>
+                                            <div class="sw-waktu-aksi">
+                                                <button type="button" class="dsb-tombol is-lembut sw-tombol-sejajar" style="--ikon: #64748b"
+                                                    wire:click="diserahkanSekarang" title="Isi dengan waktu sekarang">
+                                                    <i class="bi bi-clock"></i><span>Sekarang</span>
+                                                </button>
                                             </div>
                                         </div>
                                         <div class="col-6">
@@ -599,9 +651,20 @@ Serah Terima Kendaraan || lemon
                                     <div class="row g-3">
                                         <div class="col-12">
                                             <label class="form-label small fw-semibold">Waktu kembali</label>
-                                            <div class="d-flex gap-2">
-                                                <input type="datetime-local" class="form-control"
-                                                    wire:model.live="dikembalikanPada">
+                                            <input type="datetime-local" class="form-control"
+                                                value="{{ $dikembalikanPada }}" wire:model.live="dikembalikanPada">
+                                            {{-- Kalimatnya sependek kolom sebelah, dan itu bukan
+                                                 selera. Sempat ditambahi "Jadwalnya 3 Sep 2026,
+                                                 08:00" supaya jadwalnya terbaca tanpa menekan
+                                                 apa pun — terukur: di 992–1399px kalimat itu
+                                                 melipat dua baris, panel kanan memanjang 21px,
+                                                 dan baris Kilometer di kedua panel berhenti
+                                                 sejajar. Padahal membandingkan kedua panel
+                                                 menyamping itulah gunanya layar ini. --}}
+                                            <div class="form-text">
+                                                Statusnya otomatis menjadi <strong>Selesai</strong> begitu ini terisi.
+                                            </div>
+                                            <div class="sw-waktu-aksi">
                                                 {{-- Serah terima dicatat saat unitnya ada di depan admin,
                                                      jadi "sekarang" hampir selalu jawaban yang benar.
                                                      Mengetik sendiri hanya menambah peluang salah ketik —
@@ -610,9 +673,18 @@ Serah Terima Kendaraan || lemon
                                                     wire:click="kembaliSekarang" title="Isi dengan waktu sekarang">
                                                     <i class="bi bi-clock"></i><span>Sekarang</span>
                                                 </button>
-                                            </div>
-                                            <div class="form-text">
-                                                Statusnya otomatis menjadi <strong>Selesai</strong> begitu ini terisi.
+                                                {{-- Dan ini yang menutup denda palsu: unit kembali 08:00
+                                                     sesuai jadwal, admin baru sempat mencatat 09:30.
+                                                     "Sekarang" di situ menagih satu setengah jam yang
+                                                     tidak pernah terjadi, dan satu-satunya jalan lain
+                                                     mengetik sendiri — yang paling mudah salah. --}}
+                                                @if ($jadwalSelesai !== '')
+                                                    <button type="button" class="dsb-tombol is-lembut sw-tombol-sejajar" style="--ikon: #64748b"
+                                                        wire:click="kembaliSesuaiJadwal"
+                                                        title="Isi dengan waktu jadwal: {{ \Carbon\Carbon::parse($jadwalSelesai)->translatedFormat('j M Y, H:i') }}">
+                                                        <i class="bi bi-calendar-check"></i><span>Sesuai jadwal</span>
+                                                    </button>
+                                                @endif
                                             </div>
                                         </div>
                                         <div class="col-6">

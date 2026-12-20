@@ -817,3 +817,20 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
     (`for i in $(seq 20)`) untuk mendapat angka seberapa sering ia jatuh,
     SEBELUM menebak sebabnya. Cacat yang tidak bisa dipanggil tidak bisa
     dibuktikan sembuh.
+
+---
+
+[RINGAN] resources/views/.../penyewaan/serah-terima.blade.php — teks ajakan di
+  isian "Bahan bakar" terpotong di 390px, tanpa tanda apa pun
+  Munculkan: tangkapan lembar serah terima di 390px, lihat panel "Saat
+    diserahkan". Tertulis "Mis. penul" — huruf terakhir terpotong di tengah.
+  Terjadi:   placeholder lebih panjang daripada isiannya di kolom 6/6.
+  Seharusnya: ajakan yang muat, atau isian yang lebar penuh di ponsel.
+  Rugi:      tidak ada uang, tidak ada data. Kurang rapi, dan ajakan yang
+    separuh terbaca lebih buruk daripada tidak ada ajakan.
+  Catatan:   PRE-EXISTING, bukan dari pengisian otomatis waktu — kolom dan
+    teks itu sudah begitu sebelumnya. Yang penting dicatat: probe
+    `terpotong` TIDAK menangkapnya dan melaporkan 0. scrollWidth sebuah
+    <input> tidak ikut membesar oleh placeholder, jadi seluruh placeholder
+    yang kepanjangan lolos dari alat ukur ini — bukan cuma yang satu ini.
+    Kalau probe-nya diperbaiki, periksa SEMUA layar sekaligus.

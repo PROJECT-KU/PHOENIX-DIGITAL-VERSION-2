@@ -818,3 +818,190 @@ test('kotak jaminan memanjang mengikuti kolom sebelahnya, tidak menyisakan luban
         ->toContain('flex: 1 1 auto')
         ->not->toContain('height: 160px');
 });
+
+/*
+ |--------------------------------------------------------------------------
+ | Waktu serah terima: terisi sendiri sebelah, TIDAK sebelahnya lagi
+ |--------------------------------------------------------------------------
+ */
+
+test('waktu diserahkan terisi dari jadwal, dan ditandai bahwa itu dari jadwal', function () {
+    Http::fake([
+        '*/rujukan' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => sewaUji()]),
+    ]);
+
+    /*
+     | Jadwalnya 1 Sep 2026 08:00. Admin yang mengetik ulang angka yang sudah
+     | ada di layar sebelahnya hanya menambah peluang salah ketik.
+     */
+    $komponen = Livewire::actingAs(adminOrcha())
+        ->test(App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaSerahTerimaForm::class, ['penyewaan' => 5]);
+
+    $komponen->assertSet('diserahkanPada', '2026-09-01T08:00')
+        ->assertSet('diserahkanDariJadwal', true);
+
+    // Dan layarnya mengaku angkanya dari mana. Angka tercatat adalah kenyataan;
+    // angka jadwal baru dugaan — admin yang mengira keduanya sama akan
+    // melewatkan penyerahan yang molor dua jam.
+    expect($komponen->html())->toContain('Terisi dari jadwal');
+
+    /*
+     | Angkanya ADA DI HTML, bukan cuma di properti. Livewire tidak merender
+     | value= untuk wire:model: tanpa menuliskannya sendiri, isian yang
+     | "terisi dari jadwal" kosong di sumbernya dan baru diisi skrip. Untuk
+     | isian yang diketik admin itu tidak apa-apa; untuk yang terisi sendiri,
+     | artinya satu-satunya tanda bahwa fiturnya bekerja bergantung pada
+     | skrip yang berhasil dimuat.
+     */
+    expect($komponen->html())->toContain('value="2026-09-01T08:00"');
+});
+
+test('waktu KEMBALI tidak pernah terisi sendiri — ia menutup sewa dan menghitung denda', function () {
+    Http::fake([
+        '*/rujukan' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => sewaUji()]),
+    ]);
+
+    /*
+     | Ini penjaga uang, bukan penjaga tampilan.
+     |
+     | Waktu kembali menentukan DUA hal: status sewa jadi Selesai, dan denda
+     | keterlambatan. Kalau ia ikut terisi dari jadwal, admin yang membuka
+     | lembar ini cuma untuk memotret KTP lalu menekan Simpan akan menutup
+     | sewa yang unitnya masih di jalan — DAN menghapus keterlambatan yang
+     | sungguh terjadi. Keduanya tidak kelihatan salah di layar.
+     */
+    Livewire::actingAs(adminOrcha())
+        ->test(App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaSerahTerimaForm::class, ['penyewaan' => 5])
+        ->assertSet('dikembalikanPada', '');
+});
+
+test('tombol "Sesuai jadwal" mengisi waktu kembali dengan jadwalnya, bukan jam sekarang', function () {
+    Http::fake([
+        '*/rujukan' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => sewaUji()]),
+    ]);
+
+    /*
+     | Unit kembali 08:00 tepat jadwal, admin baru sempat mencatat 09:30.
+     | "Sekarang" di situ menagih satu setengah jam yang tidak pernah terjadi.
+     | Tombol ini satu-satunya jalan selain mengetik sendiri.
+     */
+    Livewire::actingAs(adminOrcha())
+        ->test(App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaSerahTerimaForm::class, ['penyewaan' => 5])
+        ->call('kembaliSesuaiJadwal')
+        ->assertSet('dikembalikanPada', '2026-09-03T08:00');
+});
+
+test('catatan penyerahan yang sudah tersimpan tidak ditimpa jadwal baru', function () {
+    Http::fake([
+        '*/rujukan' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => sewaUji([
+            // Jadwalnya digeser (reschedule) SESUDAH unit benar-benar diserahkan.
+            'tanggal_mulai' => '2026-09-05', 'jam_mulai' => '10:00',
+            'diserahkan_pada' => '2026-09-01T08:15:00+07:00',
+        ])]),
+    ]);
+
+    /*
+     | Yang sudah terjadi tidak boleh dikalahkan oleh rencana yang berubah.
+     | Menimpanya berarti catatan penyerahan berpindah sendiri ke tanggal yang
+     | unitnya belum keluar — dan tidak ada yang memberitahu bahwa itu terjadi.
+     */
+    $komponen = Livewire::actingAs(adminOrcha())
+        ->test(App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaSerahTerimaForm::class, ['penyewaan' => 5]);
+
+    $komponen->assertSet('diserahkanPada', '2026-09-01T08:15')
+        ->assertSet('diserahkanDariJadwal', false);
+
+    // Dan keterangannya ikut berganti; "terisi dari jadwal" di situ berbohong.
+    expect($komponen->html())->not->toContain('Terisi dari jadwal');
+});
+
+test('penanda jadwal hilang begitu admin mengubah waktunya sendiri', function () {
+    Http::fake([
+        '*/rujukan' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => sewaUji()]),
+    ]);
+
+    // Keterangan yang pernah berbohong tidak dibaca lagi lain kali.
+    Livewire::actingAs(adminOrcha())
+        ->test(App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaSerahTerimaForm::class, ['penyewaan' => 5])
+        ->assertSet('diserahkanDariJadwal', true)
+        ->set('diserahkanPada', '2026-09-01T10:30')
+        ->assertSet('diserahkanDariJadwal', false);
+});
+
+test('jadwal tanpa jam tidak ditebak jadi tengah malam', function () {
+    Http::fake([
+        '*/rujukan' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => sewaUji([
+            'jam_mulai' => null, 'jam_selesai' => null, 'jadwal_selesai' => null,
+        ])]),
+    ]);
+
+    /*
+     | "Diserahkan 00:00" terbaca seperti fakta, padahal cuma kekosongan yang
+     | diberi angka. Lebih baik kosong: kosong meminta diisi, 00:00 tidak.
+     */
+    Livewire::actingAs(adminOrcha())
+        ->test(App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaSerahTerimaForm::class, ['penyewaan' => 5])
+        ->assertSet('diserahkanPada', '')
+        ->assertSet('diserahkanDariJadwal', false)
+        ->assertSet('jadwalSelesai', '');
+});
+
+test('tombol Sekarang di kolom penyerahan mengisi jamnya dan melepas penanda jadwal', function () {
+    Http::fake([
+        '*/rujukan' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => sewaUji()]),
+    ]);
+
+    /*
+     | Waktu penyerahan terisi dari jadwal, jadi unit yang keluar telat satu
+     | jam akan tercatat tepat waktu kalau tidak ada jalan cepat
+     | membetulkannya. Mengetik tanggal dan jamnya sendiri terlalu mahal
+     | untuk pembetulan sekecil itu — dan yang terlalu mahal tidak dilakukan.
+     |
+     | Penandanya WAJIB ikut lepas: sesudah ditekan, angkanya bukan lagi dari
+     | jadwal, dan keterangan yang masih bilang begitu berbohong.
+     */
+    $komponen = Livewire::actingAs(adminOrcha())
+        ->test(App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaSerahTerimaForm::class, ['penyewaan' => 5])
+        ->call('diserahkanSekarang')
+        ->assertSet('diserahkanDariJadwal', false);
+
+    expect($komponen->get('diserahkanPada'))->toBe(now()->format('Y-m-d\TH:i'));
+});
+
+test('kedua panel waktu punya baris tombolnya sendiri', function () {
+    $sumber = stSumber();
+
+    /*
+     | Terukur, dan ini alasan tata letaknya begitu: sebaris dengan isiannya,
+     | dua tombol menyisakan 44px untuk isian waktu di 1200px dan 80px di
+     | 1280 — sementara datetime-local butuh ±180px untuk menampilkan
+     | "20/12/2026, 12:30". Peramban memotong angkanya sendiri di situ, dan
+     | pemotongan itu TIDAK terbaca probe scrollWidth: yang terpotong bagian
+     | dalam isian, bukan teksnya.
+     |
+     | Menyembunyikan kata pada tombolnya sempat dicoba dan ditolak — yang
+     | tersisa dua ikon kelabu tanpa satu kata pun, di layar sentuh yang
+     | tidak punya hover untuk membaca title-nya, padahal salah satunya
+     | menentukan denda.
+     |
+     | Dan barisnya ada di KEDUA panel, bukan cuma yang kanan: panel yang
+     | bertambah 56px sendirian membuat baris Kilometer di keduanya berhenti
+     | sejajar, padahal membandingkan menyamping itulah guna layar ini.
+     | Sesudah diperbaiki, baris Kilometer sejajar di 992/1100/1200/1280/
+     | 1366/1440/1920 dan isian waktunya tidak pernah di bawah 336px.
+     */
+    expect(substr_count($sumber, '<div class="sw-waktu-aksi">'))->toBe(2);
+
+    preg_match('/\.sw-serah \.sw-waktu-aksi \{(.*?)\}/s', $sumber, $c);
+    expect($c[1] ?? '')->not->toBeEmpty()->toContain('display: flex')->toContain('margin-top');
+
+    // Kata pada tombolnya tidak boleh disembunyikan lagi lewat jalan mana pun.
+    expect($sumber)->not->toContain('sw-tombol-kata');
+});
