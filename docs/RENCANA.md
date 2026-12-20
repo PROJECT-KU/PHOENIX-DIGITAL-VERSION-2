@@ -782,3 +782,28 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
     terlihat tujuh, geser 0, label tidak ada yang meluber. Kabut penanda
     "masih ada lagi ke kanan" ikut dibuang — ia mengakui masalahnya tanpa
     menyelesaikannya. Dijaga `GayaOrchaSampaiTest`.
+
+---
+
+[SEDANG] tests/Feature/KopPdfBerulangTest.php:164 — nomor halaman hilang dari
+  halaman 1 `exports/artikel-pdf.blade.php` saat suite dijalankan penuh
+  Munculkan: `php artisan test` (seluruhnya). Sendirian
+    (`php artisan test tests/Feature/KopPdfBerulangTest.php`) ia LULUS.
+  Terjadi:   "exports/artikel-pdf.blade.php: halaman 1 tidak menyebut
+    \"Halaman 1 dari 3\"". Empat lembar lain di uji yang sama lulus; hanya
+    yang kelima — yang dirender terakhir dalam satu proses — yang jatuh.
+  Seharusnya: tiap halaman menyebut nomornya sendiri, berapa pun lembar yang
+    sudah dirender sebelumnya dalam proses yang sama.
+  Rugi:      tidak ada uang dan tidak ada data bocor. Yang rugi kepercayaan
+    pada ujinya: penjaga yang merah tanpa sebab mengajari orang mengabaikan
+    merah.
+  Catatan:   PRE-EXISTING, dibuktikan — bukan diduga. Klon terpisah pada
+    `ff708398` (tanpa satu pun perubahan pengunggah/serah terima) gagal pada
+    uji yang SAMA, bahkan saat berkasnya dijalankan sendirian. Ketiga berkas
+    yang diubah putaran ini (`OrchaDashboardTest`, `OrchaSewaTest`,
+    `serah-terima.blade.php`) berawalan "O" dan hanya dirender oleh uji "O",
+    jadi semuanya jalan SESUDAH `KopPdf` — Pest mengurut berkas menurut
+    abjad, tanpa `executionOrder` acak di `phpunit.xml`.
+  Dugaan arah: dompdf mengganti `{PAGE_NUM}` per dokumen; kecurigaan jatuh
+    pada keadaan yang terbawa antar-render dalam satu proses (cache metrik
+    huruf / canvas yang dipakai ulang), bukan pada lembarnya. BELUM dikejar.

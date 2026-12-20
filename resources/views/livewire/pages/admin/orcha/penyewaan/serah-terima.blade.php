@@ -11,22 +11,278 @@ Serah Terima Kendaraan || lemon
 @endphp
 
 <div>
+    {{-- Bahasa rupa dsb-* milik dasbor lemon — patokan yang sama dengan
+         Pendaftaran Trip dan Detail sewa. Lembar ini satu-satunya layar Orcha
+         yang masih memakai kartu Bootstrap polos, dan bedanya terbaca: kartu
+         tanpa kepala berikon, ubin angka rata tanpa penanda warna, dan tombol
+         yang bentuknya bukan bentuk tombol di layar sebelahnya.
+
+         Kelas orcha-* disisakan untuk yang memang khas Orcha: chip cakupan,
+         medan berkotak, rincian tagihan, lencana kondisi. --}}
+    @include('livewire.pages.admin.partials.dasbor-gaya')
     @include('livewire.pages.admin.orcha.partials.gaya')
 
-    <div class="container-fluid">
+    <style>
+        /* Gaya khusus lembar Serah Terima. Inline, bukan lewat Vite:
+           public/build di-gitignore, jadi berkas hasil bangunan tidak pernah
+           sampai ke server. */
+
+        /* Medan borang Bootstrap dipakai DI DALAM kartu dsb. Tingginya
+           disamakan dengan medan Orcha supaya baris isian di kolom kiri dan
+           kolom kanan — yang gunanya memang dibandingkan menyamping —
+           berangkat dari garis yang sama. */
+        .sw-serah .form-control, .sw-serah .form-select { border-radius: 12px; }
+        .sw-serah .form-label { margin-bottom: .35rem; }
+
+        /* Jarak ikon ke tulisannya DI DALAM tombol yang isinya berganti.
+
+           .dsb-tombol memberi gap 8px di antara ANAK LANGSUNGNYA, dan anak
+           langsung tombol simpan bukan ikonnya melainkan dua pembungkus
+           wire:loading. Tanpa aturan ini yang tergambar "⤓Simpan Serah
+           Terima" — ikon menempel di huruf pertama. Terlihat di tangkapan
+           1440px. */
+        .sw-tombol-isi { display: inline-flex; align-items: center; gap: 8px; }
+
+        /* Tabel pemeriksaan BERHENTI jadi tabel di ponsel.
+
+           Tiga belas baris berisi dua pemilih tidak muat di 390px: terukur
+           .orcha-gulung menggeser 319px — kolom "Saat kembali" seluruhnya di
+           luar layar, padahal itu justru kolom yang diisi saat unit pulang.
+           Menggeser ke samping untuk mengisi borang berarti pengisinya tidak
+           pernah melihat nama bagian dan pemilihnya sekaligus.
+
+           Patokannya sama dengan tabel dasbor: tiap baris jadi kartu, dan
+           judul kolom pindah ke depan nilainya lewat data-judul. */
+        @media (max-width: 767.98px) {
+            .sw-serah .orcha-gulung { overflow-x: visible; }
+            .sw-serah .orcha-tabel thead { display: none; }
+            .sw-serah .orcha-tabel,
+            .sw-serah .orcha-tabel tbody,
+            .sw-serah .orcha-tabel tr { display: block; width: 100%; }
+            .sw-serah .orcha-tabel tr {
+                border: 1px solid var(--dsb-tepi, #e9edf3); border-radius: 14px;
+                padding: 10px 12px; margin-bottom: 10px;
+            }
+            .sw-serah .orcha-tabel td {
+                display: flex; align-items: center; justify-content: space-between;
+                gap: 10px; padding: 4px 0; border: 0;
+            }
+            .sw-serah .orcha-tabel td[data-judul]::before {
+                content: attr(data-judul);
+                flex: 0 0 auto; color: var(--dsb-redup, #64748b);
+                font-size: .72rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase;
+            }
+            /* Nama bagiannya judul kartu, bukan salah satu barisnya. */
+            .sw-serah .orcha-tabel td.sw-periksa-nama {
+                display: block; font-weight: 700; padding-bottom: 8px;
+            }
+            /* Pemilihnya boleh menyusut; tanpa ini nama kondisi terpanjang
+               melebarkan barisnya dan kartunya menggeser ke samping lagi,
+               lewat pintu lain. */
+            .sw-serah .orcha-tabel td .form-select { min-width: 0; max-width: 62%; }
+        }
+
+        /* Tombol yang berdiri SEBARIS dengan isian disamakan tingginya.
+
+           .dsb-tombol tingginya 44px, medan borang di lembar ini 48px. Beda
+           4px pada dua benda yang bersebelahan terbaca sebagai salah pasang,
+           bukan sebagai pilihan — dan di kolom "Waktu kembali" tombolnya
+           tepat di sebelah isian yang ia isi. */
+        .sw-serah .sw-tombol-sejajar { height: 48px; }
+        .sw-serah .sw-tombol-ikon { padding: 0; width: 48px; flex: 0 0 48px; }
+
+        /* ===== Pengunggah foto jaminan =====
+
+           Menggantikan <input type="file"> apa adanya. Dua hal yang
+           diperbaikinya, keduanya terukur:
+
+           1. Tulisannya milik peramban dan tidak bisa diterjemahkan —
+              "Choose File / no file selected" berdiri dalam bahasa Inggris
+              di tengah layar berbahasa Indonesia, dan berganti rupa di tiap
+              peramban.
+           2. Lebarnya tetap 230px dan tidak bisa menyusut. Berbagi baris
+              dengan tombol kamera dan Simpan, ia tersisa 135px pada layar
+              390px dan tulisannya terpotong tanpa satu pun tanda.
+
+           Isiannya tidak dibuang, hanya dilepas dari aliran tata letak:
+           opacity 0 dan ukuran nol MASIH bisa menerima fokus papan tik,
+           sementara display:none tidak — dan isian yang tidak bisa ditab
+           membuat lembar ini tidak bisa diisi tanpa tetikus. */
+        .sw-serah .sw-unggah { position: relative; }
+        .sw-serah .sw-unggah-isian {
+            position: absolute; width: 1px; height: 1px; opacity: 0;
+            left: 14px; bottom: 6px; pointer-events: none;
+        }
+        .sw-serah .sw-unggah-lahan {
+            display: flex; align-items: center; gap: 14px; width: 100%; margin: 0;
+            padding: 14px; cursor: pointer;
+            border: 1.5px dashed var(--dsb-tepi, #e9edf3); border-radius: 14px;
+            background: #fbfcfe;
+            transition: border-color .15s ease, background .15s ease;
+        }
+        /* Kotak fokusnya di LAHAN, bukan di isian yang tidak terlihat.
+           Tanpa ini, pemakai papan tik menekan Tab dan tidak ada apa pun
+           yang berubah di layar. */
+        .sw-serah .sw-unggah-isian:focus-visible + .sw-unggah-lahan {
+            outline: 2px solid #7c3aed; outline-offset: 2px;
+        }
+        @media (hover: hover) and (pointer: fine) {
+            .sw-serah .sw-unggah-lahan:hover { border-color: #c4b5fd; background: #faf8ff; }
+        }
+        .sw-serah .sw-unggah.is-seret .sw-unggah-lahan {
+            border-color: #7c3aed; background: #f5f3ff; border-style: solid;
+        }
+        .sw-serah .sw-unggah.is-terisi .sw-unggah-lahan {
+            border-style: solid; border-color: #bbf7d0; background: #f6fef9;
+        }
+
+        .sw-serah .sw-unggah-ubin {
+            flex: 0 0 46px; width: 46px; height: 46px; border-radius: 12px;
+            display: inline-flex; align-items: center; justify-content: center;
+            overflow: hidden; background: color-mix(in srgb, #b45309 13%, #fff);
+            color: #b45309; font-size: 1.15rem;
+        }
+        .sw-serah .sw-unggah-ubin i.bi::before { display: block; line-height: 1; }
+        .sw-serah .sw-unggah-pratinjau { width: 100%; height: 100%; object-fit: cover; }
+
+        /* min-width: 0 — tanpa ini nama berkas panjang menolak menyusut dan
+           melebarkan seluruh kartunya. */
+        .sw-serah .sw-unggah-teks { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+        .sw-serah .sw-unggah-judul {
+            font-size: .88rem; font-weight: 700; color: var(--dsb-tinta, #1c1f26);
+        }
+        /* Elipsis hanya untuk NAMA BERKAS, tidak untuk ajakannya.
+
+           Sempat dipasang pada keduanya, dan terukur salah: "Pilih foto,
+           seret ke sini, atau jepret" terpotong jadi "...atau je" di 360,
+           390, 768, dan 1200px — kalimat yang justru satu-satunya petunjuk
+           bahwa lahan ini bisa diseret. Nama berkas memang harus dipenggal:
+           ia bisa sepanjang apa pun dan tidak ada gunanya melipat tiga baris. */
+        .sw-serah .sw-unggah-nama {
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .sw-serah .sw-unggah-ket { font-size: .78rem; color: var(--dsb-redup, #64748b); }
+
+        /* margin-left: auto — menempel ke tepi kanan lahan, dan hilang di
+           ponsel karena di sana seluruh lahannya memang sudah bisa ditekan. */
+        .sw-serah .sw-unggah-pilih {
+            margin-left: auto; flex: 0 0 auto;
+            padding: 8px 14px; border-radius: 10px; border: 1px solid var(--dsb-tepi, #e9edf3);
+            background: #fff; color: #475569; font-size: .8rem; font-weight: 700;
+        }
+        @media (max-width: 575.98px) {
+            .sw-serah .sw-unggah-pilih { display: none; }
+        }
+
+        .sw-serah .sw-unggah-maju {
+            height: 4px; margin-top: 8px; border-radius: 99px; background: #ede9fe; overflow: hidden;
+        }
+        .sw-serah .sw-unggah-maju > span {
+            display: block; height: 100%; background: #7c3aed; transition: width .2s ease;
+        }
+
+        /* Tombolnya turun ke barisnya sendiri di bawah lahan — bukan
+           berdesakan di sampingnya. Keduanya tindakan atas berkas yang baru
+           dipilih, jadi tempatnya memang sesudahnya. */
+        .sw-serah .sw-unggah-aksi { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+        .sw-serah .sw-unggah-aksi > .dsb-tombol { flex: 1 1 auto; }
+
+        /* Penutup lembar: dua tombol sama lebar, bukan sepasang tombol kecil
+           yang didorong ke kanan. Lembar ini panjang — yang menutupnya harus
+           terlihat sebagai penutup. */
+        .sw-serah-tutup { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .sw-serah-tutup > .dsb-tombol { width: 100%; justify-content: center; height: 46px; }
+        @media (max-width: 575.98px) {
+            .sw-serah-tutup { grid-template-columns: minmax(0, 1fr); }
+        }
+    </style>
+
+    {{-- Perilaku pengunggah foto jaminan.
+
+         window.*, bukan Alpine.data lewat alpine:init: Alpine di sini dibawa
+         Livewire dan dimulai setelah skripnya dimuat, sementara <script> ini
+         dijalankan saat halaman dibaca — jadi fungsinya sudah berdiri sebelum
+         Alpine menyentuh x-data. Mendaftar lewat alpine:init menuntut skrip
+         ini berjalan lebih dulu daripada Alpine, dan itu urutan yang tidak
+         bisa dijamin dari dalam komponen.
+
+         Seluruh isinya TAMBAHAN. Yang mengunggah tetap isian berkas dengan
+         wire:model; kalau skrip ini tidak jalan, labelnya masih menyalakan
+         isiannya dan unggahannya tetap bisa. --}}
+    <script>
+        window.unggahJaminan = function () {
+            return {
+                nama: '', ukuran: '', pratinjau: '', seret: false, maju: 0,
+
+                pilih(berkas) {
+                    this.seret = false;
+
+                    if (! berkas) {
+                        this.nama = this.ukuran = this.pratinjau = '';
+                        return;
+                    }
+
+                    this.nama = berkas.name;
+                    this.ukuran = this.besar(berkas.size) + ' \u00b7 siap diunggah';
+
+                    // Pratinjau dibaca di perangkat, tidak dikirim ke mana pun.
+                    // Foto KTP tidak boleh melewati satu pun layanan luar.
+                    if (berkas.type && berkas.type.indexOf('image/') === 0) {
+                        const pembaca = new FileReader();
+                        pembaca.onload = (e) => { this.pratinjau = e.target.result; };
+                        pembaca.readAsDataURL(berkas);
+                    } else {
+                        this.pratinjau = '';
+                    }
+                },
+
+                jatuhkan(e) {
+                    this.seret = false;
+
+                    const berkas = e.dataTransfer && e.dataTransfer.files
+                        ? e.dataTransfer.files[0]
+                        : null;
+                    if (! berkas) { return; }
+
+                    /*
+                     | Berkasnya dimasukkan ke isian yang sudah ada, lalu event
+                     | change dibunyikan — persis jalan yang dipakai tombol
+                     | kamera. Memanggil Livewire langsung dari sini akan
+                     | membuat dua jalur unggah yang harus dirawat terpisah,
+                     | dan yang satu pasti tertinggal.
+                     */
+                    const isian = this.$el.querySelector('.sw-unggah-isian');
+                    const wadah = new DataTransfer();
+                    wadah.items.add(berkas);
+                    isian.files = wadah.files;
+                    isian.dispatchEvent(new Event('change', { bubbles: true }));
+                },
+
+                besar(byte) {
+                    if (byte < 1024) { return byte + ' B'; }
+                    if (byte < 1024 * 1024) { return Math.round(byte / 1024) + ' KB'; }
+                    return (byte / 1024 / 1024).toFixed(1).replace('.', ',') + ' MB';
+                },
+            };
+        };
+    </script>
+
+    <div class="dsb sw-serah">
 
         @if ($galat)
             <div class="alert alert-warning border-0 rounded-4">{{ $galat }}</div>
         @endif
 
         @if (empty($sewa))
-            <div class="card border-0 shadow-sm rounded-4">
-                <div class="card-body text-center py-5">
-                    <div class="empty-state-icon-wrapper mx-auto mb-2"><i class="bi bi-clipboard-check"></i></div>
-                    <p class="text-muted mb-3">Lembar serah terima ini tidak bisa dibuka.</p>
-                    <a href="{{ route('admin.orcha.penyewaan') }}" class="orcha-btn orcha-btn-utama">
-                        <i class="bi bi-arrow-left"></i> Kembali ke daftar
-                    </a>
+            <div class="dsb-rak dsb-bagian">
+                <div class="dsb-kartu k-12">
+                    <div class="dsb-kartu-isi text-center py-5">
+                        <div class="empty-state-icon-wrapper mx-auto mb-2"><i class="bi bi-clipboard-check"></i></div>
+                        <p class="text-muted mb-3">Lembar serah terima ini tidak bisa dibuka.</p>
+                        <a href="{{ route('admin.orcha.penyewaan') }}" wire:navigate class="dsb-tombol is-utama">
+                            <i class="bi bi-arrow-left"></i><span>Kembali ke daftar</span>
+                        </a>
+                    </div>
                 </div>
             </div>
         @else
@@ -48,90 +304,90 @@ Serah Terima Kendaraan || lemon
                  sambil menyisipkan satu lapis bantalan kosong di antaranya —
                  bantalan yang di layar 1440px memakan tinggi satu kartu penuh
                  tanpa memuat apa pun. --}}
-            <div class="card border-0 shadow-sm rounded-4 mb-4">
-                <div class="card-body p-3 p-lg-4">
-                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
-                        <div>
-                            {{-- Satu jalan kembali, bukan dua. Tombol "Kembali ke
-                                 daftar" yang dulu berdiri di kanan menuju tempat
-                                 yang persis sama dengan tautan ini; dua jalan ke
-                                 satu tempat membuat admin awam ragu apakah
-                                 keduanya berbeda. Alasan yang sama sudah dipakai
-                                 saat tombol ikon dibuang dari daftar sewa. --}}
-                            <a href="{{ route('admin.orcha.penyewaan') }}" wire:navigate
-                                class="orcha-tautan-balik mb-2">
-                                <i class="bi bi-arrow-left"></i> Semua penyewaan
-                            </a>
-                            <h1 class="gradient-text fw-bold mb-1" style="font-size:1.6rem">
-                                Serah Terima Kendaraan
-                            </h1>
-                            <div class="d-flex flex-wrap align-items-center gap-2">
-                                <span class="orcha-kode">{{ $sewa['kode'] ?? '' }}</span>
-                                <span class="text-muted" style="font-size:.82rem">
-                                    {{ data_get($sewa, 'kendaraan.nama') }} · {{ $sewa['nama'] ?? '' }}
-                                </span>
-                            </div>
+            <header class="dsb-hero">
+                <div class="dsb-hero-teks">
+                    <h1 class="dsb-salam">Serah Terima Kendaraan</h1>
+                    <p class="dsb-hero-ket">
+                        <span class="d-block">
+                            <span class="orcha-kode">{{ $sewa['kode'] ?? '' }}</span>
+                            {{ data_get($sewa, 'kendaraan.nama') }} · {{ $sewa['nama'] ?? '' }}
+                        </span>
+                    </p>
 
-                            {{-- Dipasang di lembar ini juga, bukan cuma di halaman
-                                 detail. Saat unit kembali dan BBM-nya tinggal 1/4,
-                                 pertanyaannya langsung: itu tanggungan siapa. Admin
-                                 yang harus berpindah halaman untuk mengeceknya
-                                 cenderung menebak. --}}
-                            @include('livewire.pages.admin.orcha.penyewaan.partials.termasuk')
-                        </div>
-
-                        <div class="d-flex flex-wrap gap-2">
-                            <a href="{{ route('admin.orcha.penyewaan.detail', $serahTerimaUntuk) }}" wire:navigate
-                                class="orcha-btn orcha-btn-lembut">
-                                <i class="bi bi-truck-front"></i> Detail sewa
-                            </a>
-                        </div>
-                    </div>
-
-                    {{-- Tenggat & keterlambatan tetap yang pertama dibaca: itu yang
-                         menentukan ada tidaknya denda. Sekarang ia duduk di dalam
-                         kepala, sejajar dengan ubin angka di Detail sewa. --}}
-                    @php
-                        $tenggat = ($sewa['jadwal_selesai'] ?? null)
-                            ? \Carbon\Carbon::parse($sewa['jadwal_selesai'])
-                            : null;
-                    @endphp
-                    <div class="row g-3 mt-1">
-                        <div class="col-6 col-lg-4">
-                            <div class="orcha-ringkas">
-                                <div class="orcha-label-kecil"><i class="bi bi-calendar-check"></i> Ditunggu kembali</div>
-                                <div class="angka" style="font-size:1.05rem">
-                                    {{ $tenggat ? $tenggat->locale('id')->translatedFormat('d M Y, H:i') : '—' }}
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-6 col-lg-4">
-                            <div class="orcha-ringkas {{ ($sewa['terlambat'] ?? false) ? 'sisa' : 'lunas' }}">
-                                <div class="orcha-label-kecil"><i class="bi bi-hourglass-split"></i> Keterlambatan</div>
-                                <div class="angka" style="font-size:1.05rem">
-                                    @if ($sewa['terlambat'] ?? false)
-                                        {{ \App\Support\LamaTerlambat::jam((int) ($sewa['terlambat_menit'] ?? 0)) }}
-                                    @else
-                                        Tepat waktu
-                                    @endif
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-6 col-lg-4">
-                            <div class="orcha-ringkas">
-                                {{-- Sewa bersopir tidak "dikembalikan" ke mana pun: yang
-                                     berguna dilihat sekilas adalah tujuannya. --}}
-                                <div class="orcha-label-kecil">
-                                    <i class="bi {{ ($sewa['dengan_sopir'] ?? false) ? 'bi-signpost-2' : 'bi-geo-alt' }}"></i>
-                                    {{ ($sewa['dengan_sopir'] ?? false) ? 'Tujuan' : 'Dikembalikan di' }}
-                                </div>
-                                <div class="angka" style="font-size:1.05rem">
-                                    {{ (($sewa['dengan_sopir'] ?? false) ? ($sewa['tujuan'] ?? null) : $sewa['lokasi_kembali']) ?: '—' }}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                    {{-- Dipasang di lembar ini juga, bukan cuma di halaman
+                         detail. Saat unit kembali dan BBM-nya tinggal 1/4,
+                         pertanyaannya langsung: itu tanggungan siapa. Admin
+                         yang harus berpindah halaman untuk mengeceknya
+                         cenderung menebak. --}}
+                    @include('livewire.pages.admin.orcha.penyewaan.partials.termasuk')
                 </div>
+
+                {{-- Dua jalan, dan keduanya menuju tempat yang BERBEDA:
+                     "Kembali" ke daftar, "Detail sewa" ke halaman sewanya.
+                     Dulu jalan ke daftar ditulis dua kali — tautan teks di
+                     kiri dan tombol di kanan — dan dua jalan ke satu tempat
+                     membuat admin awam ragu apakah keduanya berbeda. Yang
+                     dibuang salinannya, bukan jalannya. --}}
+                <div class="dsb-hero-aksi">
+                    <a href="{{ route('admin.orcha.penyewaan') }}" wire:navigate
+                        class="dsb-tombol is-lembut" style="--ikon: #64748b">
+                        <i class="bi bi-arrow-left"></i><span>Semua penyewaan</span>
+                    </a>
+
+                    <a href="{{ route('admin.orcha.penyewaan.detail', $serahTerimaUntuk) }}" wire:navigate
+                        class="dsb-tombol is-lembut" style="--ikon: #7c3aed">
+                        <i class="bi bi-truck-front"></i><span>Detail sewa</span>
+                    </a>
+                </div>
+            </header>
+
+            {{-- Tenggat & keterlambatan tetap yang pertama dibaca: itu yang
+                 menentukan ada tidaknya denda. Bentuknya ubin angka, sama
+                 persis dengan Detail sewa — ikon berwarna di kiri, label di
+                 atas, angka di bawah. Sebelumnya kotak rata tanpa ikon, dan
+                 di layar yang kartunya sudah dsb-* itu terbaca seperti sisa
+                 halaman lama yang belum ikut dikerjakan. --}}
+            @php
+                $tenggat = ($sewa['jadwal_selesai'] ?? null)
+                    ? \Carbon\Carbon::parse($sewa['jadwal_selesai'])
+                    : null;
+
+                $telat = (bool) ($sewa['terlambat'] ?? false);
+                $denganSopir = (bool) ($sewa['dengan_sopir'] ?? false);
+            @endphp
+
+            <div class="dsb-rak dsb-bagian">
+                @foreach ([
+                    ['Ditunggu kembali',
+                        $tenggat ? $tenggat->locale('id')->translatedFormat('d M Y, H:i') : '—',
+                        'bi-calendar-check', '#4f46e5'],
+
+                    /*
+                     | ringkas(), bukan jam(). Ubin ini dibaca SEKILAS, dan
+                     | "2674 jam 35 menit" menuntut pembacanya membagi sendiri
+                     | dengan 24 — di tempat yang justru ada supaya ia tidak
+                     | perlu menghitung. Bentuk berjam tetap dipakai di baris
+                     | rincian denda di bawah, karena di sana angkanya suku
+                     | perkalian (denda per jam), bukan keterangan.
+                     */
+                    ['Keterlambatan',
+                        $telat
+                            ? \App\Support\LamaTerlambat::ringkas((int) ($sewa['terlambat_menit'] ?? 0))
+                            : 'Tepat waktu',
+                        'bi-hourglass-split', $telat ? '#b91c1c' : '#047857'],
+
+                    // Sewa bersopir tidak "dikembalikan" ke mana pun: yang
+                    // berguna dilihat sekilas adalah tujuannya.
+                    [$denganSopir ? 'Tujuan' : 'Dikembalikan di',
+                        ($denganSopir ? ($sewa['tujuan'] ?? null) : ($sewa['lokasi_kembali'] ?? null)) ?: '—',
+                        $denganSopir ? 'bi-signpost-2' : 'bi-geo-alt', '#0f766e'],
+                ] as [$label, $nilai, $ikon, $warna])
+                    <article class="dsb-stat k-4" style="--c: {{ $warna }}">
+                        <span class="dsb-ikon"><i class="bi {{ $ikon }}"></i></span>
+                        <span class="dsb-stat-label">{{ $label }}</span>
+                        <span class="dsb-stat-nilai">{{ $nilai }}</span>
+                    </article>
+                @endforeach
             </div>
 
             {{-- ============ POSISI PEMBAYARAN ============
@@ -188,82 +444,84 @@ Serah Terima Kendaraan || lemon
             @endphp
 
             @if ($tagihan)
-                <div class="card border-0 shadow-sm rounded-4 mb-4">
-                    <div class="card-body p-3 p-lg-4">
-                        <div class="orcha-bagian-kepala">
-                            <div class="orcha-bagian-nomor"><i class="bi bi-wallet2"></i></div>
-                            <div>
-                                <div class="orcha-bagian-judul">Posisi Pembayaran</div>
-                                <div class="orcha-bagian-sub">
-                                    Keadaan uangnya sebelum unit diserahkan.
+                <div class="dsb-rak dsb-bagian">
+                    <div class="dsb-kartu k-12">
+                        <div class="dsb-kartu-kepala">
+                            <div class="dsb-kartu-kepala-kiri">
+                                <span class="dsb-ikon is-kecil" style="--c: #0f766e"><i class="bi bi-wallet2"></i></span>
+                                <div>
+                                    <h2 class="dsb-kartu-judul">Posisi Pembayaran</h2>
+                                    <span class="dsb-kartu-sub">Keadaan uangnya sebelum unit diserahkan.</span>
                                 </div>
                             </div>
                         </div>
 
-                        <div class="row g-3">
-                            <div class="col-12 col-md-4">
-                                <div class="orcha-ringkas {{ $tagihan['lunas'] ? 'lunas' : '' }}">
-                                    <div class="orcha-label-kecil">
-                                        <i class="bi bi-check2-circle"></i> Sudah diterima
-                                    </div>
-                                    <div class="angka" style="font-size:1.05rem">{{ $rp($diterima) }}</div>
-                                </div>
-                            </div>
-                            <div class="col-12 col-md-4">
-                                <div class="orcha-ringkas {{ $lunasSemua ? 'lunas' : 'sisa' }}">
-                                    <div class="orcha-label-kecil">
-                                        <i class="bi bi-hourglass-bottom"></i> Sisa tagihan
-                                    </div>
-                                    <div class="angka" style="font-size:1.05rem">
-                                        {{ $lunasSemua ? 'Lunas' : $rp($sisaBayar) }}
+                        <div class="dsb-kartu-isi">
+                            <div class="row g-3">
+                                <div class="col-12 col-md-4">
+                                    <div class="orcha-ringkas {{ $tagihan['lunas'] ? 'lunas' : '' }}">
+                                        <div class="orcha-label-kecil">
+                                            <i class="bi bi-check2-circle"></i> Sudah diterima
+                                        </div>
+                                        <div class="angka" style="font-size:1.05rem">{{ $rp($diterima) }}</div>
                                     </div>
                                 </div>
-                            </div>
-                            <div class="col-12 col-md-4">
-                                <div class="orcha-ringkas">
-                                    <div class="orcha-label-kecil">
-                                        <i class="bi bi-tag"></i> Status pesanan
-                                    </div>
-                                    <div class="angka" style="font-size:1.05rem">
-                                        {{ $sewa['status_label'] ?? '—' }}
+                                <div class="col-12 col-md-4">
+                                    <div class="orcha-ringkas {{ $lunasSemua ? 'lunas' : 'sisa' }}">
+                                        <div class="orcha-label-kecil">
+                                            <i class="bi bi-hourglass-bottom"></i> Sisa tagihan
+                                        </div>
+                                        <div class="angka" style="font-size:1.05rem">
+                                            {{ $lunasSemua ? 'Lunas' : $rp($sisaBayar) }}
+                                        </div>
                                     </div>
                                 </div>
-                            </div>
+                                <div class="col-12 col-md-4">
+                                    <div class="orcha-ringkas">
+                                        <div class="orcha-label-kecil">
+                                            <i class="bi bi-tag"></i> Status pesanan
+                                        </div>
+                                        <div class="angka" style="font-size:1.05rem">
+                                            {{ $sewa['status_label'] ?? '—' }}
+                                        </div>
+                                    </div>
+                                </div>
 
-                            {{-- Inilah keterangan yang dicari saat penyewa bersikeras
-                                 sudah mentransfer padahal statusnya masih "Baru". --}}
-                            @if ($adaMenunggu)
-                                <div class="col-12">
-                                    <div class="alert alert-warning border-0 rounded-3 mb-0 d-flex gap-2 align-items-start"
-                                        style="font-size:.85rem">
-                                        <i class="bi bi-clock-history"></i>
-                                        <div>
-                                            <strong>{{ $rp($menunggu['nominal']) }} sudah dilaporkan penyewa, tapi buktinya belum dicek.</strong>
-                                            Selama belum diterima, angkanya tidak dihitung dan status pesanannya
-                                            memang belum maju — bukan berarti penyewa belum membayar.
-                                            <div class="mt-1">
-                                                <a href="{{ route('admin.orcha.pembayaran') }}" wire:navigate
-                                                    class="orcha-tautan-wa">
-                                                    <i class="bi bi-box-arrow-up-right"></i>
-                                                    Buka Bukti Pembayaran{{ (int) $menunggu['berkas'] > 1 ? ' ('.$menunggu['berkas'].' berkas)' : '' }}
-                                                </a>
+                                {{-- Inilah keterangan yang dicari saat penyewa bersikeras
+                                     sudah mentransfer padahal statusnya masih "Baru". --}}
+                                @if ($adaMenunggu)
+                                    <div class="col-12">
+                                        <div class="alert alert-warning border-0 rounded-3 mb-0 d-flex gap-2 align-items-start"
+                                            style="font-size:.85rem">
+                                            <i class="bi bi-clock-history"></i>
+                                            <div>
+                                                <strong>{{ $rp($menunggu['nominal']) }} sudah dilaporkan penyewa, tapi buktinya belum dicek.</strong>
+                                                Selama belum diterima, angkanya tidak dihitung dan status pesanannya
+                                                memang belum maju — bukan berarti penyewa belum membayar.
+                                                <div class="mt-1">
+                                                    <a href="{{ route('admin.orcha.pembayaran') }}" wire:navigate
+                                                        class="orcha-tautan-wa">
+                                                        <i class="bi bi-box-arrow-up-right"></i>
+                                                        Buka Bukti Pembayaran{{ (int) $menunggu['berkas'] > 1 ? ' ('.$menunggu['berkas'].' berkas)' : '' }}
+                                                    </a>
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
-                                </div>
-                            @elseif ($diterima <= 0)
-                                <div class="col-12">
-                                    <div class="alert alert-danger border-0 rounded-3 mb-0 d-flex gap-2 align-items-start"
-                                        style="font-size:.85rem">
-                                        <i class="bi bi-exclamation-octagon-fill"></i>
-                                        <div>
-                                            <strong>Belum ada pembayaran yang masuk.</strong>
-                                            Tidak ada bukti transfer yang menunggu dicek. Pastikan dulu sebelum
-                                            kunci diserahkan.
+                                @elseif ($diterima <= 0)
+                                    <div class="col-12">
+                                        <div class="alert alert-danger border-0 rounded-3 mb-0 d-flex gap-2 align-items-start"
+                                            style="font-size:.85rem">
+                                            <i class="bi bi-exclamation-octagon-fill"></i>
+                                            <div>
+                                                <strong>Belum ada pembayaran yang masuk.</strong>
+                                                Tidak ada bukti transfer yang menunggu dicek. Pastikan dulu sebelum
+                                                kunci diserahkan.
+                                            </div>
                                         </div>
                                     </div>
-                                </div>
-                            @endif
+                                @endif
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -277,96 +535,98 @@ Serah Terima Kendaraan || lemon
 
                  Sekarang bentuknya sama dengan tabel pemeriksaan di bawah: kiri
                  keadaan waktu diserahkan, kanan waktu kembali. --}}
-            <div class="card border-0 shadow-sm rounded-4 mb-4">
-                <div class="card-body p-3 p-lg-4">
-                    <div class="orcha-bagian-kepala">
-                        <div class="orcha-bagian-nomor"><i class="bi bi-speedometer2"></i></div>
-                        <div>
-                            <div class="orcha-bagian-judul">Keadaan Unit</div>
-                            <div class="orcha-bagian-sub">
-                                Kolom kiri diisi saat unit diserahkan, kolom kanan saat unit kembali.
+            <div class="dsb-rak dsb-bagian">
+                <div class="dsb-kartu k-12">
+                    <div class="dsb-kartu-kepala">
+                        <div class="dsb-kartu-kepala-kiri">
+                            <span class="dsb-ikon is-kecil" style="--c: #4f46e5"><i class="bi bi-speedometer2"></i></span>
+                            <div>
+                                <h2 class="dsb-kartu-judul">Keadaan Unit</h2>
+                                <span class="dsb-kartu-sub">Kolom kiri diisi saat unit diserahkan, kolom kanan saat unit kembali.</span>
                             </div>
                         </div>
                     </div>
 
-                    <div class="row g-3">
-                        <div class="col-12 col-lg-6">
-                            <div class="orcha-keadaan">
-                                <div class="orcha-keadaan-kepala">
-                                    <i class="bi bi-box-arrow-right"></i> Saat diserahkan
-                                </div>
-                                <div class="row g-3">
-                                    <div class="col-12">
-                                        <label class="form-label small fw-semibold">Waktu diserahkan</label>
-                                        <input type="datetime-local" class="form-control" wire:model="diserahkanPada">
-                                        {{-- Keterangan sepadan dengan kolom sebelah. Tanpa ini
-                                             baris kilometer di kedua kolom tidak sejajar, dan
-                                             dua kolom yang gunanya dibandingkan justru tidak
-                                             bisa dibaca menyamping. --}}
-                                        <div class="form-text">
-                                            Diisi saat unit keluar, sebelum kunci diserahkan.
+                    <div class="dsb-kartu-isi">
+                        <div class="row g-3">
+                            <div class="col-12 col-lg-6">
+                                <div class="orcha-keadaan">
+                                    <div class="orcha-keadaan-kepala">
+                                        <i class="bi bi-box-arrow-right"></i> Saat diserahkan
+                                    </div>
+                                    <div class="row g-3">
+                                        <div class="col-12">
+                                            <label class="form-label small fw-semibold">Waktu diserahkan</label>
+                                            <input type="datetime-local" class="form-control" wire:model="diserahkanPada">
+                                            {{-- Keterangan sepadan dengan kolom sebelah. Tanpa ini
+                                                 baris kilometer di kedua kolom tidak sejajar, dan
+                                                 dua kolom yang gunanya dibandingkan justru tidak
+                                                 bisa dibaca menyamping. --}}
+                                            <div class="form-text">
+                                                Diisi saat unit keluar, sebelum kunci diserahkan.
+                                            </div>
                                         </div>
-                                    </div>
-                                    <div class="col-6">
-                                        <label class="form-label small fw-semibold">Kilometer</label>
-                                        <input type="number" min="0" class="form-control" wire:model="kilometerAwal">
-                                    </div>
-                                    <div class="col-6">
-                                        <label class="form-label small fw-semibold">Bahan bakar</label>
-                                        <input type="text" class="form-control" placeholder="Mis. penuh / 1/2"
-                                            wire:model="bahanBakarAwal">
+                                        <div class="col-6">
+                                            <label class="form-label small fw-semibold">Kilometer</label>
+                                            <input type="number" min="0" class="form-control" wire:model="kilometerAwal">
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label small fw-semibold">Bahan bakar</label>
+                                            <input type="text" class="form-control" placeholder="Mis. penuh / 1/2"
+                                                wire:model="bahanBakarAwal">
+                                        </div>
                                     </div>
                                 </div>
                             </div>
-                        </div>
 
-                        <div class="col-12 col-lg-6">
-                            <div class="orcha-keadaan kembali">
-                                <div class="orcha-keadaan-kepala">
-                                    <i class="bi bi-box-arrow-in-left"></i> Saat kembali
-                                </div>
-                                <div class="row g-3">
-                                    <div class="col-12">
-                                        <label class="form-label small fw-semibold">Waktu kembali</label>
-                                        <div class="d-flex gap-2">
-                                            <input type="datetime-local" class="form-control"
-                                                wire:model.live="dikembalikanPada">
-                                            {{-- Serah terima dicatat saat unitnya ada di depan admin,
-                                                 jadi "sekarang" hampir selalu jawaban yang benar.
-                                                 Mengetik sendiri hanya menambah peluang salah ketik —
-                                                 dan salah ketik di sini berarti denda yang salah. --}}
-                                            <button type="button" class="orcha-btn orcha-btn-lembut orcha-btn-kecil"
-                                                wire:click="kembaliSekarang" title="Isi dengan waktu sekarang">
-                                                <i class="bi bi-clock"></i> Sekarang
-                                            </button>
-                                        </div>
-                                        <div class="form-text">
-                                            Statusnya otomatis menjadi <strong>Selesai</strong> begitu ini terisi.
-                                        </div>
+                            <div class="col-12 col-lg-6">
+                                <div class="orcha-keadaan kembali">
+                                    <div class="orcha-keadaan-kepala">
+                                        <i class="bi bi-box-arrow-in-left"></i> Saat kembali
                                     </div>
-                                    <div class="col-6">
-                                        <label class="form-label small fw-semibold">Kilometer</label>
-                                        <input type="number" min="0" class="form-control" wire:model.blur="kilometerAkhir">
-                                        {{-- Jarak tempuh dihitungkan. Selama ini admin
-                                             mengurangkannya sendiri di kepala, padahal kedua
-                                             angkanya sudah ada di layar. --}}
-                                        @php
-                                            $kmAwal = (int) preg_replace('/\D/', '', (string) $kilometerAwal);
-                                            $kmAkhir = (int) preg_replace('/\D/', '', (string) $kilometerAkhir);
-                                        @endphp
-                                        @if ($kmAwal > 0 && $kmAkhir > $kmAwal)
-                                            <div class="mt-1">
-                                                <span class="orcha-selisih">
-                                                    <i class="bi bi-signpost-split"></i>
-                                                    {{ number_format($kmAkhir - $kmAwal, 0, ',', '.') }} km ditempuh
-                                                </span>
+                                    <div class="row g-3">
+                                        <div class="col-12">
+                                            <label class="form-label small fw-semibold">Waktu kembali</label>
+                                            <div class="d-flex gap-2">
+                                                <input type="datetime-local" class="form-control"
+                                                    wire:model.live="dikembalikanPada">
+                                                {{-- Serah terima dicatat saat unitnya ada di depan admin,
+                                                     jadi "sekarang" hampir selalu jawaban yang benar.
+                                                     Mengetik sendiri hanya menambah peluang salah ketik —
+                                                     dan salah ketik di sini berarti denda yang salah. --}}
+                                                <button type="button" class="dsb-tombol is-lembut sw-tombol-sejajar" style="--ikon: #64748b"
+                                                    wire:click="kembaliSekarang" title="Isi dengan waktu sekarang">
+                                                    <i class="bi bi-clock"></i><span>Sekarang</span>
+                                                </button>
                                             </div>
-                                        @endif
-                                    </div>
-                                    <div class="col-6">
-                                        <label class="form-label small fw-semibold">Bahan bakar</label>
-                                        <input type="text" class="form-control" placeholder="Mis. 1/4"
-                                            wire:model="bahanBakarAkhir">
+                                            <div class="form-text">
+                                                Statusnya otomatis menjadi <strong>Selesai</strong> begitu ini terisi.
+                                            </div>
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label small fw-semibold">Kilometer</label>
+                                            <input type="number" min="0" class="form-control" wire:model.blur="kilometerAkhir">
+                                            {{-- Jarak tempuh dihitungkan. Selama ini admin
+                                                 mengurangkannya sendiri di kepala, padahal kedua
+                                                 angkanya sudah ada di layar. --}}
+                                            @php
+                                                $kmAwal = (int) preg_replace('/\D/', '', (string) $kilometerAwal);
+                                                $kmAkhir = (int) preg_replace('/\D/', '', (string) $kilometerAkhir);
+                                            @endphp
+                                            @if ($kmAwal > 0 && $kmAkhir > $kmAwal)
+                                                <div class="mt-1">
+                                                    <span class="orcha-selisih">
+                                                        <i class="bi bi-signpost-split"></i>
+                                                        {{ number_format($kmAkhir - $kmAwal, 0, ',', '.') }} km ditempuh
+                                                    </span>
+                                                </div>
+                                            @endif
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label small fw-semibold">Bahan bakar</label>
+                                            <input type="text" class="form-control" placeholder="Mis. 1/4"
+                                                wire:model="bahanBakarAkhir">
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -375,71 +635,142 @@ Serah Terima Kendaraan || lemon
                 </div>
             </div>
             {{-- ============ JAMINAN ============ --}}
-            <div class="card border-0 shadow-sm rounded-4 mb-4">
-                <div class="card-body p-3 p-lg-4">
-                    <div class="orcha-bagian-kepala">
-                        <div class="orcha-bagian-nomor"><i class="bi bi-person-vcard"></i></div>
-                        <div>
-                            <div class="orcha-bagian-judul">Jaminan Penyewa</div>
-                            <div class="orcha-bagian-sub">
-                                Yang ditahan selama masa sewa, berikut fotonya sebagai bukti.
+            <div class="dsb-rak dsb-bagian">
+                <div class="dsb-kartu k-12">
+                    <div class="dsb-kartu-kepala">
+                        <div class="dsb-kartu-kepala-kiri">
+                            <span class="dsb-ikon is-kecil" style="--c: #b45309"><i class="bi bi-person-vcard"></i></span>
+                            <div>
+                                <h2 class="dsb-kartu-judul">Jaminan Penyewa</h2>
+                                <span class="dsb-kartu-sub">Yang ditahan selama masa sewa, berikut fotonya sebagai bukti.</span>
                             </div>
                         </div>
                     </div>
 
-                    <div class="row g-3">
-                        {{-- 5/7, bukan 6/6. Kolom kanan memuat tiga benda — isian
-                             berkas, tombol kamera, tombol simpan — sementara kolom
-                             kiri cuma satu kotak teks. Dibagi rata, yang kanan
-                             berdesakan sampai tombolnya terjepit dan yang kiri
-                             menyisakan ruang yang tidak dipakai siapa pun. --}}
-                        <div class="col-12 col-md-5">
-                            <label class="form-label small fw-semibold">Jaminan yang dititipkan</label>
-                            <input type="text" class="form-control" placeholder="Mis. KTP asli + fotokopi KK"
-                                wire:model="jaminan">
-                        </div>
-
-                        {{-- Tulisan "KTP asli" cukup untuk mengingat, tidak cukup untuk
-                             membuktikan. Saat unit tidak kembali, yang dibutuhkan adalah
-                             gambarnya: nama, alamat, dan nomor yang bisa dibaca. Bisa
-                             dipotret langsung lewat kamera ponsel. --}}
-                        <div class="col-12 col-md-7">
-                            <label class="form-label small fw-semibold">Foto berkas jaminan (KTP/SIM)</label>
-                            <div class="d-flex gap-2">
-                                {{-- wire:ignore.self supaya isian berkasnya tidak digambar
-                                     ulang saat Livewire menyegarkan bagian lain — kalau
-                                     digambar ulang, berkas hasil jepretan yang baru
-                                     dimasukkan ikut hilang sebelum sempat terunggah. --}}
-                                <input type="file" id="orcha-jaminan" class="form-control" accept="image/*"
-                                    wire:model="berkasJaminan">
-
-                                {{-- Kamera dibuka sendiri lewat peramban. Isian berkas biasa
-                                     hanya membuka pemilih berkas; di laptop tidak ada jalan
-                                     ke kamera sama sekali, padahal admin di loket memang
-                                     ingin memotret KTP saat itu juga. --}}
-                                <button type="button" class="orcha-btn orcha-btn-lembut orcha-btn-kecil orcha-btn-ikon"
-                                    data-kamera-untuk="orcha-jaminan" title="Ambil foto lewat kamera perangkat">
-                                    <i class="bi bi-camera-fill"></i>
-                                </button>
-
-                                <button type="button" class="orcha-btn orcha-btn-utama orcha-btn-kecil"
-                                    wire:click="simpanJaminan" wire:loading.attr="disabled"
-                                    @disabled(! $berkasJaminan)>
-                                    <i class="bi bi-upload"></i> Simpan
-                                </button>
+                    <div class="dsb-kartu-isi">
+                        <div class="row g-3">
+                            {{-- 5/7, bukan 6/6. Kolom kanan memuat tiga benda — isian
+                                 berkas, tombol kamera, tombol simpan — sementara kolom
+                                 kiri cuma satu kotak teks. Dibagi rata, yang kanan
+                                 berdesakan sampai tombolnya terjepit dan yang kiri
+                                 menyisakan ruang yang tidak dipakai siapa pun. --}}
+                            <div class="col-12 col-md-5">
+                                <label class="form-label small fw-semibold">Jaminan yang dititipkan</label>
+                                <input type="text" class="form-control" placeholder="Mis. KTP asli + fotokopi KK"
+                                    wire:model="jaminan">
                             </div>
-                            @error('berkasJaminan')
-                                <div class="text-danger" style="font-size:.8rem">{{ $message }}</div>
-                            @enderror
-                            <div class="form-text">
-                                @if ($sewa['berkas_jaminan'] ?? null)
-                                    <a href="{{ $tautanBukti($sewa['berkas_jaminan']) }}" target="_blank"
-                                        rel="noopener" class="orcha-tautan-wa">
-                                        <i class="bi bi-image"></i> Foto tersimpan — klik untuk melihat
-                                    </a>
-                                @else
-                                    Data pribadi; pengunggahannya tercatat di Orcha.
-                                @endif
+
+                            {{-- Tulisan "KTP asli" cukup untuk mengingat, tidak cukup untuk
+                                 membuktikan. Saat unit tidak kembali, yang dibutuhkan adalah
+                                 gambarnya: nama, alamat, dan nomor yang bisa dibaca. Bisa
+                                 dipotret langsung lewat kamera ponsel. --}}
+                            <div class="col-12 col-md-7">
+                                <label class="form-label small fw-semibold">Foto berkas jaminan (KTP/SIM)</label>
+                                {{-- ===== Pengunggah foto =====
+
+                                     Yang berdiri di sini dulu <input type="file"> apa
+                                     adanya, dan itu satu-satunya benda di seluruh layar
+                                     yang rupanya ditentukan peramban, bukan oleh kita:
+                                     kotak abu-abu bertuliskan "Choose File / no file
+                                     selected" — bahasa Inggris, di aplikasi berbahasa
+                                     Indonesia, dan tidak bisa diterjemahkan karena
+                                     tulisannya milik peramban. Rupanya pun berbeda-beda
+                                     di Chrome, Safari, dan Firefox.
+
+                                     Isiannya TETAP ADA dan tetap yang mengunggah —
+                                     cuma disembunyikan dari mata, bukan dari papan tik:
+                                     ia masih bisa ditab, dan labelnya yang menyalakannya.
+                                     Jalur unggahnya tidak berubah sedikit pun, jadi
+                                     tombol kamera yang menyuntikkan berkas lewat
+                                     input.files + event change tetap bekerja seperti
+                                     sebelumnya.
+
+                                     Alpine di sini HANYA menambah: nama berkas,
+                                     pratinjau, dan seret-lepas. Tanpa Alpine, yang
+                                     tersisa label berisi ajakan dan isian berkas yang
+                                     berfungsi penuh — bukan layar yang tidak bisa
+                                     dipakai. Karena itu teks ajakannya ditulis di HTML
+                                     dan Alpine yang menggantinya, bukan sebaliknya. --}}
+                                <div class="sw-unggah" x-data="unggahJaminan()"
+                                    x-on:dragover.prevent="seret = true"
+                                    x-on:dragleave.prevent="seret = false"
+                                    x-on:drop.prevent="jatuhkan($event)"
+                                    x-on:livewire-upload-start="maju = 1"
+                                    x-on:livewire-upload-finish="maju = 0"
+                                    x-on:livewire-upload-error="maju = 0"
+                                    x-on:livewire-upload-progress="maju = $event.detail.progress"
+                                    x-bind:class="{ 'is-seret': seret, 'is-terisi': nama }">
+
+                                    <input type="file" id="orcha-jaminan" class="sw-unggah-isian" accept="image/*"
+                                        wire:model="berkasJaminan" x-on:change="pilih($event.target.files[0])">
+
+                                    <label for="orcha-jaminan" class="sw-unggah-lahan">
+                                        <span class="sw-unggah-ubin">
+                                            <img class="sw-unggah-pratinjau" x-cloak x-show="pratinjau"
+                                                x-bind:src="pratinjau" alt="">
+                                            <i class="bi bi-card-image" x-show="! pratinjau"></i>
+                                        </span>
+
+                                        <span class="sw-unggah-teks">
+                                            {{-- Dua pasang: yang statis terbaca tanpa Alpine,
+                                                 yang ber-x-cloak baru terbit kalau Alpine hidup
+                                                 DAN berkasnya sudah dipilih. --}}
+                                            <span class="sw-unggah-judul" x-show="! nama">
+                                                Pilih foto, seret ke sini, atau jepret
+                                            </span>
+                                            <span class="sw-unggah-judul sw-unggah-nama" x-cloak x-show="nama" x-text="nama"></span>
+
+                                            <span class="sw-unggah-ket" x-show="! nama">
+                                                JPG atau PNG, paling besar 8 MB
+                                            </span>
+                                            <span class="sw-unggah-ket" x-cloak x-show="nama" x-text="ukuran"></span>
+                                        </span>
+
+                                        <span class="sw-unggah-pilih" aria-hidden="true">Pilih berkas</span>
+                                    </label>
+
+                                    {{-- Bilah kemajuan, bukan pemintal.
+
+                                         Foto KTP dari kamera ponsel kerap 3–5 MB, dan di
+                                         jaringan warung unggahannya bisa belasan detik.
+                                         Pemintal yang berputar tanpa angka tidak bisa
+                                         dibedakan dari macet — dan yang menunggu lalu
+                                         menekan Simpan sekali lagi. --}}
+                                    <div class="sw-unggah-maju" x-cloak x-show="maju > 0" aria-hidden="true">
+                                        <span x-bind:style="`width: ${maju}%`"></span>
+                                    </div>
+                                </div>
+
+                                <div class="sw-unggah-aksi">
+                                    {{-- Kamera dibuka sendiri lewat peramban. Isian berkas biasa
+                                         hanya membuka pemilih berkas; di laptop tidak ada jalan
+                                         ke kamera sama sekali, padahal admin di loket memang
+                                         ingin memotret KTP saat itu juga. --}}
+                                    <button type="button" class="dsb-tombol is-lembut sw-tombol-sejajar" style="--ikon: #64748b"
+                                        data-kamera-untuk="orcha-jaminan" title="Ambil foto lewat kamera perangkat">
+                                        <i class="bi bi-camera-fill"></i><span>Jepret</span>
+                                    </button>
+
+                                    <button type="button" class="dsb-tombol is-utama sw-tombol-sejajar"
+                                        wire:click="simpanJaminan" wire:loading.attr="disabled"
+                                        @disabled(! $berkasJaminan)>
+                                        <i class="bi bi-upload"></i><span>Simpan</span>
+                                    </button>
+                                </div>
+
+                                @error('berkasJaminan')
+                                    <div class="text-danger" style="font-size:.8rem">{{ $message }}</div>
+                                @enderror
+                                <div class="form-text">
+                                    @if ($sewa['berkas_jaminan'] ?? null)
+                                        <a href="{{ $tautanBukti($sewa['berkas_jaminan']) }}" target="_blank"
+                                            rel="noopener" class="orcha-tautan-wa">
+                                            <i class="bi bi-image"></i> Foto tersimpan — klik untuk melihat
+                                        </a>
+                                    @else
+                                        Data pribadi; pengunggahannya tercatat di Orcha.
+                                    @endif
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -447,115 +778,116 @@ Serah Terima Kendaraan || lemon
             </div>
 
             {{-- ============ PEMERIKSAAN FISIK ============ --}}
-            <div class="card border-0 shadow-sm rounded-4 mb-4">
-                <div class="card-body p-3 p-lg-4">
-                    <div class="orcha-bagian-kepala">
-                        <div class="orcha-bagian-nomor"><i class="bi bi-clipboard-check"></i></div>
-                        <div>
-                            <div class="orcha-bagian-judul">Pemeriksaan Fisik</div>
-                            <div class="orcha-bagian-sub">
-                                Yang ditagihkan ke penyewa hanya bagian yang <strong>memburuk</strong> —
-                                lecet yang sudah ada sejak awal tidak ikut terhitung.
+            <div class="dsb-rak dsb-bagian">
+                <div class="dsb-kartu k-12">
+                    <div class="dsb-kartu-kepala">
+                        <div class="dsb-kartu-kepala-kiri">
+                            <span class="dsb-ikon is-kecil" style="--c: #0ea5e9"><i class="bi bi-clipboard-check"></i></span>
+                            <div>
+                                <h2 class="dsb-kartu-judul">Pemeriksaan Fisik</h2>
+                                <span class="dsb-kartu-sub">Yang ditagihkan ke penyewa hanya bagian yang <strong>memburuk</strong> — lecet yang sudah ada sejak awal tidak ikut terhitung.</span>
                             </div>
                         </div>
                     </div>
 
-                    {{-- Siapa yang dikabari kalau ada yang rusak.
+                    <div class="dsb-kartu-isi">
+                        {{-- Siapa yang dikabari kalau ada yang rusak.
 
-                         Unitnya milik vendor, bukan milik Orcha. Selama ini
-                         kenyataan itu tidak ada di layar mana pun, sehingga
-                         admin yang menemukan baret baru harus bertanya dulu ke
-                         orang lain — dan pertanyaan itu muncul tepat saat
-                         penyewanya masih berdiri di loket menunggu. --}}
-                    @if (data_get($sewa, 'vendor.nama'))
-                        <div class="orcha-alasan orcha-alasan-tenang mb-3 d-flex flex-wrap gap-2 align-items-center">
-                            <span class="orcha-label-kecil" style="color: var(--orc-tinta)">
-                                <i class="bi bi-building"></i> Unit dari
-                            </span>
-                            <strong style="font-size:.88rem">{{ data_get($sewa, 'vendor.nama') }}</strong>
-                            @if (data_get($sewa, 'vendor.kontak'))
-                                <span class="text-muted" style="font-size:.82rem">
-                                    · {{ data_get($sewa, 'vendor.kontak') }}
+                             Unitnya milik vendor, bukan milik Orcha. Selama ini
+                             kenyataan itu tidak ada di layar mana pun, sehingga
+                             admin yang menemukan baret baru harus bertanya dulu ke
+                             orang lain — dan pertanyaan itu muncul tepat saat
+                             penyewanya masih berdiri di loket menunggu. --}}
+                        @if (data_get($sewa, 'vendor.nama'))
+                            <div class="orcha-alasan orcha-alasan-tenang mb-3 d-flex flex-wrap gap-2 align-items-center">
+                                <span class="orcha-label-kecil" style="color: var(--orc-tinta)">
+                                    <i class="bi bi-building"></i> Unit dari
                                 </span>
-                            @endif
-                        </div>
-                    @elseif (! ($sewa['milik_sendiri'] ?? false))
-                        <div class="orcha-alasan orcha-alasan-sedang mb-3 d-flex gap-2 align-items-start">
-                            <i class="bi bi-exclamation-circle-fill"></i>
-                            <div style="font-size:.86rem">
-                                <strong>Vendor unit ini belum dicatat.</strong>
-                                Kalau ada bagian yang rusak, belum ada catatan siapa yang perlu dikabari.
-                                Isi lewat
-                                <a href="{{ route('admin.orcha.penyewaan.detail', $serahTerimaUntuk) }}"
-                                    wire:navigate class="fw-bold text-decoration-none">halaman detail sewa</a>.
+                                <strong style="font-size:.88rem">{{ data_get($sewa, 'vendor.nama') }}</strong>
+                                @if (data_get($sewa, 'vendor.kontak'))
+                                    <span class="text-muted" style="font-size:.82rem">
+                                        · {{ data_get($sewa, 'vendor.kontak') }}
+                                    </span>
+                                @endif
                             </div>
-                        </div>
-                    @endif
+                        @elseif (! ($sewa['milik_sendiri'] ?? false))
+                            <div class="orcha-alasan orcha-alasan-sedang mb-3 d-flex gap-2 align-items-start">
+                                <i class="bi bi-exclamation-circle-fill"></i>
+                                <div style="font-size:.86rem">
+                                    <strong>Vendor unit ini belum dicatat.</strong>
+                                    Kalau ada bagian yang rusak, belum ada catatan siapa yang perlu dikabari.
+                                    Isi lewat
+                                    <a href="{{ route('admin.orcha.penyewaan.detail', $serahTerimaUntuk) }}"
+                                        wire:navigate class="fw-bold text-decoration-none">halaman detail sewa</a>.
+                                </div>
+                            </div>
+                        @endif
 
-                    <div>
-                        <div class="orcha-gulung">
-                            <table class="table table-sm align-middle orcha-tabel mb-0">
-                                <thead>
-                                    {{-- Tiga kolom, bukan empat.
+                        <div>
+                            <div class="orcha-gulung">
+                                <table class="table table-sm align-middle orcha-tabel mb-0">
+                                    <thead>
+                                        {{-- Tiga kolom, bukan empat.
 
-                                         Kolom "Perubahan" hanya terisi pada baris yang
-                                         memburuk — dan selama unitnya belum diperiksa,
-                                         itu berarti TIDAK SATU PUN dari tiga belas
-                                         barisnya terisi. Yang tergambar: satu lajur
-                                         kosong selebar 16% di sepanjang tabel, persis
-                                         di sebelah dua pemilih yang justru terjepit.
+                                             Kolom "Perubahan" hanya terisi pada baris yang
+                                             memburuk — dan selama unitnya belum diperiksa,
+                                             itu berarti TIDAK SATU PUN dari tiga belas
+                                             barisnya terisi. Yang tergambar: satu lajur
+                                             kosong selebar 16% di sepanjang tabel, persis
+                                             di sebelah dua pemilih yang justru terjepit.
 
-                                         Penandanya sekarang menempel di bawah nama
-                                         bagiannya, jadi ia muncul hanya saat memang ada
-                                         yang perlu disebut, dan lebarnya kembali ke dua
-                                         pemilih yang dipakai mengisi. --}}
-                                    <tr>
-                                        <th>Bagian</th>
-                                        <th style="width:31%">Saat diserahkan</th>
-                                        <th style="width:31%">Saat kembali</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach ($bagianPeriksa as $kunci => $label)
-                                        @php
-                                            $urutan = array_keys($pilihanKondisi);
-                                            $awal = $kondisiAwal[$kunci] ?? 'baik';
-                                            $akhir = $kondisiAkhir[$kunci] ?? null;
-                                            $memburuk = $akhir !== null
-                                                && array_search($akhir, $urutan, true) > array_search($awal, $urutan, true);
-                                        @endphp
-                                        <tr class="{{ $memburuk ? 'table-danger' : '' }}">
-                                            <td class="small">
-                                                {{ $label }}
-                                                @if ($memburuk)
-                                                    <div class="mt-1">
-                                                        <span class="orcha-lencana-awas">
-                                                            <i class="bi bi-exclamation-triangle-fill"></i> kerusakan baru
-                                                        </span>
-                                                    </div>
-                                                @endif
-                                            </td>
-                                            <td>
-                                                <select class="form-select form-select-sm"
-                                                    wire:model="kondisiAwal.{{ $kunci }}">
-                                                    @foreach ($pilihanKondisi as $k => $l)
-                                                        <option value="{{ $k }}" @selected((string) ($this->kondisiAwal[$kunci] ?? '') === (string) $k)>{{ $l }}</option>
-                                                    @endforeach
-                                                </select>
-                                            </td>
-                                            <td>
-                                                <select class="form-select form-select-sm"
-                                                    wire:model.live="kondisiAkhir.{{ $kunci }}">
-                                                    <option value="" @selected((string) ($this->kondisiAkhir[$kunci] ?? '') === '')>— belum diperiksa —</option>
-                                                    @foreach ($pilihanKondisi as $k => $l)
-                                                        <option value="{{ $k }}" @selected((string) ($this->kondisiAkhir[$kunci] ?? '') === (string) $k)>{{ $l }}</option>
-                                                    @endforeach
-                                                </select>
-                                            </td>
+                                             Penandanya sekarang menempel di bawah nama
+                                             bagiannya, jadi ia muncul hanya saat memang ada
+                                             yang perlu disebut, dan lebarnya kembali ke dua
+                                             pemilih yang dipakai mengisi. --}}
+                                        <tr>
+                                            <th>Bagian</th>
+                                            <th style="width:31%">Saat diserahkan</th>
+                                            <th style="width:31%">Saat kembali</th>
                                         </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
+                                    </thead>
+                                    <tbody>
+                                        @foreach ($bagianPeriksa as $kunci => $label)
+                                            @php
+                                                $urutan = array_keys($pilihanKondisi);
+                                                $awal = $kondisiAwal[$kunci] ?? 'baik';
+                                                $akhir = $kondisiAkhir[$kunci] ?? null;
+                                                $memburuk = $akhir !== null
+                                                    && array_search($akhir, $urutan, true) > array_search($awal, $urutan, true);
+                                            @endphp
+                                            <tr class="{{ $memburuk ? 'table-danger' : '' }}">
+                                                <td class="small sw-periksa-nama">
+                                                    {{ $label }}
+                                                    @if ($memburuk)
+                                                        <div class="mt-1">
+                                                            <span class="orcha-lencana-awas">
+                                                                <i class="bi bi-exclamation-triangle-fill"></i> kerusakan baru
+                                                            </span>
+                                                        </div>
+                                                    @endif
+                                                </td>
+                                                <td data-judul="Saat diserahkan">
+                                                    <select class="form-select form-select-sm"
+                                                        wire:model="kondisiAwal.{{ $kunci }}">
+                                                        @foreach ($pilihanKondisi as $k => $l)
+                                                            <option value="{{ $k }}" @selected((string) ($this->kondisiAwal[$kunci] ?? '') === (string) $k)>{{ $l }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                </td>
+                                                <td data-judul="Saat kembali">
+                                                    <select class="form-select form-select-sm"
+                                                        wire:model.live="kondisiAkhir.{{ $kunci }}">
+                                                        <option value="" @selected((string) ($this->kondisiAkhir[$kunci] ?? '') === '')>— belum diperiksa —</option>
+                                                        @foreach ($pilihanKondisi as $k => $l)
+                                                            <option value="{{ $k }}" @selected((string) ($this->kondisiAkhir[$kunci] ?? '') === (string) $k)>{{ $l }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -565,350 +897,349 @@ Serah Terima Kendaraan || lemon
                  Angka usulan sistem sudah terisi, tetapi tetap bisa diubah: alasan
                  telat kadang di luar kuasa penyewa, dan yang memutuskan tetap
                  manusia. --}}
-            <div class="card border-0 shadow-sm rounded-4">
-                <div class="card-body p-3 p-lg-4">
-                    <div class="orcha-bagian-kepala">
-                        <div class="orcha-bagian-nomor"><i class="bi bi-cash-coin"></i></div>
-                        <div>
-                            <div class="orcha-bagian-judul">Denda &amp; Tagihan</div>
-                            <div class="orcha-bagian-sub">
-                                Angka di sini yang dibacakan ke penyewa saat menagih.
+            <div class="dsb-rak dsb-bagian">
+                <div class="dsb-kartu k-12">
+                    <div class="dsb-kartu-kepala">
+                        <div class="dsb-kartu-kepala-kiri">
+                            <span class="dsb-ikon is-kecil" style="--c: #b91c1c"><i class="bi bi-cash-coin"></i></span>
+                            <div>
+                                <h2 class="dsb-kartu-judul">Denda &amp; Tagihan</h2>
+                                <span class="dsb-kartu-sub">Angka di sini yang dibacakan ke penyewa saat menagih.</span>
                             </div>
                         </div>
                     </div>
 
-                    <div>
-                        @if (($sewa['denda_keterlambatan_usulan'] ?? 0) > 0)
-                            <div class="alert alert-warning border-0 rounded-3 mt-2" style="font-size:.84rem">
-                                Usulan sistem untuk keterlambatan:
-                                <strong>Rp {{ number_format($sewa['denda_keterlambatan_usulan'], 0, ',', '.') }}</strong>
-                                — {{ config('orcha.denda_sewa.persen_tarif_harian_per_jam', 10) }}% tarif harian per jam,
-                                setelah tenggang {{ config('orcha.denda_sewa.tenggang_menit', 30) }} menit.
-                                Ubah bila keterlambatannya bukan kesalahan penyewa.
-                            </div>
-                        @endif
+                    <div class="dsb-kartu-isi">
+                        <div>
+                            @if (($sewa['denda_keterlambatan_usulan'] ?? 0) > 0)
+                                <div class="alert alert-warning border-0 rounded-3 mt-2" style="font-size:.84rem">
+                                    Usulan sistem untuk keterlambatan:
+                                    <strong>Rp {{ number_format($sewa['denda_keterlambatan_usulan'], 0, ',', '.') }}</strong>
+                                    — {{ config('orcha.denda_sewa.persen_tarif_harian_per_jam', 10) }}% tarif harian per jam,
+                                    setelah tenggang {{ config('orcha.denda_sewa.tenggang_menit', 30) }} menit.
+                                    Ubah bila keterlambatannya bukan kesalahan penyewa.
+                                </div>
+                            @endif
 
-                        {{-- Usulan denda kerusakan dirinci per bagian, bukan satu angka
-                             gelondongan: baris inilah yang ditunjukkan ke penyewa saat
-                             menagih. Yang dihitung hanya SELISIH kondisinya — unit yang
-                             diserahkan sudah lecet lalu kembali rusak tidak ditagih
-                             seolah sebelumnya mulus. --}}
-                        @if (! empty($sewa['rincian_denda_kerusakan']))
-                            <div class="orcha-alasan orcha-alasan-tinggi mt-2">
-                                <span class="orcha-label-kecil" style="color:#b91c1c">
-                                    {{-- Sesudah unit diperiksa ulang, keadaan barunya jadi
-                                         patokan dan tidak ada lagi selisih untuk diusulkan.
-                                         Yang tampil sejak itu adalah ketetapan yang sudah
-                                         ditagihkan — dan itu perlu disebut apa adanya. --}}
-                                    @if ($dariKetetapan)
-                                        Denda kerusakan yang sudah ditetapkan
-                                    @else
-                                        Usulan denda kerusakan — dari hasil pemeriksaan
-                                    @endif
-                                </span>
-                                {{-- Tiap baris bisa disunting. Daftar tarif hanya perkiraan;
-                                     harga bengkel berbeda tiap kejadian. Kalau admin hanya
-                                     bisa mengubah totalnya, rincian yang ditunjukkan ke
-                                     penyewa jadi tidak cocok dengan angka yang ditagih — dan
-                                     rincian yang tidak cocok lebih buruk daripada tidak ada
-                                     rincian sama sekali. --}}
-                                <table class="table table-sm mb-0 mt-1" style="font-size:.82rem">
-                                    @foreach ($sewa['rincian_denda_kerusakan'] as $satu)
+                            {{-- Usulan denda kerusakan dirinci per bagian, bukan satu angka
+                                 gelondongan: baris inilah yang ditunjukkan ke penyewa saat
+                                 menagih. Yang dihitung hanya SELISIH kondisinya — unit yang
+                                 diserahkan sudah lecet lalu kembali rusak tidak ditagih
+                                 seolah sebelumnya mulus. --}}
+                            @if (! empty($sewa['rincian_denda_kerusakan']))
+                                <div class="orcha-alasan orcha-alasan-tinggi mt-2">
+                                    <span class="orcha-label-kecil" style="color:#b91c1c">
+                                        {{-- Sesudah unit diperiksa ulang, keadaan barunya jadi
+                                             patokan dan tidak ada lagi selisih untuk diusulkan.
+                                             Yang tampil sejak itu adalah ketetapan yang sudah
+                                             ditagihkan — dan itu perlu disebut apa adanya. --}}
+                                        @if ($dariKetetapan)
+                                            Denda kerusakan yang sudah ditetapkan
+                                        @else
+                                            Usulan denda kerusakan — dari hasil pemeriksaan
+                                        @endif
+                                    </span>
+                                    {{-- Tiap baris bisa disunting. Daftar tarif hanya perkiraan;
+                                         harga bengkel berbeda tiap kejadian. Kalau admin hanya
+                                         bisa mengubah totalnya, rincian yang ditunjukkan ke
+                                         penyewa jadi tidak cocok dengan angka yang ditagih — dan
+                                         rincian yang tidak cocok lebih buruk daripada tidak ada
+                                         rincian sama sekali. --}}
+                                    <table class="table table-sm mb-0 mt-1" style="font-size:.82rem">
+                                        @foreach ($sewa['rincian_denda_kerusakan'] as $satu)
+                                            <tr>
+                                                <td class="ps-0 border-0 align-middle">{{ $satu['bagian'] }}</td>
+                                                <td class="border-0 text-muted align-middle">
+                                                    {{ strtolower($satu['dari']) }} → {{ strtolower($satu['jadi']) }}
+                                                </td>
+                                                <td class="pe-0 border-0" style="width:11rem">
+                                                    <div class="orcha-rupiah orcha-rupiah-kecil">
+                                                        <input type="text" inputmode="numeric"
+                                                            class="form-control form-control-sm text-end orcha-uang"
+                                                            wire:model.blur="biayaKerusakan.{{ $satu['kunci'] ?? \Illuminate\Support\Str::slug($satu['bagian'], '_') }}">
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        @endforeach
                                         <tr>
-                                            <td class="ps-0 border-0 align-middle">{{ $satu['bagian'] }}</td>
-                                            <td class="border-0 text-muted align-middle">
-                                                {{ strtolower($satu['dari']) }} → {{ strtolower($satu['jadi']) }}
-                                            </td>
-                                            <td class="pe-0 border-0" style="width:11rem">
-                                                <div class="orcha-rupiah orcha-rupiah-kecil">
-                                                    <input type="text" inputmode="numeric"
-                                                        class="form-control form-control-sm text-end orcha-uang"
-                                                        wire:model.blur="biayaKerusakan.{{ $satu['kunci'] ?? \Illuminate\Support\Str::slug($satu['bagian'], '_') }}">
-                                                </div>
+                                            <td colspan="2" class="ps-0 border-0 fw-bold align-middle">Total kerusakan</td>
+                                            <td class="pe-0 border-0 text-end fw-bold align-middle">
+                                                Rp {{ $dendaKerusakan }}
                                             </td>
                                         </tr>
-                                    @endforeach
-                                    <tr>
-                                        <td colspan="2" class="ps-0 border-0 fw-bold align-middle">Total kerusakan</td>
-                                        <td class="pe-0 border-0 text-end fw-bold align-middle">
-                                            Rp {{ $dendaKerusakan }}
-                                        </td>
-                                    </tr>
-                                </table>
-                                <div class="mt-1" style="font-size:.78rem">
-                                    @if ($dariKetetapan)
-                                        Angka ini yang sudah tercatat dan ditagihkan ke penyewa.
-                                        Masih bisa diperbaiki bila nota bengkelnya berbeda.
-                                    @else
-                                        Angka awal diambil dari daftar tarif — perkiraan, bukan tagihan.
-                                        Sesuaikan tiap baris dengan nota bengkel; totalnya ikut sendiri.
-                                    @endif
-                                </div>
-                            </div>
-                        @endif
-
-                        <div class="row g-3 mt-1">
-                            <div class="col-12 col-md-4">
-                                <label class="form-label small fw-semibold">Denda keterlambatan</label>
-                                <div class="orcha-rupiah">
-                                    <input type="text" inputmode="numeric" class="form-control orcha-uang"
-                                        wire:model.blur="dendaKeterlambatan">
-                                </div>
-                            </div>
-                            <div class="col-12 col-md-4">
-                                <label class="form-label small fw-semibold">Denda kerusakan</label>
-                                <div class="orcha-rupiah">
-                                    <input type="text" inputmode="numeric" class="form-control orcha-uang"
-                                        wire:model.blur="dendaKerusakan">
-                                </div>
-                            </div>
-                            <div class="col-12 col-md-4">
-                                <label class="form-label small fw-semibold">Denda lain</label>
-                                <div class="orcha-rupiah">
-                                    <input type="text" inputmode="numeric" class="form-control orcha-uang"
-                                        wire:model.blur="dendaLain">
-                                </div>
-                            </div>
-                            {{-- Total ikut berubah begitu salah satu denda diubah.
-                                 Angka inilah yang dibacakan ke penyewa; menjumlahkannya
-                                 di kepala sambil orangnya menunggu di loket adalah cara
-                                 paling mudah untuk salah. --}}
-                            @if ($belumTersimpan)
-                                <div class="col-12">
-                                    <div class="alert alert-warning border-0 rounded-3 mb-0 d-flex gap-2 align-items-start"
-                                        style="font-size:.85rem">
-                                        <i class="bi bi-exclamation-circle-fill"></i>
-                                        <div>
-                                            <strong>Angka di bawah ini belum tersimpan.</strong>
-                                            Yang tercatat di Orcha masih
-                                            <strong>Rp {{ number_format($dendaTersimpan, 0, ',', '.') }}</strong>,
-                                            dan itulah yang dipakai nota serta halaman detail.
-                                            Tekan <strong>Simpan Serah Terima</strong> supaya dendanya benar-benar
-                                            ditagihkan.
-                                        </div>
+                                    </table>
+                                    <div class="mt-1" style="font-size:.78rem">
+                                        @if ($dariKetetapan)
+                                            Angka ini yang sudah tercatat dan ditagihkan ke penyewa.
+                                            Masih bisa diperbaiki bila nota bengkelnya berbeda.
+                                        @else
+                                            Angka awal diambil dari daftar tarif — perkiraan, bukan tagihan.
+                                            Sesuaikan tiap baris dengan nota bengkel; totalnya ikut sendiri.
+                                        @endif
                                     </div>
                                 </div>
                             @endif
 
-                            <div class="col-12">
-                                <div class="orcha-ringkas {{ $totalDenda > 0 ? 'sisa' : '' }}">
-                                    {{-- Satu angka saja di baris ini, dan sisi kanannya
-                                         memang dibiarkan lapang.
-
-                                         Sempat diisi "Sisa yang harus dibayar" supaya
-                                         separuh kanannya tidak menganga. Itu keliru dua
-                                         kali: angka sisa jadi tercetak KETIGA kalinya di
-                                         satu layar (kartu Posisi Pembayaran dan baris
-                                         penutup rincian sudah memuatnya), dan saat
-                                         tagihannya tertutup penuh layar ini jadi menyebut
-                                         kata "sisa" — padahal yang benar "Lunas".
-                                         Keduanya dijaga uji di OrchaDashboardTest. --}}
-                                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-                                        <div>
-                                            <div class="orcha-label-kecil">
-                                                <i class="bi bi-calculator"></i> Total tagihan penyewa
-                                                @if ($belumTersimpan)
-                                                    <span class="orcha-lencana-catat ms-1">belum tersimpan</span>
-                                                @endif
+                            <div class="row g-3 mt-1">
+                                <div class="col-12 col-md-4">
+                                    <label class="form-label small fw-semibold">Denda keterlambatan</label>
+                                    <div class="orcha-rupiah">
+                                        <input type="text" inputmode="numeric" class="form-control orcha-uang"
+                                            wire:model.blur="dendaKeterlambatan">
+                                    </div>
+                                </div>
+                                <div class="col-12 col-md-4">
+                                    <label class="form-label small fw-semibold">Denda kerusakan</label>
+                                    <div class="orcha-rupiah">
+                                        <input type="text" inputmode="numeric" class="form-control orcha-uang"
+                                            wire:model.blur="dendaKerusakan">
+                                    </div>
+                                </div>
+                                <div class="col-12 col-md-4">
+                                    <label class="form-label small fw-semibold">Denda lain</label>
+                                    <div class="orcha-rupiah">
+                                        <input type="text" inputmode="numeric" class="form-control orcha-uang"
+                                            wire:model.blur="dendaLain">
+                                    </div>
+                                </div>
+                                {{-- Total ikut berubah begitu salah satu denda diubah.
+                                     Angka inilah yang dibacakan ke penyewa; menjumlahkannya
+                                     di kepala sambil orangnya menunggu di loket adalah cara
+                                     paling mudah untuk salah. --}}
+                                @if ($belumTersimpan)
+                                    <div class="col-12">
+                                        <div class="alert alert-warning border-0 rounded-3 mb-0 d-flex gap-2 align-items-start"
+                                            style="font-size:.85rem">
+                                            <i class="bi bi-exclamation-circle-fill"></i>
+                                            <div>
+                                                <strong>Angka di bawah ini belum tersimpan.</strong>
+                                                Yang tercatat di Orcha masih
+                                                <strong>Rp {{ number_format($dendaTersimpan, 0, ',', '.') }}</strong>,
+                                                dan itulah yang dipakai nota serta halaman detail.
+                                                Tekan <strong>Simpan Serah Terima</strong> supaya dendanya benar-benar
+                                                ditagihkan.
                                             </div>
-                                            <div class="angka">Rp {{ number_format($totalTagihan, 0, ',', '.') }}</div>
                                         </div>
                                     </div>
+                                @endif
 
-                                    {{-- Satu daftar untuk seluruh tagihannya: biaya sewa
-                                         dirinci baris demi baris, lalu tiap denda di
-                                         bawahnya, ditutup satu total.
+                                <div class="col-12">
+                                    <div class="orcha-ringkas {{ $totalDenda > 0 ? 'sisa' : '' }}">
+                                        {{-- Satu angka saja di baris ini, dan sisi kanannya
+                                             memang dibiarkan lapang.
 
-                                         Sebelumnya angka besar itu berdiri sendiri dengan
-                                         keterangan "Biaya sewa + denda" di pojok — benar,
-                                         tetapi tidak menjawab apa pun. Admin yang ditanya
-                                         penyewa "kok segitu?" harus membuka tiga kotak
-                                         berbeda di layar untuk menyusun jawabannya.
+                                             Sempat diisi "Sisa yang harus dibayar" supaya
+                                             separuh kanannya tidak menganga. Itu keliru dua
+                                             kali: angka sisa jadi tercetak KETIGA kalinya di
+                                             satu layar (kartu Posisi Pembayaran dan baris
+                                             penutup rincian sudah memuatnya), dan saat
+                                             tagihannya tertutup penuh layar ini jadi menyebut
+                                             kata "sisa" — padahal yang benar "Lunas".
+                                             Keduanya dijaga uji di OrchaDashboardTest. --}}
+                                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                            <div>
+                                                <div class="orcha-label-kecil">
+                                                    <i class="bi bi-calculator"></i> Total tagihan penyewa
+                                                    @if ($belumTersimpan)
+                                                        <span class="orcha-lencana-catat ms-1">belum tersimpan</span>
+                                                    @endif
+                                                </div>
+                                                <div class="angka">Rp {{ number_format($totalTagihan, 0, ',', '.') }}</div>
+                                            </div>
+                                        </div>
 
-                                         Biaya sewanya bacaan, bukan isian: ditetapkan saat
-                                         penyewa memesan dan tidak diubah dari sini. Yang
-                                         boleh disunting di lembar ini hanya dendanya. --}}
-                                    <div class="orcha-alasan orcha-alasan-tenang mt-2">
-                                        <span class="orcha-label-kecil" style="color: var(--orc-tinta)">
-                                            <i class="bi bi-receipt"></i> Rincian tagihan
-                                        </span>
+                                        {{-- Satu daftar untuk seluruh tagihannya: biaya sewa
+                                             dirinci baris demi baris, lalu tiap denda di
+                                             bawahnya, ditutup satu total.
 
-                                        <table class="orcha-rincian-sewa mt-1">
-                                            @forelse ($sewa['rincian_estimasi'] ?? [] as $pos)
-                                                <tr>
-                                                    <td>
-                                                        {{ $pos['label'] }}
-                                                        @if (! empty($pos['keterangan']))
-                                                            <span class="catatan">{{ $pos['keterangan'] }}</span>
-                                                        @endif
-                                                    </td>
-                                                    <td>Rp {{ number_format((int) $pos['jumlah'], 0, ',', '.') }}</td>
-                                                </tr>
-                                            @empty
-                                                {{-- Pesanan lama, dibuat sebelum perinciannya
-                                                     disimpan: satu baris seperti sedia kala. --}}
-                                                <tr>
-                                                    <td>
-                                                        Biaya sewa
-                                                        <span class="catatan">
-                                                            {{ $sewa['durasi_label'] ?? '' }}
-                                                        </span>
-                                                    </td>
-                                                    <td>Rp {{ number_format((int) ($sewa['estimasi_biaya'] ?? 0), 0, ',', '.') }}</td>
-                                                </tr>
-                                            @endforelse
+                                             Sebelumnya angka besar itu berdiri sendiri dengan
+                                             keterangan "Biaya sewa + denda" di pojok — benar,
+                                             tetapi tidak menjawab apa pun. Admin yang ditanya
+                                             penyewa "kok segitu?" harus membuka tiga kotak
+                                             berbeda di layar untuk menyusun jawabannya.
 
-                                            {{-- Denda yang nol tidak ditampilkan: daftar penuh
-                                                 baris "Rp 0" membuat yang benar-benar ditagih
-                                                 jadi sulit ditemukan. --}}
-                                            @foreach ([
-                                                ['Denda keterlambatan', $angka($dendaKeterlambatan),
-                                                    ($sewa['terlambat'] ?? false)
-                                                        ? \App\Support\LamaTerlambat::jam((int) ($sewa['terlambat_menit'] ?? 0)).' lewat tenggat'
-                                                        : null],
-                                                ['Denda kerusakan', $angka($dendaKerusakan),
-                                                    collect($sewa['rincian_denda_kerusakan'] ?? [])
-                                                        ->pluck('bagian')->filter()->implode(', ') ?: null],
-                                                ['Denda lain', $angka($dendaLain), null],
-                                            ] as [$label, $nilai, $keterangan])
-                                                @if ($nilai > 0)
+                                             Biaya sewanya bacaan, bukan isian: ditetapkan saat
+                                             penyewa memesan dan tidak diubah dari sini. Yang
+                                             boleh disunting di lembar ini hanya dendanya. --}}
+                                        <div class="orcha-alasan orcha-alasan-tenang mt-2">
+                                            <span class="orcha-label-kecil" style="color: var(--orc-tinta)">
+                                                <i class="bi bi-receipt"></i> Rincian tagihan
+                                            </span>
+
+                                            <table class="orcha-rincian-sewa mt-1">
+                                                @forelse ($sewa['rincian_estimasi'] ?? [] as $pos)
                                                     <tr>
-                                                        <td style="color:#b91c1c">
-                                                            {{ $label }}
-                                                            @if ($keterangan)
-                                                                <span class="catatan">{{ $keterangan }}</span>
+                                                        <td>
+                                                            {{ $pos['label'] }}
+                                                            @if (! empty($pos['keterangan']))
+                                                                <span class="catatan">{{ $pos['keterangan'] }}</span>
                                                             @endif
                                                         </td>
-                                                        <td style="color:#b91c1c">
-                                                            Rp {{ number_format($nilai, 0, ',', '.') }}
-                                                        </td>
-                                                    </tr>
-                                                @endif
-                                            @endforeach
-
-                                            <tr class="jumlah">
-                                                <td>Total tagihan</td>
-                                                <td>Rp {{ number_format($totalTagihan, 0, ',', '.') }}</td>
-                                            </tr>
-
-                                            {{-- Uang yang sudah masuk mengurangi tagihannya.
-
-                                                 Tanpa dua baris ini rinciannya berhenti di total,
-                                                 seolah penyewa belum membayar sepeser pun —
-                                                 padahal DP-nya sudah diterima. Admin yang
-                                                 membacakan angka itu saat menagih akan menagih
-                                                 lebih dari yang seharusnya.
-
-                                                 Yang dikurangkan hanya yang bukti transfernya
-                                                 SUDAH DITERIMA. Yang masih menunggu dicek belum
-                                                 uang — dan itu sudah disebut di kartu Posisi
-                                                 Pembayaran di atas. --}}
-                                            @if ($diterima > 0)
-                                                {{-- Dipecah per jenis: uang muka dan pelunasan
-                                                     disebut namanya masing-masing. Satu baris
-                                                     "sudah dibayar" menjawab berapa, tetapi tidak
-                                                     menjawab yang ditanyakan berikutnya — itu DP
-                                                     atau pelunasan — dan jawabannya menentukan
-                                                     kalimat yang dipakai admin saat menagih.
-
-                                                     Pesanan lama yang jenisnya tidak terkirim
-                                                     tetap dapat satu baris gabungan. --}}
-                                                @forelse ($sewa['pembayaran_diterima'] ?? [] as $bayar)
-                                                    <tr>
-                                                        <td style="color:#1f7a44">
-                                                            {{ $bayar['label'] }}
-                                                            @if ((int) ($bayar['berkas'] ?? 1) > 1)
-                                                                <span class="catatan">
-                                                                    {{ $bayar['berkas'] }} bukti transfer
-                                                                </span>
-                                                            @endif
-                                                        </td>
-                                                        <td style="color:#1f7a44">
-                                                            &minus; Rp {{ number_format((int) $bayar['nominal'], 0, ',', '.') }}
-                                                        </td>
+                                                        <td>Rp {{ number_format((int) $pos['jumlah'], 0, ',', '.') }}</td>
                                                     </tr>
                                                 @empty
+                                                    {{-- Pesanan lama, dibuat sebelum perinciannya
+                                                         disimpan: satu baris seperti sedia kala. --}}
                                                     <tr>
-                                                        <td style="color:#1f7a44">
-                                                            Sudah dibayar
+                                                        <td>
+                                                            Biaya sewa
                                                             <span class="catatan">
-                                                                bukti transfer yang sudah diterima
+                                                                {{ $sewa['durasi_label'] ?? '' }}
                                                             </span>
                                                         </td>
-                                                        <td style="color:#1f7a44">
-                                                            &minus; Rp {{ number_format($diterima, 0, ',', '.') }}
-                                                        </td>
+                                                        <td>Rp {{ number_format((int) ($sewa['estimasi_biaya'] ?? 0), 0, ',', '.') }}</td>
                                                     </tr>
                                                 @endforelse
 
-                                                <tr class="jumlah">
-                                                    <td>{{ $lunasSemua ? 'Lunas' : 'Sisa yang harus dibayar' }}</td>
-                                                    <td class="{{ $lunasSemua ? '' : 'sisa' }}">
-                                                        {{ $lunasSemua ? '—' : 'Rp '.number_format($sisaBayar, 0, ',', '.') }}
-                                                    </td>
-                                                </tr>
-                                            @endif
-                                        </table>
+                                                {{-- Denda yang nol tidak ditampilkan: daftar penuh
+                                                     baris "Rp 0" membuat yang benar-benar ditagih
+                                                     jadi sulit ditemukan. --}}
+                                                @foreach ([
+                                                    ['Denda keterlambatan', $angka($dendaKeterlambatan),
+                                                        ($sewa['terlambat'] ?? false)
+                                                            ? \App\Support\LamaTerlambat::jam((int) ($sewa['terlambat_menit'] ?? 0)).' lewat tenggat'
+                                                            : null],
+                                                    ['Denda kerusakan', $angka($dendaKerusakan),
+                                                        collect($sewa['rincian_denda_kerusakan'] ?? [])
+                                                            ->pluck('bagian')->filter()->implode(', ') ?: null],
+                                                    ['Denda lain', $angka($dendaLain), null],
+                                                ] as [$label, $nilai, $keterangan])
+                                                    @if ($nilai > 0)
+                                                        <tr>
+                                                            <td style="color:#b91c1c">
+                                                                {{ $label }}
+                                                                @if ($keterangan)
+                                                                    <span class="catatan">{{ $keterangan }}</span>
+                                                                @endif
+                                                            </td>
+                                                            <td style="color:#b91c1c">
+                                                                Rp {{ number_format($nilai, 0, ',', '.') }}
+                                                            </td>
+                                                        </tr>
+                                                    @endif
+                                                @endforeach
 
-                                        <div class="mt-1" style="font-size:.78rem">
-                                            BBM, tol, dan parkir yang tidak tercantum di atas
-                                            ditanggung penyewa dan tidak ikut terhitung di sini.
+                                                <tr class="jumlah">
+                                                    <td>Total tagihan</td>
+                                                    <td>Rp {{ number_format($totalTagihan, 0, ',', '.') }}</td>
+                                                </tr>
+
+                                                {{-- Uang yang sudah masuk mengurangi tagihannya.
+
+                                                     Tanpa dua baris ini rinciannya berhenti di total,
+                                                     seolah penyewa belum membayar sepeser pun —
+                                                     padahal DP-nya sudah diterima. Admin yang
+                                                     membacakan angka itu saat menagih akan menagih
+                                                     lebih dari yang seharusnya.
+
+                                                     Yang dikurangkan hanya yang bukti transfernya
+                                                     SUDAH DITERIMA. Yang masih menunggu dicek belum
+                                                     uang — dan itu sudah disebut di kartu Posisi
+                                                     Pembayaran di atas. --}}
+                                                @if ($diterima > 0)
+                                                    {{-- Dipecah per jenis: uang muka dan pelunasan
+                                                         disebut namanya masing-masing. Satu baris
+                                                         "sudah dibayar" menjawab berapa, tetapi tidak
+                                                         menjawab yang ditanyakan berikutnya — itu DP
+                                                         atau pelunasan — dan jawabannya menentukan
+                                                         kalimat yang dipakai admin saat menagih.
+
+                                                         Pesanan lama yang jenisnya tidak terkirim
+                                                         tetap dapat satu baris gabungan. --}}
+                                                    @forelse ($sewa['pembayaran_diterima'] ?? [] as $bayar)
+                                                        <tr>
+                                                            <td style="color:#1f7a44">
+                                                                {{ $bayar['label'] }}
+                                                                @if ((int) ($bayar['berkas'] ?? 1) > 1)
+                                                                    <span class="catatan">
+                                                                        {{ $bayar['berkas'] }} bukti transfer
+                                                                    </span>
+                                                                @endif
+                                                            </td>
+                                                            <td style="color:#1f7a44">
+                                                                &minus; Rp {{ number_format((int) $bayar['nominal'], 0, ',', '.') }}
+                                                            </td>
+                                                        </tr>
+                                                    @empty
+                                                        <tr>
+                                                            <td style="color:#1f7a44">
+                                                                Sudah dibayar
+                                                                <span class="catatan">
+                                                                    bukti transfer yang sudah diterima
+                                                                </span>
+                                                            </td>
+                                                            <td style="color:#1f7a44">
+                                                                &minus; Rp {{ number_format($diterima, 0, ',', '.') }}
+                                                            </td>
+                                                        </tr>
+                                                    @endforelse
+
+                                                    <tr class="jumlah">
+                                                        <td>{{ $lunasSemua ? 'Lunas' : 'Sisa yang harus dibayar' }}</td>
+                                                        <td class="{{ $lunasSemua ? '' : 'sisa' }}">
+                                                            {{ $lunasSemua ? '—' : 'Rp '.number_format($sisaBayar, 0, ',', '.') }}
+                                                        </td>
+                                                    </tr>
+                                                @endif
+                                            </table>
+
+                                            <div class="mt-1" style="font-size:.78rem">
+                                                BBM, tol, dan parkir yang tidak tercantum di atas
+                                                ditanggung penyewa dan tidak ikut terhitung di sini.
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
-                            </div>
 
-                            <div class="col-12">
-                                <label class="form-label small fw-semibold">Catatan denda</label>
-                                <textarea rows="2" class="form-control" wire:model="catatanDenda"
-                                    placeholder="Mis. kaca spion kanan retak, diganti di bengkel langganan."></textarea>
-                                <div class="form-text">
-                                    Catatan ini yang dibacakan ke penyewa saat menagih. Sebutkan bagian dan
-                                    alasannya, bukan hanya angkanya.
+                                <div class="col-12">
+                                    <label class="form-label small fw-semibold">Catatan denda</label>
+                                    <textarea rows="2" class="form-control" wire:model="catatanDenda"
+                                        placeholder="Mis. kaca spion kanan retak, diganti di bengkel langganan."></textarea>
+                                    <div class="form-text">
+                                        Catatan ini yang dibacakan ke penyewa saat menagih. Sebutkan bagian dan
+                                        alasannya, bukan hanya angkanya.
+                                    </div>
                                 </div>
                             </div>
                         </div>
                     </div>
-                </div>
 
-                {{-- Tombol simpan diulang di bawah lembar: yang panjang begini
-                     jarang digulung balik ke atas hanya untuk menyimpan. --}}
-                <div class="card-footer bg-transparent border-0 p-3 p-lg-4 pt-0">
-                    {{-- Dibagi dua sama lebar, bukan didorong ke kanan sebagai
-                         sepasang tombol kecil. Ini penutup lembar yang panjang;
-                         yang menutupnya harus terlihat sebagai penutup. --}}
-                    <div class="row g-2">
-                        <div class="col-6">
+                    {{-- Tombol simpan diulang di bawah lembar: yang panjang begini
+                         jarang digulung balik ke atas hanya untuk menyimpan. --}}
+                    <div class="dsb-kartu-isi pt-0">
+                        {{-- Dibagi dua sama lebar, bukan didorong ke kanan sebagai
+                             sepasang tombol kecil. Ini penutup lembar yang panjang;
+                             yang menutupnya harus terlihat sebagai penutup. --}}
+                        <div class="sw-serah-tutup">
                             <a href="{{ route('admin.orcha.penyewaan') }}" wire:navigate
-                                class="orcha-btn orcha-btn-lembut orcha-tombol-lembar">
-                                <i class="bi bi-x-lg"></i> Batal
+                                class="dsb-tombol is-lembut" style="--ikon: #64748b">
+                                <i class="bi bi-x-lg"></i><span>Batal</span>
                             </a>
-                        </div>
-                        <div class="col-6">
-                            {{-- Ikonnya berganti pemintal selama disimpan.
 
-                                 Menyimpan lembar ini menembak Orcha dengan seluruh
-                                 isinya — kilometer, bahan bakar, hasil pemeriksaan tiap
-                                 bagian, dan rincian dendanya — jadi jedanya terasa.
-                                 Tombol yang tidak berubah apa-apa selama itu membuat
-                                 admin mengira tekanannya tidak masuk lalu menekannya
-                                 lagi, dan lembar sepanjang ini terkirim dua kali.
+                                {{-- Ikonnya berganti pemintal selama disimpan.
 
-                                 Menyasar simpanSerahTerima() secara khusus: tanpa itu,
-                                 tombol ini ikut memintal saat unggahan foto jaminan
-                                 sedang berjalan.
+                                     Menyimpan lembar ini menembak Orcha dengan seluruh
+                                     isinya — kilometer, bahan bakar, hasil pemeriksaan tiap
+                                     bagian, dan rincian dendanya — jadi jedanya terasa.
+                                     Tombol yang tidak berubah apa-apa selama itu membuat
+                                     admin mengira tekanannya tidak masuk lalu menekannya
+                                     lagi, dan lembar sepanjang ini terkirim dua kali.
 
-                                 Pemintalnya disembunyikan lewat gaya di partial gaya
-                                 ([wire:loading] { display: none }), bukan hanya oleh
-                                 skrip Livewire — kalau tidak, ia tergambar dari awal
-                                 sebelum tombolnya sempat ditekan. --}}
-                            <button type="button" class="orcha-btn orcha-btn-utama orcha-tombol-lembar"
+                                     Menyasar simpanSerahTerima() secara khusus: tanpa itu,
+                                     tombol ini ikut memintal saat unggahan foto jaminan
+                                     sedang berjalan.
+
+                                     Pemintalnya disembunyikan lewat gaya di partial gaya
+                                     ([wire:loading] { display: none }), bukan hanya oleh
+                                     skrip Livewire — kalau tidak, ia tergambar dari awal
+                                     sebelum tombolnya sempat ditekan. --}}
+                            <button type="button" class="dsb-tombol is-utama"
                                 wire:click="simpanSerahTerima" wire:target="simpanSerahTerima"
                                 wire:loading.attr="disabled">
-                                <span wire:loading.remove wire:target="simpanSerahTerima">
-                                    <i class="bi bi-save"></i> Simpan Serah Terima
+                                <span class="sw-tombol-isi" wire:loading.remove wire:target="simpanSerahTerima">
+                                    <i class="bi bi-save"></i><span>Simpan Serah Terima</span>
                                 </span>
-                                <span wire:loading wire:target="simpanSerahTerima">
+                                <span class="sw-tombol-isi" wire:loading wire:target="simpanSerahTerima">
                                     <span class="spinner-border spinner-border-sm me-2"
                                         role="status" aria-hidden="true"></span>Menyimpan...
                                 </span>

@@ -212,25 +212,42 @@ test('kepala lembar serah terima satu kartu, sebentuk dengan Pesanan Toko', func
     $isi = $this->actingAs(adminPeserta())
         ->get('/admin/orcha/penyewaan/5/serah-terima')->assertOk()->getContent();
 
-    $pembuka = '<div class="card border-0 shadow-sm rounded-4 mb-4">';
-    $awal = strpos($isi, $pembuka);
-    $kedua = strpos($isi, $pembuka, $awal + 1);
+    /*
+     | Bentuknya berganti sekali lagi, dan kali ini ke bahasa rupa dasbor:
+     | .dsb-hero untuk judul berikut jalan keluarnya, lalu satu .dsb-rak
+     | berisi tiga .dsb-stat. Itulah susunan yang dipakai Pendaftaran Trip
+     | dan Detail sewa — dan kemiripan itu yang dikejar sejak awal.
+     |
+     | Yang diperiksa tetap sama: judul dan ketiga angkanya satu kesatuan,
+     | tanpa bantalan kartu di antaranya. Karena itu potongannya dari
+     | pembuka .dsb-hero sampai kartu bagian pertama.
+     */
+    $awal = strpos($isi, '<header class="dsb-hero">');
+    $kartuPertama = strpos($isi, 'dsb-kartu k-12', $awal);
 
     expect($awal)->not->toBeFalse()
-        ->and($kedua)->not->toBeFalse();
+        ->and($kartuPertama)->not->toBeFalse();
 
-    $kepala = substr($isi, $awal, $kedua - $awal);
+    $kepala = substr($isi, $awal, $kartuPertama - $awal);
 
     expect($kepala)
         ->toContain('Serah Terima Kendaraan')
-        ->toContain('orcha-tautan-balik')
         ->toContain('SW-0001')
         ->toContain('Ditunggu kembali')
-        ->toContain('Keterlambatan');
+        ->toContain('Keterlambatan')
+        // Ketiga angkanya ubin dsb, bukan kotak rata buatan layar ini sendiri.
+        ->and(substr_count($kepala, 'dsb-stat k-4'))->toBe(3);
 
-    // Satu jalan kembali, bukan dua: tautan di kepala sudah menuju daftar,
-    // jadi tombol senama di sebelahnya dibuang.
-    expect($kepala)->not->toContain('Kembali ke daftar');
+    // Satu jalan ke daftar, bukan dua. Dulu ada tautan teks DAN tombol
+    // bernama "Kembali ke daftar" yang menuju tempat yang sama.
+    // href LENGKAP berikut kutipnya, bukan potongan alamatnya: alamat
+    // "Detail sewa" (/penyewaan/5) memuat alamat daftar (/penyewaan) di
+    // dalamnya, jadi mencocokkan potongan membuat penjaga ini menghitung
+    // tautan yang BUKAN jalan ke daftar.
+    expect(substr_count($kepala, 'href="'.route('admin.orcha.penyewaan').'"'))->toBe(1);
+
+    // Dan kartu Bootstrap polos sudah tidak dipakai di layar ini sama sekali.
+    expect($isi)->not->toContain('card border-0 shadow-sm rounded-4');
 });
 
 test('tabel pemeriksaan tiga kolom, tanpa lajur yang tak pernah terisi', function () {
@@ -280,6 +297,115 @@ it('detail sewa memakai kerangka dasbor lemon, bukan dialek sendiri', function (
     expect($sumber)->not->toContain('orcha-kartu-tindakan')
         ->not->toContain('orcha-bagian-nomor')
         ->not->toContain('orcha-bagian-judul');
+});
+
+/** Berkas Blade lembar serah terima. */
+function stSumber(): string
+{
+    return file_get_contents(
+        resource_path('views/livewire/pages/admin/orcha/penyewaan/serah-terima.blade.php')
+    );
+}
+
+it('lembar serah terima memakai kerangka dasbor lemon, bukan kartu Bootstrap', function () {
+    /*
+     | Layar ini satu-satunya di jalur Sewa Kendaraan yang masih memakai
+     | .card border-0 shadow-sm rounded-4 sementara daftar sewa, Detail sewa,
+     | dan Pendaftaran Trip sudah pindah ke dsb-*. Bedanya bukan selera: kartu
+     | Bootstrap tidak punya kepala berikon, ubinnya rata tanpa penanda warna,
+     | dan tombolnya bukan bentuk tombol yang sama dengan layar sebelahnya.
+     | Admin yang berpindah dari daftar ke lembar ini membaca dua aplikasi.
+     */
+    $sumber = stSumber();
+
+    // Sumber bahasa rupanya ikut dimuat, kalau tidak seluruh kelas dsb-* mati
+    // tanpa satu pun galat — halaman tetap 200, hanya tampil polos.
+    expect($sumber)->toContain("@include('livewire.pages.admin.partials.dasbor-gaya')");
+
+    foreach (['dsb-hero', 'dsb-hero-aksi', 'dsb-rak dsb-bagian', 'dsb-stat k-4',
+        'dsb-kartu k-12', 'dsb-kartu-kepala', 'dsb-kartu-isi', 'dsb-tombol'] as $kelas) {
+        expect(str_contains($sumber, $kelas))->toBeTrue("kerangka {$kelas} tidak dipakai");
+    }
+
+    // Dialek lama tidak boleh kembali diam-diam.
+    expect($sumber)->not->toContain('card border-0 shadow-sm rounded-4')
+        ->not->toContain('card-body')
+        ->not->toContain('card-footer')
+        ->not->toContain('orcha-bagian-nomor')
+        ->not->toContain('orcha-bagian-judul')
+        ->not->toContain('orcha-btn-utama');
+});
+
+it('ubin keterlambatan memakai bentuk ringkas, baris denda tetap berjam', function () {
+    /*
+     | Terbaca di tangkapan pemilik proyek: "2674 jam 35 menit". Angkanya
+     | benar dan tidak terbaca — pembacanya harus membagi sendiri dengan 24,
+     | di ubin yang justru ada supaya ia tidak perlu menghitung. Cacat yang
+     | sama sudah diperbaiki di daftar sewa ("telat 2670 jam" → "telat 111
+     | hari"); lembar ini terlewat.
+     |
+     | Tapi TIDAK semuanya: baris rincian denda menjelaskan perkalian per jam
+     | ("10% tarif harian per jam"), jadi di sana jamnya suku hitungan, bukan
+     | keterangan. Mengubahnya ke hari memutus hubungan antara keterangan dan
+     | aritmetikanya — itu pernah membuat OrchaDashboardTest merah, dan uji
+     | itu yang benar.
+     */
+    $sumber = stSumber();
+
+    $ubin = substr($sumber, strpos($sumber, "['Keterlambatan',"));
+    $ubin = substr($ubin, 0, strpos($ubin, 'bi-hourglass-split'));
+
+    expect($ubin)->toContain('LamaTerlambat::ringkas')
+        ->and($ubin)->not->toContain('LamaTerlambat::jam');
+
+    // Dan bentuk berjam memang masih dipakai, di baris rinciannya.
+    expect($sumber)->toContain("LamaTerlambat::jam((int) (\$sewa['terlambat_menit'] ?? 0)).' lewat tenggat'");
+});
+
+it('tabel pemeriksaan berhenti jadi tabel di ponsel', function () {
+    /*
+     | Tiga belas baris berisi dua pemilih tidak muat di 390px: terukur
+     | .orcha-gulung menggeser 319px, dan yang di luar layar justru kolom
+     | "Saat kembali" — kolom yang diisi saat unit pulang. Mengisi borang
+     | sambil menggeser ke samping berarti pengisinya tidak pernah melihat
+     | nama bagian dan pemilihnya sekaligus.
+     |
+     | Alat ukur tidak menangkapnya lewat gulir HALAMAN: gulirnya di dalam
+     | .orcha-gulung. Karena itu penjaganya membaca aturannya langsung.
+     */
+    $sumber = stSumber();
+
+    $awal = strpos($sumber, '@media (max-width: 767.98px)');
+    expect($awal)->not->toBeFalse('aturan ponsel untuk tabel pemeriksaan tidak ada');
+
+    $blok = substr($sumber, $awal, strpos($sumber, "\n        }", $awal) - $awal);
+
+    // Komentar dibuang: penjaga yang mencocok prosanya sendiri selalu lulus,
+    // dan itu sudah menggigit sekali di repo ini.
+    $aturan = preg_replace('#/\*.*?\*/#s', '', $blok);
+
+    expect($aturan)->toContain('.sw-serah .orcha-gulung { overflow-x: visible; }')
+        ->and($aturan)->toContain('.sw-serah .orcha-tabel thead { display: none; }')
+        ->and($aturan)->toMatch('/td\[data-judul\]::before\s*\{[^}]*content: attr\(data-judul\)/');
+
+    // Dan selnya memang menyebut judulnya, kalau tidak kartu ponselnya
+    // menampilkan dua pemilih tanpa satu pun keterangan mana yang mana.
+    expect($sumber)->toContain('<td data-judul="Saat diserahkan">')
+        ->and($sumber)->toContain('<td data-judul="Saat kembali">');
+});
+
+it('ikon tombol simpan tidak menempel di huruf pertama', function () {
+    /*
+     | .dsb-tombol memberi gap 8px di antara ANAK LANGSUNGNYA, dan anak
+     | langsung tombol simpan bukan ikonnya melainkan dua pembungkus
+     | wire:loading. Tanpa pembungkus ber-flex sendiri, yang tergambar
+     | "\u2913Simpan Serah Terima" — terlihat di tangkapan 1440px.
+     */
+    $sumber = stSumber();
+
+    expect($sumber)->toMatch('/\.sw-tombol-isi \{[^}]*display: inline-flex[^}]*gap: 8px/')
+        // Dipakai di KEDUA keadaan: diam dan sedang menyimpan.
+        ->and(substr_count($sumber, 'class="sw-tombol-isi"'))->toBe(2);
 });
 
 /* ---------------------- VENDOR & MODAL SEWA ---------------------- */
@@ -546,4 +672,112 @@ test('layar keuntungan sewa menyebut yang belum dicatat modalnya', function () {
     expect($isi)->toContain('2 pesanan belum dicatat modalnya')
         ->toContain('Rp 5.000.000')       // pendapatan dari SELURUH pesanan
         ->toContain('Rp 1.000.000');      // untung dari yang dicatat saja
+});
+
+/*
+ |--------------------------------------------------------------------------
+ | Unggah foto jaminan — lahan seret, bukan "Choose File"
+ |--------------------------------------------------------------------------
+ |
+ | Bentuk lama memakai <input type="file" class="form-control"> apa adanya.
+ | Terukur sempit: di 390px scrollWidth-nya 230 di dalam clientWidth 135,
+ | jadi nama berkas yang sudah terpilih tidak pernah kelihatan utuh — dan
+ | tulisan tombolnya "Choose File / no file selected", satu-satunya bahasa
+ | Inggris di seluruh layar ini.
+ */
+
+test('isian berkas tetap ada dan tetap yang mengunggah — lahannya cuma kulit', function () {
+    $sumber = stSumber();
+
+    /*
+     | Ini yang menahan supaya "mempercantik" tidak diam-diam memutus
+     | unggahannya: yang menempel ke Livewire HARUS tetap isian berkas
+     | sungguhan, dan labelnya menyalakan isian itu lewat for/id. Kalau
+     | skripnya gagal dimuat, menekan lahan tetap membuka pemilih berkas.
+     */
+    expect($sumber)->toContain('<input type="file" id="orcha-jaminan"')
+        ->toContain('wire:model="berkasJaminan"')
+        ->toContain('for="orcha-jaminan"');
+
+    // Dan isiannya disembunyikan dengan cara yang MASIH bisa difokus papan
+    // ketik. display:none / visibility:hidden mencabutnya dari urutan tab —
+    // pengguna papan ketik kehilangan satu-satunya jalan mengunggah.
+    preg_match('/\.sw-serah \.sw-unggah-isian \{(.*?)\}/s', $sumber, $c);
+    expect($c[1] ?? '')->not->toBeEmpty()
+        ->not->toContain('display: none')
+        ->not->toContain('visibility: hidden')
+        ->toContain('opacity: 0');
+
+    expect($sumber)->toContain('.sw-unggah-isian:focus-visible + .sw-unggah-lahan');
+});
+
+test('seret-dan-jatuhkan lewat isian yang sama, bukan jalur unggah kedua', function () {
+    $sumber = stSumber();
+
+    /*
+     | Cacat yang dicegah: memanggil Livewire langsung dari handler drop
+     | membuat DUA jalur unggah (isian + drop) yang harus dirawat terpisah.
+     | Yang satu pasti tertinggal saat validasi atau namanya berubah. Jadi
+     | drop WAJIB menitipkan berkasnya ke isian lalu membunyikan 'change'.
+     */
+    preg_match('/jatuhkan\(e\) \{(.*?)\n                \},/s', $sumber, $c);
+    $jatuh = preg_replace('#/\*.*?\*/|//[^\n]*#s', '', $c[1] ?? '');
+
+    expect($jatuh)->not->toBeEmpty()
+        ->toContain('querySelector(\'.sw-unggah-isian\')')
+        ->toContain('isian.files = wadah.files')
+        ->toContain("new Event('change', { bubbles: true })")
+        ->not->toContain('Livewire')
+        ->not->toContain('upload(');
+});
+
+test('pratinjau foto dibaca di perangkat, tidak dikirim ke mana pun', function () {
+    $sumber = stSumber();
+
+    /*
+     | Foto jaminan itu KTP/SIM penyewa. Pratinjaunya wajib dibaca lokal
+     | lewat FileReader — bukan diunggah dulu lalu ditampilkan dari URL,
+     | dan sama sekali bukan lewat layanan luar.
+     */
+    preg_match('/pilih\(berkas\) \{(.*?)\n                \},/s', $sumber, $c);
+    $pilih = $c[1] ?? '';
+
+    expect($pilih)->not->toBeEmpty()
+        ->toContain('new FileReader()')
+        ->toContain('readAsDataURL');
+
+    foreach (['http://', 'https://', 'fetch(', 'XMLHttpRequest'] as $luar) {
+        expect($pilih)->not->toContain($luar);
+    }
+});
+
+test('ajakan seret boleh melipat, hanya nama berkas yang dipenggal', function () {
+    $sumber = stSumber();
+
+    /*
+     | Terukur: elipsis pada keduanya memotong "Pilih foto, seret ke sini,
+     | atau jepret" jadi "…atau je" di 360, 390, 768, dan 1200px — padahal
+     | kalimat itu satu-satunya petunjuk bahwa lahannya bisa diseret.
+     | Nama berkas memang harus dipenggal; ia bisa sepanjang apa pun.
+     */
+    preg_match('/\.sw-serah \.sw-unggah-judul \{(.*?)\}/s', $sumber, $judul);
+    preg_match('/\.sw-serah \.sw-unggah-nama \{(.*?)\}/s', $sumber, $nama);
+
+    expect($judul[1] ?? '')->not->toBeEmpty()->not->toContain('nowrap');
+    expect($nama[1] ?? '')->not->toBeEmpty()->toContain('nowrap')
+        ->toContain('text-overflow: ellipsis');
+
+    // Dan kelas pemenggalnya memang dipakai di nama berkasnya, bukan nganggur.
+    expect($sumber)->toContain('class="sw-unggah-judul sw-unggah-nama"');
+});
+
+test('tombol kamera tetap menunjuk isian yang sama', function () {
+    $sumber = stSumber();
+
+    /*
+     | "Jepret" memakai partial kamera bersama yang mencari isian lewat
+     | data-kamera-untuk. Mengganti id isiannya tanpa mengganti ini membuat
+     | tombolnya diam saja — tidak ada galat, tidak ada apa-apa.
+     */
+    expect($sumber)->toContain('data-kamera-untuk="orcha-jaminan"');
 });

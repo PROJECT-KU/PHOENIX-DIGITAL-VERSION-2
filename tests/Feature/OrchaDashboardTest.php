@@ -5148,12 +5148,28 @@ test('tombol penutup lembar dibagi dua sama lebar, bukan sepasang tombol kecil',
         ->test(OrchaSerahTerimaForm::class, ['penyewaan' => 12])
         ->html();
 
-    $kaki = substr($isi, strpos($isi, 'card-footer'));
+    /*
+     | Tuntutannya tidak berubah — dua tombol sama lebar — tetapi bentuknya
+     | sudah: lembar ini kini memakai bahasa rupa dsb-* seperti Pendaftaran
+     | Trip dan Detail sewa, jadi kakinya bukan .card-footer berisi .col-6
+     | melainkan .sw-serah-tutup berisi .dsb-tombol. Patokan lamanya dicatat
+     | di sini supaya tidak dipulihkan diam-diam.
+     */
+    // Dari MARKUP-nya, bukan dari penyebutan pertama: nama kelasnya juga
+    // tertulis di blok <style> di kepala halaman, dan memotong dari situ
+    // membuat penjaga ini menghitung prosanya sendiri.
+    $kaki = substr($isi, strpos($isi, '<div class="sw-serah-tutup">'));
 
-    expect(substr_count($kaki, 'orcha-tombol-lembar'))->toBe(2)
-        ->and(substr_count($kaki, 'col-6'))->toBe(2)
+    expect(substr_count($kaki, 'dsb-tombol'))->toBe(2)
         // Tidak lagi didorong ke kanan sebagai sepasang tombol kecil
-        ->and($kaki)->not->toContain('justify-content-end');
+        ->and($kaki)->not->toContain('justify-content-end')
+        // Dan lebarnya memang dipaksa sama, bukan mengikuti panjang tulisannya.
+        ->and($isi)->toMatch('/\.sw-serah-tutup \{[^}]*grid-template-columns: 1fr 1fr/');
+
+    // Tombol simpan tetap tombol UTAMA, batal tetap lembut: satu layar satu
+    // tindakan utama, dan di lembar sepanjang ini yang utama Simpan.
+    expect($kaki)->toContain('dsb-tombol is-utama')
+        ->and($kaki)->toContain('dsb-tombol is-lembut');
 });
 
 test('lembar serah terima terbagi jadi bagian, bukan satu kartu panjang', function () {
