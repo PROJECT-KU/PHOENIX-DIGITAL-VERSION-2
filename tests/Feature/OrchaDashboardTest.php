@@ -5858,11 +5858,23 @@ test('tiga kendali detail sewa duduk di kepala, seukuran dan berwarna', function
 
     expect($kepala)->toContain('Hubungi Penyewa')
         ->and($kepala)->toContain('Jejak')
-        // Tiga tombol seukuran. Angkanya dipatok, bukan sekadar "ada": tombol
-        // yang ditambahkan tanpa .orcha-aksi-sewa berdiri lebih tinggi dari
-        // tetangganya, dan sebaris tombol yang tingginya berbeda-beda terbaca
-        // seperti kumpulan tombol yang kebetulan bersebelahan.
-        ->and(substr_count($kepala, 'orcha-aksi-sewa'))->toBe(3)
+        /*
+         | Dulu di sini: `substr_count($kepala, 'orcha-aksi-sewa') === 3`.
+         | Maksudnya benar — sebaris tombol yang tingginya berbeda-beda
+         | terbaca seperti kumpulan tombol yang kebetulan bersebelahan —
+         | tetapi yang dihitungnya TIGA, padahal kendali di kepala ini LIMA.
+         | Dua yang tidak ikut dihitung ("Kembali" dan pemilih keadaan) tetap
+         | boleh berbeda, dan memang berbeda: terukur 44/34 di 390, 768, dan
+         | 1440px sekaligus. Penjaga yang memeriksa tiga dari lima
+         | meloloskan persis cacat yang hendak dicegahnya.
+         |
+         | Sekarang yang dijaga keseragamannya, bukan nama kelasnya: SEMUA
+         | kendali di kepala memakai .dsb-tombol (44px), dan tidak satu pun
+         | memakai .orcha-aksi-sewa (34px) yang tempatnya bersama .orcha-btn.
+         | Larangan mencampur keduanya dijaga lintas berkas di OrchaSewaTest.
+         */
+        ->and($kepala)->not->toContain('orcha-aksi-sewa')
+        ->and(substr_count($kepala, 'dsb-tombol'))->toBe(4)
         ->and($kepala)->toContain('orcha-status-ringkas')
         // Warnanya mengikuti keadaan, sama seperti di daftar sewa
         ->and($kepala)->toContain('data-status="berjalan"');

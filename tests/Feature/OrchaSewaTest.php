@@ -1111,3 +1111,114 @@ test('tabel kerusakan berhenti jadi tabel di ponsel — kolom uangnya bisa dicap
          */
         ->toContain('min-width: 0 !important');
 });
+
+/** Berkas Blade halaman Detail Sewa. */
+function sdSumber(): string
+{
+    return file_get_contents(
+        resource_path('views/livewire/pages/admin/orcha/penyewaan/detail.blade.php')
+    );
+}
+
+test('kepala Detail Sewa satu tinggi — bukan campuran 44px dan 34px', function () {
+    $sumber = sdSumber();
+
+    /*
+     | Terukur di 390, 768, dan 1440px sekaligus: lima benda di kepala
+     | halaman, dua setinggi 44px dan tiga setinggi 34px, garis bawahnya
+     | tidak pernah sejajar. Sebabnya .orcha-aksi-sewa — kelas 34px yang
+     | memang dibuat untuk BARIS TABEL di daftar sewa, dan di sana ia benar
+     | karena sepadan dengan pemilih status di baris yang sama.
+     |
+     | Kelasnya dicabut dari kepala halaman, bukan ditimpa tingginya: dua
+     | aturan tinggi untuk benda yang sama akan bertengkar lagi nanti.
+     */
+    $kepala = substr($sumber, strpos($sumber, '<div class="dsb-hero-aksi">'));
+    $kepala = substr($kepala, 0, strpos($kepala, '</header>'));
+
+    expect($kepala)->not->toBeEmpty()
+        ->not->toContain('orcha-aksi-sewa');
+
+    /*
+     | Dan aturan umumnya, karena ini akan terulang: .orcha-aksi-sewa (34px)
+     | berpasangan dengan .orcha-btn, BUKAN dengan .dsb-tombol (44px).
+     | Menggabungkan keduanya pada satu elemen berarti dua aturan tinggi
+     | bertengkar, dan yang menang bukan yang dimaksud penulisnya. Dipindai
+     | ke seluruh berkas, bukan cuma halaman ini.
+     */
+    $berkas = iterator_to_array(
+        Symfony\Component\Finder\Finder::create()->files()
+            ->in(resource_path('views'))->name('*.blade.php')
+    );
+
+    expect(count($berkas))->toBeGreaterThan(100);
+
+    $campur = [];
+
+    foreach ($berkas as $f) {
+        $isi = preg_replace('/\{\{--.*?--\}\}/s', '', file_get_contents($f->getRealPath()));
+
+        if (preg_match_all('/class="[^"]*"/', $isi, $kelas)) {
+            foreach ($kelas[0] as $k) {
+                if (str_contains($k, 'orcha-aksi-sewa') && str_contains($k, 'dsb-tombol')) {
+                    $campur[] = str_replace(resource_path('views').'/', '', $f->getRealPath()).' — '.$k;
+                }
+            }
+        }
+    }
+
+    expect($campur)->toBe([],
+        "34px dan 44px pada elemen yang sama:\n".implode("\n", $campur));
+
+    // Pemilih keadaan ikut 44px di kepala — bentuk 34px-nya milik daftar.
+    preg_match('/\.sw-detail \.dsb-hero-aksi \.sw-status \{(.*?)\}/s', $sumber, $c);
+    expect($c[1] ?? '')->not->toBeEmpty()->toContain('44px');
+});
+
+test('nilai yang BELUM ADA tidak ditulis sebesar angka yang ada', function () {
+    $sumber = sdSumber();
+
+    /*
+     | "Belum dicatat" dan "Belum diketahui" tetap berupa kalimat — "Rp 0" di
+     | situ berarti gratis, dan untung sebesar seluruh harga sewa adalah angka
+     | yang akan dipercaya karena tampil seperti hasil hitungan. Yang berubah
+     | bobotnya: setebal dan sebesar "Rp 15.000.000", kalimat itu terbaca
+     | sebagai nilai, dan deretan enam ubin kehilangan mana yang berisi angka.
+     */
+    expect($sumber)->toContain("\$belumAda ? 'sw-belum-ada' : ''");
+
+    preg_match('/\.sw-detail \.dsb-stat-nilai\.sw-belum-ada \{(.*?)\}/s', $sumber, $c);
+    expect($c[1] ?? '')->not->toBeEmpty()
+        ->toContain('font-size')->toContain('color');
+
+    /*
+     | "Tepat waktu" TIDAK ditandai kosong walaupun ia kata, bukan angka: itu
+     | jawabannya, bukan ketiadaan jawaban. Meredamnya berarti kabar baik
+     | ditulis seperti data yang hilang.
+     */
+    $ubin = substr($sumber, strpos($sumber, "['Keterlambatan',"));
+    $ubin = substr($ubin, 0, strpos($ubin, '],') + 2);
+    expect($ubin)->toContain("'Tepat waktu'")->toContain('false]');
+});
+
+test('vendor yang belum dicatat tidak diceritakan dua kali', function () {
+    $sumber = sdSumber();
+
+    /*
+     | Sebelumnya empat baris strip ("Vendor pemasok —", "Kontak vendor —",
+     | "Modal dibayarkan —", "Untung kotor —") terbit lebih dulu, lalu tepat
+     | di bawahnya keterangan yang mengatakan hal yang sama dengan kalimat
+     | penuh: "Unitnya belum dicarikan ke vendor mana pun."
+     |
+     | Baris kosong itu tidak menambah satu pun keterangan yang belum ada di
+     | kalimatnya — ia cuma menundanya.
+     */
+    $blok = substr($sumber, strpos($sumber, "'label' => 'Vendor pemasok'") - 600);
+    $blok = substr($blok, 0, 1400);
+
+    expect($blok)->toContain("@if (\$sewa['vendor_ditentukan'] ?? false)");
+
+    // Dan kalimatnya tetap ada — kalau ikut hilang, layarnya jadi diam soal
+    // sesuatu yang membuat pesanan ini batal di hari H.
+    expect($sumber)->toContain('Unitnya belum dicarikan ke vendor mana pun.');
+});

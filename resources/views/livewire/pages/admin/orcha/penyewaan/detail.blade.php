@@ -30,6 +30,36 @@ Detail Sewa Kendaraan || lemon
            bawaan yang dipakai di dalam borang. */
         .sw-detail .sw-status { width: auto; min-width: 150px; flex: 0 0 auto; }
 
+        /* …dan setinggi tombol-tombol itu. Bentuk ringkasnya 34px, dibuat
+           untuk BARIS TABEL di daftar sewa, dan di sana ia benar. Di kepala
+           halaman ini ia berdiri sebagai sesama benda yang bisa ditekan di
+           antara lima tombol 44px — terukur, dan `tombolTakSeragam` menandainya
+           di 390, 768, dan 1440px sekaligus. Yang 10px lebih pendek tidak
+           terbaca sebagai "lebih kecil", melainkan sebagai tidak sejajar.
+
+           Hanya di kepala halaman ini: daftar sewa tetap memakai yang 34px. */
+        .sw-detail .dsb-hero-aksi .sw-status {
+            height: 44px !important; min-height: 44px; font-size: .84rem;
+        }
+
+        /* Catatan untuk yang membaca ini nanti: empat tombol di kepala halaman
+           SEMPAT memakai .orcha-aksi-sewa juga. Kelas itu 34px, dan tempatnya
+           memang bukan di sini — ia berpasangan dengan .orcha-btn (lihat
+           pesan/detail dan pendaftaran/detail, dua-duanya memakainya begitu).
+           Di kepala halaman ini ia menempel pada .dsb-tombol yang 44px, jadi
+           dua aturan tinggi bertengkar pada satu elemen dan garis bawah
+           kelimanya tidak pernah sejajar — terukur di 390, 768, dan 1440px.
+
+           Kelasnya DICABUT, bukan ditimpa tingginya: menimpa berarti
+           menambah aturan tinggi ketiga, dan yang berikutnya membaca kode ini
+           harus menelusuri tiga tempat untuk tahu kenapa tombolnya setinggi
+           itu. Larangan menggabungkan keduanya dijaga lintas berkas di
+           OrchaSewaTest. */
+
+        .sw-detail .dsb-stat-nilai.sw-belum-ada {
+            font-size: .95rem; font-weight: 600; color: #94a3b8; letter-spacing: 0;
+        }
+
         /* Medan berkotak Orcha dipakai di dalam kartu dsb. Disamakan tingginya
            supaya baris yang isinya pendek tidak lebih cebol dari tetangganya. */
         .sw-detail .orcha-medan { height: 100%; }
@@ -221,7 +251,7 @@ Detail Sewa Kendaraan || lemon
                          percakapan kosong. Tautannya pun bukan wa.me: lewat
                          wa.me, emoji dan sebagian tanda baca sampai dalam
                          keadaan rusak tanpa admin pernah tahu. --}}
-                    <button type="button" class="dsb-tombol is-aman orcha-aksi-sewa"
+                    <button type="button" class="dsb-tombol is-aman"
                         onclick="orchaBukaLembar('pilihanWa')">
                         <i class="bi bi-whatsapp"></i><span>Hubungi Penyewa</span>
                     </button>
@@ -231,7 +261,7 @@ Detail Sewa Kendaraan || lemon
                          tidak ada gunanya, dan sesudah itu ia tidak ditekan lagi
                          pada hari ia berisi. --}}
                     @if (data_get($sewa, 'vendor.kontak'))
-                        <button type="button" class="dsb-tombol is-lembut orcha-aksi-sewa" style="--ikon: #b45309"
+                        <button type="button" class="dsb-tombol is-lembut" style="--ikon: #b45309"
                             onclick="orchaBukaLembar('pilihanWaVendor')">
                             <i class="bi bi-building"></i><span>Hubungi Vendor</span>
                         </button>
@@ -240,7 +270,7 @@ Detail Sewa Kendaraan || lemon
                     {{-- Nota akhir bisa diunduh kapan saja: sebelum unit kembali
                          isinya estimasi sewa, sesudahnya total termasuk denda. --}}
                     <a href="{{ route('admin.orcha.penyewaan.kwitansi', $penyewaanId) }}"
-                        class="dsb-tombol is-lembut orcha-aksi-sewa" style="--ikon: #0284c7"
+                        class="dsb-tombol is-lembut" style="--ikon: #0284c7"
                         title="Kwitansi / nota akhir sewa">
                         <i class="bi bi-receipt"></i>
                         <span>{{ $sewa['dikembalikan_pada'] ? 'Nota Akhir' : 'Kwitansi' }}</span>
@@ -250,7 +280,7 @@ Detail Sewa Kendaraan || lemon
                          kodenya dibawa di alamat, jadi yang terbuka sudah
                          tersaring. --}}
                     <a href="{{ route('admin.orcha.jejak-audit', ['kode' => $sewa['kode']]) }}"
-                        class="dsb-tombol is-lembut orcha-aksi-sewa" style="--ikon: #7c3aed"
+                        class="dsb-tombol is-lembut" style="--ikon: #7c3aed"
                         title="Siapa mengubah apa pada pesanan ini">
                         <i class="bi bi-clock-history"></i><span>Jejak</span>
                     </a>
@@ -281,7 +311,7 @@ Detail Sewa Kendaraan || lemon
             @endphp
             <div class="dsb-rak dsb-bagian">
                 @foreach ([
-                    ['Biaya sewa', $rp($sewa['estimasi_biaya']), 'bi-cash', '#0f766e'],
+                    ['Biaya sewa', $rp($sewa['estimasi_biaya']), 'bi-cash', '#0f766e', false],
 
                     /*
                      | Modal dan untung yang BELUM DICATAT disebut apa adanya,
@@ -290,26 +320,40 @@ Detail Sewa Kendaraan || lemon
                      | dipercaya karena tampil seperti hasil hitungan.
                      */
                     ['Modal ke vendor', $adaModal ? $rp($sewa['modal']) : 'Belum dicatat',
-                        'bi-wallet2', $adaModal ? '#b45309' : '#94a3b8'],
+                        'bi-wallet2', $adaModal ? '#b45309' : '#94a3b8', ! $adaModal],
                     ['Untung kotor', $untung === null
                         ? 'Belum diketahui'
                         : $rp($untung).(($sewa['margin_persen'] ?? null) !== null
                             ? ' · '.$sewa['margin_persen'].'%' : ''),
                         'bi-graph-up-arrow',
-                        $untung === null ? '#94a3b8' : ($untung < 0 ? '#b91c1c' : '#047857')],
+                        $untung === null ? '#94a3b8' : ($untung < 0 ? '#b91c1c' : '#047857'),
+                        $untung === null],
 
                     ['Total denda', $rp($sewa['total_denda'] ?? 0), 'bi-exclamation-triangle',
-                        ($sewa['total_denda'] ?? 0) > 0 ? '#b45309' : '#64748b'],
-                    ['Total tagihan', $rp($sewa['total_tagihan'] ?? 0), 'bi-receipt', '#4f46e5'],
+                        ($sewa['total_denda'] ?? 0) > 0 ? '#b45309' : '#64748b', false],
+                    ['Total tagihan', $rp($sewa['total_tagihan'] ?? 0), 'bi-receipt', '#4f46e5', false],
+
+                    /*
+                     | "Tepat waktu" TIDAK ditandai kosong, walaupun ia kata
+                     | bukan angka: itu jawabannya, bukan ketiadaan jawaban.
+                     | Yang diredam hanya yang belum diketahui.
+                     */
                     ['Keterlambatan', ($sewa['terlambat'] ?? false)
                         ? \App\Support\LamaTerlambat::ringkas((int) ($sewa['terlambat_menit'] ?? 0))
                         : 'Tepat waktu', 'bi-hourglass-split',
-                        ($sewa['terlambat'] ?? false) ? '#b91c1c' : '#047857'],
-                ] as [$label, $nilai, $ikon, $warna])
+                        ($sewa['terlambat'] ?? false) ? '#b91c1c' : '#047857', false],
+                ] as [$label, $nilai, $ikon, $warna, $belumAda])
                     <article class="dsb-stat k-4" style="--c: {{ $warna }}">
                         <span class="dsb-ikon"><i class="bi {{ $ikon }}"></i></span>
                         <span class="dsb-stat-label">{{ $label }}</span>
-                        <span class="dsb-stat-nilai">{{ $nilai }}</span>
+                        {{-- Yang belum ada ditulis lebih kecil dan lebih redup.
+                             Kalimatnya tetap — "Rp 0" di sini berarti gratis, dan
+                             untung sebesar seluruh harga sewa akan dipercaya karena
+                             tampil seperti hasil hitungan. Yang berubah cuma
+                             bobotnya: "Belum dicatat" setebal dan sebesar
+                             "Rp 15.000.000" terbaca sebagai nilai, dan deretan enam
+                             ubin kehilangan mana yang berisi angka. --}}
+                        <span class="dsb-stat-nilai {{ $belumAda ? 'sw-belum-ada' : '' }}">{{ $nilai }}</span>
 
                         {{-- Pembanding, hanya di ubin untung dan hanya bila ADA
                              pembandingnya. Persentase sendirian tidak bisa dinilai:
@@ -543,6 +587,15 @@ Detail Sewa Kendaraan || lemon
                                 </div>
                             </div>
                         @else
+                            {{-- Empat baris strip TIDAK diterbitkan saat vendornya
+                                 belum dicatat. Sebelumnya terbit, dan tepat di
+                                 bawahnya berdiri keterangan yang mengatakan hal yang
+                                 sama dengan kalimat penuh ("Unitnya belum dicarikan
+                                 ke vendor mana pun") — jadi yang dibaca admin empat
+                                 baris kosong dulu, baru kalimatnya. Baris kosong
+                                 tidak menambah satu pun keterangan yang belum ada di
+                                 kalimat itu; ia cuma menunda kalimatnya. --}}
+                            @if ($sewa['vendor_ditentukan'] ?? false)
                             <div class="dsb-data">
                                 @include('livewire.pages.admin.orcha.partials.baris-data', [
                                     'label' => 'Vendor pemasok',
@@ -565,6 +618,7 @@ Detail Sewa Kendaraan || lemon
                                     'tautan' => null,
                                 ])
                             </div>
+                            @endif
 
                             @unless ($sewa['vendor_ditentukan'] ?? false)
                                 {{-- Pesanan yang unitnya tidak pernah dicarikan berakhir
@@ -618,7 +672,26 @@ Detail Sewa Kendaraan || lemon
                                                 Belum ada satu pun yang dicatat. Dicatat di sini supaya
                                                 admin berikutnya tidak menelepon ulang vendor yang sudah menolak.
                                             @else
-                                                {{ count($penawaran) }} vendor dicatat@if ($menunggu > 0), {{ $menunggu }} belum membalas@endif.
+                                                {{-- Dirangkai di PHP, BUKAN "dicatat@if (…)" di tengah
+                                                     kalimat. Bentuk itu yang berdiri di sini sebelumnya,
+                                                     dan ia rusak dengan cara yang paling sulit dilihat:
+                                                     `@if` yang didahului huruf TIDAK dikompilasi (tinggal
+                                                     teks), sementara `@endif` yang didahului huruf JUSTRU
+                                                     dikompilasi — jadi endif itu menutup @if DI LUARNYA.
+                                                     Akibatnya cabang @else bocor ke cabang yang satunya:
+                                                     halaman mencetak ". @endif" di bawah kalimat "Belum
+                                                     ada satu pun yang dicatat", dan hitungan "N belum
+                                                     membalas" tidak pernah terbit sama sekali.
+
+                                                     php -l pada berkas blade TIDAK menangkapnya, dan
+                                                     halamannya tetap 200. Yang menangkap: membuka
+                                                     tangkapannya dan membaca tulisannya. --}}
+                                                @php
+                                                    $kalimatTanya = count($penawaran).' vendor dicatat'
+                                                        .($menunggu > 0 ? ', '.$menunggu.' belum membalas' : '')
+                                                        .'.';
+                                                @endphp
+                                                {{ $kalimatTanya }}
                                             @endif
                                         </span>
                                     </div>
