@@ -786,9 +786,12 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
 ---
 
 [SEDANG] tests/Feature/KopPdfBerulangTest.php:164 — nomor halaman hilang dari
-  halaman 1 `exports/artikel-pdf.blade.php` saat suite dijalankan penuh
-  Munculkan: `php artisan test` (seluruhnya). Sendirian
-    (`php artisan test tests/Feature/KopPdfBerulangTest.php`) ia LULUS.
+  halaman 1 `exports/artikel-pdf.blade.php`, BERSELANG-SELING
+  Munculkan: `php artisan test` (seluruhnya) — tapi tidak selalu. Tiga kali
+    dijalankan pada tiga keadaan pohon yang berbeda: merah, merah, lalu
+    HIJAU tanpa satu pun sentuhan pada jalur PDF. Itu yang paling penting
+    diketahui tentang cacat ini: ia tidak bisa dipanggil sesuka hati, jadi
+    "sudah hijau" bukan bukti ia hilang.
   Terjadi:   "exports/artikel-pdf.blade.php: halaman 1 tidak menyebut
     \"Halaman 1 dari 3\"". Empat lembar lain di uji yang sama lulus; hanya
     yang kelima — yang dirender terakhir dalam satu proses — yang jatuh.
@@ -797,7 +800,8 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
   Rugi:      tidak ada uang dan tidak ada data bocor. Yang rugi kepercayaan
     pada ujinya: penjaga yang merah tanpa sebab mengajari orang mengabaikan
     merah.
-  Catatan:   PRE-EXISTING, dibuktikan — bukan diduga. Klon terpisah pada
+  Catatan:   PRE-EXISTING, dibuktikan — bukan diduga, dan BUKAN hanya karena
+    ia pernah hijau. Klon terpisah pada
     `ff708398` (tanpa satu pun perubahan pengunggah/serah terima) gagal pada
     uji yang SAMA, bahkan saat berkasnya dijalankan sendirian. Ketiga berkas
     yang diubah putaran ini (`OrchaDashboardTest`, `OrchaSewaTest`,
@@ -806,4 +810,10 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
     abjad, tanpa `executionOrder` acak di `phpunit.xml`.
   Dugaan arah: dompdf mengganti `{PAGE_NUM}` per dokumen; kecurigaan jatuh
     pada keadaan yang terbawa antar-render dalam satu proses (cache metrik
-    huruf / canvas yang dipakai ulang), bukan pada lembarnya. BELUM dikejar.
+    huruf / canvas yang dipakai ulang), bukan pada lembarnya. Sifatnya yang
+    berselang-seling memperkuat itu — lembarnya tidak berubah antar-jalan,
+    yang berubah keadaan prosesnya. BELUM dikejar.
+  Langkah pertama kalau dikejar: jalankan berkasnya berulang-ulang
+    (`for i in $(seq 20)`) untuk mendapat angka seberapa sering ia jatuh,
+    SEBELUM menebak sebabnya. Cacat yang tidak bisa dipanggil tidak bisa
+    dibuktikan sembuh.

@@ -108,6 +108,18 @@ Serah Terima Kendaraan || lemon
            opacity 0 dan ukuran nol MASIH bisa menerima fokus papan tik,
            sementara display:none tidak — dan isian yang tidak bisa ditab
            membuat lembar ini tidak bisa diisi tanpa tetikus. */
+        /* Kotak jaminan menyerap sisa tinggi kolomnya.
+
+           .row Bootstrap sudah align-items: stretch, jadi kolom kiri setinggi
+           kolom kanan — yang tidak ikut memanjang cuma isinya. Tanpa ini,
+           kotak setinggi 48px berdiri di samping tiga benda bertumpuk dan
+           menyisakan lubang setinggi dua tombol. Terlihat oleh mata, TIDAK
+           oleh tujuh angka: wadahnya tidak kosong, ia cuma kurang terisi. */
+        .sw-serah .sw-jaminan-kiri { display: flex; flex-direction: column; }
+        .sw-serah .sw-jaminan-kiri textarea.form-control {
+            flex: 1 1 auto; min-height: 92px; resize: vertical;
+        }
+
         .sw-serah .sw-unggah { position: relative; }
         .sw-serah .sw-unggah-isian {
             position: absolute; width: 1px; height: 1px; opacity: 0;
@@ -651,13 +663,20 @@ Serah Terima Kendaraan || lemon
                         <div class="row g-3">
                             {{-- 5/7, bukan 6/6. Kolom kanan memuat tiga benda — isian
                                  berkas, tombol kamera, tombol simpan — sementara kolom
-                                 kiri cuma satu kotak teks. Dibagi rata, yang kanan
-                                 berdesakan sampai tombolnya terjepit dan yang kiri
-                                 menyisakan ruang yang tidak dipakai siapa pun. --}}
-                            <div class="col-12 col-md-5">
+                                 kiri cuma satu kotak. Dibagi rata, yang kanan berdesakan
+                                 sampai tombolnya terjepit.
+
+                                 Kotaknya MEMANJANG mengikuti tinggi kolom kanan, dan itu
+                                 bukan sekadar menambal lubang: jaminan jarang cuma satu
+                                 barang. "KTP asli + fotokopi KK + STNK" pada satu baris
+                                 harus digeser untuk dibaca ulang — padahal ini justru
+                                 daftar yang dicocokkan satu per satu saat unit kembali.
+                                 Sebelumnya kotak sebaris, dan sisanya ruang kosong
+                                 setinggi dua tombol. --}}
+                            <div class="col-12 col-md-5 sw-jaminan-kiri">
                                 <label class="form-label small fw-semibold">Jaminan yang dititipkan</label>
-                                <input type="text" class="form-control" placeholder="Mis. KTP asli + fotokopi KK"
-                                    wire:model="jaminan">
+                                <textarea class="form-control" rows="3" wire:model="jaminan"
+                                    placeholder="Mis. KTP asli&#10;Fotokopi KK&#10;STNK motor"></textarea>
                             </div>
 
                             {{-- Tulisan "KTP asli" cukup untuk mengingat, tidak cukup untuk

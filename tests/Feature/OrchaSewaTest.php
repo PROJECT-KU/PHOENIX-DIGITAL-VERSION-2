@@ -781,3 +781,40 @@ test('tombol kamera tetap menunjuk isian yang sama', function () {
      */
     expect($sumber)->toContain('data-kamera-untuk="orcha-jaminan"');
 });
+
+test('kotak jaminan memanjang mengikuti kolom sebelahnya, tidak menyisakan lubang', function () {
+    $sumber = stSumber();
+
+    /*
+     | Cacat yang ditemukan MATA, bukan tujuh angka: kolom kiri berisi satu
+     | kotak setinggi 48px berdiri di samping tiga benda bertumpuk (lahan
+     | unggah, dua tombol, satu baris keterangan), jadi di bawahnya menganga
+     | ruang setinggi dua tombol. `wadahKosong` tidak menangkapnya — wadahnya
+     | memang tidak kosong, ia cuma kurang terisi.
+     |
+     | Terukur sesudah diperbaiki, di 768/1024/1440/1920: tinggi kolom kiri
+     | sama persis dengan kolom kanan dan sisa di bawah kotaknya 0px.
+     */
+    expect($sumber)->toContain('col-12 col-md-5 sw-jaminan-kiri');
+
+    // Kotaknya textarea, bukan input sebaris: jaminan jarang satu barang, dan
+    // "KTP asli + fotokopi KK + STNK" pada satu baris harus digeser untuk
+    // dibaca ulang — padahal ini daftar yang dicocokkan saat unit kembali.
+    expect($sumber)->toContain('<textarea class="form-control" rows="3" wire:model="jaminan"')
+        ->not->toContain('<input type="text" class="form-control" placeholder="Mis. KTP asli + fotokopi KK"');
+
+    /*
+     | Dan yang membuatnya memanjang: kolomnya flex menurun, kotaknya flex-grow.
+     | Tinggi mati (mis. height: 160px) akan terlihat benar hari ini lalu salah
+     | begitu ada satu baris lagi di kolom kanan.
+     */
+    preg_match('/\.sw-serah \.sw-jaminan-kiri \{(.*?)\}/s', $sumber, $kolom);
+    preg_match('/\.sw-serah \.sw-jaminan-kiri textarea\.form-control \{(.*?)\}/s', $sumber, $kotak);
+
+    expect($kolom[1] ?? '')->not->toBeEmpty()
+        ->toContain('display: flex')->toContain('flex-direction: column');
+
+    expect($kotak[1] ?? '')->not->toBeEmpty()
+        ->toContain('flex: 1 1 auto')
+        ->not->toContain('height: 160px');
+});
