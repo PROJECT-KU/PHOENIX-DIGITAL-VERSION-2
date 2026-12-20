@@ -4177,29 +4177,81 @@
 
     /* Warnanya mengikuti status, bukan abu seragam: dalam daftar sepuluh baris,
        yang dicari admin adalah yang belum ditangani — dan itu harus terbaca
-       tanpa membaca tulisannya satu per satu. */
+       tanpa membaca tulisannya satu per satu.
+
+       KEENAM status penyewaan punya aturannya, dan itu baru sejak sekarang.
+
+       Daftarnya (config orcha.status_penyewaan di Orcha) berbunyi: baru,
+       dikonfirmasi, dp_masuk, berjalan, selesai, batal. Yang ada di sini dulu
+       cuma empat, dan salah satunya memakai kunci yang TIDAK PERNAH ADA —
+       "dibatalkan", sedangkan status yang sebenarnya "batal". Jadi tiga dari
+       enam tampil abu-abu seragam: dikonfirmasi, dp_masuk, dan justru batal.
+
+       Akibatnya bukan sekadar kurang rapi. Warna di kolom ini dipakai memindai
+       daftar tanpa membaca tulisannya, sehingga pesanan yang DIBATALKAN — satu-
+       satunya yang artinya "jangan dikerjakan" — terbaca persis seperti pesanan
+       yang masih menunggu digarap. Dan kegagalannya tidak pernah bersuara:
+       selektor CSS yang tidak cocok tidak melaporkan apa pun.
+
+       WARNANYA DISALIN DARI DASBOR, bukan dikarang baru.
+
+       .orcha-cip-status-sewa di bawah sudah memetakan keenam status ini untuk
+       kartu "sewa terbaru" di dasbor, dan petanya berbeda dari yang dipakai di
+       sini: dp_masuk amber, berjalan teal. Menambal tiga yang hilang dengan
+       warna pilihan sendiri akan melahirkan peta KETIGA untuk satu daftar
+       status yang sama — dan admin yang melihat "Sedang Berjalan" kuning di
+       dasbor lalu teal di daftar berhenti memercayai warnanya sebagai
+       keterangan. Dua di antaranya karena itu BERUBAH di layar ini (dp_masuk
+       dan berjalan bertukar peran), dan itu memang maksudnya.
+
+       Kontras teksnya diukur, bukan dikira — semua di atas tint-nya sendiri,
+       lolos AA 4,5:1: biru 6,13:1 · indigo 8,88:1 · amber 5,43:1 ·
+       teal 5,73:1 · hijau 4,71:1 · merah 6,36:1.
+
+       Dipakai bersama oleh daftar sewa DAN halaman detailnya; keduanya memakai
+       kelas ini, jadi satu aturan menutup dua layar. */
+
+    /* Biru — belum disentuh siapa pun. Sengaja BEDA dari Pendaftaran Trip,
+       yang "Baru"-nya kuning: di sana yang dicari pendaftar yang belum
+       dihubungi, di sini urutan kerjanya lain. Lihat blok .pd-pilih-status. */
     .orcha-status-ringkas[data-status="baru"] {
         border-color: #c7e2f2 !important;
         background-color: #eef6fb;
         color: #14618f;
     }
 
-    .orcha-status-ringkas[data-status="berjalan"],
-    .orcha-status-ringkas[data-status="diproses"] {
+    /* Indigo — sudah dijawab, uangnya belum ada. */
+    .orcha-status-ringkas[data-status="dikonfirmasi"] {
+        border-color: #c7d2fe !important;
+        background-color: #eef2ff;
+        color: #3730a3;
+    }
+
+    /* Amber — uang muka masuk, pelunasan belum. */
+    .orcha-status-ringkas[data-status="dp_masuk"] {
         border-color: #f3ddb0 !important;
         background-color: #fff4e0;
         color: #8a5a09;
     }
 
-    .orcha-status-ringkas[data-status="selesai"] {
-        border-color: #b7e4cd !important;
-        background-color: #eafaf1;
-        color: #0b7a4b;
+    /* Teal — unitnya sedang di luar. */
+    .orcha-status-ringkas[data-status="berjalan"] {
+        border-color: #bfe3dd !important;
+        background-color: #e6f6f4;
+        color: #0f6b60;
     }
 
-    .orcha-status-ringkas[data-status="dibatalkan"] {
+    .orcha-status-ringkas[data-status="selesai"] {
+        border-color: #cbe8d4 !important;
+        background-color: #e6f4ea;
+        color: #1f7a44;
+    }
+
+    /* "batal", bukan "dibatalkan" — kunci lamanya tidak pernah cocok dengan
+       satu baris pun, dan tidak ada galat yang menyebutkannya. */
+    .orcha-status-ringkas[data-status="batal"] {
         border-color: #f6c9cd !important;
-        background-color: #fdecee;
+        background-color: #fee2e2;
         color: #9b2530;
     }
 

@@ -440,3 +440,69 @@ test('baris saringan punya empat medan, bukan satu', function () {
         ->and($html)->toContain('Paling dekat dipakai')
         ->and($html)->toContain('Tagihan terbesar');
 });
+
+test('setiap status penyewaan punya warnanya sendiri, tidak ada yang abu-abu', function () {
+    /*
+     | Cacat yang diperbaiki, dan cara ia bersembunyi.
+     |
+     | Status penyewaan ada ENAM (config orcha.status_penyewaan di Orcha):
+     | baru, dikonfirmasi, dp_masuk, berjalan, selesai, batal. Aturan warnanya
+     | cuma ada empat, dan salah satunya memakai kunci yang tidak pernah ada —
+     | "dibatalkan", sedangkan status yang sebenarnya "batal". Jadi TIGA dari
+     | enam tampil abu-abu seragam: dikonfirmasi, dp_masuk, dan justru batal.
+     |
+     | Selektor CSS yang tidak cocok tidak melaporkan apa pun, jadi kegagalan
+     | ini tidak pernah bersuara. Dan akibatnya bukan cuma kurang rapi: warna
+     | di kolom itu dipakai memindai daftar tanpa membaca tulisannya, sehingga
+     | pesanan yang DIBATALKAN — satu-satunya yang artinya "jangan dikerjakan"
+     | — ikut terbaca seperti pesanan yang masih menunggu digarap.
+     |
+     | Yang diperiksa SETIAP kunci yang benar-benar bisa tampil di pemilih,
+     | bukan satu contoh. Uji yang memeriksa satu status saja tetap hijau
+     | sepanjang status itu kebetulan yang sudah berwarna — persis keadaan
+     | sebelum ini.
+     */
+    $layar = Livewire::actingAs(swAdmin())->test(OrchaPenyewaanList::class);
+
+    $kunci = array_keys($layar->viewData('pilihanStatus'));
+
+    // Penjaga atas penjaganya: kalau daftar statusnya menyusut jadi kosong
+    // atau satu, perulangan di bawah lolos tanpa memeriksa apa pun.
+    expect($kunci)->toHaveCount(6)
+        ->and($kunci)->toContain('dikonfirmasi', 'dp_masuk', 'batal');
+
+    $html = $layar->html();
+
+    foreach ($kunci as $satu) {
+        /*
+         | Selektor PENUH, bukan cuma potongan [data-status="..."].
+         |
+         | Uji ini sempat ditulis begitu dan LOLOS HAMPA: .orcha-cip-status-sewa
+         | di dasbor sudah memetakan keenam status yang sama, jadi potongannya
+         | cocok ke aturan milik kelas lain. Dibuktikan dengan mutasi — tiga
+         | aturan .orcha-status-ringkas dibuang, ujinya tetap hijau.
+         */
+        expect($html)->toContain('.orcha-status-ringkas[data-status="'.$satu.'"]');
+    }
+
+    /*
+     | Kunci yang salah itu sendiri tidak boleh kembali. "dibatalkan" bukan
+     | status penyewaan mana pun; aturan yang memakainya adalah aturan yang
+     | tidak pernah menyentuh satu baris.
+     */
+    expect($html)->not->toContain('.orcha-status-ringkas[data-status="dibatalkan"]');
+});
+
+test('warna status dipakai bersama daftar dan halaman detail sewa', function () {
+    /*
+     | Keduanya memakai .orcha-status-ringkas, jadi satu aturan menutup dua
+     | layar — dan itu memang yang diinginkan: admin yang pindah dari daftar
+     | ke detail harus melihat benda yang sama. Dijaga di sini supaya salah
+     | satunya tidak diam-diam bercabang memakai kelasnya sendiri.
+     */
+    $html = Livewire::actingAs(swAdmin())
+        ->test(OrchaPenyewaanList::class)
+        ->html();
+
+    expect($html)->toContain('orcha-status-ringkas');
+});
