@@ -28,6 +28,78 @@ Detail Sewa Kendaraan || lemon
         /* Pemilih keadaan duduk sebaris dengan tombol di kepala, jadi lebarnya
            mengikuti isinya — bukan melar memenuhi baris seperti .dsb-isian
            bawaan yang dipakai di dalam borang. */
+        /* ===== Bilah perbuatan: nama pendek, dan lima sebaris lebih awal =====
+
+           Dua hal, satu sebab: nama terpanjang di bilah INI lebih pendek
+           daripada di layar Pembagian, yang jadi dasar ambang 54rem bersama.
+
+           1. Nama pendek di bawah 48rem. Dengan empat tombol di layar 390px,
+              tiap tombol tinggal 140px dan "Hubungi Penyewa" meluber keluar —
+              dan karena .dsb-tombol memakai white-space: nowrap, luberan itu
+              TIDAK terlihat dari tingginya. Tombolnya tetap 44px sementara
+              hurufnya keluar; yang menangkapnya probe scrollWidth >
+              clientWidth, bukan mata. Dipendekkan, bukan dipotong: "Hubungi
+              Penye…" terbaca sebagai layar rusak, "Penyewa" tetap kata utuh,
+              dan ikon telepon di kirinya sudah menyatakan "hubungi".
+
+           2. Lima sebaris mulai 42rem, bukan 54rem. Ambang bersama itu
+              diukur untuk "Daftar Pendaftaran" (butuh 166px/tombol). Di sini
+              nama terpanjangnya "Nota Akhir", jadi lima sebaris sudah muat
+              lebih awal — terukur tanpa luberan sampai 130px/tombol.
+              Mewarisi 54rem berarti bilah lima tombol menumpuk SATU-SATU di
+              layar 1200px: sidebar 300px baru muncul di >=1200px, jadi
+              bilahnya di sana cuma 800px (<864px) — terukur lima baris
+              penuh, ±260px perkakas sebelum satu pun angka terlihat. */
+        @container bilah-aksi (min-width: 48rem) {
+            .sw-detail .sw-bilah .sw-kata-pendek { display: none; }
+        }
+
+        @container bilah-aksi (max-width: 47.98rem) {
+            .sw-detail .sw-bilah .sw-kata-panjang { display: none; }
+        }
+
+        @container bilah-aksi (min-width: 42rem) {
+            .sw-detail .sw-bilah .orcha-bilah-isi:has(> :nth-child(5):last-child) > .dsb-tombol {
+                flex: 1 1 calc(20% - 7px); min-width: 0; justify-content: center;
+            }
+        }
+
+        /* Di bawah 42rem, lima tombol dua-dua — tiga baris, bukan lima.
+
+           Aturan bersamanya memilih satu-satu di sini, dan alasannya sah:
+           lima cuma habis dibagi lima dan satu, jadi baris terakhir pasti
+           berisi satu tombol yang melar selebar bilahnya. Yang BISA diperbaiki
+           bukan baris sendirian itu, melainkan JUMLAHNYA: dengan nama pendek
+           dua tombol muat sebaris di 360px (terukur 125px masing-masing,
+           tanpa luberan), jadi lima tombol jadi 3 baris — 156px, bukan 260px.
+           Di layar 844px itu selisih seperlima halaman pertama.
+
+           Dibatasi ke .sw-bilah: layar Pembagian memakai aturan bersamanya
+           dengan nama yang lebih panjang, dan di sana dua sebaris BELUM
+           terukur muat. Melebarkan ini ke sana berarti menebak untuk layar
+           yang tidak sedang saya ukur. */
+        @container bilah-aksi (max-width: 41.98rem) {
+            .sw-detail .sw-bilah .orcha-bilah-isi:has(> :nth-child(5):last-child) > .dsb-tombol {
+                flex: 1 1 calc(50% - 4px); min-width: 0; justify-content: center;
+            }
+        }
+
+        /* Keadaan di sepertiga kanan kepala, berlabel — bentuk yang sama
+           dengan .pd-keadaan di Detail Pendaftaran Trip. Tanpa label, kotak
+           pilih yang berdiri sendiri di sudut kanan kepala terbaca sebagai
+           saringan, bukan sebagai keadaan pesanan yang sedang dibuka. */
+        .sw-detail .sw-keadaan-kepala { align-self: flex-start; }
+        .sw-detail .sw-keadaan { display: inline-flex; align-items: center; gap: 9px; }
+        .sw-detail .sw-keadaan .orcha-label-kecil { margin: 0; white-space: nowrap; }
+
+        @media (max-width: 767.98px) {
+            /* Melebar penuh di bawah nama: kotak pilih 150px yang berbagi
+               baris dengan labelnya membuat keduanya terpotong. */
+            .sw-detail .sw-keadaan-kepala { width: 100%; }
+            .sw-detail .sw-keadaan { flex: 1 1 100%; justify-content: space-between; }
+            .sw-detail .sw-status { flex: 1 1 auto; min-width: 0; max-width: 60%; }
+        }
+
         .sw-detail .sw-status { width: auto; min-width: 150px; flex: 0 0 auto; }
 
         /* …dan setinggi tombol-tombol itu. Bentuk ringkasnya 34px, dibuat
@@ -74,6 +146,24 @@ Detail Sewa Kendaraan || lemon
            Terukur pada 1280px; pada 1440px keempatnya masih muat. */
         @media (max-width: 1399.98px) {
             .sw-detail .dsb-rak > .dsb-stat { grid-column: span 6; }
+        }
+
+        /* Dan SATU per baris di ponsel — cacat yang sama, satu tingkat lagi.
+
+           Aturan di atas diukur pada 1280px dan berhenti di situ; separuh
+           baris di 390px menyisakan 60px untuk nilainya sementara
+           "Rp 15.000.000" butuh 107px. Angkanya meluber dan dipangkas oleh
+           overflow kartunya jadi "Rp 15.000.0" — hilangnya dua digit
+           TERAKHIR, yang membuat lima belas juta terbaca sebagai lima belas
+           ribu. Tujuh angka pengukur TIDAK menangkapnya: nilainya sendiri
+           overflow: visible, jadi probe terpotong melewatinya, dan yang
+           memangkas justru nenek moyangnya. Ketahuan dengan membuka PNG-nya.
+
+           Satu per baris, bukan huruf diperkecil: 107px tidak muat di 60px
+           berapa pun ukurannya yang masih terbaca. Juga bukan dipecah dua
+           baris — nominal yang patah di tengah dibaca ulang dengan salah. */
+        @media (max-width: 575.98px) {
+            .sw-detail .dsb-rak > .dsb-stat { grid-column: span 12; }
         }
 
         /* Pita saran katalog di borang vendor.
@@ -212,19 +302,23 @@ Detail Sewa Kendaraan || lemon
         @else
 
             {{-- ============ KEPALA ============
-                 Tombol tindakannya kembali ke kanan kepala, tempat yang sama
-                 dengan Pesanan Toko dan Detail Pendaftaran Trip.
+                 Isinya SIAPA dan APA: nama, kode, unit, dan chip apa saja yang
+                 sudah termasuk tarif. Di kanannya satu benda saja — keadaan
+                 pesanan. Perbuatannya pindah ke bilah di bawah kepala.
 
-                 Dulu mereka memang dipindah KELUAR dari kepala, dan alasannya
-                 benar untuk kerangka yang lama: di kartu polos mereka berhimpit
-                 dengan nama penyewa, dan layout global memaksa setiap
-                 .form-select setinggi 48px sehingga benda yang paling jarang
-                 disentuh justru paling besar. Kerangka dsb menghapus kedua
-                 sebab itu — .dsb-hero memang dibuat menampung sebaris tombol,
-                 dan .dsb-isian tidak kena paksaan 48px.
+                 Riwayatnya bolak-balik dan sebaiknya ditulis apa adanya.
+                 Tombolnya pernah berada di kartu terpisah, lalu dipindah KE
+                 kepala karena kartu polos membuatnya berhimpit dengan nama
+                 penyewa dan layout lama memaksa tiap .form-select setinggi
+                 48px. Sekarang dipisah lagi, atas permintaan pemilik proyek,
+                 mengikuti Detail Pendaftaran Trip.
 
-                 Yang tersisa dari pemisahan itu hanyalah akibatnya: separuh
-                 kanan kepala menganga di sepanjang layar. --}}
+                 Keberatan yang dulu dipakai untuk menolak pemisahan —
+                 "separuh kanan kepala menganga di sepanjang layar" — terjawab
+                 bukan dengan menyatukan dua hal yang berbeda jenis, melainkan
+                 dengan mengisinya: pemilih keadaan berdiri di sana, bertetangga
+                 dengan chip-chip di kirinya, yang sama-sama menyatakan keadaan
+                 dan bukan perbuatan. --}}
             <header class="dsb-hero">
                 <div class="dsb-hero-teks">
                     <h1 class="dsb-salam">{{ $sewa['nama'] }}</h1>
@@ -241,7 +335,47 @@ Detail Sewa Kendaraan || lemon
                     @include('livewire.pages.admin.orcha.penyewaan.partials.termasuk')
                 </div>
 
-                <div class="dsb-hero-aksi">
+                {{-- Yang tinggal di kepala cuma KEADAAN, dan itu mengikuti
+                     Detail Pendaftaran Trip persis: keadaan bukan perbuatan
+                     sekali tekan melainkan sesuatu yang sedang berlaku, jadi
+                     tetangganya yang benar lencana di kirinya — bukan tombol
+                     Kwitansi. Labelnya ikut dibawa; tanpa label, kotak pilih
+                     di sudut kanan kepala terbaca sebagai saringan. --}}
+                <div class="dsb-hero-aksi sw-keadaan-kepala">
+                    <span class="sw-keadaan">
+                        <span class="orcha-label-kecil">Keadaan</span>
+                        {{-- Warnanya mengikuti keadaan pesanan, sama seperti di
+                             daftar sewa, supaya yang dilihat admin di kedua layar
+                             benda yang sama. --}}
+                        <select class="dsb-isian sw-status orcha-status-ringkas"
+                            data-status="{{ $sewa['status'] }}"
+                            wire:change="ubahStatus($event.target.value)">
+                            @foreach ($pilihanStatus as $kunci => $label)
+                                <option value="{{ $kunci }}" @selected($sewa['status'] === $kunci)>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </span>
+                </div>
+            </header>
+
+            {{-- ============ BILAH PERBUATAN ============
+                 Kartunya sendiri, di bawah kepala — bentuk yang sama dengan
+                 Detail Pendaftaran Trip dan layar Pembagian, lewat kelas
+                 bersama .orcha-bilah supaya ketiganya tidak menjawab
+                 pertanyaan yang sama dengan tiga cara berbeda.
+
+                 Permintaan pemilik proyek. Perlu dicatat bahwa ini MEMBALIK
+                 keputusan sebelumnya — tombolnya memang pernah dipindah dari
+                 kartu terpisah KE kepala, dan keberatan waktu itu: "separuh
+                 kanan kepala menganga di sepanjang layar". Keberatan itu
+                 sekarang terjawab oleh isi, bukan oleh menyatukan dua hal
+                 yang berbeda jenis: pemilih keadaan yang mengisinya.
+
+                 Bilah, bukan kartu berjudul: padding rendah, tanpa kepala,
+                 isinya perbuatan saja. Kartu berjudul memberi sederet tombol
+                 bobot yang sama dengan kartu yang berisi angka. --}}
+            <div class="dsb-kartu orcha-bilah sw-bilah">
+                <div class="orcha-bilah-isi">
                     <a href="{{ route('admin.orcha.penyewaan') }}" wire:navigate
                         class="dsb-tombol is-lembut" style="--ikon: #64748b">
                         <i class="bi bi-arrow-left"></i><span>Kembali</span>
@@ -253,7 +387,7 @@ Detail Sewa Kendaraan || lemon
                          keadaan rusak tanpa admin pernah tahu. --}}
                     <button type="button" class="dsb-tombol is-aman"
                         onclick="orchaBukaLembar('pilihanWa')">
-                        <i class="bi bi-whatsapp"></i><span>Hubungi Penyewa</span>
+                        <i class="bi bi-whatsapp"></i><span class="sw-kata-panjang">Hubungi Penyewa</span><span class="sw-kata-pendek">Penyewa</span>
                     </button>
 
                     {{-- Hanya muncul bila vendornya sudah dicatat: tombol yang
@@ -263,7 +397,7 @@ Detail Sewa Kendaraan || lemon
                     @if (data_get($sewa, 'vendor.kontak'))
                         <button type="button" class="dsb-tombol is-lembut" style="--ikon: #b45309"
                             onclick="orchaBukaLembar('pilihanWaVendor')">
-                            <i class="bi bi-building"></i><span>Hubungi Vendor</span>
+                            <i class="bi bi-building"></i><span class="sw-kata-panjang">Hubungi Vendor</span><span class="sw-kata-pendek">Vendor</span>
                         </button>
                     @endif
 
@@ -284,19 +418,8 @@ Detail Sewa Kendaraan || lemon
                         title="Siapa mengubah apa pada pesanan ini">
                         <i class="bi bi-clock-history"></i><span>Jejak</span>
                     </a>
-
-                    {{-- Warnanya mengikuti keadaan pesanan, sama seperti di
-                         daftar sewa, supaya yang dilihat admin di kedua layar
-                         benda yang sama. --}}
-                    <select class="dsb-isian sw-status orcha-status-ringkas"
-                        data-status="{{ $sewa['status'] }}"
-                        wire:change="ubahStatus($event.target.value)">
-                        @foreach ($pilihanStatus as $kunci => $label)
-                            <option value="{{ $kunci }}" @selected($sewa['status'] === $kunci)>{{ $label }}</option>
-                        @endforeach
-                    </select>
                 </div>
-            </header>
+            </div>
 
             {{-- Enam angka yang menentukan percakapan dengan penyewa — dan,
                  sejak modal dicatat, juga percakapan dengan diri sendiri soal

@@ -1133,11 +1133,30 @@ test('kepala Detail Sewa satu tinggi — bukan campuran 44px dan 34px', function
      | Kelasnya dicabut dari kepala halaman, bukan ditimpa tingginya: dua
      | aturan tinggi untuk benda yang sama akan bertengkar lagi nanti.
      */
-    $kepala = substr($sumber, strpos($sumber, '<div class="dsb-hero-aksi">'));
-    $kepala = substr($kepala, 0, strpos($kepala, '</header>'));
+    /*
+     | Perbuatannya kini di bilah sendiri di bawah kepala, jadi yang diperiksa
+     | keseragaman BILAH itu. Pencarian jangkarnya tidak boleh menuntut
+     | class="dsb-hero-aksi" persis: kepala sekarang memakai dua kelas
+     | (dsb-hero-aksi sw-keadaan-kepala), dan penjaga yang mencari string
+     | lengkap jadi merah karena penamaan, bukan karena cacat. Terjadi dalam
+     | putaran ini.
+     */
+    /*
+     | Jangkarnya MARKUP, bukan nama kelasnya saja.
+     |
+     | CSS layar ini ditulis inline di blade (aset build tidak ikut deploy),
+     | jadi "orcha-bilah-isi" muncul lebih dulu di dalam <style> — dan irisan
+     | yang berjangkar nama kelas mendarat di tengah aturan CSS, bukan di
+     | tombolnya. Sudah menggigit dua kali dalam putaran ini: sekali pada
+     | penjaga ini, sekali pada skrip penyisip saat mengukur.
+     */
+    $mulai = strpos($sumber, '<div class="orcha-bilah-isi">');
+    $bilah = substr($sumber, $mulai, strpos($sumber, 'dsb-rak', $mulai) - $mulai);
 
-    expect($kepala)->not->toBeEmpty()
-        ->not->toContain('orcha-aksi-sewa');
+    expect($bilah)->not->toBeEmpty()
+        ->not->toContain('orcha-aksi-sewa')
+        // Dan isinya memang tombol — bukan irisan kosong yang lolos hampa.
+        ->toContain('dsb-tombol');
 
     /*
      | Dan aturan umumnya, karena ini akan terulang: .orcha-aksi-sewa (34px)
@@ -1173,6 +1192,135 @@ test('kepala Detail Sewa satu tinggi — bukan campuran 44px dan 34px', function
     // Pemilih keadaan ikut 44px di kepala — bentuk 34px-nya milik daftar.
     preg_match('/\.sw-detail \.dsb-hero-aksi \.sw-status \{(.*?)\}/s', $sumber, $c);
     expect($c[1] ?? '')->not->toBeEmpty()->toContain('44px');
+});
+
+test('perbuatan Detail Sewa punya bilah sendiri, dengan kelas bersama', function () {
+    $sumber = sdSumber();
+
+    /*
+     | Permintaan pemilik proyek: "span atau button bisa di buat card sendiri
+     | seperti pendaftaran trip". Yang dijaga di sini BUKAN sekadar ada kartu,
+     | melainkan bahwa kartunya memakai kelas BERSAMA .orcha-bilah.
+     |
+     | Sebabnya: Detail Pendaftaran dan layar Pembagian sudah memakai bentuk
+     | ini, dan tata letaknya sengaja dipindah ke partials/gaya supaya satu
+     | pertanyaan punya satu jawaban. Menyalin aturannya ke berkas ini —
+     | godaan yang wajar, karena dua baris CSS terasa lebih cepat daripada
+     | membaca berkas bersama — berarti tiga salinan yang pasti berbeda suatu
+     | hari, dan perbedaannya baru terlihat sebagai "layar dari aplikasi lain".
+     */
+    expect($sumber)->toContain('dsb-kartu orcha-bilah sw-bilah')
+        ->toContain('<div class="orcha-bilah-isi">')
+        /*
+         | Bilah, bukan kartu berjudul: .dsb-kartu-kepala di sini akan memberi
+         | sederet tombol bobot yang sama dengan kartu berisi angka.
+         */
+        ->and(substr_count(
+            substr($sumber, strpos($sumber, '<div class="orcha-bilah-isi">'), 2600),
+            'dsb-kartu-kepala'
+        ))->toBe(0);
+});
+
+test('empat tombol tidak pernah jatuh tiga lalu satu', function () {
+    $gaya = file_get_contents(
+        resource_path('views/livewire/pages/admin/orcha/partials/gaya.blade.php')
+    );
+
+    /*
+     | Terukur sebelum diperbaiki, dengan bilah berisi empat tombol:
+     |
+     |     layar 768  → 213 213 213 lalu 655
+     |     layar 1024 → 294 294 294 lalu 899
+     |     layar 1399 → 316 316 316 lalu 965
+     |
+     | Kisi bertiga di berkas bersama disusun untuk ENAM tombol (Detail
+     | Pendaftaran) dan untuk LIMA (Pembagian). Empat belum pernah ada, dan
+     | empat di kisi bertiga jatuh 3 + 1 — yang satu itu melar selebar
+     | bilahnya, tiga kali lebar tetangganya. Di Detail Sewa tombol terakhir
+     | itu "Jejak": yang paling jarang dipakai jadi yang paling besar.
+     |
+     | Empat habis dibagi empat dan dua, jadi dua bentuk rata tersedia dan
+     | tidak perlu bentuk ketiga.
+     */
+    expect($gaya)->toContain(':nth-child(4):last-child');
+
+    preg_match_all(
+        '/@container bilah-aksi \((min|max)-width: ([\d.]+)rem\) \{(.*?)nth-child\(4\)(.*?)\}\s*\}/s',
+        $gaya,
+        $cocok,
+        PREG_SET_ORDER
+    );
+
+    expect($cocok)->toHaveCount(2);
+
+    $basis = [];
+
+    foreach ($cocok as $c) {
+        preg_match('/flex: 1 1 ([^;]+);/', $c[4], $f);
+        $basis[$c[1]] = trim($f[1] ?? '');
+    }
+
+    // Lebar: empat sebaris. Sempit: dua-dua. Tidak ada 33% di antaranya.
+    expect($basis['min'] ?? '')->toContain('25%');
+    expect($basis['max'] ?? '')->toContain('50%');
+});
+
+test('nama tombol yang panjang dipendekkan, bukan dipotong', function () {
+    $sumber = sdSumber();
+
+    /*
+     | Di layar 390px dengan empat tombol, tiap tombol tinggal 140px dan
+     | "Hubungi Penyewa" butuh lebih — terukur meluber keluar tombolnya.
+     | Yang berbahaya: .dsb-tombol memakai white-space: nowrap, jadi luberan
+     | itu TIDAK mengubah tingginya. Tombolnya tetap 44px, barisnya tetap
+     | rapi, dan hurufnya keluar diam-diam. Ketujuh angka pengukur buta
+     | terhadapnya; yang menangkapnya probe scrollWidth > clientWidth.
+     |
+     | Dipendekkan, bukan dipotong: "Hubungi Penye…" terbaca sebagai layar
+     | rusak, sementara "Penyewa" tetap kata utuh dan ikonnya sudah
+     | menyatakan "hubungi".
+     */
+    foreach ([['Hubungi Penyewa', 'Penyewa'], ['Hubungi Vendor', 'Vendor']] as [$panjang, $pendek]) {
+        expect($sumber)->toContain('<span class="sw-kata-panjang">'.$panjang.'</span>')
+            ->toContain('<span class="sw-kata-pendek">'.$pendek.'</span>');
+    }
+
+    // Dan keduanya tidak pernah tampil bersamaan.
+    expect($sumber)->toContain('.sw-detail .sw-bilah .sw-kata-pendek { display: none; }')
+        ->toContain('.sw-detail .sw-bilah .sw-kata-panjang { display: none; }');
+});
+
+test('nominal rupiah tidak kehilangan digit di ponsel', function () {
+    $sumber = sdSumber();
+
+    /*
+     | Cacat yang ketujuh angka LOLOSKAN, dan yang ketahuan hanya dengan
+     | membuka PNG-nya.
+     |
+     | Pada 390px ubin angka berdua sebaris, dan nilainya dapat 60px
+     | sementara "Rp 15.000.000" butuh 107px. Nilainya sendiri
+     | overflow: visible — jadi probe "terpotong" melewatinya — dan yang
+     | memangkas justru .dsb-kartu di atasnya, yang ber-overflow: hidden demi
+     | sudut membulat. Hasilnya "Rp 15.000.0": yang hilang dua digit
+     | TERAKHIR, jadi lima belas juta terbaca sebagai lima belas ribu.
+     |
+     | Aturan sebelumnya sudah menangani cacat yang sama pada 1280px (berempat
+     | sebaris → berdua), tapi berhenti di situ. Ini tingkat berikutnya:
+     | satu per baris di bawah 576px.
+     |
+     | Bukan huruf diperkecil — 107px tidak muat di 60px berapa pun ukurannya
+     | yang masih terbaca. Bukan pula dipecah dua baris: nominal yang patah di
+     | tengah dibaca ulang dengan salah.
+     */
+    preg_match('/@media \(max-width: 575\.98px\) \{\s*\.sw-detail \.dsb-rak > \.dsb-stat \{([^}]*)\}/s', $sumber, $c);
+
+    expect($c[1] ?? '')->not->toBeEmpty()
+        ->toContain('span 12');
+
+    // Aturan 1400px yang lama tetap ada — ini tambahan, bukan penggantinya.
+    preg_match('/@media \(max-width: 1399\.98px\) \{\s*\.sw-detail \.dsb-rak > \.dsb-stat \{([^}]*)\}/s', $sumber, $d);
+
+    expect($d[1] ?? '')->not->toBeEmpty()->toContain('span 6');
 });
 
 test('nilai yang BELUM ADA tidak ditulis sebesar angka yang ada', function () {

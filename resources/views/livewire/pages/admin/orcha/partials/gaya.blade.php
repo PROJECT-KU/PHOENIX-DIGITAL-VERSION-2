@@ -5687,6 +5687,40 @@
         }
     }
 
+    /* ===== EMPAT tombol: dua-dua, tidak pernah tiga lalu satu =====
+
+       Alasan yang sama dengan blok lima di atas, cuma angkanya berbeda.
+       Di kisi bertiga, empat jatuh 3 + 1 — dan yang satu itu MELAR selebar
+       bilahnya: terukur 213 213 213 lalu 655 di layar 768px, 294 294 294
+       lalu 899 di 1024, 316 316 316 lalu 965 di 1399. Tombol terakhir jadi
+       tiga kali lebar tetangganya, dan di layar Detail Sewa tombol itu
+       "Jejak" — yang paling jarang dipakai justru paling besar.
+
+       Empat habis dibagi empat dan dua, jadi dua bentuk yang sama-sama rata
+       tersedia: empat sebaris selama muat, dua-dua di bawah itu. Tidak perlu
+       bentuk ketiga.
+
+       Ambang 48rem DIUKUR dengan probe scrollWidth > clientWidth, bukan
+       dipilih: tulisan terpanjang di bilah Detail Sewa ("Hubungi Penyewa")
+       baru meluber keluar tombolnya pada lebar tombol di bawah ~180px, dan
+       karena .dsb-tombol memakai white-space: nowrap luberan itu TIDAK
+       terlihat dari tingginya — tombolnya tetap 44px sementara hurufnya
+       keluar. Empat tombol 180px beserta tiga jarak 8px butuh 744px; 48rem
+       (768px) memberi sisa untuk nama yang sedikit lebih panjang. */
+    @container bilah-aksi (min-width: 48rem) {
+        .orcha-bilah-isi:has(> :nth-child(4):last-child) > .dsb-tombol,
+        .pd-bilah-isi:has(> :nth-child(4):last-child) > .dsb-tombol {
+            flex: 1 1 calc(25% - 6px); min-width: 0; justify-content: center;
+        }
+    }
+
+    @container bilah-aksi (max-width: 47.98rem) {
+        .orcha-bilah-isi:has(> :nth-child(4):last-child) > .dsb-tombol,
+        .pd-bilah-isi:has(> :nth-child(4):last-child) > .dsb-tombol {
+            flex: 1 1 calc(50% - 4px); min-width: 0; justify-content: center;
+        }
+    }
+
     /* ===================================================================
        RUPA APLIKASI (PWA) — berlaku untuk SEMUA layar Orcha ber-dsb
        ===================================================================

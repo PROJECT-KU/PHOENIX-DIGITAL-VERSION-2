@@ -5824,7 +5824,7 @@ test('sewa lama tanpa daftar termasuk tidak memunculkan barisan kosong', functio
     expect($badan)->not->toContain('orcha-cip-termasuk');
 });
 
-test('tiga kendali detail sewa duduk di kepala, seukuran dan berwarna', function () {
+test('kepala Detail Sewa memuat KEADAAN, perbuatannya di bilah sendiri', function () {
     Http::fake([
         '*/rujukan' => Http::response(rujukanSewa()),
         '*/penyewaan/12' => Http::response(['data' => balasanSewa(['status' => 'berjalan'])['data'][0]]),
@@ -5832,52 +5832,78 @@ test('tiga kendali detail sewa duduk di kepala, seukuran dan berwarna', function
     ]);
 
     /*
-     | Ketiganya sempat dipindah KELUAR dari kepala ke kartu "Tindakan"
-     | sendiri, dan alasannya benar untuk kerangka yang lama: di kartu polos
-     | mereka berhimpit dengan nama penyewa dan kodenya, dan layout global
-     | templateindex memaksa SETIAP .form-select setinggi 48px — benda yang
-     | paling jarang disentuh justru jadi yang paling besar di baris itu.
+     | Penjaga ini sudah DUA KALI dibalik, dan riwayatnya ditulis utuh supaya
+     | putaran ketiga tidak dimulai dari nol.
      |
-     | Kerangka dsb menghapus kedua sebab itu: .dsb-hero memang dibuat
-     | menampung sebaris tombol di sisi kanannya, dan .dsb-isian tidak kena
-     | paksaan 48px. Yang tersisa dari pemisahan itu tinggal akibatnya —
-     | separuh kanan kepala menganga di sepanjang layar, sementara Pesanan
-     | Toko dan Detail Pendaftaran Trip mengisinya dengan tombol.
+     | Mula-mula tombolnya di kartu "Tindakan" sendiri. Lalu dipindah KE
+     | kepala, dengan alasan yang benar untuk kerangka waktu itu: di kartu
+     | polos mereka berhimpit dengan nama penyewa, dan layout global
+     | templateindex memaksa SETIAP .form-select setinggi 48px — benda yang
+     | paling jarang disentuh jadi yang paling besar di baris itu. Keberatan
+     | terhadap pemisahan: "separuh kanan kepala menganga di sepanjang layar".
+     |
+     | Sekarang dipisah lagi, atas permintaan pemilik proyek, mengikuti
+     | Detail Pendaftaran Trip. Yang berubah bukan seleranya melainkan
+     | jawabannya atas keberatan itu: kanan kepala TIDAK lagi menganga karena
+     | diisi pemilih keadaan — benda yang sejenis dengan chip di kirinya
+     | (sesuatu yang sedang berlaku), bukan perbuatan sekali tekan.
+     |
+     | Jadi yang dijaga di sini bentuk akhirnya, bukan "di kepala" atau "di
+     | kartu" sebagai prinsip: keadaan di kepala, perbuatan di bilah.
      */
     $isi = $this->actingAs(adminOrcha())
         ->get('/admin/orcha/penyewaan/12')->assertOk()->getContent();
 
     $badan = tanpaGaya($isi);
 
-    // Kartu tindakan tersendiri sudah tidak ada di layar ini.
-    expect($badan)->not->toContain('orcha-kartu-tindakan')
+    // Bilahnya memakai kelas BERSAMA, bukan salinan ketiga dari bentuk yang
+    // sama: Detail Pendaftaran dan layar Pembagian sudah memakai .orcha-bilah,
+    // dan tiga salinan terpisah pasti berbeda jawabannya suatu hari.
+    expect($badan)->toContain('orcha-bilah')
+        ->and($badan)->toContain('orcha-bilah-isi')
+        // Kartu tindakan model lama tetap tidak boleh hidup lagi.
+        ->not->toContain('orcha-kartu-tindakan')
         ->not->toContain('Hubungi penyewa, unduh notanya');
 
-    // Ketiganya ada di dalam kepala, bukan di suatu tempat di bawahnya.
-    $kepala = substr($badan, strpos($badan, 'dsb-hero-aksi'), 2400);
+    /*
+     | Dipotong tepat di </header>, bukan sekian ratus huruf dari awal:
+     | irisan sepanjang 1200 huruf menembus ke bilah di bawahnya, dan penjaga
+     | "tidak ada tombol di kepala" jadi merah karena menemukan tombol yang
+     | memang seharusnya ada — di luar kepala. Terjadi dalam putaran ini.
+     */
+    $mulaiKepala = strpos($badan, 'dsb-hero-aksi');
+    $kepala = substr($badan, $mulaiKepala, strpos($badan, '</header>', $mulaiKepala) - $mulaiKepala);
 
-    expect($kepala)->toContain('Hubungi Penyewa')
-        ->and($kepala)->toContain('Jejak')
+    /*
+     | Kepala memuat keadaan DAN labelnya. Tanpa label, kotak pilih yang
+     | berdiri sendiri di sudut kanan kepala terbaca sebagai saringan.
+     */
+    expect($kepala)->toContain('orcha-status-ringkas')
+        ->and($kepala)->toContain('Keadaan')
+        // Warnanya mengikuti keadaan, sama seperti di daftar sewa.
+        ->and($kepala)->toContain('data-status="berjalan"')
+        // Tidak ada satu pun tombol yang tertinggal di kepala.
+        ->and($kepala)->not->toContain('dsb-tombol')
+        ->and($kepala)->not->toContain('Hubungi Penyewa')
+        ->and($kepala)->not->toContain('Jejak');
+
+    /*
+     | Dan perbuatannya memang ada di bilah itu — bukan hilang. Penjaga yang
+     | cuma memeriksa "tidak ada di kepala" akan tetap hijau kalau tombolnya
+     | terhapus seluruhnya.
+     */
+    $bilah = substr($badan, strpos($badan, 'orcha-bilah-isi'), 2400);
+
+    expect($bilah)->toContain('Hubungi Penyewa')
+        ->and($bilah)->toContain('Jejak')
+        ->and($bilah)->toContain('Kembali')
         /*
-         | Dulu di sini: `substr_count($kepala, 'orcha-aksi-sewa') === 3`.
-         | Maksudnya benar — sebaris tombol yang tingginya berbeda-beda
-         | terbaca seperti kumpulan tombol yang kebetulan bersebelahan —
-         | tetapi yang dihitungnya TIGA, padahal kendali di kepala ini LIMA.
-         | Dua yang tidak ikut dihitung ("Kembali" dan pemilih keadaan) tetap
-         | boleh berbeda, dan memang berbeda: terukur 44/34 di 390, 768, dan
-         | 1440px sekaligus. Penjaga yang memeriksa tiga dari lima
-         | meloloskan persis cacat yang hendak dicegahnya.
-         |
-         | Sekarang yang dijaga keseragamannya, bukan nama kelasnya: SEMUA
-         | kendali di kepala memakai .dsb-tombol (44px), dan tidak satu pun
-         | memakai .orcha-aksi-sewa (34px) yang tempatnya bersama .orcha-btn.
-         | Larangan mencampur keduanya dijaga lintas berkas di OrchaSewaTest.
+         | Seragam 44px: tidak satu pun memakai .orcha-aksi-sewa (34px), yang
+         | tempatnya bersama .orcha-btn. Larangan mencampur keduanya dijaga
+         | lintas berkas di OrchaSewaTest.
          */
-        ->and($kepala)->not->toContain('orcha-aksi-sewa')
-        ->and(substr_count($kepala, 'dsb-tombol'))->toBe(4)
-        ->and($kepala)->toContain('orcha-status-ringkas')
-        // Warnanya mengikuti keadaan, sama seperti di daftar sewa
-        ->and($kepala)->toContain('data-status="berjalan"');
+        ->and($bilah)->not->toContain('orcha-aksi-sewa')
+        ->and(substr_count($bilah, 'dsb-tombol'))->toBeGreaterThanOrEqual(4);
 });
 
 test('usulan denda kerusakan tampil dirinci per bagian', function () {
