@@ -69,9 +69,26 @@ Detail Sewa Kendaraan || lemon
            muncul pada >=1200px. Karena itu angkanya diukur, bukan diurutkan
            dari daftar breakpoint. */
         @media (max-width: 767.98px) {
-            .sw-detail .sw-kaki-aksi { width: 100%; margin-left: 0; }
+            /* Tombolnya MEMBAGI baris, tapi tidak boleh menyusut di bawah
+               labelnya.
+
+               min-width:0 di sini dulu memotong tombol utamanya tanpa suara:
+               terukur, "Simpan perubahan" menuntut 189px sementara di layar
+               390px ia cuma diberi 137px — yang tergambar "Simpan perubaha".
+               Ketujuh angka tetap BERSIH, karena teks yang terpotong DI DALAM
+               tombol tidak diukur siapa pun; yang menemukannya mata, di
+               potret 390px.
+
+               Dibetulkan tanpa ambang baru: min-width:max-content menahan
+               tombolnya selebar labelnya, dan flex-wrap membuat yang tidak
+               muat turun ke barisnya sendiri lalu melebar penuh. Ambang
+               piksel akan basi begitu labelnya berganti — ini tidak. */
+            .sw-detail .sw-kaki-aksi {
+                width: 100%; margin-left: 0; flex-wrap: wrap;
+            }
             .sw-detail .sw-kaki-aksi > .dsb-tombol {
-                flex: 1 1 calc(50% - 4px); min-width: 0; justify-content: center;
+                flex: 1 1 calc(50% - 4px); min-width: max-content;
+                justify-content: center;
             }
         }
 
@@ -189,13 +206,87 @@ Detail Sewa Kendaraan || lemon
 
         /* ===== Panel ubah pesanan ===== */
         .sw-detail .sw-ubah { margin-bottom: 16px; }
-        .sw-detail .sw-pisah-ubah { margin: 2px 0 0; border: 0; border-top: 1px solid #eef2f7; }
-        .sw-detail .sw-centang-ubah { display: flex; flex-wrap: wrap; gap: 18px; padding-top: 26px; }
-        .sw-detail .sw-centang-ubah label {
+
+        /* Kepala seksi di dalam borang.
+
+           Bentuknya sama dengan eyebrow yang sudah dipakai halaman ini
+           ("PESANAN MASUK", "KEADAAN PEMESANAN"), bukan bahasa rupa baru:
+           yang membaca borang ini sudah melihat bentuk itu dua kali di layar
+           yang sama. Menggantikan <hr> telanjang — garis memisahkan tanpa
+           mengatakan apa yang dipisahkan. */
+        .sw-detail .sw-seksi {
+            font-size: .68rem; font-weight: 800; letter-spacing: .08em;
+            text-transform: uppercase; color: var(--dsb-redup);
+            padding-top: 6px; border-top: 1px solid #eef2f7; margin-top: 2px;
+        }
+        .sw-detail .row > .col-12:first-child > .sw-seksi {
+            padding-top: 0; border-top: 0; margin-top: 0;
+        }
+
+        /* Bilah pilihan: dua centang + Tujuan dalam satu baris penuh.
+
+           Lihat catatan di markup-nya. Yang menentukan di sini flex-nya:
+           pilihannya menyusut ke isinya (flex: 0 0 auto) dan Tujuan memakan
+           SISANYA (flex: 1 1 18rem), jadi tidak ada lebar kartu yang
+           menyisakan lubang di kanan. min-width:0 wajib — tanpa itu medan
+           teks di dalam anak flex menolak menyusut dan bilahnya melebar
+           keluar kartu. */
+        .sw-detail .sw-bilah-pilih {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+            padding: 10px 12px; border: 1px solid var(--dsb-tepi, #e6eaf1);
+            border-radius: 12px; background: #fcfdff;
+        }
+        .sw-detail .sw-pilih {
+            flex: 0 0 auto;
             display: inline-flex; align-items: center; gap: 8px; margin: 0;
+            padding: 9px 12px; border: 1px solid var(--dsb-tepi, #e6eaf1);
+            border-radius: 10px; background: #fff;
             font-size: .86rem; font-weight: 600; cursor: pointer;
         }
-        .sw-detail .sw-centang-ubah input { width: 17px; height: 17px; accent-color: #7c3aed; }
+        .sw-detail .sw-pilih input { width: 17px; height: 17px; accent-color: #7c3aed; }
+
+        /* Tanda terpilih yang TIDAK menuntut putaran ke server.
+
+           "Keluar kota" memakai wire:model biasa (bukan .live), jadi kelas
+           dari PHP baru berganti saat borangnya disimpan — pilihannya akan
+           terlihat tidak menyala padahal centangnya sudah masuk. :has()
+           menjawabnya di peramban, seketika.
+
+           Peramban yang belum punya :has() cuma kehilangan tint-nya; kotak
+           centangnya sendiri tetap tergambar tercentang, jadi tidak ada
+           keadaan yang hilang — menurun dengan baik, bukan patah. */
+        .sw-detail .sw-pilih:has(input:checked) {
+            border-color: #ddd6fe; background: #faf8ff; color: #5b21b6;
+        }
+
+        .sw-detail .sw-pilih-tujuan {
+            flex: 1 1 18rem; min-width: 0;
+            display: flex; align-items: center; gap: 10px;
+        }
+        .sw-detail .sw-pilih-tujuan .dsb-label { margin: 0; white-space: nowrap; }
+        .sw-detail .sw-pilih-tujuan .dsb-isian { flex: 1 1 auto; min-width: 0; }
+        .sw-detail .sw-pilih-galat { flex: 1 1 100%; margin: 0; }
+
+        /* Mengisi tempat Tujuan saat sewanya lepas kunci. Rata kanan supaya
+           terbaca sebagai keterangan bilah, bukan sebagai pilihan ketiga. */
+        .sw-detail .sw-pilih-ket {
+            flex: 1 1 14rem; min-width: 0; margin: 0;
+            font-size: .76rem; line-height: 1.5; color: var(--dsb-redup);
+            text-align: right;
+        }
+
+        /* Tinggi kotak catatan dipatok supaya keduanya sama, apa pun isinya.
+           Tanpa ini kotak yang isinya panjang tumbuh sendiri dan sepasangnya
+           tertinggal pendek. */
+        .sw-detail .sw-catatan-ubah { min-height: 92px; resize: vertical; }
+
+        @media (max-width: 575.98px) {
+            /* Rata kiri di ponsel: bilahnya menumpuk, jadi tidak ada sisi
+               kanan untuk dirapatkan. */
+            .sw-detail .sw-pilih-ket { text-align: left; }
+            .sw-detail .sw-pilih-tujuan { flex-wrap: wrap; gap: 4px; }
+            .sw-detail .sw-pilih-tujuan .dsb-isian { flex: 1 1 100%; }
+        }
 
         /* ===== Peringatan sesudah diubah ===== */
         .sw-detail .sw-ingat { margin-bottom: 16px; border-color: #fde68a; }
@@ -641,6 +732,16 @@ Detail Sewa Kendaraan || lemon
 
                     <div class="dsb-kartu-isi">
                         <div class="row g-3">
+                            {{-- Seksi berjudul, bukan garis telanjang.
+
+                                 Lima belas medan berderet tanpa penanda apa pun
+                                 terbaca sebagai satu tumpukan: yang mencari
+                                 "jam mulai" memindai semuanya. Judulnya memakai
+                                 bentuk yang sudah dipakai halaman ini (eyebrow
+                                 huruf kecil renggang), jadi tidak ada bahasa
+                                 rupa baru yang harus dipelajari. --}}
+                            <div class="col-12"><div class="sw-seksi">Penyewa</div></div>
+
                             <div class="col-12 col-lg-5">
                                 <label class="dsb-label">Nama penyewa <span class="dsb-wajib">*</span></label>
                                 <input type="text" class="dsb-isian @error('ubah.nama') is-galat @enderror"
@@ -662,7 +763,7 @@ Detail Sewa Kendaraan || lemon
                                 @error('ubah.email')<div class="dsb-galat">{{ $message }}</div>@enderror
                             </div>
 
-                            <div class="col-12"><hr class="sw-pisah-ubah"></div>
+                            <div class="col-12"><div class="sw-seksi">Jadwal &amp; tarif</div></div>
 
                             <div class="col-12 col-sm-6 col-lg-3">
                                 <label class="dsb-label">Tanggal mulai <span class="dsb-wajib">*</span></label>
@@ -704,6 +805,8 @@ Detail Sewa Kendaraan || lemon
                                 </select>
                             </div>
 
+                            <div class="col-12"><div class="sw-seksi">Jemput &amp; antar</div></div>
+
                             <div class="col-12 col-lg-6">
                                 <label class="dsb-label">Titik jemput <span class="dsb-wajib">*</span></label>
                                 <input type="text" class="dsb-isian @error('ubah.lokasi_antar') is-galat @enderror"
@@ -720,50 +823,75 @@ Detail Sewa Kendaraan || lemon
                                 @error('ubah.lokasi_kembali')<div class="dsb-galat">{{ $message }}</div>@enderror
                             </div>
 
-                            <div class="col-12 col-lg-6">
-                                <div class="sw-centang-ubah">
-                                    <label>
+                            {{-- Dua pilihan dan Tujuan dalam SATU bilah selebar
+                                 kartunya.
+
+                                 Dulu keduanya kolom col-lg-6 terpisah, dan itu
+                                 meninggalkan lubang yang paling terlihat di layar
+                                 ini: pada sewa lepas kunci SELURUH separuh kanan
+                                 kosong, pada sewa bersopir ada ±570px hampa antara
+                                 "Keluar kota" dan medan Tujuan. Sebagai bilah, dua
+                                 pilihannya menyusut ke isinya dan Tujuan memakan
+                                 sisanya — berapa pun lebar kartunya.
+
+                                 Tujuan hanya berarti pada sewa bersopir: pada lepas
+                                 kunci unitnya diserahkan dan penyewa pergi ke mana
+                                 saja, dan Orcha membuangnya sendiri. Dulu ia cuma
+                                 LENYAP; sekarang tempatnya diisi kalimat yang
+                                 menjelaskan kenapa — hilang tanpa sebab membuat
+                                 admin mengira borangnya yang rusak. --}}
+                            <div class="col-12">
+                                <div class="sw-bilah-pilih">
+                                    <label class="sw-pilih">
                                         <input type="checkbox" wire:model.live="ubah.dengan_sopir"
                                             @checked($ubah['dengan_sopir'] ?? false)>
                                         <span>Pakai sopir</span>
                                     </label>
-                                    <label>
+                                    <label class="sw-pilih">
                                         <input type="checkbox" wire:model="ubah.luar_kota"
                                             @checked($ubah['luar_kota'] ?? false)>
                                         <span>Keluar kota</span>
                                     </label>
+
+                                    @if ($ubah['dengan_sopir'] ?? false)
+                                        <div class="sw-pilih-tujuan">
+                                            <label class="dsb-label" for="ubah-tujuan">
+                                                Tujuan <span class="text-muted fw-normal">(opsional)</span>
+                                            </label>
+                                            <input id="ubah-tujuan" type="text"
+                                                class="dsb-isian @error('ubah.tujuan') is-galat @enderror"
+                                                wire:model="ubah.tujuan" value="{{ $ubah['tujuan'] ?? '' }}"
+                                                placeholder="Mis. Bali, lewat Probolinggo">
+                                        </div>
+                                        @error('ubah.tujuan')<div class="dsb-galat sw-pilih-galat">{{ $message }}</div>@enderror
+                                    @else
+                                        <p class="sw-pilih-ket">
+                                            Lepas kunci: unitnya diserahkan dan penyewa pergi sendiri,
+                                            jadi tujuannya tidak ditanyakan.
+                                        </p>
+                                    @endif
                                 </div>
                             </div>
 
-                            {{-- Tujuan hanya berarti pada sewa bersopir: pada lepas
-                                 kunci unitnya diserahkan dan penyewa pergi ke mana
-                                 saja. Orcha membuangnya sendiri; menampilkannya di
-                                 sini membuat admin mengetik sesuatu yang kemudian
-                                 lenyap tanpa penjelasan. --}}
-                            @if ($ubah['dengan_sopir'] ?? false)
-                                <div class="col-12 col-lg-6">
-                                    <label class="dsb-label">Tujuan <span class="text-muted fw-normal">(opsional)</span></label>
-                                    <input type="text" class="dsb-isian @error('ubah.tujuan') is-galat @enderror"
-                                        wire:model="ubah.tujuan" value="{{ $ubah['tujuan'] ?? '' }}">
-                                    @error('ubah.tujuan')<div class="dsb-galat">{{ $message }}</div>@enderror
-                                </div>
-                            @endif
-
-                            <div class="col-12"><hr class="sw-pisah-ubah"></div>
+                            <div class="col-12"><div class="sw-seksi">Catatan</div></div>
 
                             <div class="col-12 col-lg-6">
                                 <label class="dsb-label">Catatan penyewa</label>
-                                <textarea class="dsb-isian" rows="3" wire:model="ubah.catatan">{{ $ubah['catatan'] ?? '' }}</textarea>
+                                <textarea class="dsb-isian sw-catatan-ubah" rows="3" wire:model="ubah.catatan"
+                                    placeholder="Mis. tolong mobilnya yang bersih">{{ $ubah['catatan'] ?? '' }}</textarea>
                                 <p class="sw-bantu">Ini yang DITULIS penyewa, dan ia bisa membacanya lagi.</p>
                             </div>
 
                             <div class="col-12 col-lg-6">
                                 <label class="dsb-label">Catatan internal</label>
-                                <textarea class="dsb-isian" rows="3" wire:model="ubah.catatan_internal">{{ $ubah['catatan_internal'] ?? '' }}</textarea>
-                                <p class="sw-bantu">
-                                    Hanya untuk admin — penyewa tidak pernah melihatnya.
-                                    Mis. &quot;pernah telat 2 hari, minta jaminan KTP asli&quot;.
-                                </p>
+                                {{-- Contohnya pindah ke placeholder, dan itu mengerjakan
+                                     dua hal sekaligus: keterangannya jadi satu baris —
+                                     sama dengan tetangganya, jadi dasar kedua kolom rata,
+                                     dulu bergerigi karena yang ini dua baris — dan kotak
+                                     yang kosong tidak lagi menganga tanpa petunjuk. --}}
+                                <textarea class="dsb-isian sw-catatan-ubah" rows="3" wire:model="ubah.catatan_internal"
+                                    placeholder="Mis. pernah telat 2 hari, minta jaminan KTP asli">{{ $ubah['catatan_internal'] ?? '' }}</textarea>
+                                <p class="sw-bantu">Hanya untuk admin — penyewa tidak pernah melihatnya.</p>
                             </div>
 
                             <div class="col-12 sw-kaki-borang">

@@ -1625,8 +1625,13 @@ test('kaki borang Vendor TERISI, bukan digeser ke salah satu sisi', function () 
         ->toContain('flex: 1 1 240px');
 
     // Dan di bawah 768px kedua tombol membagi baris.
+    //
+    // Di antara pembuka @media dan aturannya boleh ada apa saja — komentar,
+    // misalnya. Pola lamanya menuntut keduanya berdempetan, jadi menambah
+    // satu komentar penjelas di dalam blok itu membuat penjaga ini merah
+    // atas berkas yang sebenarnya tidak berubah perilakunya.
     preg_match(
-        '/@media \(max-width: 767\.98px\) \{\s*\.sw-detail \.sw-kaki-aksi \{[^}]*\}\s*\.sw-detail \.sw-kaki-aksi > \.dsb-tombol \{([^}]*)\}/s',
+        '/@media \(max-width: 767\.98px\) \{[\s\S]*?\.sw-detail \.sw-kaki-aksi \{[^}]*\}[\s\S]*?\.sw-detail \.sw-kaki-aksi > \.dsb-tombol \{([^}]*)\}/',
         $sumber,
         $d
     );
@@ -2793,7 +2798,7 @@ test('?ubah=1 membuka borangnya sekalian, sudah terisi', function () {
     $isi = $this->actingAs(adminPeserta())
         ->get('/admin/orcha/penyewaan/5?ubah=1')->assertOk()->getContent();
 
-    expect($isi)->toContain('sw-centang-ubah')->toContain('value="Budi Santoso"');
+    expect($isi)->toContain('sw-bilah-pilih')->toContain('value="Budi Santoso"');
 });
 
 test('borang ubah TIDAK terbuka sendiri lagi sesudah ditutup', function () {
@@ -3314,4 +3319,107 @@ test('pintu ?ubah=1 tidak membuka borang untuk pesanan batal', function () {
         ->get(route('admin.orcha.penyewaan.detail', 5).'?ubah=1')
         ->assertOk()
         ->assertDontSee('Ubah pesanan', escape: false);
+});
+
+test('borang ubah tidak menyisakan separuh baris hampa di baris pilihan', function () {
+    /*
+     | Lubang yang dipotret pemilik proyek.
+     |
+     | Dua pilihan (Pakai sopir / Keluar kota) dan medan Tujuan dulu dua
+     | kolom col-lg-6 terpisah. Akibatnya terukur pada 1440px: sewa lepas
+     | kunci meninggalkan SELURUH separuh kanan kosong, sewa bersopir
+     | menyisakan ±570px hampa antara "Keluar kota" dan medan Tujuannya.
+     |
+     | Sebagai satu bilah, pilihannya menyusut ke isinya dan Tujuan memakan
+     | sisanya — berapa pun lebar kartunya. Yang dijaga di sini bentuknya,
+     | karena itu yang bergeser: kolom col-lg-6 untuk salah satunya akan
+     | mengembalikan lubang yang sama.
+     */
+    Http::fake([
+        '*/rujukan' => Http::response(rujukanSewa()),
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji(['dengan_sopir' => true])]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $html = Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaFormulirUbah')
+        ->html();
+
+    // Potong gayanya: nama kelas selalu muncul di CSS lebih dulu.
+    $badan = preg_replace('/<style>.*?<\/style>/s', '', $html);
+
+    expect($badan)->toContain('sw-bilah-pilih')
+        // Tujuan tinggal DI DALAM bilahnya, bukan jadi kolom sendiri.
+        ->toContain('sw-pilih-tujuan')
+        ->not->toContain('sw-centang-ubah');
+
+    $bilah = sdIris($badan, '<div class="sw-bilah-pilih">', '</div>');
+
+    expect($bilah)->toContain('Pakai sopir')->toContain('Keluar kota');
+});
+
+test('tempat Tujuan diisi penjelasan saat sewanya lepas kunci', function () {
+    /*
+     | Tujuan memang tidak ditanyakan pada lepas kunci — unitnya diserahkan
+     | dan penyewa pergi sendiri, dan Orcha membuang nilainya. Tetapi dulu
+     | medannya cuma LENYAP: separuh bilahnya kosong, dan admin yang baru
+     | saja melihatnya di pesanan lain mengira borangnya yang rusak.
+     |
+     | Jadi yang dijaga dua hal sekaligus: medannya tetap tidak ada, DAN
+     | tempatnya tidak dibiarkan hampa.
+     */
+    Http::fake([
+        '*/rujukan' => Http::response(rujukanSewa()),
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji(['dengan_sopir' => false])]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $html = Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaFormulirUbah')
+        ->html();
+
+    $badan = preg_replace('/<style>.*?<\/style>/s', '', $html);
+
+    expect($badan)->not->toContain('wire:model="ubah.tujuan"')
+        ->toContain('sw-pilih-ket')
+        ->toContain('tujuannya tidak ditanyakan');
+});
+
+test('tombol utama borang tidak boleh menyusut di bawah labelnya', function () {
+    /*
+     | Terukur pada potret 390px: "Simpan perubahan" tergambar "Simpan
+     | perubaha". Tombolnya menuntut 189px dan cuma diberi 137px, karena
+     | aturan kaki di bawah 768px memakai min-width:0 — izin untuk menyusut
+     | di bawah isinya.
+     |
+     | Ketujuh angka tetap BERSIH: teks yang terpotong DI DALAM tombol tidak
+     | diukur satu pun dari ketujuhnya. Yang menemukannya mata.
+     |
+     | Yang dijaga bukan angkanya melainkan izinnya — min-width:0 di kaki
+     | borang adalah izin itu, dan menyetel ulang ambang piksel tidak
+     | menutupnya.
+     */
+    $sumber = file_get_contents(
+        resource_path('views/livewire/pages/admin/orcha/penyewaan/detail.blade.php')
+    );
+
+    // Blok @media-nya dipotong dengan menghitung kurung, bukan dengan
+    // menebak di mana ia berakhir: di dalamnya ada aturan bersarang.
+    $awal = strpos($sumber, '@media (max-width: 767.98px) {');
+    expect($awal)->not->toBeFalse('Blok kaki di bawah 768px hilang.');
+
+    $buka = strpos($sumber, '{', $awal);
+    $dalam = 1;
+    $i = $buka + 1;
+    while ($dalam > 0 && $i < strlen($sumber)) {
+        $dalam += ($sumber[$i] === '{') - ($sumber[$i] === '}');
+        $i++;
+    }
+    $gaya = substr($sumber, $buka, $i - $buka);
+
+    expect($gaya)->toContain('.sw-kaki-aksi')
+        ->toContain('min-width: max-content')
+        ->not->toMatch('/\.sw-kaki-aksi > \.dsb-tombol \{[^}]*min-width:\s*0/s');
 });

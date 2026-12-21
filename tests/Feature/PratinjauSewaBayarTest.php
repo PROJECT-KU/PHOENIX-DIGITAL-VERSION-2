@@ -373,12 +373,12 @@ test('tulis pratinjau daftar penyewaan', function () {
     );
 });
 
-test('tulis pratinjau borang ubah pesanan', function () {
+test('tulis pratinjau borang ubah pesanan', function (string $nama, array $tambah) {
     if (! env('PRATINJAU')) {
         $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
     }
 
-    $sewa = sewaPratinjau([
+    $sewa = sewaPratinjau(array_merge([
         'nama' => 'Budi Santoso', 'whatsapp' => '081234567890',
         'tanggal_mulai' => '2027-03-10T00:00:00+07:00', 'jam_mulai' => '08:00',
         'lokasi_antar' => 'Bandara YIA, Kulon Progo',
@@ -386,7 +386,7 @@ test('tulis pratinjau borang ubah pesanan', function () {
         'catatan_internal' => 'Pernah telat 2 hari, minta jaminan KTP asli.',
         'vendor' => ['id' => 2, 'nama' => 'CV Rejeki Transport', 'whatsapp' => '0813'],
         'vendor_ditentukan' => true, 'modal' => 350000,
-    ]);
+    ], $tambah));
 
     Http::fake([
         '*/penyewaan/5*' => Http::response(['data' => $sewa]),
@@ -420,7 +420,7 @@ test('tulis pratinjau borang ubah pesanan', function () {
     is_dir($dir) || mkdir($dir, 0775, true);
 
     file_put_contents(
-        $dir.'/sewa-ubah.html',
+        $dir.'/'.$nama.'.html',
         str_replace(
             'http://localhost/',
             rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
@@ -428,12 +428,23 @@ test('tulis pratinjau borang ubah pesanan', function () {
         )
     );
 
-    expect($isi)->toContain('sw-centang-ubah')
+    expect($isi)->toContain('sw-bilah-pilih')
         ->toContain('value="Budi Santoso"')
         // Snapshot akarnya menyebut borangnya TERBUKA — itu yang membuat
         // Livewire tidak mengosongkannya lagi di peramban.
         ->not->toContain('borangUbah&quot;:false');
-});
+})->with([
+    /*
+     | DUA keadaan, karena bilah pilihannya berbeda isi di antara keduanya —
+     | dan lubang yang diperbaiki putaran ini hanya terlihat kalau keduanya
+     | diukur. Lepas kunci: tempat Tujuan diisi kalimat penjelas. Bersopir:
+     | medan Tujuan memakan sisa lebar bilahnya.
+     */
+    'lepas kunci' => ['sewa-ubah', []],
+    'bersopir' => ['sewa-ubah-sopir', [
+        'dengan_sopir' => true, 'luar_kota' => true, 'tujuan' => 'Bali — Indonesia',
+    ]],
+]);
 
 /*
  | Bilah massal BELUM bisa dipratinjau, dan itu disengaja dicatat.
