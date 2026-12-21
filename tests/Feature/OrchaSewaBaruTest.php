@@ -193,6 +193,9 @@ test('penyewaan dikirim ke Orcha dan kodenya dikabarkan kembali', function () {
         ->set('nama', 'Pak Budi')
         ->set('whatsapp', '0812-3456-7890')
         ->set('lokasiAntar', 'Bandara YIA')
+        // Bawaan borangnya bersopir, dan sewa bersopir sekarang wajib
+        // bertujuan — sopir tidak bisa berangkat ke alamat yang tidak ada.
+        ->set('tujuan', 'Borobudur')
         ->set('tanggalMulai', '2026-12-10')
         ->call('simpan')
         ->assertSet('galat', '')
@@ -214,6 +217,9 @@ test('penolakan dari Orcha ditampilkan apa adanya, bukan diganti kalimat sendiri
         ->set('nama', 'Pak Budi')
         ->set('whatsapp', '0812-3456-7890')
         ->set('lokasiAntar', 'Bandara YIA')
+        // Bawaan borangnya bersopir, dan sewa bersopir sekarang wajib
+        // bertujuan — sopir tidak bisa berangkat ke alamat yang tidak ada.
+        ->set('tujuan', 'Borobudur')
         ->call('simpan')
         ->assertSee('tidak disewakan dengan satuan jam');
 });
@@ -660,4 +666,346 @@ test('unit yang tidak ada di armada TIDAK dipilihkan dari alamat', function () {
         ->withQueryParams(['unit' => '999'])
         ->test(OrchaSewaBaru::class)
         ->assertSet('unitId', '');
+});
+
+/* ------------------------------------------------- Batas lama sewa */
+
+test('lama sewa dibatasi menurut satuannya, bukan 30 untuk semuanya', function () {
+    /*
+     | Terukur pada armada sungguhan, rentang yang SAMA PERSIS
+     | (23 Des 08:00 → 24 Des 08:00):
+     |     Per hari × 1  = Rp   350.000
+     |     Per jam  × 24 = Rp 1.320.000   ← 3,8 kali lipat
+     |
+     | Penyewa menelepon menyebut "24 jam" dan admin mengetikkannya apa
+     | adanya. Itu urutan yang wajar, bukan kelalaian.
+     |
+     | Batasnya DIBACA dari /rujukan, tidak disalin ke lemon: ia aturan
+     | harga, dan aturan harga yang ditulis di dua tempat sudah pernah baru
+     | ketahuan berbeda berbulan-bulan kemudian di proyek ini.
+     */
+    sewaBaruSetel();
+
+    Http::fake([
+        '*/api/v1/rujukan*' => Http::response(sewaBaruSatuan()),
+        '*/api/v1/kendaraan*' => Http::response(['data' => [sewaBaruUnit()]], 200),
+        '*/api/v1/penyewaan/cek-bentrok*' => Http::response(sewaBaruPerkiraan()),
+    ]);
+
+    $uji = Livewire::actingAs(sewaBaruOrang())->test(OrchaSewaBaru::class)
+        ->set('unitId', '7')
+        ->set('satuan', 'jam');
+
+    expect($uji->instance()->maksDurasi())->toBe(23);
+
+    $uji->set('durasi', 24)
+        ->set('nama', 'Pak Budi')
+        ->set('whatsapp', '0812-3456-7890')
+        ->set('lokasiAntar', 'Bandara YIA')
+        ->set('tujuan', 'Borobudur')
+        ->call('simpan')
+        ->assertHasErrors(['durasi']);
+
+    // Dan tidak satu pun dikirim ke Orcha.
+    Http::assertNotSent(fn ($p) => $p->method() === 'POST');
+});
+
+test('mengganti satuan ikut menjepit lama sewa yang sudah diketik', function () {
+    /*
+     | Tanpa penjepit, "23" yang diketik pada satuan jam bertahan saat
+     | satuannya diganti ke paket 12 jam — dan sepanjang itu panel perkiraan
+     | menggambar harga yang tidak bisa disimpan.
+     */
+    sewaBaruSetel();
+
+    Http::fake([
+        '*/api/v1/rujukan*' => Http::response(sewaBaruSatuan()),
+        '*/api/v1/kendaraan*' => Http::response(['data' => [sewaBaruUnit()]], 200),
+        '*/api/v1/penyewaan/cek-bentrok*' => Http::response(sewaBaruPerkiraan()),
+    ]);
+
+    Livewire::actingAs(sewaBaruOrang())->test(OrchaSewaBaru::class)
+        ->set('unitId', '7')
+        ->set('satuan', 'jam')
+        ->set('durasi', 23)
+        // maks paket 12 jam = 2; yang ketiga sudah 36 jam.
+        ->set('satuan', '12jam')
+        ->assertSet('durasi', '2');
+});
+
+test('isian lama sewa menyebut satuannya, dan batasnya ikut satuan itu', function () {
+    /*
+     | Angka tanpa satuan mudah salah baca: "2" pada paket 12 jam berarti 24
+     | jam, bukan dua hari. Bentuk ini disalin dari borang publik, berikut
+     | alasannya — dan di layar ini pembacanya sedang menyebut harga lewat
+     | telepon.
+     */
+    sewaBaruSetel();
+
+    Http::fake([
+        '*/api/v1/rujukan*' => Http::response(sewaBaruSatuan()),
+        '*/api/v1/kendaraan*' => Http::response(['data' => [sewaBaruUnit()]], 200),
+        '*/api/v1/penyewaan/cek-bentrok*' => Http::response(sewaBaruPerkiraan()),
+    ]);
+
+    $uji = Livewire::actingAs(sewaBaruOrang())->test(OrchaSewaBaru::class)
+        ->set('unitId', '7')->set('satuan', '12jam');
+
+    $lama = sewaBaruIris($uji->html(), '<div class="sw-lama">', '</div>');
+
+    expect($lama)->toContain('× 12 jam')
+        ->toContain('max="2"');
+
+    $perJam = sewaBaruIris(
+        $uji->set('satuan', 'jam')->html(), '<div class="sw-lama">', '</div>'
+    );
+
+    expect($perJam)->toContain('max="23"')->toContain('jam');
+});
+
+/* ------------------------------------------------- Nomor & tujuan */
+
+test('nomor WhatsApp dirapikan sebelum Simpan, dan yang keliru ditolak lebih awal', function () {
+    /*
+     | Dua hal sekaligus.
+     |
+     | Dirapikan: borang publik menyimpan "0812-3456-7890" dan lemon dulu
+     | menyimpan "08123457890" — satu tabel, dua format untuk hal yang sama.
+     |
+     | Ditolak lebih awal: nomor yang terlalu pendek dulu baru ketahuan
+     | SESUDAH Simpan ditekan, lewat 422 dari Orcha. Penyewanya masih di
+     | telepon dan tinggal ditanya ulang — kalau galatnya datang tepat waktu.
+     */
+    sewaBaruSetel();
+
+    Http::fake([
+        '*/api/v1/rujukan*' => Http::response(sewaBaruSatuan()),
+        '*/api/v1/kendaraan*' => Http::response(['data' => [sewaBaruUnit()]], 200),
+        '*/api/v1/penyewaan/cek-bentrok*' => Http::response(sewaBaruPerkiraan()),
+        '*/api/v1/penyewaan' => Http::response(['data' => ['id' => 1, 'kode' => 'SK-1']], 201),
+    ]);
+
+    $uji = Livewire::actingAs(sewaBaruOrang())->test(OrchaSewaBaru::class)
+        ->set('whatsapp', '+62 812 3456 7890')
+        ->assertSet('whatsapp', '0812-3456-7890');
+
+    $uji->set('whatsapp', '0812')
+        ->set('unitId', '7')
+        ->set('nama', 'Pak Budi')
+        ->set('lokasiAntar', 'Bandara YIA')
+        ->set('tujuan', 'Borobudur')
+        ->call('simpan')
+        ->assertHasErrors(['whatsapp']);
+
+    Http::assertNotSent(fn ($p) => $p->method() === 'POST');
+});
+
+test('sewa bersopir tidak bisa disimpan tanpa tujuan, lepas kunci bisa', function () {
+    /*
+     | Sewa bersopir tanpa tujuan adalah perintah jalan tanpa alamat: lembar
+     | serah terima dan sopirnya sama-sama tidak tahu ke mana. Borang publik
+     | sudah mewajibkannya sejak awal.
+     */
+    sewaBaruSetel();
+
+    Http::fake([
+        '*/api/v1/rujukan*' => Http::response(sewaBaruSatuan()),
+        '*/api/v1/kendaraan*' => Http::response(['data' => [sewaBaruUnit()]], 200),
+        '*/api/v1/penyewaan/cek-bentrok*' => Http::response(sewaBaruPerkiraan()),
+        '*/api/v1/penyewaan' => Http::response(['data' => ['id' => 1, 'kode' => 'SK-1']], 201),
+    ]);
+
+    Livewire::actingAs(sewaBaruOrang())->test(OrchaSewaBaru::class)
+        ->set('unitId', '7')
+        ->set('nama', 'Pak Budi')
+        ->set('whatsapp', '0812-3456-7890')
+        ->set('lokasiAntar', 'Bandara YIA')
+        ->set('denganSopir', 'ya')
+        ->set('tujuan', '')
+        ->call('simpan')
+        ->assertHasErrors(['tujuan'])
+        // Lepas kunci: tidak ada yang dibawa ke mana pun atas nama kami.
+        ->set('denganSopir', 'tidak')
+        ->call('simpan')
+        ->assertHasNoErrors(['tujuan']);
+});
+
+test('bintang pada Tujuan muncul hanya saat sewanya bersopir', function () {
+    /*
+     | Bintang pada medan yang sebenarnya boleh kosong membuat orang berhenti
+     | memercayai bintangnya — lalu melewatkan yang sungguh wajib.
+     */
+    sewaBaruSetel();
+
+    Http::fake([
+        '*/api/v1/rujukan*' => Http::response(sewaBaruSatuan()),
+        '*/api/v1/kendaraan*' => Http::response(['data' => [sewaBaruUnit()]], 200),
+        '*/api/v1/penyewaan/cek-bentrok*' => Http::response(sewaBaruPerkiraan()),
+    ]);
+
+    $uji = Livewire::actingAs(sewaBaruOrang())->test(OrchaSewaBaru::class)
+        ->set('unitId', '7')->set('denganSopir', 'ya');
+
+    expect($uji->html())->toContain('Tujuan <span class="dsb-wajib">*</span>');
+
+    // Lepas kunci: medannya berganti jadi lokasi pengembalian, dan itu
+    // memang boleh kosong — Orcha mengisinya dari lokasi antar.
+    expect($uji->set('denganSopir', 'tidak')->html())
+        ->not->toContain('Tujuan <span class="dsb-wajib">*</span>');
+});
+
+/* ------------------------------------------------- Sesudah tercatat */
+
+test('kartu "Penyewaan tercatat" menyebut total dan tenggat kembalinya', function () {
+    /*
+     | Teleponnya belum ditutup saat kartu ini muncul. Tanpa dua angka ini
+     | admin harus membuka halaman detail untuk menjawab "jadi berapa, dan
+     | kapan saya kembalikan?" — dua angka yang baru saja dihitung di layar
+     | yang sama.
+     */
+    sewaBaruSetel();
+
+    Http::fake([
+        '*/api/v1/rujukan*' => Http::response(sewaBaruSatuan()),
+        '*/api/v1/kendaraan*' => Http::response(['data' => [sewaBaruUnit()]], 200),
+        '*/api/v1/penyewaan/cek-bentrok*' => Http::response(sewaBaruPerkiraan()),
+        '*/api/v1/penyewaan' => Http::response(['data' => [
+            'id' => 31, 'kode' => 'SK-2612-ABC123', 'nama' => 'Pak Budi',
+            'nama_kendaraan' => 'Avanza Uji',
+            'estimasi_biaya' => 1000000,
+            'jadwal_selesai' => '2027-03-12T08:00:00+07:00',
+        ]], 201),
+    ]);
+
+    $html = Livewire::actingAs(sewaBaruOrang())->test(OrchaSewaBaru::class)
+        ->set('unitId', '7')
+        ->set('nama', 'Pak Budi')
+        ->set('whatsapp', '0812-3456-7890')
+        ->set('lokasiAntar', 'Bandara YIA')
+        ->set('tujuan', 'Borobudur')
+        ->call('simpan')
+        ->html();
+
+    expect($html)->toContain('SK-2612-ABC123')
+        ->toContain('Rp 1.000.000')
+        ->toContain('12 Maret 2027, 08:00');
+});
+
+test('perkiraan biaya mengisi dasar borang selebar penuh', function () {
+    /*
+     | Tempatnya di DASAR borang, sesudah kedua kartu isian.
+     |
+     | Sempat dipindah ke kolom kanan supaya berdampingan dengan isian yang
+     | mengubahnya — jarak label "Lama sewa" ke angka totalnya terukur turun
+     | dari 558px menjadi −74px di 1280 — lalu dikembalikan ke sini atas
+     | permintaan pemilik proyek, yang sudah melihat kedua bentuknya.
+     |
+     | Yang dijaga urutannya, bukan jaraknya.
+     */
+    $sumber = file_get_contents(
+        resource_path('views/livewire/pages/admin/orcha/penyewaan/sewa-baru.blade.php')
+    );
+
+    $penyewa = strpos($sumber, 'Penyewa</h2>');
+    $perkiraan = strpos($sumber, '===== Perkiraan biaya =====');
+
+    expect($perkiraan)->not->toBeFalse('Kartu perkiraan hilang.')
+        ->and($perkiraan)->toBeGreaterThan($penyewa);
+
+    // Selebar penuh, bukan menumpang kolom.
+    $kartu = substr($sumber, $perkiraan, 1600);
+
+    expect($kartu)->toContain('<div class="dsb-kartu k-12">');
+    expect($sumber)->not->toContain('sw-kanan');
+
+    /*
+     | Dan raknya TIDAK berhenti merentangkan kartunya: tinggi yang sama itu
+     | yang membuat Catatan punya sisa untuk diisi — lihat uji berikutnya.
+     | (Kata "align-items: start" masih ada di komentarnya, menerangkan bentuk
+     | yang dibatalkan; yang dilarang aturannya, bukan penyebutannya.)
+     */
+    expect($sumber)->not->toMatch('/\.sw-baru \.dsb-rak\s*\{[^}]*align-items/s');
+});
+
+test('ikon jam tidak ditinggal sendirian saat tenggatnya membungkus', function () {
+    /*
+     | Di 390px tanggal utuh tidak muat di sebelah ikon jam. Tanpa min-width: 0
+     | lebar terkecil kalimatnya adalah tanggal itu, jadi SELURUH kalimat pindah
+     | ke baris berikutnya dan ikon jam tinggal sendirian di baris atas —
+     | terbaca sebagai butir yang isinya hilang.
+     |
+     | Terlihat di tangkapan 390px; tujuh angka tidak melihatnya.
+     */
+    $sumber = file_get_contents(
+        resource_path('views/livewire/pages/admin/orcha/penyewaan/sewa-baru.blade.php')
+    );
+
+    expect($sumber)->toMatch('/\.sw-baru \.sw-tenggat span\s*\{[^}]*min-width:\s*0/s')
+        ->and($sumber)->toMatch('/\.sw-baru \.sw-tenggat span\s*\{[^}]*flex:\s*1 1 auto/s');
+});
+
+test('catatan memanjang mengisi sisa tinggi kartu penyewa', function () {
+    /*
+     | Kartu Penyewa lebih pendek daripada Unit & Jadwal di sebelahnya, dan
+     | .dsb-rak merentangkannya setinggi tetangga itu — sisanya jatuh sebagai
+     | petak putih di dalam tepinya sendiri, terukur 84px di 1280 dan 103px di
+     | 1440, tepat di bawah kotak Catatan.
+     |
+     | Sempat ditutup dengan align-items: start (kartunya berhenti
+     | direntangkan). Pemilik proyek minta bentuk lain: kedua kartu tetap sama
+     | tinggi dan sisanya diberikan kepada Catatan. Jadi yang dijaga di sini
+     | kotak Catatan yang tumbuh — bukan kartu yang menyusut.
+     |
+     | Tidak satu pun dari tujuh angka melihat lubang ini, dan
+     | periksa-lubang.js juga tidak — ia mengukur lebar. Terukur 0 dengan
+     | tests/browser/periksa-lubang-tegak.js di 390/768/1280/1440.
+     */
+    $sumber = file_get_contents(
+        resource_path('views/livewire/pages/admin/orcha/penyewaan/sewa-baru.blade.php')
+    );
+
+    // Tumbuhnya dari flex, dan hanya bisa tumbuh kalau wadahnya pun flex.
+    expect($sumber)->toMatch('/\.sw-baru \.sw-catatan\s*\{[^}]*flex:\s*1 1 auto/s')
+        ->and($sumber)->toMatch('/\.sw-baru \.sw-catatan\s*\{[^}]*flex-direction:\s*column/s')
+        ->and($sumber)->toMatch('/\.sw-baru \.sw-catatan textarea\.dsb-isian\s*\{[^}]*flex:\s*1 1 auto/s');
+
+    /*
+     | Dan ia DI LUAR .row g-3 — di dalam kisi berbungkus, memberi flex pada
+     | satu kolom ikut merenggangkan kolom lain pada baris yang sama.
+     */
+    $isi = substr($sumber, strpos($sumber, 'Penyewa</h2>'));
+    // Patokannya tag UTUH: kalau cuma atributnya, <div milik catatan sendiri
+    // ikut terhitung dan menutupi selisih yang sedang diukur.
+    $catatan = strpos($isi, '<div class="sw-catatan">');
+    $row = strpos($isi, 'class="row g-3"');
+
+    expect($catatan)->not->toBeFalse('Medan catatan tidak lagi memakai .sw-catatan.')
+        ->and($catatan)->toBeGreaterThan($row);
+
+    /*
+     | "Sesudah pembuka row" saja tidak cukup — medan di DALAM row juga ada
+     | sesudahnya. Yang membedakan: row-nya sudah DITUTUP atau belum.
+     |
+     | Potongannya mulai di tengah tag <div class="row g-3">, jadi <div milik
+     | row sendiri tidak ikut terhitung sementara </div>-nya ikut. Row tertutup
+     | berarti tepat satu penutup berlebih; kalau catatannya masih di dalam,
+     | jumlahnya seimbang. Dihitung, bukan dilihat dari indentasi — indentasi
+     | berubah oleh perapian berkas tanpa mengubah susunannya.
+     */
+    $potong = substr($isi, $row, $catatan - $row);
+
+    expect(substr_count($potong, '</div>'))->toBe(
+        substr_count($potong, '<div') + 1,
+        'Medan catatan masih di dalam .row g-3 — di sana flex-nya ikut merenggangkan kolom lain.'
+    );
+
+    // Dan jaraknya ke medan di atasnya tetap sama dengan jarak g-3 (1rem).
+    expect($sumber)->toMatch('/\.sw-baru \.sw-catatan\s*\{[^}]*margin-top:\s*1rem/s');
+
+    /*
+     | Tingginya tidak boleh runtuh saat kartunya TIDAK direntangkan (ponsel,
+     | kartu bertumpuk): di situ tidak ada sisa tinggi untuk dibagi, dan
+     | textarea ber-flex tanpa dasar bisa menyusut sampai satu baris.
+     */
+    expect($sumber)->toMatch('/\.sw-baru \.sw-catatan textarea\.dsb-isian\s*\{[^}]*min-height:\s*5\.75rem/s');
 });

@@ -77,6 +77,73 @@ Catat Sewa Kendaraan || lemon
             border-color: #ddd6fe; background: #faf8ff; color: #5b21b6;
         }
 
+        /* Catatan MEMANJANG mengisi sisa tinggi kartu Penyewa.
+
+           Kartu Penyewa lebih pendek daripada Unit & Jadwal di sebelahnya,
+           dan .dsb-rak merentangkannya setinggi tetangga itu — jadi sisanya
+           jatuh sebagai petak putih di dalam tepinya sendiri, terukur 84px di
+           1280 dan 103px di 1440, tepat di bawah kotak Catatan. Petak putih di
+           DALAM garis kartu terbaca sebagai isi yang hilang; ruang kosong di
+           luar kartu tidak.
+
+           Sempat ditutup dengan align-items: start — kartunya berhenti
+           direntangkan, lubangnya pindah ke LUAR kartu. Pemilik proyek minta
+           bentuk yang lain: kedua kartu tetap sama tinggi dan ruang sisanya
+           diberikan kepada Catatan, satu-satunya medan yang memang lebih enak
+           kalau lebih besar. Jadi kotaknya yang tumbuh, bukan kartunya yang
+           menyusut.
+
+           Catatannya karena itu DI LUAR .row g-3: di dalam kisi berbungkus,
+           memberi flex pada satu kolom akan ikut merenggangkan kolom lain
+           pada baris yang sama. margin-top 1rem menyamai jarak g-3.
+
+           Catatan untuk yang mengukurnya nanti: lubang semacam ini TIDAK
+           terlihat oleh tujuh angka maupun periksa-lubang.js — ia mengukur
+           lebar. Pakai tests/browser/periksa-lubang-tegak.js. */
+        .sw-baru .sw-catatan {
+            margin-top: 1rem; flex: 1 1 auto;
+            display: flex; flex-direction: column; min-height: 0;
+        }
+        .sw-baru .sw-catatan textarea.dsb-isian {
+            flex: 1 1 auto; min-height: 5.75rem; resize: vertical;
+        }
+
+        /* Lama sewa: satuannya menempel di dalam isian, tombol naik-turun
+           bawaan disembunyikan supaya tidak bertumpuk dengan tulisannya. */
+        .sw-baru .sw-lama { position: relative; }
+        .sw-baru .sw-lama .dsb-isian {
+            padding-right: 4.6rem;
+            -moz-appearance: textfield; appearance: textfield;
+        }
+        .sw-baru .sw-lama .dsb-isian::-webkit-outer-spin-button,
+        .sw-baru .sw-lama .dsb-isian::-webkit-inner-spin-button {
+            -webkit-appearance: none; margin: 0;
+        }
+        .sw-baru .sw-lama-satuan {
+            position: absolute; top: 0; right: 12px; bottom: 0;
+            display: flex; align-items: center; pointer-events: none;
+            font-size: .82rem; font-weight: 700; color: var(--dsb-redup);
+        }
+
+        /* Dua angka di kartu "Penyewaan tercatat". */
+        .sw-baru .sw-tuntas-angka {
+            display: flex; flex-wrap: wrap; justify-content: center; gap: 10px;
+            margin-top: 16px;
+        }
+        .sw-baru .sw-tuntas-pos {
+            flex: 1 1 11rem; min-width: 0;
+            padding: 10px 14px; border: 1px solid var(--dsb-tepi); border-radius: 12px;
+            background: #fcfdff; text-align: left;
+        }
+        .sw-baru .sw-tuntas-pos-label {
+            display: block; font-size: .7rem; font-weight: 800;
+            letter-spacing: .06em; text-transform: uppercase; color: var(--dsb-redup);
+        }
+        .sw-baru .sw-tuntas-pos-nilai {
+            display: block; margin-top: 2px; font-size: .98rem; font-weight: 800;
+            font-variant-numeric: tabular-nums;
+        }
+
         /* ===== Panel perkiraan biaya =====
 
            Bentuknya mengikuti panel yang sama di borang publik: rincian baris
@@ -126,10 +193,17 @@ Catat Sewa Kendaraan || lemon
         /* Tenggat kembali: keterlambatan didenda, jadi jamnya disebut sejak
            sebelum pesanannya tercatat — bukan dicari lagi di detail. */
         .sw-baru .sw-tenggat {
-            display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+            display: flex; align-items: flex-start; gap: 8px;
             margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--dsb-tepi);
             font-size: .82rem; color: var(--dsb-redup);
         }
+        /* Kalimatnya yang membungkus ke baris berikutnya, BUKAN dirinya sendiri.
+           Tanpa min-width: 0 lebar terkecilnya adalah tanggal utuh, dan di 390px
+           ia tidak muat di sebelah ikon — jadi ia pindah baris dan meninggalkan
+           ikon jam sendirian di baris atas, terbaca sebagai butir yang hilang
+           isinya. Terlihat di tangkapan 390px; tujuh angka tidak melihatnya. */
+        .sw-baru .sw-tenggat span { flex: 1 1 auto; min-width: 0; }
+        .sw-baru .sw-tenggat i { line-height: 1.5; }
         .sw-baru .sw-tenggat b { color: var(--dsb-tinta); font-variant-numeric: tabular-nums; }
 
         .sw-baru .sw-ingat-perkiraan {
@@ -258,6 +332,27 @@ Catat Sewa Kendaraan || lemon
                                     </div>
                                 @endif
 
+                                @if (!empty($hasil['estimasi_biaya']) || !empty($hasil['jadwal_selesai']))
+                                    {{-- Dua angka yang baru saja dihitung, disebutkan lagi di
+                                         sini — teleponnya belum ditutup saat kartu ini muncul.
+                                         Tanpa keduanya admin harus membuka halaman detail untuk
+                                         menjawab "jadi berapa, dan kapan saya kembalikan?". --}}
+                                    <div class="sw-tuntas-angka">
+                                        @if (!empty($hasil['estimasi_biaya']))
+                                            <div class="sw-tuntas-pos">
+                                                <span class="sw-tuntas-pos-label">Perkiraan total</span>
+                                                <span class="sw-tuntas-pos-nilai">Rp {{ number_format((float) $hasil['estimasi_biaya'], 0, ',', '.') }}</span>
+                                            </div>
+                                        @endif
+                                        @if (!empty($hasil['jadwal_selesai']))
+                                            <div class="sw-tuntas-pos">
+                                                <span class="sw-tuntas-pos-label">Ditunggu kembali</span>
+                                                <span class="sw-tuntas-pos-nilai">{{ \Carbon\Carbon::parse($hasil['jadwal_selesai'])->locale('id')->translatedFormat('j F Y, H:i') }}</span>
+                                            </div>
+                                        @endif
+                                    </div>
+                                @endif
+
                                 <div class="sw-tuntas-aksi">
                                     @if (!empty($hasil['id']))
                                         <a href="{{ route('admin.orcha.penyewaan.detail', $hasil['id']) }}"
@@ -356,9 +451,26 @@ Catat Sewa Kendaraan || lemon
                                     </div>
 
                                     <div class="col-sm-4">
-                                        <label class="dsb-label">Durasi <span class="dsb-wajib">*</span></label>
-                                        <input type="number" min="1" max="30" class="dsb-isian"
-                                            wire:model.blur="durasi" value="{{ $durasi }}">
+                                        <label class="dsb-label">Lama sewa <span class="dsb-wajib">*</span></label>
+
+                                        {{-- Satuannya ditulis DI DALAM isian, bukan sebagai
+                                             keterangan di bawahnya — bentuk yang sama dengan
+                                             borang publik, dan alasannya sama:
+
+                                             angka tanpa satuan mudah salah baca. "2" pada
+                                             paket 12 jam berarti 24 jam, bukan dua hari. Di
+                                             layar ini pembacanya sedang menyebut harga lewat
+                                             telepon.
+
+                                             Batasnya pun ikut satuannya: di atas 23 jam
+                                             satuannya memang hari, dan "Per jam × 24" berharga
+                                             3,8 kali lipat "Per hari × 1" untuk rentang yang
+                                             sama persis. --}}
+                                        <div class="sw-lama">
+                                            <input type="number" min="1" max="{{ $maksDurasi }}" class="dsb-isian"
+                                                wire:model.blur="durasi" value="{{ $durasi }}">
+                                            <span class="sw-lama-satuan">{{ $kataSatuan }}</span>
+                                        </div>
                                         @error('durasi')<div class="dsb-galat">{{ $message }}</div>@enderror
                                     </div>
 
@@ -437,9 +549,18 @@ Catat Sewa Kendaraan || lemon
 
                                     @if ($denganSopir === 'ya')
                                         <div class="col-12">
-                                            <label class="dsb-label">Tujuan</label>
-                                            <input type="text" class="dsb-isian" wire:model="tujuan"
+                                            {{-- Bintangnya muncul HANYA saat syaratnya aktif —
+                                                 tujuan wajib pada sewa bersopir, tidak pada
+                                                 lepas kunci. Bintang pada medan yang sebenarnya
+                                                 boleh kosong membuat orang berhenti memercayai
+                                                 bintangnya. --}}
+                                            <label class="dsb-label">Tujuan <span class="dsb-wajib">*</span></label>
+                                            <input type="text" class="dsb-isian" wire:model.blur="tujuan"
                                                 value="{{ $tujuan }}" placeholder="Mis. Bromo">
+                                            @error('tujuan')<div class="dsb-galat">{{ $message }}</div>@enderror
+                                            <div class="sw-bantu">
+                                                Sopir dan lembar serah terima membacanya dari sini.
+                                            </div>
                                         </div>
                                     @else
                                         <div class="col-12">
@@ -457,72 +578,74 @@ Catat Sewa Kendaraan || lemon
                             <div class="dsb-kartu-kepala">
                                 <div class="dsb-kartu-kepala-kiri">
                                     <span class="dsb-ikon is-kecil" style="--c: #0f766e"><i class="bi bi-person-vcard"></i></span>
-                                    <div>
-                                        <h2 class="dsb-kartu-judul">Penyewa</h2>
-                                        <span class="dsb-kartu-sub">Siapa yang memesan, dan ke mana dihubungi.</span>
+                                        <div>
+                                            <h2 class="dsb-kartu-judul">Penyewa</h2>
+                                            <span class="dsb-kartu-sub">Siapa yang memesan, dan ke mana dihubungi.</span>
+                                        </div>
                                     </div>
                                 </div>
-                            </div>
 
-                            <div class="dsb-kartu-isi is-tegak">
-                                <div class="row g-3">
-                                    <div class="col-12">
-                                        <label class="dsb-label">Nama <span class="dsb-wajib">*</span></label>
-                                        <input type="text" class="dsb-isian" wire:model="nama" value="{{ $nama }}">
-                                        @error('nama')<div class="dsb-galat">{{ $message }}</div>@enderror
+                                <div class="dsb-kartu-isi is-tegak">
+                                    <div class="row g-3">
+                                        <div class="col-12">
+                                            <label class="dsb-label">Nama <span class="dsb-wajib">*</span></label>
+                                            <input type="text" class="dsb-isian" wire:model="nama" value="{{ $nama }}">
+                                            @error('nama')<div class="dsb-galat">{{ $message }}</div>@enderror
+                                        </div>
+
+                                        <div class="col-12">
+                                            <label class="dsb-label">WhatsApp <span class="dsb-wajib">*</span></label>
+                                            <input type="text" class="dsb-isian" wire:model="whatsapp"
+                                                value="{{ $whatsapp }}" placeholder="0812-3456-7890">
+                                            @error('whatsapp')<div class="dsb-galat">{{ $message }}</div>@enderror
+                                        </div>
+
+                                        <div class="col-12">
+                                            <label class="dsb-label">
+                                                Email <span class="text-muted fw-normal">(opsional)</span>
+                                            </label>
+                                            {{-- Opsional di sini, wajib di borang publik: penyewa
+                                                 yang menelepon kerap tidak punya surel, dan menolak
+                                                 pesanannya karena itu berarti kehilangan pesanan
+                                                 yang sudah disepakati. --}}
+                                            <input type="email" class="dsb-isian" wire:model="email" value="{{ $email }}">
+                                            @error('email')<div class="dsb-galat">{{ $message }}</div>@enderror
+                                        </div>
+
+                                        <div class="col-12">
+                                            <label class="dsb-label">Status</label>
+                                            {{-- Boleh langsung 'dp_masuk': pesanan telepon kerap
+                                                 sudah disertai transfer sebelum barisnya dibuat. --}}
+                                            <select class="dsb-isian" wire:model="status">
+                                                @foreach ($daftarStatus as $kunci => $label)
+                                                    <option value="{{ $kunci }}" @selected($status === $kunci)>{{ $label }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+
                                     </div>
 
-                                    <div class="col-12">
-                                        <label class="dsb-label">WhatsApp <span class="dsb-wajib">*</span></label>
-                                        <input type="text" class="dsb-isian" wire:model="whatsapp"
-                                            value="{{ $whatsapp }}" placeholder="0812-3456-7890">
-                                        @error('whatsapp')<div class="dsb-galat">{{ $message }}</div>@enderror
-                                    </div>
-
-                                    <div class="col-12">
-                                        <label class="dsb-label">
-                                            Email <span class="text-muted fw-normal">(opsional)</span>
-                                        </label>
-                                        {{-- Opsional di sini, wajib di borang publik: penyewa
-                                             yang menelepon kerap tidak punya surel, dan menolak
-                                             pesanannya karena itu berarti kehilangan pesanan
-                                             yang sudah disepakati. --}}
-                                        <input type="email" class="dsb-isian" wire:model="email" value="{{ $email }}">
-                                        @error('email')<div class="dsb-galat">{{ $message }}</div>@enderror
-                                    </div>
-
-                                    <div class="col-12">
-                                        <label class="dsb-label">Status</label>
-                                        {{-- Boleh langsung 'dp_masuk': pesanan telepon kerap
-                                             sudah disertai transfer sebelum barisnya dibuat. --}}
-                                        <select class="dsb-isian" wire:model="status">
-                                            @foreach ($daftarStatus as $kunci => $label)
-                                                <option value="{{ $kunci }}" @selected($status === $kunci)>{{ $label }}</option>
-                                            @endforeach
-                                        </select>
-                                    </div>
-
-                                    <div class="col-12">
+                                    <div class="sw-catatan">
                                         <label class="dsb-label">Catatan</label>
                                         <textarea rows="3" class="dsb-isian" wire:model="catatan">{{ $catatan }}</textarea>
                                         @error('catatan')<div class="dsb-galat">{{ $message }}</div>@enderror
                                     </div>
-                                </div>
 
-                                <div class="sw-kaki">
-                                    <button type="submit" class="dsb-tombol is-utama" wire:loading.attr="disabled">
-                                        <span wire:loading.remove wire:target="simpan"><i class="bi bi-check-lg"></i> Simpan</span>
-                                        {{-- Tanpa kelas, dan itu bukan kelupaan: Livewire
-                                             menyembunyikan medan wire:loading lewat aturan
-                                             (0,2,0) di <head>, dan kelas apa pun di <body>
-                                             dengan kekhususan sama menang karena urutan —
-                                             spinnernya lalu berputar sebelum ditekan. --}}
-                                        <span wire:loading wire:target="simpan">Menyimpan…</span>
-                                    </button>
-                                    <a href="{{ route('admin.orcha.penyewaan') }}" wire:navigate
-                                        class="dsb-tombol is-lembut" style="--ikon: #64748b">
-                                        <i class="bi bi-x-lg"></i><span>Batal</span>
-                                    </a>
+                                    <div class="sw-kaki">
+                                        <button type="submit" class="dsb-tombol is-utama" wire:loading.attr="disabled">
+                                            <span wire:loading.remove wire:target="simpan"><i class="bi bi-check-lg"></i> Simpan</span>
+                                            {{-- Tanpa kelas, dan itu bukan kelupaan: Livewire
+                                                 menyembunyikan medan wire:loading lewat aturan
+                                                 (0,2,0) di <head>, dan kelas apa pun di <body>
+                                                 dengan kekhususan sama menang karena urutan —
+                                                 spinnernya lalu berputar sebelum ditekan. --}}
+                                            <span wire:loading wire:target="simpan">Menyimpan…</span>
+                                        </button>
+                                        <a href="{{ route('admin.orcha.penyewaan') }}" wire:navigate
+                                            class="dsb-tombol is-lembut" style="--ikon: #64748b">
+                                            <i class="bi bi-x-lg"></i><span>Batal</span>
+                                        </a>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -536,7 +659,14 @@ Catat Sewa Kendaraan || lemon
                              diselesaikan lewat telepon.
 
                              Seluruhnya dihitung Orcha — lihat catatan di
-                             $biaya. --}}
+                             $biaya.
+
+                             Tempatnya di DASAR borang, selebar penuh. Sempat
+                             dipindah ke kolom kanan supaya berdampingan dengan
+                             isian yang mengubahnya — jaraknya terukur turun
+                             dari 558px ke −74px — dan dikembalikan ke sini
+                             atas permintaan pemilik proyek, yang sudah melihat
+                             kedua bentuknya berdampingan. --}}
                         <div class="dsb-kartu k-12">
                             <div class="dsb-kartu-kepala">
                                 <div class="dsb-kartu-kepala-kiri">
@@ -607,7 +737,6 @@ Catat Sewa Kendaraan || lemon
                             </div>
                         </div>
 
-                    </div>
                 </form>
             @endif
     </div>

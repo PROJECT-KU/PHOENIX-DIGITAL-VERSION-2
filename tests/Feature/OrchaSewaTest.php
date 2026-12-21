@@ -1840,6 +1840,9 @@ test('peringatan bentrok TIDAK menghalangi pesanannya disimpan', function () {
         ->set('tanggalMulai', '2027-03-10')
         ->set('jamMulai', '08:00')
         ->set('lokasiAntar', 'Bandara YIA')
+        // Bawaannya bersopir, dan sejak itu tujuan ikut wajib — tanpa ini
+        // ujinya merah karena validasi, bukan karena peringatannya menghalang.
+        ->set('tujuan', 'Borobudur')
         ->set('nama', 'Bu Sari')
         ->set('whatsapp', '081234567890')
         ->call('simpan')

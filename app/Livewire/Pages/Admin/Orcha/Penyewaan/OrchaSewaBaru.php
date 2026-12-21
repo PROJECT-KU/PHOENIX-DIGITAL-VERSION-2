@@ -4,6 +4,8 @@ namespace App\Livewire\Pages\Admin\Orcha\Penyewaan;
 
 use App\Exceptions\OrchaTidakTerjangkau;
 use App\Livewire\Pages\Admin\Orcha\Concerns\MemanggilOrcha;
+use App\Support\NomorWa;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
@@ -207,6 +209,8 @@ class OrchaSewaBaru extends Component
             $this->satuan = array_key_first($satuan) ?? 'hari';
         }
 
+        $this->jepitDurasi();
+
         // Unit yang tidak boleh lepas kunci dipaksa bersopir di layar juga,
         // bukan cuma ditolak di server: pilihan yang pasti ditolak tidak
         // pantas ditawarkan.
@@ -216,6 +220,53 @@ class OrchaSewaBaru extends Component
 
         // Unit berganti, jawabannya berganti.
         $this->periksaBentrok();
+    }
+
+    /**
+     * Satuan sewa apa adanya dari Orcha: kunci => [label, satuan, maks].
+     *
+     * Dibaca dari /rujukan, TIDAK disalin ke sini. Batas lamanya (jam 23,
+     * paket 12 jam 2, hari 30) adalah aturan harga, dan aturan harga yang
+     * ditulis di dua tempat sudah pernah baru ketahuan berbeda
+     * berbulan-bulan kemudian di proyek ini.
+     *
+     * @return array<string, array{label: string, satuan: string, maks: int}>
+     */
+    public function satuanRinci(): array
+    {
+        $rinci = [];
+
+        foreach ($this->rujukan('satuan_sewa') as $kunci => $isi) {
+            $rinci[$kunci] = is_array($isi)
+                ? [
+                    'label' => (string) ($isi['label'] ?? $isi['satuan'] ?? $kunci),
+                    'satuan' => (string) ($isi['satuan'] ?? 'hari'),
+                    'maks' => (int) ($isi['maks'] ?? 30),
+                ]
+                : ['label' => (string) $isi, 'satuan' => 'hari', 'maks' => 30];
+        }
+
+        return $rinci;
+    }
+
+    /**
+     * Lama sewa terbesar untuk satuan yang sedang dipilih.
+     *
+     * Terukur sebelum batas ini dipakai: rentang 23 Des 08:00 sampai
+     * 24 Des 08:00 berharga Rp 350.000 bila dicatat "Per hari × 1" dan
+     * Rp 1.320.000 bila dicatat "Per jam × 24" — rentang yang sama persis,
+     * 3,8 kali lipat. Penyewa menelepon menyebut "24 jam" dan admin
+     * mengetikkannya apa adanya.
+     */
+    public function maksDurasi(): int
+    {
+        return $this->satuanRinci()[$this->satuan]['maks'] ?? 30;
+    }
+
+    /** Kata satuannya untuk ditempel di isian lama sewa: jam / hari / × 12 jam. */
+    public function kataSatuan(): string
+    {
+        return $this->satuanRinci()[$this->satuan]['satuan'] ?? 'hari';
     }
 
     /**
@@ -243,10 +294,8 @@ class OrchaSewaBaru extends Component
     {
         $sah = [];
 
-        foreach ($this->rujukan('satuan_sewa') as $kunci => $isi) {
-            $sah[$kunci] = is_array($isi)
-                ? (string) ($isi['label'] ?? $isi['satuan'] ?? $kunci)
-                : (string) $isi;
+        foreach ($this->satuanRinci() as $kunci => $isi) {
+            $sah[$kunci] = (string) ($isi['label'] ?? $kunci);
         }
 
         /*
@@ -300,7 +349,23 @@ class OrchaSewaBaru extends Component
 
     public function updatedSatuan(): void
     {
+        $this->jepitDurasi();
         $this->periksaBentrok();
+    }
+
+    /**
+     * Lama sewa dijepit ke batas satuannya.
+     *
+     * Dipanggil tiap satuannya berganti, bukan cuma divalidasi saat Simpan:
+     * "24" yang bertahan dari satuan jam akan ditolak dengan pesan yang
+     * menyebut angka yang tidak pernah dipilih admin — dan sepanjang itu
+     * panel perkiraan menggambar harga yang tidak bisa disimpan.
+     */
+    public function jepitDurasi(): void
+    {
+        if ((int) $this->durasi > $this->maksDurasi()) {
+            $this->durasi = (string) $this->maksDurasi();
+        }
     }
 
     /**
@@ -312,6 +377,20 @@ class OrchaSewaBaru extends Component
      * pilihan SEBELUMNYA di layar — dan angka lama yang terlihat masih segar
      * lebih buruk daripada tidak ada angka.
      */
+    /**
+     * Nomor dirapikan jadi 0812-3456-7890, apa pun cara admin menuliskannya.
+     *
+     * Bentuk bakunya milik Orcha (App\Support\NomorTelepon di sana, dan
+     * sejak sekarang controller-nya yang merapikan saat menyimpan). Yang
+     * dikerjakan di sini cuma menampilkannya lebih awal: admin membaca nomor
+     * yang sama dengan yang dibacakan penyewa, dan salah ketik terlihat
+     * sebelum Simpan ditekan, bukan sesudah.
+     */
+    public function updatedWhatsapp(): void
+    {
+        $this->whatsapp = NomorWa::rapi($this->whatsapp);
+    }
+
     public function updatedDenganSopir(): void
     {
         $this->periksaBentrok();
@@ -330,6 +409,7 @@ class OrchaSewaBaru extends Component
             $this->satuan = 'hari';
         }
 
+        $this->jepitDurasi();
         $this->periksaBentrok();
     }
 
@@ -407,12 +487,25 @@ class OrchaSewaBaru extends Component
             'unitId' => 'required',
             'transmisi' => 'required',
             'satuan' => 'required',
-            'durasi' => 'required|integer|min:1|max:30',
+            'durasi' => 'required|integer|min:1|max:'.$this->maksDurasi(),
             'tanggalMulai' => 'required|date',
             'jamMulai' => 'required|date_format:H:i',
             'lokasiAntar' => 'required|string|min:4|max:191',
             'nama' => 'required|string|min:3|max:120',
-            'whatsapp' => 'required|string|max:25',
+            'whatsapp' => ['required', 'string', 'max:25', fn ($a, $nilai, $gagal) => NomorWa::sah($nilai)
+                ? null
+                : $gagal('Nomor WhatsApp belum benar. Contoh: 0812-3456-7890.')],
+
+            /*
+             | Wajib pada sewa BERSOPIR, sama seperti borang publik dan sama
+             | seperti API-nya. Sewa bersopir tanpa tujuan adalah perintah
+             | jalan tanpa alamat: lembar serah terima dan sopirnya sama-sama
+             | tidak tahu ke mana.
+             */
+            'tujuan' => [
+                Rule::requiredIf(fn () => $this->denganSopir === 'ya'),
+                'nullable', 'string', 'min:3', 'max:191',
+            ],
             'email' => 'nullable|email|max:150',
             'catatan' => 'nullable|string|max:1000',
         ], [], [
@@ -420,13 +513,15 @@ class OrchaSewaBaru extends Component
             'tanggalMulai' => 'tanggal mulai',
             'jamMulai' => 'jam mulai',
             'lokasiAntar' => 'lokasi antar',
+            'tujuan' => 'tujuan perjalanan',
+            'durasi' => 'lama sewa',
         ]);
 
         try {
             $balasan = $this->orcha()->kirim('/penyewaan', [
                 'car_id' => (int) $this->unitId,
                 'nama' => $this->nama,
-                'whatsapp' => $this->whatsapp,
+                'whatsapp' => NomorWa::rapi($this->whatsapp),
                 'email' => $this->email ?: null,
                 'transmisi' => $this->transmisi,
                 'satuan' => $this->satuan,
@@ -474,6 +569,8 @@ class OrchaSewaBaru extends Component
             'daftarUnit' => $this->daftarUnit(),
             'unit' => $this->unitTerpilih(),
             'satuanPilihan' => $this->satuanTersedia(),
+            'maksDurasi' => $this->maksDurasi(),
+            'kataSatuan' => $this->kataSatuan(),
             'daftarStatus' => $this->rujukan('status_penyewaan'),
         ])->layout('livewire.layout.templateindex');
     }
