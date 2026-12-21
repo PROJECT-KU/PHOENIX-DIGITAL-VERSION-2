@@ -210,6 +210,29 @@ Sewa Kendaraan Masuk || lemon
         .sw-kaki { padding-top: 0; }
         .sw-tagihan { font-weight: 800; color: var(--dsb-tinta, #1c1f26); }
 
+        /* ===== Pilih banyak ===== */
+        .sw-tabel th.k-centang, .sw-tabel td.k-centang { width: 40px; min-width: 40px; text-align: center; }
+        .sw-centang-kotak { width: 17px; height: 17px; accent-color: #7c3aed; cursor: pointer; }
+
+        .sw-massal {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+            margin: 0 0 12px; padding: 11px 14px;
+            background: #faf8ff; border: 1px solid #ddd6fe; border-radius: 13px;
+        }
+        .sw-massal-jumlah { font-size: .84rem; font-weight: 800; color: #5b21b6; white-space: nowrap; }
+        .sw-massal-jumlah i.bi { margin-right: 5px; }
+        .sw-massal-pilih { width: auto; min-width: 150px; }
+
+        /* Keterangan mengambil sisa baris di layar lebar, dan turun sendiri
+           di layar sempit — bukan dipaksa sebaris sampai tombolnya tergencet. */
+        .sw-massal-ket { flex: 1 1 240px; min-width: 0; font-size: .76rem; color: #6b7280; line-height: 1.5; }
+
+        @media (max-width: 575.98px) {
+            .sw-massal { gap: 8px; }
+            .sw-massal-pilih { flex: 1 1 100%; }
+            .sw-massal-ket { flex-basis: 100%; }
+        }
+
         /* Keadaan uang di bawah angka tagihan: sebaris sendiri, sekecil meta
            barisnya. Sewarna dengan artinya, bukan sewarna semuanya — "Belum
            dibayar" yang sama kelabunya dengan "Lunas" berhenti terbaca. */
@@ -783,6 +806,55 @@ Sewa Kendaraan Masuk || lemon
                             </p>
                         </div>
                     @else
+                        {{-- ===== Bilah untuk yang dicentang =====
+
+                             Muncul hanya saat ada yang dicentang. Bilah yang
+                             selalu ada memakan tinggi di tiap kunjungan untuk
+                             pekerjaan yang jarang — dan di 390px itu mendorong
+                             baris pertama keluar pandangan.
+
+                             "Batal" sengaja TIDAK ada di pilihannya: tiap
+                             pembatalan sewa wajib menyebut sebabnya, dan sebab
+                             yang disalin dua puluh kali membuat rekap "Kenapa
+                             Sewa Batal" menghitung satu kejadian sebagai dua
+                             puluh — lalu dipakai menilai vendor. --}}
+                        @if ($dipilih !== [])
+                            <div class="sw-massal">
+                                <span class="sw-massal-jumlah">
+                                    <i class="bi bi-check2-square"></i>
+                                    {{ count($dipilih) }} pesanan dicentang
+                                </span>
+
+                                <select class="dsb-isian sw-isian-ringkas sw-massal-pilih"
+                                    wire:model="keadaanMassal"
+                                    aria-label="Keadaan untuk pesanan yang dicentang">
+                                    <option value="" @selected($keadaanMassal === '')>Jadikan…</option>
+                                    @foreach ($pilihanKeadaanMassal as $kunci => $label)
+                                        <option value="{{ $kunci }}" @selected($keadaanMassal === (string) $kunci)>{{ $label }}</option>
+                                    @endforeach
+                                </select>
+
+                                <button type="button" class="dsb-tombol is-utama"
+                                    wire:click="ubahKeadaanMassal" wire:target="ubahKeadaanMassal"
+                                    wire:loading.attr="disabled">
+                                    <i class="bi bi-check-lg"></i><span>Terapkan</span>
+                                </button>
+
+                                <button type="button" class="dsb-tombol is-lembut"
+                                    style="--ikon: #64748b" wire:click="kosongkanPilihan">
+                                    <i class="bi bi-x-lg"></i><span>Lepas semua</span>
+                                </button>
+
+                                {{-- Pesanan yang sudah batal tidak ikut berubah, dan
+                                     itu disebutkan SEBELUM ditekan — bukan cuma di
+                                     balasan sesudahnya. --}}
+                                <span class="sw-massal-ket">
+                                    Yang sudah batal dilewati. Membatalkan tetap satu per satu,
+                                    karena sebabnya harus disebut.
+                                </span>
+                            </div>
+                        @endif
+
                         <div class="dsb-tabel-bungkus sw-bungkus">
                             <table class="dsb-tabel sw-tabel">
                                 <thead>
@@ -795,6 +867,20 @@ Sewa Kendaraan Masuk || lemon
                                              kanan dan judul kolomnya ikut hilang. Keduanya
                                              memang satu hal — rentang pemakaian — dan
                                              dibaca begitu juga oleh orang. --}}
+                                        <th class="k-centang">
+                                            {{-- Mencentang SELURUH yang tampil, bukan
+                                                 seluruh hasil saringan: mencentang lintas
+                                                 halaman berarti admin menekan "terapkan"
+                                                 pada baris yang tidak pernah ia lihat. --}}
+                                            @php $idTampil = collect($daftar)->pluck('id')->all(); @endphp
+                                            <input type="checkbox" class="sw-centang-kotak"
+                                                aria-label="Centang semua yang tampil"
+                                                wire:click="pilihSemuaTampil({{ json_encode($idTampil) }})"
+                                                @checked($dipilih !== [] && count(array_diff(
+                                                    collect($idTampil)->map(fn ($i) => (string) $i)->all(),
+                                                    $dipilih
+                                                )) === 0)>
+                                        </th>
                                         <th>Penyewa</th>
                                         <th class="k-lebar">Kendaraan</th>
                                         <th class="k-sedang">Dipakai</th>
@@ -821,6 +907,12 @@ Sewa Kendaraan Masuk || lemon
                                         <tr wire:key="penyewaan-{{ $baris['id'] }}"
                                             @class(['is-tanda' => $telatBaris])
                                             @if ($telatBaris) style="--c: #dc2626" @endif>
+                                            <td class="k-centang" data-judul="Centang">
+                                                <input type="checkbox" class="sw-centang-kotak"
+                                                    value="{{ $baris['id'] }}" wire:model.live="dipilih"
+                                                    aria-label="Centang pesanan {{ $baris['kode'] }}">
+                                            </td>
+
                                             <td>
                                                 <a wire:navigate href="{{ $urlDetail }}" class="dsb-tabel-utama">
                                                     <span class="dsb-ikon is-kecil" style="--c: {{ $warnaIkon }}"><i class="bi bi-truck-front-fill"></i></span>

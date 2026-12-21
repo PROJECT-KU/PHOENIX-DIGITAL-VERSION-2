@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaPenyewaanDetail;
+use App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaPenyewaanList;
 use App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaSewaBaru;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
@@ -2936,4 +2937,230 @@ test('seluruh layar sewa memakai satu bahasa rupa, Bootstrap tidak tersisa', fun
 
         expect($isi)->not->toMatch('/class="[^"]*(form-control|form-select|btn btn-)/');
     }
+});
+
+/*
+ |--------------------------------------------------------------------------
+ | Keadaan massal
+ |--------------------------------------------------------------------------
+ */
+
+test('beberapa pesanan bisa dicentang lalu diubah keadaannya sekaligus', function () {
+    /*
+     | Di musim ramai dua puluh pesanan ditutup satu per satu, dan tiap
+     | pesanan berarti membuka halamannya, memilih keadaannya, menunggu
+     | balasannya.
+     */
+    Http::fake([
+        '*/penyewaan*' => Http::response([
+            'data' => [sewaUji(['id' => 1]), sewaUji(['id' => 2])],
+            'meta' => ['total' => 2, 'per_halaman' => 10, 'halaman' => 1, 'halaman_terakhir' => 1],
+        ]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanList::class)
+        ->set('dipilih', ['1', '2'])
+        ->set('keadaanMassal', 'selesai')
+        ->call('ubahKeadaanMassal')
+        // Centangnya dilepas sesudah tersimpan: centang yang bertahan
+        // membuat tekanan berikutnya mengenai baris yang sama lagi.
+        ->assertSet('dipilih', [])
+        ->assertSet('keadaanMassal', '');
+
+    Http::assertSent(fn ($r) => $r->method() === 'PATCH'
+        && str_contains($r->url(), '/penyewaan/status-massal')
+        && $r['id'] === [1, 2]
+        && $r['status'] === 'selesai');
+});
+
+test('MEMBATALKAN tidak ditawarkan sebagai keadaan massal', function () {
+    /*
+     | Tiap pembatalan sewa wajib menyebut sebabnya, dan sebab yang
+     | disalin dua puluh kali membuat rekap "Kenapa Sewa Batal"
+     | menghitung satu kejadian sebagai dua puluh — lalu dipakai menilai
+     | vendor.
+     */
+    Http::fake([
+        '*/rujukan*' => Http::response(['data' => [
+            'status_penyewaan' => ['baru' => 'Baru', 'selesai' => 'Selesai', 'batal' => 'Batal'],
+        ]]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $pilihan = Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanList::class)
+        ->instance()
+        ->pilihanKeadaanMassal();
+
+    expect($pilihan)->toHaveKey('selesai')->not->toHaveKey('batal');
+});
+
+test('tanpa centang atau tanpa keadaan, tidak ada yang dikirim', function () {
+    /*
+     | Permintaan tanpa satu pun id hampir selalu berarti centangnya
+     | hilang di jalan — dan diam-diam mengirimnya berarti admin mengira
+     | perubahannya tersimpan.
+     */
+    Http::fake(['*' => Http::response(['data' => [], 'meta' => []])]);
+
+    $komponen = Livewire::actingAs(adminPeserta())->test(OrchaPenyewaanList::class);
+
+    $komponen->call('ubahKeadaanMassal');
+    $komponen->set('dipilih', ['1'])->call('ubahKeadaanMassal');
+
+    Http::assertNotSent(fn ($r) => str_contains($r->url(), '/status-massal'));
+});
+
+test('bilah massal hanya muncul saat ada yang dicentang', function () {
+    /*
+     | Bilah yang selalu ada memakan tinggi di tiap kunjungan untuk
+     | pekerjaan yang jarang — dan di 390px itu mendorong baris pertama
+     | keluar pandangan.
+     */
+    Http::fake([
+        '*/penyewaan*' => Http::response([
+            'data' => [sewaUji(['id' => 1])],
+            'meta' => ['total' => 1, 'per_halaman' => 10, 'halaman' => 1, 'halaman_terakhir' => 1],
+        ]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $komponen = Livewire::actingAs(adminPeserta())->test(OrchaPenyewaanList::class);
+
+    expect($komponen->html())->not->toContain('pesanan dicentang');
+    expect($komponen->set('dipilih', ['1'])->html())->toContain('1 pesanan dicentang');
+});
+
+test('centang semua hanya mengenai baris yang TAMPIL', function () {
+    /*
+     | Mencentang seluruh hasil saringan lintas halaman berarti admin
+     | menekan "terapkan" pada baris yang tidak pernah ia lihat.
+     */
+    Http::fake(['*' => Http::response(['data' => [], 'meta' => []])]);
+
+    $komponen = Livewire::actingAs(adminPeserta())->test(OrchaPenyewaanList::class);
+
+    $komponen->call('pilihSemuaTampil', [1, 2])->assertSet('dipilih', ['1', '2']);
+    // Ditekan lagi = melepas, bukan menumpuk.
+    $komponen->call('pilihSemuaTampil', [1, 2])->assertSet('dipilih', []);
+});
+
+/*
+ |--------------------------------------------------------------------------
+ | Tautan bayar
+ |--------------------------------------------------------------------------
+ */
+
+test('tautan bayar dibuatkan lewat Orcha, dan URL-nya tergambar untuk DISALIN', function () {
+    /*
+     | Yang dikirim admin ke penyewa adalah tautannya, lewat percakapan
+     | WhatsApp yang sedang berjalan. Tombol "buka" yang cuma membuka
+     | halaman di tab admin tidak menolong sama sekali.
+     */
+    Http::fake([
+        '*/bayar-doku' => Http::response(['data' => [
+            'url' => 'https://bayar.example/inv/SW-0001',
+            'nominal_teks' => 'Rp 250.000',
+        ], 'pesan' => 'Halaman pembayaran dibuatkan.']),
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $html = Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaFormulirTautan')
+        ->call('buatkanTautan')
+        ->assertSet('borangTautan', false)
+        ->html();
+
+    expect($html)->toContain('https://bayar.example/inv/SW-0001')
+        ->toContain('Kirim lewat WhatsApp');
+
+    Http::assertSent(fn ($r) => $r->method() === 'POST'
+        && str_contains($r->url(), '/penyewaan/5/bayar-doku')
+        && $r['jenis'] === 'dp');
+});
+
+test('nominal "sebagian" yang melebihi sisa ditahan SEBELUM menembak Orcha', function () {
+    /*
+     | Penolakan Orcha datang sebagai toast sesudah satu perjalanan
+     | jaringan, dan admin yang sedang berbicara di telepon membacanya
+     | sebagai "sistemnya bermasalah". Yang di sini menempel pada
+     | isiannya dan menyebut angka yang berlaku.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji([
+            'tagihan' => ['sudah' => 200000, 'sisa' => 300000,
+                'sisa_teks' => 'Rp 300.000', 'lunas' => false],
+        ])]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaFormulirTautan')
+        ->set('tautanJenis', 'sebagian')
+        ->set('tautanNominal', '900.000')
+        ->call('buatkanTautan')
+        ->assertHasErrors('tautanNominal')
+        ->assertSet('borangTautan', true);
+
+    Http::assertNotSent(fn ($r) => str_contains($r->url(), '/bayar-doku'));
+});
+
+test('nominal hanya ditanyakan pada jenis "sebagian"', function () {
+    /*
+     | dp dan pelunasan nominalnya dihitung Orcha — dan memang harus
+     | begitu. Medan nominal yang ikut tampil di situ membuat admin
+     | menentukan sendiri besar uang mukanya, diam-diam.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $komponen = Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaFormulirTautan');
+
+    expect($komponen->html())->not->toContain('wire:model="tautanNominal"');
+
+    expect($komponen->set('tautanJenis', 'sebagian')->html())
+        ->toContain('wire:model="tautanNominal"');
+});
+
+test('tautan bayar tidak ditawarkan pada pesanan yang sudah lunas', function () {
+    /*
+     | Tidak ada yang bisa ditagih, dan tombol yang menolak sendiri
+     | sesudah ditekan adalah tombol yang tidak seharusnya ada.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji([
+            'tagihan' => ['sudah' => 500000, 'sisa' => 0, 'sisa_teks' => 'Rp 0', 'lunas' => true],
+        ])]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $html = Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->html();
+
+    expect($html)->not->toContain('Kirim tautan bayar');
+});
+
+test('penolakan Orcha membiarkan borang tautan terbuka', function () {
+    Http::fake([
+        '*/bayar-doku' => Http::response(['pesan' => 'Pembayaran lewat DOKU sedang tidak aktif di server ini.'], 422),
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaFormulirTautan')
+        ->call('buatkanTautan')
+        ->assertSet('borangTautan', true)
+        ->assertSet('tagihanTautan', []);
 });

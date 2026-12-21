@@ -895,3 +895,30 @@ tergulir di dalam `.dsb-tabel-bungkus`/`.table-responsive`, bukan melebarkan hal
   pernah dibuka tetap harus dirawat.
 - Daftar pesanan batal satu per satu. Sudah ada di layar Penyewaan dengan saringan
   status; layar rekap menjawab "kenapa", bukan "yang mana".
+
+## Bilah "pilih banyak" di daftar sewa belum terukur di peramban
+
+[RINGAN] resources/views/livewire/pages/admin/orcha/penyewaan/index.blade.php — bilah
+massal muncul hanya sesudah ada baris yang dicentang, jadi tidak ada URL yang
+merendernya.
+  Munculkan: PRATINJAU=1 lalu coba tukar badan komponen daftar, seperti yang dipakai
+             panel pembatalan.
+  Terjadi:   isi komponen daftar BERBEDA antara Livewire::test() dan GET halaman
+             sungguhan — paginasinya menulis URL permintaan — jadi potongannya tidak
+             pernah ketemu dan pratinjaunya gagal ditulis.
+  Seharusnya: tata letaknya terukur di 390/768/1440 seperti layar sewa lainnya.
+  Rugi:      tampilan saja. Bilahnya flex-wrap dengan aturan 575.98px, jadi risikonya
+             kecil — tetapi JANGAN menyatakannya "rapi" sampai terukur.
+
+## Batas berkas pratinjau yang badan komponennya ditukar
+
+[CATATAN] tests/Feature/PratinjauSewaBayarTest.php — sdTukarKomponen() mempertahankan
+tag akar halaman, jadi wire:snapshot di situ tetap keadaan TERTUTUP. Di peramban,
+Livewire mengikat wire:model lalu MENGOSONGKAN tiap medan yang menurut snapshot itu
+kosong.
+  Akibatnya: berkas sewa-batal.html dan sewa-tautan.html sah dipakai mengukur TATA
+             LETAK, dan TIDAK sah dipakai menjawab "apakah medan ini tergambar terisi".
+  Untuk pertanyaan itu: pakai halaman sungguhan, seperti ?ubah=1 dan ?bayar=1.
+  Sudah menggigit sekali: borang ubah tergambar KOSONG di tangkapan 1440px padahal
+  berkasnya berisi value="Budi Santoso", dan ketujuh angka tetap nol karena kotaknya
+  memang ada, cuma hampa.

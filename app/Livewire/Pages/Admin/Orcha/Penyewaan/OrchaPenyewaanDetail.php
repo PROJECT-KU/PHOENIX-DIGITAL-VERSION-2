@@ -427,6 +427,100 @@ class OrchaPenyewaanDetail extends Component
     /** @var array<string, string> */
     public array $batal = ['alasan' => '', 'catatan' => ''];
 
+    /* ---- Tautan bayar: penyewa membayar sendiri, tanpa transfer manual ---- */
+
+    /**
+     * Alurnya nyata dan sudah berjalan tanpa alat: penyewa bertanya lewat
+     * WhatsApp, admin menjawab "transfer ke rekening ini", penyewa
+     * mengirim tangkapan layarnya, dan admin mencocokkannya sendiri
+     * dengan mutasi rekening. Tiga langkah terakhir itulah yang paling
+     * sering gagal.
+     *
+     * Mesinnya (MulaiPembayaranDoku) sudah menerima pesanan sewa sejak
+     * lama; yang belum ada cuma pintunya.
+     */
+    public bool $borangTautan = false;
+
+    public string $tautanJenis = 'dp';
+
+    public string $tautanNominal = '';
+
+    /** @var array<string, mixed> */
+    public array $tagihanTautan = [];
+
+    public function bukaFormulirTautan(): void
+    {
+        $this->tautanJenis = 'dp';
+        $this->tautanNominal = '';
+        $this->resetValidation();
+        $this->borangTautan = true;
+    }
+
+    public function tutupFormulirTautan(): void
+    {
+        $this->borangTautan = false;
+        $this->resetValidation();
+    }
+
+    public function buatkanTautan(): void
+    {
+        $this->validate([
+            'tautanJenis' => 'required|in:dp,pelunasan,sebagian',
+        ], [], ['tautanJenis' => 'jenis pembayaran']);
+
+        $isi = ['jenis' => $this->tautanJenis];
+
+        if ($this->tautanJenis === 'sebagian') {
+            $nominal = $this->angkaDari($this->tautanNominal);
+            $sisa = (int) ($this->data['tagihan']['sisa'] ?? 0);
+
+            /*
+             | Dijaga DI SINI juga, walau Orcha menolaknya sendiri.
+             |
+             | Bukan pengulangan sia-sia: penolakan Orcha datang sebagai
+             | toast sesudah satu perjalanan jaringan, dan admin yang
+             | sedang berbicara di telepon membacanya sebagai "sistemnya
+             | bermasalah". Yang di sini menempel pada isiannya, menyebut
+             | angka yang berlaku, dan muncul sebelum ada yang menunggu.
+             |
+             | Yang berwenang tetap Orcha: ia yang tahu sisa tagihan
+             | sebenarnya, termasuk pembayaran yang masuk semenit lalu
+             | dari layar lain.
+             */
+            if ($nominal < 1000) {
+                $this->addError('tautanNominal', 'Sebutkan berapa yang mau ditagih, minimal Rp 1.000.');
+
+                return;
+            }
+
+            if ($sisa > 0 && $nominal > $sisa) {
+                $this->addError('tautanNominal',
+                    'Lebih besar daripada sisa tagihan ('.$this->keRupiah($sisa).'). '
+                    .'Kalau memang mau menagih seluruhnya, pilih pelunasan.');
+
+                return;
+            }
+
+            $isi['nominal'] = $nominal;
+        }
+
+        try {
+            $hasil = $this->orcha()->kirim("/penyewaan/{$this->penyewaanId}/bayar-doku", $isi);
+        } catch (OrchaTidakTerjangkau $e) {
+            // Borangnya TETAP terbuka, dengan alasan yang sama seperti di
+            // borang ubah: ditutup, admin kehilangan apa yang diketiknya.
+            $this->dispatch('toast-error', message: $e->getMessage());
+
+            return;
+        }
+
+        $this->tagihanTautan = $hasil['data'] ?? [];
+        $this->borangTautan = false;
+
+        $this->dispatch('order-updated',
+            message: $hasil['pesan'] ?? 'Halaman pembayaran dibuatkan.');
+    }
+
     /* ---- Borang "ubah pesanan": jadwal, harga, dan penyewanya ---- */
 
     /**

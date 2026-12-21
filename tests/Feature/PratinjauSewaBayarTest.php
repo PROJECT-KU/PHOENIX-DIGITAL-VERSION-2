@@ -56,33 +56,35 @@ function sewaPratinjau(array $ubah = []): array
 }
 
 /**
- * Tukar SELURUH elemen komponen — tag akarnya ikut.
+ * Tukar ISI komponen di dalam halaman penuh — tag akarnya DIPERTAHANKAN.
  *
- * Mengganti isinya saja sudah dicoba dan SALAH, dan salahnya sulit
- * terlihat: tag akar membawa wire:snapshot keadaan TERTUTUP, jadi di
- * peramban Livewire menghidrasi dari situ dan mengosongkan kembali tiap
- * medan yang wire:model-nya menunjuk properti yang (menurut snapshot itu)
- * masih kosong. Hasilnya borang yang di berkas statisnya berisi
- * value="Budi Santoso" tergambar KOSONG di tangkapan layar — dan ketujuh
- * angka tetap nol, karena kotaknya memang ada, cuma hampa.
+ * Dipakai panel yang hanya muncul sesudah sebuah PERBUATAN, jadi tidak
+ * ada URL yang merendernya.
+ *
+ * Tag akarnya sengaja tidak ikut ditukar, walau itu berarti wire:snapshot
+ * di situ tetap keadaan TERTUTUP. Menukarnya seluruh elemen sudah dicoba
+ * dan lebih buruk: html() dari Livewire::test() tidak membawa
+ * wire:snapshot sama sekali, jadi di peramban Livewire tidak menemukan
+ * snapshot apa pun dan MELEMPAR — alat ukur menandainya TIDAK SAH.
+ *
+ * BATAS yang harus diingat saat memakai berkasnya: karena snapshot-nya
+ * tertutup, tiap medan ber-wire:model akan DIKOSONGKAN saat Livewire
+ * mengikat di peramban. Jadi berkas hasilnya sah dipakai mengukur TATA
+ * LETAK, dan TIDAK sah dipakai menjawab "apakah medan ini tergambar
+ * terisi". Untuk pertanyaan itu pakai halaman sungguhan, seperti ?ubah=1.
  */
 function sdTukarKomponen(string $penuh, string $tutup, string $buka): string
 {
     $tutup = trim($tutup);
     $buka = trim($buka);
 
-    // Isinya saja dipakai untuk MENCARI; yang ditukar tetap seluruh elemen.
-    $inti = substr($tutup, strpos($tutup, '>') + 1, -strlen('</div>'));
+    $isi = fn (string $html) => substr($html, strpos($html, '>') + 1, -strlen('</div>'));
 
-    expect(substr_count($penuh, $inti))->toBe(1);
+    $sebelum = $isi($tutup);
 
-    $i = strpos($penuh, $inti);
-    $awal = strrpos(substr($penuh, 0, $i), '<div');
-    $akhir = $i + strlen($inti) + strlen('</div>');
+    expect(substr_count($penuh, $sebelum))->toBe(1);
 
-    expect($awal)->not->toBeFalse();
-
-    return substr($penuh, 0, $awal).$buka.substr($penuh, $akhir);
+    return str_replace($sebelum, $isi($buka), $penuh);
 }
 
 test('tulis pratinjau detail sewa', function (string $nama, string $tanya) {
@@ -427,4 +429,64 @@ test('tulis pratinjau borang ubah pesanan', function () {
         // Snapshot akarnya menyebut borangnya TERBUKA — itu yang membuat
         // Livewire tidak mengosongkannya lagi di peramban.
         ->not->toContain('borangUbah&quot;:false');
+});
+
+/*
+ | Bilah massal BELUM bisa dipratinjau, dan itu disengaja dicatat.
+ |
+ | Ia muncul hanya sesudah ada baris yang dicentang, jadi tidak ada URL
+ | yang merendernya — dan penukaran badan komponen yang dipakai panel
+ | pembatalan tidak bisa dipakai di sini: isi komponen daftar BERBEDA
+ | antara Livewire::test() dan GET halaman sungguhan (paginasinya menulis
+ | URL permintaan), jadi potongannya tidak pernah ketemu.
+ |
+ | Akibatnya tata letak bilah itu belum pernah diukur di peramban.
+ | Tercatat di docs/RENCANA.md; jangan menyatakannya "rapi" sampai
+ | terukur.
+ */
+
+test('tulis pratinjau tautan bayar', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    Http::fake([
+        '*/bayar-doku' => Http::response(['data' => [
+            'url' => 'https://bayar.orchajourney.com/inv/SW-0001-A7K3',
+            'nominal_teks' => 'Rp 250.000',
+        ], 'pesan' => 'Halaman pembayaran dibuatkan.']),
+        '*/penyewaan/5*' => Http::response(['data' => sewaPratinjau([
+            'nama' => 'Budi Santoso', 'whatsapp' => '081234567890',
+            'vendor' => ['id' => 2, 'nama' => 'CV Rejeki Transport', 'whatsapp' => '0813'],
+            'vendor_ditentukan' => true, 'modal' => 350000,
+        ])]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $tutup = Livewire::actingAs(adminPeserta())
+        ->test(\App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaPenyewaanDetail::class, ['penyewaan' => 5]);
+
+    $buka = Livewire::actingAs(adminPeserta())
+        ->test(\App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaFormulirTautan')
+        ->call('buatkanTautan');
+
+    $penuh = $this->actingAs(adminPeserta())
+        ->get('/admin/orcha/penyewaan/5')->assertOk()->getContent();
+
+    expect($penuh)->toContain('livewire.js');
+
+    $dir = public_path('pratinjau');
+    is_dir($dir) || mkdir($dir, 0775, true);
+
+    file_put_contents(
+        $dir.'/sewa-tautan.html',
+        str_replace(
+            'http://localhost/',
+            rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
+            sdTukarKomponen($penuh, $tutup->html(), $buka->html())
+        )
+    );
+
+    expect(file_get_contents($dir.'/sewa-tautan.html'))->toContain('bayar.orchajourney.com');
 });

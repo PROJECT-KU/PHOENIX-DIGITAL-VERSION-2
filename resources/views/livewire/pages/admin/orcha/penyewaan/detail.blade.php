@@ -176,6 +176,17 @@ Detail Sewa Kendaraan || lemon
             .sw-detail .sw-tab-pendek { display: inline; }
         }
 
+        /* ===== Tautan bayar ===== */
+        .sw-detail .sw-tautan-borang { margin-top: 14px; padding-top: 14px; border-top: 1px solid #eef2f7; }
+        .sw-detail .sw-tautan-jadi { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; }
+        .sw-detail .sw-tautan-url {
+            margin-top: 7px; padding: 8px 11px; border-radius: 9px;
+            background: #fff; border: 1px solid #e6eaf1;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: .76rem; word-break: break-all; line-height: 1.6;
+        }
+        .sw-detail .sw-tautan-kirim { margin-top: 10px; }
+
         /* ===== Panel ubah pesanan ===== */
         .sw-detail .sw-ubah { margin-bottom: 16px; }
         .sw-detail .sw-pisah-ubah { margin: 2px 0 0; border: 0; border-top: 1px solid #eef2f7; }
@@ -1807,10 +1818,106 @@ Detail Sewa Kendaraan || lemon
                                     Tagihannya sudah tertutup. Pembayaran tambahan tetap bisa dicatat.
                                 @endif
                             </p>
+                            {{-- Dua tombol, dua pekerjaan yang berbeda arah:
+                                 "Catat" untuk uang yang SUDAH masuk, "Kirim tautan"
+                                 untuk uang yang belum. Tautan sengaja is-lembut —
+                                 satu tindakan utama per layar, dan yang paling
+                                 sering tetap mencatat uang yang sudah diterima. --}}
+                            @if ($sisaSewa > 0)
+                                <button type="button" class="dsb-tombol is-lembut"
+                                    style="--ikon: #0284c7" wire:click="bukaFormulirTautan">
+                                    <i class="bi bi-link-45deg"></i><span>Kirim tautan bayar</span>
+                                </button>
+                            @endif
+
                             <button type="button" class="dsb-tombol is-utama" wire:click="bukaFormulirBayar">
                                 <i class="bi bi-cash-coin"></i><span>Catat pembayaran</span>
                             </button>
                         </div>
+
+                        {{-- ===== Borang tautan bayar ===== --}}
+                        @if ($borangTautan)
+                            <div class="sw-tautan-borang">
+                                <div class="row g-3">
+                                    <div class="col-12 col-lg-5">
+                                        <label class="dsb-label">Yang ditagih <span class="dsb-wajib">*</span></label>
+                                        <select class="dsb-isian" wire:model.live="tautanJenis">
+                                            @foreach ([
+                                                'dp' => 'Uang muka (DP)',
+                                                'pelunasan' => 'Pelunasan — seluruh sisanya',
+                                                'sebagian' => 'Sebagian — saya sebutkan sendiri',
+                                            ] as $kunci => $label)
+                                                <option value="{{ $kunci }}" @selected($tautanJenis === $kunci)>{{ $label }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+
+                                    @if ($tautanJenis === 'sebagian')
+                                        <div class="col-12 col-lg-4">
+                                            <label class="dsb-label">Nominal <span class="dsb-wajib">*</span></label>
+                                            <input type="text" inputmode="numeric"
+                                                class="dsb-isian @error('tautanNominal') is-galat @enderror"
+                                                wire:model="tautanNominal" value="{{ $tautanNominal }}"
+                                                placeholder="mis. 250.000">
+                                            @error('tautanNominal')<div class="dsb-galat">{{ $message }}</div>@enderror
+                                        </div>
+                                    @endif
+
+                                    <div class="col-12 sw-kaki-borang">
+                                        <p class="sw-kaki-ket">
+                                            Tidak ada uang yang berpindah di sini — yang dibuat halaman
+                                            bayarnya. Pembayarannya tercatat sendiri begitu penyewa
+                                            menyelesaikannya.
+                                        </p>
+                                        <div class="sw-kaki-aksi">
+                                            <button type="button" class="dsb-tombol is-lembut"
+                                                style="--ikon: #64748b" wire:click="tutupFormulirTautan">
+                                                <i class="bi bi-x-lg"></i><span>Batal</span>
+                                            </button>
+                                            <button type="button" class="dsb-tombol is-utama"
+                                                wire:click="buatkanTautan" wire:target="buatkanTautan"
+                                                wire:loading.attr="disabled">
+                                                <span wire:loading.remove wire:target="buatkanTautan" class="sw-lipat">
+                                                    <i class="bi bi-link-45deg"></i><span>Buatkan tautannya</span>
+                                                </span>
+                                                {{-- Tanpa kelas — lihat catatan .sw-lipat di gayanya. --}}
+                                                <span wire:loading wire:target="buatkanTautan">
+                                                    <span class="spinner-border spinner-border-sm me-2" role="status"
+                                                        aria-hidden="true"></span>Membuatkan…
+                                                </span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        @endif
+
+                        {{-- ===== Tautan yang sudah jadi =====
+
+                             Tautannya ditampilkan SEBAGAI TEKS yang bisa disalin,
+                             bukan cuma tombol "buka". Yang dikirim admin ke penyewa
+                             adalah tautannya, lewat percakapan yang sedang berjalan —
+                             tombol yang membuka halaman di tab admin tidak menolong
+                             sama sekali. --}}
+                        @if ($tagihanTautan)
+                            <div class="orcha-alasan orcha-alasan-tenang sw-tautan-jadi">
+                                <i class="bi bi-link-45deg"></i>
+                                <div>
+                                    <strong>Halaman bayarnya siap.</strong>
+                                    @if ($tagihanTautan['nominal_teks'] ?? null)
+                                        <span>Menagih {{ $tagihanTautan['nominal_teks'] }}.</span>
+                                    @endif
+                                    @if ($tagihanTautan['url'] ?? null)
+                                        <div class="sw-tautan-url">{{ $tagihanTautan['url'] }}</div>
+                                        <a href="{{ $this->tautanWa('Halo, ini tautan untuk membayar sewanya: '.$tagihanTautan['url']) }}"
+                                            target="_blank" rel="noopener"
+                                            class="dsb-tombol is-aman sw-tautan-kirim">
+                                            <i class="bi bi-whatsapp"></i><span>Kirim lewat WhatsApp</span>
+                                        </a>
+                                    @endif
+                                </div>
+                            </div>
+                        @endif
                     @else
                         <div class="sw-bayar-borang">
                             <div class="row g-3">

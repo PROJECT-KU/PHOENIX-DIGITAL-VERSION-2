@@ -200,6 +200,96 @@ class OrchaPenyewaanList extends Component
             || $this->urut !== 'terbaru';
     }
 
+    /* ---- Mencentang beberapa baris sekaligus ---- */
+
+    /**
+     * Id baris yang sedang dicentang.
+     *
+     * String, bukan int: nilai checkbox di HTML selalu string, dan
+     * in_array() yang ketat pada larik campuran akan diam-diam gagal
+     * mengenali baris yang justru sedang dicentang.
+     *
+     * @var array<int, string>
+     */
+    public array $dipilih = [];
+
+    public string $keadaanMassal = '';
+
+    public function updatedDipilih(): void
+    {
+        if ($this->dipilih === []) {
+            $this->keadaanMassal = '';
+        }
+    }
+
+    /**
+     * Centang/lepas SELURUH baris yang sedang tampil.
+     *
+     * Yang tampil, bukan yang ada: mencentang seluruh hasil saringan
+     * lintas halaman berarti admin menekan "ubah" pada baris yang tidak
+     * pernah ia lihat.
+     *
+     * @param  array<int, mixed>  $id
+     */
+    public function pilihSemuaTampil(array $id): void
+    {
+        $semua = collect($id)->map(fn ($satu) => (string) $satu)->values()->all();
+
+        $this->dipilih = count(array_diff($semua, $this->dipilih)) === 0
+            ? array_values(array_diff($this->dipilih, $semua))
+            : array_values(array_unique(array_merge($this->dipilih, $semua)));
+
+        if ($this->dipilih === []) {
+            $this->keadaanMassal = '';
+        }
+    }
+
+    public function kosongkanPilihan(): void
+    {
+        $this->dipilih = [];
+        $this->keadaanMassal = '';
+    }
+
+    /**
+     * Keadaan yang boleh diberikan ke banyak pesanan sekaligus.
+     *
+     * 'batal' DIBUANG, dan itu bukan kehati-hatian berlebihan: tiap
+     * pembatalan sewa wajib menyebut sebabnya, dan sebab yang disalin dua
+     * puluh kali membuat rekap "Kenapa Sewa Batal" menghitung satu
+     * kejadian sebagai dua puluh — lalu dipakai menilai vendor.
+     *
+     * @return array<string, string>
+     */
+    public function pilihanKeadaanMassal(): array
+    {
+        return collect($this->rujukan('status_penyewaan'))
+            ->reject(fn ($label, $kunci) => $kunci === 'batal')
+            ->all();
+    }
+
+    public function ubahKeadaanMassal(): void
+    {
+        if ($this->dipilih === []) {
+            $this->dispatch('toast-error', message: 'Belum ada pesanan yang dicentang.');
+
+            return;
+        }
+
+        if ($this->keadaanMassal === '') {
+            $this->dispatch('toast-error', message: 'Pilih dulu keadaan yang mau diberikan.');
+
+            return;
+        }
+
+        $this->kirimPerubahan('/penyewaan/status-massal', [
+            'id' => collect($this->dipilih)->map(fn ($id) => (int) $id)->all(),
+            'status' => $this->keadaanMassal,
+        ], 'Keadaan pesanan yang dicentang diperbarui.');
+
+        $this->dipilih = [];
+        $this->keadaanMassal = '';
+    }
+
     public function ubahStatus(int $id, string $status): void
     {
         $this->kirimPerubahan("/penyewaan/{$id}/status", ['status' => $status], 'Status pemesanan sewa diperbarui di Orcha.');
@@ -223,6 +313,7 @@ class OrchaPenyewaanList extends Component
         $meta = $hasil['meta'] ?? [];
 
         return view('livewire.pages.admin.orcha.penyewaan.index', [
+            'pilihanKeadaanMassal' => $this->pilihanKeadaanMassal(),
             'daftar' => $hasil['data'] ?? [],
             'meta' => $meta,
             'pilihanStatus' => $this->rujukan('status_penyewaan'),

@@ -182,11 +182,19 @@ test('bersihkan saringan mengembalikan tab ke Semua', function () {
         ->assertSet('cari', '');
 });
 
-test('tabelnya enam kolom, dan tanggal mulai & kembali jadi satu', function () {
+test('kolom datanya tetap enam, dan tanggal mulai & kembali jadi satu', function () {
     /*
-     | Tujuh kolom membuat tabelnya lebih lebar daripada kartunya: terukur pada
-     | 1440px, tombol Aksi terpotong di tepi kanan dan judul kolomnya ikut
-     | hilang. Mulai dan kembali memang satu hal — rentang pemakaian.
+     | Tujuh kolom DATA membuat tabelnya lebih lebar daripada kartunya:
+     | terukur pada 1440px, tombol Aksi terpotong di tepi kanan dan judul
+     | kolomnya ikut hilang. Mulai dan kembali memang satu hal — rentang
+     | pemakaian.
+     |
+     | Angkanya naik jadi tujuh <th> sejak ada kolom centang, dan itu BUKAN
+     | pelonggaran aturan di atas: kolom centang lebarnya dipatok 40px dan
+     | tidak memuat teks, jadi ia tidak ikut berebut lebar dengan kolom yang
+     | isinya kalimat. Yang dijaga tetap jumlah kolom DATA-nya — karena itu
+     | kolom centang dikecualikan dengan menyebut kelasnya, bukan dengan
+     | menaikkan angkanya begitu saja.
      */
     $html = Livewire::actingAs(swAdmin())->test(OrchaPenyewaanList::class)->html();
 
@@ -194,7 +202,13 @@ test('tabelnya enam kolom, dan tanggal mulai & kembali jadi satu', function () {
 
     // '<th>' dan '<th ', bukan '<th' telanjang: yang terakhir ikut
     // menghitung '<thead>' itu sendiri.
-    expect(preg_match_all('/<th[ >]/', $thead))->toBe(6);
+    $semua = preg_match_all('/<th[ >]/', $thead);
+    $centang = preg_match_all('/<th class="k-centang"/', $thead);
+
+    // Kolom centangnya memang ADA — tanpa baris ini, menghapusnya membuat
+    // penjaga ini lolos lagi dengan enam, tanpa satu pun yang merah.
+    expect($centang)->toBe(1);
+    expect($semua - $centang)->toBe(6);
     expect($thead)->toContain('Dipakai');
     expect($thead)->not->toContain('>Mulai<');
 });
