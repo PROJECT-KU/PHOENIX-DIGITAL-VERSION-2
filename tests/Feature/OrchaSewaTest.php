@@ -811,7 +811,7 @@ test('kotak jaminan memanjang mengikuti kolom sebelahnya, tidak menyisakan luban
     // Kotaknya textarea, bukan input sebaris: jaminan jarang satu barang, dan
     // "KTP asli + fotokopi KK + STNK" pada satu baris harus digeser untuk
     // dibaca ulang — padahal ini daftar yang dicocokkan saat unit kembali.
-    expect($sumber)->toContain('<textarea class="form-control" rows="3" wire:model="jaminan"')
+    expect($sumber)->toContain('<textarea class="dsb-isian" rows="3" wire:model="jaminan"')
         ->not->toContain('<input type="text" class="form-control" placeholder="Mis. KTP asli + fotokopi KK"');
 
     /*
@@ -820,7 +820,7 @@ test('kotak jaminan memanjang mengikuti kolom sebelahnya, tidak menyisakan luban
      | begitu ada satu baris lagi di kolom kanan.
      */
     preg_match('/\.sw-serah \.sw-jaminan-kiri \{(.*?)\}/s', $sumber, $kolom);
-    preg_match('/\.sw-serah \.sw-jaminan-kiri textarea\.form-control \{(.*?)\}/s', $sumber, $kotak);
+    preg_match('/\.sw-serah \.sw-jaminan-kiri textarea\.dsb-isian \{(.*?)\}/s', $sumber, $kotak);
 
     expect($kolom[1] ?? '')->not->toBeEmpty()
         ->toContain('display: flex')->toContain('flex-direction: column');
@@ -1071,7 +1071,7 @@ test('catatan denda diberi ruang — ia kalimat yang dibacakan, bukan keterangan
      | yang sudah ditulis — tepat sebelum membacakannya kepada orang yang
      | sedang berdiri menunggu di loket.
      */
-    expect($sumber)->toContain('<textarea rows="4" class="form-control sw-catatan-denda"')
+    expect($sumber)->toContain('<textarea rows="4" class="dsb-isian sw-catatan-denda"')
         ->not->toContain('<textarea rows="2" class="form-control" wire:model="catatanDenda"');
 
     preg_match('/\.sw-serah \.sw-catatan-denda \{(.*?)\}/s', $sumber, $c);
@@ -2174,4 +2174,93 @@ test('nama tab panjang baru dipakai saat kolomnya memang memuatnya', function ()
     expect($aturanTab[0])
         ->toContain('.sw-detail .sw-tab-panjang { display: none; }')
         ->toContain('.sw-detail .sw-tab-pendek { display: inline; }');
+});
+
+test('seluruh layar sewa memakai satu bahasa rupa, bukan tiga', function () {
+    /*
+     | Daftar → Catat Sewa → Detail → Serah Terima adalah SATU pekerjaan, dan
+     | sebelum ini tiga rupa: kartu Bootstrap polos di Catat Sewa, isian 38px
+     | di sebelah isian 40px, dan tombol yang bentuknya berubah tiap halaman.
+     | Admin awam membaca perbedaan rupa sebagai perbedaan fungsi.
+     |
+     | Yang dilarang di sini bukan Bootstrap seluruhnya — grid .row/.col masih
+     | dipakai di semua layar dsb — melainkan medan, label, kartu, dan tombol
+     | yang punya padanan dsb-*.
+     */
+    $layar = [
+        'penyewaan/sewa-baru.blade.php',
+        'penyewaan/serah-terima.blade.php',
+        'penyewaan/detail.blade.php',
+    ];
+
+    $nakal = [];
+
+    foreach ($layar as $berkas) {
+        $isi = file_get_contents(resource_path('views/livewire/pages/admin/orcha/'.$berkas));
+
+        // Komentar dibuang: beberapa menyebut bentuk lamanya sebagai sejarah.
+        $isi = preg_replace('/\{\{--.*?--\}\}/s', '', $isi);
+
+        foreach (['form-control', 'form-select', 'form-label', 'form-text'] as $kelas) {
+            if (str_contains($isi, 'class="'.$kelas) || str_contains($isi, ' '.$kelas.'"')) {
+                $nakal[] = $berkas.' → '.$kelas;
+            }
+        }
+
+        if (preg_match('/class="[^"]*\bbtn btn-/', $isi)) {
+            $nakal[] = $berkas.' → btn btn-*';
+        }
+
+        if (preg_match('/class="card border-0/', $isi)) {
+            $nakal[] = $berkas.' → kartu Bootstrap';
+        }
+
+        /*
+         | .dsb-label sudah menetapkan ukuran (.8rem) dan bobot (700).
+         | .small / .fw-semibold Bootstrap di sebelahnya menimpanya dengan
+         | angka yang berbeda tipis, dan labelnya berhenti sama dengan label
+         | di layar sebelahnya — persis perbedaan yang sedang dihilangkan.
+         */
+        if (preg_match('/class="dsb-label (?:small|fw-)/', $isi)) {
+            $nakal[] = $berkas.' → dsb-label ditimpa utilitas Bootstrap';
+        }
+    }
+
+    expect($nakal)->toBe([]);
+
+    // Dan dsb-nya memang dipakai, bukan cuma Bootstrap yang dibuang.
+    $baru = file_get_contents(
+        resource_path('views/livewire/pages/admin/orcha/penyewaan/sewa-baru.blade.php')
+    );
+
+    expect($baru)
+        ->toContain("@include('livewire.pages.admin.partials.dasbor-gaya')")
+        ->toContain('class="dsb sw-baru"')
+        ->toContain('class="dsb-kartu k-7"')
+        ->toContain('class="dsb-tombol is-utama"')
+        ->and(substr_count($baru, 'class="dsb-isian"'))->toBeGreaterThan(9)
+        ->and(substr_count($baru, 'class="dsb-label"'))->toBeGreaterThan(9);
+});
+
+test('medan Catat Sewa tergambar terisi sesudah Livewire memulihkan isiannya', function () {
+    /*
+     | Sama seperti borang bayar di Detail Sewa: Livewire TIDAK menuliskan
+     | nilai awal sebuah medan. Di layar ini akibatnya lebih jauh — admin
+     | yang borangnya ditolak validasi melihat seluruh isian kosong kembali
+     | dan mengetik ulang sepuluh medan, atau menyerah dan mencatat sewanya
+     | di kertas.
+     */
+    $sumber = file_get_contents(
+        resource_path('views/livewire/pages/admin/orcha/penyewaan/sewa-baru.blade.php')
+    );
+
+    foreach (['nama', 'whatsapp', 'email', 'lokasiAntar', 'durasi', 'tanggalMulai', 'jamMulai'] as $medan) {
+        expect($sumber)->toMatch('/wire:model(?:\.[a-z]+)?="'.$medan.'"[^>]*value="\{\{ \$'.$medan.' \}\}"/s');
+    }
+
+    // Kotak berbaris banyak memakai ISINYA, bukan atribut value.
+    expect($sumber)->toContain('wire:model="catatan">{{ $catatan }}</textarea>');
+
+    // Kotak centang punya @checked; tanpa itu ia selalu tergambar kosong.
+    expect($sumber)->toContain('@checked($luarKota)');
 });

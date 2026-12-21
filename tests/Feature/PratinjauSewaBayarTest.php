@@ -110,3 +110,60 @@ test('tulis pratinjau detail sewa', function (string $nama, string $tanya) {
     'borang tertutup' => ['tutup', ''],
     'borang bayar terbuka' => ['bayar', '?bayar=1'],
 ]);
+
+test('tulis pratinjau layar sewa lainnya', function (string $nama, string $alamat) {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    $sewa = sewaPratinjau([
+        'vendor' => ['id' => 2, 'nama' => 'CV Rejeki Transport', 'whatsapp' => '0813'],
+        'vendor_ditentukan' => true, 'modal' => 350000,
+        'kilometer_awal' => 84120, 'diserahkan_pada' => '2026-08-26T08:00:00+07:00',
+        'kondisi_awal' => ['bodi_depan' => 'baik', 'ban_depan' => 'baik'],
+        'kondisi_akhir' => ['bodi_depan' => 'lecet'],
+        'kerusakan_baru' => [['bagian' => 'Bodi depan', 'dari' => 'Baik', 'jadi' => 'Lecet / minor',
+            'kunci' => 'bodi_depan', 'tarif' => 250000]],
+    ]);
+
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => $sewa]),
+        '*/penyewaan*' => Http::response(['data' => [$sewa], 'meta' => []]),
+        '*/kendaraan*' => Http::response(['data' => [
+            ['id' => 1, 'nama' => 'Toyota Avanza', 'sebutan' => 'Avanza (matic)', 'kapasitas' => 6,
+                'jenis_label' => 'Mobil keluarga', 'lepas_kunci' => true,
+                'lepas_kunci_label' => 'Boleh lepas kunci', 'sopir_label' => 'Sopir opsional',
+                'transmisi_tersedia' => ['Manual', 'Matic']],
+        ]]),
+        '*/rujukan*' => Http::response(['data' => [
+            'jenis_pembayaran' => ['dp' => 'DP', 'pelunasan' => 'Pelunasan'],
+            'status_penyewaan' => ['baru' => 'Baru', 'dp_masuk' => 'DP masuk'],
+            'kondisi_pemeriksaan' => ['baik' => 'Baik', 'lecet' => 'Lecet / minor'],
+            // Tanpa ini tabel pemeriksaan tergambar KOSONG, dan isian
+            // ringkasnya tidak pernah terbentuk — tak ada yang terukur.
+            'pemeriksaan_kendaraan' => [
+                'bodi_depan' => 'Bodi depan', 'bodi_belakang' => 'Bodi belakang',
+                'ban_depan' => 'Ban depan', 'interior' => 'Interior',
+                'dongkrak' => 'Dongkrak & kunci roda',
+            ],
+        ]]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $isi = $this->actingAs(adminPeserta())->get($alamat)->assertOk()->getContent();
+
+    expect($isi)->toContain('livewire.js');
+
+    $dir = public_path('pratinjau');
+    is_dir($dir) || mkdir($dir, 0775, true);
+
+    file_put_contents(
+        $dir.'/sewa-'.$nama.'.html',
+        str_replace('http://localhost/', rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/', $isi)
+    );
+
+    expect(filesize($dir.'/sewa-'.$nama.'.html'))->toBeGreaterThan(20000);
+})->with([
+    'catat sewa' => ['baru', '/admin/orcha/penyewaan/baru'],
+    'serah terima' => ['serah', '/admin/orcha/penyewaan/5/serah-terima'],
+]);

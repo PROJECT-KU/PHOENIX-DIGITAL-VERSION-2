@@ -27,12 +27,30 @@ Serah Terima Kendaraan || lemon
            public/build di-gitignore, jadi berkas hasil bangunan tidak pernah
            sampai ke server. */
 
-        /* Medan borang Bootstrap dipakai DI DALAM kartu dsb. Tingginya
-           disamakan dengan medan Orcha supaya baris isian di kolom kiri dan
-           kolom kanan — yang gunanya memang dibandingkan menyamping —
-           berangkat dari garis yang sama. */
-        .sw-serah .form-control, .sw-serah .form-select { border-radius: 12px; }
-        .sw-serah .form-label { margin-bottom: .35rem; }
+        /* Label sedikit lebih rapat daripada bawaan dsb: lembar ini punya
+           dua kolom isian yang gunanya memang dibandingkan menyamping, dan
+           jarak label yang lebih longgar membuat baris kiri dan kanan tidak
+           berangkat dari garis yang sama begitu salah satunya berketerangan. */
+        .sw-serah .dsb-label { margin-bottom: .35rem; }
+
+        /* Keterangan di bawah isian. Bentuk .form-text punya ukuran dan warna
+           Bootstrap; berdampingan dengan .dsb-isian ia terbaca sebagai sisa
+           halaman lama yang belum ikut dikerjakan. Sama persis dengan
+           .sw-bantu di Detail Sewa — dua layar bersaudara, satu rupa. */
+        .sw-serah .sw-bantu {
+            margin-top: 5px; font-size: .76rem; line-height: 1.5; color: var(--dsb-redup);
+        }
+
+        /* Bentuk ringkas, pengganti .form-control-sm / .form-select-sm.
+
+           Dipakai HANYA di dalam sel tabel pemeriksaan: tiga belas baris
+           dengan isian 40px membuat tabelnya setinggi dua layar, dan yang
+           dibandingkan admin adalah baris di atas dengan baris di bawahnya.
+           Di luar tabel, isian tetap 40px seperti layar lain. */
+        .sw-serah .sw-isian-kecil {
+            min-height: 34px; padding: 6px 10px; font-size: .8rem;
+        }
+        .sw-serah select.sw-isian-kecil { padding-right: 28px; background-position: right 9px center; }
 
         /* Jarak ikon ke tulisannya DI DALAM tombol yang isinya berganti.
 
@@ -79,7 +97,7 @@ Serah Terima Kendaraan || lemon
             /* Pemilihnya boleh menyusut; tanpa ini nama kondisi terpanjang
                melebarkan barisnya dan kartunya menggeser ke samping lagi,
                lewat pintu lain. */
-            .sw-serah .orcha-tabel td .form-select { min-width: 0; max-width: 62%; }
+            .sw-serah .orcha-tabel td select.dsb-isian { min-width: 0; max-width: 62%; }
         }
 
         /* Tombol yang berdiri SEBARIS dengan isian disamakan tingginya.
@@ -208,7 +226,7 @@ Serah Terima Kendaraan || lemon
         .sw-serah .sw-dari-jadwal { color: #7c3aed; font-weight: 600; }
 
         .sw-serah .sw-jaminan-kiri { display: flex; flex-direction: column; }
-        .sw-serah .sw-jaminan-kiri textarea.form-control {
+        .sw-serah .sw-jaminan-kiri textarea.dsb-isian {
             flex: 1 1 auto; min-height: 92px; resize: vertical;
         }
 
@@ -669,7 +687,7 @@ Serah Terima Kendaraan || lemon
                                     </div>
                                     <div class="row g-3">
                                         <div class="col-12">
-                                            <label class="form-label small fw-semibold">Waktu diserahkan</label>
+                                            <label class="dsb-label">Waktu diserahkan</label>
                                             {{-- value= ditulis sendiri, dan itu bukan kelebihan.
                                                  Livewire TIDAK merender value untuk wire:model —
                                                  isiannya baru diisi skrip sesudah halaman hidup.
@@ -678,7 +696,7 @@ Serah Terima Kendaraan || lemon
                                                  angkanya tidak ada di HTML sama sekali: tidak
                                                  terlihat sebelum skrip jalan, dan tidak bisa
                                                  diperiksa tanpa menjalankan peramban. --}}
-                                            <input type="datetime-local" class="form-control"
+                                            <input type="datetime-local" class="dsb-isian"
                                                 value="{{ $diserahkanPada }}" wire:model.blur="diserahkanPada">
                                             {{-- Keterangan sepadan dengan kolom sebelah. Tanpa ini
                                                  baris kilometer di kedua kolom tidak sejajar, dan
@@ -688,7 +706,7 @@ Serah Terima Kendaraan || lemon
                                                  Satu baris, dua kemungkinan isi — bukan dua baris
                                                  yang muncul bergantian: tinggi kolomnya harus tetap
                                                  sama apa pun keadaannya. --}}
-                                            <div class="form-text">
+                                            <div class="sw-bantu">
                                                 @if ($diserahkanDariJadwal)
                                                     <span class="sw-dari-jadwal">
                                                         <i class="bi bi-magic"></i> Terisi dari jadwal — ubah kalau tidak sesuai.
@@ -705,12 +723,12 @@ Serah Terima Kendaraan || lemon
                                             </div>
                                         </div>
                                         <div class="col-6">
-                                            <label class="form-label small fw-semibold">Kilometer</label>
-                                            <input type="number" min="0" class="form-control" wire:model="kilometerAwal">
+                                            <label class="dsb-label">Kilometer</label>
+                                            <input type="number" min="0" class="dsb-isian" wire:model="kilometerAwal">
                                         </div>
                                         <div class="col-6">
-                                            <label class="form-label small fw-semibold">Bahan bakar</label>
-                                            <input type="text" class="form-control" placeholder="Mis. penuh / 1/2"
+                                            <label class="dsb-label">Bahan bakar</label>
+                                            <input type="text" class="dsb-isian" placeholder="Mis. penuh / 1/2"
                                                 wire:model="bahanBakarAwal">
                                         </div>
                                     </div>
@@ -724,8 +742,8 @@ Serah Terima Kendaraan || lemon
                                     </div>
                                     <div class="row g-3">
                                         <div class="col-12">
-                                            <label class="form-label small fw-semibold">Waktu kembali</label>
-                                            <input type="datetime-local" class="form-control"
+                                            <label class="dsb-label">Waktu kembali</label>
+                                            <input type="datetime-local" class="dsb-isian"
                                                 value="{{ $dikembalikanPada }}" wire:model.live="dikembalikanPada">
                                             {{-- Kalimatnya sependek kolom sebelah, dan itu bukan
                                                  selera. Sempat ditambahi "Jadwalnya 3 Sep 2026,
@@ -735,7 +753,7 @@ Serah Terima Kendaraan || lemon
                                                  dan baris Kilometer di kedua panel berhenti
                                                  sejajar. Padahal membandingkan kedua panel
                                                  menyamping itulah gunanya layar ini. --}}
-                                            <div class="form-text">
+                                            <div class="sw-bantu">
                                                 Statusnya otomatis menjadi <strong>Selesai</strong> begitu ini terisi.
                                             </div>
                                             <div class="sw-waktu-aksi">
@@ -762,8 +780,8 @@ Serah Terima Kendaraan || lemon
                                             </div>
                                         </div>
                                         <div class="col-6">
-                                            <label class="form-label small fw-semibold">Kilometer</label>
-                                            <input type="number" min="0" class="form-control" wire:model.blur="kilometerAkhir">
+                                            <label class="dsb-label">Kilometer</label>
+                                            <input type="number" min="0" class="dsb-isian" wire:model.blur="kilometerAkhir">
                                             {{-- Jarak tempuh dihitungkan. Selama ini admin
                                                  mengurangkannya sendiri di kepala, padahal kedua
                                                  angkanya sudah ada di layar. --}}
@@ -781,8 +799,8 @@ Serah Terima Kendaraan || lemon
                                             @endif
                                         </div>
                                         <div class="col-6">
-                                            <label class="form-label small fw-semibold">Bahan bakar</label>
-                                            <input type="text" class="form-control" placeholder="Mis. 1/4"
+                                            <label class="dsb-label">Bahan bakar</label>
+                                            <input type="text" class="dsb-isian" placeholder="Mis. 1/4"
                                                 wire:model="bahanBakarAkhir">
                                         </div>
                                     </div>
@@ -820,8 +838,8 @@ Serah Terima Kendaraan || lemon
                                  Sebelumnya kotak sebaris, dan sisanya ruang kosong
                                  setinggi dua tombol. --}}
                             <div class="col-12 col-md-5 sw-jaminan-kiri">
-                                <label class="form-label small fw-semibold">Jaminan yang dititipkan</label>
-                                <textarea class="form-control" rows="3" wire:model="jaminan"
+                                <label class="dsb-label">Jaminan yang dititipkan</label>
+                                <textarea class="dsb-isian" rows="3" wire:model="jaminan"
                                     placeholder="Mis. KTP asli&#10;Fotokopi KK&#10;STNK motor"></textarea>
                             </div>
 
@@ -830,7 +848,7 @@ Serah Terima Kendaraan || lemon
                                  gambarnya: nama, alamat, dan nomor yang bisa dibaca. Bisa
                                  dipotret langsung lewat kamera ponsel. --}}
                             <div class="col-12 col-md-7">
-                                <label class="form-label small fw-semibold">Foto berkas jaminan (KTP/SIM)</label>
+                                <label class="dsb-label">Foto berkas jaminan (KTP/SIM)</label>
                                 {{-- ===== Pengunggah foto =====
 
                                      Yang berdiri di sini dulu <input type="file"> apa
@@ -926,7 +944,7 @@ Serah Terima Kendaraan || lemon
                                 @error('berkasJaminan')
                                     <div class="text-danger" style="font-size:.8rem">{{ $message }}</div>
                                 @enderror
-                                <div class="form-text">
+                                <div class="sw-bantu">
                                     @if ($sewa['berkas_jaminan'] ?? null)
                                         <a href="{{ $tautanBukti($sewa['berkas_jaminan']) }}" target="_blank"
                                             rel="noopener" class="orcha-tautan-wa">
@@ -1032,7 +1050,7 @@ Serah Terima Kendaraan || lemon
                                                     @endif
                                                 </td>
                                                 <td data-judul="Saat diserahkan">
-                                                    <select class="form-select form-select-sm"
+                                                    <select class="dsb-isian sw-isian-kecil"
                                                         wire:model="kondisiAwal.{{ $kunci }}">
                                                         @foreach ($pilihanKondisi as $k => $l)
                                                             <option value="{{ $k }}" @selected((string) ($this->kondisiAwal[$kunci] ?? '') === (string) $k)>{{ $l }}</option>
@@ -1040,7 +1058,7 @@ Serah Terima Kendaraan || lemon
                                                     </select>
                                                 </td>
                                                 <td data-judul="Saat kembali">
-                                                    <select class="form-select form-select-sm"
+                                                    <select class="dsb-isian sw-isian-kecil"
                                                         wire:model.live="kondisiAkhir.{{ $kunci }}">
                                                         <option value="" @selected((string) ($this->kondisiAkhir[$kunci] ?? '') === '')>— belum diperiksa —</option>
                                                         @foreach ($pilihanKondisi as $k => $l)
@@ -1123,7 +1141,7 @@ Serah Terima Kendaraan || lemon
                                                 <td class="pe-0 border-0" style="width:11rem">
                                                     <div class="orcha-rupiah orcha-rupiah-kecil">
                                                         <input type="text" inputmode="numeric"
-                                                            class="form-control form-control-sm text-end orcha-uang"
+                                                            class="dsb-isian sw-isian-kecil text-end orcha-uang"
                                                             wire:model.blur="biayaKerusakan.{{ $satu['kunci'] ?? \Illuminate\Support\Str::slug($satu['bagian'], '_') }}">
                                                     </div>
                                                 </td>
@@ -1150,23 +1168,23 @@ Serah Terima Kendaraan || lemon
 
                             <div class="row g-3 mt-1">
                                 <div class="col-12 col-md-4">
-                                    <label class="form-label small fw-semibold">Denda keterlambatan</label>
+                                    <label class="dsb-label">Denda keterlambatan</label>
                                     <div class="orcha-rupiah">
-                                        <input type="text" inputmode="numeric" class="form-control orcha-uang"
+                                        <input type="text" inputmode="numeric" class="dsb-isian orcha-uang"
                                             wire:model.blur="dendaKeterlambatan">
                                     </div>
                                 </div>
                                 <div class="col-12 col-md-4">
-                                    <label class="form-label small fw-semibold">Denda kerusakan</label>
+                                    <label class="dsb-label">Denda kerusakan</label>
                                     <div class="orcha-rupiah">
-                                        <input type="text" inputmode="numeric" class="form-control orcha-uang"
+                                        <input type="text" inputmode="numeric" class="dsb-isian orcha-uang"
                                             wire:model.blur="dendaKerusakan">
                                     </div>
                                 </div>
                                 <div class="col-12 col-md-4">
-                                    <label class="form-label small fw-semibold">Denda lain</label>
+                                    <label class="dsb-label">Denda lain</label>
                                     <div class="orcha-rupiah">
-                                        <input type="text" inputmode="numeric" class="form-control orcha-uang"
+                                        <input type="text" inputmode="numeric" class="dsb-isian orcha-uang"
                                             wire:model.blur="dendaLain">
                                     </div>
                                 </div>
@@ -1367,10 +1385,10 @@ Serah Terima Kendaraan || lemon
                                 </div>
 
                                 <div class="col-12">
-                                    <label class="form-label small fw-semibold">Catatan denda</label>
-                                    <textarea rows="4" class="form-control sw-catatan-denda" wire:model="catatanDenda"
+                                    <label class="dsb-label">Catatan denda</label>
+                                    <textarea rows="4" class="dsb-isian sw-catatan-denda" wire:model="catatanDenda"
                                         placeholder="Mis. kaca spion kanan retak, diganti di bengkel langganan."></textarea>
-                                    <div class="form-text">
+                                    <div class="sw-bantu">
                                         Catatan ini yang dibacakan ke penyewa saat menagih. Sebutkan bagian dan
                                         alasannya, bukan hanya angkanya.
                                     </div>

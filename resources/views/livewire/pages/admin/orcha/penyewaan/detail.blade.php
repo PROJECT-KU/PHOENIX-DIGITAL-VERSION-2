@@ -1100,10 +1100,10 @@ Detail Sewa Kendaraan || lemon
                                 @if ($borangTanya)
                                     <div class="row g-3 sw-tanya-borang">
                                         <div class="col-12 col-lg-6">
-                                            <label class="form-label small fw-semibold" for="sw-tanya-vendor">
+                                            <label class="dsb-label" for="sw-tanya-vendor">
                                                 Vendor yang ditanya
                                             </label>
-                                            <select class="form-select" id="sw-tanya-vendor" wire:model="tanyaVendorId">
+                                            <select class="dsb-isian" id="sw-tanya-vendor" wire:model="tanyaVendorId">
                                                 <option value="" @selected($this->tanyaVendorId === '')>— pilih vendor —</option>
                                                 @foreach ($daftarVendor as $v)
                                                     <option value="{{ $v['id'] }}" @selected((string) $this->tanyaVendorId === (string) $v['id']) @disabled(! ($v['aktif'] ?? true) && (string) $this->tanyaVendorId !== (string) $v['id'])>
@@ -1113,34 +1113,36 @@ Detail Sewa Kendaraan || lemon
                                             </select>
                                         </div>
                                         <div class="col-12 col-lg-6">
-                                            <label class="form-label small fw-semibold" for="sw-tanya-jawaban">
+                                            <label class="dsb-label" for="sw-tanya-jawaban">
                                                 Jawabannya
                                             </label>
-                                            <select class="form-select" id="sw-tanya-jawaban" wire:model="tanyaJawaban">
+                                            <select class="dsb-isian" id="sw-tanya-jawaban" wire:model="tanyaJawaban">
                                                 @foreach (['menunggu' => 'Belum menjawab', 'bisa' => 'Bisa', 'tidak' => 'Tidak bisa'] as $kunci => $label)
                                                     <option value="{{ $kunci }}" @selected($this->tanyaJawaban === $kunci)>{{ $label }}</option>
                                                 @endforeach
                                             </select>
                                         </div>
                                         <div class="col-12 col-lg-6">
-                                            <label class="form-label small fw-semibold" for="sw-tanya-harga">
+                                            <label class="dsb-label" for="sw-tanya-harga">
                                                 Harga yang disebut vendor
                                             </label>
-                                            <input type="text" inputmode="numeric" class="form-control orcha-uang"
+                                            <input type="text" inputmode="numeric" class="dsb-isian orcha-uang"
                                                 id="sw-tanya-harga" wire:model.blur="tanyaHarga"
+                                                value="{{ $this->tanyaHarga }}"
                                                 placeholder="Kosongkan bila belum menyebut">
                                             {{-- Kosong dan nol dibedakan di sini juga: vendor yang
                                                  bilang "bisa" tanpa menyebut harga itu biasa. --}}
-                                            <div class="form-text">
+                                            <div class="sw-bantu">
                                                 Dikosongkan berarti <strong>belum menyebut harga</strong>.
                                             </div>
                                         </div>
                                         <div class="col-12 col-lg-6">
-                                            <label class="form-label small fw-semibold" for="sw-tanya-catatan">
+                                            <label class="dsb-label" for="sw-tanya-catatan">
                                                 Catatan
                                             </label>
-                                            <input type="text" class="form-control" id="sw-tanya-catatan"
+                                            <input type="text" class="dsb-isian" id="sw-tanya-catatan"
                                                 wire:model.blur="tanyaCatatan"
+                                                value="{{ $this->tanyaCatatan }}"
                                                 placeholder="mis. bisa tapi tanpa sopir">
                                         </div>
                                         <div class="col-12 d-flex flex-wrap gap-2">
