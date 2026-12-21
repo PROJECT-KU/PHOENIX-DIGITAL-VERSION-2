@@ -280,25 +280,13 @@ test('tulis pratinjau panel pembatalan', function () {
  | itu pakai halaman sungguhan, seperti ?ubah=1 di bawah.
  */
 
-test('tulis pratinjau rekap pembatalan', function () {
+test('tulis pratinjau rekap pembatalan', function (string $nama, array $data) {
     if (! env('PRATINJAU')) {
         $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
     }
 
     Http::fake([
-        '*/penyewaan/rekap-pembatalan*' => Http::response(['data' => [
-            'dari' => '2026-09-22', 'sampai' => '2026-12-21',
-            'jumlah_batal' => 12, 'jumlah_pesanan' => 80,
-            'per_alasan' => [
-                ['alasan' => 'unit_tidak_ada', 'label' => 'Unit tidak tersedia', 'jumlah' => 7],
-                ['alasan' => 'penyewa_batal', 'label' => 'Penyewa membatalkan', 'jumlah' => 3],
-                ['alasan' => 'vendor_batal', 'label' => 'Vendor membatalkan', 'jumlah' => 2],
-            ],
-            'per_vendor' => [
-                ['vendor_id' => 2, 'nama' => 'CV Rejeki Transport', 'jumlah' => 7],
-                ['vendor_id' => 5, 'nama' => 'Bali Prima Rent', 'jumlah' => 2],
-            ],
-        ]]),
+        '*/penyewaan/rekap-pembatalan*' => Http::response(['data' => $data]),
         '*' => Http::response(['data' => [], 'meta' => []]),
     ]);
 
@@ -311,14 +299,42 @@ test('tulis pratinjau rekap pembatalan', function () {
     is_dir($dir) || mkdir($dir, 0775, true);
 
     file_put_contents(
-        $dir.'/sewa-rekap-batal.html',
+        $dir.'/'.$nama.'.html',
         str_replace(
             'http://localhost/',
             rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
             $isi
         )
     );
-});
+})->with([
+    /*
+     | DUA keadaan, dan yang kedua justru yang dipotret pemilik proyek.
+     |
+     | Rentang yang sama sekali kosong dulu menggambar DUA tabel yang
+     | isinya cuma judul kolom — dan itu bentuk yang tidak pernah diukur
+     | karena pratinjaunya selalu berisi data. Keadaan kosong di layar
+     | mana pun wajib ikut dipotret; ia yang paling sering dilihat pada
+     | pemasangan baru.
+     */
+    'berisi' => ['sewa-rekap-batal', [
+        'dari' => '2026-09-22', 'sampai' => '2026-12-21',
+        'jumlah_batal' => 12, 'jumlah_pesanan' => 80,
+        'per_alasan' => [
+            ['alasan' => 'unit_tidak_ada', 'label' => 'Unit tidak tersedia', 'jumlah' => 7],
+            ['alasan' => 'penyewa_batal', 'label' => 'Penyewa membatalkan', 'jumlah' => 3],
+            ['alasan' => 'vendor_batal', 'label' => 'Vendor membatalkan', 'jumlah' => 2],
+        ],
+        'per_vendor' => [
+            ['vendor_id' => 2, 'nama' => 'CV Rejeki Transport', 'jumlah' => 7],
+            ['vendor_id' => 5, 'nama' => 'Bali Prima Rent', 'jumlah' => 2],
+        ],
+    ]],
+    'kosong' => ['sewa-rekap-batal-kosong', [
+        'dari' => '2026-09-22', 'sampai' => '2026-12-21',
+        'jumlah_batal' => 0, 'jumlah_pesanan' => 0,
+        'per_alasan' => [], 'per_vendor' => [],
+    ]],
+]);
 
 test('tulis pratinjau daftar penyewaan', function () {
     if (! env('PRATINJAU')) {

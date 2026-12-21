@@ -18,8 +18,32 @@ Kenapa Sewa Batal || lemon
            nol — kolom yang hilang itu ketahuan dari PNG-nya, bukan dari
            angkanya. */
         .rb-rekap .dsb-tabel { min-width: 0; }
+        /* SATU bilah: pil rentang di kiri, dua tanggal di kanan.
+
+           Dulu dua baris terpisah, dan keduanya meninggalkan lubang pada
+           layar lebar: barisan pil berhenti di ±740px lalu sisanya kosong,
+           dan kedua medan tanggal — yang isinya "21/12/2026" — dibagi rata
+           SELEBAR KARTU sehingga masing-masing ±800px, hampir semuanya ruang
+           hampa di dalam kotaknya sendiri.
+
+           Sekarang keduanya berebut satu baris: pil menyusut ke isinya,
+           kelompok tanggal didorong ke kanan oleh margin-left:auto dan
+           dipatok selebar yang memang dibutuhkan tanggal. Di layar sempit
+           margin-left:auto tidak berpengaruh dan keduanya menumpuk sendiri. */
+        .rb-bilah {
+            display: flex; flex-wrap: wrap; align-items: flex-end;
+            gap: 10px 18px;
+        }
         .rb-rentang { display: flex; flex-wrap: wrap; gap: 8px; }
-        .rb-saring { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+        .rb-saring { display: flex; flex-wrap: wrap; gap: 12px; margin-left: auto; }
+        .rb-saring > div { flex: 0 1 190px; min-width: 0; }
+
+        @media (max-width: 767.98px) {
+            /* Dua tanggal membagi barisnya sendiri; dipaksa 190px keduanya
+               tidak muat di 390px dan yang kedua turun sendirian. */
+            .rb-saring { margin-left: 0; width: 100%; }
+            .rb-saring > div { flex: 1 1 calc(50% - 6px); }
+        }
 
         /* Batang di belakang angkanya: perbandingan antar-alasan terbaca
            sekilas, tanpa harus membagi tiap angka dengan jumlahnya. */
@@ -56,7 +80,18 @@ Kenapa Sewa Batal || lemon
         // "0 dari 0" tidak boleh berubah jadi layar putih.
         $persen = $semua > 0 ? round($batal / $semua * 100, 1) : null;
         $terbanyak = (int) (collect($perAlasan)->max('jumlah') ?: 1);
-        $tgl = fn ($t) => $t ? \Illuminate\Support\Carbon::parse($t)->translatedFormat('j M Y') : '—';
+        /*
+         | locale('id') DISEBUT, tidak diandaikan.
+         |
+         | APP_LOCALE memang 'id', tapi Carbon memegang locale-nya SENDIRI
+         | dan tidak ikut dari sana. Tanpa baris ini bulannya berbahasa
+         | Inggris: terpotret "Dihitung dari ... sampai 21 Dec 2026" di
+         | tengah layar yang seluruhnya berbahasa Indonesia. Layar lain di
+         | folder ini sudah menyebutnya satu per satu.
+         */
+        $tgl = fn ($t) => $t
+            ? \Illuminate\Support\Carbon::parse($t)->locale('id')->translatedFormat('j M Y')
+            : '—';
     @endphp
 
     <div class="dsb rb-rekap">
@@ -89,7 +124,8 @@ Kenapa Sewa Batal || lemon
         <div class="dsb-rak dsb-bagian">
             <div class="dsb-kartu k-12">
                 <div class="dsb-kartu-isi">
-                    <div class="rb-rentang mb-3">
+                    <div class="rb-bilah">
+                    <div class="rb-rentang">
                         @foreach ([
                             ['bawaan', '90 hari terakhir'],
                             ['bulan-ini', 'Bulan ini'],
@@ -116,10 +152,28 @@ Kenapa Sewa Batal || lemon
                                 value="{{ $sampai }}">
                         </div>
                     </div>
+                    </div>
 
-                    <p class="rb-ket mt-2 mb-0">
-                        Dihitung dari tanggal pesanan DIBUAT, {{ $tgl($rekap['dari'] ?? null) }}
-                        sampai {{ $tgl($rekap['sampai'] ?? null) }}.
+                    {{-- Jatuh ke rentang yang DIPILIH kalau Orcha belum
+                         menjawab atau rentangnya kosong.
+
+                         Tanpa itu kalimatnya berbunyi "Dihitung dari tanggal
+                         pesanan DIBUAT, — sampai —." — persis yang terpotret
+                         pemilik proyek. Tanda pisah di tempat tanggal terbaca
+                         sebagai layar yang rusak, padahal rentangnya ada dan
+                         tertulis lengkap di dua medan tepat di atasnya. --}}
+                    <p class="rb-ket mt-3 mb-0">
+                        Dihitung dari tanggal pesanan DIBUAT,
+                        {{ $tgl($rekap['dari'] ?? null) !== '—' ? $tgl($rekap['dari']) : $tgl($dari) }}
+                        sampai
+                        {{ $tgl($rekap['sampai'] ?? null) !== '—' ? $tgl($rekap['sampai']) : $tgl($sampai) }}.
+                        {{-- Kedua medan tanggal memang KOSONG saat "90 hari
+                             terakhir" dipilih — bawaannya ditentukan server,
+                             satu tempat saja. Tanpa kalimat ini medan yang
+                             kosong terbaca sebagai saringan yang belum
+                             disetel, padahal rentangnya sedang berlaku dan
+                             tertulis persis di kalimat yang sama. --}}
+                        Kosongkan keduanya untuk kembali ke 90 hari terakhir.
                     </p>
                 </div>
             </div>
@@ -139,20 +193,60 @@ Kenapa Sewa Batal || lemon
                 ['Bagian yang batal', $persen === null ? '—' : $persen.'%', 'bi-percent', '#b45309',
                     $persen === null ? 'belum ada pesanan untuk dibandingkan' : 'dari seluruh pesanan'],
             ] as [$judul, $nilai, $ikon, $warna, $ket])
-                <div class="dsb-kartu k-4">
-                    <div class="dsb-kartu-isi dsb-stat">
-                        <span class="dsb-ikon" style="--c: {{ $warna }}"><i class="bi {{ $ikon }}"></i></span>
-                        <div>
-                            <div class="dsb-label">{{ $judul }}</div>
-                            <div class="dsb-data">{{ $nilai }}</div>
-                            <div class="rb-ket">{{ $ket }}</div>
-                        </div>
-                    </div>
-                </div>
+                {{-- Bentuk ubin angka milik bahasa dasbor, dipakai apa adanya.
+
+                     Dulu .dsb-stat dibungkus lagi oleh .dsb-kartu, dan karena
+                     keduanya menggambar tepinya sendiri hasilnya GARIS DI
+                     DALAM GARIS — terlihat jelas pada potret 1440px, kartu
+                     tengah tampak berbingkai dua. Dipakai langsung sebagai
+                     anak rak, ia juga mendapat angka besar, sapuan warna
+                     pojok, dan sorotnya — yang semuanya hilang saat kelas
+                     teksnya ditulis sendiri (.dsb-label/.dsb-data). --}}
+                <article class="dsb-stat k-4" style="--c: {{ $warna }}">
+                    <span class="dsb-ikon" style="--c: {{ $warna }}"><i class="bi {{ $ikon }}"></i></span>
+                    <p class="dsb-stat-label">{{ $judul }}</p>
+                    <p class="dsb-stat-nilai">{{ $nilai }}</p>
+                    <p class="dsb-stat-ket"><i class="bi bi-info-circle"></i><span>{{ $ket }}</span></p>
+                </article>
             @endforeach
         </div>
 
-        {{-- ===== Per alasan ===== --}}
+        {{-- ===== Rinciannya =====
+
+             Saat rentangnya benar-benar kosong, SATU keadaan kosong selebar
+             rak — bukan dua tabel yang sama-sama cuma berisi judul kolom.
+
+             Dua tabel kosong berdampingan mengatakan hal yang sama dua kali
+             dengan kalimat yang berbeda, dan keduanya menyisakan badan tabel
+             yang menganga di bawah judul kolomnya. Judul kolom tanpa satu
+             baris pun juga bukan keterangan: ia menjanjikan isi yang tidak
+             ada. Keduanya kembali utuh begitu ada satu pembatalan.
+
+             Dibaca dari count(), bukan dari $batal: pembatalan lama yang
+             alasannya belum pernah dicatat membuat $batal > 0 sementara
+             kedua rincian ini tetap kosong, dan di situ tabel kosong justru
+             MENYESATKAN — terbaca "tidak ada yang batal". --}}
+        @if (count($perAlasan) === 0 && count($perVendor) === 0)
+            <div class="dsb-rak dsb-bagian">
+                <div class="dsb-kartu k-12">
+                    <div class="dsb-kartu-isi">
+                        <div class="dsb-kosong">
+                            <span class="dsb-kosong-ikon"><i class="bi bi-clipboard-check"></i></span>
+                            <p class="dsb-kosong-judul">Tidak ada pembatalan di rentang ini</p>
+                            <p class="dsb-kosong-ket">
+                                @if ($semua > 0)
+                                    {{ number_format($semua, 0, ',', '.') }} pesanan dibuat di rentang
+                                    ini dan tidak satu pun dibatalkan.
+                                @else
+                                    Belum ada pesanan sama sekali di rentang ini — coba lebarkan
+                                    tanggalnya dulu sebelum menyimpulkan.
+                                @endif
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        @else
         <div class="dsb-rak dsb-bagian">
             <div class="dsb-kartu k-7">
                 <div class="dsb-kartu-kepala">
@@ -258,6 +352,7 @@ Kenapa Sewa Batal || lemon
                 </div>
             </div>
         </div>
+        @endif
     </div>
 
     {{-- Penangan skrip bersama layar Orcha. Dimuat lewat livewire:initialized

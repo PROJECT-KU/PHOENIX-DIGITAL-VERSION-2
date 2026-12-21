@@ -2,6 +2,7 @@
 
 use App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaPenyewaanDetail;
 use App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaPenyewaanList;
+use App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaRekapBatalSewa;
 use App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaSewaBaru;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
@@ -3422,4 +3423,161 @@ test('tombol utama borang tidak boleh menyusut di bawah labelnya', function () {
     expect($gaya)->toContain('.sw-kaki-aksi')
         ->toContain('min-width: max-content')
         ->not->toMatch('/\.sw-kaki-aksi > \.dsb-tombol \{[^}]*min-width:\s*0/s');
+});
+
+test('rentang yang kosong menampilkan SATU keadaan kosong, bukan dua tabel hampa', function () {
+    /*
+     | Keadaan yang dipotret pemilik proyek, dan keadaan yang paling sering
+     | dilihat pada pemasangan baru.
+     |
+     | Dulu dua tabel berdampingan, keduanya hanya berisi judul kolom dan
+     | satu kalimat di tengah badan yang menganga. Judul kolom tanpa satu
+     | baris pun bukan keterangan — ia menjanjikan isi yang tidak ada — dan
+     | dua kalimat berbeda yang mengatakan hal yang sama membuat pembacanya
+     | mengira keduanya dua hal.
+     |
+     | Dibaca dari jumlah rinciannya, BUKAN dari jumlah_batal: pembatalan
+     | lama yang alasannya belum pernah dicatat membuat jumlah_batal > 0
+     | sementara kedua rincian tetap kosong — dan "tidak ada pembatalan"
+     | di situ akan BOHONG.
+     */
+    Http::fake([
+        '*/penyewaan/rekap-pembatalan*' => Http::response(['data' => [
+            'dari' => '2026-09-22', 'sampai' => '2026-12-21',
+            'jumlah_batal' => 0, 'jumlah_pesanan' => 80,
+            'per_alasan' => [], 'per_vendor' => [],
+        ]]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $isi = $this->actingAs(adminPeserta())
+        ->get(route('admin.orcha.penyewaan.rekap-batal'))->assertOk()->getContent();
+
+    $badan = preg_replace('/<style>.*?<\/style>/s', '', $isi);
+
+    expect($badan)->toContain('dsb-kosong')
+        ->toContain('Tidak ada pembatalan di rentang ini')
+        // Dan tabelnya benar-benar PERGI, bukan sekadar tertimpa.
+        ->not->toContain('Seberapa sering')
+        ->not->toContain('<th style="width: 70%">Vendor</th>');
+
+    // Jumlah pesanannya tetap disebut: "0 dari 0" dan "0 dari 80" dua kabar
+    // yang sangat berbeda, dan yang kedua kabar baik.
+    //
+    // Spasinya dirapatkan dulu: kalimat di Blade dipenggal beberapa baris
+    // supaya terbaca di kode, jadi HTML-nya memuat baris baru dan indentasi
+    // di tengah kalimat. Penjaga yang mencari kalimat utuh akan merah karena
+    // KODENYA dirapikan, bukan karena kalimatnya berubah.
+    $rapat = preg_replace('/\s+/', ' ', $badan);
+
+    expect($rapat)->toContain('80 pesanan dibuat di rentang ini');
+});
+
+test('kedua tabel kembali utuh begitu ada satu pembatalan', function () {
+    /*
+     | Pasangan penjaga di atas. Tanpa ini, menyembunyikan tabelnya SELAMANYA
+     | juga lolos — dan itu cacat yang jauh lebih mahal daripada yang
+     | diperbaiki.
+     */
+    Http::fake([
+        '*/penyewaan/rekap-pembatalan*' => Http::response(['data' => [
+            'dari' => '2026-09-22', 'sampai' => '2026-12-21',
+            'jumlah_batal' => 1, 'jumlah_pesanan' => 80,
+            'per_alasan' => [['alasan' => 'unit_tidak_ada', 'label' => 'Unit tidak tersedia', 'jumlah' => 1]],
+            'per_vendor' => [['vendor_id' => 2, 'nama' => 'CV Rejeki Transport', 'jumlah' => 1]],
+        ]]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $isi = $this->actingAs(adminPeserta())
+        ->get(route('admin.orcha.penyewaan.rekap-batal'))->assertOk()->getContent();
+
+    expect($isi)->toContain('Seberapa sering')
+        ->toContain('Unit tidak tersedia')
+        ->toContain('CV Rejeki Transport')
+        ->not->toContain('Tidak ada pembatalan di rentang ini');
+});
+
+test('tanggal di rekap pembatalan berbahasa Indonesia', function () {
+    /*
+     | Terpotret: "Dihitung dari tanggal pesanan DIBUAT, 22 Sep 2026 sampai
+     | 21 Dec 2026." — "Dec", di tengah layar yang seluruhnya berbahasa
+     | Indonesia.
+     |
+     | APP_LOCALE memang 'id', tapi Carbon memegang locale-nya SENDIRI dan
+     | tidak ikut dari sana; ia harus disebut per pemanggilan. Layar lain di
+     | folder ini sudah menyebutnya, dua tempat terlewat.
+     |
+     | Desember dipilih sebagai contoh justru karena ia satu-satunya bulan
+     | yang singkatannya BERBEDA antara kedua bahasa (Dec / Des) — bulan lain
+     | akan lolos dalam bahasa apa pun.
+     */
+    Http::fake([
+        '*/penyewaan/rekap-pembatalan*' => Http::response(['data' => [
+            'dari' => '2026-12-01', 'sampai' => '2026-12-21',
+            'jumlah_batal' => 0, 'jumlah_pesanan' => 0,
+            'per_alasan' => [], 'per_vendor' => [],
+        ]]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $isi = $this->actingAs(adminPeserta())
+        ->get(route('admin.orcha.penyewaan.rekap-batal'))->assertOk()->getContent();
+
+    expect($isi)->toContain('21 Des 2026')->not->toContain('21 Dec 2026');
+});
+
+test('kalimat rentang tidak pernah berbunyi "— sampai —"', function () {
+    /*
+     | Terpotret juga: saat Orcha belum menjawab rentangnya, kalimatnya jadi
+     | "Dihitung dari tanggal pesanan DIBUAT, — sampai —." Tanda pisah di
+     | tempat tanggal terbaca sebagai layar rusak — padahal rentangnya ada,
+     | dan tertulis lengkap di dua medan tepat di atasnya.
+     */
+    Http::fake([
+        '*/penyewaan/rekap-pembatalan*' => Http::response(['data' => [
+            // Tanpa 'dari'/'sampai' — persis jawaban yang memicunya.
+            'jumlah_batal' => 0, 'jumlah_pesanan' => 0,
+            'per_alasan' => [], 'per_vendor' => [],
+        ]]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    /*
+     | Rentangnya disetel lewat KOMPONENNYA, bukan lewat query string.
+     |
+     | $dari/$sampai tidak terikat URL (tidak ada #[Url]), jadi
+     | ?dari=…&sampai=… tidak sampai ke mana pun: keduanya tetap kosong,
+     | cadangannya ikut kosong, dan penjaganya lulus tanpa pernah menyentuh
+     | cadangan yang sedang diuji. Terbukti — mutasi yang mencabut cadangan
+     | itu LOLOS selama penjaga ini memakai query string.
+     */
+    $isi = Livewire::actingAs(adminPeserta())
+        ->test(OrchaRekapBatalSewa::class)
+        ->set('dari', '2026-12-01')
+        ->set('sampai', '2026-12-21')
+        ->html();
+
+    $rapat = preg_replace('/\s+/', ' ', $isi);
+
+    expect($rapat)->not->toContain('DIBUAT, — sampai —')
+        // Dan yang tergambar benar-benar rentang yang dipilih.
+        ->toContain('1 Des 2026 sampai 21 Des 2026');
+});
+
+test('ubin angka rekap memakai bentuk rumahnya, bukan kartu di dalam kartu', function () {
+    /*
+     | .dsb-stat menggambar tepinya SENDIRI. Dibungkus lagi oleh .dsb-kartu,
+     | hasilnya garis di dalam garis — terlihat jelas pada potret 1440px.
+     | Dan menulis sendiri kelas teksnya (.dsb-label/.dsb-data) membuang
+     | angka besar, sapuan warna pojok, dan sorotnya sekaligus.
+     */
+    $sumber = file_get_contents(
+        resource_path('views/livewire/pages/admin/orcha/penyewaan/rekap-batal.blade.php')
+    );
+
+    expect($sumber)->toContain('class="dsb-stat k-4"')
+        ->toContain('dsb-stat-nilai')
+        ->toContain('dsb-stat-label')
+        ->not->toContain('dsb-kartu-isi dsb-stat');
 });

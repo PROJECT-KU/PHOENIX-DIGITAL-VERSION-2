@@ -941,7 +941,7 @@ Detail Sewa Kendaraan || lemon
                         @endif
                         @if ($sewa['dibatalkan_pada'] ?? null)
                             <div class="sw-batal-ket">
-                                {{ \Illuminate\Support\Carbon::parse($sewa['dibatalkan_pada'])->translatedFormat('j F Y, H:i') }}
+                                {{ \Illuminate\Support\Carbon::parse($sewa['dibatalkan_pada'])->locale('id')->translatedFormat('j F Y, H:i') }}
                             </div>
                         @endif
                     </div>
