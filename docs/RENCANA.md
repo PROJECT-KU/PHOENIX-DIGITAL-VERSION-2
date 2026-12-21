@@ -873,3 +873,25 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
     dan yang tidak tercatat saat itu jarang dicatat belakangan.
   Catatan:   BUKAN cacat layar sewa saja — `rujukan()` dipakai seluruh admin
     Orcha, jadi layar trip terkena hal yang sama. Diperbaiki di satu tempat.
+
+## Alat ukur: tabel yang terpotong di dalam pembungkusnya lolos dari tujuh angka
+
+[SEDANG] tests/browser/periksa-rapi.js — tabel yang lebih lebar daripada kartunya
+tergulir di dalam `.dsb-tabel-bungkus`/`.table-responsive`, bukan melebarkan halaman.
+  Munculkan: layar Kenapa Sewa Batal sebelum `.rb-rekap .dsb-tabel { min-width: 0 }` —
+             `.dsb-tabel` memaksa 720px di kartu selebar ±390px.
+  Terjadi:   `gulirMendatar=tidak` dan ketujuh angka nol, padahal kolom "Jumlah"
+             tidak terlihat sama sekali di 1440px. Ketahuan dari PNG-nya.
+  Seharusnya: probe `scrollWidth > clientWidth` untuk tiap pembungkus gulung yang
+             isinya tabel, dilaporkan sebagai angka kedelapan.
+  Rugi:      tampilan — tetapi kolom angka yang hilang dibaca sebagai "tidak ada
+             datanya", dan itu keputusan yang salah dari data yang benar.
+
+## Rekap pembatalan sewa: yang sengaja BELUM dibangun
+
+- Ekspor CSV/PDF rekapnya. Endpoint `/penyewaan/rekap-pembatalan` sudah mengembalikan
+  angkanya; yang belum ada hanya tombol unduhnya. Ditunda karena layar ini dipakai
+  untuk MELIHAT pola, bukan untuk dilampirkan ke mana-mana — dan ekspor yang tidak
+  pernah dibuka tetap harus dirawat.
+- Daftar pesanan batal satu per satu. Sudah ada di layar Penyewaan dengan saringan
+  status; layar rekap menjawab "kenapa", bukan "yang mana".
