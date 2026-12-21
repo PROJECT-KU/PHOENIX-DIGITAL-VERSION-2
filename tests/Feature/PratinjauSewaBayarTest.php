@@ -55,14 +55,14 @@ function sewaPratinjau(array $ubah = []): array
     ], $ubah);
 }
 
-test('tulis pratinjau detail sewa', function () {
+test('tulis pratinjau detail sewa', function (string $nama, string $tanya) {
     if (! env('PRATINJAU')) {
         $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
     }
 
     $sewa = sewaPratinjau([
         'vendor' => ['id' => 2, 'nama' => 'CV Rejeki Transport', 'whatsapp' => '0813'],
-        'vendor_ditentukan' => true, 'modal_vendor' => 350000,
+        'vendor_ditentukan' => true, 'modal' => 350000, 'untung_kotor' => 150000,
         'tagihan' => [
             'total' => 500000, 'sudah' => 150000, 'sisa' => 350000,
             'dp' => 150000, 'lunas' => false, 'jenis_disarankan' => 'pelunasan',
@@ -82,30 +82,31 @@ test('tulis pratinjau detail sewa', function () {
         '*' => Http::response(['data' => [], 'meta' => []]),
     ]);
 
-    $admin = adminPeserta();
+    $isi = $this->actingAs(adminPeserta())
+        ->get('/admin/orcha/penyewaan/5'.$tanya)->assertOk()->getContent();
+
+    /*
+     | SATU halaman per uji, dan itu bukan selera.
+     |
+     | Livewire menyuntikkan livewire.js sekali per daur hidup. Dua halaman
+     | diambil dalam SATU uji, yang kedua keluar tanpa skripnya — Alpine
+     | tidak pernah jalan, seluruh x-cloak tetap tersembunyi, dan halamannya
+     | tetap melaporkan angka yang kelihatan sah. Sudah terjadi: tangkapan
+     | bertab terukur "BERSIH" sementara ketiga panelnya tidak pernah
+     | terbentuk. Ditegaskan di bawah supaya tidak terulang diam-diam.
+     */
+    expect($isi)->toContain('livewire.js');
 
     $dir = public_path('pratinjau');
     is_dir($dir) || mkdir($dir, 0775, true);
 
-    /*
-     | Dua-duanya halaman ASLI, bukan tempelan.
-     |
-     | Mula-mula badan komponennya disisipkan ke halaman penuh — dan hasilnya
-     | melempar kekecualian, jadi ketujuh angkanya tidak sah. ?bayar=1 membuat
-     | halamannya sendiri yang merender borangnya terbuka.
-     */
-    foreach (['tutup' => '', 'bayar' => '?bayar=1'] as $nama => $tanya) {
-        $isi = $this->actingAs($admin)
-            ->get('/admin/orcha/penyewaan/5'.$tanya)->assertOk()->getContent();
+    file_put_contents(
+        $dir.'/sewa-detail-'.$nama.'.html',
+        str_replace('http://localhost/', rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/', $isi)
+    );
 
-        file_put_contents(
-            $dir.'/sewa-detail-'.$nama.'.html',
-            str_replace('http://localhost/', rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/', $isi)
-        );
-    }
-
-    expect(file_get_contents($dir.'/sewa-detail-bayar.html'))
-        ->toContain('wire:click="catatBayar"');
-
-    expect(filesize($dir.'/sewa-detail-bayar.html'))->toBeGreaterThan(20000);
-});
+    expect(filesize($dir.'/sewa-detail-'.$nama.'.html'))->toBeGreaterThan(20000);
+})->with([
+    'borang tertutup' => ['tutup', ''],
+    'borang bayar terbuka' => ['bayar', '?bayar=1'],
+]);

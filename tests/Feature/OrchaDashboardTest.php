@@ -5703,7 +5703,9 @@ test('detail sewa merinci tagihannya dan mengurangi yang sudah dibayar', functio
     $isi = tanpaGaya($this->actingAs(adminOrcha())
         ->get('/admin/orcha/penyewaan/12')->assertOk()->getContent());
 
-    expect($isi)->toContain('Rincian tagihan')
+    // Judulnya kini kepala kartunya sendiri: daftar ini dulu duduk di dalam
+    // kartu "Serah Terima", yang tidak menyebut uang sama sekali.
+    expect($isi)->toContain('Tagihan &amp; Pembayaran')
         ->toContain('Tarif sewa')
         ->toContain('Denda keterlambatan')
         ->toContain('Total tagihan')

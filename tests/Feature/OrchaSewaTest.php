@@ -2038,3 +2038,140 @@ test('riwayat pembayaran tidak menimpa isian borangnya', function () {
         // Dan barisnya memang tergambar, kalau tidak uji ini lolos hampa.
         ->toContain('&minus; Rp 150.000');
 });
+
+test('Detail Sewa dibagi jadi tab, dan tiap bagian punya tabnya', function () {
+    /*
+     | Halaman ini 4242px tinggi di 390px. Admin yang mencari satu angka
+     | melewati enam kartu yang tidak ia perlukan — dan untuk orang yang
+     | tidak setiap hari memakai aplikasi, halaman sepanjang itu terbaca
+     | sebagai "banyak sekali yang harus saya mengerti".
+     |
+     | Bentuknya MENYALIN layar Pendaftaran Trip. Dua layar sejenis dengan tab
+     | yang berbeda rupa membuat admin mengira keduanya bekerja berbeda.
+     */
+    $sumber = sdSumber();
+
+    // Satu akar Alpine, dengan tab yang terbuka lebih dulu disebutkan.
+    expect($sumber)->toContain('x-data="{ tab: \'uang\' }"');
+
+    // Tiap bagian masuk salah satu tab — tidak ada yang tertinggal di luar.
+    $bagian = preg_match_all('/<div class="dsb-rak dsb-bagian"([^>]*)>/', $sumber, $cocok);
+
+    expect($bagian)->toBeGreaterThan(5);
+
+    $tanpaTab = array_values(array_filter(
+        $cocok[1],
+        fn ($atribut) => ! str_contains($atribut, 'x-show="tab ===')
+    ));
+
+    // Tepat SATU yang tanpa tab: ubin angka, yang memang duduk di atas
+    // bilahnya dan berlaku untuk ketiga tab.
+    expect($tanpaTab)->toHaveCount(1);
+
+    // x-cloak di tiap panel. Tanpa itu SELURUH tab tergambar sekejap sebelum
+    // Alpine menyalakan x-show: halaman berkedip panjang lalu memendek.
+    $berTab = array_values(array_filter(
+        $cocok[1],
+        fn ($atribut) => str_contains($atribut, 'x-show="tab ===')
+    ));
+
+    foreach ($berTab as $atribut) {
+        expect($atribut)->toContain('x-cloak');
+    }
+
+    // Tiap tab di BILAHNYA punya isi, dan tiap panel punya tombolnya: tab
+    // kosong, dan panel yang tak bisa dibuka, dua-duanya lebih buruk
+    // daripada tidak ada tab sama sekali.
+    preg_match('/\$tabSewa = \[(.*?)\];/s', $sumber, $daftar);
+
+    expect($daftar)->not->toBeEmpty();
+
+    preg_match_all("/\['([a-z]+)',/", $daftar[1], $kunci);
+
+    expect($kunci[1])->toBe(['uang', 'unit', 'penyewa']);
+
+    foreach ($kunci[1] as $tab) {
+        expect(substr_count($sumber, 'x-show="tab === \''.$tab.'\'"'))->toBeGreaterThan(0);
+    }
+
+    // Tombolnya memang memindahkan tabnya.
+    expect($sumber)->toContain('x-on:click="tab = \'{{ $satu[0] }}\'"');
+});
+
+test('uangnya berkumpul di tab Uang, bukan terkubur di bawah Serah Terima', function () {
+    /*
+     | Rincian tagihan dulu dirender DI DALAM kartu "Serah Terima" — kartu
+     | yang namanya tidak menyebut uang sama sekali. Dibagi jadi tab tanpa
+     | dipindahkan, tagihannya akan muncul di tab "Unit", dan admin yang
+     | datang untuk menagih membuka tab yang salah.
+     */
+    $sumber = sdSumber();
+
+    $kartuUang = sdIris(
+        $sumber,
+        '<h2 class="dsb-kartu-judul">Tagihan &amp; Pembayaran</h2>',
+        '<div class="dsb-rak dsb-bagian"'
+    );
+
+    expect($kartuUang)
+        ->toContain('Total tagihan')
+        ->toContain('wire:click="bukaFormulirBayar"');
+
+    // Dan bagiannya memang bertab 'uang'.
+    $pembuka = substr($sumber, 0, strpos($sumber, '<h2 class="dsb-kartu-judul">Tagihan &amp; Pembayaran</h2>'));
+    $rakTerakhir = strrpos($pembuka, '<div class="dsb-rak dsb-bagian"');
+
+    expect(substr($pembuka, $rakTerakhir, 80))->toContain("x-show=\"tab === 'uang'\"");
+
+    // Kartu Serah Terima TIDAK lagi memuatnya.
+    $kartuSerah = sdIris(
+        $sumber,
+        '<h2 class="dsb-kartu-judul">Serah Terima</h2>',
+        '<div class="dsb-rak dsb-bagian"'
+    );
+
+    expect($kartuSerah)->not->toContain('Total tagihan');
+});
+
+test('nama tab panjang baru dipakai saat kolomnya memang memuatnya', function () {
+    /*
+     | Terukur, bukan disalin dari layar Trip: nama terpanjang di bilah ini
+     | ("Unit & Serah Terima") butuh 182px, sementara kolomnya 159px di layar
+     | 576 dan 180px di 640 — meluber di keduanya. Di 768 kolomnya 222px.
+     |
+     | Yang membuatnya sulit terlihat: .sw-tab memakai white-space: nowrap
+     | dan overflow: hidden, jadi hurufnya hilang TANPA tombolnya berubah
+     | tinggi atau halamannya melebar. Ketujuh angka periksa-rapi melaporkan
+     | nol; yang menangkapnya probe scrollWidth > clientWidth.
+     */
+    $sumber = sdSumber();
+
+    /*
+     | Diiris dari MARKUP-nya, bukan dari seluruh berkas. Nama kelas apa pun
+     | muncul lebih dulu di dalam <style>, jadi penjaga yang mencari
+     | 'sw-tab-pendek' di seluruh sumber tetap hijau walau spannya dicabut
+     | dari tombolnya — terbukti: mutasi yang membuangnya lolos.
+     */
+    $bilah = sdIris($sumber, '<div class="sw-tab-deret"', '</div>');
+
+    expect($bilah)
+        ->toContain('<span class="sw-tab-panjang">')
+        ->toContain('<span class="sw-tab-pendek">');
+
+    // Bentuk pendeknya berlaku sampai 767.98px — ambang Trip (575.98) TIDAK
+    // cukup untuk nama di layar ini.
+    expect($sumber)->toMatch('/@media \(max-width: 767\.98px\) \{\s*\.sw-detail \.sw-tab \{/');
+
+    preg_match_all('/@media \(max-width: 767\.98px\) \{.*?\n        \}/s', $sumber, $blok);
+
+    $aturanTab = array_values(array_filter(
+        $blok[0],
+        fn ($satu) => str_contains($satu, '.sw-tab')
+    ));
+
+    expect($aturanTab)->toHaveCount(1);
+
+    expect($aturanTab[0])
+        ->toContain('.sw-detail .sw-tab-panjang { display: none; }')
+        ->toContain('.sw-detail .sw-tab-pendek { display: inline; }');
+});

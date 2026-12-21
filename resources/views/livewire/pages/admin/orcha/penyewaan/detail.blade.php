@@ -117,6 +117,65 @@ Detail Sewa Kendaraan || lemon
            yang sama dengan kaki borang. Satu baris, bukan kartu sendiri —
            kartu untuk satu kalimat dan satu tombol meninggalkan petak putih
            sebesar dirinya sendiri. */
+        /* ===== Bilah tab =====
+
+           Menyalin layar Pendaftaran Trip, bukan mengarang bentuk kedua untuk
+           hal yang sama: dua layar sejenis dengan tab yang berbeda rupa
+           membuat admin mengira keduanya bekerja berbeda.
+
+           grid + minmax(0, 1fr), BUKAN flex: 1. Keduanya membagi rata, tetapi
+           anak flex punya min-width: auto, jadi "Unit & Serah Terima" menolak
+           menyempit dan ketiga kolomnya berhenti sama lebar.
+
+           Menempel di atas supaya tetap terjangkau dari bagian mana pun. */
+        .sw-detail .sw-tab-bilah {
+            position: sticky; top: 0; z-index: 25;
+            margin: 0 0 18px; padding: 10px 0 12px;
+            background: linear-gradient(#f6f7fb 78%, rgba(246, 247, 251, 0));
+        }
+        .sw-detail .sw-tab-deret {
+            display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+            gap: 4px; padding: 4px;
+            border: 1px solid var(--dsb-tepi); border-radius: 15px; background: #fff;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+        }
+        .sw-detail .sw-tab {
+            display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+            cursor: pointer; min-height: 42px; padding: 0 12px;
+            border: 0; border-radius: 11px; background: transparent;
+            color: #475569; font-size: .88rem; font-weight: 700;
+            white-space: nowrap; overflow: hidden;
+            transition: background .15s ease, color .15s ease;
+        }
+        .sw-detail .sw-tab i.bi { color: #94a3b8; font-size: .95rem; flex-shrink: 0; }
+        .sw-detail .sw-tab.is-aktif {
+            background: #7c3aed; color: #fff;
+            box-shadow: 0 6px 14px rgba(124, 58, 237, .24);
+        }
+        .sw-detail .sw-tab.is-aktif i.bi { color: #fff; }
+        .sw-detail .sw-tab:focus-visible { outline: 2px solid #7c3aed; outline-offset: -2px; }
+        @media (hover: hover) and (pointer: fine) {
+            .sw-detail .sw-tab:not(.is-aktif):hover { background: #f4f1fe; color: #1c1f26; }
+        }
+
+        /* Nama panjang punya bentuk pendek di layar sempit. Menumpuknya jadi
+           tiga baris bukan jawaban — bilah ini MENEMPEL, jadi tingginya
+           dibayar sepanjang halaman digulir.
+
+           Ambangnya 768px, BUKAN 576px seperti layar Trip, dan angkanya
+           diukur bukan disalin: nama terpanjang di sini "Unit & Serah
+           Terima" butuh 182px, sementara kolomnya cuma 159px di layar 576
+           dan 180px di 640 — meluber di keduanya. Yang membuatnya sulit
+           terlihat: .sw-tab memakai white-space: nowrap dan overflow:
+           hidden, jadi hurufnya hilang tanpa tombolnya berubah tinggi.
+           Di 768 kolomnya 222px, lega 40px. */
+        .sw-detail .sw-tab-pendek { display: none; }
+        @media (max-width: 767.98px) {
+            .sw-detail .sw-tab { gap: 6px; padding: 0 8px; font-size: .82rem; }
+            .sw-detail .sw-tab-panjang { display: none; }
+            .sw-detail .sw-tab-pendek { display: inline; }
+        }
+
         .sw-detail .sw-bayar-ajak {
             display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
             margin-top: 12px; padding-top: 12px;
@@ -405,7 +464,7 @@ Detail Sewa Kendaraan || lemon
         }
     </style>
 
-    <div class="dsb sw-detail">
+    <div class="dsb sw-detail" x-data="{ tab: 'uang' }">
 
         @if ($galat)
             <div class="dsb-galat">{{ $galat }}</div>
@@ -634,7 +693,46 @@ Detail Sewa Kendaraan || lemon
                  tidak ada di layar mana pun — admin yang ditanya "unit ini
                  dari siapa" harus bertanya ke orang, dan saat unit kembali
                  lecet tidak ada catatan siapa yang perlu dikabari. --}}
-            <div class="dsb-rak dsb-bagian">
+
+            {{-- ============ TAB ============
+
+                 Satu bagian di layar, bukan gulungan empat ribu piksel. Di
+                 390px halaman ini 4242px tinggi; admin yang mencari satu angka
+                 harus melewati enam kartu yang tidak ia perlukan.
+
+                 Bentuknya menyalin layar Pendaftaran Trip, bukan mengarang
+                 sendiri: kendali bersegmen yang MENGISI lebar, grid dengan
+                 minmax(0, 1fr) — bukan flex: 1, karena anak flex punya
+                 min-width: auto dan nama terpanjang menolak menyempit,
+                 sehingga kolomnya berhenti sama lebar.
+
+                 Ditandai lewat x-show (display:none), BUKAN opacity: panel
+                 yang disembunyikan dengan opacity tetap memakan tinggi, dan
+                 halamannya tidak pernah memendek. --}}
+            @php
+                $tabSewa = [
+                    ['uang', 'Uang', 'bi-cash-coin', 'Uang'],
+                    ['unit', 'Unit & Serah Terima', 'bi-truck-front', 'Unit'],
+                    ['penyewa', 'Penyewa', 'bi-person-vcard', 'Penyewa'],
+                ];
+            @endphp
+
+            <div class="sw-tab-bilah">
+                <div class="sw-tab-deret" role="tablist">
+                    @foreach ($tabSewa as $satu)
+                        <button type="button" class="sw-tab" role="tab"
+                            x-bind:class="{ 'is-aktif': tab === '{{ $satu[0] }}' }"
+                            x-bind:aria-selected="tab === '{{ $satu[0] }}'"
+                            x-on:click="tab = '{{ $satu[0] }}'">
+                            <i class="bi {{ $satu[2] }}"></i>
+                            <span class="sw-tab-panjang">{{ $satu[1] }}</span>
+                            <span class="sw-tab-pendek">{{ $satu[3] }}</span>
+                        </button>
+                    @endforeach
+                </div>
+            </div>
+
+            <div class="dsb-rak dsb-bagian" x-show="tab === 'uang'" x-cloak>
                 <div class="dsb-kartu k-12">
                     <div class="dsb-kartu-kepala">
                         <div class="dsb-kartu-kepala-kiri">
@@ -1199,208 +1297,27 @@ Detail Sewa Kendaraan || lemon
                 </div>
             @endif
 
-            {{-- ============ UNIT & LAYANAN ============
-                 Dipisah dari jadwalnya. Sebelumnya keduabelas keterangan — merek
-                 unit, kapasitas, aturan sopir, pos biaya, tanggal, jam, lokasi —
-                 berderet dalam satu kartu bernama "Jadwal & Lokasi", padahal
-                 separuhnya bukan jadwal dan bukan lokasi. Admin yang mencari satu
-                 hal harus memindai semuanya.
 
-                 Bentuknya mengikuti lembar serah terima: kartu per urusan, kepala
-                 berikon, dan medan berkotak. --}}
-            <div class="dsb-rak dsb-bagian">
-                <div class="dsb-kartu k-6">
-                    <div class="dsb-kartu-kepala">
-                        <div class="dsb-kartu-kepala-kiri">
-                            <span class="dsb-ikon is-kecil" style="--c: #4f46e5"><i class="bi bi-truck-front"></i></span>
-                            <div>
-                                <h2 class="dsb-kartu-judul">Unit &amp; Layanan</h2>
-                                <span class="dsb-kartu-sub">Kendaraan yang dipesan, dan apa saja yang tercakup harganya.</span>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="dsb-kartu-isi">
+            {{-- ============ TAGIHAN & PEMBAYARAN ============
 
-                    <div class="dsb-data">
-                        {{-- Keterangan unitnya disebut selengkap surat penyewa.
-
-                             Admin sebelumnya membaca "HiAce Commuter" sementara penyewa
-                             memegang surat yang menyebut merek, tipe, tahun, kapasitas,
-                             dan siapa menanggung BBM. Ketika penyewa menelepon menanyakan
-                             salah satunya, admin tidak punya jawabannya di layar yang
-                             sedang dibukanya. --}}
-                        @foreach ([
-                            ['Unit', $sewa['kendaraan']['sebutan'] ?? $sewa['kendaraan']['nama'] ?? null],
-                            ['Transmisi', $sewa['kendaraan']['transmisi'] ?? null],
-                            ['Kapasitas', ($sewa['kendaraan']['kapasitas'] ?? null)
-                                ? $sewa['kendaraan']['kapasitas'].' penumpang'
-                                    .(($sewa['kendaraan']['kursi_total'] ?? null) !== ($sewa['kendaraan']['kapasitas'] ?? null)
-                                        ? ' ('.$sewa['kendaraan']['kursi_total'].' kursi)' : '')
-                                : null],
-                            ['Wilayah', ($sewa['luar_kota'] ?? false) ? 'Luar kota' : 'Dalam kota'],
-                            ['Keterangan sopir', $sewa['kendaraan']['sopir_label'] ?? null],
-                            ['BBM, tol, parkir', $sewa['kendaraan']['operasional_label'] ?? null],
-                        ] as [$label, $nilai])
-                            @include('livewire.pages.admin.orcha.partials.baris-data', [
-                                'label' => $label, 'nilai' => $nilai, 'tautan' => null,
-                            ])
-                        @endforeach
-                    </div>
-                    </div>
-                </div>
-
-            {{-- ============ JADWAL & LOKASI ============ --}}
-                <div class="dsb-kartu k-6">
-                    <div class="dsb-kartu-kepala">
-                        <div class="dsb-kartu-kepala-kiri">
-                            <span class="dsb-ikon is-kecil" style="--c: #0284c7"><i class="bi bi-calendar-range"></i></span>
-                            <div>
-                                <h2 class="dsb-kartu-judul">Jadwal &amp; Lokasi</h2>
-                                <span class="dsb-kartu-sub">Kapan unit berangkat, kapan ditunggu kembali, dan dari mana.</span>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="dsb-kartu-isi">
-
-                    <div class="dsb-data">
-                        @foreach ([
-                            ['Mulai', ($sewa['tanggal_mulai'] ?? null)
-                                ? \Carbon\Carbon::parse($sewa['tanggal_mulai'])->locale('id')->translatedFormat('l, d F Y').' · '.$sewa['jam_mulai']
-                                : null],
-                            ['Ditunggu kembali', $tenggat
-                                ? $tenggat->locale('id')->translatedFormat('l, d F Y').' · '.$tenggat->format('H:i')
-                                : null],
-                            ['Durasi', $sewa['durasi_label'] ?? null],
-                            ['Kembali pada', ($sewa['dikembalikan_pada'] ?? null)
-                                ? \Carbon\Carbon::parse($sewa['dikembalikan_pada'])->locale('id')->translatedFormat('d F Y, H:i')
-                                : 'Belum kembali'],
-                            {{-- Sebutannya mengikuti moda sewanya. Pada sewa bersopir unitnya
-                                 tidak diserahkan ke penyewa, jadi "lokasi pengantaran unit"
-                                 menyebut hal yang tidak terjadi. --}}
-                            [($sewa['dengan_sopir'] ?? false) ? 'Titik penjemputan' : 'Lokasi pengantaran',
-                                $sewa['lokasi_antar'] ?: null],
-                            [($sewa['dengan_sopir'] ?? false) ? 'Tujuan perjalanan' : 'Lokasi pengembalian',
-                                (($sewa['dengan_sopir'] ?? false) ? ($sewa['tujuan'] ?? null) : $sewa['lokasi_kembali']) ?: null],
-                        ] as [$label, $nilai])
-                            @include('livewire.pages.admin.orcha.partials.baris-data', [
-                                'label' => $label, 'nilai' => $nilai, 'tautan' => null,
-                            ])
-                        @endforeach
-                    </div>
-
-                    </div>
-                </div>
-            </div>
-
-            {{-- ============ PENYEWA ============ --}}
-            <div class="dsb-rak dsb-bagian">
+                 Dulu duduk DI DALAM kartu "Serah Terima", dan tempatnya itu
+                 yang salah: serah terima soal keadaan unit, tagihan soal uang.
+                 Admin yang datang untuk menagih harus membuka kartu yang
+                 namanya tidak menyebut uang sama sekali — dan begitu halaman
+                 ini dibagi jadi tab, uangnya ikut terkubur di tab "Unit". --}}
+            <div class="dsb-rak dsb-bagian" x-show="tab === 'uang'" x-cloak>
                 <div class="dsb-kartu k-12">
                     <div class="dsb-kartu-kepala">
                         <div class="dsb-kartu-kepala-kiri">
-                            <span class="dsb-ikon is-kecil" style="--c: #0f766e"><i class="bi bi-person-vcard"></i></span>
+                            <span class="dsb-ikon is-kecil" style="--c: #0f766e"><i class="bi bi-receipt"></i></span>
                             <div>
-                                <h2 class="dsb-kartu-judul">Penyewa</h2>
-                                <span class="dsb-kartu-sub">Siapa yang memesan, dan apa yang ditahan selama masa sewa.</span>
+                                <h2 class="dsb-kartu-judul">Tagihan &amp; Pembayaran</h2>
+                                <span class="dsb-kartu-sub">Berapa yang ditagih, berapa yang sudah masuk, dan sisanya.</span>
                             </div>
                         </div>
                     </div>
+
                     <div class="dsb-kartu-isi">
-
-                    <div class="dsb-data">
-                        @foreach ([
-                            ['Nama', $sewa['nama'] ?? null, null],
-                            {{-- Lewat api.whatsapp.com juga, bukan wa.me — satu aturan
-                                 untuk seluruh halaman, supaya tidak ada satu tautan
-                                 tersisa yang diam-diam berperilaku lain. --}}
-                            ['WhatsApp', $sewa['whatsapp'] ?? null, $this->tautanWa('')],
-                            ['Email', $sewa['email'] ?: null, $sewa['email'] ? 'mailto:'.$sewa['email'] : null],
-                            ['Jaminan dititipkan', $sewa['jaminan'] ?: null, null],
-                        ] as [$label, $nilai, $tautan])
-                            @include('livewire.pages.admin.orcha.partials.baris-data', [
-                                'label' => $label, 'nilai' => $nilai, 'tautan' => $tautan,
-                            ])
-                        @endforeach
-                    </div>
-                    @if ($sewa['catatan'])
-                        <div class="orcha-alasan orcha-alasan-tenang mt-3">
-                            <span class="orcha-label-kecil" style="color: var(--orc-tinta)">
-                                <i class="bi bi-chat-left-text"></i> Catatan dari penyewa
-                            </span>
-                            <div class="mt-1">{{ $sewa['catatan'] }}</div>
-                        </div>
-                    @endif
-                    </div>
-                </div>
-            </div>
-
-            {{-- ============ SERAH TERIMA ============
-                 Dua kolom berdampingan, persis seperti di lembar pengisiannya:
-                 kiri keadaan waktu diserahkan, kanan waktu kembali. Sebagai enam
-                 medan berderet, pasangan yang seharusnya dibandingkan terputus —
-                 dan membandingkan itulah satu-satunya guna angka-angka ini. --}}
-            <div class="dsb-rak dsb-bagian">
-                <div class="dsb-kartu k-12">
-                    <div class="dsb-kartu-kepala">
-                        <div class="dsb-kartu-kepala-kiri">
-                            <span class="dsb-ikon is-kecil" style="--c: #b45309"><i class="bi bi-speedometer2"></i></span>
-                            <div>
-                                <h2 class="dsb-kartu-judul">Serah Terima</h2>
-                                <span class="dsb-kartu-sub">Keadaan unit saat diserahkan dan saat kembali.</span>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="dsb-kartu-isi">
-
-                    <div class="row g-3">
-                        @foreach ([
-                            ['ya', 'Saat diserahkan', 'bi-box-arrow-right', '', [
-                                ['Waktu', ($sewa['diserahkan_pada'] ?? null)
-                                    ? \Carbon\Carbon::parse($sewa['diserahkan_pada'])->locale('id')->translatedFormat('d M Y, H:i')
-                                    : null],
-                                ['Kilometer', $sewa['kilometer_awal'] ? number_format((int) $sewa['kilometer_awal'], 0, ',', '.') : null],
-                                ['Bahan bakar', $sewa['bahan_bakar_awal'] ?: null],
-                            ]],
-                            ['tidak', 'Saat kembali', 'bi-box-arrow-in-left', 'kembali', [
-                                ['Waktu', ($sewa['dikembalikan_pada'] ?? null)
-                                    ? \Carbon\Carbon::parse($sewa['dikembalikan_pada'])->locale('id')->translatedFormat('d M Y, H:i')
-                                    : null],
-                                ['Kilometer', $sewa['kilometer_akhir'] ? number_format((int) $sewa['kilometer_akhir'], 0, ',', '.') : null],
-                                ['Bahan bakar', $sewa['bahan_bakar_akhir'] ?: null],
-                            ]],
-                        ] as [$penanda, $judulKolom, $ikon, $ragam, $medan])
-                            <div class="col-12 col-lg-6">
-                                <div class="orcha-keadaan {{ $ragam }}">
-                                    <div class="orcha-keadaan-kepala">
-                                        <i class="bi {{ $ikon }}"></i> {{ $judulKolom }}
-                                    </div>
-                                    <div class="row g-2">
-                                        @foreach ($medan as $urut => [$label, $nilai])
-                                            <div class="{{ $urut === 0 ? 'col-12' : 'col-6' }}">
-                                                @include('livewire.pages.admin.orcha.partials.medan', [
-                                                    'label' => $label, 'nilai' => $nilai, 'tautan' => null,
-                                                ])
-                                            </div>
-                                        @endforeach
-                                    </div>
-                                </div>
-                            </div>
-                        @endforeach
-
-                        {{-- Jarak tempuh dihitungkan; kedua angkanya sudah ada di layar. --}}
-                        @php
-                            $kmAwal = (int) ($sewa['kilometer_awal'] ?? 0);
-                            $kmAkhir = (int) ($sewa['kilometer_akhir'] ?? 0);
-                        @endphp
-                        @if ($kmAwal > 0 && $kmAkhir > $kmAwal)
-                            <div class="col-12">
-                                <span class="orcha-selisih">
-                                    <i class="bi bi-signpost-split"></i>
-                                    {{ number_format($kmAkhir - $kmAwal, 0, ',', '.') }} km ditempuh
-                                </span>
-                            </div>
-                        @endif
-                    </div>
-
                     {{-- ============ RINCIAN TAGIHAN ============
                          Satu daftar untuk seluruh tagihannya: biaya sewa, tiap denda,
                          lalu uang yang sudah diterima sebagai pengurang.
@@ -1417,12 +1334,8 @@ Detail Sewa Kendaraan || lemon
                         $sisaSewa = max(0, $totalSewa - $diterimaSewa);
                     @endphp
 
-                    <div class="orcha-alasan orcha-alasan-tenang mt-3">
-                        <span class="orcha-label-kecil" style="color: var(--orc-tinta)">
-                            <i class="bi bi-receipt"></i> Rincian tagihan
-                        </span>
-
-                        <table class="orcha-rincian-sewa mt-1">
+                    <div class="orcha-alasan orcha-alasan-tenang">
+                        <table class="orcha-rincian-sewa">
                             @forelse ($sewa['rincian_estimasi'] ?? [] as $pos)
                                 <tr>
                                     <td>
@@ -1665,11 +1578,217 @@ Detail Sewa Kendaraan || lemon
                 </div>
             </div>
 
+            {{-- ============ UNIT & LAYANAN ============
+                 Dipisah dari jadwalnya. Sebelumnya keduabelas keterangan — merek
+                 unit, kapasitas, aturan sopir, pos biaya, tanggal, jam, lokasi —
+                 berderet dalam satu kartu bernama "Jadwal & Lokasi", padahal
+                 separuhnya bukan jadwal dan bukan lokasi. Admin yang mencari satu
+                 hal harus memindai semuanya.
+
+                 Bentuknya mengikuti lembar serah terima: kartu per urusan, kepala
+                 berikon, dan medan berkotak. --}}
+            <div class="dsb-rak dsb-bagian" x-show="tab === 'unit'" x-cloak>
+                <div class="dsb-kartu k-6">
+                    <div class="dsb-kartu-kepala">
+                        <div class="dsb-kartu-kepala-kiri">
+                            <span class="dsb-ikon is-kecil" style="--c: #4f46e5"><i class="bi bi-truck-front"></i></span>
+                            <div>
+                                <h2 class="dsb-kartu-judul">Unit &amp; Layanan</h2>
+                                <span class="dsb-kartu-sub">Kendaraan yang dipesan, dan apa saja yang tercakup harganya.</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="dsb-kartu-isi">
+
+                    <div class="dsb-data">
+                        {{-- Keterangan unitnya disebut selengkap surat penyewa.
+
+                             Admin sebelumnya membaca "HiAce Commuter" sementara penyewa
+                             memegang surat yang menyebut merek, tipe, tahun, kapasitas,
+                             dan siapa menanggung BBM. Ketika penyewa menelepon menanyakan
+                             salah satunya, admin tidak punya jawabannya di layar yang
+                             sedang dibukanya. --}}
+                        @foreach ([
+                            ['Unit', $sewa['kendaraan']['sebutan'] ?? $sewa['kendaraan']['nama'] ?? null],
+                            ['Transmisi', $sewa['kendaraan']['transmisi'] ?? null],
+                            ['Kapasitas', ($sewa['kendaraan']['kapasitas'] ?? null)
+                                ? $sewa['kendaraan']['kapasitas'].' penumpang'
+                                    .(($sewa['kendaraan']['kursi_total'] ?? null) !== ($sewa['kendaraan']['kapasitas'] ?? null)
+                                        ? ' ('.$sewa['kendaraan']['kursi_total'].' kursi)' : '')
+                                : null],
+                            ['Wilayah', ($sewa['luar_kota'] ?? false) ? 'Luar kota' : 'Dalam kota'],
+                            ['Keterangan sopir', $sewa['kendaraan']['sopir_label'] ?? null],
+                            ['BBM, tol, parkir', $sewa['kendaraan']['operasional_label'] ?? null],
+                        ] as [$label, $nilai])
+                            @include('livewire.pages.admin.orcha.partials.baris-data', [
+                                'label' => $label, 'nilai' => $nilai, 'tautan' => null,
+                            ])
+                        @endforeach
+                    </div>
+                    </div>
+                </div>
+
+            {{-- ============ JADWAL & LOKASI ============ --}}
+                <div class="dsb-kartu k-6">
+                    <div class="dsb-kartu-kepala">
+                        <div class="dsb-kartu-kepala-kiri">
+                            <span class="dsb-ikon is-kecil" style="--c: #0284c7"><i class="bi bi-calendar-range"></i></span>
+                            <div>
+                                <h2 class="dsb-kartu-judul">Jadwal &amp; Lokasi</h2>
+                                <span class="dsb-kartu-sub">Kapan unit berangkat, kapan ditunggu kembali, dan dari mana.</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="dsb-kartu-isi">
+
+                    <div class="dsb-data">
+                        @foreach ([
+                            ['Mulai', ($sewa['tanggal_mulai'] ?? null)
+                                ? \Carbon\Carbon::parse($sewa['tanggal_mulai'])->locale('id')->translatedFormat('l, d F Y').' · '.$sewa['jam_mulai']
+                                : null],
+                            ['Ditunggu kembali', $tenggat
+                                ? $tenggat->locale('id')->translatedFormat('l, d F Y').' · '.$tenggat->format('H:i')
+                                : null],
+                            ['Durasi', $sewa['durasi_label'] ?? null],
+                            ['Kembali pada', ($sewa['dikembalikan_pada'] ?? null)
+                                ? \Carbon\Carbon::parse($sewa['dikembalikan_pada'])->locale('id')->translatedFormat('d F Y, H:i')
+                                : 'Belum kembali'],
+                            {{-- Sebutannya mengikuti moda sewanya. Pada sewa bersopir unitnya
+                                 tidak diserahkan ke penyewa, jadi "lokasi pengantaran unit"
+                                 menyebut hal yang tidak terjadi. --}}
+                            [($sewa['dengan_sopir'] ?? false) ? 'Titik penjemputan' : 'Lokasi pengantaran',
+                                $sewa['lokasi_antar'] ?: null],
+                            [($sewa['dengan_sopir'] ?? false) ? 'Tujuan perjalanan' : 'Lokasi pengembalian',
+                                (($sewa['dengan_sopir'] ?? false) ? ($sewa['tujuan'] ?? null) : $sewa['lokasi_kembali']) ?: null],
+                        ] as [$label, $nilai])
+                            @include('livewire.pages.admin.orcha.partials.baris-data', [
+                                'label' => $label, 'nilai' => $nilai, 'tautan' => null,
+                            ])
+                        @endforeach
+                    </div>
+
+                    </div>
+                </div>
+            </div>
+
+            {{-- ============ PENYEWA ============ --}}
+            <div class="dsb-rak dsb-bagian" x-show="tab === 'penyewa'" x-cloak>
+                <div class="dsb-kartu k-12">
+                    <div class="dsb-kartu-kepala">
+                        <div class="dsb-kartu-kepala-kiri">
+                            <span class="dsb-ikon is-kecil" style="--c: #0f766e"><i class="bi bi-person-vcard"></i></span>
+                            <div>
+                                <h2 class="dsb-kartu-judul">Penyewa</h2>
+                                <span class="dsb-kartu-sub">Siapa yang memesan, dan apa yang ditahan selama masa sewa.</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="dsb-kartu-isi">
+
+                    <div class="dsb-data">
+                        @foreach ([
+                            ['Nama', $sewa['nama'] ?? null, null],
+                            {{-- Lewat api.whatsapp.com juga, bukan wa.me — satu aturan
+                                 untuk seluruh halaman, supaya tidak ada satu tautan
+                                 tersisa yang diam-diam berperilaku lain. --}}
+                            ['WhatsApp', $sewa['whatsapp'] ?? null, $this->tautanWa('')],
+                            ['Email', $sewa['email'] ?: null, $sewa['email'] ? 'mailto:'.$sewa['email'] : null],
+                            ['Jaminan dititipkan', $sewa['jaminan'] ?: null, null],
+                        ] as [$label, $nilai, $tautan])
+                            @include('livewire.pages.admin.orcha.partials.baris-data', [
+                                'label' => $label, 'nilai' => $nilai, 'tautan' => $tautan,
+                            ])
+                        @endforeach
+                    </div>
+                    @if ($sewa['catatan'])
+                        <div class="orcha-alasan orcha-alasan-tenang mt-3">
+                            <span class="orcha-label-kecil" style="color: var(--orc-tinta)">
+                                <i class="bi bi-chat-left-text"></i> Catatan dari penyewa
+                            </span>
+                            <div class="mt-1">{{ $sewa['catatan'] }}</div>
+                        </div>
+                    @endif
+                    </div>
+                </div>
+            </div>
+
+            {{-- ============ SERAH TERIMA ============
+                 Dua kolom berdampingan, persis seperti di lembar pengisiannya:
+                 kiri keadaan waktu diserahkan, kanan waktu kembali. Sebagai enam
+                 medan berderet, pasangan yang seharusnya dibandingkan terputus —
+                 dan membandingkan itulah satu-satunya guna angka-angka ini. --}}
+            <div class="dsb-rak dsb-bagian" x-show="tab === 'unit'" x-cloak>
+                <div class="dsb-kartu k-12">
+                    <div class="dsb-kartu-kepala">
+                        <div class="dsb-kartu-kepala-kiri">
+                            <span class="dsb-ikon is-kecil" style="--c: #b45309"><i class="bi bi-speedometer2"></i></span>
+                            <div>
+                                <h2 class="dsb-kartu-judul">Serah Terima</h2>
+                                <span class="dsb-kartu-sub">Keadaan unit saat diserahkan dan saat kembali.</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="dsb-kartu-isi">
+
+                    <div class="row g-3">
+                        @foreach ([
+                            ['ya', 'Saat diserahkan', 'bi-box-arrow-right', '', [
+                                ['Waktu', ($sewa['diserahkan_pada'] ?? null)
+                                    ? \Carbon\Carbon::parse($sewa['diserahkan_pada'])->locale('id')->translatedFormat('d M Y, H:i')
+                                    : null],
+                                ['Kilometer', $sewa['kilometer_awal'] ? number_format((int) $sewa['kilometer_awal'], 0, ',', '.') : null],
+                                ['Bahan bakar', $sewa['bahan_bakar_awal'] ?: null],
+                            ]],
+                            ['tidak', 'Saat kembali', 'bi-box-arrow-in-left', 'kembali', [
+                                ['Waktu', ($sewa['dikembalikan_pada'] ?? null)
+                                    ? \Carbon\Carbon::parse($sewa['dikembalikan_pada'])->locale('id')->translatedFormat('d M Y, H:i')
+                                    : null],
+                                ['Kilometer', $sewa['kilometer_akhir'] ? number_format((int) $sewa['kilometer_akhir'], 0, ',', '.') : null],
+                                ['Bahan bakar', $sewa['bahan_bakar_akhir'] ?: null],
+                            ]],
+                        ] as [$penanda, $judulKolom, $ikon, $ragam, $medan])
+                            <div class="col-12 col-lg-6">
+                                <div class="orcha-keadaan {{ $ragam }}">
+                                    <div class="orcha-keadaan-kepala">
+                                        <i class="bi {{ $ikon }}"></i> {{ $judulKolom }}
+                                    </div>
+                                    <div class="row g-2">
+                                        @foreach ($medan as $urut => [$label, $nilai])
+                                            <div class="{{ $urut === 0 ? 'col-12' : 'col-6' }}">
+                                                @include('livewire.pages.admin.orcha.partials.medan', [
+                                                    'label' => $label, 'nilai' => $nilai, 'tautan' => null,
+                                                ])
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            </div>
+                        @endforeach
+
+                        {{-- Jarak tempuh dihitungkan; kedua angkanya sudah ada di layar. --}}
+                        @php
+                            $kmAwal = (int) ($sewa['kilometer_awal'] ?? 0);
+                            $kmAkhir = (int) ($sewa['kilometer_akhir'] ?? 0);
+                        @endphp
+                        @if ($kmAwal > 0 && $kmAkhir > $kmAwal)
+                            <div class="col-12">
+                                <span class="orcha-selisih">
+                                    <i class="bi bi-signpost-split"></i>
+                                    {{ number_format($kmAkhir - $kmAwal, 0, ',', '.') }} km ditempuh
+                                </span>
+                            </div>
+                        @endif
+                    </div>
+
+                    </div>
+                </div>
+            </div>
+
             {{-- ============ PEMERIKSAAN FISIK ============
                  Dua kolom berdampingan, bukan dua daftar terpisah: yang dicari
                  admin adalah barisnya yang BERUBAH, dan itu hanya terlihat kalau
                  keduanya sejajar. --}}
-            <div class="dsb-rak dsb-bagian">
+            <div class="dsb-rak dsb-bagian" x-show="tab === 'unit'" x-cloak>
                 <div class="dsb-kartu k-12">
                     <div class="dsb-kartu-kepala">
                         <div class="dsb-kartu-kepala-kiri">
