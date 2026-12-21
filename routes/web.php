@@ -766,6 +766,8 @@ Route::middleware('permission:akses_orcha')->group(function () {
      */
     Route::get('/admin/orcha/penyewaan/baru', \App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaSewaBaru::class)
         ->name('admin.orcha.penyewaan.baru');
+    Route::get('/admin/orcha/penyewaan/rekap-batal', \App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaRekapBatalSewa::class)
+        ->name('admin.orcha.penyewaan.rekap-batal');
     Route::get('/admin/orcha/penyewaan/{penyewaan}', OrchaPenyewaanDetail::class)->name('admin.orcha.penyewaan.detail');
     Route::get('/admin/orcha/penyewaan/{penyewaan}/serah-terima', OrchaSerahTerimaForm::class)->name('admin.orcha.penyewaan.serah-terima');
     Route::get('/admin/orcha/penyewaan/{penyewaan}/kwitansi', [OrchaEksporController::class, 'kwitansiSewa'])->name('admin.orcha.penyewaan.kwitansi');

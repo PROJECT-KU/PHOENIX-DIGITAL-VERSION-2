@@ -468,6 +468,15 @@ Sewa Kendaraan Masuk || lemon
             </div>
 
             <div class="dsb-hero-aksi">
+                {{-- Pintu masuk satu-satunya ke rekap pembatalan. Laporan yang
+                     tidak punya tautan dari layar yang dipakai sehari-hari
+                     tidak pernah dibuka — alasan yang susah payah diminta
+                     saat membatalkan berhenti jadi angka yang dibaca siapa
+                     pun. Tetap "lembut": satu tindakan utama per layar. --}}
+                <a href="{{ route('admin.orcha.penyewaan.rekap-batal') }}" wire:navigate
+                    class="dsb-tombol is-lembut" style="--ikon: #dc2626">
+                    <i class="bi bi-x-octagon"></i><span>Kenapa batal</span>
+                </a>
                 <a href="{{ route('admin.orcha.penyewaan.baru') }}" wire:navigate
                     class="dsb-tombol is-utama">
                     <i class="bi bi-plus-lg"></i><span>Catat sewa</span>

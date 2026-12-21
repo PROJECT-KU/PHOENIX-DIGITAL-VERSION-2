@@ -239,3 +239,43 @@ test('tulis pratinjau panel pembatalan', function () {
 
     expect(file_get_contents($dir.'/sewa-batal.html'))->toContain('sw-batal-kepala');
 });
+
+test('tulis pratinjau rekap pembatalan', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    Http::fake([
+        '*/penyewaan/rekap-pembatalan*' => Http::response(['data' => [
+            'dari' => '2026-09-22', 'sampai' => '2026-12-21',
+            'jumlah_batal' => 12, 'jumlah_pesanan' => 80,
+            'per_alasan' => [
+                ['alasan' => 'unit_tidak_ada', 'label' => 'Unit tidak tersedia', 'jumlah' => 7],
+                ['alasan' => 'penyewa_batal', 'label' => 'Penyewa membatalkan', 'jumlah' => 3],
+                ['alasan' => 'vendor_batal', 'label' => 'Vendor membatalkan', 'jumlah' => 2],
+            ],
+            'per_vendor' => [
+                ['vendor_id' => 2, 'nama' => 'CV Rejeki Transport', 'jumlah' => 7],
+                ['vendor_id' => 5, 'nama' => 'Bali Prima Rent', 'jumlah' => 2],
+            ],
+        ]]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $isi = $this->actingAs(adminPeserta())
+        ->get('/admin/orcha/penyewaan/rekap-batal')->assertOk()->getContent();
+
+    expect($isi)->toContain('livewire.js');
+
+    $dir = public_path('pratinjau');
+    is_dir($dir) || mkdir($dir, 0775, true);
+
+    file_put_contents(
+        $dir.'/sewa-rekap-batal.html',
+        str_replace(
+            'http://localhost/',
+            rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
+            $isi
+        )
+    );
+});

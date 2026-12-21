@@ -2447,3 +2447,145 @@ test('pesanan yang BELUM batal tidak menggambar pita pembatalan', function () {
 
     expect($isi)->not->toContain('Dibatalkan — Unit tidak tersedia');
 });
+
+/*
+ |--------------------------------------------------------------------------
+ | Rekap pembatalan
+ |--------------------------------------------------------------------------
+ */
+
+test('rekap pembatalan menjumlahkan alasannya, bukan menyebut satu-satu', function () {
+    /*
+     | Alasan yang diminta satu per satu saat membatalkan hanya berguna
+     | kalau bisa DIJUMLAHKAN. Satu pesanan yang batal karena unitnya
+     | tidak ada terlihat sebagai kesialan; dua belas yang batal karena
+     | hal yang sama adalah keputusan yang menunggu diambil.
+     */
+    Http::fake([
+        '*/penyewaan/rekap-pembatalan*' => Http::response(['data' => [
+            'dari' => '2026-09-22', 'sampai' => '2026-12-21',
+            'jumlah_batal' => 12, 'jumlah_pesanan' => 80,
+            'per_alasan' => [
+                ['alasan' => 'unit_tidak_ada', 'label' => 'Unit tidak tersedia', 'jumlah' => 7],
+                ['alasan' => 'penyewa_batal', 'label' => 'Penyewa membatalkan', 'jumlah' => 5],
+            ],
+            'per_vendor' => [['vendor_id' => 2, 'nama' => 'CV Rejeki Transport', 'jumlah' => 7]],
+        ]]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $isi = $this->actingAs(adminPeserta())
+        ->get(route('admin.orcha.penyewaan.rekap-batal'))->assertOk()->getContent();
+
+    expect($isi)
+        ->toContain('Unit tidak tersedia')
+        ->toContain('CV Rejeki Transport')
+        // Pembaginya ikut: 12 pembatalan dari 1.000 pesanan sehat, dari 60
+        // pesanan gawat. Angka batal sendirian tidak bisa dibaca.
+        ->toContain('80')
+        ->toContain('15%');
+});
+
+test('rentang tanpa satu pesanan pun tidak membagi dengan nol', function () {
+    /*
+     | Warung baru, atau rentang yang kelewat sempit: 0 dari 0. Pembagian
+     | itu melempar DivisionByZeroError dan layarnya putih — persis saat
+     | admin sedang mencari tahu kenapa datanya kosong.
+     */
+    Http::fake([
+        '*/penyewaan/rekap-pembatalan*' => Http::response(['data' => [
+            'dari' => '2026-12-01', 'sampai' => '2026-12-21',
+            'jumlah_batal' => 0, 'jumlah_pesanan' => 0,
+            'per_alasan' => [], 'per_vendor' => [],
+        ]]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $isi = $this->actingAs(adminPeserta())
+        ->get(route('admin.orcha.penyewaan.rekap-batal'))->assertOk()->getContent();
+
+    expect($isi)
+        ->toContain('belum ada pesanan untuk dibandingkan')
+        ->toContain('Tidak ada pembatalan di rentang ini');
+});
+
+test('rekapnya punya tautan dari daftar penyewaan, bukan URL hafalan', function () {
+    /*
+     | Laporan yang tidak punya tautan dari layar yang dipakai sehari-hari
+     | tidak pernah dibuka — dan alasan yang susah payah diminta saat
+     | membatalkan berhenti jadi angka yang dibaca siapa pun.
+     */
+    $sumber = file_get_contents(
+        resource_path('views/livewire/pages/admin/orcha/penyewaan/index.blade.php')
+    );
+
+    expect($sumber)->toContain("route('admin.orcha.penyewaan.rekap-batal')");
+});
+
+test('rute rekap didaftarkan SEBELUM /penyewaan/{penyewaan}', function () {
+    /*
+     | Kalau tidak, "rekap-batal" tertangkap sebagai nomor penyewaan dan
+     | halamannya tidak pernah terbuka — cacat yang sudah pernah terjadi
+     | pada rute /penyewaan/baru.
+     */
+    $rute = file_get_contents(base_path('routes/web.php'));
+
+    $rekap = strpos($rute, "'admin.orcha.penyewaan.rekap-batal'");
+    $detail = strpos($rute, "'admin.orcha.penyewaan.detail'");
+
+    expect($rekap)->not->toBeFalse()
+        ->and($detail)->not->toBeFalse()
+        ->and($rekap)->toBeLessThan($detail);
+
+    // Dan memang terbuka, bukan cuma terdaftar lebih dulu.
+    Http::fake(['*' => Http::response(['data' => [], 'meta' => []])]);
+
+    $this->actingAs(adminPeserta())
+        ->get('/admin/orcha/penyewaan/rekap-batal')
+        ->assertOk()
+        ->assertSee('Kenapa Sewa Batal');
+});
+
+test('tiap sel rekap membawa judul kolomnya untuk bentuk ponsel', function () {
+    /*
+     | Di ≤767,98px .dsb-tabel berhenti jadi tabel: kepala kolomnya
+     | disembunyikan dan tiap baris jadi kartu bertumpuk. Sel tanpa
+     | data-judul kehilangan labelnya di situ — terbaca "Unit tidak
+     | tersedia / 58% / 7", tiga angka tanpa satu pun keterangan.
+     | Ketahuan dari PNG 390px, bukan dari ketujuh angkanya.
+     */
+    // Blok <style> dibuang: nama kelas selalu muncul di CSS lebih dulu,
+    // dan penjaga yang berlabuh di sana lolos tanpa menyentuh markup.
+    $markup = preg_replace(
+        '/<style>.*?<\/style>/s',
+        '',
+        file_get_contents(
+            resource_path('views/livewire/pages/admin/orcha/penyewaan/rekap-batal.blade.php')
+        )
+    );
+
+    // Setiap <td> isi — bukan <td colspan> keadaan kosong — berjudul.
+    preg_match_all('/<td(?![^>]*colspan)[^>]*>/', $markup, $sel);
+
+    expect($sel[0])->not->toBeEmpty()->toHaveCount(5);
+
+    foreach ($sel[0] as $satu) {
+        expect($satu)->toContain('data-judul=');
+    }
+});
+
+test('tabel rekap tidak dipaksa 720px di dalam kartu yang lebih sempit', function () {
+    /*
+     | .dsb-tabel memaksa min-width: 720px — ukuran untuk tabel daftar
+     | berkolom banyak. Dua tabel di layar ini duduk di kartu ±560px dan
+     | ±390px, jadi kolom jumlahnya terdorong ke luar pandangan. Tergulir
+     | di DALAM .table-responsive, jadi `gulirMendatar` tetap melapor
+     | "tidak" dan ketujuh angka tetap nol — kolom yang hilang hanya
+     | ketahuan dari PNG-nya.
+     */
+    $sumber = file_get_contents(
+        resource_path('views/livewire/pages/admin/orcha/penyewaan/rekap-batal.blade.php')
+    );
+
+    expect($sumber)->toMatch('/\.rb-rekap\s+\.dsb-tabel\s*\{[^}]*min-width:\s*0/');
+});
