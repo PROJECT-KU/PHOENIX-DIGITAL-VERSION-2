@@ -176,6 +176,14 @@ Detail Sewa Kendaraan || lemon
             .sw-detail .sw-tab-pendek { display: inline; }
         }
 
+        /* ===== Panel alasan pembatalan ===== */
+        .sw-detail .sw-batal { margin-bottom: 16px; border-color: #fecaca; }
+        .sw-detail .sw-batal-kepala { display: flex; gap: 10px; align-items: flex-start; }
+        .sw-detail .sw-batal-pita {
+            display: flex; gap: 10px; align-items: flex-start; margin-bottom: 16px;
+        }
+        .sw-detail .sw-batal-ket { margin-top: 4px; font-size: .82rem; line-height: 1.5; }
+
         .sw-detail .sw-bayar-ajak {
             display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
             margin-top: 12px; padding-top: 12px;
@@ -541,6 +549,110 @@ Detail Sewa Kendaraan || lemon
                     </span>
                 </div>
             </header>
+
+            {{-- Pesanan yang SUDAH batal menyebut sebabnya di sini.
+
+                 Tanpa pita ini, alasan yang susah payah diminta saat
+                 membatalkan tidak pernah terbaca lagi oleh siapa pun yang
+                 membuka pesanannya — dan admin berikutnya menelepon vendor
+                 untuk menanyakan hal yang sudah tercatat. --}}
+            @if (($sewa['status'] ?? '') === 'batal' && ($sewa['alasan_pembatalan_label'] ?? null))
+                <div class="orcha-alasan orcha-alasan-tinggi sw-batal-pita">
+                    <i class="bi bi-x-octagon-fill"></i>
+                    <div>
+                        <strong>Dibatalkan — {{ $sewa['alasan_pembatalan_label'] }}</strong>
+                        @if ($sewa['catatan_pembatalan'] ?? null)
+                            <div class="sw-batal-ket">{{ $sewa['catatan_pembatalan'] }}</div>
+                        @endif
+                        @if ($sewa['dibatalkan_pada'] ?? null)
+                            <div class="sw-batal-ket">
+                                {{ \Illuminate\Support\Carbon::parse($sewa['dibatalkan_pada'])->translatedFormat('j F Y, H:i') }}
+                            </div>
+                        @endif
+                    </div>
+                </div>
+            @endif
+
+            {{-- ============ ALASAN PEMBATALAN ============
+
+                 Memilih "Batal" di kotak keadaan membuka borang ini, bukan
+                 langsung membatalkan. Status batal yang terpasang tanpa satu
+                 kata pun membuat pertanyaan tiga bulan kemudian tidak bisa
+                 dijawab — dan yang dicari saat itu bukan satu pesanan
+                 melainkan POLANYA: vendor yang sering membatalkan karena
+                 unitnya ternyata tidak ada.
+
+                 Di SINI, bukan di dialog mengapung: alasannya sering baru
+                 jelas setelah membaca ulang jadwal dan vendornya, dan dialog
+                 yang menutupi halaman memaksa admin menutupnya untuk
+                 mengingat apa yang sedang ia batalkan. --}}
+            @if ($borangBatal)
+                <div class="dsb-kartu sw-batal">
+                    <div class="dsb-kartu-isi">
+                        <div class="orcha-alasan orcha-alasan-tinggi sw-batal-kepala">
+                            <i class="bi bi-x-octagon-fill"></i>
+                            <div>
+                                <strong>Batalkan {{ $sewa['kode'] ?? 'pesanan ini' }}?</strong>
+                                <div class="sw-batal-ket">
+                                    Pesanannya tetap tersimpan dan tetap muncul di laporan —
+                                    yang berubah keadaannya. Bisa dihidupkan kembali, dan
+                                    alasannya ikut tercabut kalau itu terjadi.
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row g-3 mt-1">
+                            <div class="col-12 col-lg-5">
+                                <label class="dsb-label">Kenapa dibatalkan <span class="dsb-wajib">*</span></label>
+                                <select class="dsb-isian @error('batal.alasan') is-galat @enderror"
+                                    wire:model="batal.alasan">
+                                    <option value="" @selected(($batal['alasan'] ?? '') === '')>— pilih alasan —</option>
+                                    @foreach ($pilihanAlasanBatal as $kunci => $label)
+                                        <option value="{{ $kunci }}" @selected(($batal['alasan'] ?? '') === (string) $kunci)>{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                                @error('batal.alasan')<div class="dsb-galat">{{ $message }}</div>@enderror
+                            </div>
+
+                            <div class="col-12 col-lg-7">
+                                <label class="dsb-label">
+                                    Keterangan <span class="text-muted fw-normal">(opsional)</span>
+                                </label>
+                                <input type="text" class="dsb-isian @error('batal.catatan') is-galat @enderror"
+                                    wire:model="batal.catatan" value="{{ $batal['catatan'] ?? '' }}"
+                                    placeholder="mis. vendor bilang Avanza-nya sedang dipakai">
+                                @error('batal.catatan')<div class="dsb-galat">{{ $message }}</div>@enderror
+                            </div>
+
+                            <div class="col-12 sw-kaki-borang">
+                                <p class="sw-kaki-ket">
+                                    Alasannya dipakai menjawab pertanyaan yang baru muncul
+                                    berbulan kemudian — bukan sekarang.
+                                </p>
+                                <div class="sw-kaki-aksi">
+                                    <button type="button" class="dsb-tombol is-lembut"
+                                        style="--ikon: #64748b" wire:click="tutupFormulirBatal">
+                                        <i class="bi bi-arrow-left"></i><span>Jangan jadi</span>
+                                    </button>
+                                    <button type="button" class="dsb-tombol is-bahaya"
+                                        wire:click="batalkan" wire:target="batalkan"
+                                        wire:loading.attr="disabled">
+                                        <span wire:loading.remove wire:target="batalkan" class="sw-lipat">
+                                            <i class="bi bi-x-octagon"></i><span>Ya, batalkan</span>
+                                        </span>
+                                        {{-- Tanpa kelas, dan itu bukan kelupaan — lihat
+                                             catatan .sw-lipat di gayanya. --}}
+                                        <span wire:loading wire:target="batalkan">
+                                            <span class="spinner-border spinner-border-sm me-2" role="status"
+                                                aria-hidden="true"></span>Membatalkan…
+                                        </span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            @endif
 
             {{-- ============ BILAH PERBUATAN ============
                  Kartunya sendiri, di bawah kepala — bentuk yang sama dengan

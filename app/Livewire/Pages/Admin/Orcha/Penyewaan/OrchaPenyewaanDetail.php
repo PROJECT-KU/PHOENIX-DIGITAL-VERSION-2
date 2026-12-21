@@ -398,13 +398,77 @@ class OrchaPenyewaanDetail extends Component
         }
     }
 
+    /**
+     * Borang alasan pembatalan sedang terbuka.
+     *
+     * Memilih "Batal" di kotak keadaan TIDAK langsung membatalkan: ia membuka
+     * borang ini. Tanpa itu, status batal terpasang tanpa satu kata pun, dan
+     * tiga bulan kemudian tidak ada yang bisa menjawab kenapa — padahal yang
+     * dicari nanti bukan satu pesanan melainkan POLANYA: vendor yang sering
+     * membatalkan karena unitnya ternyata tidak ada.
+     */
+    public bool $borangBatal = false;
+
+    /** @var array<string, string> */
+    public array $batal = ['alasan' => '', 'catatan' => ''];
+
     public function ubahStatus(string $status): void
     {
+        if ($status === 'batal') {
+            $this->batal = ['alasan' => '', 'catatan' => ''];
+            $this->resetValidation();
+            $this->borangBatal = true;
+
+            return;
+        }
+
+        $this->borangBatal = false;
+
         $this->kirimPerubahan(
             "/penyewaan/{$this->penyewaanId}/status",
             ['status' => $status],
             'Status pemesanan sewa diperbarui di Orcha.'
         );
+    }
+
+    public function tutupFormulirBatal(): void
+    {
+        $this->borangBatal = false;
+        $this->batal = ['alasan' => '', 'catatan' => ''];
+        $this->resetValidation();
+    }
+
+    /**
+     * Membatalkan pesanan, beserta alasannya.
+     *
+     * Alasannya diperiksa di SINI juga, bukan diserahkan ke Orcha saja:
+     * muatan Livewire bisa dikirim tanpa pernah melewati borang apa pun,
+     * dan pesan galat yang datang dari API tiba sebagai toast merah yang
+     * tidak menunjuk medan mana yang kosong.
+     */
+    public function batalkan(): void
+    {
+        $this->validate([
+            'batal.alasan' => 'required|string',
+            'batal.catatan' => 'nullable|string|max:500',
+        ], [
+            'batal.alasan.required' => 'Sebutkan kenapa pesanan ini dibatalkan.',
+        ], [
+            'batal.alasan' => 'alasan pembatalan',
+            'batal.catatan' => 'catatan',
+        ]);
+
+        $this->kirimPerubahan(
+            "/penyewaan/{$this->penyewaanId}/status",
+            [
+                'status' => 'batal',
+                'alasan_pembatalan' => $this->batal['alasan'],
+                'catatan_pembatalan' => $this->batal['catatan'] ?: null,
+            ],
+            'Pesanan dibatalkan, beserta alasannya.'
+        );
+
+        $this->tutupFormulirBatal();
     }
 
     /**
@@ -810,6 +874,9 @@ class OrchaPenyewaanDetail extends Component
             // diketik di sini: ia dipakai juga oleh layar trip, dan dua
             // salinan akan berbeda begitu satu jenis ditambahkan di sana.
             'pilihanJenisBayar' => $this->rujukan('jenis_pembayaran'),
+            // Daftar alasan SEWA, bukan daftar perjalanan: pembatalan sewa
+            // paling sering soal unitnya, bukan soal penyewanya.
+            'pilihanAlasanBatal' => $this->rujukan('alasan_pembatalan_sewa'),
             // Daftar vendor untuk pemilihnya. Hanya yang aktif: vendor yang
             // sudah tidak bekerja sama tidak boleh bisa dipilih lagi, tetapi
             // tetap tampil pada pesanan lama yang memang memakainya.

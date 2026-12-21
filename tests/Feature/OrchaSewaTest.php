@@ -2264,3 +2264,186 @@ test('medan Catat Sewa tergambar terisi sesudah Livewire memulihkan isiannya', f
     // Kotak centang punya @checked; tanpa itu ia selalu tergambar kosong.
     expect($sumber)->toContain('@checked($luarKota)');
 });
+
+/*
+ |--------------------------------------------------------------------------
+ | Pembatalan beralasan
+ |--------------------------------------------------------------------------
+ */
+
+test('memilih Batal membuka borang alasan, BUKAN langsung membatalkan', function () {
+    /*
+     | Status batal yang terpasang tanpa satu kata pun membuat pertanyaan
+     | tiga bulan kemudian tidak bisa dijawab — dan yang dicari saat itu
+     | bukan satu pesanan melainkan POLANYA: vendor yang sering membatalkan
+     | karena unitnya ternyata tidak ada.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('ubahStatus', 'batal')
+        ->assertSet('borangBatal', true);
+
+    // Dan TIDAK ada satu pun kiriman status ke Orcha.
+    Http::assertNotSent(function ($r) {
+        return $r->method() === 'PATCH' && str_contains($r->url(), '/status');
+    });
+});
+
+test('status LAIN tetap langsung terkirim, tanpa borang apa pun', function () {
+    /*
+     | Dialognya hanya untuk yang merusak. Memaksanya pada tiap perpindahan
+     | status membuat pekerjaan sehari-hari — memajukan pesanan ke
+     | "berjalan" — berubah jadi dua tekanan dan satu bacaan.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('ubahStatus', 'berjalan')
+        ->assertSet('borangBatal', false);
+
+    Http::assertSent(fn ($r) => $r->method() === 'PATCH'
+        && str_contains($r->url(), '/penyewaan/5/status')
+        && $r['status'] === 'berjalan');
+});
+
+test('membatalkan tanpa alasan ditahan di lemon, bukan dilempar ke Orcha', function () {
+    /*
+     | Diperiksa di sini juga: pesan galat yang datang dari API tiba sebagai
+     | toast merah yang tidak menunjuk medan mana yang kosong, dan admin
+     | membaca "422" sebagai aplikasi rusak.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('ubahStatus', 'batal')
+        ->call('batalkan')
+        ->assertHasErrors(['batal.alasan' => 'required'])
+        // Borangnya TETAP terbuka: ditutup, admin kehilangan apa yang sudah
+        // diketiknya dan tidak pernah membaca kenapa ia ditolak.
+        ->assertSet('borangBatal', true);
+
+    Http::assertNotSent(function ($r) {
+        return $r->method() === 'PATCH' && str_contains($r->url(), '/status');
+    });
+});
+
+test('alasan dan keterangannya ikut terkirim, dan borangnya menutup', function () {
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('ubahStatus', 'batal')
+        ->set('batal.alasan', 'unit_tidak_ada')
+        ->set('batal.catatan', 'Vendor bilang Avanza-nya sedang dipakai.')
+        ->call('batalkan')
+        ->assertHasNoErrors()
+        ->assertSet('borangBatal', false);
+
+    Http::assertSent(fn ($r) => $r->method() === 'PATCH'
+        && str_contains($r->url(), '/penyewaan/5/status')
+        && $r['status'] === 'batal'
+        && $r['alasan_pembatalan'] === 'unit_tidak_ada'
+        && $r['catatan_pembatalan'] === 'Vendor bilang Avanza-nya sedang dipakai.');
+});
+
+test('keterangan kosong dikirim sebagai null, bukan sebagai string kosong', function () {
+    /*
+     | String kosong tersimpan sebagai keterangan yang ADA tapi hampa, dan di
+     | layar nanti ia tergambar sebagai baris keterangan yang kosong — beda
+     | dari "tidak ada keterangan", yang tidak menggambar apa pun.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('ubahStatus', 'batal')
+        ->set('batal.alasan', 'penyewa_batal')
+        ->call('batalkan');
+
+    Http::assertSent(fn ($r) => $r->method() === 'PATCH'
+        && str_contains($r->url(), '/status')
+        && $r['catatan_pembatalan'] === null);
+});
+
+test('daftar alasannya daftar SEWA, bukan daftar perjalanan', function () {
+    /*
+     | Daftar perjalanan bercerita tentang pesertanya: kesehatan, cuaca,
+     | urusan keluarga. Pembatalan sewa paling sering bukan soal penyewanya
+     | melainkan soal unitnya — dipaksa memakai daftar itu, admin memilih
+     | "Lainnya" untuk sebab yang paling sering terjadi, dan kolomnya
+     | berhenti bisa dijumlahkan.
+     */
+    // Komponennya, bukan blade-nya: daftarnya dipilih di PHP.
+    $komponen = file_get_contents(
+        app_path('Livewire/Pages/Admin/Orcha/Penyewaan/OrchaPenyewaanDetail.php')
+    );
+
+    expect($komponen)->toContain("\$this->rujukan('alasan_pembatalan_sewa')")
+        ->not->toContain("\$this->rujukan('alasan_pembatalan')");
+
+    // Dan kotak pilihnya memang memakai daftar itu, bukan daftar lain.
+    expect(sdSumber())->toContain('$pilihanAlasanBatal as $kunci => $label');
+});
+
+test('pesanan yang sudah batal menyebut sebabnya di halamannya', function () {
+    /*
+     | Tanpa ini, alasan yang susah payah diminta saat membatalkan tidak
+     | pernah terbaca lagi — dan admin berikutnya menelepon vendor untuk
+     | menanyakan hal yang sudah tercatat.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji([
+            'status' => 'batal', 'status_label' => 'Batal',
+            'alasan_pembatalan' => 'unit_tidak_ada',
+            'alasan_pembatalan_label' => 'Unit tidak tersedia',
+            'catatan_pembatalan' => 'Vendor bilang Avanza-nya sedang dipakai.',
+            'dibatalkan_pada' => '2026-09-02T10:00:00+07:00',
+        ])]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $isi = $this->actingAs(adminPeserta())
+        ->get('/admin/orcha/penyewaan/5')->assertOk()->getContent();
+
+    expect($isi)
+        // Labelnya dari server, bukan diterjemahkan ulang di lemon.
+        ->toContain('Dibatalkan — Unit tidak tersedia')
+        ->toContain('Vendor bilang Avanza-nya sedang dipakai.')
+        ->toContain('2 September 2026');
+});
+
+test('pesanan yang BELUM batal tidak menggambar pita pembatalan', function () {
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji([
+            // Sisa jejak dari pembatalan yang dicabut: kalau pitanya cuma
+            // melihat alasannya, pesanan yang kembali berjalan tergambar
+            // seolah batal.
+            'alasan_pembatalan_label' => 'Unit tidak tersedia',
+        ])]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $isi = $this->actingAs(adminPeserta())
+        ->get('/admin/orcha/penyewaan/5')->assertOk()->getContent();
+
+    expect($isi)->not->toContain('Dibatalkan — Unit tidak tersedia');
+});

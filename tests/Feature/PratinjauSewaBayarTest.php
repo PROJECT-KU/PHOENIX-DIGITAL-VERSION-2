@@ -167,3 +167,75 @@ test('tulis pratinjau layar sewa lainnya', function (string $nama, string $alama
     'catat sewa' => ['baru', '/admin/orcha/penyewaan/baru'],
     'serah terima' => ['serah', '/admin/orcha/penyewaan/5/serah-terima'],
 ]);
+
+test('tulis pratinjau panel pembatalan', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    $sewa = sewaPratinjau([
+        'vendor' => ['id' => 2, 'nama' => 'CV Rejeki Transport', 'whatsapp' => '0813'],
+        'vendor_ditentukan' => true, 'modal' => 350000,
+    ]);
+
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => $sewa]),
+        '*/rujukan*' => Http::response(['data' => [
+            'status_penyewaan' => ['baru' => 'Baru', 'berjalan' => 'Berjalan', 'batal' => 'Batal'],
+            'alasan_pembatalan_sewa' => [
+                'unit_tidak_ada' => 'Unit tidak tersedia',
+                'vendor_batal' => 'Vendor membatalkan',
+                'penyewa_batal' => 'Penyewa membatalkan',
+            ],
+        ]]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    /*
+     | Dua render komponen yang sama — satu tertutup, satu dengan panelnya
+     | terbuka — lalu ISI yang tertutup DITUKAR di dalam halaman penuh.
+     |
+     | Memotong halaman pada "<script" pertama/terakhir pernah dicoba dan
+     | SALAH: separuh skrip halaman ikut terbuang, Alpine tidak pernah
+     | jalan, dan alat ukur menandainya TIDAK SAH. Menukar isi komponennya
+     | membiarkan seluruh sisa halaman — gaya maupun skrip — utuh.
+     */
+    $tutup = Livewire::actingAs(adminPeserta())
+        ->test(\App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaPenyewaanDetail::class, ['penyewaan' => 5]);
+
+    $buka = Livewire::actingAs(adminPeserta())
+        ->test(\App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('ubahStatus', 'batal');
+
+    expect($buka->get('borangBatal'))->toBeTrue();
+
+    // Buang tag akarnya: wire:id dan wire:snapshot berbeda tiap render,
+    // isinya tidak.
+    $inti = static function (string $html): string {
+        $html = trim($html);
+
+        return substr($html, strpos($html, '>') + 1, -strlen('</div>'));
+    };
+
+    $penuh = $this->actingAs(adminPeserta())
+        ->get('/admin/orcha/penyewaan/5')->assertOk()->getContent();
+
+    expect($penuh)->toContain('livewire.js');
+
+    $sebelum = $inti($tutup->html());
+    expect(substr_count($penuh, $sebelum))->toBe(1);
+
+    $dir = public_path('pratinjau');
+    is_dir($dir) || mkdir($dir, 0775, true);
+
+    file_put_contents(
+        $dir.'/sewa-batal.html',
+        str_replace(
+            'http://localhost/',
+            rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
+            str_replace($sebelum, $inti($buka->html()), $penuh)
+        )
+    );
+
+    expect(file_get_contents($dir.'/sewa-batal.html'))->toContain('sw-batal-kepala');
+});
