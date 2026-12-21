@@ -926,6 +926,28 @@ kolom 285px lolos sebagai bersih.
 
   `jumlahLubang` harus 0.
 
+## Panel perkiraan tidak membedakan Orcha MATI dari Orcha yang ketinggalan
+
+[SEDANG] resources/views/livewire/pages/admin/orcha/penyewaan/sewa-baru.blade.php —
+kalimat cadangan panel perkiraan menyebut dua sebab ("unitnya tidak bertarif" atau
+"Orcha sedang tidak terjangkau"), padahal ada sebab ketiga yang terjadi sungguhan:
+Orcha MENJAWAB, tetapi tidak mengenal permintaannya.
+  Munculkan: arahkan ORCHA_API_URL ke Orcha yang belum punya rute cek-bentrok, lalu
+             buka borang catat sewa. Terbukti 21 Des 2026 — salinan lokal di
+             htdocs/ tertinggal 11 komit dan membalas 404.
+  Terjadi:   panel berbunyi "Orcha sedang tidak terjangkau" padahal servernya hidup
+             dan menjawab seluruh permintaan lain dengan baik.
+  Seharusnya: 404/422 dibedakan dari sambungan yang gagal. Yang pertama berarti
+             server itu belum dipasangi versinya — tindakan yang dibutuhkan deploy,
+             bukan menunggu.
+  Rugi:      waktu. Sebab yang salah mengirim orang mencari masalah jaringan yang
+             tidak pernah ada; sudah sekali memakan satu putaran bolak-balik dengan
+             pemilik proyek.
+  Catatan:   rescue(..., null, false) di OrchaSewaBaru::periksaBentrok() menelan
+             SEMUA kegagalan dan itu disengaja — borang tidak boleh mati karena panel
+             tambahan. Yang perlu ditambah bukan lemparannya, melainkan keterangan
+             yang ikut disimpan saat ditelan.
+
 ## Catat Sewa: yang SENGAJA tidak disamakan dengan borang publik
 
 Borang catat sewa kini selengkap borang publik untuk hal yang menentukan — medan yang
