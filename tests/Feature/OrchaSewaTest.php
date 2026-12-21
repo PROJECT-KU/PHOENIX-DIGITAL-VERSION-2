@@ -3164,3 +3164,154 @@ test('penolakan Orcha membiarkan borang tautan terbuka', function () {
         ->assertSet('borangTautan', true)
         ->assertSet('tagihanTautan', []);
 });
+
+test('pilihan satuan tergambar dari bentuk yang BENAR-BENAR dikirim orcha', function () {
+    /*
+     | Cacat yang mematikan seluruh halaman, dan lolos dari 111 penjaga.
+     |
+     | Rujukan orcha mengirim tiap satuan sebagai LARIK:
+     |
+     |     'hari' => ['label' => 'Per hari (24 jam)', 'satuan' => 'hari', 'maks' => 30]
+     |
+     | Blade mencetaknya apa adanya, jadi begitu borang ubah dibuka di layar
+     | sungguhan PHP melempar "htmlspecialchars(): Argument #1 ($string) must
+     | be of type string, array given" — halaman galat, bukan borang. Pensil
+     | di daftar penyewaan tidak bisa dipakai sama sekali.
+     |
+     | Kenapa tidak ada yang merah: fake bersama rujukanSewa() tidak memuat
+     | kunci 'satuan_sewa' SAMA SEKALI, jadi @foreach-nya tidak pernah
+     | berputar; dan fake pratinjau memalsukannya sebagai TEKS, bentuk yang
+     | tidak pernah dikirim siapa pun. Keduanya sudah dibetulkan.
+     |
+     | Penjaga ini sengaja memakai bentuk aslinya, dan memeriksa HTML-nya —
+     | bukan hanya bahwa komponennya tidak melempar. Komponen yang
+     | mengembalikan larik kosong juga tidak melempar, dan pemilihnya tergambar
+     | kosong: borang yang medan wajibnya tidak punya satu pun pilihan tidak
+     | bisa disimpan, dan tidak ada apa pun di layar yang menjelaskan kenapa.
+     */
+    /*
+     | Bentuk fake-nya dikunci di sini, SEBELUM dipakai.
+     |
+     | Tanpa baris ini, menyederhanakan fake bersama kembali jadi teks tidak
+     | membuat apa pun merah — komponennya sengaja menerima kedua bentuk,
+     | jadi ujinya tetap hijau sambil berhenti menguji bentuk yang
+     | sesungguhnya dikirim. Terbukti: mutasi yang mengembalikan fake ke teks
+     | LOLOS seluruh berkas uji ini.
+     |
+     | Yang ditiru larik dari config/orcha.php di repo orcha-journey-web
+     | (kunci 'satuan_sewa'). Kalau bentuk di sana berubah, yang betul
+     | mengubah tiruan ini — bukan melonggarkan penjaganya.
+     */
+    $satuan = rujukanSewa()['data']['satuan_sewa'] ?? null;
+
+    expect($satuan)->toBeArray()->not->toBeEmpty();
+
+    foreach ($satuan as $kunci => $isi) {
+        expect($isi)->toBeArray("Satuan '{$kunci}' ditiru sebagai teks; orcha mengirimnya sebagai larik.")
+            ->toHaveKey('label');
+    }
+
+    Http::fake([
+        '*/rujukan' => Http::response(rujukanSewa()),
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji(['satuan' => 'hari', 'durasi' => 2])]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $html = Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaFormulirUbah')
+        ->assertSet('borangUbah', true)
+        ->html();
+
+    // Diperiksa DI DALAM pemilihnya saja. 'Array' muncul juga di tempat lain
+    // pada halaman ini (skrip pembantu), jadi mencarinya di seluruh HTML
+    // membuat penjaga ini merah atas berkas yang sudah benar.
+    preg_match('/<select[^>]*wire:model="ubah\.satuan"[^>]*>(.*?)<\/select>/s', $html, $m);
+
+    expect($m)->not->toBeEmpty('Pemilih satuannya tidak ada di halaman — borangnya tidak terbentuk.');
+
+    // Labelnya yang tergambar, bukan kuncinya dan bukan "Array".
+    expect($m[1])->toContain('Per hari (24 jam)')
+        ->toContain('Paket 12 jam')
+        ->toContain('Per jam')
+        ->not->toContain('Array');
+
+    // Dan nilai <option>-nya tetap kuncinya — itu yang dikirim balik ke orcha.
+    expect($m[1])->toContain('value="hari"')
+        ->toContain('value="12jam"');
+});
+
+test('pesanan batal tidak menawarkan tombol ubah, dan menolak kalau tetap dipanggil', function () {
+    /*
+     | Tiga lapis, dan yang diuji di sini dua di antaranya.
+     |
+     | Catatan pesanan batal adalah buktinya: layar "Kenapa Sewa Batal" dan
+     | rekap vendor membacanya untuk menjawab "apa yang dibatalkan, dan
+     | kenapa". Jawabannya berubah diam-diam kalau isinya masih bisa ditulis
+     | ulang sesudah pembatalan — alasannya tetap, hal yang dibatalkan
+     | berganti.
+     |
+     | Dipanggil LANGSUNG, tanpa menekan tombol apa pun, karena itulah
+     | bentuk serangannya: muatan Livewire bisa dikirim tangan. Tombol yang
+     | hilang cuma mencegah salah-tekan; yang menolak komponen ini, dan
+     | sesudahnya orcha (422, ApiUbahSewaTest).
+     */
+    Http::fake([
+        '*/rujukan' => Http::response(rujukanSewa()),
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji([
+            'status' => 'batal',
+            'alasan_pembatalan' => 'unit_tidak_ada',
+            'nama' => 'Budi Santoso',
+        ])]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $layar = Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5]);
+
+    // Tombolnya tidak ada sama sekali.
+    expect($layar->html())->not->toContain('wire:click="bukaFormulirUbah"');
+
+    // Dan dipanggil langsung pun, borangnya tidak terbuka.
+    $layar->call('bukaFormulirUbah')->assertSet('borangUbah', false);
+
+    /*
+     | Menyimpan pun ditolak — dan borangnya diisi LENGKAP lebih dulu.
+     |
+     | Memanggil simpanUbah dengan borang kosong tidak membuktikan apa pun:
+     | yang menahannya validasi, bukan pemeriksaan statusnya. Terbukti —
+     | mutasi yang mencabut pemeriksaan status dari simpanUbah LOLOS selama
+     | penjaga ini mengirim borang kosong.
+     |
+     | Keadaan yang ditiru nyata: borangnya sudah terbuka di satu tab, lalu
+     | pesanannya dibatalkan dari tab lain.
+     */
+    $layar->set('ubah', [
+        'nama' => 'Budi Santoso', 'whatsapp' => '081234567890', 'email' => '',
+        'transmisi' => 'Manual', 'satuan' => 'hari', 'durasi' => '2',
+        'tanggal_mulai' => '2027-03-10', 'jam_mulai' => '08:00',
+        'dengan_sopir' => false, 'luar_kota' => false,
+        'lokasi_antar' => 'Bandara YIA', 'lokasi_kembali' => '',
+        'tujuan' => '', 'catatan' => '', 'catatan_internal' => '',
+    ])->call('simpanUbah')->assertSet('borangUbah', false);
+
+    Http::assertNotSent(fn ($p) => $p->method() === 'PATCH');
+});
+
+test('pintu ?ubah=1 tidak membuka borang untuk pesanan batal', function () {
+    /*
+     | Pensil di daftar menautkan ke ?ubah=1. Pensilnya sudah disembunyikan
+     | untuk baris batal, tetapi tautannya bisa disimpan, dibagikan, atau
+     | masih terbuka di tab lain sejak sebelum pesanannya dibatalkan.
+     */
+    Http::fake([
+        '*/rujukan' => Http::response(rujukanSewa()),
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji(['status' => 'batal'])]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $this->actingAs(adminPeserta())
+        ->get(route('admin.orcha.penyewaan.detail', 5).'?ubah=1')
+        ->assertOk()
+        ->assertDontSee('Ubah pesanan', escape: false);
+});

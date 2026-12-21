@@ -938,20 +938,18 @@ kosong.
   berkasnya berisi value="Budi Santoso", dan ketujuh angka tetap nol karena kotaknya
   memang ada, cuma hampa.
 
-## Baris batal: pensil dan tanda "tidak ada tindakan" berdiri berdampingan
+## Baris batal: pensil dan tanda "tidak ada tindakan" — SELESAI 21 Des 2026
 
-[RINGAN] resources/views/livewire/pages/admin/orcha/penyewaan/index.blade.php:1276 —
-sel Aksi pada pesanan batal memuat tombol pensil DAN `—` sekaligus.
-  Munculkan: buka daftar penyewaan, lihat baris berstatus Batal (terlihat di
-             tangkapan 1440px maupun 768px).
-  Terjadi:   satu sel mengatakan "ada tindakan" (pensil ubah) dan "tidak ada
-             tindakan" (`—`) pada saat yang sama.
-  Seharusnya: salah satu. Tanda `—` dipasang saat pensilnya belum ada — alasannya
-             (`selKosong=1`) sudah tidak berlaku begitu pensil terbit di semua baris.
-             Pilihan yang lebih benar: pesanan BATAL tidak usah bisa diubah sama
-             sekali — mengubah pesanan yang sudah dibatalkan menulis ulang catatan
-             yang justru jadi buktinya. Kalau itu yang dipilih, pensilnya disembunyikan
-             DAN ditolak di sisi orcha (`update()` belum memeriksa status batal) —
-             dialog/penyembunyian bukan pengamannya.
-  Rugi:      tampilan, dan satu lubang aturan kecil: pesanan batal masih bisa diubah
-             lewat permintaan langsung.
+[SELESAI] Pesanan BATAL tidak lagi bisa diubah, dan sel Aksi-nya berisi `—` sendirian.
+Dikerjakan tiga lapis, karena dua lapis teratas cuma mencegah salah-tekan:
+  1. daftar: pensil tidak terbit di baris batal;
+  2. detail: tombol "Ubah pesanan" tidak terbit, dan pintu `?ubah=1` menolak —
+     `bukaFormulirUbah()` maupun `simpanUbah()` memeriksa `bisaDiubah()`;
+  3. orcha: `PATCH /penyewaan/{id}` membalas 422 untuk pesanan batal, dan baris itu
+     tidak tersentuh sama sekali (alasan & catatan pembatalannya tetap utuh).
+  Kenapa: catatan pesanan batal adalah BUKTINYA — layar "Kenapa Sewa Batal" dan rekap
+  vendor membacanya. Bukti yang masih bisa ditulis ulang bukan bukti.
+  SENGAJA tidak dibangun: "buka kembali pesanan batal". Pembatalan tetap satu arah;
+  penyewa yang berubah pikiran dicatat sebagai pesanan BARU, kalau tidak satu baris
+  mewakili dua kesepakatan dan rekap pembatalan kehilangan satu kejadian.
+  Mutasi: 6/6 mati (2 orcha, 4 lemon).

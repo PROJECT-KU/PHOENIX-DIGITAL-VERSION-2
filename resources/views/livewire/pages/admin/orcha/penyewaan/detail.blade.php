@@ -927,11 +927,20 @@ Detail Sewa Kendaraan || lemon
                     {{-- Mengubah pesanannya. Duduk di bilah perbuatan, bukan
                          di kepala: ia satu jenis dengan Kwitansi dan Jejak —
                          hal yang dilakukan TERHADAP pesanan ini — sementara
-                         kepala hanya memuat keadaannya. --}}
-                    <button type="button" class="dsb-tombol is-lembut"
-                        style="--ikon: #7c3aed" wire:click="bukaFormulirUbah">
-                        <i class="bi bi-pencil-square"></i><span>Ubah pesanan</span>
-                    </button>
+                         kepala hanya memuat keadaannya.
+
+                         Tidak terbit untuk pesanan BATAL: catatan pesanan
+                         batal adalah buktinya, dan bukti yang masih bisa
+                         ditulis ulang bukan bukti. Tombolnya hilang supaya
+                         tidak ada yang mencoba; yang benar-benar menolaknya
+                         komponen ini dan orcha (422), bukan hilangnya
+                         tombol ini. --}}
+                    @if ($bisaDiubah)
+                        <button type="button" class="dsb-tombol is-lembut"
+                            style="--ikon: #7c3aed" wire:click="bukaFormulirUbah">
+                            <i class="bi bi-pencil-square"></i><span>Ubah pesanan</span>
+                        </button>
+                    @endif
 
                     {{-- Membuka pilihan pesan, bukan langsung melompat ke
                          percakapan kosong. Tautannya pun bukan wa.me: lewat

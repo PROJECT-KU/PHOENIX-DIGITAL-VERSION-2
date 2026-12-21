@@ -555,8 +555,41 @@ class OrchaPenyewaanDetail extends Component
      * Diisi saat DIBUKA, bukan di mount(): mount hanya jalan sekali, dan
      * sesudah disimpan sekali isinya akan tertinggal di nilai lama.
      */
+    /**
+     * Pesanan ini masih boleh diubah isinya?
+     *
+     * Satu tempat, dipakai oleh tombolnya, oleh pintu ?ubah=1, dan oleh
+     * penyimpanannya. Ditulis tiga kali, ketiganya akan bergeser
+     * sendiri-sendiri — dan yang bergeser paling diam-diam selalu yang
+     * menyimpan.
+     */
+    public function bisaDiubah(): bool
+    {
+        return ($this->data['status'] ?? '') !== 'batal';
+    }
+
     public function bukaFormulirUbah(): void
     {
+        /*
+         | Pesanan batal tidak bisa diubah.
+         |
+         | Catatan pesanan batal adalah buktinya: layar "Kenapa Sewa Batal"
+         | dan rekap vendor membacanya untuk menjawab "apa yang dibatalkan,
+         | dan kenapa". Jawabannya berubah diam-diam kalau isinya masih bisa
+         | ditulis ulang sesudah pembatalan — alasannya tetap, hal yang
+         | dibatalkan berganti.
+         |
+         | Dijaga di SINI juga, bukan cuma dengan menyembunyikan tombolnya:
+         | muatan Livewire bisa dikirim tanpa pernah melewati satu tombol pun.
+         | Orcha menolaknya sekali lagi (422) — tiga lapis, dan yang terakhir
+         | yang berwenang.
+         */
+        if (! $this->bisaDiubah()) {
+            $this->dispatch('toast-error', message: 'Pesanan yang sudah dibatalkan tidak bisa diubah lagi.');
+
+            return;
+        }
+
         $d = $this->data;
 
         $this->ubah = [
@@ -607,6 +640,15 @@ class OrchaPenyewaanDetail extends Component
      */
     public function simpanUbah(): void
     {
+        // Diperiksa lagi: borang bisa saja sudah terbuka saat pesanannya
+        // dibatalkan dari tab lain, dan muatan simpan bisa dikirim tangan.
+        if (! $this->bisaDiubah()) {
+            $this->borangUbah = false;
+            $this->dispatch('toast-error', message: 'Pesanan yang sudah dibatalkan tidak bisa diubah lagi.');
+
+            return;
+        }
+
         $this->validate([
             'ubah.nama' => 'required|string|min:3|max:120',
             'ubah.whatsapp' => 'required|string|max:25',
@@ -1088,6 +1130,28 @@ class OrchaPenyewaanDetail extends Component
         return $this->daftarVendorOrcha();
     }
 
+    /**
+     * Satuan sewa sebagai kunci => label yang bisa dicetak.
+     *
+     * Menerima kedua bentuk dengan sengaja: larik ber-'label' seperti yang
+     * dikirim orcha, dan teks biasa. Bukan karena bentuknya diragukan,
+     * melainkan karena satu-satunya akibat salah tebak di sini adalah
+     * SELURUH halaman detail mati — dan yang mematikannya cuma daftar pilihan
+     * yang isinya tiga baris tetap.
+     */
+    protected function satuanTerbaca(): array
+    {
+        $satuan = [];
+
+        foreach ($this->rujukan('satuan_sewa') as $kunci => $isi) {
+            $satuan[$kunci] = is_array($isi)
+                ? (string) ($isi['label'] ?? $isi['satuan'] ?? $kunci)
+                : (string) $isi;
+        }
+
+        return $satuan;
+    }
+
     public function render()
     {
         $hasil = $this->muat("/penyewaan/{$this->penyewaanId}");
@@ -1136,7 +1200,21 @@ class OrchaPenyewaanDetail extends Component
             // Daftar alasan SEWA, bukan daftar perjalanan: pembatalan sewa
             // paling sering soal unitnya, bukan soal penyewanya.
             'pilihanAlasanBatal' => $this->rujukan('alasan_pembatalan_sewa'),
-            'pilihanSatuan' => $this->rujukan('satuan_sewa'),
+            // Satuan sewa DIRATAKAN jadi kunci => label di sini, bukan di Blade.
+            //
+            // Rujukan orcha mengirim tiap satuan sebagai larik —
+            // ['label' => 'Per hari (24 jam)', 'satuan' => 'hari', 'maks' => 30]
+            // — bukan sebagai teks. Blade yang mencetaknya apa adanya melempar
+            // "htmlspecialchars(): Argument #1 must be of type string, array
+            // given", dan SELURUH halaman detail mati begitu borang ubah dibuka.
+            // Itu sudah terjadi di layar sungguhan: pensil di daftar membuka
+            // halaman galat, bukan borang.
+            //
+            // Lolos dari uji karena fake-nya memalsukan bentuk yang SALAH
+            // (teks, bukan larik). Bentuk sebenarnya sekarang dijaga oleh
+            // OrchaSewaUbahSatuanTest.
+            'bisaDiubah' => $this->bisaDiubah(),
+            'pilihanSatuan' => $this->satuanTerbaca(),
             // Daftar vendor untuk pemilihnya. Hanya yang aktif: vendor yang
             // sudah tidak bekerja sama tidak boleh bisa dipilih lagi, tetapi
             // tetap tampil pada pesanan lama yang memang memakainya.

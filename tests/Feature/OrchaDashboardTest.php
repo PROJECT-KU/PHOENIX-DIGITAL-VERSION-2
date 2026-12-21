@@ -3504,6 +3504,25 @@ function rujukanSewa(): array
         // Aturan dendanya dibaca dari rujukan, bukan ditulis ulang di lemon:
         // kalau berubah di Orcha, kalimat yang dikirim ke penyewa ikut berubah.
         'denda_sewa' => ['tenggang_menit' => 30, 'persen_tarif_harian_per_jam' => 10],
+        /*
+         | BENTUKNYA LARIK, bukan teks — sama persis dengan yang dikirim
+         | orcha (config/orcha.php: satuan_sewa).
+         |
+         | Sebelum ini kunci 'satuan_sewa' tidak ada sama sekali di fake ini,
+         | jadi @foreach di borang ubah tidak pernah berputar satu kali pun
+         | dan seluruh penjaga borang itu hijau tanpa menyentuh barisnya. Di
+         | layar sungguhan barisnya melempar "htmlspecialchars(): Argument #1
+         | must be of type string, array given" dan MEMATIKAN seluruh halaman
+         | detail — pensil di daftar membuka halaman galat.
+         |
+         | Fake yang bentuknya tidak sama dengan yang asli bukan fake, ia
+         | cuma uji yang menguji dirinya sendiri.
+         */
+        'satuan_sewa' => [
+            'jam' => ['label' => 'Per jam', 'satuan' => 'jam', 'maks' => 23],
+            '12jam' => ['label' => 'Paket 12 jam', 'satuan' => '× 12 jam', 'maks' => 2],
+            'hari' => ['label' => 'Per hari (24 jam)', 'satuan' => 'hari', 'maks' => 30],
+        ],
     ]];
 }
 

@@ -392,7 +392,11 @@ test('tulis pratinjau borang ubah pesanan', function () {
         '*/penyewaan/5*' => Http::response(['data' => $sewa]),
         '*/rujukan*' => Http::response(['data' => [
             'status_penyewaan' => ['baru' => 'Baru', 'berjalan' => 'Berjalan', 'batal' => 'Batal'],
-            'satuan_sewa' => ['jam' => 'Jam', 'hari' => 'Hari', 'minggu' => 'Minggu'],
+            // Larik, bukan teks — lihat rujukanSewa() di OrchaDashboardTest.
+            'satuan_sewa' => [
+                'jam' => ['label' => 'Per jam', 'satuan' => 'jam', 'maks' => 23],
+                'hari' => ['label' => 'Per hari (24 jam)', 'satuan' => 'hari', 'maks' => 30],
+            ],
         ]]),
         '*' => Http::response(['data' => [], 'meta' => []]),
     ]);

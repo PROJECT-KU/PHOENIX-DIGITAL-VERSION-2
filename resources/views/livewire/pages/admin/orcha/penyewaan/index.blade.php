@@ -1238,20 +1238,29 @@ Sewa Kendaraan Masuk || lemon
 
                                                          Yang batal tidak diberi tombol sama sekali:
                                                          tidak ada unit yang diserahterimakan. --}}
-                                                    {{-- Ubah: koreksi yang paling sering, dan sampai
-                                                         sekarang tidak ada jalannya sama sekali —
-                                                         pesanan sewa hanya bisa dibatalkan lalu
-                                                         dicatat ulang. Ikon saja; tombol berlabel
-                                                         kedua akan mendorong kolomnya keluar kartu,
-                                                         dan itu sudah pernah terjadi di sini. --}}
-                                                    <a href="{{ route('admin.orcha.penyewaan.detail', $baris['id']) }}?ubah=1"
-                                                        wire:navigate class="sw-ubah-baris"
-                                                        title="Betulkan jadwal, harga, atau data penyewanya"
-                                                        aria-label="Ubah pesanan {{ $baris['kode'] }}">
-                                                        <i class="bi bi-pencil"></i>
-                                                    </a>
-
                                                     @if (($baris['status'] ?? '') !== 'batal')
+                                                        {{-- Ubah: koreksi yang paling sering, dan sampai
+                                                             sekarang tidak ada jalannya sama sekali —
+                                                             pesanan sewa hanya bisa dibatalkan lalu
+                                                             dicatat ulang. Ikon saja; tombol berlabel
+                                                             kedua akan mendorong kolomnya keluar kartu,
+                                                             dan itu sudah pernah terjadi di sini.
+
+                                                             TIDAK untuk pesanan batal. Catatan pesanan
+                                                             batal adalah buktinya: layar "Kenapa Sewa
+                                                             Batal" dan rekap vendor membacanya untuk
+                                                             menjawab "apa yang dibatalkan, dan kenapa",
+                                                             dan jawabannya berubah diam-diam kalau
+                                                             isinya masih bisa ditulis ulang sesudahnya.
+                                                             Orcha menolaknya juga (422) — menyembunyikan
+                                                             tombol BUKAN pengamannya. --}}
+                                                        <a href="{{ route('admin.orcha.penyewaan.detail', $baris['id']) }}?ubah=1"
+                                                            wire:navigate class="sw-ubah-baris"
+                                                            title="Betulkan jadwal, harga, atau data penyewanya"
+                                                            aria-label="Ubah pesanan {{ $baris['kode'] }}">
+                                                            <i class="bi bi-pencil"></i>
+                                                        </a>
+
                                                         <a href="{{ route('admin.orcha.penyewaan.serah-terima', $baris['id']) }}"
                                                             wire:navigate
                                                             class="{{ $sudahKembali ? 'sw-lanjut is-lembut' : 'sw-lanjut' }}"
@@ -1268,11 +1277,17 @@ Sewa Kendaraan Masuk || lemon
 
                                                              Keputusan tidak memberi tombol di sini
                                                              betul — tidak ada unit yang
-                                                             diserahterimakan pada pesanan batal.
-                                                             Yang salah selnya dibiarkan HAMPA:
-                                                             terbaca sebagai data yang belum
-                                                             terisi, dan alat ukur menandainya
-                                                             selKosong=1 di 390 maupun 1440. --}}
+                                                             diserahterimakan pada pesanan batal, dan
+                                                             isinya tidak boleh diubah lagi. Yang salah
+                                                             selnya dibiarkan HAMPA: terbaca sebagai
+                                                             data yang belum terisi, dan alat ukur
+                                                             menandainya selKosong=1 di 390 maupun 1440.
+
+                                                             Tanda ini sempat berdiri BERSAMA tombol
+                                                             pensil, dan itu satu sel yang berkata "ada
+                                                             tindakan" dan "tidak ada tindakan"
+                                                             sekaligus. Sekarang ia benar-benar
+                                                             sendirian. --}}
                                                         <span class="sw-takada">—</span>
                                                     @endif
                                                 </span>
