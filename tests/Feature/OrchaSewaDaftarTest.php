@@ -731,7 +731,7 @@ test('salinan tanggal hanya terbit saat kolom Dipakai benar-benar hilang', funct
 
     expect($isi)->toContain('sw-salin-dipakai');
 
-    $lima = swBlokContainer(980);
+    $lima = swBlokContainer(swAmbang(0));
     expect($lima)->toMatch('/\.sw-tabel \.sw-salin-dipakai\s*\{\s*display:\s*none/')
         ->and($lima)->toMatch('/\.sw-tabel \.k-sedang\s*\{\s*display:\s*revert/');
 
@@ -813,6 +813,29 @@ function swBlokContainer(int $ambang): string
     return swBlok("@container swtabel (min-width: {$ambang}px)");
 }
 
+/*
+ | Nilai ambangnya DIBACA dari blade, tidak diketik ulang di sini.
+ |
+ | Dulu angkanya ditulis di empat penjaga. Saat ambangnya dihitung ulang
+ | karena kolom centang menambah lebar (980→1020, 1180→1220), keempatnya
+ | merah sekaligus — padahal tak satu pun dari keempatnya PUNYA pendapat
+ | tentang nilainya; yang mereka jaga letak aturan dan urutannya. Yang
+ | berpendapat tentang nilainya cuma satu penjaga, di bawah, dan di situlah
+ | angkanya diperiksa terhadap lebar yang diukur.
+ |
+ | Penjaga yang merah karena angka yang bukan urusannya mengajari orang
+ | menyetel ulang angka di uji sampai hijau — persis kebiasaan yang membuat
+ | ambang 960px dulu lolos.
+ */
+function swAmbang(int $ke): int
+{
+    preg_match_all('/@container swtabel \(min-width: (\d+)px\)/', swSumber(), $m);
+
+    expect($m[1])->toHaveCount(2, 'Jumlah ambang @container berubah — betulkan penjaganya, jangan pemindainya.');
+
+    return (int) $m[1][$ke];
+}
+
 test('kolom dilepas menurut lebar kartu, bukan lebar layar', function () {
     /*
      | Akar cacatnya satu kalimat: sidebar terbit pada 1200px dan kolom
@@ -843,11 +866,11 @@ test('tiap kolom yang terbit MENYINGKIRKAN salinannya di baris meta, di blok yan
      | letaknya: kolom dan salinannya WAJIB diputuskan oleh blok yang sama.
      | Dipisah ke dua aturan, keduanya akan bergeser sendiri-sendiri.
      */
-    $lima = swBlokContainer(980);
+    $lima = swBlokContainer(swAmbang(0));
     expect($lima)->toContain('.k-sedang')
         ->and($lima)->toContain('.sw-salin-dipakai');
 
-    $enam = swBlokContainer(1180);
+    $enam = swBlokContainer(swAmbang(1));
     expect($enam)->toContain('.k-lebar')
         ->and($enam)->toContain('.sw-salin-unit')
         // Penanda vendor tinggal di kolom Kendaraan, jadi ia ikut kolom itu.
@@ -892,12 +915,19 @@ test('lantai 720px milik tabel dasbor dilepas, dan kolom pertama tidak melar lag
      | 2. min-width 340px pada kolom pertama. Diukur saat kolom Dipakai masih
      |    ikut berdesakan; sesudah kolom itu pindah ke baris meta, 340px cuma
      |    menahan tabel supaya tidak muat.
+     |
+     | Angka 649px di atas sudah BASI, dan dibiarkan tertulis supaya jelas
+     | sejak kapan: diukur ulang 21 Des 2026, bentuk tersempit butuh 699px di
+     | dalam kartu 681px — sudah 18px menggulir SEBELUM kolom centang ada.
+     | Yang menyelesaikannya blok `@container swtabel (max-width: 759.98px)`,
+     | yang melepas lantai Penyewa & Tagihan di kartu yang memang tidak
+     | memuatnya. Penjaganya ada di bawah.
      */
     $sumber = swSumber();
 
     expect($sumber)->toMatch('/\.sw-tabel\s*\{\s*min-width:\s*0;/');
 
-    preg_match('/\.sw-tabel th:first-child, \.sw-tabel td:first-child \{ min-width: (\d+)px/', $sumber, $m);
+    preg_match('/\.sw-tabel th\.k-penyewa, \.sw-tabel td\.k-penyewa \{ min-width: (\d+)px/', $sumber, $m);
     expect($m)->not->toBeEmpty()
         ->and((int) $m[1])->toBeLessThanOrEqual(280);
 });
@@ -921,9 +951,85 @@ test('ambang enam kolom lebih tinggi daripada ambang lima kolom', function () {
 
     expect($ambang)->toHaveCount(2)
         ->and($ambang[1])->toBeGreaterThan($ambang[0])
-        // Lima kolom terukur 973px, enam kolom 1173px.
-        ->and($ambang[0])->toBeGreaterThanOrEqual(973)
-        ->and($ambang[1])->toBeGreaterThanOrEqual(1173);
+        /*
+         | Diukur ulang 21 Des 2026, sesudah kolom centang (29px) masuk:
+         |
+         |   lima kolom  29 + 280 + 198 + 142 + 164 + 201 = 1014px
+         |   enam kolom  1014 + 200 (kolom Kendaraan)     = 1214px
+         |
+         | Angka lama 973/1173 dihitung tanpa kolom centang, dan keduanya
+         | jadi lebih RENDAH daripada kebutuhannya tanpa satu pun uji merah:
+         | terukur pada layar 1600px (kartu 1198px) tabelnya 1214px, geser
+         | 16px — tepat jenis cacat yang kalimat di atas larang.
+         */
+        ->and($ambang[0])->toBeGreaterThanOrEqual(1014)
+        ->and($ambang[1])->toBeGreaterThanOrEqual(1214);
+
+    /*
+     | Kedua angka di atas MENGANDAIKAN kolom centang 29px, dan andaian itu
+     | dijaga di sini — bukan di penjaga lain.
+     |
+     | Padding baris dasbor 14px kiri-kanan membuat kotak centang 17px
+     | menempati kolom 45px. Dikembalikan ke 14px, kebutuhannya naik jadi
+     | 1030/1230 — melampaui ambang 1020/1220, dan tabelnya menggulir lagi di
+     | kartu yang lebarnya jatuh di antara keduanya. Mutasi yang membuktikan
+     | ini perlu: mengembalikan padding-nya sempat LOLOS seluruh berkas uji.
+     */
+    /*
+     | Dicari DI DALAM blok >=768px, bukan di seluruh berkas: pemilih yang
+     | sama juga dipakai di luar blok itu untuk perataan teks, dan pemindai
+     | yang mengambil kecocokan PERTAMA akan mendarat di sana — lalu gagal
+     | atas berkas yang sebenarnya sudah benar. Sudah terjadi sekali.
+     */
+    $centang = swBlok('@media (min-width: 768px)');
+
+    preg_match('/\.k-centang \{[^}]*padding-left:\s*(\d+)px/s', $centang, $kiri);
+    preg_match('/\.k-centang \{[^}]*padding-right:\s*(\d+)px/s', $centang, $kanan);
+
+    expect($kiri)->not->toBeEmpty('Padding kolom centang tidak dipatok — kolomnya kembali 45px.')
+        ->and($kanan)->not->toBeEmpty();
+
+    // 17px kotak + padding dua sisi harus tetap <= 29px.
+    expect(17 + (int) $kiri[1] + (int) $kanan[1])->toBeLessThanOrEqual(29);
+});
+
+test('lantai lebar dilepas di kartu yang memang tidak memuatnya', function () {
+    /*
+     | Pada layar 768px kartunya 681px dan tabelnya menggulir — sebagian kolom
+     | Aksi hanya bisa dicapai dengan menggeser tabel ke samping. Diukur
+     | terpisah supaya sebabnya tidak dikira:
+     |
+     |   sekarang             744px di dalam 681px → geser 63px
+     |   tanpa kolom centang  699px di dalam 681px → geser 18px
+     |
+     | Jadi 18px-nya sudah ada sebelum kolom centang. Lebar ALAMI tiap kolom
+     | di situ (semua lantai dilepas) berjumlah 681px — persis selebar
+     | kartunya; yang menuntut kelebihannya cuma lantai Penyewa (+48) dan
+     | Tagihan (+15) = 63px.
+     |
+     | Dan letaknya yang menentukan: kekhususannya SAMA PERSIS dengan lantai
+     | yang dilepasnya, jadi yang menang yang belakangan di berkas. Ditaruh di
+     | atas, blok ini kalah tanpa satu pun galat — terukur, kolom Penyewa
+     | tetap 280px dan tabelnya tetap menggulir 32px. Karena itu yang dijaga
+     | di sini URUTANNYA, bukan sekadar keberadaannya.
+     */
+    $sumber = swSumber();
+
+    $lepas = strpos($sumber, '@container swtabel (max-width:');
+    expect($lepas)->not->toBeFalse('Blok pelepas lantainya hilang — tabelnya akan menggulir lagi di 768px.');
+
+    $blok = swBlok('@container swtabel (max-width: 759.98px)');
+    expect($blok)->toContain('.k-penyewa')
+        ->and($blok)->toContain('.k-tagihan')
+        ->and($blok)->toMatch('/min-width:\s*0/');
+
+    // Lantai yang dilepasnya harus berdiri LEBIH DULU.
+    $lantaiPenyewa = strpos($sumber, '.sw-tabel th.k-penyewa, .sw-tabel td.k-penyewa { min-width:');
+    $lantaiTagihan = strpos($sumber, '.sw-tabel th.k-tagihan, .sw-tabel td.k-tagihan { min-width:');
+
+    expect($lantaiPenyewa)->not->toBeFalse()->and($lantaiTagihan)->not->toBeFalse();
+    expect($lepas)->toBeGreaterThan($lantaiPenyewa, 'Pelepas lantai harus SESUDAH lantainya, kalau tidak ia kalah diam-diam.')
+        ->and($lepas)->toBeGreaterThan($lantaiTagihan);
 });
 
 test('aturan wadah tidak menyentuh bentuk kartu di ponsel', function () {
@@ -938,6 +1044,65 @@ test('aturan wadah tidak menyentuh bentuk kartu di ponsel', function () {
 
     expect($blok)->toContain('.sw-bungkus { container-type: inline-size')
         ->and($blok)->toMatch('/\.sw-tabel \.k-lebar, \.sw-tabel \.k-sedang \{ display: none/')
-        ->and($blok)->toContain('@container swtabel (min-width: 980px)')
-        ->and($blok)->toContain('@container swtabel (min-width: 1180px)');
+        ->and($blok)->toContain('@container swtabel (min-width: '.swAmbang(0).'px)')
+        ->and($blok)->toContain('@container swtabel (min-width: '.swAmbang(1).'px)');
+});
+
+test('lebar kolom dipatok lewat KELAS, bukan lewat urutan kolomnya', function () {
+    /*
+     | Cacat yang baru saja menggigit, dan satu-satunya yang pernah terlihat
+     | pemilik proyek sendiri sebelum terukur di sini.
+     |
+     | Lantai `min-width: 280px` dipasang dengan `th:first-child` supaya nomor
+     | WhatsApp di kolom Penyewa tidak patah. Benar — selama kolom Penyewa yang
+     | pertama. Begitu kolom centang disisipkan di depannya, lantai itu pindah
+     | ke kolom selebar 40px. Terukur pada 1440px:
+     |
+     |     kolom centang 280px, kolom Penyewa 152px
+     |     tabel 1136px di dalam kartu 1038px → geser 98px
+     |
+     | Tidak ada galat, tidak ada uji yang merah, dan tujuh angka tetap BERSIH
+     | — karena `gulirMendatar` mengukur DOKUMEN, sedangkan tabelnya menggulir
+     | di dalam .dsb-tabel-bungkus yang memang BOLEH menggulir. Yang tersisa
+     | cuma tombol Aksi yang tidak kelihatan sampai ada yang kebetulan
+     | menggeser tabelnya.
+     |
+     | Blok ponsel di berkas ini sudah memperingatkan persis hal ini untuk
+     | nth-child; :first-child terlewat. Penjaga ini menutup keduanya: lebar
+     | kolom di tabel ini disebut lewat kelasnya, titik.
+     */
+    $berkas = file_get_contents(
+        resource_path('views/livewire/pages/admin/orcha/penyewaan/index.blade.php')
+    );
+
+    $gaya = substr($berkas, 0, strpos($berkas, '</style>'));
+
+    // Yang dilarang: mematok LEBAR lewat urutan. Memberi warna atau perataan
+    // lewat urutan tidak apa-apa — yang bergeser diam-diam saat kolom
+    // disisipkan hanyalah lebar.
+    preg_match_all(
+        '/\.sw-tabel[^{}]*:(?:first|last|nth)-child[^{}]*\{([^}]*)\}/',
+        $gaya,
+        $cocok
+    );
+
+    expect($cocok[0])->not->toBeEmpty('Pemindainya tidak menemukan apa pun — pola gayanya berubah, betulkan pemindainya.');
+
+    foreach ($cocok[0] as $i => $aturan) {
+        // :last-child boleh: kolom Aksi memang selalu yang terakhir, dan
+        // menambah kolom SESUDAH tombol tidak masuk akal di tabel mana pun.
+        if (str_contains($aturan, 'last-child')) {
+            continue;
+        }
+
+        expect($cocok[1][$i])
+            ->not->toContain('min-width', "Lebar dipatok lewat urutan kolom: {$aturan}")
+            ->not->toContain('width:', "Lebar dipatok lewat urutan kolom: {$aturan}");
+    }
+
+    // Dan kelasnya harus benar-benar terpasang di kedua tempat — kalau cuma di
+    // <th>, lebar kolomnya tetap ditentukan sel <td> yang tidak berkelas.
+    expect($berkas)
+        ->toContain('<th class="k-penyewa">')
+        ->toContain('<td class="k-penyewa">');
 });

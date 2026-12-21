@@ -887,6 +887,21 @@ tergulir di dalam `.dsb-tabel-bungkus`/`.table-responsive`, bukan melebarkan hal
   Rugi:      tampilan — tetapi kolom angka yang hilang dibaca sebagai "tidak ada
              datanya", dan itu keputusan yang salah dari data yang benar.
 
+  MENGGIGIT LAGI, 21 Des 2026, dan kali ini yang menemukannya pemilik proyek.
+  Daftar penyewaan menggulir 98px di 1440px — kolom centang mendapat lantai 280px
+  milik kolom Penyewa — sementara ketujuh angka melaporkan BERSIH di 390/768/1440.
+  Dua ambang @container juga sudah lebih rendah daripada kebutuhannya tanpa satu pun
+  uji merah. Semuanya baru terlihat sesudah lebar tiap kolom diukur satu-satu.
+
+  Sampai angka kedelapan itu ada, PAKAI `tests/browser/periksa-kolom.js` (sudah ada
+  di repo ini) untuk setiap layar yang punya tabel, dan di lebih dari tiga lebar —
+  kartu di layar admin MENYUSUT saat layar melebar, jadi lebar yang bermasalah
+  jarang yang bulat:
+
+      node tests/browser/ukur.mjs <url> 1600 /tmp/a.png tests/browser/periksa-kolom.js 900
+
+  `gulirTabel` harus 0. Tujuh angka nol TIDAK menjawab pertanyaan ini.
+
 ## Rekap pembatalan sewa: yang sengaja BELUM dibangun
 
 - Ekspor CSV/PDF rekapnya. Endpoint `/penyewaan/rekap-pembatalan` sudah mengembalikan
@@ -922,3 +937,21 @@ kosong.
   Sudah menggigit sekali: borang ubah tergambar KOSONG di tangkapan 1440px padahal
   berkasnya berisi value="Budi Santoso", dan ketujuh angka tetap nol karena kotaknya
   memang ada, cuma hampa.
+
+## Baris batal: pensil dan tanda "tidak ada tindakan" berdiri berdampingan
+
+[RINGAN] resources/views/livewire/pages/admin/orcha/penyewaan/index.blade.php:1276 —
+sel Aksi pada pesanan batal memuat tombol pensil DAN `—` sekaligus.
+  Munculkan: buka daftar penyewaan, lihat baris berstatus Batal (terlihat di
+             tangkapan 1440px maupun 768px).
+  Terjadi:   satu sel mengatakan "ada tindakan" (pensil ubah) dan "tidak ada
+             tindakan" (`—`) pada saat yang sama.
+  Seharusnya: salah satu. Tanda `—` dipasang saat pensilnya belum ada — alasannya
+             (`selKosong=1`) sudah tidak berlaku begitu pensil terbit di semua baris.
+             Pilihan yang lebih benar: pesanan BATAL tidak usah bisa diubah sama
+             sekali — mengubah pesanan yang sudah dibatalkan menulis ulang catatan
+             yang justru jadi buktinya. Kalau itu yang dipilih, pensilnya disembunyikan
+             DAN ditolak di sisi orcha (`update()` belum memeriksa status batal) —
+             dialog/penyembunyian bukan pengamannya.
+  Rugi:      tampilan, dan satu lubang aturan kecil: pesanan batal masih bisa diubah
+             lewat permintaan langsung.

@@ -211,7 +211,10 @@ Sewa Kendaraan Masuk || lemon
         .sw-tagihan { font-weight: 800; color: var(--dsb-tinta, #1c1f26); }
 
         /* ===== Pilih banyak ===== */
-        .sw-tabel th.k-centang, .sw-tabel td.k-centang { width: 40px; min-width: 40px; text-align: center; }
+        /* Lebarnya diurus di blok >=768px bersama kolom lain: di bawah itu
+           barisnya kartu berlabel, dan width pada anak flex di sana
+           menyusutkan SEL-nya, bukan kolomnya. */
+        .sw-tabel th.k-centang, .sw-tabel td.k-centang { text-align: center; }
         .sw-centang-kotak { width: 17px; height: 17px; accent-color: #7c3aed; cursor: pointer; }
 
         .sw-massal {
@@ -306,7 +309,10 @@ Sewa Kendaraan Masuk || lemon
                bila tidak muat. */
             .sw-tabel tbody td { flex-wrap: wrap; justify-content: flex-end; }
             .sw-tabel tbody td[data-judul]::before { margin-right: auto; }
-            .sw-tabel tbody td:first-child { justify-content: flex-start; }
+            /* Kelas, bukan :first-child — alasannya sama dengan lantai
+               280px di bawah. Keduanya disebut karena keduanya memang rata
+               kiri: centangnya kotak kecil, Penyewa blok tautan. */
+            .sw-tabel tbody td.k-centang, .sw-tabel tbody td.k-penyewa { justify-content: flex-start; }
 
             /* Denda selalu turun baris sendiri: ia keterangan atas angka di
                atasnya, bukan angka kedua yang sejajar. */
@@ -419,8 +425,14 @@ Sewa Kendaraan Masuk || lemon
                ber-padding 14px, jadi kolomnya 170px). Ambangnya 980px: pernah
                960px, dan pada layar 1366px kartunya 964px — lolos ambang,
                tetap kurang 9px. Ambang yang lebih rendah daripada kebutuhannya
-               bukan toleransi, melainkan cacat yang sama dalam ukuran kecil. */
-            @container swtabel (min-width: 980px) {
+               bukan toleransi, melainkan cacat yang sama dalam ukuran kecil.
+
+               980px -> 1020px sejak ada kolom centang. Diukur ulang pada
+               bentuk lima kolom: 29+280+198+142+164+201 = 1014px. Ambang lama
+               980px lebih RENDAH daripada kebutuhannya, jadi kartu selebar
+               980-1013px melepas kolom Dipakai lalu menggulir — cacat yang
+               sama persis dengan yang dilarang kalimat di atas, cuma 34px. */
+            @container swtabel (min-width: 1020px) {
                 .sw-tabel .k-sedang { display: revert; }
                 .sw-tabel .sw-salin-dipakai { display: none; }
             }
@@ -428,8 +440,12 @@ Sewa Kendaraan Masuk || lemon
             /* Enam kolom butuh 973+200 = 1173px. Di bawah itu nama unit dan
                penanda "vendor belum dicarikan" pindah ke baris meta — bukan
                lenyap: itu janji bahasa rupa dasbor, dan melanggarnya pernah
-               membuat nama unit tidak ada di mana pun pada 1024px. */
-            @container swtabel (min-width: 1180px) {
+               membuat nama unit tidak ada di mana pun pada 1024px.
+
+               1180px -> 1220px, alasan yang sama: enam kolom kini
+               1014+200 = 1214px. Terukur pada layar 1600px (kartu 1198px)
+               sebelum diperbaiki: tabel 1214px, geser 16px. */
+            @container swtabel (min-width: 1220px) {
                 .sw-tabel .k-lebar { display: revert; }
                 .sw-tabel .sw-salin-unit, .sw-tabel .sw-salin-vendor { display: none; }
             }
@@ -438,6 +454,20 @@ Sewa Kendaraan Masuk || lemon
             .sw-tabel th.k-tagihan, .sw-tabel td.k-tagihan,
             .sw-tabel th.k-keadaan, .sw-tabel td.k-keadaan,
             .sw-tabel th:last-child, .sw-tabel td:last-child { width: 1%; }
+
+            /* Kolom centang: 29px, bukan 45px.
+
+               Padding baris dasbor 14px kiri-kanan, jadi kotak centang 17px
+               menempati kolom 45px — 28px di antaranya ruang kosong di kolom
+               yang isinya memang cuma satu kotak. Terukur pada 768px, 45px itu
+               yang mengubah tabel 699px (sudah 18px lebih lebar daripada
+               kartunya) jadi 744px. Dipangkas ke 6px kiri-kanan: 29px, hemat
+               16px di SETIAP lebar, dan kotaknya tetap berjarak dari tepi
+               kartu. Sasaran sentuhnya tidak terpengaruh — di layar sentuh
+               barisnya kartu berlabel, bukan tabel. */
+            .sw-tabel th.k-centang, .sw-tabel td.k-centang {
+                width: 1%; padding-left: 6px; padding-right: 6px;
+            }
 
             /* Nama unit "Medium Bus Pariwisata" + barisan metanya patah tiga
                baris pada 165px. 215px memuat metanya dalam dua baris, dan
@@ -466,8 +496,63 @@ Sewa Kendaraan Masuk || lemon
                menurut lebar kartunya, desakan itu tidak ada lagi, dan 340px
                berubah dari penyelamat jadi 60px yang menahan tabel supaya tidak
                muat. Yang dijaga 280px tetap sama: nomor WhatsApp dan kode
-               pesanan tidak patah. */
-            .sw-tabel th:first-child, .sw-tabel td:first-child { min-width: 280px; }
+               pesanan tidak patah.
+
+               Dipatok lewat KELAS, bukan :first-child. Aturan ini dulu memang
+               :first-child, dan itu benar selama kolom Penyewa yang pertama.
+               Begitu kolom centang disisipkan di depannya, lantai 280px pindah
+               ke kolom selebar 40px: terukur pada 1440px, kolom centang jadi
+               280px, kolom Penyewa jatuh ke 152px, dan tabelnya 1136px di
+               dalam kartu 1038px — 98px paling kanan, termasuk sebagian kolom
+               Aksi, hanya bisa dicapai dengan menggeser tabel ke samping.
+               240px terbuang di kolom yang isinya satu kotak centang.
+
+               Ini persis cacat yang sudah diperingatkan di blok ponsel di atas
+               ("kolom dilebur atau disisipkan, nomornya bergeser"); di sana
+               nth-child sudah diganti kelas, di sini :first-child terlewat. */
+            .sw-tabel th.k-penyewa, .sw-tabel td.k-penyewa { min-width: 280px; }
+
+            /* ===== Kartu paling sempit: lantai lebarnya DILEPAS =====
+
+               Pada layar 768px kartunya 681px, dan di situ tabelnya menggulir
+               63px — sebagian kolom Aksi hanya bisa dicapai dengan menggeser
+               tabel ke samping. Diukur terpisah supaya sebabnya tidak dikira:
+
+                   sekarang              744px di dalam 681px → geser 63px
+                   tanpa kolom centang   699px di dalam 681px → geser 18px
+
+               Jadi 18px-nya SUDAH ADA sebelum kolom centang; kolom centang
+               menambah 45px di atasnya. Angka "649px" di komentar bawaan blok
+               ini sudah basi.
+
+               Yang menuntut kelebihan itu bukan isinya melainkan dua lantai
+               min-width. Lebar alami tiap kolom pada 768px, diukur dengan
+               semua lantai dilepas:
+
+                   centang 45 + Penyewa 232 + Tagihan 127 + Keadaan 164
+                   + Aksi 113 = 681px — persis selebar kartunya
+
+               Lantai Penyewa 280px (+48) dan Tagihan 142px (+15) = 63px,
+               persis kelebihannya. Dan kedua lantai itu memang tidak ada
+               gunanya di lebar ini: keduanya dipasang untuk melawan width:1%
+               di kartu LEBAR, tempat sisa lebar harus diarahkan ke kolom yang
+               isinya tulisan orang. Di kartu sempit semua kolom sudah menyusut
+               ke isinya, jadi lantainya tidak mengarahkan apa pun — ia cuma
+               memaksa lebar yang tidak ada.
+
+               Ambang 760px, bukan 744px: dengan kolom centang 29px kebutuhan
+               berlantai turun ke 728px, dan 760 memberi jarak yang sama
+               dengan dua ambang di bawahnya.
+
+               LETAKNYA PALING BAWAH, dan itu bukan selera. Kekhususannya sama
+               persis dengan lantai yang dilepasnya (satu kelas + satu elemen),
+               jadi yang menang adalah yang belakangan di berkas. Ditaruh di
+               atas, blok ini kalah tanpa satu pun galat: terukur pada 768px,
+               kolom Penyewa tetap 280px dan tabelnya tetap menggulir 32px. */
+            @container swtabel (max-width: 759.98px) {
+                .sw-tabel th.k-penyewa, .sw-tabel td.k-penyewa,
+                .sw-tabel th.k-tagihan, .sw-tabel td.k-tagihan { min-width: 0; }
+            }
         }
 
         .sw-aksi { display: inline-flex; align-items: center; gap: 7px; justify-content: flex-end; }
@@ -881,7 +966,7 @@ Sewa Kendaraan Masuk || lemon
                                                     $dipilih
                                                 )) === 0)>
                                         </th>
-                                        <th>Penyewa</th>
+                                        <th class="k-penyewa">Penyewa</th>
                                         <th class="k-lebar">Kendaraan</th>
                                         <th class="k-sedang">Dipakai</th>
                                         <th class="k-tagihan" style="text-align: right;">Tagihan</th>
@@ -913,7 +998,7 @@ Sewa Kendaraan Masuk || lemon
                                                     aria-label="Centang pesanan {{ $baris['kode'] }}">
                                             </td>
 
-                                            <td>
+                                            <td class="k-penyewa">
                                                 <a wire:navigate href="{{ $urlDetail }}" class="dsb-tabel-utama">
                                                     <span class="dsb-ikon is-kecil" style="--c: {{ $warnaIkon }}"><i class="bi bi-truck-front-fill"></i></span>
                                                     <span class="dsb-tabel-teks">
