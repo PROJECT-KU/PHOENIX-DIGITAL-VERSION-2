@@ -834,3 +834,42 @@ ruginya. Urutan berat: **uang & data bocor > data hilang > alur macet > tampilan
     <input> tidak ikut membesar oleh placeholder, jadi seluruh placeholder
     yang kepanjangan lolos dari alat ukur ini — bukan cuma yang satu ini.
     Kalau probe-nya diperbaiki, periksa SEMUA layar sekaligus.
+
+---
+
+[SEDANG] uji di seluruh repo — tanggal keberangkatan DIKETIK di fixture, dan
+  membusuk sendiri saat tanggalnya lewat
+  Munculkan: `php artisan test` pada 2026-12-21. Tiga uji sisa kursi di
+    `OrchaRombonganMinimInputTest` berubah tanpa satu baris kode pun disentuh;
+    fixture-nya tertulis `'tanggal_berangkat' => '2026-12-20'`.
+  Terjadi:   `belumBerangkat()` membuang keberangkatan yang lewat, daftarnya
+    kosong, dua uji memerah — dan yang ketiga ("kuota yang tidak dibatasi")
+    justru tetap HIJAU, karena daftar kosong juga menghasilkan null. Ia lolos
+    hampa dan berhenti menguji apa pun, diam-diam.
+  Seharusnya: tanggal diturunkan dari `now()`, bukan diketik.
+  Rugi:      tidak ada uang. Yang hilang kepercayaan pada suite: merah yang
+    bukan salah kode mengajari orang mengabaikan merah.
+  Sudah dikerjakan: `OrchaRombonganMinimInputTest` saja — fixture-nya sekarang
+    `now()->addMonthNoOverflow()`, dan uji "kuota tidak dibatasi" menegaskan
+    keberangkatannya memang terbaca (`assertSet('keberangkatanId', '77')`).
+  BELUM: `grep -rn "202[5-9]-[01][0-9]-[0-3][0-9]" tests/` masih memberi
+    puluhan tanggal mati di `OrchaDashboardTest`, `OrchaKeuanganTripTest`,
+    `OrchaKartuPemesanRapiTest`. Semuanya sudah lewat dan tidak melewati
+    saringan `belumBerangkat()`, jadi belum menggigit — tetapi yang berikutnya
+    menggigit akan menggigit dengan cara yang sama persis.
+
+---
+
+[SEDANG] app/Livewire/Pages/Admin/Orcha/Concerns/MemanggilOrcha.php:204 —
+  Orcha yang tidak terjangkau membuat kotak pilih WAJIB jadi kosong, tanpa
+  satu kata pun
+  Munculkan: borang "Catat pembayaran" di Detail Sewa dengan `/rujukan`
+    menjawab kosong. Kotak "Jenis" tergambar kosong — tidak ada satu opsi pun.
+  Terjadi:   medannya `required`, berbintang merah, dan tidak bisa diisi.
+    Admin melihat borang yang menolak disimpan tanpa alasan yang terbaca.
+  Seharusnya: kalau rujukannya tidak sampai, katakan — bukan menggambar
+    pemilih kosong yang terbaca sebagai layar rusak.
+  Rugi:      alur macet. Pembayaran nyata tidak tercatat selama Orcha mati,
+    dan yang tidak tercatat saat itu jarang dicatat belakangan.
+  Catatan:   BUKAN cacat layar sewa saja — `rujukan()` dipakai seluruh admin
+    Orcha, jadi layar trip terkena hal yang sama. Diperbaiki di satu tempat.

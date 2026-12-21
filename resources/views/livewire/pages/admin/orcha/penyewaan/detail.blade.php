@@ -113,6 +113,26 @@ Detail Sewa Kendaraan || lemon
            mengalahkan kelas apa pun. */
         .sw-detail .sw-lipat { display: contents; }
 
+        /* Ajakan mencatat uang masuk: keterangan kiri + tombol kanan, bentuk
+           yang sama dengan kaki borang. Satu baris, bukan kartu sendiri —
+           kartu untuk satu kalimat dan satu tombol meninggalkan petak putih
+           sebesar dirinya sendiri. */
+        .sw-detail .sw-bayar-ajak {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+            margin-top: 12px; padding-top: 12px;
+            border-top: 1px solid var(--dsb-tepi);
+        }
+        .sw-detail .sw-bayar-ajak .sw-kaki-ket { flex: 1 1 240px; }
+
+        .sw-detail .sw-bayar-borang {
+            margin-top: 12px; padding-top: 14px;
+            border-top: 1px solid var(--dsb-tepi);
+        }
+
+        @media (max-width: 767.98px) {
+            .sw-detail .sw-bayar-ajak > .dsb-tombol { width: 100%; justify-content: center; }
+        }
+
         /* ===== Bilah perbuatan: nama pendek, dan lima sebaris lebih awal =====
 
            Dua hal, satu sebab: nama terpanjang di bilah INI lebih pendek
@@ -1455,15 +1475,22 @@ Detail Sewa Kendaraan || lemon
                                  mengakui pembayaran berdasarkan gambar yang belum
                                  diperiksa siapa pun. --}}
                             @if ($diterimaSewa > 0)
-                                @forelse ($sewa['pembayaran_diterima'] ?? [] as $bayar)
+                                {{-- $masuk, BUKAN $bayar. $bayar adalah properti borang
+                                     "Catat pembayaran" di bawah, dan Blade meninggalkan
+                                     variabel perulangan tetap terisi sesudah loopnya
+                                     selesai: dinamai $bayar, medan borangnya tergambar
+                                     berisi pembayaran TERAKHIR, bukan isian admin —
+                                     tapi hanya pada pesanan yang sudah pernah dibayar,
+                                     jadi layar kosong tetap terlihat benar. --}}
+                                @forelse ($sewa['pembayaran_diterima'] ?? [] as $masuk)
                                     <tr>
                                         <td style="color:#1f7a44">
-                                            {{ $bayar['label'] }}
-                                            @if ((int) ($bayar['berkas'] ?? 1) > 1)
-                                                <span class="catatan">{{ $bayar['berkas'] }} bukti transfer</span>
+                                            {{ $masuk['label'] }}
+                                            @if ((int) ($masuk['berkas'] ?? 1) > 1)
+                                                <span class="catatan">{{ $masuk['berkas'] }} bukti transfer</span>
                                             @endif
                                         </td>
-                                        <td style="color:#1f7a44">&minus; {{ $rp($bayar['nominal']) }}</td>
+                                        <td style="color:#1f7a44">&minus; {{ $rp($masuk['nominal']) }}</td>
                                     </tr>
                                 @empty
                                     <tr>
@@ -1485,6 +1512,155 @@ Detail Sewa Kendaraan || lemon
                             <div class="mt-2" style="font-size:.82rem">{{ $sewa['catatan_denda'] }}</div>
                         @endif
                     </div>
+
+                    {{-- ============ CATAT UANG MASUK ============
+                         Ditaruh TEPAT di bawah rincian tagihan, bukan di kartunya
+                         sendiri. Angka yang diketik di sini bukan angka bebas: admin
+                         sedang mencocokkan mutasi rekening dengan sisa yang baru saja
+                         dibacakan dua baris di atasnya. Kartu terpisah berarti angka
+                         itu harus diingat sambil menggulir.
+
+                         Sebelum putaran ini halaman ini bisa MEMBACAKAN uang yang
+                         sudah masuk tapi tidak bisa mencatatnya — satu-satunya cara
+                         barisnya terisi adalah penyewa kebetulan mengunggah buktinya
+                         sendiri di borang publik. Yang membayar tunai di loket tidak
+                         pernah tercatat. --}}
+                    @if (! $borangBayar)
+                        <div class="sw-bayar-ajak">
+                            <p class="sw-kaki-ket">
+                                @if ($sisaSewa > 0)
+                                    Sisa <strong>{{ $rp($sisaSewa) }}</strong>. Catat di sini begitu
+                                    uangnya diterima — tunai di loket pun dicatat dari sini.
+                                @else
+                                    Tagihannya sudah tertutup. Pembayaran tambahan tetap bisa dicatat.
+                                @endif
+                            </p>
+                            <button type="button" class="dsb-tombol is-utama" wire:click="bukaFormulirBayar">
+                                <i class="bi bi-cash-coin"></i><span>Catat pembayaran</span>
+                            </button>
+                        </div>
+                    @else
+                        <div class="sw-bayar-borang">
+                            <div class="row g-3">
+                                <div class="col-12 col-lg-4">
+                                    <label class="dsb-label">Nominal diterima <span class="dsb-wajib">*</span></label>
+                                    <div class="orcha-rupiah">
+                                        {{-- value= DITULIS, bukan diserahkan ke wire:model.
+                                             Livewire tidak menuliskan nilai awal medan sendiri:
+                                             borang yang terisi di komponen tergambar KOSONG, dan
+                                             admin mengetik ulang angka yang sudah benar. Ketahuan
+                                             dari potret, bukan dari uji — ujinya memeriksa
+                                             propertinya, dan properti itu memang sudah terisi. --}}
+                                        <input type="text" inputmode="numeric" wire:model.blur="bayar.nominal"
+                                            value="{{ $bayar['nominal'] ?? '' }}" placeholder="350.000"
+                                            class="dsb-isian orcha-uang @error('bayar.nominal') is-galat @enderror">
+                                    </div>
+                                    @error('bayar.nominal')<div class="dsb-galat">{{ $message }}</div>@enderror
+                                </div>
+
+                                <div class="col-12 col-lg-4">
+                                    <label class="dsb-label">Jenis <span class="dsb-wajib">*</span></label>
+                                    <select wire:model="bayar.jenis"
+                                        class="dsb-isian @error('bayar.jenis') is-galat @enderror">
+                                        @foreach ($pilihanJenisBayar as $nilai => $label)
+                                            <option value="{{ $nilai }}"
+                                                @selected(($bayar['jenis'] ?? '') === (string) $nilai)>{{ $label }}</option>
+                                        @endforeach
+                                    </select>
+                                    @error('bayar.jenis')<div class="dsb-galat">{{ $message }}</div>@enderror
+                                </div>
+
+                                <div class="col-12 col-lg-4">
+                                    <label class="dsb-label">Tanggal transfer <span class="dsb-wajib">*</span></label>
+                                    <input type="date" wire:model="bayar.tanggal_transfer"
+                                        value="{{ $bayar['tanggal_transfer'] ?? '' }}"
+                                        class="dsb-isian @error('bayar.tanggal_transfer') is-galat @enderror">
+                                    @error('bayar.tanggal_transfer')<div class="dsb-galat">{{ $message }}</div>@enderror
+                                </div>
+
+                                <div class="col-12 col-lg-6">
+                                    <label class="dsb-label">Bank pengirim <span class="dsb-wajib">*</span></label>
+                                    <input type="text" wire:model="bayar.bank_pengirim" placeholder="BCA, atau Tunai"
+                                        value="{{ $bayar['bank_pengirim'] ?? '' }}"
+                                        class="dsb-isian @error('bayar.bank_pengirim') is-galat @enderror">
+                                    {{-- Disebut di sini supaya pembayaran tunai tidak
+                                         tertahan hanya karena medannya bernama "bank". --}}
+                                    <div class="sw-bantu">Tulis <strong>Tunai</strong> kalau uangnya diterima langsung di loket.</div>
+                                    @error('bayar.bank_pengirim')<div class="dsb-galat">{{ $message }}</div>@enderror
+                                </div>
+
+                                <div class="col-12 col-lg-6">
+                                    <label class="dsb-label">Atas nama pengirim <span class="dsb-wajib">*</span></label>
+                                    <input type="text" wire:model="bayar.atas_nama_pengirim"
+                                        value="{{ $bayar['atas_nama_pengirim'] ?? '' }}"
+                                        class="dsb-isian @error('bayar.atas_nama_pengirim') is-galat @enderror">
+                                    @error('bayar.atas_nama_pengirim')<div class="dsb-galat">{{ $message }}</div>@enderror
+                                </div>
+
+                                {{-- Bukti transfer OPSIONAL, dan medannya memang ada.
+                                     Sebelumnya komponennya menerima berkasnya tetapi
+                                     layarnya tidak pernah menggambar medannya: jalur
+                                     unggahnya mati, sementara kalimat di kaki borang
+                                     menyebut "bukti transfer boleh dilewati" — menunjuk
+                                     sesuatu yang tidak ada. Mewajibkannya juga keliru:
+                                     yang terjadi bukan admin mengejar gambarnya,
+                                     melainkan pembayarannya tidak dicatat sama sekali. --}}
+                                <div class="col-12 col-lg-6">
+                                    <label class="dsb-label">
+                                        Bukti transfer <span class="text-muted fw-normal">(opsional)</span>
+                                    </label>
+
+                                    <input type="file" accept="image/*" wire:model="buktiBayar"
+                                        class="dsb-isian @error('buktiBayar') is-galat @enderror">
+
+                                    <div wire:loading wire:target="buktiBayar" class="sw-bantu">
+                                        <span class="spinner-border spinner-border-sm me-1" role="status"
+                                            aria-hidden="true"></span>Mengunggah…
+                                    </div>
+
+                                    @error('buktiBayar')
+                                        <div class="dsb-galat">{{ $message }}</div>
+                                    @else
+                                        <div wire:loading.remove wire:target="buktiBayar" class="sw-bantu">
+                                            Tangkapan layar mutasi rekening, bila ada.
+                                        </div>
+                                    @enderror
+                                </div>
+
+                                <div class="col-12 col-lg-6">
+                                    <label class="dsb-label">Catatan</label>
+                                    <textarea rows="2" wire:model="bayar.catatan"
+                                        class="dsb-isian @error('bayar.catatan') is-galat @enderror">{{ $bayar['catatan'] ?? '' }}</textarea>
+                                    @error('bayar.catatan')<div class="dsb-galat">{{ $message }}</div>@enderror
+                                </div>
+
+                                <div class="col-12 sw-kaki-borang">
+                                    <p class="sw-kaki-ket">
+                                        Bukti transfernya boleh dilewati — yang mencatat di sini
+                                        sudah melihat mutasinya sendiri. Catatannya langsung
+                                        terhitung, tidak masuk antrean.
+                                    </p>
+                                    <div class="sw-kaki-aksi">
+                                        <button type="button" class="dsb-tombol is-lembut"
+                                            style="--ikon: #64748b" wire:click="tutupFormulirBayar">
+                                            <i class="bi bi-x-lg"></i><span>Batal</span>
+                                        </button>
+                                        <button type="button" class="dsb-tombol is-utama"
+                                            wire:click="catatBayar" wire:target="catatBayar"
+                                            wire:loading.attr="disabled">
+                                            <span class="sw-lipat" wire:loading.remove wire:target="catatBayar">
+                                                <i class="bi bi-check2"></i><span>Simpan</span>
+                                            </span>
+                                            <span wire:loading wire:target="catatBayar">
+                                                <span class="spinner-border spinner-border-sm me-2"
+                                                    role="status" aria-hidden="true"></span>Menyimpan…
+                                            </span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
                     </div>
                 </div>
             </div>

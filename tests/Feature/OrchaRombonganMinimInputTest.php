@@ -51,9 +51,22 @@ function paketMinim(array $keberangkatan = []): array
 
 function keberangkatanMinim(array $ubah = []): array
 {
+    /*
+     | Tanggalnya DITURUNKAN dari hari ini, tidak pernah diketik.
+     |
+     | Dulu tertulis '2026-12-20', dan pada 2026-12-21 tiga uji sisa kursi
+     | berubah warna tanpa satu baris kode pun disentuh: keberangkatannya
+     | lewat, `belumBerangkat()` membuangnya, dan daftarnya kosong. Dua
+     | memerah — itu kelihatan. Yang ketiga ('kuota yang tidak dibatasi')
+     | justru tetap HIJAU, karena daftar kosong juga menghasilkan null; ia
+     | lolos hampa dan tidak lagi menguji apa pun.
+     */
+    $berangkat = now()->addMonthNoOverflow()->startOfDay();
+
     return array_merge([
-        'id' => 77, 'tanggal_berangkat' => '2026-12-20',
-        'rentang_tanggal' => '20–22 Des 2026',
+        'id' => 77, 'tanggal_berangkat' => $berangkat->toDateString(),
+        'rentang_tanggal' => $berangkat->translatedFormat('j').'–'
+            .$berangkat->copy()->addDays(2)->translatedFormat('j M Y'),
         'aktif' => true, 'penuh' => false, 'sisa_kursi' => 20,
     ], $ubah);
 }
@@ -374,6 +387,9 @@ test('kuota yang tidak dibatasi tidak memunculkan angka apa pun', function () {
     Livewire::actingAs(adminMinim())
         ->test(OrchaDaftarkanRombongan::class)
         ->set('paketId', '5')
+        // Keberangkatannya memang TERBACA — kalau tidak, uji ini lolos hampa:
+        // daftar kosong juga menghasilkan null, dan angkanya pun tak muncul.
+        ->assertSet('keberangkatanId', '77')
         ->assertDontSee('Sisa kursi keberangkatan ini');
 });
 

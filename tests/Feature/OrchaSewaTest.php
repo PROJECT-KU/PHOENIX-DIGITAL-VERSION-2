@@ -1,6 +1,9 @@
 <?php
 
+use App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaPenyewaanDetail;
+use App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaSewaBaru;
 use Illuminate\Support\Facades\Http;
+use Livewire\Livewire;
 
 require_once __DIR__.'/OrchaLengkapiPesertaTest.php';
 
@@ -1638,4 +1641,400 @@ test('kaki borang Vendor TERISI, bukan digeser ke salah satu sisi', function () 
     expect($kaki)->toContain('@if ($sewa[\'vendor_ditentukan\'] ?? false)')
         ->toContain('untung kotor')
         ->toContain('Belum ada vendor');
+});
+
+test('uang masuk sewa bisa dicatat dari halaman detailnya', function () {
+    /*
+     | Sebelum putaran ini halaman detail sewa bisa MEMBACAKAN uang yang sudah
+     | masuk — barisnya ada di rincian tagihan — tapi tidak ada satu pun cara
+     | mencatatnya. Satu-satunya jalan angka itu terisi adalah penyewa
+     | kebetulan mengunggah buktinya sendiri lewat borang publik; yang
+     | membayar tunai di loket tidak pernah tercatat, dan statusnya bisa
+     | dimajukan ke "DP Masuk" sementara jumlah uangnya tidak ada di mana pun.
+     */
+    Http::fake([
+        '*/rujukan' => Http::response(rujukanSewa()),
+        '*/penyewaan/12/pembayaran' => Http::response(['pesan' => 'Pembayaran dicatat.'], 201),
+        '*' => Http::response(satuSewa(['estimasi_biaya' => 700000, 'total_tagihan' => 700000])),
+    ]);
+
+    Livewire::actingAs(adminOrcha())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 12])
+        ->call('bukaFormulirBayar')
+        ->assertSet('borangBayar', true)
+        ->set('bayar.nominal', '300.000')
+        ->set('bayar.bank_pengirim', 'Tunai')
+        ->set('bayar.atas_nama_pengirim', 'Pak Budi')
+        ->call('catatBayar')
+        ->assertHasNoErrors()
+        // Borangnya tertutup kembali: yang masih terbuka sesudah tersimpan
+        // mengundang tombol Simpan ditekan dua kali.
+        ->assertSet('borangBayar', false);
+
+    Http::assertSent(function ($request) {
+        if (! str_contains($request->url(), '/penyewaan/12/pembayaran')) {
+            return false;
+        }
+
+        // Titiknya dibuang sebelum dikirim. Dikirim apa adanya, Orcha
+        // menolaknya sebagai bukan-integer — dan yang terbaca admin cuma
+        // "gagal menyimpan" tanpa sebab.
+        return $request['nominal'] === 300000
+            && $request['bank_pengirim'] === 'Tunai';
+    });
+});
+
+test('nominal nol ditolak sebelum dikirim ke Orcha', function () {
+    // Uang divalidasi ketat. Satu baris bernominal nol membuat "sudah bayar"
+    // bertambah satu baris tanpa menambah satu rupiah pun, dan yang membaca
+    // menyangka ada pembayaran yang nominalnya hilang.
+    Http::fake([
+        '*/rujukan' => Http::response(rujukanSewa()),
+        '*' => Http::response(satuSewa()),
+    ]);
+
+    Livewire::actingAs(adminOrcha())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 12])
+        ->call('bukaFormulirBayar')
+        ->set('bayar.nominal', '0')
+        ->set('bayar.bank_pengirim', 'BCA')
+        ->set('bayar.atas_nama_pengirim', 'Budi')
+        ->call('catatBayar')
+        ->assertHasErrors('bayar.nominal');
+
+    Http::assertNotSent(fn ($request) => str_contains($request->url(), '/pembayaran'));
+});
+
+test('borang bayar terisi dari tagihan, bukan kosong', function () {
+    /*
+     | Angka yang diketik di sini bukan angka bebas: admin sedang mencocokkan
+     | mutasi rekening dengan sisa yang baru saja dibacakan dua baris di
+     | atasnya. Mengetiknya ulang berarti mengetik ulang angka yang sudah
+     | tertulis di layar yang sama — dan pada angka jutaan itulah satu digit
+     | paling mudah hilang.
+     */
+    Http::fake([
+        '*/rujukan' => Http::response(rujukanSewa()),
+        '*' => Http::response(satuSewa([
+            'estimasi_biaya' => 700000,
+            'total_tagihan' => 700000,
+            'nama' => 'Bu Sari',
+            'tagihan' => [
+                'total' => 700000, 'sudah' => 0, 'sisa' => 700000,
+                'dp' => 210000, 'lunas' => false, 'jenis_disarankan' => 'dp',
+            ],
+        ])),
+    ]);
+
+    Livewire::actingAs(adminOrcha())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 12])
+        ->call('bukaFormulirBayar')
+        ->assertSet('bayar.jenis', 'dp')
+        ->assertSet('bayar.nominal', '210.000')
+        // Atas nama pengirim hampir selalu si penyewa.
+        ->assertSet('bayar.atas_nama_pengirim', 'Bu Sari');
+});
+
+test('bukti transfer tidak diwajibkan di jalur admin', function () {
+    /*
+     | Bedanya dengan borang publik, dan sengaja: di sana bukti wajib karena
+     | tanpa gambar tidak ada yang bisa dicek. Mewajibkannya di sini berarti
+     | pembayaran yang nyata tidak tercatat karena kurang sebuah gambar — dan
+     | yang terjadi berikutnya bukan admin mengejar gambarnya, melainkan
+     | pembayarannya tidak dicatat sama sekali.
+     */
+    $sumber = file_get_contents(
+        app_path('Livewire/Pages/Admin/Orcha/Penyewaan/OrchaPenyewaanDetail.php')
+    );
+
+    preg_match("/'buktiBayar' => '([^']*)'/", $sumber, $c);
+
+    expect($c[1] ?? '')->not->toBeEmpty()
+        ->toContain('nullable')
+        ->not->toContain('required');
+});
+
+test('unit yang sudah terpesan diperingatkan saat masih mengisi borang', function () {
+    /*
+     | Peringatan yang datang SESUDAH tersimpan tetap berguna, tapi yang datang
+     | sebelum itu masih bisa mengubah keputusan — misalnya memilih unit lain
+     | yang memang bebas. Sebelum putaran ini tidak ada peringatan sama sekali:
+     | PenyewaanKendaraan::bentrok() sudah lama ada di Orcha, tapi tidak ada
+     | satu pun layar yang menanyakannya.
+     */
+    Http::fake([
+        '*/rujukan' => Http::response(rujukanSewa()),
+        '*/kendaraan*' => Http::response(['data' => [[
+            'id' => 5, 'nama' => 'Avanza', 'jenis' => 'mobil',
+            'transmisi_tersedia' => ['Manual'], 'lepas_kunci' => true,
+            'harga' => ['hari' => 350000],
+        ]]]),
+        '*/penyewaan/cek-bentrok*' => Http::response(['data' => [
+            'bentrok' => true, 'jumlah' => 1, 'sampai' => '2027-03-12 08:00',
+            'pesanan' => [[
+                'id' => 9, 'kode' => 'SK-0001', 'nama' => 'Pak Budi',
+                'status' => 'berjalan', 'status_label' => 'Sedang Berjalan',
+                'mulai' => '2027-03-10 08:00', 'selesai' => '2027-03-12 08:00',
+            ]],
+        ]]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    cache()->forget('orcha.unit-sewa');
+
+    Livewire::actingAs(adminOrcha())
+        ->test(OrchaSewaBaru::class)
+        ->set('unitId', '5')
+        ->set('tanggalMulai', '2027-03-10')
+        ->set('jamMulai', '08:00')
+        // Peringatannya memuat pesanan MANA, bukan cuma "bentrok": tanpa
+        // kodenya admin tidak bisa memeriksa apa pun.
+        ->assertSet('bentrok.jumlah', 1)
+        ->assertSee('SK-0001')
+        ->assertSee('sudah dipesan pada jam yang bertabrakan');
+});
+
+test('peringatan bentrok TIDAK menghalangi pesanannya disimpan', function () {
+    /*
+     | Yang dijaga di sini sama pentingnya dengan peringatannya sendiri.
+     |
+     | Armada di katalog bukan unit milik sendiri melainkan CONTOH: pesanan
+     | kedua pada unit yang sama memang sah — ia cuma perlu dicarikan dari
+     | vendor lain. Penjaga yang cuma memeriksa "ada peringatan" akan tetap
+     | hijau seandainya seseorang mengubahnya jadi penghalang, dan yang hilang
+     | adalah pesanan yang sebenarnya bisa dilayani.
+     */
+    Http::fake([
+        '*/rujukan' => Http::response(rujukanSewa()),
+        '*/kendaraan*' => Http::response(['data' => [[
+            'id' => 5, 'nama' => 'Avanza', 'jenis' => 'mobil',
+            'transmisi_tersedia' => ['Manual'], 'lepas_kunci' => true,
+            'harga' => ['hari' => 350000],
+        ]]]),
+        '*/penyewaan/cek-bentrok*' => Http::response(['data' => [
+            'bentrok' => true, 'jumlah' => 1, 'sampai' => '2027-03-12 08:00', 'pesanan' => [],
+        ]]),
+        '*/penyewaan' => Http::response([
+            'data' => ['id' => 77, 'kode' => 'SK-0002', 'nama' => 'Bu Sari', 'nama_kendaraan' => 'Avanza'],
+            'peringatan' => [
+                'jenis' => 'bentrok_unit',
+                'pesan' => 'Avanza sudah dipesan 1 pesanan lain pada jam yang bertabrakan.',
+            ],
+        ], 201),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    cache()->forget('orcha.unit-sewa');
+
+    Livewire::actingAs(adminOrcha())
+        ->test(OrchaSewaBaru::class)
+        ->set('unitId', '5')
+        ->set('transmisi', 'Manual')
+        ->set('tanggalMulai', '2027-03-10')
+        ->set('jamMulai', '08:00')
+        ->set('lokasiAntar', 'Bandara YIA')
+        ->set('nama', 'Bu Sari')
+        ->set('whatsapp', '081234567890')
+        ->call('simpan')
+        ->assertHasNoErrors()
+        // Tersimpan — ini yang menahan peringatan berubah jadi penghalang.
+        ->assertSet('hasil.kode', 'SK-0002')
+        // Dan peringatannya ikut terbawa ke kartu hasil: admin bisa saja
+        // menekan Simpan tanpa pernah melihat pita di borang.
+        ->assertSet('peringatan.jenis', 'bentrok_unit')
+        ->assertSee('perlu dicarikan ke vendor lain');
+});
+
+test('Orcha tidak terjangkau berarti TIDAK ada peringatan, bukan peringatan palsu', function () {
+    // Peringatan yang muncul karena jaringan putus akan diabaikan sesudah dua
+    // kali — termasuk pada hari ia benar.
+    Http::fake([
+        '*/rujukan' => Http::response(rujukanSewa()),
+        '*/kendaraan*' => Http::response(['data' => [[
+            'id' => 5, 'nama' => 'Avanza', 'jenis' => 'mobil',
+            'transmisi_tersedia' => ['Manual'], 'lepas_kunci' => true,
+            'harga' => ['hari' => 350000],
+        ]]]),
+        '*/penyewaan/cek-bentrok*' => Http::response([], 500),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    cache()->forget('orcha.unit-sewa');
+
+    Livewire::actingAs(adminOrcha())
+        ->test(OrchaSewaBaru::class)
+        ->set('unitId', '5')
+        ->set('tanggalMulai', '2027-03-10')
+        ->set('jamMulai', '08:00')
+        ->assertSet('bentrok', [])
+        ->assertDontSee('sudah dipesan pada jam yang bertabrakan');
+});
+
+test('empat penentu jadwal mengabari server, kalau tidak peringatannya mati', function () {
+    /*
+     | Cacat yang mudah lolos: metode updatedTanggalMulai() dan kawan-kawan
+     | ADA dan benar, tetapi medannya terikat wire:model polos — yang tidak
+     | mengirim apa pun ke server sampai ada permintaan lain lewat. Hasilnya
+     | peringatan yang cuma ada di kode: hijau di uji yang memanggil set()
+     | langsung, mati di peramban.
+     */
+    $sumber = file_get_contents(
+        resource_path('views/livewire/pages/admin/orcha/penyewaan/sewa-baru.blade.php')
+    );
+
+    foreach (['satuan', 'durasi', 'tanggalMulai', 'jamMulai'] as $medan) {
+        expect($sumber)->toMatch('/wire:model\.(live|blur)="'.$medan.'"/');
+    }
+});
+
+test('?bayar=1 membuka borangnya sekalian, sudah terisi', function () {
+    /*
+     | Lembar serah terima menaut ke sini. DP sewa hampir selalu ditransfer
+     | di hari unitnya diserahkan; tanpa penanda ini admin harus membuka
+     | detail, menggulir ke tagihan, lalu menekan satu tombol lagi.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji([
+            'tagihan' => ['total' => 500000, 'sudah' => 0, 'sisa' => 500000, 'dp' => 150000,
+                'lunas' => false, 'jenis_disarankan' => 'dp'],
+        ])]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    // Jalannya ADA di lembar serah terima — penanda tanpa pemanggil percuma.
+    $lembar = file_get_contents(
+        resource_path('views/livewire/pages/admin/orcha/penyewaan/serah-terima.blade.php')
+    );
+
+    expect($lembar)->toContain("penyewaan.detail', \$serahTerimaUntuk) }}?bayar=1")
+        ->and($lembar)->toContain('Catat uang masuk');
+
+    $isi = $this->actingAs(adminPeserta())
+        ->get('/admin/orcha/penyewaan/5?bayar=1')->assertOk()->getContent();
+
+    // Borangnya memang tergambar terbuka, bukan cuma propertinya yang benar.
+    expect($isi)->toContain('wire:click="catatBayar"');
+
+    Livewire::actingAs(adminPeserta())
+        ->withQueryParams(['bayar' => '1'])
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->assertSet('borangBayar', true)
+        ->assertSet('bayar.jenis', 'dp')
+        ->assertSet('bayar.nominal', '150.000');
+});
+
+test('borang bayar sewa TIDAK terbuka sendiri lagi sesudah ditutup', function () {
+    /*
+     | Permintaannya milik permintaan HTTP pertama, sekali pakai. Disimpan
+     | sebagai properti Livewire ia bertahan, dan borangnya terbuka sendiri
+     | lagi tiap kali admin menekan Batal — layar yang menolak ditutup.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    Livewire::actingAs(adminPeserta())
+        ->withQueryParams(['bayar' => '1'])
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->assertSet('borangBayar', true)
+        ->call('tutupFormulirBayar')
+        ->assertSet('borangBayar', false);
+});
+
+test('jenis pembayaran yang terisi memang TERTANDAI di kotak pilihnya', function () {
+    /*
+     | <select> + wire:model tidak menandai apa pun sendiri: tanpa @selected
+     | seluruh <option> dirender polos dan peramban menampilkan pilihan
+     | PERTAMA. Borang yang terisi "pelunasan" akan terbaca "DP", dan yang
+     | terkirim adalah apa yang terbaca. Ketahuan oleh penjaga sapuan
+     | SelectCariOrchaTest, bukan oleh mata.
+     */
+    $iris = sdIris(sdSumber(), '<select wire:model="bayar.jenis"', '</select>');
+
+    expect($iris)->toContain('@selected(');
+});
+
+test('borang bayar yang terisi memang TERGAMBAR terisi, bukan cuma di propertinya', function () {
+    /*
+     | Livewire TIDAK menuliskan nilai awal sebuah medan: <input wire:model>
+     | dirender tanpa atribut value, jadi borang yang propertinya sudah terisi
+     | tergambar KOSONG. Admin mengetik ulang angka yang sudah benar — atau,
+     | lebih buruk, mengira belum ada yang terbaca dan mencarinya lagi.
+     |
+     | Penjaga yang pertama ditulis memeriksa PROPERTINYA, dan properti itu
+     | memang sudah terisi sejak awal: ia hijau sementara layarnya kosong.
+     | Cacatnya ketahuan dari potret. Yang ini memeriksa HTML-nya.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji([
+            'nama' => 'Budi Santoso',
+            'tagihan' => ['total' => 500000, 'sudah' => 150000, 'sisa' => 350000, 'dp' => 150000,
+                'lunas' => false, 'jenis_disarankan' => 'pelunasan'],
+        ])]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $isi = $this->actingAs(adminPeserta())
+        ->get('/admin/orcha/penyewaan/5?bayar=1')->assertOk()->getContent();
+
+    expect($isi)
+        ->toContain('value="350.000"')
+        ->toContain('value="Budi Santoso"')
+        ->toContain('value="'.now()->toDateString().'"');
+});
+
+test('jalur unggah bukti transfer punya medannya di layar, bukan cuma di komponen', function () {
+    /*
+     | Komponennya sudah menerima berkasnya — divalidasi, dikirim lewat
+     | unggah() — tetapi blade-nya tidak pernah menggambar medannya. Jalur
+     | yang tidak bisa dicapai siapa pun, dan kalimat di kaki borang
+     | menyebutnya seolah ada. Ketahuan dari potret, bukan dari uji: setiap
+     | uji sisi PHP memanggil propertinya langsung.
+     */
+    $iris = sdIris(sdSumber(), '<div class="sw-bayar-borang">', '<div class="sw-kaki-aksi">');
+
+    expect($iris)
+        ->toContain('type="file"')
+        ->toContain('wire:model="buktiBayar"')
+        // Opsional, dan dikatakan: diwajibkan, yang terjadi bukan admin
+        // mengejar gambarnya melainkan pembayarannya tidak dicatat.
+        ->toContain('(opsional)')
+        ->not->toContain('wire:model="buktiBayar" required');
+});
+
+test('riwayat pembayaran tidak menimpa isian borangnya', function () {
+    /*
+     | Blade meninggalkan variabel perulangannya TETAP TERISI sesudah loop
+     | selesai. Daftar pembayaran yang masuk dulu memakai `as $bayar` — nama
+     | yang sama dengan properti borang di bawahnya — sehingga medan
+     | "Nominal diterima" tergambar berisi pembayaran TERAKHIR, bukan angka
+     | yang disarankan.
+     |
+     | Yang membuatnya sulit terlihat: hanya terjadi pada pesanan yang SUDAH
+     | pernah dibayar. Pesanan baru — yang dipakai semua potret dan hampir
+     | semua uji — tetap tergambar benar.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji([
+            'nama' => 'Budi Santoso',
+            'tagihan' => ['total' => 500000, 'sudah' => 150000, 'sisa' => 350000, 'dp' => 150000,
+                'lunas' => false, 'jenis_disarankan' => 'pelunasan'],
+            'pembayaran_diterima' => [
+                ['jenis' => 'dp', 'label' => 'DP', 'nominal' => 150000, 'berkas' => 1],
+            ],
+        ])]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $isi = $this->actingAs(adminPeserta())
+        ->get('/admin/orcha/penyewaan/5?bayar=1')->assertOk()->getContent();
+
+    expect($isi)
+        // Yang disarankan: sisanya.
+        ->toContain('value="350.000"')
+        // Bukan nominal pembayaran yang sudah masuk.
+        ->not->toContain('value="150000"')
+        // Dan barisnya memang tergambar, kalau tidak uji ini lolos hampa.
+        ->toContain('&minus; Rp 150.000');
 });

@@ -72,6 +72,33 @@ class OrchaSewaBaru extends Component
     public string $status = 'baru';
 
     /** Terisi berarti layarnya sudah berpindah ke kabar berhasil. */
+    /**
+     * Unit ini sudah dipesan orang lain pada jam yang bertabrakan?
+     *
+     * Diperiksa saat admin masih MEMILIH, bukan sesudah pesanannya tersimpan.
+     * Peringatan yang datang sesudahnya tetap berguna, tapi yang datang
+     * sebelum itu masih bisa mengubah keputusan — misalnya memilih unit lain
+     * yang memang bebas.
+     *
+     * Tidak pernah menghalangi tombol Simpan, dan itu bukan kelonggaran:
+     * armada di katalog bukan unit milik sendiri melainkan CONTOH. Pesanan
+     * kedua pada unit yang sama memang sah — ia cuma perlu dicarikan dari
+     * vendor lain. Menolaknya berarti menolak pesanan yang sebenarnya bisa
+     * dilayani.
+     */
+    public array $bentrok = [];
+
+    /**
+     * Peringatan yang dibawa balasan Orcha SESUDAH pesanannya tersimpan.
+     *
+     * Dipisah dari $bentrok: yang itu keadaan saat masih mengisi dan hilang
+     * tiap kali jadwalnya diubah; yang ini hasil akhir, dan harus bertahan di
+     * kartu "Penyewaan tercatat". Admin bisa saja menekan Simpan tanpa pernah
+     * melihat pita di borang — misalnya mengisi tanggalnya terakhir lalu
+     * langsung menekan Simpan tanpa memindahkan fokus.
+     */
+    public array $peringatan = [];
+
     public array $hasil = [];
 
     public function mount(): void
@@ -150,6 +177,9 @@ class OrchaSewaBaru extends Component
         if (! ($unit['lepas_kunci'] ?? true)) {
             $this->denganSopir = 'ya';
         }
+
+        // Unit berganti, jawabannya berganti.
+        $this->periksaBentrok();
     }
 
     /**
@@ -169,6 +199,60 @@ class OrchaSewaBaru extends Component
             ->filter(fn ($nilai) => filled($nilai))
             ->keys()
             ->all() ?: ['hari'];
+    }
+
+    public function updatedTanggalMulai(): void
+    {
+        $this->periksaBentrok();
+    }
+
+    public function updatedJamMulai(): void
+    {
+        $this->periksaBentrok();
+    }
+
+    public function updatedSatuan(): void
+    {
+        $this->periksaBentrok();
+    }
+
+    public function updatedDurasi(): void
+    {
+        $this->periksaBentrok();
+    }
+
+    /**
+     * Bertanya ke Orcha, bukan menghitung sendiri.
+     *
+     * Tenggat selesainya ditentukan aturan durasi yang sudah ada di satu
+     * tempat (PenyewaanKendaraan::hitungSelesai). Menghitungnya ulang di sini
+     * berarti dua rumus sejajar untuk satu tenggat — dan dua rumus sejajar di
+     * repo ini sudah pernah baru ketahuan berbeda berbulan-bulan kemudian,
+     * lewat keuntungan yang tidak pernah cocok.
+     *
+     * Gagal menghubungi Orcha = TIDAK ada peringatan, bukan peringatan palsu.
+     * Peringatan yang muncul karena jaringan putus akan diabaikan sesudah dua
+     * kali, termasuk pada hari ia benar.
+     */
+    public function periksaBentrok(): void
+    {
+        $this->bentrok = [];
+
+        if (! $this->unitId || ! $this->tanggalMulai || ! $this->jamMulai) {
+            return;
+        }
+
+        $jawab = rescue(fn () => $this->orcha()->ambil('/penyewaan/cek-bentrok', [
+            'car_id' => (int) $this->unitId,
+            'satuan' => $this->satuan,
+            'durasi' => (int) $this->durasi,
+            'tanggal_mulai' => $this->tanggalMulai,
+            'jam_mulai' => $this->jamMulai,
+        ]), null, false);
+
+        if (($jawab['data']['bentrok'] ?? false) === true) {
+            $this->bentrok = $jawab['data'];
+        }
     }
 
     public function simpan(): void
@@ -223,12 +307,14 @@ class OrchaSewaBaru extends Component
         }
 
         $this->hasil = $balasan['data'] ?? [];
+        $this->peringatan = $balasan['peringatan'] ?? [];
     }
 
     /** Mencatat satu lagi tanpa mengetik ulang keterangan unitnya. */
     public function lagi(): void
     {
         $this->hasil = [];
+        $this->peringatan = [];
         $this->reset(['nama', 'whatsapp', 'email', 'catatan', 'tujuan', 'lokasiKembali']);
         $this->status = 'baru';
     }

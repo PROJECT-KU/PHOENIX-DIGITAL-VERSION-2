@@ -44,3 +44,6 @@ yarn-error.log
 /bot-vps/potret/
 /bot-vps/node_modules/
 /bot-vps/cekplagiat-cookie.json
+
+# Tangkapan HTML sementara untuk pengukuran tampilan (PratinjauSewaBayarTest).
+/public/pratinjau

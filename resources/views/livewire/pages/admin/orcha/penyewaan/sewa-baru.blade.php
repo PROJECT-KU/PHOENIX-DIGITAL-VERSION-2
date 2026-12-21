@@ -32,6 +32,36 @@ Catat Sewa Kendaraan || lemon
     </div>
     @endif
 
+    {{-- ===== Unit sudah terpesan =====
+         MEMPERINGATKAN, tidak menghalangi. Armada di katalog bukan unit milik
+         sendiri melainkan contoh: pesanan kedua pada unit yang sama memang sah,
+         ia cuma perlu dicarikan dari vendor lain. Yang dibutuhkan admin bukan
+         penghalang, melainkan tahu SEKARANG — bukan di pagi keberangkatan,
+         saat unitnya sudah dibawa orang pertama.
+
+         Kuning, bukan merah: merah dipakai untuk yang tidak bisa dilanjutkan,
+         dan peringatan ini bisa. --}}
+    @if ($bentrok)
+    <div class="orcha-alasan orcha-alasan-sedang d-flex gap-2 align-items-start">
+        <i class="bi bi-calendar-x-fill"></i>
+        <div>
+            <strong>Unit ini sudah dipesan pada jam yang bertabrakan.</strong>
+            <div style="font-size:.88rem" class="mt-1">
+                @foreach ($bentrok['pesanan'] ?? [] as $lain)
+                    <div>
+                        <b>{{ $lain['kode'] }}</b> — {{ $lain['nama'] }}
+                        ({{ $lain['status_label'] ?? $lain['status'] }}),
+                        {{ $lain['mulai'] }} sampai {{ $lain['selesai'] }}
+                    </div>
+                @endforeach
+                <div class="mt-1">
+                    Pesanan ini tetap bisa dicatat — unitnya tinggal dicarikan ke vendor lain.
+                </div>
+            </div>
+        </div>
+    </div>
+    @endif
+
     {{-- ===== Berhasil ===== --}}
     @if ($hasil)
     <div class="card border-0 shadow-sm rounded-4">
@@ -42,6 +72,20 @@ Catat Sewa Kendaraan || lemon
                 Kode <b>{{ $hasil['kode'] ?? '—' }}</b> — {{ $hasil['nama_kendaraan'] ?? '' }}
                 untuk {{ $hasil['nama'] ?? '' }}.
             </p>
+            @if ($peringatan)
+                {{-- Diulang di sini, bukan dianggap sudah terbaca di borang:
+                     admin bisa saja menekan Simpan tanpa pernah melihat pita
+                     di atas — misalnya karena mengisi tanggalnya terakhir lalu
+                     langsung menekan Simpan tanpa memindahkan fokus. --}}
+                <div class="orcha-alasan orcha-alasan-sedang text-start d-flex gap-2 align-items-start">
+                    <i class="bi bi-calendar-x-fill"></i>
+                    <div>
+                        <strong>Unitnya perlu dicarikan ke vendor lain.</strong>
+                        <div style="font-size:.88rem" class="mt-1">{{ $peringatan['pesan'] ?? '' }}</div>
+                    </div>
+                </div>
+            @endif
+
             <div class="d-flex justify-content-center gap-2 mt-3">
                 @if (!empty($hasil['id']))
                 <a href="{{ route('admin.orcha.penyewaan.detail', $hasil['id']) }}" wire:navigate
@@ -111,7 +155,7 @@ Catat Sewa Kendaraan || lemon
 
                             <div class="col-sm-6">
                                 <label class="form-label">Satuan <span class="text-danger">*</span></label>
-                                <select class="form-select" wire:model="satuan">
+                                <select class="form-select" wire:model.live="satuan">
                                     @foreach ($satuanPilihan as $s)
                                     <option value="{{ $s }}" @selected($satuan === $s)>{{ $s }}</option>
                                     @endforeach
@@ -120,19 +164,19 @@ Catat Sewa Kendaraan || lemon
 
                             <div class="col-sm-4">
                                 <label class="form-label">Durasi <span class="text-danger">*</span></label>
-                                <input type="number" min="1" max="30" class="form-control" wire:model="durasi">
+                                <input type="number" min="1" max="30" class="form-control" wire:model.blur="durasi">
                                 @error('durasi') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
                             </div>
 
                             <div class="col-sm-4">
                                 <label class="form-label">Tanggal mulai <span class="text-danger">*</span></label>
-                                <input type="date" class="form-control" wire:model="tanggalMulai">
+                                <input type="date" class="form-control" wire:model.blur="tanggalMulai">
                                 @error('tanggalMulai') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
                             </div>
 
                             <div class="col-sm-4">
                                 <label class="form-label">Jam mulai <span class="text-danger">*</span></label>
-                                <input type="time" class="form-control" wire:model="jamMulai">
+                                <input type="time" class="form-control" wire:model.blur="jamMulai">
                                 @error('jamMulai') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
                             </div>
 

@@ -442,6 +442,17 @@ Serah Terima Kendaraan || lemon
                         class="dsb-tombol is-lembut" style="--ikon: #7c3aed">
                         <i class="bi bi-truck-front"></i><span>Detail sewa</span>
                     </a>
+
+                    {{-- Langsung ke borang uang masuk, bukan cuma ke halamannya.
+                         DP sewa hampir selalu ditransfer di hari unitnya
+                         diserahkan — sering sambil admin masih berdiri di
+                         samping mobil. Tanpa ?bayar=1 ia harus membuka detail,
+                         menggulir ke tagihan, lalu menekan satu tombol lagi.
+                         Bentuk yang sama sudah dipakai lembar study tour. --}}
+                    <a href="{{ route('admin.orcha.penyewaan.detail', $serahTerimaUntuk) }}?bayar=1"
+                        wire:navigate class="dsb-tombol is-lembut" style="--ikon: #0f766e">
+                        <i class="bi bi-cash-coin"></i><span>Catat uang masuk</span>
+                    </a>
                 </div>
             </header>
 
