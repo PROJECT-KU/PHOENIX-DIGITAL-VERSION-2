@@ -926,6 +926,25 @@ kolom 285px lolos sebagai bersih.
 
   `jumlahLubang` harus 0.
 
+## Catat Sewa: yang SENGAJA tidak disamakan dengan borang publik
+
+Borang catat sewa kini selengkap borang publik untuk hal yang menentukan — medan yang
+sama, perkiraan biaya berikut rinciannya, tenggat kembali, dan aturan "luar kota hanya
+harian". Dua hal di borang publik TIDAK dibawa, dan masing-masing ada alasannya:
+
+- **Pencarian titik jemput lewat peta** (usulan alamat + jarak rute). Angkanya tidak
+  pernah mengubah biaya — tarif dihitung per hari, bukan per kilometer — sementara
+  admin mengetik alamat yang sedang DISEBUTKAN penyewa lewat telepon, dan daftar usulan
+  yang muncul di tengah pengetikan justru menghalanginya. Kalau nanti dibutuhkan:
+  `cariTitik()`/`pilihTitik()` di borang publik sudah jadi, tinggal dipanggil.
+- **Kotak "setuju syarat"**. Itu persetujuan penyewa, dan admin tidak bisa
+  menyetujuinya mewakili orang lain. Mencentangnya di layar admin akan merekam
+  persetujuan yang tidak pernah diberikan.
+
+Yang belum ada dan memang layak menyusul: tombol "Catat sewa unit ini" di layar armada
+lemon, yang membuka borang ini dengan `?unit=<id>` — pintunya sudah dibuka di
+`OrchaSewaBaru::mount()`, belum ada yang memakainya.
+
 ## Borang UBAH pesanan menawarkan satuan tanpa memeriksa tarif unitnya
 
 [RINGAN] resources/views/livewire/pages/admin/orcha/penyewaan/detail.blade.php:784 —

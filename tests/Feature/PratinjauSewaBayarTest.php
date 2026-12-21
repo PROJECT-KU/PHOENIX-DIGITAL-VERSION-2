@@ -160,17 +160,37 @@ test('tulis pratinjau layar sewa lainnya', function (string $nama, string $alama
 
     Http::fake([
         '*/penyewaan/5*' => Http::response(['data' => $sewa]),
+        // Tanpa ini panel perkiraan tergambar kosong — dan panel kosong
+        // tidak bisa diukur, cuma bisa lolos sebagai bersih.
+        '*/penyewaan/cek-bentrok*' => Http::response(['data' => [
+            'bentrok' => false, 'jumlah' => 0, 'sampai' => '2027-03-12 08:00', 'pesanan' => [],
+            'estimasi' => 1000000,
+            'rincian' => [
+                ['label' => 'Tarif sewa', 'keterangan' => 'Rp 350.000 × 2 hari', 'jumlah' => 700000],
+                ['label' => 'Sopir', 'keterangan' => 'Rp 150.000 × 2 hari', 'jumlah' => 300000],
+            ],
+        ]]),
         '*/penyewaan*' => Http::response(['data' => [$sewa], 'meta' => []]),
         '*/kendaraan*' => Http::response(['data' => [
             ['id' => 1, 'nama' => 'Toyota Avanza', 'sebutan' => 'Avanza (matic)', 'kapasitas' => 6,
                 'jenis_label' => 'Mobil keluarga', 'lepas_kunci' => true,
                 'lepas_kunci_label' => 'Boleh lepas kunci', 'sopir_label' => 'Sopir opsional',
-                'transmisi_tersedia' => ['Manual', 'Matic']],
+                'transmisi_tersedia' => ['Manual', 'Matic'],
+                // Bentuk tarif yang BENAR-BENAR dikirim KendaraanResource,
+                // lima kunci. Tanpa ini kotak Satuan tergambar dari jalur
+                // cadangan dan yang terpotret bukan layar yang sebenarnya.
+                'tarif' => ['jam' => 55000, '12jam' => 280000, 'hari' => 350000,
+                    'luar_kota' => 500000, 'sopir_per_hari' => 150000]],
         ]]),
         '*/rujukan*' => Http::response(['data' => [
             'jenis_pembayaran' => ['dp' => 'DP', 'pelunasan' => 'Pelunasan'],
             'status_penyewaan' => ['baru' => 'Baru', 'dp_masuk' => 'DP masuk'],
             'kondisi_pemeriksaan' => ['baik' => 'Baik', 'lecet' => 'Lecet / minor'],
+            'satuan_sewa' => [
+                'jam' => ['label' => 'Per jam', 'satuan' => 'jam', 'maks' => 23],
+                '12jam' => ['label' => 'Paket 12 jam', 'satuan' => '× 12 jam', 'maks' => 2],
+                'hari' => ['label' => 'Per hari (24 jam)', 'satuan' => 'hari', 'maks' => 30],
+            ],
             // Tanpa ini tabel pemeriksaan tergambar KOSONG, dan isian
             // ringkasnya tidak pernah terbentuk — tak ada yang terukur.
             'pemeriksaan_kendaraan' => [
@@ -196,7 +216,9 @@ test('tulis pratinjau layar sewa lainnya', function (string $nama, string $alama
 
     expect(filesize($dir.'/sewa-'.$nama.'.html'))->toBeGreaterThan(20000);
 })->with([
-    'catat sewa' => ['baru', '/admin/orcha/penyewaan/baru'],
+    // ?unit=1 supaya panel perkiraannya terbentuk: borang dengan unit
+    // kosong memperlihatkan satu kalimat, bukan panel yang perlu diukur.
+    'catat sewa' => ['baru', '/admin/orcha/penyewaan/baru?unit=1'],
     'serah terima' => ['serah', '/admin/orcha/penyewaan/5/serah-terima'],
 ]);
 

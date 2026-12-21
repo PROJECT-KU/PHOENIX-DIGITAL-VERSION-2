@@ -77,6 +77,65 @@ Catat Sewa Kendaraan || lemon
             border-color: #ddd6fe; background: #faf8ff; color: #5b21b6;
         }
 
+        /* ===== Panel perkiraan biaya =====
+
+           Bentuknya mengikuti panel yang sama di borang publik: rincian baris
+           demi baris di kiri, total yang menonjol di kanan. Angka tunggal
+           tanpa perincian membuat admin ditanya "kok segitu" dan tidak punya
+           jawabannya — di borang publik pertanyaan itu datang lewat WhatsApp,
+           di sini lewat telepon yang sedang berlangsung.
+
+           Dua anak yang SAMA-SAMA tumbuh: tanpa itu kartu selebar 1440
+           menyisakan lubang di kanan rinciannya. */
+        .sw-baru .sw-hitung {
+            display: flex; flex-wrap: wrap; align-items: stretch; gap: 16px;
+        }
+        .sw-baru .sw-rincian { flex: 1 1 22rem; min-width: 0; margin: 0; }
+        .sw-baru .sw-rincian-baris {
+            display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+            padding: 9px 0; border-bottom: 1px dashed var(--dsb-tepi, #e6eaf1);
+        }
+        .sw-baru .sw-rincian-baris:last-child { border-bottom: 0; }
+        .sw-baru .sw-rincian-label { min-width: 0; font-size: .86rem; font-weight: 600; }
+        .sw-baru .sw-rincian-ket {
+            display: block; margin-top: 2px;
+            font-size: .74rem; font-weight: 500; color: var(--dsb-redup);
+            font-variant-numeric: tabular-nums;
+        }
+        .sw-baru .sw-rincian-angka {
+            flex: 0 0 auto; font-size: .9rem; font-weight: 700;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .sw-baru .sw-total {
+            flex: 1 1 15rem; min-width: 0;
+            display: flex; flex-direction: column; justify-content: center;
+            padding: 16px 18px; border-radius: 14px;
+            background: linear-gradient(135deg, #4f46e5, #7c3aed); color: #fff;
+        }
+        .sw-baru .sw-total-label {
+            font-size: .72rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase;
+            color: #ddd6fe;
+        }
+        .sw-baru .sw-total-angka {
+            margin-top: 4px; font-size: 1.6rem; font-weight: 800; line-height: 1.15;
+            font-variant-numeric: tabular-nums;
+        }
+        .sw-baru .sw-total-ket { margin: 6px 0 0; font-size: .78rem; color: #e9e5ff; }
+
+        /* Tenggat kembali: keterlambatan didenda, jadi jamnya disebut sejak
+           sebelum pesanannya tercatat — bukan dicari lagi di detail. */
+        .sw-baru .sw-tenggat {
+            display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+            margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--dsb-tepi);
+            font-size: .82rem; color: var(--dsb-redup);
+        }
+        .sw-baru .sw-tenggat b { color: var(--dsb-tinta); font-variant-numeric: tabular-nums; }
+
+        .sw-baru .sw-ingat-perkiraan {
+            margin: 12px 0 0; font-size: .76rem; line-height: 1.6; color: var(--dsb-redup);
+        }
+
         /* Panel berhasil: satu kolom di tengah, lebarnya dibatasi supaya
            kalimatnya tidak terbentang selebar layar 1920. */
         .sw-baru .sw-tuntas { max-width: 34rem; margin: 0 auto; text-align: center; }
@@ -109,6 +168,10 @@ Catat Sewa Kendaraan || lemon
                sendirian di satu baris, kotak selebar isinya meninggalkan
                lubang yang baru saja ditutup di lebar lain. */
             .sw-baru .sw-pilih { flex: 1 1 100%; }
+
+            /* Kotak total ikut melebar penuh: 15rem di layar 360px
+               menyisakan rincian selebar satu kata di sebelahnya. */
+            .sw-baru .sw-total { flex: 1 1 100%; }
         }
     </style>
 
@@ -401,7 +464,7 @@ Catat Sewa Kendaraan || lemon
                                 </div>
                             </div>
 
-                            <div class="dsb-kartu-isi">
+                            <div class="dsb-kartu-isi is-tegak">
                                 <div class="row g-3">
                                     <div class="col-12">
                                         <label class="dsb-label">Nama <span class="dsb-wajib">*</span></label>
@@ -463,6 +526,87 @@ Catat Sewa Kendaraan || lemon
                                 </div>
                             </div>
                         </div>
+                        {{-- ===== Perkiraan biaya =====
+
+                             Isinya SAMA dengan panel di borang publik, dan itu
+                             disengaja: admin yang menerima telepon sedang
+                             menyebutkan angka ini sementara penyewa membacanya
+                             sendiri di situs. Dua angka yang berbeda untuk satu
+                             pesanan adalah percakapan yang tidak bisa
+                             diselesaikan lewat telepon.
+
+                             Seluruhnya dihitung Orcha — lihat catatan di
+                             $biaya. --}}
+                        <div class="dsb-kartu k-12">
+                            <div class="dsb-kartu-kepala">
+                                <div class="dsb-kartu-kepala-kiri">
+                                    <span class="dsb-ikon is-kecil" style="--c: #7c3aed"><i class="bi bi-calculator"></i></span>
+                                    <div>
+                                        <h2 class="dsb-kartu-judul">Perkiraan biaya</h2>
+                                        <span class="dsb-kartu-sub">Ikut berubah tiap pilihan di atas diubah.</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="dsb-kartu-isi">
+                                @if (($biaya['rincian'] ?? []) !== [])
+                                    <div class="sw-hitung">
+                                        <dl class="sw-rincian">
+                                            @foreach ($biaya['rincian'] as $pos)
+                                                <div class="sw-rincian-baris">
+                                                    <dt class="sw-rincian-label">
+                                                        {{ $pos['label'] }}
+                                                        <span class="sw-rincian-ket">{{ $pos['keterangan'] }}</span>
+                                                    </dt>
+                                                    <dd class="sw-rincian-angka">Rp {{ number_format((float) $pos['jumlah'], 0, ',', '.') }}</dd>
+                                                </div>
+                                            @endforeach
+                                        </dl>
+
+                                        <div class="sw-total">
+                                            <span class="sw-total-label">Perkiraan total</span>
+                                            <span class="sw-total-angka">Rp {{ number_format((float) ($biaya['estimasi'] ?? 0), 0, ',', '.') }}</span>
+                                            <p class="sw-total-ket">
+                                                {{ $unit['sebutan'] ?? $unit['nama'] ?? '' }}
+                                                · {{ $denganSopir === 'ya' ? 'dengan sopir' : 'lepas kunci' }}@if ($luarKota) · luar kota @endif
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    @if (! empty($biaya['sampai']))
+                                        <div class="sw-tenggat">
+                                            <i class="bi bi-clock-history"></i>
+                                            <span>Unit ditunggu kembali
+                                                <b>{{ \Carbon\Carbon::parse($biaya['sampai'])->locale('id')->translatedFormat('j F Y, H:i') }}</b></span>
+                                        </div>
+                                    @endif
+
+                                    <p class="sw-ingat-perkiraan">
+                                        Angka ini perkiraan. Biaya final dipastikan setelah ketersediaan
+                                        unitnya dicek, dan belum termasuk BBM, tol, parkir, serta tiket
+                                        masuk lokasi.
+                                    </p>
+                                @elseif ($unitId === '')
+                                    {{-- Bukan keadaan kosong yang perlu digambar besar-besar:
+                                         ini urutan kerja yang wajar, unitnya memang dipilih
+                                         lebih dulu. --}}
+                                    <p class="sw-ingat-perkiraan">
+                                        Pilih unitnya dulu — perkiraan biayanya langsung terhitung di sini.
+                                    </p>
+                                @else
+                                    {{-- Dua sebab yang berbeda, dan keduanya disebutkan: satuan
+                                         yang tidak bertarif di unit itu, atau Orcha yang sedang
+                                         tidak terjangkau. "Rp 0" TIDAK pernah digambar — nol
+                                         rupiah adalah harga, dan admin akan menyebutkannya. --}}
+                                    <p class="sw-ingat-perkiraan">
+                                        Perkiraannya belum bisa dihitung untuk pilihan ini. Biasanya karena
+                                        unitnya tidak bertarif pada satuan yang dipilih — atau Orcha sedang
+                                        tidak terjangkau.
+                                    </p>
+                                @endif
+                            </div>
+                        </div>
+
                     </div>
                 </form>
             @endif

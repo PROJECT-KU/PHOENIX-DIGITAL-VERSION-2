@@ -101,10 +101,45 @@ class OrchaSewaBaru extends Component
 
     public array $hasil = [];
 
+    /**
+     * Perkiraan biaya dari Orcha: estimasi, rinciannya, dan tenggat kembali.
+     *
+     * Admin yang menerima telepon SEDANG menyebutkan angka ini. Sebelum ada
+     * panel ini ia harus membuka borang publik di tab lain untuk mengetahuinya
+     * — atau menebak, lalu dibantah nota yang terbit kemudian.
+     *
+     * Isinya datang utuh dari Orcha dan TIDAK pernah dihitung di sini: dua
+     * rumus sejajar untuk satu angka uang sudah pernah baru ketahuan berbeda
+     * berbulan-bulan kemudian di repo ini, lewat keuntungan yang tidak pernah
+     * cocok.
+     *
+     * @var array<string, mixed>
+     */
+    public array $biaya = [];
+
     public function mount(): void
     {
         if ($this->tanggalMulai === '') {
             $this->tanggalMulai = now()->toDateString();
+        }
+
+        /*
+         | ?unit=7 — sama seperti borang publik, yang dibuka dari tombol
+         | "Pesan unit ini" di halaman armada.
+         |
+         | Admin yang sedang melihat satu unit lalu ditelepon untuk unit itu
+         | kalau tidak harus mencarinya lagi di kotak pilih berisi seluruh
+         | armada, sambil menahan telepon.
+         |
+         | Dicocokkan dengan daftar armada lebih dulu: id yang diketik
+         | sembarang di alamat tidak boleh membuat borangnya memilih unit
+         | yang tidak ada, lalu mengirimkannya ke Orcha.
+         */
+        $unit = (string) request()->query('unit', '');
+
+        if ($unit !== '' && collect($this->daftarUnit())->contains(fn ($u) => (string) ($u['id'] ?? '') === $unit)) {
+            $this->unitId = $unit;
+            $this->updatedUnitId();
         }
     }
 
@@ -223,6 +258,17 @@ class OrchaSewaBaru extends Component
             $sah = ['hari' => 'Per hari (24 jam)'];
         }
 
+        /*
+         | Luar kota hanya dijual harian — perjalanan ke luar kota tidak
+         | selesai dalam dua belas jam. Pilihan lain tidak ditampilkan sama
+         | sekali, bukan ditampilkan lalu ditolak: aturan yang tidak terlihat
+         | tidak bisa ditebak, dan ini aturan yang sudah berlaku di borang
+         | publik.
+         */
+        if ($this->luarKota) {
+            $sah = array_intersect_key($sah, ['hari' => true]) ?: $sah;
+        }
+
         $unit = $this->unitTerpilih();
 
         if (! $unit) {
@@ -257,6 +303,36 @@ class OrchaSewaBaru extends Component
         $this->periksaBentrok();
     }
 
+    /**
+     * Sopir mengubah HARGA, bukan jadwal — dan panel perkiraan harus ikut.
+     *
+     * Dulu pemicunya cuma yang mengubah jadwal (unit, satuan, durasi, tanggal,
+     * jam) karena yang diminta memang cuma peringatan bentrok. Sejak panel
+     * biayanya ada, pilihan yang tidak memicu apa-apa meninggalkan angka milik
+     * pilihan SEBELUMNYA di layar — dan angka lama yang terlihat masih segar
+     * lebih buruk daripada tidak ada angka.
+     */
+    public function updatedDenganSopir(): void
+    {
+        $this->periksaBentrok();
+    }
+
+    public function updatedLuarKota(): void
+    {
+        /*
+         | Luar kota hanya dijual harian — aturan yang sudah berlaku di borang
+         | publik, bukan aturan baru. Satuannya dipindahkan, bukan dibiarkan
+         | lalu ditolak: admin tidak bisa menebak aturan yang tidak terlihat,
+         | dan perkiraan "Rp sekian × 3 jam" untuk tarif luar kota yang harian
+         | adalah angka yang tidak akan pernah cocok dengan notanya.
+         */
+        if ($this->luarKota && $this->satuan !== 'hari') {
+            $this->satuan = 'hari';
+        }
+
+        $this->periksaBentrok();
+    }
+
     public function updatedDurasi(): void
     {
         $this->periksaBentrok();
@@ -278,8 +354,13 @@ class OrchaSewaBaru extends Component
     public function periksaBentrok(): void
     {
         $this->bentrok = [];
+        $this->biaya = [];
 
         if (! $this->unitId || ! $this->tanggalMulai || ! $this->jamMulai) {
+            return;
+        }
+
+        if ((int) $this->durasi < 1) {
             return;
         }
 
@@ -289,10 +370,32 @@ class OrchaSewaBaru extends Component
             'durasi' => (int) $this->durasi,
             'tanggal_mulai' => $this->tanggalMulai,
             'jam_mulai' => $this->jamMulai,
+
+            // Dua pilihan yang mengubah harga. Tanpa keduanya Orcha tetap
+            // menjawab, cuma perkiraannya tanpa sopir dan dalam kota — dan
+            // itu bukan pesanan yang sedang dicatat.
+            'dengan_sopir' => $this->denganSopir === 'ya' ? 1 : 0,
+            'luar_kota' => $this->luarKota ? 1 : 0,
         ]), null, false);
 
         if (($jawab['data']['bentrok'] ?? false) === true) {
             $this->bentrok = $jawab['data'];
+        }
+
+        /*
+         | Perkiraannya disimpan apa adanya, termasuk saat estimasinya null.
+         |
+         | null berarti "belum bisa diperkirakan" — satuan yang tidak dijual
+         | unit ini — dan itu keterangan yang harus SAMPAI ke layar. Menyaring
+         | null di sini membuat panelnya diam seolah Orcha tidak terjangkau,
+         | dua keadaan yang menuntut tindakan berbeda.
+         */
+        if (is_array($jawab['data'] ?? null)) {
+            $this->biaya = [
+                'estimasi' => $jawab['data']['estimasi'] ?? null,
+                'rincian' => $jawab['data']['rincian'] ?? [],
+                'sampai' => $jawab['data']['sampai'] ?? null,
+            ];
         }
     }
 
@@ -358,6 +461,11 @@ class OrchaSewaBaru extends Component
         $this->peringatan = [];
         $this->reset(['nama', 'whatsapp', 'email', 'catatan', 'tujuan', 'lokasiKembali']);
         $this->status = 'baru';
+
+        // Dihitung ulang, bukan dikosongkan: unit dan jadwalnya memang masih
+        // terisi — itu gunanya "Catat satu lagi" — jadi panel yang mendadak
+        // kosong di sebelahnya terbaca sebagai layar yang rusak.
+        $this->periksaBentrok();
     }
 
     public function render()

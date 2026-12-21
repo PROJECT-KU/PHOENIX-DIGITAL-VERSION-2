@@ -410,3 +410,254 @@ test('satuan yang tidak bertarif di unitnya tetap tidak ditawarkan', function ()
     expect(array_keys($uji->instance()->satuanTersedia()))->toBe(['hari']);
     $uji->assertSet('satuan', 'hari');
 });
+
+/* ------------------------------------------------- Perkiraan biaya */
+
+/**
+ * Jawaban cek-bentrok yang bentuknya SAMA dengan yang dikirim Orcha
+ * sungguhan (PenyewaanController::cekBentrok).
+ *
+ * @return array<string, mixed>
+ */
+function sewaBaruPerkiraan(array $ubah = []): array
+{
+    return ['data' => array_merge([
+        'bentrok' => false,
+        'jumlah' => 0,
+        'sampai' => '2027-03-12 08:00',
+        'pesanan' => [],
+        'estimasi' => 1000000,
+        'rincian' => [
+            ['label' => 'Tarif sewa', 'keterangan' => 'Rp 350.000 × 2 hari', 'jumlah' => 700000],
+            ['label' => 'Sopir', 'keterangan' => 'Rp 150.000 × 2 hari', 'jumlah' => 300000],
+        ],
+    ], $ubah)];
+}
+
+test('perkiraan biayanya tergambar sebelum pesanannya disimpan', function () {
+    /*
+     | Yang diminta pemilik proyek: layar ini selengkap borang publik,
+     | termasuk pratinjau subtotalnya.
+     |
+     | Sebabnya bukan kerapian. Admin yang menerima telepon SEDANG
+     | menyebutkan angka ini sementara penyewa membacanya sendiri di situs.
+     | Sebelum panel ini ada, satu-satunya cara mengetahuinya adalah membuka
+     | borang publik di tab lain — atau menebak, lalu dibantah nota yang
+     | terbit kemudian.
+     |
+     | Perinciannya baris demi baris, bukan angka tunggal: "kok segitu?"
+     | adalah pertanyaan yang pasti datang, dan admin harus punya jawabannya
+     | tanpa menutup telepon.
+     */
+    sewaBaruSetel();
+
+    Http::fake([
+        '*/api/v1/rujukan*' => Http::response(sewaBaruSatuan()),
+        '*/api/v1/kendaraan*' => Http::response(['data' => [sewaBaruUnit()]], 200),
+        '*/api/v1/penyewaan/cek-bentrok*' => Http::response(sewaBaruPerkiraan()),
+    ]);
+
+    $html = Livewire::actingAs(sewaBaruOrang())->test(OrchaSewaBaru::class)
+        ->set('unitId', '7')
+        ->set('tanggalMulai', '2027-03-10')
+        ->set('jamMulai', '08:00')
+        ->set('durasi', 2)
+        ->html();
+
+    expect($html)->toContain('Perkiraan biaya')
+        // Tiap baris perinciannya, lengkap dengan pengalinya.
+        ->toContain('Tarif sewa')
+        ->toContain('Rp 350.000 × 2 hari')
+        ->toContain('Rp 700.000')
+        ->toContain('Sopir')
+        // Totalnya.
+        ->toContain('Rp 1.000.000')
+        // Tenggat kembali: keterlambatan didenda, jadi jamnya disebut sejak
+        // sebelum pesanannya tercatat.
+        ->toContain('12 Maret 2027, 08:00')
+        // Dan kalimat yang menahannya dibaca sebagai harga pasti.
+        ->toContain('Angka ini perkiraan');
+});
+
+test('angkanya dihitung Orcha, bukan dirakit ulang di lemon', function () {
+    /*
+     | Dua rumus sejajar untuk satu angka uang sudah pernah baru ketahuan
+     | berbeda berbulan-bulan kemudian di repo ini, lewat keuntungan yang
+     | tidak pernah cocok.
+     |
+     | Yang dijaga: angka yang digambar persis angka yang DIKIRIM Orcha,
+     | bahkan ketika jumlah rinciannya tidak sama dengan totalnya. Lemon
+     | tidak berhak "membetulkan" selisih itu — kalau ada, itu cacat di satu
+     | tempat yang harus kelihatan, bukan ditutup di tempat lain.
+     */
+    sewaBaruSetel();
+
+    Http::fake([
+        '*/api/v1/rujukan*' => Http::response(sewaBaruSatuan()),
+        '*/api/v1/kendaraan*' => Http::response(['data' => [sewaBaruUnit()]], 200),
+        '*/api/v1/penyewaan/cek-bentrok*' => Http::response(sewaBaruPerkiraan([
+            'estimasi' => 1234567,
+            'rincian' => [['label' => 'Tarif sewa', 'keterangan' => 'apa adanya', 'jumlah' => 999]],
+        ])),
+    ]);
+
+    $html = Livewire::actingAs(sewaBaruOrang())->test(OrchaSewaBaru::class)
+        ->set('unitId', '7')->set('durasi', 2)->html();
+
+    expect($html)->toContain('Rp 1.234.567')->toContain('Rp 999');
+});
+
+test('pilihan sopir dan luar kota ikut dikirim — tanpa itu angkanya pesanan lain', function () {
+    /*
+     | Sopir 150.000 per hari tidak ikut terhitung kalau pilihannya tidak
+     | dikirim, dan selisihnya justru paling besar pada pesanan yang paling
+     | mahal.
+     |
+     | Pemicunya pun harus ikut: dulu hanya yang mengubah JADWAL yang
+     | memanggil Orcha, jadi menyalakan "dengan sopir" meninggalkan angka
+     | milik pilihan sebelumnya di layar — angka lama yang terlihat masih
+     | segar lebih buruk daripada tidak ada angka.
+     */
+    sewaBaruSetel();
+
+    Http::fake([
+        '*/api/v1/rujukan*' => Http::response(sewaBaruSatuan()),
+        '*/api/v1/kendaraan*' => Http::response(['data' => [sewaBaruUnit()]], 200),
+        '*/api/v1/penyewaan/cek-bentrok*' => Http::response(sewaBaruPerkiraan()),
+    ]);
+
+    Livewire::actingAs(sewaBaruOrang())->test(OrchaSewaBaru::class)
+        ->set('unitId', '7')
+        ->set('tanggalMulai', '2027-03-10')
+        ->set('jamMulai', '08:00')
+        ->set('denganSopir', 'tidak');
+
+    $terakhir = null;
+    Http::recorded(function ($permintaan) use (&$terakhir) {
+        if (str_contains($permintaan->url(), 'cek-bentrok')) {
+            $terakhir = $permintaan->url();
+        }
+    });
+
+    expect($terakhir)->toContain('dengan_sopir=0')
+        ->toContain('luar_kota=0');
+});
+
+test('luar kota memindahkan satuannya ke hari, bukan dibiarkan lalu ditolak', function () {
+    /*
+     | Aturan yang sudah berlaku di borang publik: perjalanan ke luar kota
+     | tidak selesai dalam dua belas jam, jadi tarifnya harian.
+     |
+     | Kalau satuannya dibiarkan "jam", perkiraan yang tergambar berbunyi
+     | "tarif luar kota × 3 jam" untuk tarif yang sebenarnya harian — angka
+     | yang tidak akan pernah cocok dengan notanya.
+     */
+    sewaBaruSetel();
+
+    Http::fake([
+        '*/api/v1/rujukan*' => Http::response(sewaBaruSatuan()),
+        '*/api/v1/kendaraan*' => Http::response(['data' => [sewaBaruUnit()]], 200),
+        '*/api/v1/penyewaan/cek-bentrok*' => Http::response(sewaBaruPerkiraan()),
+    ]);
+
+    $uji = Livewire::actingAs(sewaBaruOrang())->test(OrchaSewaBaru::class)
+        ->set('unitId', '7')
+        ->set('satuan', 'jam')
+        ->set('luarKota', true)
+        ->assertSet('satuan', 'hari');
+
+    // Dan pilihan lain tidak lagi ditawarkan sama sekali: aturan yang tidak
+    // terlihat tidak bisa ditebak.
+    expect(array_keys($uji->instance()->satuanTersedia()))->toBe(['hari']);
+});
+
+test('Rp 0 TIDAK pernah digambar saat perkiraannya belum bisa dihitung', function () {
+    /*
+     | Nol rupiah adalah harga; "belum bisa diperkirakan" bukan. Panel yang
+     | menggambar "Rp 0" membuat admin menyebutkan angka itu lewat telepon —
+     | dan menggratiskan sewa yang tarifnya cuma belum tercatat.
+     |
+     | Dua sebabnya berbeda dan keduanya disebutkan: satuan yang tidak
+     | bertarif pada unit itu, atau Orcha yang sedang tidak terjangkau.
+     */
+    sewaBaruSetel();
+
+    Http::fake([
+        '*/api/v1/rujukan*' => Http::response(sewaBaruSatuan()),
+        '*/api/v1/kendaraan*' => Http::response(['data' => [sewaBaruUnit()]], 200),
+        '*/api/v1/penyewaan/cek-bentrok*' => Http::response(sewaBaruPerkiraan([
+            'estimasi' => null, 'rincian' => [],
+        ])),
+    ]);
+
+    $html = Livewire::actingAs(sewaBaruOrang())->test(OrchaSewaBaru::class)
+        ->set('unitId', '7')->set('durasi', 2)->html();
+
+    expect($html)->not->toContain('Rp 0')
+        ->toContain('belum bisa dihitung');
+});
+
+test('Orcha tidak terjangkau: panelnya diam, borangnya tetap bisa dipakai', function () {
+    /*
+     | Angka palsu lebih berbahaya daripada tidak ada angka, dan layar yang
+     | ikut mati karena panel tambahan berarti pesanan telepon tidak bisa
+     | dicatat sama sekali — padahal menyimpannya baru dicoba nanti.
+     */
+    sewaBaruSetel();
+
+    Http::fake([
+        '*/api/v1/rujukan*' => Http::response(sewaBaruSatuan()),
+        '*/api/v1/kendaraan*' => Http::response(['data' => [sewaBaruUnit()]], 200),
+        '*/api/v1/penyewaan/cek-bentrok*' => Http::response([], 500),
+    ]);
+
+    $uji = Livewire::actingAs(sewaBaruOrang())->test(OrchaSewaBaru::class)
+        ->set('unitId', '7')->set('durasi', 2)
+        ->assertSet('biaya', [])
+        ->assertOk();
+
+    expect($uji->html())->toContain('Perkiraan biaya')->not->toContain('Rp 0');
+});
+
+test('?unit=7 membuka borang dengan unit itu sudah terpilih', function () {
+    /*
+     | Sama seperti borang publik, yang dibuka dari tombol "Pesan unit ini".
+     | Admin yang sedang melihat satu unit lalu ditelepon untuk unit itu tidak
+     | perlu mencarinya lagi di kotak pilih berisi seluruh armada sambil
+     | menahan telepon.
+     */
+    sewaBaruSetel();
+
+    Http::fake([
+        '*/api/v1/rujukan*' => Http::response(sewaBaruSatuan()),
+        '*/api/v1/kendaraan*' => Http::response(['data' => [sewaBaruUnit()]], 200),
+        '*/api/v1/penyewaan/cek-bentrok*' => Http::response(sewaBaruPerkiraan()),
+    ]);
+
+    Livewire::actingAs(sewaBaruOrang())
+        ->withQueryParams(['unit' => '7'])
+        ->test(OrchaSewaBaru::class)
+        ->assertSet('unitId', '7')
+        // Perkiraannya pun sudah terhitung: unit terpilih tanpa angka di
+        // sebelahnya mengulang persis keadaan yang baru saja diperbaiki.
+        ->assertSet('biaya.estimasi', 1000000);
+});
+
+test('unit yang tidak ada di armada TIDAK dipilihkan dari alamat', function () {
+    /*
+     | id yang diketik sembarang di alamat tidak boleh membuat borangnya
+     | memilih unit yang tidak ada, lalu mengirimkannya ke Orcha.
+     */
+    sewaBaruSetel();
+
+    Http::fake([
+        '*/api/v1/rujukan*' => Http::response(sewaBaruSatuan()),
+        '*/api/v1/kendaraan*' => Http::response(['data' => [sewaBaruUnit()]], 200),
+        '*/api/v1/penyewaan/cek-bentrok*' => Http::response(sewaBaruPerkiraan()),
+    ]);
+
+    Livewire::actingAs(sewaBaruOrang())
+        ->withQueryParams(['unit' => '999'])
+        ->test(OrchaSewaBaru::class)
+        ->assertSet('unitId', '');
+});

@@ -3652,7 +3652,21 @@ test('kaki borang catat sewa tidak boleh menyusut di bawah label tombolnya', fun
         resource_path('views/livewire/pages/admin/orcha/penyewaan/sewa-baru.blade.php')
     );
 
-    $awal = strpos($sumber, '@media (max-width: 575.98px) {');
+    // Blok yang memuat KAKI-nya, bukan blok 575.98px yang pertama ditemukan:
+    // lembar gaya ini boleh punya lebih dari satu blok pada ambang yang sama,
+    // dan penjaga yang mengambil yang pertama akan merah karena aturan lain
+    // ditambahkan di atasnya — merah yang tidak menunjukkan cacat apa pun.
+    $awal = false;
+    $cari = 0;
+    while (($pos = strpos($sumber, '@media (max-width: 575.98px) {', $cari)) !== false) {
+        $tutup = strpos($sumber, "\n        }", $pos);
+        if ($tutup !== false && str_contains(substr($sumber, $pos, $tutup - $pos), '.sw-kaki')) {
+            $awal = $pos;
+            break;
+        }
+        $cari = $pos + 1;
+    }
+
     expect($awal)->not->toBeFalse('Blok kaki di bawah 576px hilang.');
 
     $buka = strpos($sumber, '{', $awal);
