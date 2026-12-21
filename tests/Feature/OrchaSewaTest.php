@@ -2589,3 +2589,351 @@ test('tabel rekap tidak dipaksa 720px di dalam kartu yang lebih sempit', functio
 
     expect($sumber)->toMatch('/\.rb-rekap\s+\.dsb-tabel\s*\{[^}]*min-width:\s*0/');
 });
+
+/*
+ |--------------------------------------------------------------------------
+ | Ubah pesanan
+ |--------------------------------------------------------------------------
+ */
+
+test('borang ubah terbuka SUDAH TERISI keadaan yang sekarang', function () {
+    /*
+     | Borang ubah yang terbuka kosong bukan borang ubah — admin harus
+     | mengetik ulang seluruh pesanan untuk menggeser satu tanggal, dan
+     | yang tidak ia ketik ulang akan terhapus.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji([
+            'nama' => 'Budi Santoso', 'whatsapp' => '081234567890',
+            'tanggal_mulai' => '2027-03-10T00:00:00+07:00', 'jam_mulai' => '08:00',
+            'durasi' => 2, 'satuan' => 'hari', 'lokasi_antar' => 'Bandara YIA',
+            'catatan_internal' => 'Pernah telat 2 hari.',
+        ])]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaFormulirUbah')
+        ->assertSet('borangUbah', true)
+        ->assertSet('ubah.nama', 'Budi Santoso')
+        ->assertSet('ubah.whatsapp', '081234567890')
+        // Hanya bagian tanggalnya: <input type="date"> menolak bentuk ISO
+        // lengkap dan tergambar KOSONG, tanpa satu pun pesan.
+        ->assertSet('ubah.tanggal_mulai', '2027-03-10')
+        ->assertSet('ubah.catatan_internal', 'Pernah telat 2 hari.');
+});
+
+test('isian borang ubah memang TERGAMBAR terisi, bukan cuma di propertinya', function () {
+    /*
+     | Livewire TIDAK menuliskan nilai awal sebuah medan: <input wire:model>
+     | dirender tanpa atribut value, jadi properti yang sudah benar tetap
+     | tergambar sebagai kotak kosong. Cacat ini sudah dua kali menggigit
+     | di layar ini, dan dua kali ketahuan dari PNG — bukan dari penjaga
+     | yang memeriksa propertinya.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji([
+            'nama' => 'Budi Santoso', 'whatsapp' => '081234567890',
+            'tanggal_mulai' => '2027-03-10T00:00:00+07:00', 'lokasi_antar' => 'Bandara YIA',
+        ])]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $html = Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaFormulirUbah')
+        ->html();
+
+    expect($html)
+        ->toContain('value="Budi Santoso"')
+        ->toContain('value="081234567890"')
+        ->toContain('value="2027-03-10"')
+        ->toContain('value="Bandara YIA"');
+});
+
+test('perubahannya terkirim ke Orcha dan borangnya menutup', function () {
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaFormulirUbah')
+        ->set('ubah.tanggal_mulai', '2027-04-01')
+        ->set('ubah.durasi', '4')
+        ->call('simpanUbah')
+        ->assertHasNoErrors()
+        ->assertSet('borangUbah', false);
+
+    Http::assertSent(fn ($r) => $r->method() === 'PATCH'
+        && str_ends_with(parse_url($r->url(), PHP_URL_PATH) ?? '', '/penyewaan/5')
+        && $r['tanggal_mulai'] === '2027-04-01'
+        && $r['durasi'] === 4);
+});
+
+test('isian yang salah ditahan di lemon, tidak dilempar ke Orcha', function () {
+    /*
+     | Pesan galat yang datang dari API tiba sebagai toast merah yang tidak
+     | menunjuk medan mana yang salah, dan toast menutup sendiri sebelum
+     | sempat dibaca.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaFormulirUbah')
+        ->set('ubah.nama', '')
+        ->set('ubah.durasi', '99')
+        ->call('simpanUbah')
+        ->assertHasErrors(['ubah.nama', 'ubah.durasi'])
+        // Borangnya TETAP terbuka: ditutup, admin kehilangan apa yang sudah
+        // diketiknya dan tidak pernah membaca kenapa ia ditolak.
+        ->assertSet('borangUbah', true);
+
+    Http::assertNotSent(fn ($r) => $r->method() === 'PATCH'
+        && str_ends_with(parse_url($r->url(), PHP_URL_PATH) ?? '', '/penyewaan/5'));
+});
+
+test('penolakan Orcha membiarkan borangnya terbuka, tidak membuang isiannya', function () {
+    Http::fake([
+        /*
+         | Dipilah menurut METODE, bukan lewat Http::sequence().
+         |
+         | Sequence sudah dicoba dan salah: tiap render memanggil GET pada
+         | jalur yang sama, jadi balasan 422 yang diantrikan untuk PATCH
+         | termakan oleh GET berikutnya. Halamannya lalu memuat
+         | ['message' => ...] sebagai data pesanan, dan yang muncul
+         | "Undefined array key" — galat yang menunjuk tempat yang sama
+         | sekali lain dari sebabnya.
+         */
+        '*/penyewaan/5*' => function ($permintaan) {
+            return $permintaan->method() === 'PATCH'
+                ? Http::response(['message' => 'Transmisi Matic tidak tersedia untuk unit ini.'], 422)
+                : Http::response(['data' => sewaUji()]);
+        },
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaFormulirUbah')
+        ->set('ubah.nama', 'Budi Diubah')
+        ->call('simpanUbah')
+        ->assertSet('borangUbah', true)
+        ->assertSet('ubah.nama', 'Budi Diubah');
+});
+
+test('peringatan sesudah tersimpan tergambar di halaman, bukan lewat toast', function () {
+    /*
+     | Modal yang jadi usang adalah angka yang salah di laporan Keuntungan
+     | Sewa. Kalimat sepanjang itu tidak akan terbaca sampai habis dalam
+     | popup yang menutup sendiri.
+     */
+    Http::fake([
+        // Dipilah menurut metode, dengan alasan yang sama seperti di
+        // penjaga penolakan di atas.
+        '*/penyewaan/5*' => function ($permintaan) {
+            return $permintaan->method() === 'PATCH'
+                ? Http::response(['data' => sewaUji(), 'peringatan' => [
+                    ['jenis' => 'modal_usang', 'pesan' => 'Periksa lagi modalnya ke vendor.'],
+                ]])
+                : Http::response(['data' => sewaUji()]);
+        },
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $html = Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaFormulirUbah')
+        ->call('simpanUbah')
+        ->assertSet('peringatanUbah.0.jenis', 'modal_usang')
+        ->html();
+
+    expect($html)->toContain('Periksa lagi modalnya ke vendor.');
+});
+
+test('tujuan hanya ditanyakan pada sewa BERSOPIR', function () {
+    /*
+     | Pada lepas kunci unitnya diserahkan dan penyewa pergi ke mana saja;
+     | Orcha membuang tujuannya sendiri. Menampilkan medannya membuat admin
+     | mengetik sesuatu yang kemudian lenyap tanpa penjelasan.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji(['dengan_sopir' => false])]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $komponen = Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaFormulirUbah');
+
+    expect($komponen->html())->not->toContain('wire:model="ubah.tujuan"');
+
+    expect($komponen->set('ubah.dengan_sopir', true)->html())
+        ->toContain('wire:model="ubah.tujuan"');
+});
+
+test('?ubah=1 membuka borangnya sekalian, sudah terisi', function () {
+    /*
+     | Dipakai tombol "Ubah" di daftar: membetulkan satu tanggal adalah
+     | koreksi yang paling sering, dan tanpa ini jalannya buka pesanannya,
+     | cari tombolnya, baru mengetik.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji(['nama' => 'Budi Santoso'])]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $isi = $this->actingAs(adminPeserta())
+        ->get('/admin/orcha/penyewaan/5?ubah=1')->assertOk()->getContent();
+
+    expect($isi)->toContain('sw-centang-ubah')->toContain('value="Budi Santoso"');
+});
+
+test('borang ubah TIDAK terbuka sendiri lagi sesudah ditutup', function () {
+    /*
+     | Permintaan sekali pakai milik permintaan HTTP pertama. Dijadikan
+     | properti Livewire ia bertahan di snapshot, dan borangnya terbuka
+     | sendiri lagi setiap kali admin menutupnya — persis cacat yang sudah
+     | pernah terjadi pada ?bayar=1.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $this->get('/admin/orcha/penyewaan/5?ubah=1'); // meniru muat pertama
+
+    Livewire::actingAs(adminPeserta())
+        ->withQueryParams(['ubah' => '1'])
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->assertSet('borangUbah', true)
+        ->call('tutupFormulirUbah')
+        ->assertSet('borangUbah', false)
+        // Render berikutnya tidak boleh membukanya lagi.
+        ->call('$refresh')
+        ->assertSet('borangUbah', false);
+});
+
+/*
+ |--------------------------------------------------------------------------
+ | Daftar penyewaan: keadaan uang, dan sel yang tidak boleh hampa
+ |--------------------------------------------------------------------------
+ */
+
+test('daftar menyebut berapa SISA tagihannya, bukan cuma totalnya', function () {
+    /*
+     | Saringan "Baru bayar DP" sudah lama ada, tetapi barisnya sendiri
+     | tidak pernah menyebut sisanya — jadi admin menyaring pesanan yang
+     | baru DP lalu membuka satu per satu hanya untuk tahu kurang berapa.
+     */
+    Http::fake([
+        '*/penyewaan*' => Http::response([
+            'data' => [
+                sewaUji(['id' => 1, 'kode' => 'SW-0001', 'nama' => 'Budi',
+                    'tagihan' => ['sudah' => 200000, 'sisa' => 300000,
+                        'sisa_teks' => 'Rp 300.000', 'lunas' => false]]),
+                sewaUji(['id' => 2, 'kode' => 'SW-0002', 'nama' => 'Siti',
+                    'tagihan' => ['sudah' => 500000, 'sisa' => 0,
+                        'sisa_teks' => 'Rp 0', 'lunas' => true]]),
+                sewaUji(['id' => 3, 'kode' => 'SW-0003', 'nama' => 'Hendra',
+                    'tagihan' => ['sudah' => 0, 'sisa' => 500000,
+                        'sisa_teks' => 'Rp 500.000', 'lunas' => false]]),
+            ],
+            'meta' => ['total' => 3, 'per_halaman' => 10, 'halaman' => 1, 'halaman_terakhir' => 1],
+        ]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $isi = $this->actingAs(adminPeserta())
+        ->get(route('admin.orcha.penyewaan'))->assertOk()->getContent();
+
+    expect($isi)
+        ->toContain('Sisa Rp 300.000')
+        ->toContain('Lunas')
+        // Nol rupiah masuk BUKAN "sisa Rp 500.000 dari yang sudah dibayar",
+        // melainkan belum dibayar sama sekali — kalimat yang berbeda.
+        ->toContain('Belum dibayar');
+});
+
+test('pesanan BATAL tidak menyebut sisa tagihan apa pun', function () {
+    /*
+     | Tidak ada yang ditagih pada pesanan batal, dan "Sisa Rp 500.000" di
+     | situ adalah tagihan yang tidak pernah ada — admin menelepon penyewa
+     | untuk menagih uang yang memang bukan haknya.
+     */
+    Http::fake([
+        '*/penyewaan*' => Http::response([
+            'data' => [sewaUji([
+                'id' => 4, 'kode' => 'SW-0004', 'nama' => 'Ibu Wayan',
+                'status' => 'batal', 'status_label' => 'Batal',
+                'tagihan' => ['sudah' => 0, 'sisa' => 500000,
+                    'sisa_teks' => 'Rp 500.000', 'lunas' => false],
+            ])],
+            'meta' => ['total' => 1, 'per_halaman' => 10, 'halaman' => 1, 'halaman_terakhir' => 1],
+        ]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $isi = $this->actingAs(adminPeserta())
+        ->get(route('admin.orcha.penyewaan'))->assertOk()->getContent();
+
+    expect($isi)->not->toContain('Sisa Rp 500.000')
+        ->not->toContain('Belum dibayar');
+});
+
+test('baris batal tetap menggambar penanda di kolom Aksi, bukan sel hampa', function () {
+    /*
+     | Keputusan tidak memberi tombol di situ betul — tidak ada unit yang
+     | diserahterimakan pada pesanan batal. Yang salah selnya dibiarkan
+     | HAMPA: terbaca sebagai data yang belum terisi, dan alat ukur
+     | menandainya selKosong=1 di 390 maupun 1440.
+     */
+    $markup = preg_replace(
+        '/<style>.*?<\/style>/s',
+        '',
+        file_get_contents(resource_path('views/livewire/pages/admin/orcha/penyewaan/index.blade.php'))
+    );
+
+    expect($markup)->toContain('sw-takada');
+});
+
+test('tiap baris punya jalan langsung ke borang ubahnya', function () {
+    /*
+     | Membetulkan satu tanggal adalah koreksi yang paling sering. Tanpa
+     | tombol ini jalannya: buka pesanannya, gulir, cari tombolnya, baru
+     | mengetik.
+     */
+    Http::fake([
+        '*/penyewaan*' => Http::response([
+            'data' => [sewaUji(['id' => 7, 'kode' => 'SW-0007'])],
+            'meta' => ['total' => 1, 'per_halaman' => 10, 'halaman' => 1, 'halaman_terakhir' => 1],
+        ]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $isi = $this->actingAs(adminPeserta())
+        ->get(route('admin.orcha.penyewaan'))->assertOk()->getContent();
+
+    expect($isi)->toContain(route('admin.orcha.penyewaan.detail', 7).'?ubah=1');
+});
+
+test('seluruh layar sewa memakai satu bahasa rupa, Bootstrap tidak tersisa', function () {
+    /*
+     | Kotak pilih yang bentuknya beda sendiri di tengah tabel terbaca
+     | sebagai kotak yang FUNGSINYA juga beda. Empat layar sewa lainnya
+     | sudah seluruhnya dsb; daftar menyisakan satu .form-select-sm.
+     */
+    foreach (['index', 'detail', 'serah-terima', 'sewa-baru', 'rekap-batal'] as $layar) {
+        $isi = file_get_contents(
+            resource_path("views/livewire/pages/admin/orcha/penyewaan/{$layar}.blade.php")
+        );
+
+        expect($isi)->not->toMatch('/class="[^"]*(form-control|form-select|btn btn-)/');
+    }
+});

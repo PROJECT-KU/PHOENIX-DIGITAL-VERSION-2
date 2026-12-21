@@ -209,6 +209,42 @@ Sewa Kendaraan Masuk || lemon
         /* ===== Tabel ===== */
         .sw-kaki { padding-top: 0; }
         .sw-tagihan { font-weight: 800; color: var(--dsb-tinta, #1c1f26); }
+
+        /* Keadaan uang di bawah angka tagihan: sebaris sendiri, sekecil meta
+           barisnya. Sewarna dengan artinya, bukan sewarna semuanya — "Belum
+           dibayar" yang sama kelabunya dengan "Lunas" berhenti terbaca. */
+        .sw-lunas, .sw-sisa, .sw-belum {
+            display: block; margin-top: 3px; font-size: .74rem; font-weight: 700;
+            white-space: nowrap;
+        }
+        .sw-lunas { color: #047857; }
+        .sw-lunas i.bi { margin-right: 3px; font-size: .9em; }
+        .sw-sisa { color: #b45309; }
+        .sw-belum { color: #94a3b8; }
+
+        /* Penanda "tidak ada tombol" pada baris batal. Sel yang dibiarkan
+           hampa terbaca sebagai data yang belum terisi. */
+        .sw-takada { color: #cbd5e1; font-weight: 700; }
+
+        /* Tombol ubah: ikon saja, seukuran tombol ikon rumah (36px meja).
+           Berlabel, ia mendorong kolom Aksi keluar kartu — sudah terjadi. */
+        .sw-ubah-baris {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 36px; height: 36px; border-radius: 10px;
+            border: 1px solid #e6eaf1; color: #64748b; background: #fff;
+            text-decoration: none; flex-shrink: 0;
+        }
+        .sw-ubah-baris:hover { color: #7c3aed; border-color: #ddd6fe; background: #faf8ff; }
+        @media (max-width: 991.98px) { .sw-ubah-baris { width: 40px; height: 40px; } }
+
+        /* Pemilih keadaan di baris: dsb-isian yang dipendekkan, bukan
+           .form-select-sm. Satu-satunya sisa Bootstrap di layar ini, dan
+           kotak pilih yang bentuknya beda sendiri di tengah tabel terbaca
+           sebagai kotak yang fungsinya juga beda. */
+        .sw-isian-ringkas {
+            min-height: 34px; padding: 5px 30px 5px 10px; font-size: .78rem;
+            font-weight: 700;
+        }
         /* nowrap + kolom yang cukup lebar untuk menampungnya.
 
            Tanpa keduanya angkanya patah di tengah — "+ denda Rp" di satu baris,
@@ -912,6 +948,30 @@ Sewa Kendaraan Masuk || lemon
                                                 @if (($baris['total_denda'] ?? 0) > 0)
                                                     <span class="sw-denda">+ denda Rp {{ number_format($baris['total_denda'], 0, ',', '.') }}</span>
                                                 @endif
+
+                                                {{-- Berapa yang SUDAH masuk, di baris yang sama.
+
+                                                     Saringan "Baru bayar DP" sudah lama ada, tetapi
+                                                     barisnya sendiri tidak pernah menyebut sisanya —
+                                                     jadi admin menyaring pesanan yang baru DP lalu
+                                                     membuka satu per satu hanya untuk tahu kurang
+                                                     berapa. Angkanya sudah ikut di tiap baris sejak
+                                                     pencatatan pembayaran ada; yang belum cuma
+                                                     menggambarnya.
+
+                                                     Yang batal tidak menyebut sisa apa pun: tidak ada
+                                                     yang ditagih, dan "Sisa Rp 500.000" pada pesanan
+                                                     batal adalah tagihan yang tidak pernah ada. --}}
+                                                @php $tg = $baris['tagihan'] ?? null; @endphp
+                                                @if ($tg && ($baris['status'] ?? '') !== 'batal')
+                                                    @if ($tg['lunas'] ?? false)
+                                                        <span class="sw-lunas"><i class="bi bi-check-circle-fill"></i>Lunas</span>
+                                                    @elseif ((int) ($tg['sudah'] ?? 0) > 0)
+                                                        <span class="sw-sisa">Sisa {{ $tg['sisa_teks'] ?? '—' }}</span>
+                                                    @else
+                                                        <span class="sw-belum">Belum dibayar</span>
+                                                    @endif
+                                                @endif
                                             </td>
 
                                             <td class="k-keadaan" data-judul="Status">
@@ -950,7 +1010,7 @@ Sewa Kendaraan Masuk || lemon
                                                          kebohongan yang bertahan sampai halaman
                                                          dimuat ulang. Pola yang sama dipakai
                                                          Pendaftaran Trip. --}}
-                                                    <select class="form-select form-select-sm orcha-status-ringkas"
+                                                    <select class="dsb-isian sw-isian-ringkas orcha-status-ringkas"
                                                         data-status="{{ $baris['status'] }}"
                                                         aria-label="Ubah keadaan {{ $baris['kode'] }}"
                                                         x-data="{ semula: @js($baris['status']) }"
@@ -1001,6 +1061,19 @@ Sewa Kendaraan Masuk || lemon
 
                                                          Yang batal tidak diberi tombol sama sekali:
                                                          tidak ada unit yang diserahterimakan. --}}
+                                                    {{-- Ubah: koreksi yang paling sering, dan sampai
+                                                         sekarang tidak ada jalannya sama sekali —
+                                                         pesanan sewa hanya bisa dibatalkan lalu
+                                                         dicatat ulang. Ikon saja; tombol berlabel
+                                                         kedua akan mendorong kolomnya keluar kartu,
+                                                         dan itu sudah pernah terjadi di sini. --}}
+                                                    <a href="{{ route('admin.orcha.penyewaan.detail', $baris['id']) }}?ubah=1"
+                                                        wire:navigate class="sw-ubah-baris"
+                                                        title="Betulkan jadwal, harga, atau data penyewanya"
+                                                        aria-label="Ubah pesanan {{ $baris['kode'] }}">
+                                                        <i class="bi bi-pencil"></i>
+                                                    </a>
+
                                                     @if (($baris['status'] ?? '') !== 'batal')
                                                         <a href="{{ route('admin.orcha.penyewaan.serah-terima', $baris['id']) }}"
                                                             wire:navigate
@@ -1013,6 +1086,17 @@ Sewa Kendaraan Masuk || lemon
                                                                 {{ $sudahKembali ? 'Lihat catatannya' : 'Catat kembali' }}
                                                             </span>
                                                         </a>
+                                                    @else
+                                                        {{-- Penanda, bukan sel kosong.
+
+                                                             Keputusan tidak memberi tombol di sini
+                                                             betul — tidak ada unit yang
+                                                             diserahterimakan pada pesanan batal.
+                                                             Yang salah selnya dibiarkan HAMPA:
+                                                             terbaca sebagai data yang belum
+                                                             terisi, dan alat ukur menandainya
+                                                             selKosong=1 di 390 maupun 1440. --}}
+                                                        <span class="sw-takada">—</span>
                                                     @endif
                                                 </span>
                                             </td>

@@ -55,6 +55,36 @@ function sewaPratinjau(array $ubah = []): array
     ], $ubah);
 }
 
+/**
+ * Tukar SELURUH elemen komponen — tag akarnya ikut.
+ *
+ * Mengganti isinya saja sudah dicoba dan SALAH, dan salahnya sulit
+ * terlihat: tag akar membawa wire:snapshot keadaan TERTUTUP, jadi di
+ * peramban Livewire menghidrasi dari situ dan mengosongkan kembali tiap
+ * medan yang wire:model-nya menunjuk properti yang (menurut snapshot itu)
+ * masih kosong. Hasilnya borang yang di berkas statisnya berisi
+ * value="Budi Santoso" tergambar KOSONG di tangkapan layar — dan ketujuh
+ * angka tetap nol, karena kotaknya memang ada, cuma hampa.
+ */
+function sdTukarKomponen(string $penuh, string $tutup, string $buka): string
+{
+    $tutup = trim($tutup);
+    $buka = trim($buka);
+
+    // Isinya saja dipakai untuk MENCARI; yang ditukar tetap seluruh elemen.
+    $inti = substr($tutup, strpos($tutup, '>') + 1, -strlen('</div>'));
+
+    expect(substr_count($penuh, $inti))->toBe(1);
+
+    $i = strpos($penuh, $inti);
+    $awal = strrpos(substr($penuh, 0, $i), '<div');
+    $akhir = $i + strlen($inti) + strlen('</div>');
+
+    expect($awal)->not->toBeFalse();
+
+    return substr($penuh, 0, $awal).$buka.substr($penuh, $akhir);
+}
+
 test('tulis pratinjau detail sewa', function (string $nama, string $tanya) {
     if (! env('PRATINJAU')) {
         $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
@@ -211,19 +241,10 @@ test('tulis pratinjau panel pembatalan', function () {
 
     // Buang tag akarnya: wire:id dan wire:snapshot berbeda tiap render,
     // isinya tidak.
-    $inti = static function (string $html): string {
-        $html = trim($html);
-
-        return substr($html, strpos($html, '>') + 1, -strlen('</div>'));
-    };
-
     $penuh = $this->actingAs(adminPeserta())
         ->get('/admin/orcha/penyewaan/5')->assertOk()->getContent();
 
     expect($penuh)->toContain('livewire.js');
-
-    $sebelum = $inti($tutup->html());
-    expect(substr_count($penuh, $sebelum))->toBe(1);
 
     $dir = public_path('pratinjau');
     is_dir($dir) || mkdir($dir, 0775, true);
@@ -233,12 +254,29 @@ test('tulis pratinjau panel pembatalan', function () {
         str_replace(
             'http://localhost/',
             rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
-            str_replace($sebelum, $inti($buka->html()), $penuh)
+            sdTukarKomponen($penuh, $tutup->html(), $buka->html())
         )
     );
 
     expect(file_get_contents($dir.'/sewa-batal.html'))->toContain('sw-batal-kepala');
 });
+
+/*
+ | Batas berkas sewa-batal.html, supaya tidak dipakai menjawab pertanyaan
+ | yang tidak bisa dijawabnya.
+ |
+ | Panel pembatalan dibuka oleh sebuah PERBUATAN, jadi tidak ada URL yang
+ | merendernya — badan komponennya ditukar ke dalam halaman penuh, dan
+ | wire:snapshot di tag akarnya tetap keadaan TERTUTUP. Di peramban
+ | Livewire menghidrasi dari situ lalu MENGOSONGKAN kembali tiap medan
+ | yang wire:model-nya menunjuk properti yang menurut snapshot itu masih
+ | kosong.
+ |
+ | Untuk panel ini akibatnya bisa diterima — satu-satunya isiannya memang
+ | kosong saat dibuka — jadi TATA LETAKNYA sah diukur dari berkas itu.
+ | Yang TIDAK sah: apakah sebuah medan tergambar terisi. Untuk pertanyaan
+ | itu pakai halaman sungguhan, seperti ?ubah=1 di bawah.
+ */
 
 test('tulis pratinjau rekap pembatalan', function () {
     if (! env('PRATINJAU')) {
@@ -278,4 +316,115 @@ test('tulis pratinjau rekap pembatalan', function () {
             $isi
         )
     );
+});
+
+test('tulis pratinjau daftar penyewaan', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    $baris = function (int $i, array $ganti = []) {
+        return array_merge(sewaPratinjau(), [
+            'id' => $i,
+            'kode' => 'SW-000'.$i,
+        ], $ganti);
+    };
+
+    Http::fake([
+        '*/penyewaan*' => Http::response([
+            'data' => [
+                $baris(1, ['tagihan' => ['sudah' => 0, 'sisa' => 500000,
+                    'sisa_teks' => 'Rp 500.000', 'lunas' => false]]),
+                $baris(2, ['tagihan' => ['sudah' => 200000, 'sisa' => 300000,
+                    'sisa_teks' => 'Rp 300.000', 'lunas' => false],
+                    'nama' => 'Siti Aminah', 'status' => 'berjalan', 'status_label' => 'Berjalan',
+                    'nama_kendaraan' => 'Innova Reborn', 'vendor' => ['id' => 2, 'nama' => 'CV Rejeki Transport'],
+                    'vendor_ditentukan' => true, 'modal' => 600000]),
+                $baris(3, ['tagihan' => ['sudah' => 900000, 'sisa' => 0,
+                    'sisa_teks' => 'Rp 0', 'lunas' => true],
+                    'nama' => 'Pak Hendra', 'status' => 'selesai', 'status_label' => 'Selesai',
+                    'nama_kendaraan' => 'Hiace Commuter', 'vendor' => ['id' => 5, 'nama' => 'Bali Prima Rent'],
+                    'vendor_ditentukan' => true, 'modal' => 900000]),
+                $baris(4, ['nama' => 'Ibu Wayan', 'status' => 'batal', 'status_label' => 'Batal',
+                    'alasan_pembatalan_label' => 'Unit tidak tersedia']),
+            ],
+            'meta' => ['total' => 4, 'per_halaman' => 10, 'halaman' => 1, 'halaman_terakhir' => 1],
+        ]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $isi = $this->actingAs(adminPeserta())
+        ->get('/admin/orcha/penyewaan')->assertOk()->getContent();
+
+    expect($isi)->toContain('livewire.js');
+
+    $dir = public_path('pratinjau');
+    is_dir($dir) || mkdir($dir, 0775, true);
+
+    file_put_contents(
+        $dir.'/sewa-daftar.html',
+        str_replace(
+            'http://localhost/',
+            rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
+            $isi
+        )
+    );
+});
+
+test('tulis pratinjau borang ubah pesanan', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    $sewa = sewaPratinjau([
+        'nama' => 'Budi Santoso', 'whatsapp' => '081234567890',
+        'tanggal_mulai' => '2027-03-10T00:00:00+07:00', 'jam_mulai' => '08:00',
+        'lokasi_antar' => 'Bandara YIA, Kulon Progo',
+        'catatan' => 'Tolong mobilnya yang bersih ya.',
+        'catatan_internal' => 'Pernah telat 2 hari, minta jaminan KTP asli.',
+        'vendor' => ['id' => 2, 'nama' => 'CV Rejeki Transport', 'whatsapp' => '0813'],
+        'vendor_ditentukan' => true, 'modal' => 350000,
+    ]);
+
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => $sewa]),
+        '*/rujukan*' => Http::response(['data' => [
+            'status_penyewaan' => ['baru' => 'Baru', 'berjalan' => 'Berjalan', 'batal' => 'Batal'],
+            'satuan_sewa' => ['jam' => 'Jam', 'hari' => 'Hari', 'minggu' => 'Minggu'],
+        ]]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    /*
+     | Halaman SUNGGUHAN lewat ?ubah=1, bukan badan komponen yang ditukar.
+     |
+     | Menukar badan komponen sudah dicoba dua kali dan dua-duanya salah:
+     | menukar ISINYA saja meninggalkan wire:snapshot keadaan tertutup,
+     | jadi Livewire menghidrasi lalu MENGOSONGKAN tiap medan — borangnya
+     | tergambar kosong padahal berkasnya berisi value="Budi Santoso".
+     | Menukar SELURUH elemennya membuang snapshot itu, dan Livewire
+     | melempar; alat ukur menandainya TIDAK SAH.
+     */
+    $isi = $this->actingAs(adminPeserta())
+        ->get('/admin/orcha/penyewaan/5?ubah=1')->assertOk()->getContent();
+
+    expect($isi)->toContain('livewire.js');
+
+    $dir = public_path('pratinjau');
+    is_dir($dir) || mkdir($dir, 0775, true);
+
+    file_put_contents(
+        $dir.'/sewa-ubah.html',
+        str_replace(
+            'http://localhost/',
+            rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
+            $isi
+        )
+    );
+
+    expect($isi)->toContain('sw-centang-ubah')
+        ->toContain('value="Budi Santoso"')
+        // Snapshot akarnya menyebut borangnya TERBUKA — itu yang membuat
+        // Livewire tidak mengosongkannya lagi di peramban.
+        ->not->toContain('borangUbah&quot;:false');
 });

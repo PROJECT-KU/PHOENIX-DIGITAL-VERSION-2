@@ -176,6 +176,23 @@ Detail Sewa Kendaraan || lemon
             .sw-detail .sw-tab-pendek { display: inline; }
         }
 
+        /* ===== Panel ubah pesanan ===== */
+        .sw-detail .sw-ubah { margin-bottom: 16px; }
+        .sw-detail .sw-pisah-ubah { margin: 2px 0 0; border: 0; border-top: 1px solid #eef2f7; }
+        .sw-detail .sw-centang-ubah { display: flex; flex-wrap: wrap; gap: 18px; padding-top: 26px; }
+        .sw-detail .sw-centang-ubah label {
+            display: inline-flex; align-items: center; gap: 8px; margin: 0;
+            font-size: .86rem; font-weight: 600; cursor: pointer;
+        }
+        .sw-detail .sw-centang-ubah input { width: 17px; height: 17px; accent-color: #7c3aed; }
+
+        /* ===== Peringatan sesudah diubah ===== */
+        .sw-detail .sw-ingat { margin-bottom: 16px; border-color: #fde68a; }
+        .sw-detail .sw-ingat-baris { display: flex; gap: 10px; align-items: flex-start; }
+        .sw-detail .sw-ingat-baris + .sw-ingat-baris { margin-top: 10px; }
+        .sw-detail .sw-ingat-ket { margin-top: 5px; font-size: .82rem; line-height: 1.6; }
+        .sw-detail .sw-ingat-aksi { display: flex; justify-content: flex-end; margin-top: 12px; }
+
         /* ===== Panel alasan pembatalan ===== */
         .sw-detail .sw-batal { margin-bottom: 16px; border-color: #fecaca; }
         .sw-detail .sw-batal-kepala { display: flex; gap: 10px; align-items: flex-start; }
@@ -550,6 +567,225 @@ Detail Sewa Kendaraan || lemon
                 </div>
             </header>
 
+            {{-- ============ PERINGATAN SESUDAH DIUBAH ============
+
+                 BUKAN galat: perubahannya sudah tersimpan. Ini hal yang jadi
+                 usang karenanya — modal ke vendor yang sengaja tidak ikut
+                 dihitung ulang, jadwal yang kini bentrok, tenggat yang
+                 bergeser sesudah unitnya diserahkan.
+
+                 Di halaman, bukan lewat toast: kalimat sepanjang ini tidak
+                 akan terbaca sampai habis dalam popup yang menutup sendiri,
+                 dan yang hilang justru angka yang salah di laporan. --}}
+            @if ($peringatanUbah)
+                <div class="dsb-kartu sw-ingat">
+                    <div class="dsb-kartu-isi">
+                        @foreach ($peringatanUbah as $satu)
+                            <div class="orcha-alasan orcha-alasan-sedang sw-ingat-baris">
+                                <i class="bi bi-exclamation-triangle-fill"></i>
+                                <div>
+                                    <strong>{{ $satu['pesan'] ?? '' }}</strong>
+                                    @if (($satu['pesanan'] ?? []) !== [])
+                                        <div class="sw-ingat-ket">
+                                            Bentrok dengan:
+                                            @foreach ($satu['pesanan'] as $bentrok)
+                                                <span class="orcha-kode">{{ $bentrok['kode'] ?? '—' }}</span>@if (! $loop->last), @endif
+                                            @endforeach
+                                        </div>
+                                    @endif
+                                </div>
+                            </div>
+                        @endforeach
+
+                        <div class="sw-ingat-aksi">
+                            <button type="button" class="dsb-tombol is-lembut"
+                                style="--ikon: #64748b" wire:click="tutupPeringatanUbah">
+                                <i class="bi bi-check2"></i><span>Sudah saya periksa</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            @endif
+
+            {{-- ============ UBAH PESANAN ============
+
+                 Di halaman, bukan dialog mengapung: yang diubah sering baru
+                 jelas sesudah membaca ulang jadwal dan vendornya di bawah,
+                 dan dialog yang menutupi halaman memaksa admin menutupnya
+                 untuk mengingat apa yang sedang ia ubah. --}}
+            @if ($borangUbah)
+                <div class="dsb-kartu sw-ubah">
+                    <div class="dsb-kartu-kepala">
+                        <div class="dsb-kartu-kepala-kiri">
+                            <span class="dsb-ikon is-kecil" style="--c: #7c3aed"><i class="bi bi-pencil-square"></i></span>
+                            <div>
+                                <div class="dsb-kartu-judul">Ubah pesanan {{ $sewa['kode'] ?? '' }}</div>
+                                <div class="dsb-kartu-sub">
+                                    Unitnya tidak bisa ditukar di sini — unit lain berarti tarif,
+                                    vendor, dan modal lain sekaligus. Untuk itu pakai pencarian vendor.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="dsb-kartu-isi">
+                        <div class="row g-3">
+                            <div class="col-12 col-lg-5">
+                                <label class="dsb-label">Nama penyewa <span class="dsb-wajib">*</span></label>
+                                <input type="text" class="dsb-isian @error('ubah.nama') is-galat @enderror"
+                                    wire:model="ubah.nama" value="{{ $ubah['nama'] ?? '' }}">
+                                @error('ubah.nama')<div class="dsb-galat">{{ $message }}</div>@enderror
+                            </div>
+
+                            <div class="col-12 col-sm-6 col-lg-4">
+                                <label class="dsb-label">Nomor WhatsApp <span class="dsb-wajib">*</span></label>
+                                <input type="text" class="dsb-isian @error('ubah.whatsapp') is-galat @enderror"
+                                    wire:model="ubah.whatsapp" value="{{ $ubah['whatsapp'] ?? '' }}">
+                                @error('ubah.whatsapp')<div class="dsb-galat">{{ $message }}</div>@enderror
+                            </div>
+
+                            <div class="col-12 col-sm-6 col-lg-3">
+                                <label class="dsb-label">Email <span class="text-muted fw-normal">(opsional)</span></label>
+                                <input type="email" class="dsb-isian @error('ubah.email') is-galat @enderror"
+                                    wire:model="ubah.email" value="{{ $ubah['email'] ?? '' }}">
+                                @error('ubah.email')<div class="dsb-galat">{{ $message }}</div>@enderror
+                            </div>
+
+                            <div class="col-12"><hr class="sw-pisah-ubah"></div>
+
+                            <div class="col-12 col-sm-6 col-lg-3">
+                                <label class="dsb-label">Tanggal mulai <span class="dsb-wajib">*</span></label>
+                                <input type="date" class="dsb-isian @error('ubah.tanggal_mulai') is-galat @enderror"
+                                    wire:model="ubah.tanggal_mulai" value="{{ $ubah['tanggal_mulai'] ?? '' }}">
+                                @error('ubah.tanggal_mulai')<div class="dsb-galat">{{ $message }}</div>@enderror
+                            </div>
+
+                            <div class="col-12 col-sm-6 col-lg-2">
+                                <label class="dsb-label">Jam mulai <span class="dsb-wajib">*</span></label>
+                                <input type="time" class="dsb-isian @error('ubah.jam_mulai') is-galat @enderror"
+                                    wire:model="ubah.jam_mulai" value="{{ $ubah['jam_mulai'] ?? '' }}">
+                                @error('ubah.jam_mulai')<div class="dsb-galat">{{ $message }}</div>@enderror
+                            </div>
+
+                            <div class="col-12 col-sm-6 col-lg-3">
+                                <label class="dsb-label">Satuan <span class="dsb-wajib">*</span></label>
+                                <select class="dsb-isian" wire:model="ubah.satuan">
+                                    @foreach ($pilihanSatuan as $kunci => $label)
+                                        <option value="{{ $kunci }}" @selected(($ubah['satuan'] ?? '') === (string) $kunci)>{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div class="col-12 col-sm-6 col-lg-2">
+                                <label class="dsb-label">Lama <span class="dsb-wajib">*</span></label>
+                                <input type="number" min="1" max="30"
+                                    class="dsb-isian @error('ubah.durasi') is-galat @enderror"
+                                    wire:model="ubah.durasi" value="{{ $ubah['durasi'] ?? '' }}">
+                                @error('ubah.durasi')<div class="dsb-galat">{{ $message }}</div>@enderror
+                            </div>
+
+                            <div class="col-12 col-lg-2">
+                                <label class="dsb-label">Transmisi</label>
+                                <select class="dsb-isian" wire:model="ubah.transmisi">
+                                    @foreach (['Manual', 'Matic'] as $t)
+                                        <option value="{{ $t }}" @selected(($ubah['transmisi'] ?? '') === $t)>{{ $t }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div class="col-12 col-lg-6">
+                                <label class="dsb-label">Titik jemput <span class="dsb-wajib">*</span></label>
+                                <input type="text" class="dsb-isian @error('ubah.lokasi_antar') is-galat @enderror"
+                                    wire:model="ubah.lokasi_antar" value="{{ $ubah['lokasi_antar'] ?? '' }}">
+                                @error('ubah.lokasi_antar')<div class="dsb-galat">{{ $message }}</div>@enderror
+                            </div>
+
+                            <div class="col-12 col-lg-6">
+                                <label class="dsb-label">
+                                    Titik kembali <span class="text-muted fw-normal">(kosong = sama dengan jemput)</span>
+                                </label>
+                                <input type="text" class="dsb-isian @error('ubah.lokasi_kembali') is-galat @enderror"
+                                    wire:model="ubah.lokasi_kembali" value="{{ $ubah['lokasi_kembali'] ?? '' }}">
+                                @error('ubah.lokasi_kembali')<div class="dsb-galat">{{ $message }}</div>@enderror
+                            </div>
+
+                            <div class="col-12 col-lg-6">
+                                <div class="sw-centang-ubah">
+                                    <label>
+                                        <input type="checkbox" wire:model.live="ubah.dengan_sopir"
+                                            @checked($ubah['dengan_sopir'] ?? false)>
+                                        <span>Pakai sopir</span>
+                                    </label>
+                                    <label>
+                                        <input type="checkbox" wire:model="ubah.luar_kota"
+                                            @checked($ubah['luar_kota'] ?? false)>
+                                        <span>Keluar kota</span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            {{-- Tujuan hanya berarti pada sewa bersopir: pada lepas
+                                 kunci unitnya diserahkan dan penyewa pergi ke mana
+                                 saja. Orcha membuangnya sendiri; menampilkannya di
+                                 sini membuat admin mengetik sesuatu yang kemudian
+                                 lenyap tanpa penjelasan. --}}
+                            @if ($ubah['dengan_sopir'] ?? false)
+                                <div class="col-12 col-lg-6">
+                                    <label class="dsb-label">Tujuan <span class="text-muted fw-normal">(opsional)</span></label>
+                                    <input type="text" class="dsb-isian @error('ubah.tujuan') is-galat @enderror"
+                                        wire:model="ubah.tujuan" value="{{ $ubah['tujuan'] ?? '' }}">
+                                    @error('ubah.tujuan')<div class="dsb-galat">{{ $message }}</div>@enderror
+                                </div>
+                            @endif
+
+                            <div class="col-12"><hr class="sw-pisah-ubah"></div>
+
+                            <div class="col-12 col-lg-6">
+                                <label class="dsb-label">Catatan penyewa</label>
+                                <textarea class="dsb-isian" rows="3" wire:model="ubah.catatan">{{ $ubah['catatan'] ?? '' }}</textarea>
+                                <p class="sw-bantu">Ini yang DITULIS penyewa, dan ia bisa membacanya lagi.</p>
+                            </div>
+
+                            <div class="col-12 col-lg-6">
+                                <label class="dsb-label">Catatan internal</label>
+                                <textarea class="dsb-isian" rows="3" wire:model="ubah.catatan_internal">{{ $ubah['catatan_internal'] ?? '' }}</textarea>
+                                <p class="sw-bantu">
+                                    Hanya untuk admin — penyewa tidak pernah melihatnya.
+                                    Mis. &quot;pernah telat 2 hari, minta jaminan KTP asli&quot;.
+                                </p>
+                            </div>
+
+                            <div class="col-12 sw-kaki-borang">
+                                <p class="sw-kaki-ket">
+                                    Modal ke vendor TIDAK ikut dihitung ulang — itu angka yang
+                                    Anda sepakati sendiri. Kalau lamanya berubah, periksa lagi
+                                    modalnya.
+                                </p>
+                                <div class="sw-kaki-aksi">
+                                    <button type="button" class="dsb-tombol is-lembut"
+                                        style="--ikon: #64748b" wire:click="tutupFormulirUbah">
+                                        <i class="bi bi-x-lg"></i><span>Batal</span>
+                                    </button>
+                                    <button type="button" class="dsb-tombol is-utama"
+                                        wire:click="simpanUbah" wire:target="simpanUbah"
+                                        wire:loading.attr="disabled">
+                                        <span wire:loading.remove wire:target="simpanUbah" class="sw-lipat">
+                                            <i class="bi bi-check-lg"></i><span>Simpan perubahan</span>
+                                        </span>
+                                        {{-- Tanpa kelas, dan itu bukan kelupaan — lihat
+                                             catatan .sw-lipat di gayanya. --}}
+                                        <span wire:loading wire:target="simpanUbah">
+                                            <span class="spinner-border spinner-border-sm me-2" role="status"
+                                                aria-hidden="true"></span>Menyimpan…
+                                        </span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            @endif
+
             {{-- Pesanan yang SUDAH batal menyebut sebabnya di sini.
 
                  Tanpa pita ini, alasan yang susah payah diminta saat
@@ -676,6 +912,15 @@ Detail Sewa Kendaraan || lemon
                         class="dsb-tombol is-lembut" style="--ikon: #64748b">
                         <i class="bi bi-arrow-left"></i><span>Kembali</span>
                     </a>
+
+                    {{-- Mengubah pesanannya. Duduk di bilah perbuatan, bukan
+                         di kepala: ia satu jenis dengan Kwitansi dan Jejak —
+                         hal yang dilakukan TERHADAP pesanan ini — sementara
+                         kepala hanya memuat keadaannya. --}}
+                    <button type="button" class="dsb-tombol is-lembut"
+                        style="--ikon: #7c3aed" wire:click="bukaFormulirUbah">
+                        <i class="bi bi-pencil-square"></i><span>Ubah pesanan</span>
+                    </button>
 
                     {{-- Membuka pilihan pesan, bukan langsung melompat ke
                          percakapan kosong. Tautannya pun bukan wa.me: lewat

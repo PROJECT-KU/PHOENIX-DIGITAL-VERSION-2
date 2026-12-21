@@ -95,10 +95,25 @@ class OrchaPenyewaanDetail extends Component
      */
     private bool $mintaBorangBayar = false;
 
+    /**
+     * Borang ubah diminta terbuka lewat ?ubah=1.
+     *
+     * Dipakai tombol "Ubah" di daftar penyewaan: membetulkan satu tanggal
+     * adalah koreksi yang paling sering, dan tanpa ini jalannya buka
+     * pesanannya, cari tombolnya, baru mengetik.
+     *
+     * Sengaja TIDAK publik, dengan alasan yang sama seperti kembarannya di
+     * atas: ini permintaan sekali pakai milik permintaan HTTP pertama.
+     * Dijadikan properti Livewire, ia bertahan dan borangnya terbuka
+     * sendiri lagi setiap kali admin menutupnya.
+     */
+    private bool $mintaBorangUbah = false;
+
     public function mount(int $penyewaan): void
     {
         $this->penyewaanId = $penyewaan;
         $this->mintaBorangBayar = request()->boolean('bayar');
+        $this->mintaBorangUbah = request()->boolean('ubah');
     }
 
     /**
@@ -411,6 +426,151 @@ class OrchaPenyewaanDetail extends Component
 
     /** @var array<string, string> */
     public array $batal = ['alasan' => '', 'catatan' => ''];
+
+    /* ---- Borang "ubah pesanan": jadwal, harga, dan penyewanya ---- */
+
+    /**
+     * Sampai sekarang pesanan sewa tidak bisa diubah sama sekali.
+     *
+     * Salah ketik tanggal, penyewa minta mundur sehari, nomor WhatsApp
+     * keliru — satu-satunya jalan keluar membatalkan lalu mencatat ulang.
+     * Kodenya berganti, jejaknya putus, dan pesanan yang sebenarnya jalan
+     * tercatat sebagai batal, ikut mengotori rekap pembatalan yang dipakai
+     * menilai vendor.
+     */
+    public bool $borangUbah = false;
+
+    /** @var array<string, mixed> */
+    public array $ubah = [];
+
+    /**
+     * Peringatan yang dibawa balasan Orcha sesudah perubahan tersimpan.
+     *
+     * Bukan galat: perubahannya SUDAH tersimpan. Ini hal yang jadi usang
+     * karenanya — modal ke vendor yang tidak ikut dihitung ulang, jadwal
+     * yang kini bentrok, tenggat yang bergeser sesudah unitnya diserahkan.
+     * Lewat toast, kalimat sepanjang ini tidak akan terbaca sampai habis.
+     *
+     * @var array<int, array<string, mixed>>
+     */
+    public array $peringatanUbah = [];
+
+    /**
+     * Buka borang ubah, terisi keadaan yang sekarang.
+     *
+     * Diisi saat DIBUKA, bukan di mount(): mount hanya jalan sekali, dan
+     * sesudah disimpan sekali isinya akan tertinggal di nilai lama.
+     */
+    public function bukaFormulirUbah(): void
+    {
+        $d = $this->data;
+
+        $this->ubah = [
+            'nama' => (string) ($d['nama'] ?? ''),
+            'whatsapp' => (string) ($d['whatsapp'] ?? ''),
+            'email' => (string) ($d['email'] ?? ''),
+            'transmisi' => (string) ($d['transmisi'] ?? 'Manual'),
+            'satuan' => (string) ($d['satuan'] ?? 'hari'),
+            'durasi' => (string) ($d['durasi'] ?? 1),
+            // Hanya bagian tanggalnya: medan <input type="date"> menolak
+            // "2027-03-10T00:00:00+07:00" dan tergambar KOSONG — tanpa satu
+            // pun pesan, jadi yang terbaca "tanggalnya hilang".
+            'tanggal_mulai' => substr((string) ($d['tanggal_mulai'] ?? ''), 0, 10),
+            'jam_mulai' => substr((string) ($d['jam_mulai'] ?? '08:00'), 0, 5),
+            'dengan_sopir' => (bool) ($d['dengan_sopir'] ?? false),
+            'luar_kota' => (bool) ($d['luar_kota'] ?? false),
+            'lokasi_antar' => (string) ($d['lokasi_antar'] ?? ''),
+            'lokasi_kembali' => (string) ($d['lokasi_kembali'] ?? ''),
+            'tujuan' => (string) ($d['tujuan'] ?? ''),
+            'catatan' => (string) ($d['catatan'] ?? ''),
+            'catatan_internal' => (string) ($d['catatan_internal'] ?? ''),
+        ];
+
+        $this->peringatanUbah = [];
+        $this->resetValidation();
+        $this->borangUbah = true;
+    }
+
+    public function tutupFormulirUbah(): void
+    {
+        $this->borangUbah = false;
+        $this->ubah = [];
+        $this->resetValidation();
+    }
+
+    public function tutupPeringatanUbah(): void
+    {
+        $this->peringatanUbah = [];
+    }
+
+    /**
+     * Simpan perubahannya.
+     *
+     * Memanggil klien Orcha LANGSUNG, bukan lewat kirimPerubahan():
+     * kirimPerubahan() mengembalikan void dan menelan isi balasannya, jadi
+     * borangnya tidak bisa tahu apakah ia boleh menutup — dan peringatan
+     * yang dibawa balasan itu hilang seluruhnya.
+     */
+    public function simpanUbah(): void
+    {
+        $this->validate([
+            'ubah.nama' => 'required|string|min:3|max:120',
+            'ubah.whatsapp' => 'required|string|max:25',
+            'ubah.email' => 'nullable|email|max:150',
+            'ubah.satuan' => 'required|string',
+            'ubah.durasi' => 'required|integer|min:1|max:30',
+            'ubah.tanggal_mulai' => 'required|date',
+            'ubah.jam_mulai' => 'required|date_format:H:i',
+            'ubah.lokasi_antar' => 'required|string|min:4|max:191',
+            'ubah.lokasi_kembali' => 'nullable|string|min:4|max:191',
+            'ubah.tujuan' => 'nullable|string|min:3|max:191',
+            'ubah.catatan' => 'nullable|string|max:1000',
+            'ubah.catatan_internal' => 'nullable|string|max:1000',
+        ], [], [
+            'ubah.nama' => 'nama penyewa',
+            'ubah.whatsapp' => 'nomor WhatsApp',
+            'ubah.durasi' => 'lama sewa',
+            'ubah.tanggal_mulai' => 'tanggal mulai',
+            'ubah.jam_mulai' => 'jam mulai',
+            'ubah.lokasi_antar' => 'titik jemput',
+            'ubah.lokasi_kembali' => 'titik kembali',
+        ]);
+
+        try {
+            $balasan = $this->orcha()->ubah("/penyewaan/{$this->penyewaanId}", [
+                'nama' => $this->ubah['nama'],
+                'whatsapp' => $this->ubah['whatsapp'],
+                'email' => $this->ubah['email'] ?: null,
+                'transmisi' => $this->ubah['transmisi'],
+                'satuan' => $this->ubah['satuan'],
+                'durasi' => (int) $this->ubah['durasi'],
+                'tanggal_mulai' => $this->ubah['tanggal_mulai'],
+                'jam_mulai' => $this->ubah['jam_mulai'],
+                'dengan_sopir' => (bool) $this->ubah['dengan_sopir'],
+                'luar_kota' => (bool) $this->ubah['luar_kota'],
+                'lokasi_antar' => $this->ubah['lokasi_antar'],
+                'lokasi_kembali' => $this->ubah['lokasi_kembali'] ?: null,
+                'tujuan' => $this->ubah['tujuan'] ?: null,
+                'catatan' => $this->ubah['catatan'] ?: null,
+                'catatan_internal' => $this->ubah['catatan_internal'] ?: null,
+            ]);
+        } catch (OrchaTidakTerjangkau $e) {
+            // Borangnya TETAP terbuka: ditutup, admin kehilangan apa yang
+            // sudah diketiknya dan tidak pernah membaca kenapa ia ditolak.
+            $this->dispatch('toast-error', message: $e->getMessage());
+
+            return;
+        }
+
+        cache()->forget('orcha.perlu-ditindak');
+        \App\Support\HitunganOrcha::lupakanSemua();
+
+        $this->peringatanUbah = $balasan['peringatan'] ?? [];
+        $this->borangUbah = false;
+        $this->ubah = [];
+
+        $this->dispatch('order-updated', message: 'Pesanan sewa diperbarui.');
+    }
 
     public function ubahStatus(string $status): void
     {
@@ -858,6 +1018,11 @@ class OrchaPenyewaanDetail extends Component
             $this->bukaFormulirBayar();
         }
 
+        if ($this->mintaBorangUbah) {
+            $this->mintaBorangUbah = false;
+            $this->bukaFormulirUbah();
+        }
+
         return view('livewire.pages.admin.orcha.penyewaan.detail', [
             'sewa' => $this->data,
             'pilihanStatus' => $this->rujukan('status_penyewaan'),
@@ -877,6 +1042,7 @@ class OrchaPenyewaanDetail extends Component
             // Daftar alasan SEWA, bukan daftar perjalanan: pembatalan sewa
             // paling sering soal unitnya, bukan soal penyewanya.
             'pilihanAlasanBatal' => $this->rujukan('alasan_pembatalan_sewa'),
+            'pilihanSatuan' => $this->rujukan('satuan_sewa'),
             // Daftar vendor untuk pemilihnya. Hanya yang aktif: vendor yang
             // sudah tidak bekerja sama tidak boleh bisa dipilih lagi, tetapi
             // tetap tampil pada pesanan lama yang memang memakainya.
