@@ -40,14 +40,41 @@ Catat Sewa Kendaraan || lemon
             letter-spacing: .06em; text-transform: uppercase; color: var(--dsb-redup);
         }
 
+        /* Bilah Sopir + pilihan perjalanan.
+
+           Yang menentukan di sini flex-nya: medan Sopir memakan SISA lebar
+           (flex: 1 1 16rem) dan pilihannya menyusut ke isinya
+           (flex: 0 0 auto), jadi tidak ada lebar kartu yang menyisakan
+           lubang di kanan. min-width:0 wajib — tanpa itu kotak pilih di
+           dalam anak flex menolak menyusut dan bilahnya melebar keluar
+           kartu.
+
+           align-items: flex-end supaya kotak pilihnya mendarat sebaris
+           dengan kotak Sopir, bukan dengan labelnya. */
+        .sw-baru .sw-bilah-sopir {
+            display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px;
+        }
+        .sw-baru .sw-medan-sopir { flex: 1 1 16rem; min-width: 0; }
+
         /* Kotak centang: bawaan Bootstrap 16px, terlalu kecil untuk disentuh
-           dan tidak sejajar dengan isian 40px di sebelahnya. */
-        .sw-baru .sw-centang {
-            display: flex; align-items: center; gap: 9px; min-height: 40px;
+           dan tidak sejajar dengan isian 40px di sebelahnya. Bentuknya
+           sengaja sama persis dengan .sw-pilih di borang ubah pesanan. */
+        .sw-baru .sw-pilih {
+            flex: 0 0 auto;
+            display: inline-flex; align-items: center; gap: 9px; margin: 0;
+            min-height: 40px; padding: 9px 12px;
+            border: 1px solid var(--dsb-tepi, #e6eaf1); border-radius: 10px; background: #fff;
             font-size: .86rem; font-weight: 600; color: var(--dsb-tinta); cursor: pointer;
         }
-        .sw-baru .sw-centang input {
-            width: 19px; height: 19px; flex-shrink: 0; accent-color: #7c3aed; cursor: pointer;
+        .sw-baru .sw-pilih input {
+            width: 17px; height: 17px; flex-shrink: 0; accent-color: #7c3aed; cursor: pointer;
+        }
+
+        /* Tanda terpilih yang tidak menunggu putaran ke server. Peramban
+           tanpa :has() cuma kehilangan tint-nya — centangnya sendiri tetap
+           tergambar, jadi tidak ada keadaan yang hilang. */
+        .sw-baru .sw-pilih:has(input:checked) {
+            border-color: #ddd6fe; background: #faf8ff; color: #5b21b6;
         }
 
         /* Panel berhasil: satu kolom di tengah, lebarnya dibatasi supaya
@@ -69,7 +96,19 @@ Catat Sewa Kendaraan || lemon
         }
         .sw-baru .sw-kaki > .dsb-tombol:first-child { flex: 1 1 auto; justify-content: center; }
         @media (max-width: 575.98px) {
-            .sw-baru .sw-kaki > .dsb-tombol { flex: 1 1 calc(50% - 4px); min-width: 0; justify-content: center; }
+            /* min-width: max-content, BUKAN 0. Dengan 0 tombolnya boleh
+               menyusut di bawah labelnya sendiri dan teksnya terpotong —
+               cacat yang sama sudah terukur di kaki borang ubah pesanan.
+               flex-wrap di atas yang menolongnya: kalau dua tombol tidak
+               muat sebaris, yang kedua turun utuh. */
+            .sw-baru .sw-kaki > .dsb-tombol {
+                flex: 1 1 calc(50% - 4px); min-width: max-content; justify-content: center;
+            }
+
+            /* Pilihan perjalanan selebar bilahnya saat bilahnya menumpuk:
+               sendirian di satu baris, kotak selebar isinya meninggalkan
+               lubang yang baru saja ditutup di lebar lain. */
+            .sw-baru .sw-pilih { flex: 1 1 100%; }
         }
     </style>
 
@@ -269,24 +308,47 @@ Catat Sewa Kendaraan || lemon
                                         @error('jamMulai')<div class="dsb-galat">{{ $message }}</div>@enderror
                                     </div>
 
-                                    <div class="col-sm-6">
-                                        <label class="dsb-label">Sopir</label>
-                                        <select class="dsb-isian" wire:model.live="denganSopir"
-                                            @if ($unit && ! ($unit['lepas_kunci'] ?? true)) disabled @endif>
-                                            <option value="ya" @selected($denganSopir === 'ya')>Dengan sopir kami</option>
-                                            <option value="tidak" @selected($denganSopir === 'tidak')>Lepas kunci</option>
-                                        </select>
+                                    {{-- Sopir dan "luar kota" SATU bilah, bukan dua kolom
+                                         setengah-setengah.
+
+                                         Terukur sebelum diubah: kotak centangnya cuma
+                                         selebar isinya (159px) di dalam kolom yang tetap
+                                         setengah kartu, jadi ada 126px hampa di 1440,
+                                         172px di 768, dan 138px di 390 — di sebelah kanan
+                                         satu-satunya pilihan di baris itu. Tujuh angka
+                                         periksa-rapi.js tidak melihatnya: kolomnya BERISI,
+                                         cuma tidak pernah terisi penuh.
+
+                                         Sekarang medan Sopir memakan sisanya
+                                         (flex: 1 1 16rem) dan pilihannya menyusut ke
+                                         isinya — bentuk yang sama dengan bilah pilihan di
+                                         borang ubah pesanan, supaya dua layar yang dipakai
+                                         berurutan tidak berbeda rupa. --}}
+                                    <div class="col-12">
+                                        <div class="sw-bilah-sopir">
+                                            <div class="sw-medan-sopir">
+                                                <label class="dsb-label" for="dengan-sopir">Sopir</label>
+                                                <select id="dengan-sopir" class="dsb-isian" wire:model.live="denganSopir"
+                                                    @if ($unit && ! ($unit['lepas_kunci'] ?? true)) disabled @endif>
+                                                    <option value="ya" @selected($denganSopir === 'ya')>Dengan sopir kami</option>
+                                                    <option value="tidak" @selected($denganSopir === 'tidak')>Lepas kunci</option>
+                                                </select>
+                                            </div>
+
+                                            <label class="sw-pilih" for="luar-kota">
+                                                <input type="checkbox" id="luar-kota" wire:model.live="luarKota"
+                                                    @checked($luarKota)>
+                                                <span>Perjalanan luar kota</span>
+                                            </label>
+                                        </div>
+
                                         @if ($unit && ! ($unit['lepas_kunci'] ?? true))
+                                            {{-- Di luar bilahnya: di dalam, keterangan ini
+                                                 menumbuhkan medan Sopir sehingga pilihan di
+                                                 sebelahnya tidak lagi sejajar dengan kotak
+                                                 pilihnya. --}}
                                             <div class="sw-bantu">Unit ini hanya disewakan bersama sopir.</div>
                                         @endif
-                                    </div>
-
-                                    <div class="col-sm-6 d-flex align-items-end">
-                                        <label class="sw-centang" for="luar-kota">
-                                            <input type="checkbox" id="luar-kota" wire:model.live="luarKota"
-                                                @checked($luarKota)>
-                                            <span>Perjalanan luar kota</span>
-                                        </label>
                                     </div>
                                 </div>
 

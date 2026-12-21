@@ -902,6 +902,30 @@ tergulir di dalam `.dsb-tabel-bungkus`/`.table-responsive`, bukan melebarkan hal
 
   `gulirTabel` harus 0. Tujuh angka nol TIDAK menjawab pertanyaan ini.
 
+## Alat ukur: kolom yang BERISI tapi tidak pernah terisi penuh juga lolos
+
+[SEDANG] tests/browser/periksa-rapi.js — `wadahKosong` menandai wadah yang tidak
+berisi apa pun, jadi kolom yang berisi satu kotak centang selebar 159px di dalam
+kolom 285px lolos sebagai bersih.
+  Munculkan: borang Catat Sewa Kendaraan sebelum bilah Sopir dibuat —
+             `node tests/browser/ukur.mjs <url> 1440 /tmp/a.png tests/browser/periksa-lubang.js 900`
+  Terjadi:   ketujuh angka BERSIH di 390/768/1440, padahal ada 126–172px hampa
+             di sebelah "Perjalanan luar kota" di ketiganya.
+  Seharusnya: angka kesembilan — lebar kolom dikurangi lebar yang benar-benar
+             dipakai keturunannya, dilaporkan per kolom.
+  Rugi:      tampilan. Tetapi inilah persis yang dibaca pemilik proyek sebagai
+             "banyak yang kosong", dan tujuh angka nol membuatnya terbantahkan
+             dengan angka yang salah.
+
+  Sampai angka itu ada, PAKAI `tests/browser/periksa-lubang.js` (sudah ada di repo
+  ini) untuk setiap layar yang borangnya berisi kotak centang, tombol, atau lencana
+  di dalam kolom grid — isian width:100% menutup lubangnya sendiri dan tidak pernah
+  dilaporkan, jadi yang muncul hanya yang benar-benar hampa.
+
+      node tests/browser/ukur.mjs <url> 1440 /tmp/a.png tests/browser/periksa-lubang.js 900
+
+  `jumlahLubang` harus 0.
+
 ## Rekap pembatalan sewa: yang sengaja BELUM dibangun
 
 - Ekspor CSV/PDF rekapnya. Endpoint `/penyewaan/rekap-pembatalan` sudah mengembalikan

@@ -3581,3 +3581,90 @@ test('ubin angka rekap memakai bentuk rumahnya, bukan kartu di dalam kartu', fun
         ->toContain('dsb-stat-label')
         ->not->toContain('dsb-kartu-isi dsb-stat');
 });
+
+test('baris Sopir di borang catat sewa tidak menyisakan separuh kartu hampa', function () {
+    /*
+     | Terukur pada pratinjau sewa-baru sebelum diperbaiki, dengan probe
+     | tests/browser/periksa-lubang.js: kolom "Perjalanan luar kota"
+     | selebar setengah kartu, isinya cuma 159px — 126px hampa di 1440,
+     | 172px di 768, 138px di 390.
+     |
+     | Ketujuh angka periksa-rapi.js melaporkan BERSIH di ketiganya, dan itu
+     | bukan kekeliruan alat: `wadahKosong` menandai wadah yang tidak berisi
+     | apa pun, sedangkan kolom ini BERISI — ia cuma tidak pernah terisi
+     | penuh. Yang menemukannya mata pemilik proyek.
+     |
+     | Yang dijaga bentuknya, bukan angkanya: selama Sopir dan pilihannya
+     | berada di SATU bilah dan medan Sopir yang memakan sisa lebarnya,
+     | tidak ada lebar kartu yang menyisakan lubang di kanan.
+     */
+    $sumber = file_get_contents(
+        resource_path('views/livewire/pages/admin/orcha/penyewaan/sewa-baru.blade.php')
+    );
+
+    // Bentuk lama: kolom setengah kartu yang isinya cuma satu kotak centang.
+    expect($sumber)->not->toContain('col-sm-6 d-flex align-items-end');
+
+    $awal = strpos($sumber, '<div class="sw-bilah-sopir">');
+    expect($awal)->not->toBeFalse('Bilah Sopir hilang dari borang catat sewa.');
+
+    // Ujung bilahnya dihitung dari pasangan <div>, bukan ditebak: di
+    // dalamnya ada satu div bersarang (medan Sopir), jadi </div> pertama
+    // BUKAN penutupnya. Tanpa hitungan ini, memindahkan kotak pilihnya
+    // keluar bilah tetap lolos.
+    $i = $awal;
+    $dalam = 0;
+    $panjang = strlen($sumber);
+    while ($i < $panjang) {
+        if (substr($sumber, $i, 5) === '</div') {
+            $dalam--;
+            if ($dalam === 0) {
+                break;
+            }
+        } elseif (substr($sumber, $i, 4) === '<div') {
+            $dalam++;
+        }
+        $i++;
+    }
+    $bilah = substr($sumber, $awal, $i - $awal);
+
+    expect($bilah)->toContain('wire:model.live="denganSopir"')
+        ->toContain('id="luar-kota"');
+
+    // Medan Sopir memakan sisanya; pilihannya menyusut ke isinya.
+    expect($sumber)->toMatch('/\.sw-medan-sopir\s*\{[^}]*flex:\s*1 1 /s')
+        ->toMatch('/\.sw-medan-sopir\s*\{[^}]*min-width:\s*0/s')
+        ->toMatch('/\.sw-baru \.sw-pilih\s*\{[^}]*flex:\s*0 0 auto/s');
+});
+
+test('kaki borang catat sewa tidak boleh menyusut di bawah label tombolnya', function () {
+    /*
+     | Cacat yang sama sudah terukur di kaki borang ubah pesanan: min-width:0
+     | adalah izin bagi tombol untuk menyusut di bawah teksnya sendiri, dan
+     | "Simpan perubahan" tergambar "Simpan perubaha". Kaki layar ini memakai
+     | aturan yang sama, jadi ia menunggu label yang lebih panjang.
+     |
+     | Sekaligus menjaga pilihan perjalanan melebar penuh saat bilahnya
+     | menumpuk: sendirian di satu baris, kotak selebar isinya mengembalikan
+     | lubang yang baru saja ditutup di lebar lain.
+     */
+    $sumber = file_get_contents(
+        resource_path('views/livewire/pages/admin/orcha/penyewaan/sewa-baru.blade.php')
+    );
+
+    $awal = strpos($sumber, '@media (max-width: 575.98px) {');
+    expect($awal)->not->toBeFalse('Blok kaki di bawah 576px hilang.');
+
+    $buka = strpos($sumber, '{', $awal);
+    $dalam = 1;
+    $i = $buka + 1;
+    while ($dalam > 0 && $i < strlen($sumber)) {
+        $dalam += ($sumber[$i] === '{') - ($sumber[$i] === '}');
+        $i++;
+    }
+    $gaya = substr($sumber, $buka, $i - $buka);
+
+    expect($gaya)->toContain('min-width: max-content')
+        ->not->toMatch('/\.sw-kaki > \.dsb-tombol \{[^}]*min-width:\s*0/s')
+        ->toMatch('/\.sw-pilih\s*\{[^}]*flex:\s*1 1 100%/s');
+});
