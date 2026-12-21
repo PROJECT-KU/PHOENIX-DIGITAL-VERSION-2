@@ -1036,3 +1036,41 @@ Dikerjakan tiga lapis, karena dua lapis teratas cuma mencegah salah-tekan:
   penyewa yang berubah pikiran dicatat sebagai pesanan BARU, kalau tidak satu baris
   mewakili dua kesepakatan dan rekap pembatalan kehilangan satu kejadian.
   Mutasi: 6/6 mati (2 orcha, 4 lemon).
+
+## Bantu bayar di Catat Sewa — SELESAI 21 Des 2026
+
+[SELESAI] Sesudah Simpan, kartu "Penyewaan tercatat" menawarkan dua jalur bayar:
+transfer bank (Bank Mandiri a.n. PT ASTHANA CIPTA MANDIRI) dan DOKU dengan pilihan
+lanjutan VA/QRIS. Pilihan VA/QRIS ikut ditambahkan ke halaman DETAIL, supaya dua layar
+yang menagih hal yang sama tidak menyimpang diam-diam.
+  Nomor rekeningnya ada di SATU tempat: `config('orcha.pembayaran.rekening_admin')` di
+  Orcha, dikirim lewat `/rujukan` yang berkunci + berdaftar-IP. Ia SENGAJA terpisah dari
+  `pembayaran.rekening` yang dibaca halaman publik Ketentuan Pembayaran dan tetap KOSONG
+  — nomor yang terpampang gampang disalin penipu untuk halaman tiruan. Dijaga dua arah
+  oleh `RekeningAdminTest` (ada di rujukan; TIDAK ada di halaman publik).
+  Nama penerima tidak ditulis dua kali: `rekening_admin.atas_nama` null, lemon
+  menurunkannya dari `pembayaran.atas_nama` yang juga dipakai kwitansi dan surel tagihan.
+  Mutasi: 9/9 mati (7 sewa-baru, 2 detail).
+  SENGAJA tidak dibangun: mencatat uang masuk di layar ini — uangnya belum masuk, dan
+  pencatatannya tetap di halaman rincian; dan mengunci penyewa pada satu cara bayar —
+  tagihan DOKU yang dibuatkan tidak membatalkan transfer yang terlanjur dikirim.
+
+## Yang tersisa dari putaran Bantu bayar
+
+[SEDANG] app/Livewire/Pages/Admin/Orcha/Penyewaan/OrchaPenyewaanDetail.php:~1970 —
+tombol "Kirim tautan bayar" di halaman detail terbit tanpa memeriksa DOKU hidup atau
+tidak, sementara layar Catat Sewa sudah memeriksanya.
+  Munculkan: matikan DOKU di Orcha (`config('doku.aktif') = false`), buka detail sewa
+             yang masih bersisa tagihan, tekan "Kirim tautan bayar" lalu "Buatkan".
+  Terjadi:   Orcha membalas 422 "Pembayaran lewat DOKU sedang tidak aktif di server
+             ini", dan admin membacanya sebagai sistem yang rusak.
+  Seharusnya: tombolnya tidak terbit sama sekali — tombol yang pasti gagal lebih buruk
+             daripada tombol yang tidak ada. `dokuHidup()` sudah ada di OrchaSewaBaru;
+             tinggal dipakai di sini.
+  Rugi:      alur macet + admin kehilangan kepercayaan pada layarnya. Tidak ada uang
+             yang salah dan tidak ada data yang bocor.
+
+[RINGAN] Jalur transfer tidak menyiapkan apa pun yang bisa dicocokkan belakangan:
+admin tetap harus membuka mutasi rekening lalu mencatat pembayarannya sendiri di
+halaman rincian. Itu memang bentuk yang disepakati putaran ini (DOKU-lah jalan yang
+tercatat sendiri), dicatat di sini supaya tidak disangka kelupaan.

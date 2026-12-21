@@ -222,6 +222,140 @@ test('tulis pratinjau layar sewa lainnya', function (string $nama, string $alama
     'serah terima' => ['serah', '/admin/orcha/penyewaan/5/serah-terima'],
 ]);
 
+test('tulis pratinjau kartu tuntas beserta Bantu bayar', function (string $cara) {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    /*
+     | Keadaan SESUDAH Simpan, dengan panel DOKU terbuka dan tautannya sudah
+     | jadi — bentuk terpanjang yang bisa dicapai layar ini.
+     |
+     | Diukur dari yang terpanjang, bukan dari yang terpendek: panel yang
+     | tertutup tidak punya isian, tidak punya tombol sebaris, dan tidak punya
+     | URL yang bisa melebarkan halaman. Mengukur bentuk pendek lalu
+     | menyimpulkan "rapi" adalah cara paling mudah lolos tanpa menguji apa
+     | pun.
+     */
+    $fake = [
+        '*/penyewaan/31/bayar-doku' => Http::response(['data' => [
+            'url' => 'https://sandbox.doku.com/checkout/link/INV-SK-2612-ABC123',
+            'nominal_teks' => 'Rp 350.000', 'metode_label' => 'Virtual Account Mandiri',
+            'jenis_label' => 'Uang muka', 'invoice' => 'INV-SK-2612-ABC123',
+        ]]),
+        '*/penyewaan/cek-bentrok*' => Http::response(['data' => ['bentrok' => false]]),
+        '*/kendaraan*' => Http::response(['data' => [
+            ['id' => 1, 'nama' => 'Toyota Avanza', 'sebutan' => 'Avanza (matic)', 'kapasitas' => 6,
+                'jenis_label' => 'Mobil keluarga', 'lepas_kunci' => true,
+                'lepas_kunci_label' => 'Boleh lepas kunci', 'sopir_label' => 'Sopir opsional',
+                'transmisi_tersedia' => ['Manual', 'Matic'],
+                'tarif' => ['jam' => 55000, '12jam' => 280000, 'hari' => 350000,
+                    'luar_kota' => 500000, 'sopir_per_hari' => 150000]],
+        ]]),
+        '*/rujukan*' => Http::response(['data' => [
+            'status_penyewaan' => ['baru' => 'Baru', 'dp_masuk' => 'DP masuk'],
+            'satuan_sewa' => [
+                'jam' => ['label' => 'Per jam', 'satuan' => 'jam', 'maks' => 23],
+                'hari' => ['label' => 'Per hari (24 jam)', 'satuan' => 'hari', 'maks' => 30],
+            ],
+            'doku' => ['aktif' => true, 'metode' => [
+                ['kode' => 'VIRTUAL_ACCOUNT_BCA', 'label' => 'Virtual Account BCA'],
+                ['kode' => 'VIRTUAL_ACCOUNT_BANK_MANDIRI', 'label' => 'Virtual Account Mandiri'],
+                ['kode' => 'QRIS', 'label' => 'QRIS (semua e-wallet & m-banking)'],
+            ]],
+            'pembayaran' => [
+                'atas_nama' => 'PT ASTHANA CIPTA MANDIRI',
+                'rekening_admin' => ['bank' => 'Bank Mandiri', 'nomor' => '1370027110804', 'atas_nama' => null],
+            ],
+        ]]),
+        '*/penyewaan' => Http::response(['data' => [
+            'id' => 31, 'kode' => 'SK-2612-ABC123', 'nama' => 'Bu Sari',
+            'nama_kendaraan' => 'Avanza (matic)', 'whatsapp' => '0812-3456-7890',
+            'estimasi_biaya' => 1000000, 'jadwal_selesai' => '2027-03-12T08:00:00+07:00',
+        ]], 201),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ];
+
+    Http::fake($fake);
+
+    $isi = fn () => Livewire::actingAs(adminPeserta())
+        ->test(\App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaSewaBaru::class);
+
+    $tutup = $isi();
+
+    $buka = $isi()
+        ->set('unitId', '1')
+        ->set('nama', 'Bu Sari')
+        ->set('whatsapp', '0812-3456-7890')
+        ->set('lokasiAntar', 'Bandara YIA')
+        ->set('tujuan', 'Borobudur')
+        ->set('tanggalMulai', '2027-03-10')
+        ->call('simpan')
+        ->call('pilihCara', $cara);
+
+    if ($cara === 'doku') {
+        $buka->set('bantuMetode', 'VIRTUAL_ACCOUNT_BANK_MANDIRI')->call('buatkanTagihan');
+
+        expect($buka->get('tagihanBantu'))->not->toBeEmpty();
+    }
+
+    $penuh = $this->actingAs(adminPeserta())
+        ->get('/admin/orcha/penyewaan/baru')->assertOk()->getContent();
+
+    expect($penuh)->toContain('livewire.js');
+
+    $dir = public_path('pratinjau');
+    is_dir($dir) || mkdir($dir, 0775, true);
+
+    file_put_contents(
+        $dir.'/sewa-tuntas-'.$cara.'.html',
+        str_replace(
+            'http://localhost/',
+            rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
+            sdTukarKomponen($penuh, $tutup->html(), $buka->html())
+        )
+    );
+
+    /*
+     | Batas berkas ini, supaya tidak dipakai menjawab yang tidak bisa
+     | dijawabnya: wire:snapshot di tag akarnya tetap keadaan SEBELUM disimpan
+     | (tidak ada URL yang merender kartu tuntas — ia lahir dari perbuatan),
+     | jadi di peramban Livewire menghidrasi dari situ lalu MENGOSONGKAN tiap
+     | medan yang wire:model-nya menunjuk properti yang menurut snapshot itu
+     | masih kosong. Kotak "Mau bayar lewat apa" karena itu terpotret pada
+     | pilihan pertamanya, bukan pada yang disetel di sini.
+     |
+     | Untuk TATA LETAK berkas ini tetap sah — yang diukur kotak, bukan isi
+     | pilihannya. Pilihan yang benar-benar terkirim dijaga uji Livewire di
+     | OrchaSewaBaruTest, bukan di sini.
+     */
+
+    /*
+     | Isinya harus BENAR-BENAR ada di berkasnya.
+     |
+     | Tangkapan yang kehilangan panelnya tetap terukur "bersih" — bukan
+     | karena rapi, melainkan karena tidak ada apa pun untuk diukur. Itu sudah
+     | terjadi di repo ini pada popup foto bukti, dan sempat dilaporkan
+     | sebagai bersih.
+     */
+    $berkas = file_get_contents($dir.'/sewa-tuntas-'.$cara.'.html');
+
+    expect($berkas)->toContain('SK-2612-ABC123');
+
+    if ($cara === 'transfer') {
+        expect($berkas)->toContain('1370027110804')
+            ->toContain('PT ASTHANA CIPTA MANDIRI');
+    } else {
+        expect($berkas)->toContain('sandbox.doku.com')
+            ->toContain('Virtual Account Mandiri');
+    }
+})->with([
+    // Dua berkas, satu per jalur: keduanya tidak bisa terbuka bersamaan, dan
+    // yang tidak dipotret tidak pernah diukur.
+    'jalur transfer' => ['transfer'],
+    'jalur DOKU' => ['doku'],
+]);
+
 test('tulis pratinjau panel pembatalan', function () {
     if (! env('PRATINJAU')) {
         $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');

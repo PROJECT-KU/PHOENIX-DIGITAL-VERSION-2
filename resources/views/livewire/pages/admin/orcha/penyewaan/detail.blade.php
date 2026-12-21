@@ -2000,6 +2000,25 @@ Detail Sewa Kendaraan || lemon
                                         </div>
                                     @endif
 
+                                    {{-- Cara bayarnya, sama seperti di layar Catat Sewa.
+
+                                         Daftarnya datang dari Orcha dan mengikuti yang
+                                         dinyalakan di dasbor DOKU — tidak disalin ke lemon.
+                                         Kosong BUKAN kelalaian: yang menjawab "terserah" tetap
+                                         harus bisa dibuatkan, dan ia menerima halaman DOKU
+                                         biasa berisi seluruh channel yang aktif. --}}
+                                    <div class="col-12 col-lg-5">
+                                        <label class="dsb-label">Mau bayar lewat apa</label>
+                                        <select class="dsb-isian" wire:model="tautanMetode">
+                                            <option value="" @selected($tautanMetode === '')>Biar penyewa yang memilih</option>
+                                            @foreach ($metodeDoku as $satu)
+                                                <option value="{{ $satu['kode'] }}" @selected($tautanMetode === $satu['kode'])>
+                                                    {{ $satu['label'] }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+
                                     <div class="col-12 sw-kaki-borang">
                                         <p class="sw-kaki-ket">
                                             Tidak ada uang yang berpindah di sini — yang dibuat halaman

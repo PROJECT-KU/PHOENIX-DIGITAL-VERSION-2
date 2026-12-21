@@ -445,6 +445,16 @@ class OrchaPenyewaanDetail extends Component
 
     public string $tautanNominal = '';
 
+    /**
+     * Kode channel DOKU. Kosong = penyewa memilih sendiri di halaman DOKU.
+     *
+     * Ditambahkan supaya layar ini sebentuk dengan "Catat Sewa": dua layar
+     * yang menagih hal yang sama dengan pilihan yang berbeda adalah dua layar
+     * yang akan menyimpang diam-diam — dan admin yang berpindah di antaranya
+     * mengira salah satunya rusak.
+     */
+    public string $tautanMetode = '';
+
     /** @var array<string, mixed> */
     public array $tagihanTautan = [];
 
@@ -452,6 +462,7 @@ class OrchaPenyewaanDetail extends Component
     {
         $this->tautanJenis = 'dp';
         $this->tautanNominal = '';
+        $this->tautanMetode = '';
         $this->resetValidation();
         $this->borangTautan = true;
     }
@@ -502,6 +513,15 @@ class OrchaPenyewaanDetail extends Component
             }
 
             $isi['nominal'] = $nominal;
+        }
+
+        /*
+         | Kosong TIDAK dikirim, dan itu bukan kelalaian: daftar channel
+         | divalidasi 'in:' di Orcha, jadi metode kosong berarti 422 untuk
+         | penyewa yang justru menjawab "terserah".
+         */
+        if ($this->tautanMetode !== '') {
+            $isi['metode'] = $this->tautanMetode;
         }
 
         try {
@@ -1197,6 +1217,10 @@ class OrchaPenyewaanDetail extends Component
             // diketik di sini: ia dipakai juga oleh layar trip, dan dua
             // salinan akan berbeda begitu satu jenis ditambahkan di sana.
             'pilihanJenisBayar' => $this->rujukan('jenis_pembayaran'),
+            // Channel DOKU yang aktif, mengikuti dasbor DOKU — tidak disalin
+            // ke lemon. Daftar yang basi di sini berarti admin menjanjikan
+            // cara bayar yang halamannya sendiri tidak menawarkan.
+            'metodeDoku' => $this->rujukan('doku')['metode'] ?? [],
             // Daftar alasan SEWA, bukan daftar perjalanan: pembatalan sewa
             // paling sering soal unitnya, bukan soal penyewanya.
             'pilihanAlasanBatal' => $this->rujukan('alasan_pembatalan_sewa'),

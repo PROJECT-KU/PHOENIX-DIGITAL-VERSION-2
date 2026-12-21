@@ -5,6 +5,7 @@ namespace App\Livewire\Pages\Admin\Orcha\Penyewaan;
 use App\Exceptions\OrchaTidakTerjangkau;
 use App\Livewire\Pages\Admin\Orcha\Concerns\MemanggilOrcha;
 use App\Support\NomorWa;
+use App\Support\TautanWa;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -549,11 +550,209 @@ class OrchaSewaBaru extends Component
         $this->peringatan = $balasan['peringatan'] ?? [];
     }
 
+    /* ===================== BANTU BAYAR =====================
+     |
+     | Telepon belum ditutup saat kartu "Penyewaan tercatat" muncul, dan
+     | pertanyaan berikutnya selalu sama: "bayarnya ke mana?". Sebelum ini
+     | jawabannya menuntut admin membuka halaman detail di tab lain, atau
+     | mengetik nomor rekening dari ingatan — dan satu digit salah di situ
+     | memindahkan uang pelanggan ke rekening orang lain.
+     |
+     | Dua jalur, dan keduanya memang dipakai: transfer biasa untuk yang
+     | menanyakan rekening, DOKU untuk yang mau membayar saat itu juga dari
+     | ponselnya. Memilih salah satu TIDAK mengunci yang lain — tagihan DOKU
+     | yang dibuatkan tidak membatalkan transfer yang terlanjur dikirim.
+     */
+
+    /** '' belum memilih, 'transfer', atau 'doku'. */
+    public string $bantuCara = '';
+
+    public string $bantuJenis = 'dp';
+
+    public string $bantuNominal = '';
+
+    /** Kode channel DOKU. Kosong = pelanggan memilih sendiri di halaman DOKU. */
+    public string $bantuMetode = '';
+
+    /** @var array<string, mixed> */
+    public array $tagihanBantu = [];
+
+    public function pilihCara(string $cara): void
+    {
+        // Ditekan lagi = ditutup. Panel yang hanya bisa dibuka memaksa admin
+        // menggulir melewatinya setiap kali ia salah tekan.
+        $this->bantuCara = $this->bantuCara === $cara ? '' : $cara;
+        $this->resetValidation();
+    }
+
+    /**
+     * Rekening transfer, dibaca dari Orcha.
+     *
+     * TIDAK diketik di lemon. Dua salinan nomor rekening adalah dua nomor
+     * yang bisa berbeda, dan yang membacakannya lewat telepon tidak punya
+     * cara tahu mana yang benar.
+     *
+     * @return array<string, string>
+     */
+    public function rekeningTransfer(): array
+    {
+        $pembayaran = $this->rujukan('pembayaran');
+        $rekening = $pembayaran['rekening_admin'] ?? [];
+
+        if (empty($rekening['nomor'])) {
+            return [];
+        }
+
+        return [
+            'bank' => (string) ($rekening['bank'] ?? 'Bank'),
+            'nomor' => (string) $rekening['nomor'],
+            /*
+             | Nama penerima DITURUNKAN dari nama yang sudah dipakai kwitansi
+             | dan surel tagihan — di rekening_admin ia sengaja null. Satu
+             | nama untuk satu rekening; dua tempat yang menyebutnya adalah
+             | dua tempat yang bisa berbeda.
+             */
+            'atas_nama' => (string) ($rekening['atas_nama']
+                ?: ($pembayaran['atas_nama'] ?? 'PT ASTHANA CIPTA MANDIRI')),
+        ];
+    }
+
+    /**
+     * DOKU hidup di server Orcha?
+     *
+     * Tombol yang pasti gagal lebih buruk daripada tombol yang tidak ada —
+     * admin yang menekannya sambil berbicara di telepon mendapat galat yang
+     * tidak bisa ia jelaskan kepada penyewa.
+     */
+    public function dokuHidup(): bool
+    {
+        return (bool) ($this->rujukan('doku')['aktif'] ?? false);
+    }
+
+    /** @return array<int, array<string, string>> */
+    public function metodeDoku(): array
+    {
+        return $this->rujukan('doku')['metode'] ?? [];
+    }
+
+    /**
+     * Pesan siap kirim berisi rekeningnya.
+     *
+     * Disusun di sini, bukan diketik admin: nomor rekening yang diketik ulang
+     * tiap percakapan adalah nomor yang cepat atau lambat salah satu
+     * digitnya.
+     */
+    public function pesanTransfer(): string
+    {
+        $rekening = $this->rekeningTransfer();
+
+        if ($rekening === []) {
+            return '';
+        }
+
+        $baris = [
+            'Halo '.($this->hasil['nama'] ?? '').', pesanan sewa '
+                .($this->hasil['nama_kendaraan'] ?? 'kendaraan').' sudah kami catat'
+                .(($this->hasil['kode'] ?? null) ? ' dengan kode '.$this->hasil['kode'] : '').'.',
+            '',
+            'Pembayarannya bisa ditransfer ke:',
+            $rekening['bank'],
+            $rekening['nomor'],
+            'a.n. '.$rekening['atas_nama'],
+        ];
+
+        /*
+         | Angkanya disebut sebagai PERKIRAAN, bukan sebagai tagihan.
+         |
+         | Yang dihitung Orcha di layar sebelumnya memang perkiraan — belum
+         | termasuk BBM, tol, parkir, dan tiket masuk. Menyebutnya "total yang
+         | harus ditransfer" lewat WhatsApp membuat selisih di akhir sewa jadi
+         | tuduhan menaikkan harga, dan yang menanggungnya admin yang sama.
+         */
+        if (! empty($this->hasil['estimasi_biaya'])) {
+            $baris[] = '';
+            $baris[] = 'Perkiraan totalnya Rp '
+                .number_format((float) $this->hasil['estimasi_biaya'], 0, ',', '.')
+                .'. Nominal pastinya kami konfirmasi setelah unitnya dipastikan.';
+        }
+
+        $baris[] = '';
+        $baris[] = 'Setelah transfer, mohon kirimkan buktinya ke nomor ini ya. Terima kasih.';
+
+        return implode("\n", $baris);
+    }
+
+    public function tautanWa(string $pesan): string
+    {
+        return TautanWa::kirim($this->hasil['whatsapp'] ?? null, $pesan);
+    }
+
+    /**
+     * Minta Orcha membuatkan halaman bayarnya.
+     *
+     * Nominal dan kode uniknya dihitung Orcha. Lemon tidak pernah menghitung
+     * uang sendiri — dua mesin yang menghitung angka yang sama adalah dua
+     * angka yang bisa berbeda.
+     */
+    public function buatkanTagihan(): void
+    {
+        if (empty($this->hasil['id'])) {
+            return;
+        }
+
+        $this->validate([
+            'bantuJenis' => 'required|in:dp,pelunasan,sebagian',
+        ], [], ['bantuJenis' => 'yang ditagih']);
+
+        $isi = ['jenis' => $this->bantuJenis];
+
+        if ($this->bantuJenis === 'sebagian') {
+            $nominal = (int) preg_replace('/\D/', '', $this->bantuNominal);
+
+            /*
+             | Dijaga DI SINI juga, walau Orcha menolaknya sendiri.
+             |
+             | Penolakan Orcha datang sebagai toast sesudah satu perjalanan
+             | jaringan, dan admin yang sedang berbicara di telepon membacanya
+             | sebagai "sistemnya bermasalah". Yang di sini menempel pada
+             | isiannya dan muncul sebelum ada yang menunggu.
+             */
+            if ($nominal < 1000) {
+                $this->addError('bantuNominal', 'Sebutkan berapa yang ditagih, minimal Rp 1.000.');
+
+                return;
+            }
+
+            $isi['nominal'] = $nominal;
+        }
+
+        if ($this->bantuMetode !== '') {
+            $isi['metode'] = $this->bantuMetode;
+        }
+
+        try {
+            $hasil = $this->orcha()->kirim("/penyewaan/{$this->hasil['id']}/bayar-doku", $isi);
+        } catch (OrchaTidakTerjangkau $e) {
+            // Panelnya TETAP terbuka: ditutup, admin kehilangan pilihan yang
+            // baru saja ia sepakati lewat telepon.
+            $this->dispatch('toast-error', message: $e->getMessage());
+
+            return;
+        }
+
+        $this->tagihanBantu = $hasil['data'] ?? [];
+    }
+
     /** Mencatat satu lagi tanpa mengetik ulang keterangan unitnya. */
     public function lagi(): void
     {
         $this->hasil = [];
         $this->peringatan = [];
+        $this->tagihanBantu = [];
+        $this->bantuCara = '';
+        $this->bantuMetode = '';
+        $this->bantuNominal = '';
+        $this->bantuJenis = 'dp';
         $this->reset(['nama', 'whatsapp', 'email', 'catatan', 'tujuan', 'lokasiKembali']);
         $this->status = 'baru';
 
@@ -572,6 +771,9 @@ class OrchaSewaBaru extends Component
             'maksDurasi' => $this->maksDurasi(),
             'kataSatuan' => $this->kataSatuan(),
             'daftarStatus' => $this->rujukan('status_penyewaan'),
+            'rekening' => $this->rekeningTransfer(),
+            'dokuHidup' => $this->dokuHidup(),
+            'metodeDoku' => $this->metodeDoku(),
         ])->layout('livewire.layout.templateindex');
     }
 }

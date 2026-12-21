@@ -95,16 +95,77 @@ function sewaBaruUnit(array $ubah = []): array
  *
  * @return array<string, mixed>
  */
-function sewaBaruSatuan(): array
+function sewaBaruSatuan(array $ubah = []): array
 {
-    return ['data' => [
+    return ['data' => array_replace([
         'satuan_sewa' => [
             'jam' => ['label' => 'Per jam', 'satuan' => 'jam', 'maks' => 23],
             '12jam' => ['label' => 'Paket 12 jam', 'satuan' => '× 12 jam', 'maks' => 2],
             'hari' => ['label' => 'Per hari (24 jam)', 'satuan' => 'hari', 'maks' => 30],
         ],
         'status_penyewaan' => ['baru' => 'Baru', 'dp_masuk' => 'DP masuk'],
-    ]];
+
+        /*
+         | Dua kunci yang menggerakkan "Bantu bayar", bentuknya persis seperti
+         | yang dikirim MetaController::rujukan di Orcha.
+         |
+         | 'pembayaran' di sana adalah config('orcha.pembayaran') UTUH — jadi
+         | rekening_admin duduk di dalamnya, dan atas_nama-nya null karena
+         | nama penerima hanya ditulis di SATU tempat.
+         */
+        'doku' => [
+            'aktif' => true,
+            'metode' => [
+                ['kode' => 'VIRTUAL_ACCOUNT_BANK_MANDIRI', 'label' => 'Virtual Account Mandiri'],
+                ['kode' => 'QRIS', 'label' => 'QRIS (semua e-wallet & m-banking)'],
+            ],
+        ],
+        'pembayaran' => [
+            'atas_nama' => 'PT ASTHANA CIPTA MANDIRI',
+            'rekening' => [],
+            'rekening_admin' => [
+                'bank' => 'Bank Mandiri',
+                'nomor' => '1370027110804',
+                'atas_nama' => null,
+            ],
+        ],
+    ], $ubah)];
+}
+
+/**
+ * Satu penyewaan tersimpan, kartu hasilnya terbuka.
+ *
+ * Seluruh uji "Bantu bayar" berangkat dari keadaan yang sama, dan menyalin
+ * sepuluh baris pengisian borang ke tiap uji berarti sepuluh tempat yang
+ * harus ikut diubah tiap kali satu medan jadi wajib — sudah terjadi sekali
+ * di berkas ini saat 'tujuan' diwajibkan.
+ */
+function sewaBaruTersimpan(array $rujukan = [], array $tambahan = []): \Livewire\Features\SupportTesting\Testable
+{
+    sewaBaruSetel();
+
+    Http::fake(array_merge([
+        '*/api/v1/rujukan*' => Http::response(sewaBaruSatuan($rujukan)),
+        '*/api/v1/kendaraan*' => Http::response(['data' => [sewaBaruUnit()]], 200),
+        // Cek-bentrok didaftarkan SEBELUM '*/penyewaan*': Http::fake mencocokkan
+        // berurutan, dan pola yang lebih longgar di atas akan menelannya.
+        '*/api/v1/penyewaan/cek-bentrok*' => Http::response(['data' => ['bentrok' => false]]),
+    ], $tambahan, [
+        '*/api/v1/penyewaan' => Http::response(['data' => [
+            'id' => 31, 'kode' => 'SK-2612-ABC123', 'nama' => 'Pak Budi',
+            'nama_kendaraan' => 'Avanza Uji', 'whatsapp' => '0812-3456-7890',
+            'estimasi_biaya' => 350000,
+        ]], 201),
+    ]));
+
+    return Livewire::actingAs(sewaBaruOrang())->test(OrchaSewaBaru::class)
+        ->set('unitId', '7')
+        ->set('nama', 'Pak Budi')
+        ->set('whatsapp', '0812-3456-7890')
+        ->set('lokasiAntar', 'Bandara YIA')
+        ->set('tujuan', 'Borobudur')
+        ->set('tanggalMulai', '2026-12-10')
+        ->call('simpan');
 }
 
 /**
@@ -1008,4 +1069,232 @@ test('catatan memanjang mengisi sisa tinggi kartu penyewa', function () {
      | textarea ber-flex tanpa dasar bisa menyusut sampai satu baris.
      */
     expect($sumber)->toMatch('/\.sw-baru \.sw-catatan textarea\.dsb-isian\s*\{[^}]*min-height:\s*5\.75rem/s');
+});
+
+/* ------------------------------------------------- Bantu bayar */
+
+/*
+ | Teleponnya belum ditutup saat kartu "Penyewaan tercatat" muncul, dan
+ | pertanyaan berikutnya selalu sama: "bayarnya ke mana?".
+ |
+ | Sebelum seksi ini ada, jawabannya menuntut admin membuka halaman detail di
+ | tab lain, atau mengetik nomor rekening dari ingatan. Yang kedua itu yang
+ | paling mahal: satu digit salah memindahkan uang penyewa ke rekening orang
+ | lain, dan tidak ada yang bisa menariknya kembali.
+ */
+
+test('sesudah simpan, kedua jalur bayar ditawarkan', function () {
+    /*
+     | Yang dicari kalimat SUB-nya, bukan judul "Bantu bayar".
+     |
+     | Judulnya juga tertulis sebagai komentar di blok <style> halaman ini —
+     | dan blok itu selalu ikut terkirim. Penjaga versi pertama memakai judul
+     | itu dan karena itu LULUS walau seluruh seksinya tidak tergambar; yang
+     | dicocokkannya komentar CSS.
+     */
+    sewaBaruTersimpan()
+        ->assertSee('dari sini, tanpa pindah halaman')
+        ->assertSee('Transfer bank')
+        ->assertSee('Lewat DOKU');
+});
+
+test('nomor rekening datang dari Orcha, tidak diketik di lemon', function () {
+    /*
+     | Dua salinan nomor rekening adalah dua nomor yang bisa berbeda, dan yang
+     | membacakannya lewat telepon tidak punya cara tahu mana yang benar.
+     |
+     | Dibuktikan dengan MENGUBAH nomornya di Orcha: kalau lemon menyimpan
+     | salinannya sendiri, yang tergambar tetap nomor lama.
+     */
+    sewaBaruTersimpan(['pembayaran' => [
+        'atas_nama' => 'PT ASTHANA CIPTA MANDIRI',
+        'rekening_admin' => ['bank' => 'BCA', 'nomor' => '8880001111', 'atas_nama' => null],
+    ]])
+        ->call('pilihCara', 'transfer')
+        ->assertSee('8880001111')
+        ->assertSee('BCA')
+        ->assertDontSee('1370027110804');
+});
+
+test('nama penerima diturunkan, bukan ditulis ulang di rekening', function () {
+    // rekening_admin.atas_nama sengaja null di Orcha. Yang berlaku nama yang
+    // sudah dipakai kwitansi dan surel tagihan — satu nama untuk satu
+    // rekening.
+    sewaBaruTersimpan(['pembayaran' => [
+        'atas_nama' => 'PT NAMA LAIN',
+        'rekening_admin' => ['bank' => 'Bank Mandiri', 'nomor' => '1370027110804', 'atas_nama' => null],
+    ]])
+        ->call('pilihCara', 'transfer')
+        ->assertSee('PT NAMA LAIN');
+});
+
+test('DOKU yang mati menghilangkan jalurnya, transfer tetap ada', function () {
+    /*
+     | Tombol yang pasti gagal lebih buruk daripada tombol yang tidak ada:
+     | admin yang menekannya sambil berbicara di telepon mendapat galat yang
+     | tidak bisa ia jelaskan kepada penyewa.
+     */
+    sewaBaruTersimpan(['doku' => ['aktif' => false, 'metode' => []]])
+        ->assertSee('Transfer bank')
+        ->assertDontSee('Lewat DOKU');
+});
+
+test('tanpa rekening di Orcha, jalur transfer hilang dan DOKU tetap ada', function () {
+    sewaBaruTersimpan(['pembayaran' => ['atas_nama' => 'PT ASTHANA CIPTA MANDIRI']])
+        ->assertSee('Lewat DOKU')
+        ->assertDontSee('Transfer bank');
+});
+
+test('tanpa keduanya seksinya hilang, pesanannya TETAP tercatat', function () {
+    /*
+     | Orcha tak terjangkau berarti rekening dan daftar channel sama-sama
+     | kosong. Panel berbingkai tanpa isi terbaca sebagai fitur rusak — dan
+     | yang penting di layar itu justru hal lain: pesanannya SUDAH tersimpan,
+     | dan kodenya harus tetap terbaca.
+     */
+    sewaBaruTersimpan([
+        'doku' => ['aktif' => false, 'metode' => []],
+        'pembayaran' => ['atas_nama' => 'PT ASTHANA CIPTA MANDIRI'],
+    ])
+        // Kalimat sub-nya lagi, bukan judulnya — lihat uji pertama seksi ini.
+        ->assertDontSee('dari sini, tanpa pindah halaman')
+        ->assertSee('SK-2612-ABC123');
+});
+
+test('pesan WhatsApp transfer menyebut rekening, kode, dan menyebut angkanya PERKIRAAN', function () {
+    /*
+     | Yang dihitung Orcha memang perkiraan — belum termasuk BBM, tol, parkir,
+     | dan tiket masuk. Menyebutnya "total yang harus ditransfer" lewat
+     | WhatsApp membuat selisih di akhir sewa jadi tuduhan menaikkan harga,
+     | dan yang menanggungnya admin yang sama.
+     */
+    $pesan = sewaBaruTersimpan()->instance()->pesanTransfer();
+
+    expect($pesan)->toContain('1370027110804')
+        ->and($pesan)->toContain('PT ASTHANA CIPTA MANDIRI')
+        ->and($pesan)->toContain('SK-2612-ABC123')
+        ->and($pesan)->toContain('Perkiraan total')
+        ->and($pesan)->toContain('Rp 350.000');
+});
+
+test('pilihan VA atau QRIS ikut dikirim ke Orcha', function () {
+    // Inti permintaannya: "jika dengan doku maka ada pilihan lagi mau dengan
+    // VA atau QRIS". Daftarnya datang dari Orcha, mengikuti yang dinyalakan
+    // di dasbor DOKU — tidak disalin ke lemon.
+    sewaBaruTersimpan([], [
+        '*/api/v1/penyewaan/31/bayar-doku' => Http::response(['data' => [
+            'url' => 'https://pay.doku.test/x', 'nominal_teks' => 'Rp 350.000',
+            'metode_label' => 'QRIS', 'jenis_label' => 'Uang muka',
+        ]]),
+    ])
+        ->call('pilihCara', 'doku')
+        ->assertSee('Virtual Account Mandiri')
+        ->assertSee('QRIS')
+        ->set('bantuMetode', 'QRIS')
+        ->call('buatkanTagihan');
+
+    $isi = collect(Http::recorded())
+        ->first(fn ($p) => str_contains($p[0]->url(), 'bayar-doku'))[0]->data();
+
+    expect($isi['metode'])->toBe('QRIS')
+        ->and($isi['jenis'])->toBe('dp');
+});
+
+test('metode kosong TIDAK dikirim — penyewa memilih sendiri di halaman DOKU', function () {
+    /*
+     | Kosong bukan kelalaian: yang menjawab "terserah" tetap harus bisa
+     | dibuatkan, dan ia menerima halaman DOKU biasa berisi seluruh channel
+     | yang aktif. Mengirim metode kosong ke Orcha berarti 422 — daftar
+     | channel-nya divalidasi 'in:'.
+     */
+    sewaBaruTersimpan([], [
+        '*/api/v1/penyewaan/31/bayar-doku' => Http::response(['data' => ['url' => 'https://pay.doku.test/x']]),
+    ])
+        ->call('pilihCara', 'doku')
+        ->call('buatkanTagihan');
+
+    $isi = collect(Http::recorded())
+        ->first(fn ($p) => str_contains($p[0]->url(), 'bayar-doku'))[0]->data();
+
+    expect($isi)->not->toHaveKey('metode');
+});
+
+test('sebagian tanpa nominal ditolak SEBELUM Orcha dihubungi', function () {
+    /*
+     | Dijaga di lemon juga, walau Orcha menolaknya sendiri: penolakan Orcha
+     | datang sebagai toast sesudah satu perjalanan jaringan, dan admin yang
+     | sedang berbicara di telepon membacanya sebagai "sistemnya bermasalah".
+     | Yang di sini menempel pada isiannya dan muncul tanpa ada yang menunggu.
+     */
+    sewaBaruTersimpan()
+        ->call('pilihCara', 'doku')
+        ->set('bantuJenis', 'sebagian')
+        ->set('bantuNominal', '500')
+        ->call('buatkanTagihan')
+        ->assertHasErrors('bantuNominal');
+
+    Http::assertNotSent(fn ($p) => str_contains($p->url(), 'bayar-doku'));
+});
+
+test('tautan yang jadi tergambar sebagai teks yang bisa disalin', function () {
+    /*
+     | Yang dikirim admin ke penyewa adalah TAUTANNYA, lewat percakapan yang
+     | sedang berjalan. Tombol yang membuka halaman di tab admin tidak
+     | menolong sama sekali.
+     */
+    sewaBaruTersimpan([], [
+        '*/api/v1/penyewaan/31/bayar-doku' => Http::response(['data' => [
+            'url' => 'https://pay.doku.test/abc123', 'nominal_teks' => 'Rp 350.000',
+            'metode_label' => 'Virtual Account Mandiri', 'jenis_label' => 'Uang muka',
+        ]]),
+    ])
+        ->call('pilihCara', 'doku')
+        ->call('buatkanTagihan')
+        ->assertSee('https://pay.doku.test/abc123')
+        ->assertSee('Rp 350.000')
+        ->assertSee('Virtual Account Mandiri');
+});
+
+test('Orcha menolak: panelnya TETAP terbuka dan alasannya dikabarkan', function () {
+    // Ditutup, admin kehilangan pilihan yang baru saja ia sepakati lewat
+    // telepon — dan harus menanyakannya ulang.
+    sewaBaruTersimpan([], [
+        '*/api/v1/penyewaan/31/bayar-doku' => Http::response(
+            ['pesan' => 'Pesanan ini sudah lunas.'], 422
+        ),
+    ])
+        ->call('pilihCara', 'doku')
+        ->call('buatkanTagihan')
+        ->assertSet('bantuCara', 'doku')
+        ->assertSet('tagihanBantu', [])
+        ->assertDispatched('toast-error');
+});
+
+test('menekan jalur yang sama lagi menutup panelnya', function () {
+    // Panel yang hanya bisa dibuka memaksa admin menggulir melewatinya setiap
+    // kali ia salah tekan.
+    sewaBaruTersimpan()
+        ->call('pilihCara', 'transfer')
+        ->assertSet('bantuCara', 'transfer')
+        ->call('pilihCara', 'transfer')
+        ->assertSet('bantuCara', '');
+});
+
+test('catat satu lagi membuang tagihan dan pilihan bayar yang lama', function () {
+    /*
+     | Tanpa ini, tautan bayar milik pesanan SEBELUMNYA masih tergambar saat
+     | pesanan berikutnya dicatat — dan admin mengirimkannya ke penyewa yang
+     | salah. Uangnya masuk ke tagihan orang lain.
+     */
+    sewaBaruTersimpan([], [
+        '*/api/v1/penyewaan/31/bayar-doku' => Http::response(['data' => ['url' => 'https://pay.doku.test/x']]),
+    ])
+        ->call('pilihCara', 'doku')
+        ->set('bantuMetode', 'QRIS')
+        ->call('buatkanTagihan')
+        ->call('lagi')
+        ->assertSet('tagihanBantu', [])
+        ->assertSet('bantuCara', '')
+        ->assertSet('bantuMetode', '')
+        ->assertDontSee('https://pay.doku.test/x');
 });

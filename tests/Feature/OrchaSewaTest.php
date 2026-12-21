@@ -3092,6 +3092,64 @@ test('tautan bayar dibuatkan lewat Orcha, dan URL-nya tergambar untuk DISALIN', 
         && $r['jenis'] === 'dp');
 });
 
+test('halaman detail menawarkan VA atau QRIS, sama seperti layar Catat Sewa', function () {
+    /*
+     | Dua layar yang menagih hal yang sama dengan pilihan yang berbeda adalah
+     | dua layar yang akan menyimpang diam-diam — dan admin yang berpindah di
+     | antaranya mengira salah satunya rusak.
+     |
+     | Daftarnya datang dari Orcha, mengikuti yang dinyalakan di dasbor DOKU.
+     | Disalin ke lemon, daftarnya basi tanpa satu baris kode pun berubah, dan
+     | admin menjanjikan cara bayar yang halaman DOKU sendiri tidak tawarkan.
+     */
+    Http::fake([
+        '*/bayar-doku' => Http::response(['data' => ['url' => 'https://bayar.example/x']]),
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        '*/rujukan*' => Http::response(['data' => [
+            'doku' => ['aktif' => true, 'metode' => [
+                ['kode' => 'QRIS', 'label' => 'QRIS (semua e-wallet & m-banking)'],
+            ]],
+        ]]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaFormulirTautan')
+        ->assertSee('QRIS (semua e-wallet & m-banking)')
+        ->set('tautanMetode', 'QRIS')
+        ->call('buatkanTautan');
+
+    Http::assertSent(fn ($r) => str_contains($r->url(), 'bayar-doku') && $r['metode'] === 'QRIS');
+});
+
+test('cara bayar kosong TIDAK dikirim dari halaman detail', function () {
+    // Yang menjawab "terserah" tetap harus bisa dibuatkan: daftar channel
+    // divalidasi 'in:' di Orcha, jadi metode kosong berarti 422.
+    Http::fake([
+        '*/bayar-doku' => Http::response(['data' => ['url' => 'https://bayar.example/x']]),
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaFormulirTautan')
+        ->call('buatkanTautan');
+
+    /*
+     | assertNotSent, BUKAN assertSent dengan klausa "atau".
+     |
+     | Bentuk pertamanya begini: assertSent(fn ($r) => ! str_contains(url,
+     | 'bayar-doku') || ! array_key_exists('metode', …)). Ia lulus walau
+     | metode kosong ikut terkirim — permintaan rujukan dan permintaan detail
+     | sama-sama mencocoki klausa pertamanya, dan assertSent cukup SATU yang
+     | cocok. Terbukti lolos dari mutasi yang mencabut penjaganya.
+     */
+    Http::assertNotSent(fn ($r) => str_contains($r->url(), 'bayar-doku')
+        && array_key_exists('metode', (array) $r->data()));
+});
+
 test('nominal "sebagian" yang melebihi sisa ditahan SEBELUM menembak Orcha', function () {
     /*
      | Penolakan Orcha datang sebagai toast sesudah satu perjalanan
