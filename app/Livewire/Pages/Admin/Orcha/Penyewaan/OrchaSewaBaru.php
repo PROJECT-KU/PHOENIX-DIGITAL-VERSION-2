@@ -167,8 +167,9 @@ class OrchaSewaBaru extends Component
             $this->transmisi = $transmisi[0] ?? '';
         }
 
-        if (! in_array($this->satuan, $this->satuanTersedia(), true)) {
-            $this->satuan = $this->satuanTersedia()[0] ?? 'hari';
+        $satuan = $this->satuanTersedia();
+        if (! array_key_exists($this->satuan, $satuan)) {
+            $this->satuan = array_key_first($satuan) ?? 'hari';
         }
 
         // Unit yang tidak boleh lepas kunci dipaksa bersopir di layar juga,
@@ -183,22 +184,62 @@ class OrchaSewaBaru extends Component
     }
 
     /**
-     * Satuan yang benar-benar bertarif untuk unit ini.
+     * Satuan sewa yang benar-benar bertarif untuk unit ini — kunci => label.
      *
-     * @return array<int, string>
+     * DISARING lewat daftar satuan Orcha, bukan diambil mentah dari tabel
+     * tarif unitnya. Tabel itu memuat lebih dari satuan: 'luar_kota' dan
+     * 'sopir_per_hari' adalah biaya yang MENUMPANG pada satuan yang dipilih
+     * (ongkos keluar kota, upah sopir per hari), bukan cara menyewa.
+     *
+     * Dulu seluruh kuncinya ditawarkan, dan akibatnya dua lapis:
+     *   1. Kotak Satuan berisi "sopir_per_hari" — kata mesin, lengkap dengan
+     *      garis bawahnya, di layar yang dipakai sambil menerima telepon.
+     *   2. Memilihnya membuat pesanannya TIDAK BISA DICATAT: Orcha
+     *      memvalidasi satuan dengan in:jam,12jam,hari dan membalas 422,
+     *      begitu pula pratinjau tenggatnya. Alur macet, bukan cuma kurang
+     *      rapi.
+     *
+     * Labelnya pun dari Orcha ("Per jam", "Paket 12 jam", "Per hari (24
+     * jam)"), supaya tidak ada dua daftar kata yang harus dijaga sejajar.
+     *
+     * @return array<string, string>
      */
     public function satuanTersedia(): array
     {
+        $sah = [];
+
+        foreach ($this->rujukan('satuan_sewa') as $kunci => $isi) {
+            $sah[$kunci] = is_array($isi)
+                ? (string) ($isi['label'] ?? $isi['satuan'] ?? $kunci)
+                : (string) $isi;
+        }
+
+        /*
+         | Orcha tidak terjangkau. Borangnya memang tidak akan bisa disimpan
+         | selama itu, tetapi kotak pilih yang KOSONG terbaca sebagai layar
+         | yang rusak — dan satu pilihan yang sah lebih jujur daripada nol.
+         */
+        if ($sah === []) {
+            $sah = ['hari' => 'Per hari (24 jam)'];
+        }
+
         $unit = $this->unitTerpilih();
 
         if (! $unit) {
-            return ['hari'];
+            return array_intersect_key($sah, ['hari' => true]) ?: $sah;
         }
 
-        return collect($unit['tarif'] ?? [])
+        $bertarif = collect($unit['tarif'] ?? [])
             ->filter(fn ($nilai) => filled($nilai))
             ->keys()
-            ->all() ?: ['hari'];
+            ->all();
+
+        // Urutannya ikut Orcha (jam → 12jam → hari), bukan ikut urutan kolom
+        // tarif: yang pertama dipakai sebagai pilihan bawaan saat unitnya
+        // berganti.
+        return array_intersect_key($sah, array_flip($bertarif))
+            ?: array_intersect_key($sah, ['hari' => true])
+            ?: $sah;
     }
 
     public function updatedTanggalMulai(): void

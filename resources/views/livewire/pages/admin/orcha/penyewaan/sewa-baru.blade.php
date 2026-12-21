@@ -280,9 +280,14 @@ Catat Sewa Kendaraan || lemon
 
                                     <div class="col-sm-6">
                                         <label class="dsb-label">Satuan <span class="dsb-wajib">*</span></label>
+                                        {{-- Labelnya, bukan kuncinya. "sopir_per_hari"
+                                             pernah tergambar apa adanya di sini — kata
+                                             mesin lengkap dengan garis bawahnya, di
+                                             layar yang dipakai sambil menerima
+                                             telepon. --}}
                                         <select class="dsb-isian" wire:model.live="satuan">
-                                            @foreach ($satuanPilihan as $s)
-                                                <option value="{{ $s }}" @selected($satuan === $s)>{{ $s }}</option>
+                                            @foreach ($satuanPilihan as $kunci => $label)
+                                                <option value="{{ $kunci }}" @selected($satuan === $kunci)>{{ $label }}</option>
                                             @endforeach
                                         </select>
                                     </div>

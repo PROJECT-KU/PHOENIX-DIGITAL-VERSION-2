@@ -926,6 +926,24 @@ kolom 285px lolos sebagai bersih.
 
   `jumlahLubang` harus 0.
 
+## Borang UBAH pesanan menawarkan satuan tanpa memeriksa tarif unitnya
+
+[RINGAN] resources/views/livewire/pages/admin/orcha/penyewaan/detail.blade.php:784 —
+kotak Satuan di borang ubah memuat ketiga satuan sewa apa adanya, tanpa membuang yang
+tidak bertarif pada unit itu.
+  Munculkan: buka borang ubah pada pesanan bus yang harga_per_jam-nya kosong;
+             "Per jam" tetap ditawarkan.
+  Terjadi:   Orcha membalas 422 "Unit ini tidak disewakan dengan satuan jam."
+             sesudah Simpan ditekan.
+  Seharusnya: disaring seperti di borang catat sewa — lihat
+             OrchaSewaBaru::satuanTersedia().
+  Rugi:      alur tertahan satu putaran. TIDAK ada uang yang salah, dan pesannya
+             sudah menyebutkan sebabnya dengan jelas — itu sebabnya ditunda, bukan
+             dikerjakan sekarang.
+  Catatan:   borang ubah tidak memegang daftar armada (detail pesanan cuma membawa
+             satu unit), jadi penyaringnya butuh satu panggilan /kendaraan lagi atau
+             tarif unit ikut disertakan di /penyewaan/{id}. Yang kedua lebih murah.
+
 ## Rekap pembatalan sewa: yang sengaja BELUM dibangun
 
 - Ekspor CSV/PDF rekapnya. Endpoint `/penyewaan/rekap-pembatalan` sudah mengembalikan
