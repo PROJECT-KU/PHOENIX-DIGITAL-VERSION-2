@@ -229,68 +229,98 @@
            detail.blade.php; sudah pernah terjadi dan terpotret di sana. */
         .sw-bayar-blok .sw-lipat { display: contents; }
 
-        /* Selebar panel, bukan setengahnya: isinya URL yang panjang dan tidak
-           boleh dipaksa membungkus empat baris di kolom sempit. grid-column
-           di luar @media pun aman — pada satu kolom "1 / -1" tetap berarti
-           kolom itu. */
-        .sw-bayar-blok .sw-bantu-jadi {
-            grid-column: 1 / -1; margin-top: 0; padding: 12px 14px; border-radius: 10px;
+        /* ===== Panel hasil: tautan bayar yang sudah jadi =====
+
+           Diminta pemilik proyek 22 Des 2026: "perbaiki tampilannya supaya
+           rapi, menarik, dan clean. pastikan tidak ada space kosong".
+
+           Bentuk sebelumnya empat baris bertumpuk dengan tepi kanan
+           compang-camping: petak kode uniknya berhenti jauh dari tepi panel,
+           kalimatnya berhenti di tempat lain lagi, dan sisanya putih. Yang
+           mengisi ruang itu bukan melebarkan kotaknya melainkan MEMBAGINYA
+           jadi fakta berlabel — auto-fit membuat dua petak atau tiga sama-sama
+           memenuhi barisnya, jadi tidak ada kolom yang menganggur berapa pun
+           isinya.
+
+           Disaring NAMANYA SENDIRI, bukan pembungkus salah satu layar. Blok
+           hasil di halaman Bantu bayar berdiri di luar .sw-bayar-blok, dan
+           rule yang bersandar padanya berlaku di satu layar lalu diam-diam
+           tidak berlaku di layar lain — sudah terjadi sekali, terukur sebagai
+           tumpangTindih=1 di 768 dan 1280.
+
+           grid-column: 1 / -1 — di Catat Sewa induknya kisi dua kolom. Pada
+           induk satu kolom "1 / -1" tetap berarti kolom itu, jadi aman di
+           halaman Bantu bayar yang induknya blok biasa. */
+        .sw-hasil-tautan {
+            grid-column: 1 / -1;
+            display: grid; gap: 10px;
+            padding: 12px 14px; border-radius: 14px;
             background: #f0fdf4; border: 1px solid #bbf7d0;
         }
-        .sw-bayar-blok .sw-bantu-url {
-            margin-top: 8px; padding: 8px 10px; border-radius: 8px;
-            background: #fff; border: 1px solid var(--dsb-tepi);
-            font-size: .82rem; word-break: break-all; font-family: ui-monospace, monospace;
+        .sw-hasil-kepala { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .sw-hasil-untuk { font-size: .8rem; color: #2f7152; }
+
+        .sw-hasil-rak {
+            display: grid; gap: 8px;
+            grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
         }
-        /* flex-wrap, bukan dua kolom tetap: di lebar ponsel tautan dan tombol
-           tidak muat sebaris, dan tombol yang menyusut di bawah 44px tidak
-           lagi bisa ditekan dengan ibu jari. Membungkus adalah jawabannya,
-           bukan mengecilkan. 18rem sebagai basis tautan supaya ia yang
-           mengalah lebih dulu — tombolnya tidak pernah ikut menyusut. */
-        .sw-bayar-blok .sw-jadi-baris {
-            display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px;
+        .sw-hasil-rak .petak {
+            display: flex; flex-direction: column; gap: 1px; min-width: 0;
+            padding: 8px 11px; border: 1px solid #d9eee4; border-radius: 11px; background: #fff;
         }
-        .sw-bayar-blok .sw-jadi-baris .sw-bantu-url { flex: 1 1 18rem; min-width: 0; margin-top: 0; }
-        /* 0 1 auto + min-width:0, BUKAN 0 0 auto.
-
-           Sejak deret tombolnya berisi DUA tombol (Salin tautan + WhatsApp),
-           lebar alaminya melewati panel di 390px — dan karena ia dilarang
-           menyusut, yang terjadi bukan membungkus melainkan tombol kedua
-           TERPOTONG tepi panel. Terlihat di tangkapan 390, dan TIDAK terlihat
-           di ketujuh angka: lebar dokumennya tidak ikut melebar, dan tidak ada
-           teks yang bertindihan. Boleh menyusut berarti ia turun ke lebar
-           tombol terlebarnya, lalu isinya membungkus ke baris berikutnya —
-           tombolnya sendiri tidak pernah ikut mengecil karena flex-wrap
-           menempatkan yang tidak muat ke baris baru, bukan memampatkannya. */
-        .sw-bayar-blok .sw-jadi-baris .sw-bantu-aksi { flex: 0 1 auto; min-width: 0; margin: 0; }
-
-        /* ===== Blok hasil: tautan bayar yang sudah jadi =====
-
-           Disaring .sw-hasil-tautan, BUKAN .sw-bayar-blok. Blok hasil di
-           halaman Bantu bayar berdiri di luar pembungkus itu — ia kartu
-           sendiri — jadi rule yang bersandar padanya berlaku di satu layar
-           dan diam-diam tidak berlaku di layar lain. Yang terjadi bukan gaya
-           yang hilang begitu saja: petak kode uniknya runtuh jadi teks biasa
-           yang bertindihan dengan kalimat di sebelahnya, dan kata penahan
-           lebar tombol Salin berhenti tak terlihat lalu TERCETAK DUA KALI.
-           Terukur 22 Des 2026: tumpangTindih=1 di 768 dan 1280.
-
-           Petaknya putih separuh tembus, bukan berwarna: kotak hasil ini
-           hijau di Catat Sewa dan biru di Bantu bayar, dan satu warna pekat
-           yang dipilih di sini pasti salah di salah satunya.
-           Alasan kalimatnya ada di kode-unik.blade.php. */
-        .sw-hasil-tautan .sw-asal-angka {
-            display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px;
-            margin: 8px 0 0; font-size: .8rem; line-height: 1.55;
+        .sw-hasil-rak .lbl {
+            font-size: .62rem; letter-spacing: .05em; text-transform: uppercase;
+            font-weight: 700; color: #2f7152;
         }
-        .sw-hasil-tautan .sw-asal-hitung {
-            padding: 2px 8px; border-radius: 7px; white-space: nowrap;
-            background: rgba(255, 255, 255, .78); border: 1px solid rgba(15, 23, 42, .1);
-            font-weight: 700; font-variant-numeric: tabular-nums;
+        .sw-hasil-rak .nilai {
+            font-size: .9rem; font-weight: 800; color: var(--dsb-tinta);
+            font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+        }
+        .sw-hasil-rak .ket { font-size: .66rem; color: #5f7c6e; }
+        .sw-hasil-rak .is-utama .nilai { color: #14683f; }
+
+        /* Tautannya dan kedua tombolnya DI DALAM satu bilah putih. Tautannya
+           cuma mengisi separuh bilah; tombol yang mengantar alamat yang sama
+           persis itulah isi yang paling pantas menempati sisanya.
+
+           flex: 1 1 12rem + min-width: 0 pada <code> — ia yang mengalah lebih
+           dulu, tombolnya tidak pernah ikut menyusut di bawah target sentuh. */
+        .sw-hasil-bilah {
+            display: flex; align-items: center; gap: 9px;
+            padding: 7px 7px 7px 13px; border-radius: 11px;
+            background: #fff; border: 1px solid #d9eee4;
+        }
+        .sw-hasil-bilah code {
+            flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: .8rem; line-height: 1.55; color: #0f172a;
+        }
+        .sw-hasil-bilah .dsb-tombol { flex: 0 0 auto; }
+
+        /* Di bawah 768 bilahnya menumpuk. Dibiarkan sebaris, tautan 97 huruf
+           menyisakan ±90px untuk dua tombol dan keduanya turun di bawah
+           target sentuh 44px — atau, kalau dilarang menyusut, tombol
+           keduanya TERPOTONG tepi panel. Yang kedua sudah terjadi dan tidak
+           tertangkap satu pun dari tujuh angka: lebar dokumennya tidak ikut
+           melebar dan tidak ada teks yang bertindihan. */
+        @media (max-width: 767.98px) {
+            .sw-hasil-bilah { flex-direction: column; align-items: stretch; padding: 10px 11px; }
+            .sw-hasil-bilah .dsb-tombol { justify-content: center; }
+
+            /* flex: 0 0 auto WAJIB menyertai pembalikan arahnya.
+
+               flex-basis bekerja pada SUMBU UTAMA, dan sumbu utama kolom
+               adalah TINGGI: 12rem yang di meja berarti "lebar awal tautan"
+               berubah jadi "tinggi awal tautan" begitu bilahnya menumpuk.
+               Terpotret 22 Des 2026 sebagai lubang putih ±190px di antara
+               tautan dan tombol Salin — persis ruang kosong yang diminta
+               hilang. Tidak satu pun dari tujuh angka menangkapnya: kotaknya
+               memang berisi teks, jadi ia tidak terhitung wadah kosong. */
+            .sw-hasil-bilah code { flex: 0 0 auto; }
         }
 
         /* Penahan lebar tombol Salin, salinan kedua DENGAN SENGAJA: yang di
-           atas disaring .sw-bayar-blok untuk slip rekening, dan blok hasil
+           atas disaring .sw-bayar-blok untuk slip rekening, dan panel hasil
            tidak selalu ada di dalamnya. Nilainya harus sama persis —
            keterangan lengkap kenapa ia ada di catatan .sw-salin-kata. */
         .sw-hasil-tautan .sw-salin-kata { display: grid; }

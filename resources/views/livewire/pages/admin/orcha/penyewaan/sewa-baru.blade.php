@@ -839,60 +839,7 @@ Catat Sewa Kendaraan || lemon
                                                  yang membuka halaman di tab admin tidak menolong sama
                                                  sekali. --}}
                                             @if ($tagihanBantu)
-                                                {{-- sw-hasil-tautan: kelas yang MENJANGKAU kedua layar.
-
-                                                     Gaya partial di bawahnya tidak bisa bersandar pada
-                                                     .sw-bayar-blok — di halaman Bantu bayar blok hasilnya
-                                                     berdiri di luar pembungkus itu, dan rulenya diam-diam
-                                                     tidak berlaku: petak kode uniknya jadi teks biasa yang
-                                                     bertindihan, dan kata penahan lebar tombol Salin
-                                                     berhenti tak terlihat lalu tercetak dua kali. Terukur,
-                                                     bukan diduga — tumpangTindih=1 di 768 dan 1280. --}}
-                                                <div class="sw-bantu-jadi sw-hasil-tautan"
-                                                    @include('livewire.pages.admin.orcha.penyewaan.partials.salin-alpine')>
-                                                    <strong>Halaman bayarnya siap.</strong>
-                                                    <span>
-                                                        {{ $tagihanBantu['jenis_label'] ?? 'Pembayaran' }}
-                                                        @if ($tagihanBantu['nominal_teks'] ?? null)
-                                                            — menagih {{ $tagihanBantu['nominal_teks'] }}
-                                                        @endif
-                                                        {{-- Titiknya MENEMPEL pada @endif, tanpa baris
-                                                             baru di antaranya: Blade meninggalkan spasi
-                                                             dari pergantian baris, dan terpotret sebagai
-                                                             "… Virtual Account Mandiri ." --}}
-                                                        @if ($tagihanBantu['metode_label'] ?? null)
-                                                            lewat {{ $tagihanBantu['metode_label'] }}@endif.
-                                                    </span>
-
-                                                    @include('livewire.pages.admin.orcha.penyewaan.partials.kode-unik', ['tagihan' => $tagihanBantu])
-
-                                                    @if ($tagihanBantu['url'] ?? null)
-                                                        {{-- Tautannya dan tombol kirimnya SEBARIS: keduanya
-                                                             satu pekerjaan, dan dipisah ke dua baris keduanya
-                                                             meninggalkan lubang — kotak tautan yang melar
-                                                             sendirian ±310px, tombolnya ±560px. --}}
-                                                        <div class="sw-jadi-baris">
-                                                            <div class="sw-bantu-url">{{ $tagihanBantu['url'] }}</div>
-                                                            {{-- Tombol salin BERDIRI SENDIRI, tidak di dalam
-                                                                 @if tautan WhatsApp: penyewa tanpa nomor yang
-                                                                 terbaca tetap harus bisa dikirimi tautannya
-                                                                 lewat percakapan lain, dan di situlah menyalin
-                                                                 jadi satu-satunya jalan. Sebelum ini kotak
-                                                                 tautannya berdiri sendirian tanpa tombol apa
-                                                                 pun pada pesanan tanpa nomor. --}}
-                                                            <div class="sw-bantu-aksi">
-                                                                @include('livewire.pages.admin.orcha.penyewaan.partials.salin-tautan', ['url' => $tagihanBantu['url']])
-
-                                                                @if ($this->tautanWa('Halo, ini tautan untuk membayar sewanya: '.$tagihanBantu['url']))
-                                                                    <a href="{{ $this->tautanWa('Halo, ini tautan untuk membayar sewanya: '.$tagihanBantu['url']) }}"
-                                                                        target="_blank" rel="noopener" class="dsb-tombol is-aman">
-                                                                        <i class="bi bi-whatsapp"></i><span>Kirim lewat WhatsApp</span>
-                                                                    </a>
-                                                                @endif
-                                                            </div>
-                                                        </div>
-                                                    @endif
-                                                </div>
+                                                @include('livewire.pages.admin.orcha.penyewaan.partials.hasil-tautan', ['tagihan' => $tagihanBantu])
                                             @endif
                                         </div>
                                     @endif

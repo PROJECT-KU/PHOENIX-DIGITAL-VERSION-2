@@ -1589,3 +1589,31 @@ Keduanya satu partial untuk dua layar (`partials/kode-unik`, `partials/salin-tau
   Rugi:      tampilan — tapi contoh nyata bahwa tujuh angka nol tidak cukup
   Sudah diperbaiki. Dijaga: "deret tombol di bawah tautan boleh menyusut".
 ```
+
+## Panel hasil dirapikan dan DISATUKAN (22 Des 2026)
+
+Diminta pemilik proyek: "perbaiki tampilannya supaya rapi, menarik, dan clean. pastikan
+tidak ada space kosong".
+
+Bentuk sebelumnya empat baris bertumpuk dengan tepi kanan compang-camping — petak kode
+uniknya berhenti jauh dari tepi panel, kalimatnya berhenti di tempat lain lagi, sisanya
+putih. Yang mengisi ruang itu bukan melebarkan kotaknya melainkan MEMBAGINYA jadi fakta
+berlabel: Yang dibayar / Asalnya / Lewat, `auto-fit` sehingga dua petak atau tiga
+sama-sama memenuhi barisnya. Tautannya dan kedua tombolnya masuk ke SATU bilah putih.
+
+Bentuknya sengaja kembar dengan panel tagihan pendaftaran trip (`.pd-tagihan-rak`): yang
+ditampilkan memang benda yang sama, dan panel itu sudah melewati banyak putaran koreksi.
+
+Sekalian DISATUKAN: sebelum ini kedua layar punya markup hasil sendiri-sendiri untuk data
+yang sama — satu hijau, satu biru, susunannya berbeda — dan itu sudah menyimpang sekali
+diam-diam. Sekarang satu partial `partials/hasil-tautan`.
+
+```
+[SEDANG] bayar-gaya.blade.php — flex-basis <code> jadi TINGGI saat bilahnya menumpuk
+  Munculkan: BUKA PNG 390px sewa-bantu-hidup — ketujuh angka melaporkan BERSIH
+  Terjadi:   flex: 1 1 12rem pada sumbu kolom berarti tinggi awal 12rem; lubang putih
+             ±190px di antara tautan dan tombol Salin
+  Seharusnya: flex: 0 0 auto di dalam @media yang membalik arahnya
+  Rugi:      tampilan — persis "space kosong" yang diminta hilang
+  Sudah diperbaiki. Dijaga: "bilah tautan menumpuk di ponsel".
+```

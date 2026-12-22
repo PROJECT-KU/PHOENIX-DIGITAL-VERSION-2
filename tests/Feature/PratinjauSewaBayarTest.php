@@ -655,8 +655,8 @@ test('tulis pratinjau kartu tuntas beserta Bantu bayar', function (string $nama,
              | keduanya benar-benar IKUT TERUKUR, bukan cuma diuji sebagai
              | potongan HTML — yang diukur ketujuh angka hanya yang tergambar.
              */
-            ->toContain('<span class="sw-asal-hitung">')
-            ->toContain('kode unik 913')
+            ->toContain('<span class="lbl">Asalnya</span>')
+            ->toContain('+ 913')
             ->toContain('Salin tautan');
     } else {
         // Bentuk sebelum tombolnya ditekan: kotak channel dan tombolnya ada,
@@ -1097,8 +1097,8 @@ test('tulis pratinjau tautan bayar', function () {
 
     expect(file_get_contents($dir.'/sewa-tautan.html'))
         ->toContain('bayar.orchajourney.com')
-        ->toContain('<span class="sw-asal-hitung">')
-        ->toContain('kode unik 731')
+        ->toContain('<span class="lbl">Asalnya</span>')
+        ->toContain('+ 731')
         ->toContain('Salin tautan');
 });
 
@@ -1352,11 +1352,12 @@ test('tulis pratinjau tautan DOKU yang sudah hidup saat halaman dibuka', functio
     );
 
     expect(file_get_contents($dir.'/sewa-bantu-hidup.html'))
-        ->toContain('Halaman bayarnya siap.')
+        // Tanpa titik: sejak 22 Des 2026 ia lencana, bukan kalimat.
+        ->toContain('Halaman bayarnya siap')
         ->toContain('https://sandbox.doku.com/checkout/link/hidup')
         ->toContain('Rp 150.417')
         // Asal angkanya dan tombol salinnya ikut terukur, bukan cuma diuji.
-        ->toContain('<span class="sw-asal-hitung">')
-        ->toContain('kode unik 417')
+        ->toContain('<span class="lbl">Asalnya</span>')
+        ->toContain('+ 417')
         ->toContain('Salin tautan');
 });

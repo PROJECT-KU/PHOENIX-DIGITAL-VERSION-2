@@ -5,19 +5,10 @@ Bantu Bayar Sewa || lemon
 <div class="page-heading">
     <style>
         .sw-bantu-halaman .sw-tautan-borang { margin-top: 14px; padding-top: 14px; border-top: 1px solid #eef2f7; }
-        .sw-bantu-halaman .sw-tautan-jadi { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; }
-        .sw-bantu-halaman .sw-tautan-url {
-            margin-top: 7px; padding: 8px 11px; border-radius: 9px;
-            background: #fff; border: 1px solid #e6eaf1;
-            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-            font-size: .76rem; word-break: break-all; line-height: 1.6;
-        }
-        /* Dua tombol SEBARIS, bukan satu tombol dan satu lagi di bawahnya.
-           Keduanya pekerjaan yang sama — mengantar tautannya ke penyewa —
-           dan yang satu dipakai justru saat percakapannya bukan WhatsApp. */
-        .sw-bantu-halaman .sw-tautan-aksi {
-            display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px;
-        }
+        /* Panel hasilnya sendiri digayakan bayar-gaya, satu salinan untuk dua
+           layar. Yang tinggal di sini cuma jaraknya dari borang di atasnya —
+           satu-satunya hal yang memang berbeda antara kedua layar. */
+        .sw-bantu-halaman .sw-hasil-tautan { margin-top: 14px; }
         .sw-bantu-halaman .sw-kaki-borang {
             display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
             margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--dsb-tepi);
@@ -510,40 +501,12 @@ Bantu Bayar Sewa || lemon
 
     {{-- ===== Tautan yang sudah jadi =====
 
-         Tautannya ditampilkan SEBAGAI TEKS yang bisa disalin,
-         bukan cuma tombol "buka". Yang dikirim admin ke penyewa
-         adalah tautannya, lewat percakapan yang sedang berjalan —
-         tombol yang membuka halaman di tab admin tidak menolong
-         sama sekali. --}}
+         Bentuknya SATU partial dengan layar Catat Sewa. Sebelum 22 Des 2026
+         kedua layar punya markup sendiri-sendiri untuk data yang sama — satu
+         hijau, satu biru, susunannya berbeda — dan itu sudah menyimpang
+         sekali diam-diam. --}}
     @if ($tagihanTautan)
-        {{-- sw-hasil-tautan: lihat catatannya di sewa-baru.blade.php. Blok ini
-             BERADA DI LUAR .sw-bayar-blok, dan itu yang membuat gaya partial
-             harus punya kelas sendiri. --}}
-        <div class="orcha-alasan orcha-alasan-tenang sw-tautan-jadi sw-hasil-tautan"
-            @include('livewire.pages.admin.orcha.penyewaan.partials.salin-alpine')>
-            <i class="bi bi-link-45deg"></i>
-            <div>
-                <strong>Halaman bayarnya siap.</strong>
-                @if ($tagihanTautan['nominal_teks'] ?? null)
-                    <span>Menagih {{ $tagihanTautan['nominal_teks'] }}.</span>
-                @endif
-
-                @include('livewire.pages.admin.orcha.penyewaan.partials.kode-unik', ['tagihan' => $tagihanTautan])
-
-                @if ($tagihanTautan['url'] ?? null)
-                    <div class="sw-tautan-url">{{ $tagihanTautan['url'] }}</div>
-                    <div class="sw-tautan-aksi">
-                        @include('livewire.pages.admin.orcha.penyewaan.partials.salin-tautan', ['url' => $tagihanTautan['url']])
-
-                        <a href="{{ $this->tautanWa('Halo, ini tautan untuk membayar sewanya: '.$tagihanTautan['url']) }}"
-                            target="_blank" rel="noopener"
-                            class="dsb-tombol is-aman">
-                            <i class="bi bi-whatsapp"></i><span>Kirim lewat WhatsApp</span>
-                        </a>
-                    </div>
-                @endif
-            </div>
-        </div>
+        @include('livewire.pages.admin.orcha.penyewaan.partials.hasil-tautan', ['tagihan' => $tagihanTautan])
     @endif
         @endif
             </div>

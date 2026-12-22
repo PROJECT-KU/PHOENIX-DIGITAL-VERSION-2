@@ -1932,14 +1932,21 @@ test('tautan yang sudah jadi sebaris dengan tombol kirimnya', function () {
     /*
      | Dipisah ke dua baris, keduanya meninggalkan lubang: kotak tautan yang
      | melar sendirian menyisakan ±310px putih di kanannya pada 1280, dan
-     | tombol WhatsApp di baris berikutnya ±560px. Terukur sesudah disatukan:
-     | tombolnya 1px dari tepi dalam blok, tingginya 44px (target sentuh),
-     | dan di 390 ia MEMBUNGKUS ke baris sendiri alih-alih menyusut.
+     | tombol WhatsApp di baris berikutnya ±560px.
+     |
+     | Sejak 22 Des 2026 ketiganya duduk DI DALAM satu bilah putih
+     | (.sw-hasil-bilah), bentuk yang sama dengan panel tagihan pendaftaran
+     | trip. <code> yang boleh mengalah duluan (flex-basis 12rem + min-width:0)
+     | adalah yang menahan tombolnya tidak ikut menyusut di bawah target
+     | sentuh.
      */
-    expect(sumberGayaBayar())->toMatch(
-        '/\.sw-bayar-blok \.sw-jadi-baris\s*\{[^}]*display:\s*flex[^}]*flex-wrap:\s*wrap/s',
-        'Baris tautan tidak lagi membungkus — di ponsel tombolnya ikut menyusut.'
-    );
+    expect(sumberGayaBayar())
+        ->toMatch('/\.sw-hasil-bilah\s*\{[^}]*display:\s*flex/s')
+        ->toMatch('/\.sw-hasil-bilah code\s*\{[^}]*min-width:\s*0/s')
+        // Tombolnya TIDAK boleh menyusut: itu yang membedakannya dari <code>.
+        ->toMatch('/\.sw-hasil-bilah \.dsb-tombol\s*\{[^}]*flex:\s*0 0 auto/s')
+        // Dan di bawah 768 bilahnya MENUMPUK, bukan memampatkan isinya.
+        ->toMatch('/\.sw-hasil-bilah\s*\{\s*flex-direction:\s*column/s');
 
     sewaBaruTersimpan([], [
         '*/api/v1/penyewaan/31/bayar-doku' => Http::response(['data' => [
@@ -1949,7 +1956,7 @@ test('tautan yang sudah jadi sebaris dengan tombol kirimnya', function () {
         ->call('pilihCara', 'doku')
         ->set('bantuMetode', 'QRIS')
         ->call('buatkanTagihan')
-        ->assertSee('class="sw-jadi-baris"', false)
+        ->assertSee('class="sw-hasil-bilah"', false)
         ->assertSee('https://pay.doku.test/abc');
 });
 
@@ -2032,16 +2039,19 @@ test('kode unik disebut, bukan dilebur diam-diam ke dalam angka yang ditagih', f
         ->html();
 
     expect($html)
-        // Tag pembuka yang LENGKAP: lihat catatan di penjaga berikutnya.
-        ->toContain('<span class="sw-asal-hitung">')
+        // Petak berlabel, bukan kalimat: label dan keterangannya yang
+        // menjadikannya fakta, dan tag pembuka yang LENGKAP jadi jarumnya —
+        // lihat catatan di penjaga berikutnya.
+        ->toContain('<span class="lbl">Asalnya</span>')
         // Totalnya tetap disebut — itu angka yang benar-benar ditransfer.
         ->toContain('Rp 105.824')
         // Dan asalnya, dua bagian, terbaca terpisah.
         ->toContain('Rp 105.000')
-        ->toContain('kode unik 824')
-        // Kalimat yang mencegah pembulatan. Potongan pendek, supaya penjaga
+        ->toContain('+ 824')
+        // Keterangan yang mencegah pembulatan. Potongan pendek, supaya penjaga
         // ini merah saat ARTINYA hilang — bukan saat barisnya dirapikan.
-        ->toContain('harus persis');
+        ->toContain('jangan dibulatkan')
+        ->toContain('angka ini persis');
 });
 
 test('kode unik tidak dikarang saat Orcha tidak mengirimnya', function () {
@@ -2076,7 +2086,7 @@ test('kode unik tidak dikarang saat Orcha tidak mengirimnya', function () {
      | hijau atau merah karena gayanya, bukan karena yang tergambar.
      */
     expect($html)->toContain('https://pay.doku.test/abc')
-        ->not->toContain('<span class="sw-asal-hitung">');
+        ->not->toContain('<span class="lbl">Asalnya</span>');
 });
 
 test('tautan bayar punya tombol salin, dan tombol itu tidak bergantung nomor WhatsApp', function () {
@@ -2141,25 +2151,40 @@ test('gaya blok hasil disaring kelasnya sendiri, bukan pembungkus satu layar', f
      */
     $gaya = sumberGayaBayar();
 
-    expect($gaya)->toMatch('/\.sw-hasil-tautan \.sw-asal-angka\s*\{[^}]*display:\s*flex/s')
+    expect($gaya)->toMatch('/\.sw-hasil-tautan\s*\{[^}]*background:\s*#f0fdf4/s')
+        ->toMatch('/\.sw-hasil-rak\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fit/s')
         ->toMatch('/\.sw-hasil-tautan \.sw-salin-kata\s*\{[^}]*display:\s*grid/s')
         // visibility:hidden, BUKAN display:none — ruang yang ditempatinya
         // adalah satu-satunya alasan kata itu dirender.
         ->toMatch('/\.sw-hasil-tautan \.sw-salin-ukur\s*\{[^}]*visibility:\s*hidden/s')
         ->not->toMatch('/\.sw-hasil-tautan \.sw-salin-ukur\s*\{[^}]*display:\s*none/s');
 
-    // Dan kelas itu benar-benar dipakai KEDUA layar. Tanpa bagian ini,
-    // gayanya bisa benar sementara satu layar tidak pernah memakainya.
+    // Dan panel itu benar-benar dipakai KEDUA layar, dari SATU berkas.
+    // Tanpa bagian ini gayanya bisa benar sementara salah satu layar
+    // menggambar bentuknya sendiri lagi — persis keadaan sebelum 22 Des 2026.
+    $partial = file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/penyewaan/partials/hasil-tautan.blade.php'
+    ));
+
+    expect(preg_replace('/\{\{--.*?--\}\}/s', '', $partial))
+        ->toContain('class="sw-hasil-tautan"')
+        ->toContain('class="sw-hasil-rak"')
+        ->toContain('class="sw-hasil-bilah"');
+
     foreach (['sewa-baru', 'bantu-bayar'] as $layar) {
         $isi = file_get_contents(
             resource_path("views/livewire/pages/admin/orcha/penyewaan/{$layar}.blade.php")
         );
 
-        expect(preg_replace('/\{\{--.*?--\}\}/s', '', $isi))->toContain('sw-hasil-tautan');
+        $tanpaKomentar = preg_replace('/\{\{--.*?--\}\}/s', '', $isi);
+
+        expect($tanpaKomentar)->toContain('partials.hasil-tautan')
+            // Dan TIDAK menggambar bentuknya sendiri di samping partial itu.
+            ->not->toContain('Halaman bayarnya siap');
     }
 });
 
-test('deret tombol di bawah tautan boleh menyusut, supaya tidak terpotong tepi panel', function () {
+test('bilah tautan menumpuk di ponsel, supaya tombolnya tidak terpotong tepi panel', function () {
     /*
      | Cacat yang LOLOS dari ketujuh angka dan ketahuan dari PNG-nya.
      |
@@ -2176,12 +2201,26 @@ test('deret tombol di bawah tautan boleh menyusut, supaya tidak terpotong tepi p
      */
     $gaya = sumberGayaBayar();
 
+    // @media max-width 767.98 yang memuat .sw-hasil-bilah column. Dicocokkan
+    // sebagai satu blok supaya aturan yang dipindah keluar dari @media —
+    // yang akan menumpuk bilahnya di SEMUA lebar — ikut tertangkap.
     expect($gaya)->toMatch(
-        '/\.sw-bayar-blok \.sw-jadi-baris \.sw-bantu-aksi\s*\{[^}]*flex:\s*0 1 auto/s'
+        '/@media \(max-width: 767\.98px\)\s*\{[^@]*\.sw-hasil-bilah\s*\{[^}]*flex-direction:\s*column/s'
     )
-        // min-width:0 menyertainya: tanpa itu min-width:auto pada anak flex
-        // menahan lebarnya di max-content, dan "boleh menyusut" jadi tidak
-        // berarti apa-apa — jebakan yang sama persis dengan gulirMendatar.
-        ->toMatch('/\.sw-bayar-blok \.sw-jadi-baris \.sw-bantu-aksi\s*\{[^}]*min-width:\s*0/s')
-        ->not->toMatch('/\.sw-bayar-blok \.sw-jadi-baris \.sw-bantu-aksi\s*\{[^}]*flex:\s*0 0 auto/s');
+        // Dan di lebar meja ia TETAP sebaris.
+        ->toMatch('/\.sw-hasil-bilah\s*\{[^}]*align-items:\s*center/s')
+        /*
+         | Pasangan wajib pembalikan arah, dan cacat nyata yang sudah
+         | terpotret 22 Des 2026.
+         |
+         | flex-basis bekerja pada SUMBU UTAMA, dan sumbu utama kolom adalah
+         | TINGGI. 12rem yang di meja berarti "lebar awal tautan" berubah jadi
+         | "tinggi awal tautan" begitu bilahnya menumpuk — lubang putih ±190px
+         | di antara tautan dan tombol Salin, persis ruang kosong yang diminta
+         | pemilik proyek dihilangkan. Tujuh angka melaporkan BERSIH: kotaknya
+         | berisi teks, jadi ia tidak terhitung wadah kosong.
+         */
+        ->toMatch(
+            '/@media \(max-width: 767\.98px\)\s*\{[^@]*\.sw-hasil-bilah code\s*\{[^}]*flex:\s*0 0 auto/s'
+        );
 });

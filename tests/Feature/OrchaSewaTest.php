@@ -4880,11 +4880,12 @@ test('halaman Bantu bayar menyebut asal angkanya: pokok + kode unik', function (
 
     // Tag pembuka LENGKAP, bukan nama kelasnya saja: gaya layar ini inline di
     // <body>, jadi nama kelas apa pun selalu muncul lebih dulu di <style>.
-    expect($html)->toContain('<span class="sw-asal-hitung">')
+    expect($html)->toContain('<span class="lbl">Asalnya</span>')
         ->toContain('Rp 150.417')   // yang benar-benar ditransfer
         ->toContain('Rp 150.000')   // pokoknya
-        ->toContain('kode unik 417')
-        ->toContain('harus persis');
+        ->toContain('+ 417')
+        ->toContain('jangan dibulatkan')
+        ->toContain('angka ini persis');
 });
 
 test('halaman Bantu bayar tidak mengarang kode unik yang tidak dikirim Orcha', function () {
@@ -4906,7 +4907,7 @@ test('halaman Bantu bayar tidak mengarang kode unik yang tidak dikirim Orcha', f
         ->html();
 
     expect($html)->toContain('https://sandbox.doku.com/checkout/link/hidup')
-        ->not->toContain('<span class="sw-asal-hitung">');
+        ->not->toContain('<span class="lbl">Asalnya</span>');
 });
 
 test('tautan bayar di halaman Bantu bayar punya tombol salinnya sendiri', function () {
@@ -4933,6 +4934,6 @@ test('tautan bayar di halaman Bantu bayar punya tombol salinnya sendiri', functi
         // Yang disalin TAUTANNYA, bukan pesan lain atau nomor rekening.
         ->toContain("salin('https:\\/\\/sandbox.doku.com\\/checkout\\/link\\/hidup')")
         ->toContain('Salin tautan')
-        // Keduanya dalam satu baris tombol, bukan bertumpuk.
-        ->toContain('class="sw-tautan-aksi"');
+        // Keduanya duduk di dalam bilah tautannya, bukan di baris sendiri.
+        ->toContain('class="sw-hasil-bilah"');
 });
