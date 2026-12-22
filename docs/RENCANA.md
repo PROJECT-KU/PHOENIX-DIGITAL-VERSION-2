@@ -1185,18 +1185,49 @@ Menggabungkan master harga sewa dengan master harga RAB; menebak vendor otomatis
 dipilih tetap admin — unit lebih baru, sopir yang sudah dikenal, dan vendor yang membalas
 cepat tidak punya kolom di tabel mana pun); dan menghitung untung dari baris riwayat.
 
-### BELUM dikerjakan — layar pengelola harga vendor di lemon
+### Layar pengelola vendor sewa di lemon — SELESAI 22 Des 2026
 
-Orcha sudah punya jalurnya penuh (`/vendor-sewa` CRUD, `/vendor-sewa/{id}/harga`,
-`/vendor-sewa/unit/{kendaraan}`), tetapi **lemon belum punya layarnya**. Akibatnya hari ini
-daftar "Vendor yang punya unit ini" hanya bisa terisi dari RIWAYAT — admin belum bisa
-mendaftarkan "vendor B punya Xpander Rp 300.000/hari" dari mana pun.
+Orcha sudah punya jalurnya penuh sejak putaran sebelumnya, tetapi lemon belum punya
+layarnya — sehingga "Vendor yang punya unit ini" hanya bisa terisi dari RIWAYAT, dan
+"vendor B punya Xpander Rp 300.000/hari" tidak bisa didaftarkan dari mana pun.
 
-Yang perlu dibuat: `app/Livewire/Pages/Admin/Orcha/VendorSewa/{OrchaVendorSewaList,
-OrchaVendorSewaForm,OrchaVendorSewaDetail}.php` berikut Blade-nya, dan panel "Vendor yang
-punya unit ini" di layar Armada yang memanggil `/vendor-sewa/unit/{kendaraan}`. Layar
-Armada tetap HANYA harga jual kita — permintaan pemilik proyek: "layar armada itu harga
-dari kita, untuk harga dari vendor dibuat fitur sendiri".
+Yang dibuat, sebagai fitur tersendiri (bukan cabang dari daftar Vendor RAB):
+
+- `Admin/Orcha/VendorSewa/{OrchaVendorSewaList,OrchaVendorSewaDetail}.php` +
+  `Concerns/MenyuntingVendorSewa.php`, rute `admin.orcha.vendor-sewa[.detail]`, dan butir
+  sidebar **di bawah Armada** — bukan di bawah Vendor. Keduanya mengurus UNIT: Armada
+  menyimpan harga yang kita JUAL, Vendor Sewa menyimpan harga yang kita BAYAR untuk unit
+  yang sama. Dipasang di bawah "Vendor", ia akan terbaca sebagai penyaringan dari daftar
+  itu, padahal isinya orang yang berbeda dan tabel yang berbeda di Orcha.
+- Alamatnya `vendor-sewa`, BUKAN `vendor/sewa`: yang kedua ditelan `/vendor/{vendor}` —
+  "sewa" terbaca sebagai id vendor, dan halamannya 404 tanpa petunjuk sebabnya.
+- Layar menyebut sendiri bedanya dengan dua layar tetangganya, karena tanpa kalimat itu
+  harga vendor akan diketik di layar Armada — dan di sana ia tersimpan sebagai harga JUAL,
+  lalu setiap pesanan untuk unit itu dijual seharga modalnya.
+- Awalan kelas CSS `vsw-`, diperiksa belum dipakai di seluruh `resources/views` sebelum
+  ditulis. Pelajaran dari panel pilihan vendor: tabrakan nama kelas bukan galat melainkan
+  keterangan yang rata kanan, dan satu-satunya cara menemukannya mengukur
+  `getComputedStyle`.
+- Ketiga pembaca nomor kontak (`nomorDari`/`nomorWa`/`nomorJanggal`) ditarik ke trait
+  bersama `Orcha/Concerns/MembacaNomorKontak`. Menyalinnya berarti dua layar membaca nomor
+  dengan dua pola, dan yang berselisih di situ bukan tampilan melainkan KE NOMOR MANA
+  tombol WhatsApp-nya menelepon.
+
+Di sisi Orcha ditambahkan saringan `status=aktif|nonaktif` dan `tanpa_unit=1` plus
+`meta.ringkas.provinsi` (komit `a51f3ac`): angka ringkas yang tidak bisa ditekan adalah
+jebakan, dan saringan wilayah yang harus diketik persis akan salah eja sekali lalu
+memulangkan daftar kosong yang terbaca sebagai "tidak ada vendor di sana".
+
+Tiga cacat tampilan yang lolos tujuh angka dan baru ketahuan saat PNG-nya dibuka:
+kotak "Cari vendor" terdorong turun karena kolom tetangganya lebih tinggi (keterangan
+wilayah dipindah ke bawah grid); keterangan grup tab terpotong ellipsis; dan baris pesanan
+yang cuma tiga butir memakai grid lima kolom milik daftar harga. Probe lubang tegak dan
+probe teks terpotong dijalankan sesudahnya: nol di 390/768/1280 pada kedua tangkapan.
+
+**Masih BELUM dikerjakan:** panel "Vendor yang punya unit ini" di layar **Armada**, yang
+memanggil `/vendor-sewa/unit/{kendaraan}` — arah sebaliknya, dibuka dari unitnya. Jalur
+API-nya sudah ada dan sudah diuji di Orcha; yang belum layarnya. Layar Armada tetap HANYA
+harga jual kita.
 
 ## Yang tersisa dari putaran Bantu bayar
 

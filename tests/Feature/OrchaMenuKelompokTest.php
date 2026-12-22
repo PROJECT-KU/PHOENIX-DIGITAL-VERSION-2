@@ -61,7 +61,10 @@ class OrchaMenuKelompokTest extends TestCase
         // sudah di kas kami tetapi belum terpakai. Tabelnya sudah ada di Orcha
         // sejak November dan selama ini tidak punya satu pun layar yang
         // membacanya.
-        $this->assertCount(30, $rute, 'Jumlah menu Orcha berubah: '.implode(', ', $rute));
+        // 31 sejak Vendor Sewa ditambahkan (22 Des 2026): daftar pemilik armada
+        // beserta harga per unitnya — terpisah dari Vendor, yang memasok
+        // katering, tiket, dan asuransi untuk paket wisata.
+        $this->assertCount(31, $rute, 'Jumlah menu Orcha berubah: '.implode(', ', $rute));
         $this->assertSame(array_unique($rute), $rute, 'Ada menu Orcha yang tercantum dua kali.');
     }
 

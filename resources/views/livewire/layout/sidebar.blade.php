@@ -684,6 +684,19 @@ new class extends Component
                                 // membacanya sebagai satu rangkaian.
                                 ['admin.orcha.pelanggan', 'bi-people', 'Pelanggan'],
                                 ['admin.orcha.armada', 'bi-bus-front', 'Armada'],
+                                /*
+                                 | Vendor Sewa tepat di bawah Armada, bukan di
+                                 | bawah Vendor.
+                                 |
+                                 | Keduanya mengurus UNIT: Armada menyimpan
+                                 | harga yang kita JUAL, Vendor Sewa menyimpan
+                                 | harga yang kita BAYAR untuk unit yang sama.
+                                 | Dipasang di bawah "Vendor", ia akan terbaca
+                                 | sebagai penyaringan dari daftar itu —
+                                 | padahal isinya orang yang berbeda sama
+                                 | sekali, dan tabel yang berbeda di Orcha.
+                                 */
+                                ['admin.orcha.vendor-sewa', 'bi-truck', 'Vendor Sewa'],
                                 // Bertetangga dengan Armada karena keduanya mengurus
                                 // unitnya, bukan penyewaannya: yang satu daftar unit,
                                 // yang satu daftar apa yang diperiksa pada unit itu.

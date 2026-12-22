@@ -57,3 +57,22 @@ function jvSewa(array $ubah = []): array
         'dibuat_pada' => '2026-08-25T09:00:00+07:00',
     ], $ubah);
 }
+
+/**
+ * Admin lengkap TANPA izin akses_orcha.
+ *
+ * Punya role dan EmployeeDetail — keduanya diperlukan, karena pengguna yang
+ * kekurangan salah satunya dialihkan middleware LAIN lebih dulu (302), dan
+ * penjaga izin yang mengujinya lolos hampa: ia tetap "merah" seandainya
+ * izinnya dicabut dari rutenya, tetapi merah karena sebab yang berbeda.
+ */
+function jvAdminTanpaIzin(): User
+{
+    $role = Role::create(['name' => 'uji-tanpa-izin-'.uniqid(), 'description' => 'uji tanpa izin orcha']);
+
+    $user = User::factory()->create(['role_id' => $role->id]);
+    EmployeeDetail::create(['user_id' => $user->id, 'jabatan' => 'Admin', 'nomor_rekening' => '1',
+        'tanggal_lahir' => '1995-01-01', 'phone' => '0812', 'alamat' => 'Yogyakarta']);
+
+    return $user->fresh();
+}

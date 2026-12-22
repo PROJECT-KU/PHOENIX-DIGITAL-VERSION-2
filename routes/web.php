@@ -970,6 +970,24 @@ Route::middleware('permission:akses_orcha')->group(function () {
     Route::get('/admin/orcha/vendor/{vendor}/ubah', \App\Livewire\Pages\Admin\Orcha\Vendor\OrchaVendorForm::class)->name('admin.orcha.vendor.ubah');
     Route::get('/admin/orcha/vendor/{vendor}', \App\Livewire\Pages\Admin\Orcha\Vendor\OrchaVendorDetail::class)->name('admin.orcha.vendor.detail');
 
+    /*
+     | Vendor SEWA — fitur tersendiri, bukan cabang dari /vendor di atas.
+     |
+     | Pemilik proyek memintanya tegas: "untuk vendor dll antara trip dengan
+     | sewa kendaraan sendirikan saja jangan digabungkan". Daftar vendor di
+     | atas memuat katering, tiket masuk, dan asuransi untuk paket wisata;
+     | yang di sini pemilik armada, dan datanya pun tabel yang berbeda di
+     | Orcha (tbl_vendor_sewa).
+     |
+     | Alamatnya 'vendor-sewa', BUKAN 'vendor/sewa': yang kedua akan ditelan
+     | /vendor/{vendor} di baris atas — "sewa" terbaca sebagai id vendor, dan
+     | halamannya galat 404 tanpa petunjuk apa pun tentang sebabnya.
+     */
+    Route::get('/admin/orcha/vendor-sewa', \App\Livewire\Pages\Admin\Orcha\VendorSewa\OrchaVendorSewaList::class)
+        ->name('admin.orcha.vendor-sewa');
+    Route::get('/admin/orcha/vendor-sewa/{vendor}', \App\Livewire\Pages\Admin\Orcha\VendorSewa\OrchaVendorSewaDetail::class)
+        ->name('admin.orcha.vendor-sewa.detail');
+
     Route::get('/admin/orcha/armada', OrchaArmadaList::class)->name('admin.orcha.armada');
     Route::get('/admin/orcha/armada/tambah', OrchaArmadaForm::class)->name('admin.orcha.armada.tambah');
     Route::get('/admin/orcha/armada/{kendaraan}/ubah', OrchaArmadaForm::class)->name('admin.orcha.armada.ubah');

@@ -3,6 +3,7 @@
 namespace App\Livewire\Pages\Admin\Orcha\Vendor\Concerns;
 
 use App\Exceptions\OrchaTidakTerjangkau;
+use App\Livewire\Pages\Admin\Orcha\Concerns\MembacaNomorKontak;
 
 /**
  * Formulir vendor yang dipakai dua layar: daftar dan rincian.
@@ -14,6 +15,14 @@ use App\Exceptions\OrchaTidakTerjangkau;
  */
 trait MenyuntingVendor
 {
+    /*
+     | Ketiga pembaca nomor kontak hidup di trait bersama sejak daftar vendor
+     | SEWA lahir sebagai fitur tersendiri. Keduanya menawarkan tombol
+     | WhatsApp dari kontak yang ditulis bebas, dan dua pola baca yang
+     | berselisih berarti tombol yang menelepon nomor berbeda.
+     */
+    use MembacaNomorKontak;
+
     public bool $tambah = false;
 
     public ?int $sunting = null;
@@ -118,51 +127,6 @@ trait MenyuntingVendor
             'catatan' => trim($this->isian['catatan']) ?: null,
             'aktif' => $this->aktif,
         ];
-    }
-
-    /** Nomor yang bisa ditelepon, diambil dari kontak yang ditulis bebas. */
-    public function nomorDari(?string $kontak): ?string
-    {
-        if (! preg_match('/\d[\d\s().+-]{6,}/', (string) $kontak, $cocok)) {
-            return null;
-        }
-
-        $angka = preg_replace('/\D/', '', $cocok[0]);
-
-        return strlen($angka) >= 7 ? $angka : null;
-    }
-
-    /** Bentuk 62… untuk WhatsApp; 0 di depan DIGANTI, bukan ditempeli. */
-    public function nomorWa(?string $kontak): ?string
-    {
-        $angka = $this->nomorDari($kontak);
-
-        if ($angka === null) {
-            return null;
-        }
-
-        return str_starts_with($angka, '0') ? '62'.substr($angka, 1) : $angka;
-    }
-
-    /**
-     * Nomor yang panjangnya di luar wajar.
-     *
-     * Bukan penolakan — kontaknya memang teks bebas, dan nomor kantor
-     * berbeda panjang dari nomor seluler. Tetapi salah ketik satu digit
-     * tetap tersimpan dengan yakin, dan tombol WhatsApp-nya mengarah ke
-     * nomor orang lain tanpa satu pun tanda. Jadi ditandai, bukan ditolak.
-     */
-    public function nomorJanggal(?string $kontak): bool
-    {
-        $angka = $this->nomorDari($kontak);
-
-        if ($angka === null) {
-            return false;
-        }
-
-        $panjang = strlen($angka);
-
-        return $panjang < 9 || $panjang > 15;
     }
 
     /** Mematikan vendor: barisnya dibaca ulang dari Orcha, bukan dari markah. */
