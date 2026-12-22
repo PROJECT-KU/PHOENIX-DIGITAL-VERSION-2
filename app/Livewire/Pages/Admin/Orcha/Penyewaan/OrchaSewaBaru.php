@@ -618,24 +618,6 @@ class OrchaSewaBaru extends Component
     }
 
     /**
-     * DOKU hidup di server Orcha?
-     *
-     * Tombol yang pasti gagal lebih buruk daripada tombol yang tidak ada —
-     * admin yang menekannya sambil berbicara di telepon mendapat galat yang
-     * tidak bisa ia jelaskan kepada penyewa.
-     */
-    public function dokuHidup(): bool
-    {
-        return (bool) ($this->rujukan('doku')['aktif'] ?? false);
-    }
-
-    /** @return array<int, array<string, string>> */
-    public function metodeDoku(): array
-    {
-        return $this->rujukan('doku')['metode'] ?? [];
-    }
-
-    /**
      * Pesan siap kirim berisi rekeningnya.
      *
      * Disusun di sini, bukan diketik admin: nomor rekening yang diketik ulang

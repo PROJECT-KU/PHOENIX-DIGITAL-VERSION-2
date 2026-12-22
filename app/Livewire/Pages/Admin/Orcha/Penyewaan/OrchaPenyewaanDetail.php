@@ -460,6 +460,15 @@ class OrchaPenyewaanDetail extends Component
 
     public function bukaFormulirTautan(): void
     {
+        // Tombolnya sudah hilang saat DOKU mati; ini untuk muatan Livewire
+        // yang tidak lewat tombol. Borang yang terbuka lalu menolak saat
+        // disimpan lebih membingungkan daripada borang yang tidak terbuka.
+        if (! $this->dokuHidup()) {
+            $this->dispatch('toast-error', message: 'Pembayaran lewat DOKU sedang dimatikan.');
+
+            return;
+        }
+
         $this->tautanJenis = 'dp';
         $this->tautanNominal = '';
         $this->tautanMetode = '';
@@ -475,6 +484,25 @@ class OrchaPenyewaanDetail extends Component
 
     public function buatkanTautan(): void
     {
+        /*
+         | Diperiksa DI SINI juga, bukan hanya saat menggambar tombolnya.
+         |
+         | Tombolnya memang sudah disembunyikan saat DOKU mati, tapi dialog
+         | bukan pengaman dan tombol yang hilang juga bukan: muatan Livewire
+         | bisa dikirim tanpa pernah melewati tombol apa pun — borangnya juga
+         | bisa sudah terbuka saat DOKU dimatikan di dasbor DOKU semenit lalu.
+         | Tanpa ini yang muncul galat 422 dari Orcha, yang terbaca sebagai
+         | sistem rusak, bukan sebagai setelan yang sedang mati.
+         */
+        if (! $this->dokuHidup()) {
+            $this->borangTautan = false;
+
+            $this->dispatch('toast-error', message: 'Pembayaran lewat DOKU sedang dimatikan. Minta penyewa transfer '
+                .'ke rekening, lalu catat uangnya di sini begitu diterima.');
+
+            return;
+        }
+
         $this->validate([
             'tautanJenis' => 'required|in:dp,pelunasan,sebagian',
         ], [], ['tautanJenis' => 'jenis pembayaran']);
@@ -1218,9 +1246,10 @@ class OrchaPenyewaanDetail extends Component
             // salinan akan berbeda begitu satu jenis ditambahkan di sana.
             'pilihanJenisBayar' => $this->rujukan('jenis_pembayaran'),
             // Channel DOKU yang aktif, mengikuti dasbor DOKU — tidak disalin
-            // ke lemon. Daftar yang basi di sini berarti admin menjanjikan
-            // cara bayar yang halamannya sendiri tidak menawarkan.
-            'metodeDoku' => $this->rujukan('doku')['metode'] ?? [],
+            // ke lemon. Keduanya lewat trait, supaya layar ini dan "Catat
+            // Sewa" memeriksa hal yang sama dari satu tempat.
+            'metodeDoku' => $this->metodeDoku(),
+            'dokuHidup' => $this->dokuHidup(),
             // Daftar alasan SEWA, bukan daftar perjalanan: pembatalan sewa
             // paling sering soal unitnya, bukan soal penyewanya.
             'pilihanAlasanBatal' => $this->rujukan('alasan_pembatalan_sewa'),

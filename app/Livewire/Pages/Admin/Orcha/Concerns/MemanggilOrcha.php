@@ -217,6 +217,40 @@ trait MemanggilOrcha
     }
 
     /**
+     * DOKU hidup di server Orcha?
+     *
+     * Tombol yang pasti gagal lebih buruk daripada tombol yang tidak ada —
+     * admin yang menekannya sambil berbicara di telepon mendapat galat yang
+     * tidak bisa ia jelaskan kepada penyewa.
+     *
+     * Hidup DI TRAIT, bukan di satu layar: "Catat Sewa" dan halaman detail
+     * sama-sama menawarkan bayar lewat DOKU, dan dua salinan pemeriksaan ini
+     * adalah dua tempat yang bisa menyimpang. Sudah terjadi sekali — layar
+     * Catat Sewa memeriksanya sejak awal, halaman detail tidak, dan tombol di
+     * halaman detail terbit walau DOKU mati.
+     *
+     * Orcha tak terjangkau juga menjawab false, dan itu disengaja: tautan
+     * bayarnya pun dibuat lewat Orcha, jadi tombolnya tetap pasti gagal.
+     */
+    public function dokuHidup(): bool
+    {
+        return (bool) ($this->rujukan('doku')['aktif'] ?? false);
+    }
+
+    /**
+     * Channel DOKU yang dinyalakan di dasbor DOKU (VA bank mana saja, QRIS).
+     *
+     * Tidak disalin ke lemon: daftar yang basi di sini berarti admin
+     * menjanjikan cara bayar yang halamannya sendiri tidak menawarkan.
+     *
+     * @return array<int, array<string, string>>
+     */
+    public function metodeDoku(): array
+    {
+        return $this->rujukan('doku')['metode'] ?? [];
+    }
+
+    /**
      * Ubah data di Orcha lalu tampilkan hasilnya lewat SweetAlert yang sama
      * dengan halaman lemon lain.
      */

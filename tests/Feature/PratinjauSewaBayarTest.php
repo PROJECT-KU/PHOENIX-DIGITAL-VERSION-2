@@ -87,7 +87,7 @@ function sdTukarKomponen(string $penuh, string $tutup, string $buka): string
     return str_replace($sebelum, $isi($buka), $penuh);
 }
 
-test('tulis pratinjau detail sewa', function (string $nama, string $tanya) {
+test('tulis pratinjau detail sewa', function (string $nama, string $tanya, bool $dokuAktif) {
     if (! env('PRATINJAU')) {
         $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
     }
@@ -110,6 +110,15 @@ test('tulis pratinjau detail sewa', function (string $nama, string $tanya) {
         '*/rujukan*' => Http::response(['data' => [
             'jenis_pembayaran' => ['dp' => 'DP', 'pelunasan' => 'Pelunasan', 'tambahan' => 'Tambahan'],
             'status_penyewaan' => ['baru' => 'Baru', 'dp_masuk' => 'DP masuk', 'berjalan' => 'Berjalan'],
+            /*
+             | Bendera yang menentukan terbit atau tidaknya "Kirim tautan
+             | bayar". Dipratinjau DUA-DUANYA: tombol yang hilang mengubah
+             | susunan baris ajakan bayar, dan satu-satunya cara tahu ia tidak
+             | meninggalkan lubang adalah mengukur bentuk tanpa tombolnya.
+             */
+            'doku' => ['aktif' => $dokuAktif, 'metode' => [
+                ['kode' => 'QRIS', 'label' => 'QRIS (semua e-wallet & m-banking)'],
+            ]],
         ]]),
         '*' => Http::response(['data' => [], 'meta' => []]),
     ]);
@@ -138,9 +147,24 @@ test('tulis pratinjau detail sewa', function (string $nama, string $tanya) {
     );
 
     expect(filesize($dir.'/sewa-detail-'.$nama.'.html'))->toBeGreaterThan(20000);
+
+    /*
+     | Tangkapan yang isinya bukan yang dikira adalah tangkapan yang diukur
+     | dengan tenang lalu disimpulkan salah.
+     |
+     | Hanya saat borang bayarnya TERTUTUP: borang yang terbuka menggantikan
+     | seluruh baris ajakan bayar, jadi di situ tombolnya memang tidak ada
+     | dan ketiadaannya tidak membuktikan apa pun tentang DOKU.
+     */
+    if ($tanya === '') {
+        $dokuAktif
+            ? expect($isi)->toContain('Kirim tautan bayar')
+            : expect($isi)->not->toContain('Kirim tautan bayar');
+    }
 })->with([
-    'borang tertutup' => ['tutup', ''],
-    'borang bayar terbuka' => ['bayar', '?bayar=1'],
+    'borang tertutup' => ['tutup', '', true],
+    'borang bayar terbuka' => ['bayar', '?bayar=1', true],
+    'DOKU dimatikan di Orcha' => ['doku-mati', '', false],
 ]);
 
 test('tulis pratinjau layar sewa lainnya', function (string $nama, string $alamat) {
@@ -719,6 +743,16 @@ test('tulis pratinjau tautan bayar', function () {
             'vendor' => ['id' => 2, 'nama' => 'CV Rejeki Transport', 'whatsapp' => '0813'],
             'vendor_ditentukan' => true, 'modal' => 350000,
         ])]),
+        // DOKU hidup, karena halaman ini memeriksanya sebelum menawarkan
+        // tautan bayar. Rujukan kosong berarti borangnya tidak pernah terbuka
+        // dan pratinjaunya tertulis sebagai halaman tanpa borang — bersih,
+        // dan salah.
+        '*/rujukan*' => Http::response(['data' => [
+            'doku' => ['aktif' => true, 'metode' => [
+                ['kode' => 'VIRTUAL_ACCOUNT_BANK_MANDIRI', 'label' => 'Virtual Account Mandiri'],
+                ['kode' => 'QRIS', 'label' => 'QRIS (semua e-wallet & m-banking)'],
+            ]],
+        ]]),
         '*' => Http::response(['data' => [], 'meta' => []]),
     ]);
 

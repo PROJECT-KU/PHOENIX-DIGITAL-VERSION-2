@@ -1065,18 +1065,28 @@ yang menagih hal yang sama tidak menyimpang diam-diam.
 
 ## Yang tersisa dari putaran Bantu bayar
 
-[SEDANG] app/Livewire/Pages/Admin/Orcha/Penyewaan/OrchaPenyewaanDetail.php:~1970 —
-tombol "Kirim tautan bayar" di halaman detail terbit tanpa memeriksa DOKU hidup atau
-tidak, sementara layar Catat Sewa sudah memeriksanya.
-  Munculkan: matikan DOKU di Orcha (`config('doku.aktif') = false`), buka detail sewa
-             yang masih bersisa tagihan, tekan "Kirim tautan bayar" lalu "Buatkan".
-  Terjadi:   Orcha membalas 422 "Pembayaran lewat DOKU sedang tidak aktif di server
-             ini", dan admin membacanya sebagai sistem yang rusak.
-  Seharusnya: tombolnya tidak terbit sama sekali — tombol yang pasti gagal lebih buruk
-             daripada tombol yang tidak ada. `dokuHidup()` sudah ada di OrchaSewaBaru;
-             tinggal dipakai di sini.
-  Rugi:      alur macet + admin kehilangan kepercayaan pada layarnya. Tidak ada uang
-             yang salah dan tidak ada data yang bocor.
+[SELESAI 22 Des 2026] Tombol "Kirim tautan bayar" di halaman detail dulu terbit tanpa
+memeriksa DOKU hidup atau tidak, sementara layar Catat Sewa sudah memeriksanya; Orcha
+membalas 422 "Pembayaran lewat DOKU sedang tidak aktif di server ini" dan admin
+membacanya sebagai sistem yang rusak.
+  Pemeriksaannya dipindah ke `MemanggilOrcha::dokuHidup()` — SATU tempat untuk kedua
+  layar. Dua salinan adalah dua tempat yang bisa menyimpang, dan menyimpangnya itu
+  persis cacat ini. Dijaga `pemeriksaan DOKU hidup di SATU tempat, dipakai kedua layar`
+  lewat ReflectionMethod::getFileName() (getDeclaringClass() TIDAK bisa dipakai: metode
+  dari trait tetap melaporkan kelas pemakainya).
+  Tiga lapis, karena tombol yang hilang BUKAN pengaman — muatan Livewire bisa dikirim
+  tanpa melewati tombol apa pun, dan borang yang sudah terbuka bisa menua saat DOKU
+  dimatikan semenit kemudian: tombolnya disembunyikan, `bukaFormulirTautan()` menolak
+  membuka, dan `buatkanTautan()` menolak sebelum menyeberang ke Orcha.
+  Toast-nya memakai kata orang warung — "Minta penyewa transfer ke rekening, lalu catat
+  uangnya di sini begitu diterima", bukan "tidak aktif di server ini".
+  Mutasi 5/5 mati. Pratinjau `sewa-detail-doku-mati` ditambahkan dan diukur: tujuh angka
+  BERSIH + 0 lubang di 390/768/1280 — barisnya tidak meninggalkan petak kosong, paragraf
+  ajakan melebar mengisi tempat tombol yang hilang.
+  Dua fixture yang lulus-hampa ikut dibetulkan: `rujukanSewa()` tidak memuat kunci
+  `doku` sama sekali (jadi penjaga tautan bayar hijau tanpa pernah menyentuh DOKU), dan
+  `cara bayar kosong TIDAK dikirim` memakai assertNotSent tanpa pembanding positif —
+  ia lulus juga saat tidak ada POST sama sekali.
 
 [RINGAN] Jalur transfer tidak menyiapkan apa pun yang bisa dicocokkan belakangan:
 admin tetap harus membuka mutasi rekening lalu mencatat pembayarannya sendiri di

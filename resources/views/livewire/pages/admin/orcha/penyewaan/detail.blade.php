@@ -1960,7 +1960,14 @@ Detail Sewa Kendaraan || lemon
                                  untuk uang yang belum. Tautan sengaja is-lembut —
                                  satu tindakan utama per layar, dan yang paling
                                  sering tetap mencatat uang yang sudah diterima. --}}
-                            @if ($sisaSewa > 0)
+                            {{-- $dokuHidup, bukan hanya $sisaSewa: tautannya dibuat
+                                 lewat DOKU, dan saat DOKU dimatikan di Orcha tombol
+                                 ini membalas 422 "Pembayaran lewat DOKU sedang tidak
+                                 aktif di server ini" — admin membacanya sebagai
+                                 sistem yang rusak, bukan sebagai setelan yang mati.
+                                 Layar Catat Sewa sudah memeriksanya sejak awal;
+                                 layar ini dulu tidak, dan itu satu-satunya bedanya. --}}
+                            @if ($sisaSewa > 0 && $dokuHidup)
                                 <button type="button" class="dsb-tombol is-lembut"
                                     style="--ikon: #0284c7" wire:click="bukaFormulirTautan">
                                     <i class="bi bi-link-45deg"></i><span>Kirim tautan bayar</span>

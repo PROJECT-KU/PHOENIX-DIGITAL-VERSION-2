@@ -3074,6 +3074,10 @@ test('tautan bayar dibuatkan lewat Orcha, dan URL-nya tergambar untuk DISALIN', 
             'nominal_teks' => 'Rp 250.000',
         ], 'pesan' => 'Halaman pembayaran dibuatkan.']),
         '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        // Rujukan LENGKAP, bukan larik kosong: halaman ini memeriksa
+        // doku.aktif sebelum menawarkan tautan bayar, dan rujukan kosong
+        // berarti DOKU dianggap mati — tombolnya tidak akan terbit.
+        '*/rujukan*' => Http::response(rujukanSewa()),
         '*' => Http::response(['data' => [], 'meta' => []]),
     ]);
 
@@ -3129,6 +3133,10 @@ test('cara bayar kosong TIDAK dikirim dari halaman detail', function () {
     Http::fake([
         '*/bayar-doku' => Http::response(['data' => ['url' => 'https://bayar.example/x']]),
         '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        // Rujukan LENGKAP, bukan larik kosong: halaman ini memeriksa
+        // doku.aktif sebelum menawarkan tautan bayar, dan rujukan kosong
+        // berarti DOKU dianggap mati — tombolnya tidak akan terbit.
+        '*/rujukan*' => Http::response(rujukanSewa()),
         '*' => Http::response(['data' => [], 'meta' => []]),
     ]);
 
@@ -3148,6 +3156,13 @@ test('cara bayar kosong TIDAK dikirim dari halaman detail', function () {
      */
     Http::assertNotSent(fn ($r) => str_contains($r->url(), 'bayar-doku')
         && array_key_exists('metode', (array) $r->data()));
+
+    // Dan permintaannya memang BERANGKAT. Tanpa baris ini penjaga di atas
+    // lulus juga pada keadaan di mana tidak ada POST sama sekali — persis
+    // yang terjadi saat halaman ini mulai memeriksa doku.aktif dan fake-nya
+    // belum memuat kuncinya.
+    Http::assertSent(fn ($r) => $r->method() === 'POST'
+        && str_contains($r->url(), '/penyewaan/5/bayar-doku'));
 });
 
 test('nominal "sebagian" yang melebihi sisa ditahan SEBELUM menembak Orcha', function () {
@@ -3162,6 +3177,10 @@ test('nominal "sebagian" yang melebihi sisa ditahan SEBELUM menembak Orcha', fun
             'tagihan' => ['sudah' => 200000, 'sisa' => 300000,
                 'sisa_teks' => 'Rp 300.000', 'lunas' => false],
         ])]),
+        // Rujukan LENGKAP, bukan larik kosong: halaman ini memeriksa
+        // doku.aktif sebelum menawarkan tautan bayar, dan rujukan kosong
+        // berarti DOKU dianggap mati — tombolnya tidak akan terbit.
+        '*/rujukan*' => Http::response(rujukanSewa()),
         '*' => Http::response(['data' => [], 'meta' => []]),
     ]);
 
@@ -3185,6 +3204,10 @@ test('nominal hanya ditanyakan pada jenis "sebagian"', function () {
      */
     Http::fake([
         '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        // Rujukan LENGKAP, bukan larik kosong: halaman ini memeriksa
+        // doku.aktif sebelum menawarkan tautan bayar, dan rujukan kosong
+        // berarti DOKU dianggap mati — tombolnya tidak akan terbit.
+        '*/rujukan*' => Http::response(rujukanSewa()),
         '*' => Http::response(['data' => [], 'meta' => []]),
     ]);
 
@@ -3207,6 +3230,10 @@ test('tautan bayar tidak ditawarkan pada pesanan yang sudah lunas', function () 
         '*/penyewaan/5*' => Http::response(['data' => sewaUji([
             'tagihan' => ['sudah' => 500000, 'sisa' => 0, 'sisa_teks' => 'Rp 0', 'lunas' => true],
         ])]),
+        // Rujukan LENGKAP, bukan larik kosong: halaman ini memeriksa
+        // doku.aktif sebelum menawarkan tautan bayar, dan rujukan kosong
+        // berarti DOKU dianggap mati — tombolnya tidak akan terbit.
+        '*/rujukan*' => Http::response(rujukanSewa()),
         '*' => Http::response(['data' => [], 'meta' => []]),
     ]);
 
@@ -3214,13 +3241,25 @@ test('tautan bayar tidak ditawarkan pada pesanan yang sudah lunas', function () 
         ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
         ->html();
 
-    expect($html)->not->toContain('Kirim tautan bayar');
+    /*
+     | "Catat pembayaran" dituntut ADA — kalau tidak, penjaga ini lulus juga
+     | pada halaman yang seluruh seksi uangnya gagal tergambar. Kedua tombol
+     | duduk di blok yang sama; yang satu hilang karena tidak ada yang bisa
+     | ditagih, yang satu lagi harus tetap ada karena pembayaran tambahan
+     | tetap boleh dicatat.
+     */
+    expect($html)->not->toContain('Kirim tautan bayar')
+        ->toContain('Catat pembayaran');
 });
 
 test('penolakan Orcha membiarkan borang tautan terbuka', function () {
     Http::fake([
         '*/bayar-doku' => Http::response(['pesan' => 'Pembayaran lewat DOKU sedang tidak aktif di server ini.'], 422),
         '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        // Rujukan LENGKAP, bukan larik kosong: halaman ini memeriksa
+        // doku.aktif sebelum menawarkan tautan bayar, dan rujukan kosong
+        // berarti DOKU dianggap mati — tombolnya tidak akan terbit.
+        '*/rujukan*' => Http::response(rujukanSewa()),
         '*' => Http::response(['data' => [], 'meta' => []]),
     ]);
 
@@ -3230,6 +3269,196 @@ test('penolakan Orcha membiarkan borang tautan terbuka', function () {
         ->call('buatkanTautan')
         ->assertSet('borangTautan', true)
         ->assertSet('tagihanTautan', []);
+});
+
+/*
+ |--------------------------------------------------------------------------
+ | Tautan bayar saat DOKU dimatikan
+ |--------------------------------------------------------------------------
+ |
+ | Cacat yang dicatat di docs/RENCANA.md sebagai [SEDANG] dan diperbaiki
+ | 22 Des 2026: tombol "Kirim tautan bayar" di halaman detail terbit tanpa
+ | memeriksa DOKU hidup atau tidak, sementara layar "Catat Sewa" sudah
+ | memeriksanya sejak awal. Yang terjadi di layar sungguhan: Orcha membalas
+ | 422 "Pembayaran lewat DOKU sedang tidak aktif di server ini", dan admin
+ | yang sedang berbicara di telepon membacanya sebagai sistem yang rusak.
+ |
+ | Pemeriksaannya sekarang hidup di trait MemanggilOrcha::dokuHidup(), satu
+ | tempat untuk kedua layar — dua salinan adalah dua tempat yang bisa
+ | menyimpang, dan itu persis yang sudah terjadi sekali.
+ */
+
+function rujukanDokuMati(): array
+{
+    $isi = rujukanSewa();
+    $isi['data']['doku'] = ['aktif' => false, 'metode' => []];
+
+    return $isi;
+}
+
+test('DOKU mati menghilangkan tombol tautan bayar, catat pembayaran TETAP ada', function () {
+    /*
+     | Tombol yang pasti gagal lebih buruk daripada tombol yang tidak ada.
+     | Tapi yang hilang hanya tombolnya — jalannya tetap ada dan tetap
+     | terbaca: uangnya ditransfer manual lalu dicatat dari layar ini juga.
+     | Itu sebabnya "Catat pembayaran" dituntut ADA di penjaga yang sama;
+     | tanpa itu ia lulus juga pada halaman yang seksi uangnya mati total.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        '*/rujukan*' => Http::response(rujukanDokuMati()),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $html = Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->html();
+
+    expect($html)->not->toContain('Kirim tautan bayar')
+        ->toContain('Catat pembayaran')
+        // Sisanya tetap dibacakan — yang mati cara bayarnya, bukan tagihannya.
+        ->toContain('Rp 300.000');
+});
+
+test('DOKU hidup: tombolnya terbit — pembanding penjaga di atas', function () {
+    /*
+     | Tanpa pembanding ini, penjaga "DOKU mati" lulus juga pada layar yang
+     | tombolnya tidak pernah terbit dalam keadaan apa pun. Keduanya memakai
+     | fixture yang sama persis kecuali satu bendera.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        '*/rujukan*' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $html = Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->html();
+
+    expect($html)->toContain('Kirim tautan bayar');
+});
+
+test('borang yang terlanjur terbuka tetap ditolak di server saat DOKU mati', function () {
+    /*
+     | Tombol yang hilang BUKAN pengamannya — sama seperti dialog konfirmasi.
+     | Muatan Livewire bisa dikirim tanpa pernah melewati tombol apa pun, dan
+     | keadaan yang wajar pun sampai ke sini: borangnya dibuka saat DOKU masih
+     | hidup, lalu dimatikan di dasbor DOKU semenit kemudian.
+     |
+     | borangTautan di-set langsung — itu persis bentuk muatan yang tidak
+     | lewat tombol.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        '*/rujukan*' => Http::response(rujukanDokuMati()),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->set('borangTautan', true)
+        ->call('buatkanTautan')
+        ->assertSet('borangTautan', false)
+        ->assertSet('tagihanTautan', [])
+        ->assertDispatched('toast-error');
+
+    // Dan Orcha TIDAK ditembak sama sekali — itu inti perbaikannya: galat
+    // 422 yang tidak bisa dijelaskan admin tidak pernah sampai ke layar.
+    Http::assertNotSent(fn ($r) => str_contains($r->url(), 'bayar-doku'));
+});
+
+test('alasannya disebut dengan kata orang warung, bukan kode galat', function () {
+    /*
+     | "DOKU sedang tidak aktif di server ini" adalah kalimat untuk yang
+     | memasang servernya. Yang membaca layar ini sedang memegang telepon dan
+     | butuh tahu apa yang harus dikatakannya kepada penyewa SEKARANG.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        '*/rujukan*' => Http::response(rujukanDokuMati()),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $pesan = '';
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->set('borangTautan', true)
+        ->call('buatkanTautan')
+        ->assertDispatched('toast-error', function (string $nama, array $isi) use (&$pesan) {
+            $pesan = $isi['message'] ?? '';
+
+            return true;
+        });
+
+    expect($pesan)->toContain('transfer')
+        ->and($pesan)->toContain('catat')
+        ->and($pesan)->not->toContain('422')
+        ->and($pesan)->not->toContain('server');
+});
+
+test('membuka borang tautan saat DOKU mati tidak membuka apa pun', function () {
+    /*
+     | Borang yang terbuka lalu menolak saat disimpan lebih membingungkan
+     | daripada borang yang tidak terbuka: admin sudah terlanjur memilih
+     | jenis tagihan dan mengetik nominalnya.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        '*/rujukan*' => Http::response(rujukanDokuMati()),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaFormulirTautan')
+        ->assertSet('borangTautan', false)
+        ->assertDispatched('toast-error');
+});
+
+test('pemeriksaan DOKU hidup di SATU tempat, dipakai kedua layar', function () {
+    /*
+     | Dua salinan pemeriksaan ini adalah dua tempat yang bisa menyimpang —
+     | dan itu bukan kekhawatiran, itu yang sudah terjadi: layar Catat Sewa
+     | memeriksanya sejak awal, halaman detail tidak, dan bedanya baru
+     | ketahuan saat DOKU benar-benar dimatikan.
+     |
+     | Dibuktikan dari ReflectionClass, bukan dari jalur berkas yang diketik:
+     | berkas yang berpindah tidak boleh membuat penjaga ini merah.
+     */
+    $trait = new ReflectionClass(\App\Livewire\Pages\Admin\Orcha\Concerns\MemanggilOrcha::class);
+
+    expect($trait->hasMethod('dokuHidup'))->toBeTrue(
+        'dokuHidup() tidak lagi di trait — dua layar akan menyalinnya sendiri-sendiri.'
+    );
+
+    foreach ([
+        \App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaSewaBaru::class,
+        \App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaPenyewaanDetail::class,
+    ] as $layar) {
+        $kelas = new ReflectionClass($layar);
+
+        /*
+         | getFileName(), bukan getDeclaringClass(): metode yang datang dari
+         | trait tetap melaporkan KELAS pemakainya sebagai pendeklarasi — jadi
+         | perbandingan nama kelas selalu gagal dan tidak membuktikan apa pun.
+         | Berkasnyalah yang jujur: ia menunjuk berkas trait.
+         */
+        expect($kelas->getMethod('dokuHidup')->getFileName())
+            ->toBe($trait->getFileName(), $layar.' menyalin dokuHidup() sendiri.');
+
+        /*
+         | Dan tiap layar benar-benar MEMANGGILNYA; metode yang ada tapi tidak
+         | dipakai adalah penjaga yang lulus hampa.
+         |
+         | Tanpa pesan: toContain() milik Pest menerima BANYAK needle, jadi
+         | argumen kedua dicari juga di dalam berkasnya — bukan ditampilkan
+         | sebagai alasan gagal.
+         */
+        expect(file_get_contents($kelas->getFileName()))
+            ->toContain('$this->dokuHidup()');
+    }
 });
 
 test('pilihan satuan tergambar dari bentuk yang BENAR-BENAR dikirim orcha', function () {

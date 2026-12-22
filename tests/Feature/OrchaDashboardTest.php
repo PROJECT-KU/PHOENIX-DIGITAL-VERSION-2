@@ -3518,6 +3518,16 @@ function rujukanSewa(): array
          | Fake yang bentuknya tidak sama dengan yang asli bukan fake, ia
          | cuma uji yang menguji dirinya sendiri.
          */
+        /*
+         | DOKU hidup, karena di server sungguhan memang hidup. Kunci ini
+         | sempat tidak ada sama sekali, dan begitu halaman detail mulai
+         | memeriksanya seluruh penjaga tautan bayar ikut merah — bukan karena
+         | layarnya salah, melainkan karena fake-nya tidak selengkap aslinya.
+         */
+        'doku' => ['aktif' => true, 'metode' => [
+            ['kode' => 'VIRTUAL_ACCOUNT_BANK_MANDIRI', 'label' => 'Virtual Account Mandiri'],
+            ['kode' => 'QRIS', 'label' => 'QRIS (semua e-wallet & m-banking)'],
+        ]],
         'satuan_sewa' => [
             'jam' => ['label' => 'Per jam', 'satuan' => 'jam', 'maks' => 23],
             '12jam' => ['label' => 'Paket 12 jam', 'satuan' => '× 12 jam', 'maks' => 2],
