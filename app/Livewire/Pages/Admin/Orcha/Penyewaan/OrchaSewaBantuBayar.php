@@ -67,6 +67,64 @@ class OrchaSewaBantuBayar extends Component
             $this->rekeningTransfer() === [] => 'doku',
             default => '',
         };
+
+        $this->pulihkanTagihanDoku();
+    }
+
+    /**
+     * Tautan DOKU yang MASIH HIDUP, dipulihkan saat halaman dibuka.
+     *
+     * Sampai 22 Des 2026 tautan sewa hanya ada di layar yang membuatnya.
+     * Menyegarkan halaman membuangnya, dan tidak ada satu pun tempat lain
+     * yang menyebutkannya — endpoint penyewaan memang belum memulangkannya.
+     *
+     * Yang terjadi hari itu terekam di basis data Orcha: satu pesanan, dua
+     * baris dalam 48 detik. Panggilan pertama mati di tengah (url kosong),
+     * yang kedua BERHASIL lengkap dengan url — tapi prosesnya tetap melewati
+     * batas waktu, jadi layar ini menampilkan "Server Orcha tidak bisa
+     * dihubungi. Data belum tersimpan." Dua-duanya salah: tersimpan, dan
+     * halaman bayarnya hidup.
+     *
+     * Siapa pemilik tagihannya ditentukan ORCHA, dari kode pesanannya — tidak
+     * ada penyaringan di sini yang bisa salah. Tagihan yang tampil di pesanan
+     * orang lain pernah benar-benar terjadi di layar pendaftaran.
+     */
+    private function pulihkanTagihanDoku(): void
+    {
+        $hidup = $this->data['tagihan_doku'] ?? null;
+
+        if (! is_array($hidup) || $hidup === [] || blank($hidup['url'] ?? null)) {
+            return;
+        }
+
+        $this->tagihanTautan = $hidup;
+
+        /*
+         | Jalurnya ikut dipilihkan ke DOKU, dan borangnya disetel ke tagihan
+         | yang sedang tampil.
+         |
+         | Bukan kerapian: syarat pakai-ulang di Orcha adalah jenis, nominal,
+         | DAN channel yang sama. Borang yang menunjuk jenis lain daripada
+         | tautan di bawahnya berarti "Buatkan tautannya" melahirkan tagihan
+         | KEDUA yang juga bisa dibayar — tepat tombol yang paling mungkin
+         | ditekan admin yang ragu.
+         */
+        $this->tautanCara = 'doku';
+
+        $jenis = (string) ($hidup['jenis'] ?? '');
+
+        if (in_array($jenis, ['dp', 'pelunasan', 'cicilan', 'sebagian'], true)) {
+            $this->tautanJenis = $jenis;
+        }
+
+        $this->tautanMetode = (string) ($hidup['metode'] ?? '');
+
+        // Hanya 'sebagian' yang nominalnya datang dari admin; jenis lain
+        // dihitung Orcha, dan mengisi kotaknya berarti menawarkan angka yang
+        // tidak dipakai siapa pun.
+        $this->tautanNominal = $this->tautanJenis === 'sebagian'
+            ? $this->keRupiah((int) ($hidup['nominal_pokok'] ?? 0))
+            : '';
     }
 
     /** Sekali per daur hidup komponen, bukan tiap render. */
@@ -445,9 +503,25 @@ class OrchaSewaBantuBayar extends Component
         try {
             $hasil = $this->orcha()->kirim("/penyewaan/{$this->penyewaanId}/bayar-doku", $isi);
         } catch (OrchaTidakTerjangkau $e) {
-            // Borangnya TETAP terbuka, dengan alasan yang sama seperti di
-            // borang ubah: ditutup, admin kehilangan apa yang diketiknya.
-            $this->dispatch('toast-error', message: $e->getMessage());
+            /*
+             | Borangnya TETAP terbuka, dengan alasan yang sama seperti di
+             | borang ubah: ditutup, admin kehilangan apa yang diketiknya.
+             |
+             | Kalimat keduanya ditambahkan 22 Des 2026, dan bukan karena
+             | sopan-santun. Permintaan yang mati karena batas waktu BISA
+             | sudah berhasil di sisi Orcha: terekam satu pesanan yang
+             | halaman bayarnya jadi lengkap dengan url, sementara layar ini
+             | menyatakan "data belum tersimpan". Admin yang percaya kalimat
+             | itu menekan lagi, dan yang ia tidak tahu adalah tautannya sudah
+             | ada sejak tadi.
+             |
+             | "Buka lagi halaman ini" bukan basa-basi: sejak endpoint
+             | penyewaan memulangkan tagihan_doku, tautan yang hidup memang
+             | akan tergambar sendiri begitu halamannya dimuat ulang.
+             */
+            $this->dispatch('toast-error', message: $e->getMessage()
+                .' Kalau yang gagal batas waktunya, tautannya bisa jadi SUDAH dibuat — '
+                .'buka lagi halaman ini sebelum mencoba sekali lagi.');
 
             return;
         }

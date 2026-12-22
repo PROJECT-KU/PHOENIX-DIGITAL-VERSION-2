@@ -1254,3 +1254,80 @@ test('tulis pratinjau borang catat uang masuk di halaman Bantu bayar', function 
         ->toContain('value="150.000"')
         ->toContain('type="file"');
 });
+
+test('tulis pratinjau tautan DOKU yang sudah hidup saat halaman dibuka', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    /*
+     | Keadaan yang sebelum 22 Des 2026 TIDAK PERNAH tergambar: halaman dibuka
+     | dan tautannya sudah ada sejak tadi. Yang diukur di sini blok "Tautan
+     | yang sudah jadi" bersama kartu jalur DOKU di atasnya — keduanya tampil
+     | sekaligus, dan itu baris paling padat di halaman ini.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaPratinjau([
+            'nama' => 'Budi Santoso', 'whatsapp' => '081234567890',
+            'tagihan' => [
+                'total' => 500000, 'total_teks' => 'Rp 500.000',
+                'sudah' => 0, 'sudah_teks' => 'Rp 0',
+                'sisa' => 500000, 'sisa_teks' => 'Rp 500.000',
+                'dp' => 150000, 'dp_teks' => 'Rp 150.000', 'dp_persen' => 30,
+                'lunas' => false, 'jenis_disarankan' => 'dp',
+            ],
+            'tagihan_doku' => [
+                'invoice' => 'SK-2212-ABC123-DP-417X',
+                'url' => 'https://sandbox.doku.com/checkout/link/hidup',
+                'jenis' => 'dp', 'jenis_label' => 'Uang Muka (DP)',
+                'nominal' => 150417, 'nominal_teks' => 'Rp 150.417',
+                'nominal_pokok' => 150000, 'kode_unik' => 417,
+                'metode' => 'QRIS', 'metode_label' => 'QRIS (semua e-wallet & m-banking)',
+                'kedaluwarsa_pada' => now()->addMinutes(25)->toIso8601String(),
+            ],
+        ])]),
+        '*/angsuran' => Http::response(['data' => [
+            'boleh_diangsur' => false, 'lunas' => false, 'maks_termin' => 0,
+            'total' => 500000, 'total_teks' => 'Rp 500.000', 'pilihan' => [], 'rencana' => null,
+            'alasan' => 'Total tagihan Rp 500.000 di bawah ambang angsuran (Rp 1.000.000).',
+        ]]),
+        '*/rujukan*' => Http::response(['data' => [
+            'jenis_pembayaran' => ['dp' => 'DP', 'pelunasan' => 'Pelunasan'],
+            'status_penyewaan' => ['baru' => 'Baru', 'berjalan' => 'Berjalan'],
+            'doku' => ['aktif' => true, 'metode' => [
+                ['kode' => 'QRIS', 'label' => 'QRIS (semua e-wallet & m-banking)'],
+            ]],
+            'pembayaran' => [
+                'atas_nama' => 'PT ASTHANA CIPTA MANDIRI',
+                'rekening_admin' => ['bank' => 'Bank Mandiri', 'nomor' => '1370027110804', 'atas_nama' => null],
+            ],
+        ]]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $komponen = fn () => Livewire::actingAs(adminPeserta())
+        ->test(\App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaSewaBantuBayar::class, ['penyewaan' => 5]);
+
+    $tutup = $komponen();
+    $buka = $komponen()->assertSet('tautanCara', 'doku');
+
+    $penuh = $this->actingAs(adminPeserta())
+        ->get('/admin/orcha/penyewaan/5/bantu-bayar')->assertOk()->getContent();
+
+    $dir = public_path('pratinjau');
+    is_dir($dir) || mkdir($dir, 0775, true);
+
+    file_put_contents(
+        $dir.'/sewa-bantu-hidup.html',
+        str_replace(
+            'http://localhost/',
+            rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
+            sdTukarKomponen($penuh, $tutup->html(), $buka->html())
+        )
+    );
+
+    expect(file_get_contents($dir.'/sewa-bantu-hidup.html'))
+        ->toContain('Halaman bayarnya siap.')
+        ->toContain('https://sandbox.doku.com/checkout/link/hidup')
+        ->toContain('Rp 150.417');
+});

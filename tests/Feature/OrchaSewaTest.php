@@ -4735,3 +4735,124 @@ test('jalan pulang ke rincian HANYA satu di halaman Bantu bayar', function () {
 
     expect($kepala)->toContain('Buka rinciannya');
 });
+
+/*
+ |--------------------------------------------------------------------------
+ | Tautan DOKU yang sudah hidup tidak boleh hilang dari pandangan
+ |--------------------------------------------------------------------------
+ |
+ | Dilaporkan pemilik proyek 22 Des 2026: "saat melakukan pembayaran lewat
+ | doku kenapa gagal?". Yang terekam di basis data Orcha pada jam itu: satu
+ | penyewaan, DUA baris PembayaranDoku dalam 48 detik. Yang pertama mati di
+ | tengah panggilan DOKU (url kosong), yang kedua BERHASIL lengkap dengan url
+ | — tapi prosesnya tetap melewati batas waktu 30 detik, jadi layar ini
+ | menampilkan "Server Orcha tidak bisa dihubungi. Data belum tersimpan."
+ |
+ | Dua-duanya salah: datanya tersimpan, dan halaman bayarnya hidup. Dan
+ | sampai putaran ini tidak ada satu pun tempat yang menyebutkannya, karena
+ | GET /penyewaan/{id} memang belum memulangkan tagihan_doku.
+ */
+
+/** Jawaban Orcha untuk satu penyewaan, dengan tagihan DOKU yang masih hidup. */
+function sewaDenganTagihanDoku(array $timpa = []): array
+{
+    return sewaUji(['tagihan_doku' => array_merge([
+        'invoice' => 'SK-2212-ABC123-DP-417X',
+        'url' => 'https://sandbox.doku.com/checkout/link/hidup',
+        'jenis' => 'dp',
+        'jenis_label' => 'Uang Muka (DP)',
+        'nominal' => 150417,
+        'nominal_teks' => 'Rp 150.417',
+        'nominal_pokok' => 150000,
+        'kode_unik' => 417,
+        'metode' => 'QRIS',
+        'metode_label' => 'QRIS (semua e-wallet & m-banking)',
+        'kedaluwarsa_pada' => now()->addMinutes(25)->toIso8601String(),
+    ], $timpa)]);
+}
+
+test('tautan DOKU yang masih hidup langsung tergambar, tanpa menekan apa pun', function () {
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaDenganTagihanDoku()]),
+        '*/rujukan*' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $uji = Livewire::actingAs(adminPeserta())
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5]);
+
+    $uji->assertSet('tagihanTautan.url', 'https://sandbox.doku.com/checkout/link/hidup')
+        /*
+         | Jalur DAN borangnya ikut disetel ke tagihan yang sedang tampil.
+         |
+         | Syarat pakai-ulang di Orcha adalah jenis, nominal, DAN channel yang
+         | sama. Borang yang menunjuk jenis lain daripada tautan di bawahnya
+         | membuat "Buatkan tautannya" melahirkan tagihan KEDUA yang juga bisa
+         | dibayar — tepat tombol yang paling mungkin ditekan admin yang ragu.
+         */
+        ->assertSet('tautanCara', 'doku')
+        ->assertSet('tautanJenis', 'dp')
+        ->assertSet('tautanMetode', 'QRIS');
+
+    // Dan angkanya terbaca di layar, bukan cuma ada di propertinya.
+    expect($uji->html())->toContain('https://sandbox.doku.com/checkout/link/hidup')
+        ->toContain('Rp 150.417');
+
+    // Tidak satu pun permintaan pembuatan tagihan dikirim: yang tampil
+    // dipulihkan dari jawaban Orcha, bukan dibuat ulang diam-diam.
+    Http::assertNotSent(fn ($request) => str_contains($request->url(), '/bayar-doku'));
+});
+
+test('baris tanpa url TIDAK dipulihkan sebagai tautan siap kirim', function () {
+    /*
+     | Persis baris yang tertinggal pada 22 Des 2026 pukul 20:41:22: Orcha
+     | menulis barisnya SEBELUM memanggil DOKU, jadi panggilan yang mati di
+     | tengah meninggalkan "menunggu" tanpa url. Tidak ada uang yang bisa
+     | masuk lewatnya dan tidak ada yang bisa dikirim darinya — menampilkannya
+     | berarti menyodorkan tombol WhatsApp yang mengirim tautan kosong.
+     |
+     | Orcha sudah menyaringnya di sisi sana. Penjaga ini menjaga sisi SINI:
+     | dua penyaring untuk satu cacat bukan pemborosan, karena yang satu bisa
+     | dicabut orang yang tidak tahu yang lain ada.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaDenganTagihanDoku(['url' => null])]),
+        '*/rujukan*' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
+        ->assertSet('tagihanTautan', [])
+        // Jalurnya pun tidak dipaksa ke DOKU: tidak ada apa pun untuk ditunjuk.
+        ->assertSet('tautanCara', '');
+});
+
+test('galat batas waktu menyebut bahwa tautannya BISA JADI sudah dibuat', function () {
+    /*
+     | Kalimat lamanya berhenti di "Data belum tersimpan" — dan pada kejadian
+     | 22 Des 2026 itu tidak benar: tagihannya tersimpan lengkap dengan url.
+     | Admin yang memercayai kalimat itu menekan lagi.
+     |
+     | Yang dijaga di sini bukan kata-katanya persis, melainkan bahwa pesannya
+     | MENYEBUT kemungkinan itu dan menyuruh memeriksa dulu.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        '*/rujukan*' => Http::response(rujukanSewa()),
+        '*/bayar-doku' => fn () => throw new \Illuminate\Http\Client\ConnectionException('timeout'),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $uji = Livewire::actingAs(adminPeserta())
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
+        ->call('pilihCaraTautan', 'doku')
+        ->call('buatkanTautan');
+
+    $uji->assertDispatched('toast-error', function ($nama, $data) {
+        $pesan = $data['message'] ?? '';
+
+        return str_contains($pesan, 'SUDAH dibuat')
+            && str_contains($pesan, 'buka lagi halaman ini');
+    });
+});

@@ -1470,3 +1470,76 @@ salin nya kenapa jadi turun ke bawah?". Dua sebab, keduanya terukur — bukan sa
 
    Uji mutasi: `visibility: hidden` diganti `display: none` → penjaga merah; dipulihkan
    → hijau.
+
+## "Bayar lewat DOKU gagal" — yang gagal batas waktunya, bukan pembayarannya
+
+[SELESAI 22 Des 2026] Dilaporkan pemilik proyek dengan dua tangkapan: tombol "Buatkan
+tautannya" berubah jadi "Menghubungi DOKU…", lalu dialog merah "Gagal — Server Orcha
+tidak bisa dihubungi. Data belum tersimpan."
+
+### Apa yang sebenarnya terjadi, menurut angka
+
+Log Orcha mencatat dua `Maximum execution time of 30 seconds exceeded` pada 20:41:53 dan
+20:42:41 — persis dua percobaan. Tabel `pembayaran_doku` merekam akibatnya:
+
+| id | invoice | dibuat | url |
+|---|---|---|---|
+| 31 | SK-2212-QH3XF6-DP-69YE | 20:41:22 | **kosong** |
+| 32 | SK-2212-QH3XF6-DP-4WGK | 20:42:10 | **ada** |
+
+Percobaan pertama mati sebelum DOKU menjawab. **Percobaan kedua BERHASIL** — halaman
+bayarnya jadi, url tersimpan — tapi prosesnya tetap melewati 30 detik, jadi lemon
+menampilkan "data belum tersimpan". Dua-duanya salah.
+
+Gerbang DOKU-nya sendiri sehat: diukur dari mesin ini 0,33–0,83 detik dan mengembalikan
+url. Seluruh langkah lokal (hitung tagihan, nomor invoice, susun surel) nol detik. Satu
+panggilan terukur 20,83 detik — latensi sesaat, dan `max_execution_time` 30 detik di
+Orcha lokal tidak menyisakan ruang untuk itu.
+
+### Cacat yang DIPERBAIKI
+
+```
+[BERAT] PenyewaanController:789 — tautan DOKU yang sudah hidup tidak pernah terlihat lagi
+  Munculkan: buat tautan untuk satu penyewaan, lalu buka ulang halamannya
+  Terjadi:   tidak ada jejak apa pun; kunci tagihan_doku cuma ada di pendaftaran trip
+  Seharusnya: tautannya tergambar sendiri, lengkap dengan nominal dan tenggatnya
+  Rugi:      admin menagih lewat tautan yang ia kira belum ada, dan menekan lagi
+```
+
+Diperbaiki di KEDUA sisi:
+- **Orcha** — GET `/penyewaan/{id}` memulangkan `tagihan_doku`, bentuk yang sama persis
+  dengan jawaban POST `/bayar-doku`. Tiga penjaga baru, menyalin bentuk penjaga
+  pendaftaran, termasuk "tagihan penyewaan LAIN tidak pernah ikut" yang diperiksa dua
+  arah — tagihan yang bocor ke pesanan lain pernah benar-benar tampil di layar.
+- **lemon** — `OrchaSewaBantuBayar::pulihkanTagihanDoku()` menggambar tautan itu saat
+  halaman dibuka, dan ikut menyetel jalur, jenis, serta channel-nya. Bukan kerapian:
+  syarat pakai-ulang di Orcha adalah jenis, nominal, DAN channel yang sama, jadi borang
+  yang menunjuk jenis lain daripada tautan di bawahnya membuat "Buatkan tautannya"
+  melahirkan tagihan KEDUA yang juga bisa dibayar.
+
+Pesan galatnya juga diperbaiki: ia kini menyebut bahwa tautannya BISA JADI sudah dibuat
+dan menyuruh membuka lagi halamannya sebelum mencoba sekali lagi. Kalimat yang
+menyatakan "data belum tersimpan" padahal tersimpan adalah kalimat yang membuat orang
+menekan tombol untuk kedua kalinya.
+
+Yang TIDAK diubah, dan sudah diperiksa: pemakaian ulang tagihan hidup sudah ada di
+`MulaiPembayaranDoku` sejak lama, lengkap dengan syarat pokok & channel yang sama. Jadi
+dua baris di tabel itu BUKAN dua tagihan hidup — yang pertama tanpa url tidak bisa
+dibayar siapa pun. Tidak ada uang yang terancam; yang hilang kepercayaan admin pada
+layarnya.
+
+Terukur: uji mutasi di kedua repo (kunci dipaksa null → penjaga Orcha merah; panggilan
+`pulihkanTagihanDoku()` dihapus → penjaga lemon merah; keduanya hijau sesudah
+dipulihkan). Suite Orcha 2550 lulus 0 gagal. Tiga pengukuran tujuh angka BERSIH pada
+tangkapan baru `sewa-bantu-hidup`.
+
+### Yang MASIH tersisa
+
+```
+[SEDANG] max_execution_time Orcha 30 detik vs batas tunggu DOKU 15 detik
+  Munculkan: DOKU lambat sekali saja (terukur 20,83 detik pada 22 Des 2026)
+  Terjadi:   PHP mati sebelum controller sempat menutup; lemon membaca "tidak terjangkau"
+  Seharusnya: batas tunggu DOKU + sisa pekerjaan muat di dalam batas waktu PHP, atau
+             pembuatan tautan dipindah ke antrean dan layarnya menunggu hasilnya
+  Rugi:      cuma kepercayaan — tapi berulang, dan tiap kali admin menekan dua kali
+```
