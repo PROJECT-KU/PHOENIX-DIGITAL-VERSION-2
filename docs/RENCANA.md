@@ -1109,14 +1109,28 @@ Dua cacat yang HANYA terlihat di PNG, tidak tersentuh tujuh angka:
 SENGAJA tidak dibangun: mengubah persen DP per pesanan (tetap dari config Orcha), dan
 nominal termin bebas (jumlahnya dipilih dari yang diizinkan, bukan diketik).
 
-[PERLU KEPUTUSAN] Jarak minimal antar termin 14 hari (`angsuran.jarak_hari`), dan
-tenggat sewa = hari unit diserahkan. Akibatnya cicilan sewa praktis hanya tersedia untuk
-pesanan yang mulainya **≥ 29 hari lagi** (3 termin) atau ≥ 15 hari (2 termin) — padahal
-sewa kendaraan paling sering dipesan beberapa hari di muka. Angkanya sengaja TIDAK
-diturunkan sendiri: ia dipakai bersama jalur trip, dan menurunkannya untuk sewa saja
-berarti tangga kedua — hal yang justru dihindari putaran ini. Kalau pemilik proyek mau
-cicilan sewa lebih mudah tersedia, yang diubah satu angka di
-`orcha.pembayaran.angsuran` (jarak khusus sewa), bukan kode layarnya.
+[SELESAI 22 Des 2026] Jarak minimal antar termin dulu 14 hari untuk kedua jenis pesanan
+(`angsuran.jarak_hari`), dan tenggat sewa = hari unit diserahkan. Akibatnya cicilan sewa
+praktis hanya tersedia untuk pesanan yang mulainya ≥ 29 hari lagi (3 termin) atau ≥ 15
+hari (2 termin) — padahal sewa kendaraan paling sering dipesan beberapa hari di muka:
+aturan yang ada di kertas tetapi hampir tidak pernah bisa dipakai siapa pun.
+
+Pemilik proyek memutuskan jaraknya dipisah. Orcha sekarang punya
+`orcha.pembayaran.angsuran.jarak_hari_sewa` = **7**; trip tetap 14. Yang dipisah HANYA
+jaraknya — tangga harganya tetap satu untuk keduanya, dan `RencanaAngsuran::jarakHari()`
+satu-satunya yang memilih. Pesan penolakan ikut bertanya ke sana, karena sebelumnya ia
+membaca kunci trip langsung dan sewa yang ditolak tetap berbunyi "minimal 14 hari" —
+admin menunda pesanan seminggu lebih lama daripada perlu.
+
+Sekarang terbuka untuk sewa yang mulainya ≥ 8 hari lagi (2 termin) dan ≥ 15 hari (3
+termin). Lemon tidak berubah sama sekali: ia tidak pernah menuliskan angka jaraknya,
+boleh/tidaknya dan alasannya datang dari `/penyewaan/{id}/angsuran`.
+
+Satu uji lama ikut diperbaiki, dan ini yang paling mudah terlewat: penjaga "tenggat sewa
+saat unit diserahkan" memakai perbatasan 29 hari, yang hanya menggigit pada jarak 14.
+Dengan jarak 7 ia tetap HIJAU sambil berhenti membuktikan apa pun — perbatasannya
+dipindah ke 15 hari. Mutasi 4/4 mati (jarak dikembalikan ke 14, `jarakHari()` dibuat
+abai jenis pesanan, pesan tolak membaca config trip, tenggat sewa dipotong 5 hari lagi).
 
 ## Yang tersisa dari putaran Bantu bayar
 
