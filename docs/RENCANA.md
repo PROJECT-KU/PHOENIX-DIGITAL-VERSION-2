@@ -1051,6 +1051,14 @@ yang menagih hal yang sama tidak menyimpang diam-diam.
   Nama penerima tidak ditulis dua kali: `rekening_admin.atas_nama` null, lemon
   menurunkannya dari `pembayaran.atas_nama` yang juga dipakai kwitansi dan surel tagihan.
   Mutasi: 9/9 mati (7 sewa-baru, 2 detail).
+  Panel transfer disusun ulang 22 Des 2026 atas permintaan pemilik proyek ("rapi,
+  menarik, clean, jangan ada space kosong"). Bentuk pertamanya menumpuk BANK / NOMOR
+  REKENING / ATAS NAMA sebagai baris selebar panel; terukur dengan sisa-kanan.js
+  (mengukur TINTA lewat Range, bukan kotak elemen) sisa putih di kanan baris rekening
+  401px di 1280 dan 722px di 1440. Sekarang dua lajur — slip rekening 19rem di kiri,
+  keterangan + tombol WhatsApp di kanan — dan bingkai luar .sw-bantu-panel dilepas dari
+  jalur transfer supaya tidak ada bingkai bersarang. Sesudahnya sisa putih .sw-rek 0px
+  di 390/768/1280/1440, tujuh angka BERSIH di keempat lebar, mutasi 4/4 mati.
   SENGAJA tidak dibangun: mencatat uang masuk di layar ini — uangnya belum masuk, dan
   pencatatannya tetap di halaman rincian; dan mengunci penyewa pada satu cara bayar —
   tagihan DOKU yang dibuatkan tidak membatalkan transfer yang terlanjur dikirim.

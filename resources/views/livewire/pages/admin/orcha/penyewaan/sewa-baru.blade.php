@@ -299,30 +299,83 @@ Catat Sewa Kendaraan || lemon
         }
         .sw-baru .sw-bantu-ket { margin: 12px 0 0; font-size: .8rem; color: var(--dsb-redup); }
 
+        /* ===== Jalur transfer: slip rekening + keterangannya, BERDAMPINGAN.
+
+           Bentuk pertamanya tiga baris label-nilai selebar panel, dan tiga
+           nilainya pendek semua — terukur 401px putih di kanannya pada 1280,
+           722px pada 1440. Mata membacanya sebagai layar yang belum selesai,
+           dan di panel yang isinya nomor rekening kesan itu paling tidak
+           boleh ada.
+
+           Sisi kiri dibatasi 19rem: slip rekening tidak perlu melebar, dan
+           melebarkannya justru mengembalikan petak putih yang sama. Sisi
+           kanan mengambil sisanya untuk keterangan dan tombolnya — ruang yang
+           dulu kosong sekarang memuat kalimat yang memang harus terbaca
+           sebelum uang berpindah.
+
+           Bingkai panelnya DIHAPUS di sini: slipnya sudah berbingkai, dan dua
+           bingkai bersarang membuat keduanya berhenti berarti. */
+        .sw-baru .sw-transfer {
+            margin-top: 14px; display: grid; gap: 14px; align-items: start;
+        }
+        @media (min-width: 768px) {
+            .sw-baru .sw-transfer {
+                grid-template-columns: minmax(0, 19rem) minmax(0, 1fr); gap: 18px;
+            }
+        }
+
+        .sw-baru .sw-rek {
+            display: grid; gap: 8px; margin: 0;
+            padding: 14px 16px; border-radius: 14px;
+            border: 1px solid #bae6fd; background: #f0f9ff;
+        }
+        .sw-baru .sw-rek-bank {
+            display: flex; align-items: center; gap: 8px;
+            font-size: .78rem; font-weight: 800; color: #075985;
+            text-transform: uppercase; letter-spacing: .05em;
+        }
+        .sw-baru .sw-rek-bank i {
+            flex: 0 0 auto; display: flex; align-items: center;
+            height: calc(.78rem * 1.5); font-size: .95rem;
+        }
+
         /* Nomor rekening: baris sendiri, berjarak huruf, dan BESAR.
 
            Ia dibacakan digit per digit sementara lawan bicara mengetiknya di
            aplikasi bank. Nomor seukuran teks biasa membuat 0 dan 8 bertukar
            di layar yang dipegang miring, dan yang menanggung akibatnya bukan
            yang membacakan. */
-        .sw-baru .sw-rek { display: grid; gap: 10px; margin: 0; }
-        .sw-baru .sw-rek-baris { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
-        .sw-baru .sw-rek-label {
-            flex: 0 0 8.5rem; font-size: .78rem; color: var(--dsb-redup);
-            text-transform: uppercase; letter-spacing: .04em;
+        .sw-baru .sw-rek-nomor-baris {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
         }
-        .sw-baru .sw-rek-nilai { flex: 1 1 10rem; min-width: 0; font-weight: 700; font-size: .92rem; }
         .sw-baru .sw-rek-nomor {
-            font-size: 1.15rem; letter-spacing: .08em;
+            font-size: 1.22rem; font-weight: 800; letter-spacing: .07em;
             font-variant-numeric: tabular-nums; word-break: break-all;
+            color: var(--dsb-tinta);
         }
+        /* Di lebar ponsel nomor + tombol Salin tidak muat sebaris, dan tombol
+           yang terlempar ke baris sendiri meninggalkan ±160px putih di
+           kanannya — persis lubang yang diminta hilang. Nomornya dikecilkan
+           sedikit supaya keduanya tetap sebaris; 1,05rem masih jauh di atas
+           teks biasa, jadi alasan nomor dibuat besar tetap terpenuhi. */
+        @media (max-width: 575.98px) {
+            .sw-baru .sw-rek-nomor { font-size: 1.05rem; letter-spacing: .04em; }
+        }
+        .sw-baru .sw-rek-nama { font-size: .8rem; color: #0c4a6e; }
+        .sw-baru .sw-rek-nama b { display: block; font-size: .88rem; font-weight: 800; }
+
+        /* margin-left:auto — tombolnya menempel tepi kanan slip, jadi tidak ada
+           sisa putih menganggur di antara nomor dan tepi kartu. */
         .sw-baru .sw-salin {
-            display: inline-flex; align-items: center; gap: 6px; margin-left: 8px;
-            padding: 4px 10px; border: 1px solid var(--dsb-tepi); border-radius: 8px;
-            background: #fff; font-size: .76rem; color: var(--dsb-redup); cursor: pointer;
-            vertical-align: middle;
+            display: inline-flex; align-items: center; gap: 6px; margin-left: auto;
+            padding: 4px 10px; border: 1px solid #bae6fd; border-radius: 8px;
+            background: #fff; font-size: .76rem; color: #075985; cursor: pointer;
         }
-        .sw-baru .sw-salin:hover { border-color: #cbd5e1; color: var(--dsb-tinta); }
+        .sw-baru .sw-salin:hover { border-color: #7dd3fc; color: #0c4a6e; }
+
+        .sw-baru .sw-transfer-samping { display: grid; gap: 12px; align-content: start; }
+        .sw-baru .sw-transfer-samping .sw-bantu-ket { margin: 0; }
+        .sw-baru .sw-transfer-samping .sw-bantu-aksi { margin: 0; }
 
         .sw-baru .sw-bantu-medan { display: grid; gap: 12px; }
         @media (min-width: 768px) {
@@ -562,84 +615,90 @@ Catat Sewa Kendaraan || lemon
 
                                     {{-- ===== Jalur 1: transfer ===== --}}
                                     @if ($bantuCara === 'transfer' && $rekening)
-                                        <div class="sw-bantu-panel">
-                                            <div class="sw-rek">
-                                                <div class="sw-rek-baris">
-                                                    <span class="sw-rek-label">Bank</span>
-                                                    <span class="sw-rek-nilai">{{ $rekening['bank'] }}</span>
+                                        <div class="sw-transfer">
+                                            {{-- Slip rekening. Dibatasi lebarnya: melebarkannya
+                                                 cuma mengembalikan petak putih di kanannya, dan
+                                                 tidak satu pun dari ketiga barisnya jadi lebih
+                                                 mudah dibaca karenanya. --}}
+                                            <div class="sw-rek"
+                                                x-data="{
+                                                    tersalin: false,
+                                                    salin(teks) {
+                                                        const jadi = () => {
+                                                            this.tersalin = true;
+                                                            setTimeout(() => this.tersalin = false, 1600);
+                                                        };
+                                                        if (navigator.clipboard && window.isSecureContext) {
+                                                            navigator.clipboard.writeText(teks).then(jadi);
+                                                            return;
+                                                        }
+                                                        {{-- execCommand bukan peninggalan: clipboard API hanya
+                                                             ada di konteks aman, dan tablet yang membuka lemon
+                                                             lewat alamat LAN (http) tidak punya itu. Tombol
+                                                             salin yang diam di situ lebih buruk daripada tidak
+                                                             ada — admin mengira nomornya tersalin lalu menempel
+                                                             yang lama. --}}
+                                                        const kotak = document.createElement('textarea');
+                                                        kotak.value = teks;
+                                                        kotak.setAttribute('readonly', '');
+                                                        kotak.style.position = 'fixed';
+                                                        kotak.style.opacity = '0';
+                                                        document.body.appendChild(kotak);
+                                                        kotak.select();
+                                                        document.execCommand('copy');
+                                                        kotak.remove();
+                                                        jadi();
+                                                    },
+                                                }">
+                                                <div class="sw-rek-bank">
+                                                    <i class="bi bi-bank2"></i>
+                                                    <span>{{ $rekening['bank'] }}</span>
                                                 </div>
-                                                <div class="sw-rek-baris">
-                                                    <span class="sw-rek-label">Nomor rekening</span>
-                                                    {{-- Tombol salin BERSAMA nomornya, bukan di kaki panel:
-                                                         yang disalin nomor itu, dan tombol yang jauh dari
-                                                         angkanya menimbulkan pertanyaan "ini menyalin yang
-                                                         mana" pada panel yang punya tiga baris.
 
-                                                         Jalur execCommand bukan peninggalan: clipboard API
-                                                         hanya ada di konteks aman, dan tablet yang membuka
-                                                         lemon lewat alamat LAN (http) tidak punya itu —
-                                                         tombol salin yang diam di situ lebih buruk daripada
-                                                         tidak ada, karena admin mengira nomornya sudah
-                                                         tersalin lalu menempel yang lama. --}}
-                                                    <span class="sw-rek-nilai sw-rek-nomor"
-                                                        x-data="{
-                                                            tersalin: false,
-                                                            salin(teks) {
-                                                                const jadi = () => {
-                                                                    this.tersalin = true;
-                                                                    setTimeout(() => this.tersalin = false, 1600);
-                                                                };
-                                                                if (navigator.clipboard && window.isSecureContext) {
-                                                                    navigator.clipboard.writeText(teks).then(jadi);
-                                                                    return;
-                                                                }
-                                                                const kotak = document.createElement('textarea');
-                                                                kotak.value = teks;
-                                                                kotak.setAttribute('readonly', '');
-                                                                kotak.style.position = 'fixed';
-                                                                kotak.style.opacity = '0';
-                                                                document.body.appendChild(kotak);
-                                                                kotak.select();
-                                                                document.execCommand('copy');
-                                                                kotak.remove();
-                                                                jadi();
-                                                            },
-                                                        }">
-                                                        {{ $rekening['nomor'] }}
-                                                        <button type="button" class="sw-salin"
-                                                            x-on:click="salin('{{ $rekening['nomor'] }}')">
-                                                            <i class="bi" x-bind:class="tersalin ? 'bi-check-lg' : 'bi-clipboard'"></i>
-                                                            <span x-text="tersalin ? 'Tersalin' : 'Salin'">Salin</span>
-                                                        </button>
-                                                    </span>
+                                                <div class="sw-rek-nomor-baris">
+                                                    <span class="sw-rek-nomor">{{ $rekening['nomor'] }}</span>
+                                                    {{-- Tombol salin BERSAMA nomornya, bukan di kaki
+                                                         panel: yang disalin nomor itu, dan tombol yang
+                                                         jauh dari angkanya menimbulkan pertanyaan "ini
+                                                         menyalin yang mana". --}}
+                                                    <button type="button" class="sw-salin"
+                                                        x-on:click="salin('{{ $rekening['nomor'] }}')">
+                                                        <i class="bi" x-bind:class="tersalin ? 'bi-check-lg' : 'bi-clipboard'"></i>
+                                                        <span x-text="tersalin ? 'Tersalin' : 'Salin'">Salin</span>
+                                                    </button>
                                                 </div>
-                                                <div class="sw-rek-baris">
-                                                    <span class="sw-rek-label">Atas nama</span>
-                                                    <span class="sw-rek-nilai">{{ $rekening['atas_nama'] }}</span>
+
+                                                <div class="sw-rek-nama">
+                                                    Atas nama
+                                                    <b>{{ $rekening['atas_nama'] }}</b>
                                                 </div>
                                             </div>
 
-                                            {{-- Disebut, bukan dianggap sudah diketahui: nama penerima
-                                                 adalah satu-satunya hal yang bisa dicek sendiri penyewa di
-                                                 aplikasi banknya sebelum uangnya berpindah. --}}
-                                            <p class="sw-bantu-ket">
-                                                Minta penyewa mencocokkan <strong>nama penerimanya</strong> sebelum
-                                                mengirim. Pembayarannya masih harus dicatat sendiri di halaman
-                                                rincian setelah uangnya diterima.
-                                            </p>
+                                            <div class="sw-transfer-samping">
+                                                {{-- Disebut, bukan dianggap sudah diketahui: nama
+                                                     penerima adalah satu-satunya hal yang bisa dicek
+                                                     sendiri penyewa di aplikasi banknya sebelum
+                                                     uangnya berpindah. --}}
+                                                <p class="sw-bantu-ket">
+                                                    Minta penyewa mencocokkan <strong>nama penerimanya</strong>
+                                                    sebelum mengirim — nama selain itu bukan kami.
+                                                    Pembayarannya masih harus dicatat sendiri di halaman
+                                                    rincian setelah uangnya diterima.
+                                                </p>
 
-                                            @if ($this->tautanWa($this->pesanTransfer()))
-                                                <div class="sw-bantu-aksi">
+                                                @if ($this->tautanWa($this->pesanTransfer()))
                                                     {{-- is-aman, bukan is-utama: hijau adalah peran
                                                          "menghubungi" di seluruh lemon, dan tindakan
                                                          utama kartu ini bukan di sini. --}}
-                                                    <a href="{{ $this->tautanWa($this->pesanTransfer()) }}"
-                                                        target="_blank" rel="noopener"
-                                                        class="dsb-tombol is-aman">
-                                                        <i class="bi bi-whatsapp"></i><span>Kirim lewat WhatsApp</span>
-                                                    </a>
-                                                </div>
-                                            @endif
+                                                    <div class="sw-bantu-aksi">
+                                                        <a href="{{ $this->tautanWa($this->pesanTransfer()) }}"
+                                                            target="_blank" rel="noopener"
+                                                            class="dsb-tombol is-aman">
+                                                            <i class="bi bi-whatsapp"></i><span>Kirim lewat WhatsApp</span>
+                                                        </a>
+                                                    </div>
+                                                @endif
+                                            </div>
                                         </div>
                                     @endif
 

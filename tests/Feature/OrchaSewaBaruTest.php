@@ -1291,6 +1291,82 @@ test('pesan WhatsApp transfer menyebut rekening, kode, dan menyebut angkanya PER
         ->and($pesan)->toContain('Rp 350.000');
 });
 
+test('slip rekening tidak melebar sampai separuh layar kosong', function () {
+    /*
+     | Bentuk pertama menumpuk BANK / NOMOR REKENING / ATAS NAMA sebagai baris
+     | selebar panel. Terukur dengan tests/browser/sisa-kanan.js (mengukur
+     | TINTA lewat Range, bukan kotak elemen — kotaknya memang selebar baris
+     | walau tulisannya pendek): sisa putih di kanan baris rekening 401px di
+     | 1280 dan 722px di 1440. Nomor 13 digit menggantung sendirian di kiri
+     | lajur selebar itu justru lebih sulit dibacakan, bukan lebih mudah.
+     |
+     | Bentuknya sekarang dua lajur: slip rekening dibatasi 19rem di kiri,
+     | keterangan dan tombol WhatsApp mengambil sisanya. Sesudahnya sisa
+     | putih .sw-rek 0px di 390/768/1280/1440.
+     */
+    $sumber = file_get_contents(
+        resource_path('views/livewire/pages/admin/orcha/penyewaan/sewa-baru.blade.php')
+    );
+
+    expect($sumber)->toMatch('/\.sw-baru \.sw-transfer\s*\{[^}]*display:\s*grid/s')
+        ->and($sumber)->toMatch(
+            '/@media \(min-width: 768px\)\s*\{\s*\.sw-baru \.sw-transfer\s*\{[^}]*'
+            .'grid-template-columns:\s*minmax\(0, 19rem\) minmax\(0, 1fr\)/s',
+            'Panel transfer tidak lagi dua lajur — slipnya kembali melebar sepanjang panel.'
+        );
+
+    // Slipnya tetap berbingkai sendiri; itu yang membuatnya terbaca sebagai
+    // sesuatu yang disalin, bukan sebagai paragraf.
+    expect($sumber)->toMatch('/\.sw-baru \.sw-rek\s*\{[^}]*border:\s*1px solid/s');
+});
+
+test('jalur transfer tidak memakai bingkai bersarang', function () {
+    /*
+     | .sw-bantu-panel memberi bingkai + latar. Slip rekening juga. Dua bingkai
+     | bersarang dengan jarak 14px di antaranya membuat lajurnya tampak
+     | ditempel di dalam kotak lain, dan di 1280 bingkai luarnya meninggalkan
+     | pita putih sepanjang 400px di kanan isinya.
+     |
+     | Dibuktikan dari KELUARAN, bukan dari sumber: jalur DOKU masih memakai
+     | .sw-bantu-panel, dan kelasnya tetap ada di blok <style> yang selalu
+     | ikut terkirim — jadi mencari di sumber akan lulus hampa.
+     */
+    sewaBaruTersimpan()
+        ->call('pilihCara', 'transfer')
+        ->assertSee('sw-transfer', false)
+        ->assertDontSee('class="sw-bantu-panel"', false);
+});
+
+test('nomor dan tombol Salin tetap sebaris di lebar ponsel', function () {
+    /*
+     | Tombol Salin yang terlempar ke baris sendiri meninggalkan ±160px putih
+     | di kanannya di 390 — lubang yang persis diminta hilang. Dua hal yang
+     | menahannya, dan keduanya harus ada: nomornya dikecilkan di bawah 576px
+     | supaya keduanya muat sebaris, dan tombolnya didorong ke tepi kanan slip
+     | supaya tidak ada sisa menganggur di antara keduanya.
+     |
+     | Terukur: sisa putih .sw-rek 40px → 0px di 390.
+     */
+    $sumber = file_get_contents(
+        resource_path('views/livewire/pages/admin/orcha/penyewaan/sewa-baru.blade.php')
+    );
+
+    expect($sumber)->toMatch(
+        '/@media \(max-width: 575\.98px\)\s*\{\s*\.sw-baru \.sw-rek-nomor\s*\{[^}]*font-size:/s',
+        'Nomornya tidak lagi dikecilkan di ponsel — tombol Salin terlempar ke baris sendiri.'
+    )->and($sumber)->toMatch(
+        '/\.sw-baru \.sw-salin\s*\{[^}]*margin-left:\s*auto/s',
+        'Tombol Salin tidak lagi menempel tepi kanan slip.'
+    );
+
+    // Dan nomornya tetap jauh lebih besar daripada teks biasa — itu alasan
+    // ia dibuat besar sejak awal: dibacakan digit per digit lewat telepon.
+    preg_match('/@media \(max-width: 575\.98px\)\s*\{\s*\.sw-baru \.sw-rek-nomor\s*\{([^}]*)\}/s', $sumber, $m);
+    preg_match('/font-size:\s*([\d.]+)rem/', $m[1] ?? '', $ukuran);
+
+    expect((float) ($ukuran[1] ?? 0))->toBeGreaterThanOrEqual(1.0);
+});
+
 test('pilihan VA atau QRIS ikut dikirim ke Orcha', function () {
     // Inti permintaannya: "jika dengan doku maka ada pilihan lagi mau dengan
     // VA atau QRIS". Daftarnya datang dari Orcha, mengikuti yang dinyalakan
