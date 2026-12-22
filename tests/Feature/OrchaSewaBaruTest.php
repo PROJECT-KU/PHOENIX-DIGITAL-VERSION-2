@@ -1460,22 +1460,49 @@ test('nomor dan tombol Salin tetap sebaris di lebar ponsel', function () {
 /** Pesanan yang cukup besar untuk dicicil, lengkap dengan jawaban /angsuran. */
 function sewaBaruBesar(array $angsuran = []): \Livewire\Features\SupportTesting\Testable
 {
-    $jadwal = [
-        ['urutan' => 1, 'label' => 'Uang muka 30%', 'nominal' => 1_500_000,
-            'nominal_teks' => 'Rp 1.500.000', 'jatuh_tempo' => '2026-12-23'],
+    /*
+     | Bentuknya PERSIS jawaban Orcha sejak 22 Des 2026, dan tiap angkanya
+     | menular ke layar:
+     |
+     |   - termin menghitung uang muka sebagai yang PERTAMA, cicilan tidak.
+     |     Jadi 3 termin = 2 cicilan, dan itu yang ditulis di tombol.
+     |   - pilihan dimulai dari 3 termin, bukan 2: lantai sewa sekarang dua
+     |     cicilan. Fake yang masih menawarkan 2 termin membuat penjaga hijau
+     |     untuk tombol yang di dunia nyata tidak pernah terbit.
+     |   - uang muka 1.500.000 dari total 5.000.000, sisanya 3.500.000 dibagi
+     |     rata dan dibulatkan ke ribuan — sisa pembulatan jatuh ke termin
+     |     TERAKHIR, sama dengan RencanaAngsuran::susun().
+     */
+    $dp = ['urutan' => 1, 'label' => 'Uang muka 30%', 'nominal' => 1_500_000,
+        'nominal_teks' => 'Rp 1.500.000', 'jatuh_tempo' => '2026-12-23'];
+
+    $dua = [$dp,
         ['urutan' => 2, 'label' => 'Angsuran ke-1', 'nominal' => 1_750_000,
             'nominal_teks' => 'Rp 1.750.000', 'jatuh_tempo' => '2027-01-06'],
         ['urutan' => 3, 'label' => 'Angsuran ke-2', 'nominal' => 1_750_000,
             'nominal_teks' => 'Rp 1.750.000', 'jatuh_tempo' => '2027-01-20'],
     ];
 
+    $tiga = [$dp,
+        ['urutan' => 2, 'label' => 'Angsuran ke-1', 'nominal' => 1_167_000,
+            'nominal_teks' => 'Rp 1.167.000', 'jatuh_tempo' => '2027-01-06'],
+        ['urutan' => 3, 'label' => 'Angsuran ke-2', 'nominal' => 1_167_000,
+            'nominal_teks' => 'Rp 1.167.000', 'jatuh_tempo' => '2027-01-20'],
+        ['urutan' => 4, 'label' => 'Angsuran ke-3', 'nominal' => 1_166_000,
+            'nominal_teks' => 'Rp 1.166.000', 'jatuh_tempo' => '2027-02-03'],
+    ];
+
+    $jadwal = $dua;
+
     return sewaBaruTersimpan([], [
         '*/api/v1/penyewaan/31/angsuran' => Http::response(['data' => array_merge([
-            'maks_termin' => 3, 'boleh_diangsur' => true, 'lunas' => false,
+            'maks_termin' => 4, 'maks_cicilan' => 3,
+            'min_termin' => 3, 'min_cicilan' => 2,
+            'boleh_diangsur' => true, 'lunas' => false,
             'total' => 5_000_000, 'total_teks' => 'Rp 5.000.000', 'alasan' => null,
             'pilihan' => [
-                ['jumlah_termin' => 2, 'termin' => array_slice($jadwal, 0, 2)],
-                ['jumlah_termin' => 3, 'termin' => $jadwal],
+                ['jumlah_termin' => 3, 'jumlah_cicilan' => 2, 'termin' => $dua],
+                ['jumlah_termin' => 4, 'jumlah_cicilan' => 3, 'termin' => $tiga],
             ],
             'rencana' => null,
         ], $angsuran)]),
@@ -1659,8 +1686,15 @@ test('pilihan 2x dan 3x dibedakan oleh cicilan SESUDAH uang muka', function () {
      */
     $html = sewaBaruBesar()->set('bantuJenis', 'cicilan')->html();
 
-    expect($html)->toContain('lalu 2× Rp 1.750.000')
-        ->toContain('lalu 1× Rp 1.750.000');
+    expect($html)->toContain('Rp 1.750.000 tiap kali')
+        ->toContain('Rp 1.167.000 tiap kali')
+        /*
+         | Dan BUKAN "lalu 2× …". Sejak angka di tombolnya berarti jumlah
+         | cicilan (22 Des 2026), menyebut jumlahnya lagi di bawahnya cuma
+         | mengulang angka yang sama dua kali dengan kata berbeda — dan
+         | pembacanya berhenti untuk memastikan keduanya memang sama.
+         */
+        ->not->toContain('lalu 2×');
 });
 
 test('rencana cicilan dibuat lewat Orcha, jumlah terminnya dikirim', function () {
@@ -2314,14 +2348,142 @@ test('kalimat "tidak menjawab" TIDAK muncul saat Orcha menolak dengan alasan', f
         '*/api/v1/penyewaan/31/angsuran' => Http::response(['data' => [
             'boleh_diangsur' => false, 'maks_termin' => 1, 'lunas' => false,
             'total' => 4500000, 'total_teks' => 'Rp 4.500.000', 'pilihan' => [], 'rencana' => null,
-            'alasan' => 'Sewanya mulai 27 Desember 2026, tinggal 4 hari. '
-                .'Waktu sampai tenggat pelunasan tidak cukup untuk satu termin pun. '
-                .'Angsuran butuh jarak minimal 7 hari antar termin.',
+            // Kalimat penolakan yang BENAR-BENAR dikirim Orcha sejak jarak
+            // minimalnya dicabut (22 Des 2026): tanpa klausa "jarak minimal",
+            // dan dalam satuan cicilan. Fake yang memakai kalimat lama
+            // membuat penjaga ini mengukur bentuk yang tidak pernah muncul.
+            'alasan' => 'Sewanya mulai 24 Desember 2026, tinggal 1 hari. '
+                .'Waktunya cuma cukup untuk 1 cicilan, sedangkan paling sedikit 2.',
         ]]),
     ])->call('pilihCara', 'transfer')->html();
 
     expect($html)->toContain('Belum bisa dicicil')
-        ->toContain('Sewanya mulai 27 Desember 2026, tinggal 4 hari')
+        ->toContain('Sewanya mulai 24 Desember 2026, tinggal 1 hari')
         // Potongan satu baris — lihat catatan di penjaga sebelumnya.
         ->not->toContain('Pilihan cicilan belum bisa ditampilkan');
+});
+
+test('pilihan termin terbit tanpa kotak "Yang ditagih" dipindah dan tanpa jalur bayar dipilih', function () {
+    /*
+     | Permintaan pemilik proyek 22 Des 2026: "kalau totalnya di atas 1jt maka
+     | termin langsung tampil walaupun admin belum pilih metode pembayaran
+     | transfer atau doku nya".
+     |
+     | Sebelum ini panel terminnya bersembunyi di balik DUA langkah yang
+     | keduanya tidak kelihatan dari layar: kotak "Yang ditagih sekarang"
+     | harus dipindah ke "Cicilan" lebih dulu. Teleponnya masih tersambung
+     | saat kartu ini muncul, penyewa baru mendengar totalnya dan langsung
+     | bertanya "bisa dicicil tidak" — dan admin menjawab "sebentar ya" pada
+     | pertanyaan yang layarnya sudah tahu jawabannya.
+     |
+     | Dua keadaan bawaan ikut ditegaskan, karena keduanya yang disebut
+     | permintaannya: kotak ditagih masih 'dp', dan jalur bayar belum dipilih.
+     */
+    $komponen = sewaBaruBesar()
+        ->assertSet('bantuJenis', 'dp')
+        ->assertSet('bantuCara', '');
+
+    expect($komponen->html())
+        /*
+         | TIGA CICILAN, bukan tiga termin: fake-nya maks_termin 4 dan
+         | maks_cicilan 3, karena uang muka tidak dihitung sebagai cicilan.
+         | Penegasan ini yang akan merah kalau layarnya kembali menyebut
+         | terminnya — angka yang dibacakan admin lewat telepon.
+         */
+        ->toContain('Boleh dicicil sampai 3×.')
+        ->toContain('Totalnya Rp 5.000.000.')
+        // Dan pilihannya benar-benar ada, bukan cuma kalimatnya. Nilai yang
+        // dikirim tetap jumlah TERMIN — itu satuan yang dipahami Orcha.
+        ->toContain('pilihTermin(3)')
+        ->toContain('pilihTermin(4)')
+        // Lantainya ikut terbukti: "uang muka + 1 cicilan" tidak ditawarkan.
+        ->not->toContain('pilihTermin(2)')
+        // Jadwal 3× yang dijanjikan ikut tergambar begitu dipilih — tapi
+        // belum sekarang: yang di layar baru tawarannya.
+        ->toContain('Buat rencananya');
+});
+
+test('yang jadi patokan TOTAL, bukan uang muka yang harus dibayar', function () {
+    /*
+     | Ditegaskan pemilik proyek: "yang jadi patokan termin total bukan dp nya
+     | yang harus di bayar".
+     |
+     | Pesanan di uji ini totalnya Rp 1.500.000 — di atas ambang — sementara
+     | uang mukanya cuma Rp 450.000, JAUH di bawahnya. Kalau lemon ikut-ikutan
+     | menimbang angka yang salah, panel terminnya hilang persis pada pesanan
+     | yang paling sering dicicil: yang totalnya lewat sejuta tapi DP-nya
+     | tidak.
+     |
+     | Ambangnya sendiri TIDAK ditulis di lemon dan tidak boleh ditulis di
+     | sini: Orcha yang menimbangnya (RencanaAngsuran::maksMenurutHarga atas
+     | TagihanPesanan::untuk()['total']), lemon cuma membaca boleh_diangsur.
+     | Dua tempat yang menyimpan ambang yang sama adalah dua tempat yang bisa
+     | berbeda.
+     */
+    $komponen = sewaBaruTersimpan([], [
+        '*/api/v1/penyewaan/31/angsuran' => Http::response(['data' => [
+            'maks_termin' => 3, 'maks_cicilan' => 2,
+            'min_termin' => 3, 'min_cicilan' => 2,
+            'boleh_diangsur' => true, 'lunas' => false,
+            'total' => 1_500_000, 'total_teks' => 'Rp 1.500.000', 'alasan' => null,
+            'pilihan' => [
+                // Tiga termin = uang muka + 2 cicilan, lantai sewa. Sisa
+                // 1.050.000 sesudah uang muka, dibagi dua.
+                ['jumlah_termin' => 3, 'jumlah_cicilan' => 2, 'termin' => [
+                    ['urutan' => 1, 'nominal' => 450_000, 'nominal_teks' => 'Rp 450.000', 'jatuh_tempo' => '2026-12-23'],
+                    ['urutan' => 2, 'nominal' => 525_000, 'nominal_teks' => 'Rp 525.000', 'jatuh_tempo' => '2027-01-06'],
+                    ['urutan' => 3, 'nominal' => 525_000, 'nominal_teks' => 'Rp 525.000', 'jatuh_tempo' => '2027-01-20'],
+                ]],
+            ],
+            'rencana' => null,
+        ]]),
+        '*/api/v1/penyewaan' => Http::response(['data' => [
+            'id' => 31, 'kode' => 'SK-2612-ABC123', 'nama' => 'Pak Budi',
+            'nama_kendaraan' => 'Avanza Uji', 'whatsapp' => '0812-3456-7890',
+            'estimasi_biaya' => 1_500_000,
+            'tagihan' => [
+                'total' => 1_500_000, 'total_teks' => 'Rp 1.500.000',
+                'sudah' => 0, 'sudah_teks' => 'Rp 0',
+                'sisa' => 1_500_000, 'sisa_teks' => 'Rp 1.500.000',
+                // DP-nya di BAWAH sejuta — justru itu yang diuji.
+                'dp' => 450_000, 'dp_teks' => 'Rp 450.000', 'dp_persen' => 30,
+                'lunas' => false, 'jenis_disarankan' => 'dp',
+            ],
+        ]], 201),
+    ]);
+
+    expect($komponen->html())
+        ->toContain('Boleh dicicil')
+        ->toContain('pilihTermin(3)');
+});
+
+test('menekan terminnya ikut memindahkan yang ditagih ke cicilan', function () {
+    /*
+     | Akibat langsung dari panel yang terbit sendiri: kotak "Yang ditagih
+     | sekarang" TIDAK lagi tersentuh lebih dulu. Tanpa pemindahan ini layar
+     | menawarkan jadwal 3× sambil tetap menulis "Nominalnya Rp 1.500.000,
+     | dari Rp 5.000.000" — dua jawaban berbeda untuk satu pertanyaan, di
+     | layar yang sama, sementara admin membacakannya lewat telepon.
+     */
+    sewaBaruBesar()
+        ->call('pilihTermin', 3)
+        ->assertSet('cicilanTermin', 3)
+        ->assertSet('bantuJenis', 'cicilan');
+});
+
+test('pesanan yang BELUM boleh dicicil tetap tidak menampilkan panel terminnya', function () {
+    /*
+     | Sisi lain penjaga di atas, dan yang paling mahal kalau terbalik:
+     | menawarkan cicilan yang servernya sendiri tolak membuat admin
+     | menjanjikan sesuatu di telepon yang batal semenit kemudian.
+     |
+     | Pesanan contohnya Rp 350.000 — di bawah ambang — dan jawaban Orcha di
+     | fake bawaannya memang boleh_diangsur: false.
+     */
+    $html = sewaBaruTersimpan()->html();
+
+    expect($html)->not->toContain('Boleh dicicil')
+        ->not->toContain('pilihTermin(')
+        // Yang muncul sebagai gantinya kalimat alasannya, bukan diam.
+        ->toContain('Belum bisa dicicil');
 });

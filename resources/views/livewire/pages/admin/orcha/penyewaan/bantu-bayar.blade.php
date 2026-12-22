@@ -224,13 +224,23 @@ Bantu Bayar Sewa || lemon
                   </div>
                 </div>
 
-                {{-- ===== Rencana cicilan ===== --}}
-                @if ($tautanJenis === 'cicilan')
+                {{-- ===== Rencana cicilan =====
+
+                     TERBIT SENDIRI begitu Orcha mengizinkan, sama persis dengan
+                     "Catat Sewa" — kotak "Yang ditagih" tidak perlu dipindah
+                     dulu. Permintaan pemilik proyek 22 Des 2026. Syaratnya tetap
+                     milik Orcha: boleh_diangsur sudah memuat ambang harganya
+                     SEKALIGUS ruang kalendernya, jadi tidak ada angka ambang
+                     yang disalin ke lemon. --}}
+                @if ($tautanJenis === 'cicilan' || ($cicilan['boleh_diangsur'] ?? false) || ($cicilan['rencana'] ?? null))
                     <div class="col-12">
                         <div class="sw-cicilan">
                             @if ($cicilan['rencana'] ?? null)
+                                {{-- CICILANNYA yang disebut, bukan terminnya: uang muka
+                                     bukan cicilan, dan angka ini dibacakan ke penyewa. --}}
+                                @php($cicilanBerlaku = $cicilan['rencana']['jumlah_cicilan'] ?? max(0, (int) $cicilan['rencana']['jumlah_termin'] - 1))
                                 <div class="sw-cicilan-kepala">
-                                    <strong>Rencana {{ $cicilan['rencana']['jumlah_termin'] }}× berlaku.</strong>
+                                    <strong>Dicicil {{ $cicilanBerlaku }}× — rencananya berlaku.</strong>
                                     <span>Yang ditagih termin terdekat yang belum tertutup.</span>
                                 </div>
                                 <ol class="sw-cicilan-jadwal">
@@ -249,30 +259,42 @@ Bantu Bayar Sewa || lemon
                                          merusaknya sendiri. --}}
                                     <button type="button" class="dsb-tombol is-lembut sw-cicilan-batal pcek-konfirmasi"
                                         data-action="batalkanRencanaCicilan"
-                                        data-title="Batalkan rencana cicilan {{ $cicilan['rencana']['jumlah_termin'] }}×?"
+                                        data-title="Batalkan rencana cicilan {{ $cicilanBerlaku }}×?"
                                         data-text="Uang yang sudah masuk TETAP tercatat dan sisanya tetap sisa — yang hilang cuma jadwalnya, dan seluruh sisa jatuh tempo saat unit diserahkan."
                                         data-confirm="Ya, batalkan" data-icon="warning">
                                         <i class="bi bi-x-circle"></i><span>Batalkan rencananya</span>
                                     </button>
                                 </div>
                             @else
+                                {{-- Menawarkan, bukan menyuruh: panel ini terbit tanpa
+                                     diminta, dan "Pilih berapa kali" di situ terbaca
+                                     seperti langkah wajib. Angkanya dari Orcha. --}}
+                                {{-- Dirakit di @php: "dicicil@if" tidak pernah dikompilasi
+                                     (Blade menuntut batas bukan-kata sebelum @), sementara
+                                     @endif-nya ikut. Satu endif liar merusak seluruh berkas. --}}
+                                @php($maksCicilan = (int) ($cicilan['maks_cicilan'] ?? max(0, (int) ($cicilan['maks_termin'] ?? 0) - 1)))
                                 <div class="sw-cicilan-kepala">
-                                    <strong>Pilih berapa kali.</strong>
-                                    <span>Jadwalnya terlihat dulu, baru dibuat.</span>
+                                    <strong>{{ $maksCicilan > 0 ? 'Boleh dicicil sampai '.$maksCicilan.'×.' : 'Boleh dicicil.' }}</strong>
+                                    <span>
+                                        {{ ($cicilan['total_teks'] ?? null) ? 'Totalnya '.$cicilan['total_teks'].'.' : '' }}
+                                        Uang muka dulu, sisanya dibagi sebanyak yang dipilih
+                                        penyewa — belum ada yang ditagih sampai rencananya dibuat.
+                                    </span>
                                 </div>
 
                                 <div class="sw-cicilan-pilih">
                                     @foreach ($cicilan['pilihan'] ?? [] as $pilih)
                                         <button type="button"
-                                            wire:click="$set('cicilanTermin', {{ $pilih['jumlah_termin'] }})"
+                                            wire:click="pilihTermin({{ $pilih['jumlah_termin'] }})"
                                             class="sw-cicilan-opsi @if ($cicilanTermin === $pilih['jumlah_termin']) is-pilih @endif">
-                                            <b>{{ $pilih['jumlah_termin'] }}×</b>
-                                            {{-- Termin KEDUA, bukan pertama: yang pertama
-                                                 selalu uang muka dan nominalnya sama di
-                                                 semua pilihan. --}}
+                                            <b>{{ $pilih['jumlah_cicilan'] ?? max(0, (int) $pilih['jumlah_termin'] - 1) }}×</b>
+                                            {{-- Nominal termin KEDUA, bukan pertama: yang
+                                                 pertama selalu uang muka dan nominalnya sama
+                                                 di semua pilihan. "tiap kali", karena angka
+                                                 di tombolnya sudah menyebut jumlahnya. --}}
                                             <small>
                                                 @if (isset($pilih['termin'][1]['nominal_teks']))
-                                                    lalu {{ $pilih['jumlah_termin'] - 1 }}× {{ $pilih['termin'][1]['nominal_teks'] }}
+                                                    {{ $pilih['termin'][1]['nominal_teks'] }} tiap kali
                                                 @else
                                                     mulai {{ $pilih['termin'][0]['nominal_teks'] }}
                                                 @endif

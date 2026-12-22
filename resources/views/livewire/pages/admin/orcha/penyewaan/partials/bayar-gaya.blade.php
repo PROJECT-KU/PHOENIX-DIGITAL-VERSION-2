@@ -387,4 +387,60 @@
             font-size: .8rem; line-height: 1.5; color: var(--dsb-redup);
         }
         .sw-bayar-blok .sw-ditagih-ket + .sw-ditagih-ket { margin-top: -6px; }
+
+        /* ===== Rencana cicilan =====
+
+           TANPA awalan layar, dan itu yang penting: markupnya sama persis di
+           Catat Sewa dan di Bantu bayar. Selama aturannya bersarang di
+           .sw-baru, panel yang sama tergambar di Bantu bayar sebagai daftar
+           bernomor telanjang — tanpa kartu, tanpa garis, nomor "1. 2. 3."
+           yang justru dihindari di sini. Tujuh angka melaporkannya BERSIH,
+           karena elemen tanpa gaya tidak menumpuk dan tidak melebar; yang
+           menemukannya PNG-nya.
+
+           Pilihannya GRID yang mengisi lebar, bukan flex-wrap. Dengan
+           flex-wrap kartunya selebar isinya, dan sejak teksnya berubah jadi
+           "Rp 1.750.000 tiap kali" ia tidak muat dua di 390px — jadi
+           menumpuk satu-satu dengan sepertiga baris menganga di kanannya.
+           Persis "space kosong" yang berkali-kali diminta hilang. */
+        .sw-cicilan {
+            margin-top: 14px; padding: 14px; border-radius: 12px;
+            border: 1px solid var(--dsb-tepi); background: #fbfdff;
+        }
+        .sw-cicilan-kepala { display: grid; gap: 2px; font-size: .84rem; }
+        .sw-cicilan-kepala span { font-size: .8rem; color: var(--dsb-redup); }
+        .sw-cicilan-pilih {
+            display: grid; gap: 8px; margin-top: 12px;
+            grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+        }
+        .sw-cicilan-opsi {
+            display: grid; gap: 2px; padding: 8px 14px; cursor: pointer;
+            border: 1px solid var(--dsb-tepi); border-radius: 10px; background: #fff;
+            color: inherit; text-align: left;
+        }
+        .sw-cicilan-opsi:hover { border-color: #cbd5e1; }
+        .sw-cicilan-opsi.is-pilih { border-color: #bae6fd; background: #f0f9ff; }
+        .sw-cicilan-opsi b { font-size: .95rem; font-weight: 800; }
+        .sw-cicilan-opsi small { font-size: .74rem; color: var(--dsb-redup); }
+
+        /* Jadwalnya daftar bernomor, dan nomornya DISEMBUNYIKAN: tiap baris
+           sudah menyebut namanya sendiri ("Uang muka", "Cicilan ke-2"), dan
+           nomor di depannya membuat "1. Uang muka" terbaca seperti cicilan
+           pertama dari sekian — padahal uang muka bukan cicilan. */
+        .sw-cicilan-jadwal {
+            list-style: none; margin: 12px 0 0; padding: 0;
+            display: grid; gap: 6px;
+        }
+        .sw-cicilan-jadwal li {
+            display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px;
+            padding: 8px 12px; border-radius: 10px; background: #fff;
+            border: 1px solid var(--dsb-tepi); font-size: .82rem;
+        }
+        .sw-cicilan-jadwal li span { flex: 1 1 8rem; min-width: 0; }
+        .sw-cicilan-jadwal li b {
+            font-weight: 800; font-variant-numeric: tabular-nums;
+        }
+        .sw-cicilan-jadwal li small {
+            flex: 0 0 auto; font-size: .76rem; color: var(--dsb-redup);
+        }
 </style>

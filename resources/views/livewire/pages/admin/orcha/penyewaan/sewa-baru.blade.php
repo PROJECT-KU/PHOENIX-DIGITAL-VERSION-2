@@ -249,46 +249,12 @@ Catat Sewa Kendaraan || lemon
         /* Gaya "Yang ditagih" ikut partials/bayar-gaya — halaman rincian
            memakai kartu nominal yang sama. */
 
-        /* ===== Rencana cicilan ===== */
-        .sw-baru .sw-cicilan {
-            margin-top: 14px; padding: 14px; border-radius: 12px;
-            border: 1px solid var(--dsb-tepi); background: #fbfdff;
-        }
-        .sw-baru .sw-cicilan-kepala { display: grid; gap: 2px; font-size: .84rem; }
-        .sw-baru .sw-cicilan-kepala span { font-size: .8rem; color: var(--dsb-redup); }
-        .sw-baru .sw-cicilan-pilih {
-            display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px;
-        }
-        .sw-baru .sw-cicilan-opsi {
-            display: grid; gap: 2px; padding: 8px 14px; cursor: pointer;
-            border: 1px solid var(--dsb-tepi); border-radius: 10px; background: #fff;
-            color: inherit; text-align: left;
-        }
-        .sw-baru .sw-cicilan-opsi:hover { border-color: #cbd5e1; }
-        .sw-baru .sw-cicilan-opsi.is-pilih { border-color: #bae6fd; background: #f0f9ff; }
-        .sw-baru .sw-cicilan-opsi b { font-size: .95rem; font-weight: 800; }
-        .sw-baru .sw-cicilan-opsi small { font-size: .74rem; color: var(--dsb-redup); }
-
-        /* Jadwalnya daftar bernomor, dan nomornya DISEMBUNYIKAN: tiap baris
-           sudah menyebut namanya sendiri ("Uang muka", "Cicilan ke-2"), dan
-           nomor di depannya membuat "1. Uang muka" terbaca seperti cicilan
-           pertama dari sekian — padahal uang muka bukan cicilan. */
-        .sw-baru .sw-cicilan-jadwal {
-            list-style: none; margin: 12px 0 0; padding: 0;
-            display: grid; gap: 6px;
-        }
-        .sw-baru .sw-cicilan-jadwal li {
-            display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px;
-            padding: 8px 12px; border-radius: 10px; background: #fff;
-            border: 1px solid var(--dsb-tepi); font-size: .82rem;
-        }
-        .sw-baru .sw-cicilan-jadwal li span { flex: 1 1 8rem; min-width: 0; }
-        .sw-baru .sw-cicilan-jadwal li b {
-            font-weight: 800; font-variant-numeric: tabular-nums;
-        }
-        .sw-baru .sw-cicilan-jadwal li small {
-            flex: 0 0 auto; font-size: .76rem; color: var(--dsb-redup);
-        }
+        /* Rencana cicilan: gayanya pindah ke partials/bayar-gaya sejak
+           22 Des 2026 — halaman Bantu bayar memakai markup yang SAMA PERSIS
+           dan selama gayanya bersarang di .sw-baru, di sana ia tergambar
+           sebagai daftar bernomor telanjang tanpa kartu, tanpa garis. Tujuh
+           angka melaporkannya BERSIH: elemen tanpa gaya tidak menumpuk dan
+           tidak melebar. Ketahuan dari PNG-nya. */
 
         /*
          | Gaya blok "Bantu bayar" hidup di partials/bayar-gaya.blade.php,
@@ -587,14 +553,33 @@ Catat Sewa Kendaraan || lemon
                                         @endif
                                     </div>
 
-                                    {{-- ===== Rencana cicilan ===== --}}
-                                    @if ($bantuJenis === 'cicilan')
+                                    {{-- ===== Rencana cicilan =====
+
+                                         TERBIT SENDIRI begitu Orcha mengizinkan — kotak "Yang
+                                         ditagih sekarang" tidak perlu dipindah dulu. Permintaan
+                                         pemilik proyek 22 Des 2026, dan sebabnya ada di telepon
+                                         yang masih tersambung saat kartu ini muncul: penyewa
+                                         yang baru mendengar totalnya langsung bertanya "bisa
+                                         dicicil tidak". Admin yang harus membuka kotak pilih
+                                         dulu untuk tahu jawabannya menjawab "sebentar ya" pada
+                                         pertanyaan yang layarnya sudah tahu jawabannya.
+
+                                         Syaratnya tetap milik Orcha, tidak disalin ke sini:
+                                         boleh_diangsur sudah memuat ambang harganya SEKALIGUS
+                                         ruang kalendernya. Menuliskan "di atas 1 juta" di lemon
+                                         berarti dua tempat yang harus diubah bersamaan. --}}
+                                    @if ($bantuJenis === 'cicilan' || $this->bolehDicicil() || $this->rencanaCicilan())
                                         <div class="sw-cicilan">
                                             @if ($this->rencanaCicilan())
                                                 @php($rencana = $this->rencanaCicilan())
+                                                {{-- CICILANNYA yang disebut, bukan terminnya.
+                                                     Uang muka termin pertama dan bukan cicilan —
+                                                     begitu pemilik proyek menghitungnya, dan begitu
+                                                     pula yang dibacakan admin lewat telepon.
+                                                     Angkanya dari Orcha (jumlah_cicilan). --}}
                                                 <div class="sw-cicilan-kepala">
-                                                    <strong>Rencana {{ $rencana['jumlah_termin'] }}× sudah dibuat.</strong>
-                                                    <span>Yang ditagih sekarang termin pertamanya.</span>
+                                                    <strong>Dicicil {{ $rencana['jumlah_cicilan'] ?? max(0, (int) $rencana['jumlah_termin'] - 1) }}× — rencananya sudah dibuat.</strong>
+                                                    <span>Yang ditagih sekarang uang mukanya.</span>
                                                 </div>
                                                 <ol class="sw-cicilan-jadwal">
                                                     @foreach ($rencana['termin'] as $termin)
@@ -606,31 +591,57 @@ Catat Sewa Kendaraan || lemon
                                                     @endforeach
                                                 </ol>
                                             @else
+                                                {{-- Kepalanya MENAWARKAN, bukan menyuruh.
+
+                                                     Sejak panel ini terbit tanpa diminta, "Pilih berapa
+                                                     kali" terbaca seperti langkah wajib — dan admin yang
+                                                     sebenarnya cuma mau menagih uang muka berhenti
+                                                     mencari cara melewatinya. Jadi yang disebut dulu apa
+                                                     yang boleh, lalu ditegaskan belum ada yang ditagih.
+
+                                                     Angkanya DARI ORCHA (maks_termin, total_teks) — batas
+                                                     termin bergantung pada harga sekaligus tanggal mulai,
+                                                     dan salinan kedua di lemon akan ketinggalan. --}}
+                                                {{-- Dirakit di @php, BUKAN @if yang menempel di teks.
+                                                     "dicicil@if" tidak pernah dikompilasi — Blade menuntut
+                                                     batas bukan-kata sebelum @ — sementara @endif-nya,
+                                                     yang didahului "×", DIKOMPILASI. Satu endif liar, dan
+                                                     galatnya muncul di @else puluhan baris di bawah. --}}
+                                                @php($maksCicilan = (int) ($cicilan['maks_cicilan'] ?? max(0, (int) ($cicilan['maks_termin'] ?? 0) - 1)))
                                                 <div class="sw-cicilan-kepala">
-                                                    <strong>Pilih berapa kali.</strong>
+                                                    <strong>{{ $maksCicilan > 0 ? 'Boleh dicicil sampai '.$maksCicilan.'×.' : 'Boleh dicicil.' }}</strong>
                                                     {{-- Jadwalnya diperlihatkan SEBELUM disepakati:
                                                          menjanjikan "boleh 3×" tanpa menyebut nominalnya
                                                          adalah janji yang tidak bisa dinilai orang yang
                                                          sedang menghitung kemampuannya. --}}
-                                                    <span>Jadwalnya terlihat dulu, baru dibuat.</span>
+                                                    <span>
+                                                        {{ ($cicilan['total_teks'] ?? null) ? 'Totalnya '.$cicilan['total_teks'].'.' : '' }}
+                                                        Uang muka dulu, sisanya dibagi sebanyak yang dipilih
+                                                        penyewa — belum ada yang ditagih sampai rencananya dibuat.
+                                                    </span>
                                                 </div>
 
                                                 <div class="sw-cicilan-pilih">
                                                     @foreach ($cicilan['pilihan'] ?? [] as $pilih)
                                                         <button type="button"
-                                                            wire:click="$set('cicilanTermin', {{ $pilih['jumlah_termin'] }})"
+                                                            wire:click="pilihTermin({{ $pilih['jumlah_termin'] }})"
                                                             class="sw-cicilan-opsi @if ($cicilanTermin === $pilih['jumlah_termin']) is-pilih @endif">
-                                                            <b>{{ $pilih['jumlah_termin'] }}×</b>
-                                                            {{-- Yang disebut termin KEDUA, bukan pertama.
+                                                            <b>{{ $pilih['jumlah_cicilan'] ?? max(0, (int) $pilih['jumlah_termin'] - 1) }}×</b>
+                                                            {{-- Nominal termin KEDUA, bukan pertama.
 
-                                                                 Termin pertama selalu uang muka, nominalnya
+                                                                 Termin pertama selalu uang muka dan nominalnya
                                                                  sama di semua pilihan — menyebutnya membuat
                                                                  2× dan 3× terbaca persis sama, dan admin
                                                                  memilih tanpa ada yang membedakan. Yang
-                                                                 benar-benar berbeda cicilan sesudahnya. --}}
+                                                                 benar-benar berbeda cicilan sesudahnya.
+
+                                                                 "tiap kali", bukan "lalu 2× …": sejak angka di
+                                                                 tombolnya BERARTI jumlah cicilan, menyebut
+                                                                 jumlahnya lagi di bawah cuma mengulang angka
+                                                                 yang sama dua kali dengan kata yang berbeda. --}}
                                                             <small>
                                                                 @if (isset($pilih['termin'][1]['nominal_teks']))
-                                                                    lalu {{ $pilih['jumlah_termin'] - 1 }}× {{ $pilih['termin'][1]['nominal_teks'] }}
+                                                                    {{ $pilih['termin'][1]['nominal_teks'] }} tiap kali
                                                                 @else
                                                                     mulai {{ $pilih['termin'][0]['nominal_teks'] }}
                                                                 @endif

@@ -277,6 +277,21 @@ class OrchaSewaBantuBayar extends Component
     }
 
     /**
+     * Admin memilih berapa termin — dan itu SEKALIGUS memilih cicilan.
+     *
+     * Bentuknya sama persis dengan "Catat Sewa": pilihan terminnya terbit
+     * begitu Orcha mengizinkan, tanpa menunggu kotak "Yang ditagih"
+     * dipindahkan lebih dulu. Karena itu menekan terminnya harus ikut
+     * memindahkan kotaknya, kalau tidak layar menjanjikan jadwal cicilan
+     * sambil tetap menagih uang muka.
+     */
+    public function pilihTermin(int $termin): void
+    {
+        $this->cicilanTermin = $termin;
+        $this->tautanJenis = 'cicilan';
+    }
+
+    /**
      * Terbitkan rencana cicilannya.
      *
      * Jumlah terminnya tetap diperiksa Orcha: batasnya bergantung pada
@@ -303,6 +318,9 @@ class OrchaSewaBantuBayar extends Component
         }
 
         $this->cicilanTersimpan = null;
+
+        // Tombolnya bisa ditekan tanpa kotak pilihnya pernah disentuh.
+        $this->tautanJenis = 'cicilan';
 
         $this->dispatch('order-updated',
             message: $jawaban['pesan'] ?? 'Rencana cicilan dibuat.');

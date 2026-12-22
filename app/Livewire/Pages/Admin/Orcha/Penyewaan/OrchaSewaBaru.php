@@ -742,6 +742,27 @@ class OrchaSewaBaru extends Component
     }
 
     /**
+     * Admin memilih berapa termin — dan itu SEKALIGUS memilih cicilan.
+     *
+     * Sejak 22 Des 2026 pilihan terminnya terbit BEGITU Orcha mengizinkan,
+     * tanpa menunggu "Cicilan" dipilih di kotak "Yang ditagih sekarang".
+     * Permintaan pemilik proyek, dan sebabnya terbaca di telepon: penyewa
+     * yang mendengar totalnya langsung bertanya "bisa dicicil tidak", dan
+     * admin yang harus membuka kotak pilih dulu untuk tahu jawabannya
+     * menjawab "sebentar ya" pada pertanyaan yang layarnya sudah tahu.
+     *
+     * Karena kotak pilihnya tidak lagi tersentuh lebih dulu, menekan
+     * terminnya harus ikut memindahkannya. Tanpa baris itu layarnya
+     * menawarkan jadwal 3x sambil tetap menulis "Nominalnya: uang muka" —
+     * dua jawaban berbeda untuk satu pertanyaan, di layar yang sama.
+     */
+    public function pilihTermin(int $termin): void
+    {
+        $this->cicilanTermin = $termin;
+        $this->bantuJenis = 'cicilan';
+    }
+
+    /**
      * Terbitkan rencana cicilannya di Orcha.
      *
      * Jumlah terminnya tetap diperiksa Orcha, bukan hanya di sini: batasnya
@@ -775,6 +796,11 @@ class OrchaSewaBaru extends Component
         // dipakai layar ini bukan cuma rencananya melainkan posisi tiap
         // termin terhadap uang yang sudah masuk, dan itu dihitung di sana.
         $this->cicilanTersimpan = null;
+
+        // Rencananya jadi; yang ditagih sekarang termin pertamanya. Tombol
+        // ini bisa ditekan tanpa kotak pilihnya pernah disentuh, jadi
+        // pemindahannya di sini juga — bukan cuma di pilihTermin().
+        $this->bantuJenis = 'cicilan';
 
         $this->dispatch('order-updated', message: $jawaban['pesan'] ?? 'Rencana cicilan dibuat.');
     }

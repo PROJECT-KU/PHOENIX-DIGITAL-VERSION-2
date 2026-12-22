@@ -1685,3 +1685,58 @@ Ditemukan saat MELIHAT tangkapannya (tujuh angkanya BERSIH — ini lolos dari se
              NOMINALNYA tepat di bawahnya, jadi tidak ada yang menduga digitnya
   Belum dikerjakan — milik .dsb-isian bersama, menyentuhnya berarti seluruh dasbor.
 ```
+
+## Cicilan sewa: terbit sendiri, dihitung dalam CICILAN, tanpa jarak minimal (22 Des 2026)
+
+Empat permintaan beruntun dari pemilik proyek, satu putaran:
+
+1. "ketika memilih transfer termin nya juga tidak muncul"
+2. "jika PERKIRAAN TOTAL Rp 4.500.000 di atas 1jt maka langsung tampil termin nya tanpa
+   pilih metode pembayaran" + "yang jadi patokan termin total bukan dp nya"
+3. "boleh di cicil nya sampai 5x" → diperjelas: "dp tidak di hitung sebagai cicilan.
+   cicilan maksimal 5x tetapi ada pilihan nya mau cicilan 2x,3x,4x,5x ... baru sisa dari
+   dp tadi di bagi dengan cicilan yang di pilih cust"
+4. "untuk cicilan jangan berikan jarak minimal"
+
+Yang berubah di ORCHA (`7f4e600`, `d2d8792`, `bb0880e`): tangga harga sewa disendirikan
+(lewat sejuta → 6 termin = uang muka + 5 cicilan), lantainya 3 termin (uang muka + 2
+cicilan), payload menyebut `maks_cicilan`/`min_cicilan`/`jumlah_cicilan`, dan
+`jarak_hari_sewa` jadi 1 — tidak ada jarak minimal lagi.
+
+Yang berubah di LEMON: panel terminnya terbit begitu Orcha mengizinkan, tanpa menunggu
+kotak "Yang ditagih" dipindah dan tanpa jalur bayar dipilih; menekan terminnya ikut
+memindahkan kotaknya ke "Cicilan"; dan semua angkanya dibaca dalam satuan cicilan.
+
+**Patokan yang TIDAK disalin ke lemon:** ambang sejuta hidup di Orcha
+(`RencanaAngsuran::maksMenurutHarga` atas `TagihanPesanan::untuk()['total']` — TOTAL,
+bukan DP). lemon cuma membaca `boleh_diangsur`.
+
+Dua cacat ditemukan dari PNG, keduanya lolos dari ketujuh angka:
+
+```
+[SEDANG] bayar-gaya / sewa-baru — panel cicilan di halaman Bantu bayar TANPA GAYA
+  Munculkan: buka PNG pratinjau sewa-cicilan @390
+  Terjadi:   aturan .sw-cicilan* bersarang di .sw-baru, jadi markup yang sama persis
+             di Bantu bayar tergambar telanjang — daftar bernomor "1. 2. 3.", tanpa
+             kartu, tanpa garis
+  Seharusnya: satu salinan tanpa awalan layar, di partial yang dipakai dua halaman
+  Rugi:      tampilan — tapi tujuh angka melaporkannya BERSIH, karena elemen tanpa
+             gaya tidak menumpuk dan tidak melebar
+  Sudah diperbaiki. Dijaga: "gaya rencana cicilan ADA di halaman Bantu bayar".
+```
+
+```
+[SEDANG] partials/bayar-gaya.blade.php — blok CSS tertempel SESUDAH </style>
+  Munculkan: buka PNG pratinjau sewa-cicilan @390 sesudah pemindahan gayanya
+  Terjadi:   seluruh isi blok tercetak sebagai TEKS di puncak halaman, lengkap
+             dengan komentarnya; panelnya tetap telanjang
+  Seharusnya: di dalam elemen <style>
+  Rugi:       tampilan, dan tetap "bersih" menurut ketujuh angka
+  Sudah diperbaiki. Penjaganya memeriksa SUMBERNYA (posisi aturan < posisi </style>),
+  bukan hasil render — yang rusak susunan berkasnya.
+```
+
+Yang SENGAJA tidak dibangun putaran ini: tangga dua jenjang untuk sewa (sepuluh juta
+tidak membuka lebih dari lima cicilan — yang membatasi sewa kalendernya, bukan
+harganya), dan pilihan "1× cicilan" (uang muka lalu sisanya sekali lagi sudah punya
+bentuknya sendiri: DP, lalu Pelunasan).

@@ -3590,12 +3590,21 @@ function angsuranSewaBoleh(array $ubah = []): array
             'jatuh_tempo' => '2027-01-20', 'kurang' => 1_750_000, 'status' => 'menunggu'],
     ];
 
+    /*
+     | Bentuknya mengikuti Orcha sejak 22 Des 2026: termin menghitung uang
+     | muka sebagai yang pertama, CICILAN tidak. Tiga termin = 2 cicilan.
+     |
+     | Pilihannya mulai dari 3 termin, bukan 2 — lantai sewa dua cicilan.
+     | Fake yang masih menawarkan "uang muka + 1 cicilan" membuat penjaga
+     | hijau untuk tombol yang di dunia nyata tidak pernah terbit.
+     */
     return ['data' => array_merge([
-        'maks_termin' => 3, 'boleh_diangsur' => true, 'lunas' => false,
+        'maks_termin' => 3, 'maks_cicilan' => 2,
+        'min_termin' => 3, 'min_cicilan' => 2,
+        'boleh_diangsur' => true, 'lunas' => false,
         'total' => 5_000_000, 'total_teks' => 'Rp 5.000.000', 'alasan' => null,
         'pilihan' => [
-            ['jumlah_termin' => 2, 'termin' => array_slice($jadwal, 0, 2)],
-            ['jumlah_termin' => 3, 'termin' => $jadwal],
+            ['jumlah_termin' => 3, 'jumlah_cicilan' => 2, 'termin' => $jadwal],
         ],
         'rencana' => null,
     ], $ubah)];
@@ -4966,4 +4975,137 @@ test('halaman Bantu bayar juga membedakan "tidak menjawab" dari "tidak boleh"', 
         ->toContain('Muat ulang halamannya')
         ->not->toContain('Cicilan — dibayar bertahap')
         ->not->toContain('Belum bisa dicicil');
+});
+
+test('halaman Bantu bayar menampilkan pilihan cicilan tanpa kotak "Yang ditagih" dipindah', function () {
+    /*
+     | Permintaan pemilik proyek 22 Des 2026: "jika total perkiraan di atas
+     | 1jt maka termin muncul langsung ... walaupun admin belum pilih metode
+     | pembayaran transfer atau doku nya".
+     |
+     | Dua keadaan bawaan ditegaskan karena keduanya yang disebut
+     | permintaannya: kotak ditagih masih 'dp', dan jalur bayarnya belum
+     | dipilih. Panel yang terbit hanya setelah salah satunya dipindah sama
+     | saja tidak ada — admin tidak tahu ada yang harus dipindah.
+     */
+    Http::fake([
+        '*/penyewaan/5/angsuran*' => Http::response(angsuranSewaBoleh()),
+        '*/penyewaan/5*' => Http::response(['data' => sewaBesarUji()]),
+        '*/rujukan*' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $komponen = Livewire::actingAs(adminPeserta())
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
+        ->assertSet('tautanJenis', 'dp')
+        ->assertSet('tautanCara', '');
+
+    expect($komponen->html())
+        /*
+         | DUA cicilan, bukan tiga termin. Uang muka tidak dihitung sebagai
+         | cicilan — "dp tidak di hitung sebagai cicilan", 22 Des 2026 — dan
+         | angka inilah yang dibacakan admin lewat telepon.
+         */
+        ->toContain('Boleh dicicil sampai 2×.')
+        ->toContain('Totalnya Rp 5.000.000.')
+        // Nilai yang dikirim tetap jumlah TERMIN: satuan yang dipahami Orcha.
+        ->toContain('pilihTermin(3)')
+        // Lantainya ikut terbukti: "uang muka + 1 cicilan" tidak ditawarkan.
+        ->not->toContain('pilihTermin(2)');
+});
+
+test('menekan terminnya di Bantu bayar ikut memindahkan yang ditagih ke cicilan', function () {
+    /*
+     | Akibat langsung dari panel yang terbit sendiri: kotaknya tidak lagi
+     | tersentuh lebih dulu. Tanpa pemindahan ini layar menawarkan jadwal
+     | cicilan sambil tetap menagih uang muka — dua jawaban berbeda untuk
+     | satu pertanyaan, di layar yang sama.
+     */
+    Http::fake([
+        '*/penyewaan/5/angsuran*' => Http::response(angsuranSewaBoleh()),
+        '*/penyewaan/5*' => Http::response(['data' => sewaBesarUji()]),
+        '*/rujukan*' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
+        ->call('pilihTermin', 3)
+        ->assertSet('cicilanTermin', 3)
+        ->assertSet('tautanJenis', 'cicilan');
+});
+
+test('rencana yang berlaku disebut dalam CICILAN, bukan termin', function () {
+    /*
+     | Angka ini dibacakan ke penyewa ("jadi dicicil 2 kali ya pak") dan
+     | dipakai judul dialog pembatalan. Menyebut 3 untuk rencana yang
+     | cicilannya 2 berarti menjanjikan satu pembayaran yang tidak ada.
+     |
+     | Datang dari Orcha (jumlah_cicilan), tidak dikurangi sendiri di sini.
+     */
+    Http::fake([
+        '*/penyewaan/5/angsuran*' => Http::response(angsuranSewaBoleh(['rencana' => [
+            'id' => 9, 'jumlah_termin' => 3, 'jumlah_cicilan' => 2, 'catatan' => null,
+            'termin' => [
+                ['urutan' => 1, 'nominal' => 1_500_000, 'nominal_teks' => 'Rp 1.500.000',
+                    'jatuh_tempo' => '2026-12-23', 'kurang' => 1_500_000, 'status' => 'menunggu'],
+                ['urutan' => 2, 'nominal' => 1_750_000, 'nominal_teks' => 'Rp 1.750.000',
+                    'jatuh_tempo' => '2027-01-06', 'kurang' => 1_750_000, 'status' => 'menunggu'],
+                ['urutan' => 3, 'nominal' => 1_750_000, 'nominal_teks' => 'Rp 1.750.000',
+                    'jatuh_tempo' => '2027-01-20', 'kurang' => 1_750_000, 'status' => 'menunggu'],
+            ],
+        ]])),
+        '*/penyewaan/5*' => Http::response(['data' => sewaBesarUji()]),
+        '*/rujukan*' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $html = Livewire::actingAs(adminPeserta())
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
+        ->set('tautanJenis', 'cicilan')
+        ->html();
+
+    expect($html)->toContain('Dicicil 2× — rencananya berlaku.')
+        // Judul dialog pembatalan memakai angka yang SAMA.
+        ->toContain('Batalkan rencana cicilan 2×?')
+        ->not->toContain('Rencana 3×');
+});
+
+test('gaya rencana cicilan ADA di halaman Bantu bayar, dan di dalam <style>', function () {
+    /*
+     | Dua cacat sekaligus, keduanya lolos dari tujuh angka dan ketahuan dari
+     | PNG-nya:
+     |
+     | 1. Aturan .sw-cicilan* dulu bersarang di .sw-baru, jadi markup yang
+     |    SAMA PERSIS di halaman Bantu bayar tergambar telanjang — daftar
+     |    bernomor "1. 2. 3." tanpa kartu, tanpa garis. Elemen tanpa gaya
+     |    tidak menumpuk dan tidak melebar, jadi ketujuh angka melaporkannya
+     |    BERSIH.
+     | 2. Saat dipindahkan, bloknya tertempel SESUDAH </style> — dan seluruh
+     |    isinya tercetak sebagai TEKS di puncak halaman, lengkap dengan
+     |    komentarnya. Tetap tidak ada yang menumpuk; tetap "bersih".
+     |
+     | Penjaga ini memeriksa SUMBERNYA, bukan hasil render, karena yang
+     | rusak susunan berkasnya: aturannya ada, tanpa awalan layar, dan
+     | berada sebelum penutup <style>.
+     */
+    $sumber = file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/penyewaan/partials/bayar-gaya.blade.php'
+    ));
+
+    expect($sumber)->toContain('.sw-cicilan-pilih')
+        // TANPA awalan layar: itu yang membuatnya bisa dipakai dua halaman.
+        ->not->toContain('.sw-baru .sw-cicilan');
+
+    $posisiAturan = strpos($sumber, '.sw-cicilan-pilih');
+    $posisiTutup = strpos($sumber, '</style>');
+
+    expect($posisiAturan)->toBeLessThan($posisiTutup);
+
+    // Dan halaman Bantu bayar benar-benar memuat berkas gayanya.
+    $halaman = file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/penyewaan/bantu-bayar.blade.php'
+    ));
+
+    expect($halaman)->toContain('partials.bayar-gaya');
 });

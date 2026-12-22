@@ -502,17 +502,25 @@ test('tulis pratinjau kartu tuntas beserta Bantu bayar', function (string $nama,
         // (Polanya tidak ditulis di dalam komentar blok: bintang-garis-miring
         // di tengahnya menutup komentarnya lebih awal. Sudah terjadi.)
         '*/penyewaan/31/angsuran' => Http::response(['data' => [
-            'maks_termin' => 3, 'boleh_diangsur' => true, 'lunas' => false,
+            // Termin menghitung uang muka sebagai yang pertama; CICILAN
+            // tidak. Lantainya 3 termin = 2 cicilan sejak 22 Des 2026, jadi
+            // pilihan "2 termin" tidak lagi pernah dikirim Orcha — tangkapan
+            // yang memuatnya mengukur tombol yang tidak ada.
+            'maks_termin' => 4, 'maks_cicilan' => 3,
+            'min_termin' => 3, 'min_cicilan' => 2,
+            'boleh_diangsur' => true, 'lunas' => false,
             'total' => 5000000, 'total_teks' => 'Rp 5.000.000', 'alasan' => null,
             'pilihan' => [
-                ['jumlah_termin' => 2, 'termin' => [
-                    ['urutan' => 1, 'nominal' => 1500000, 'nominal_teks' => 'Rp 1.500.000', 'jatuh_tempo' => '2026-12-23'],
-                    ['urutan' => 2, 'nominal' => 3500000, 'nominal_teks' => 'Rp 3.500.000', 'jatuh_tempo' => '2027-03-10'],
-                ]],
-                ['jumlah_termin' => 3, 'termin' => [
+                ['jumlah_termin' => 3, 'jumlah_cicilan' => 2, 'termin' => [
                     ['urutan' => 1, 'nominal' => 1500000, 'nominal_teks' => 'Rp 1.500.000', 'jatuh_tempo' => '2026-12-23'],
                     ['urutan' => 2, 'nominal' => 1750000, 'nominal_teks' => 'Rp 1.750.000', 'jatuh_tempo' => '2027-01-20'],
                     ['urutan' => 3, 'nominal' => 1750000, 'nominal_teks' => 'Rp 1.750.000', 'jatuh_tempo' => '2027-03-10'],
+                ]],
+                ['jumlah_termin' => 4, 'jumlah_cicilan' => 3, 'termin' => [
+                    ['urutan' => 1, 'nominal' => 1500000, 'nominal_teks' => 'Rp 1.500.000', 'jatuh_tempo' => '2026-12-23'],
+                    ['urutan' => 2, 'nominal' => 1167000, 'nominal_teks' => 'Rp 1.167.000', 'jatuh_tempo' => '2027-01-06'],
+                    ['urutan' => 3, 'nominal' => 1167000, 'nominal_teks' => 'Rp 1.167.000', 'jatuh_tempo' => '2027-02-03'],
+                    ['urutan' => 4, 'nominal' => 1166000, 'nominal_teks' => 'Rp 1.166.000', 'jatuh_tempo' => '2027-03-10'],
                 ]],
             ],
             'rencana' => null,
@@ -982,7 +990,7 @@ test('tulis pratinjau rencana cicilan di halaman Bantu bayar', function () {
             'total' => 5000000, 'total_teks' => 'Rp 5.000.000', 'alasan' => null,
             'pilihan' => [],
             'rencana' => [
-                'id' => 9, 'jumlah_termin' => 3, 'catatan' => null,
+                'id' => 9, 'jumlah_termin' => 3, 'jumlah_cicilan' => 2, 'catatan' => null,
                 'dibuat_oleh' => 'admin', 'dibuat_pada' => '2026-12-22T09:00:00+07:00',
                 'termin' => [
                     ['urutan' => 1, 'nominal' => 1500000, 'nominal_teks' => 'Rp 1.500.000',
@@ -1034,7 +1042,9 @@ test('tulis pratinjau rencana cicilan di halaman Bantu bayar', function () {
     // terukur "bersih" — bukan karena rapi, melainkan karena tidak ada apa
     // pun untuk diukur.
     expect(file_get_contents($dir.'/sewa-cicilan.html'))
-        ->toContain('Rencana 3× berlaku')
+        // CICILANNYA yang disebut, bukan terminnya: rencana 3 termin =
+        // 2 cicilan, karena uang muka bukan cicilan.
+        ->toContain('Dicicil 2× — rencananya berlaku.')
         ->toContain('Cicilan ke-2')
         ->toContain('Telat')
         ->toContain('Lunas');
@@ -1138,9 +1148,8 @@ test('tulis pratinjau halaman Bantu bayar', function (string $nama, string $cara
              | sungguhan, dan pembungkusan barisnya yang paling berat justru
              | tidak pernah teruji.
              */
-            'alasan' => 'Sewanya mulai 27 Desember 2026, tinggal 4 hari. '
-                .'Waktu sampai tenggat pelunasan tidak cukup untuk satu termin pun. '
-                .'Angsuran butuh jarak minimal 7 hari antar termin.',
+            'alasan' => 'Sewanya mulai 24 Desember 2026, tinggal 1 hari. '
+                .'Waktunya cuma cukup untuk 1 cicilan, sedangkan paling sedikit 2.',
         ]]),
         '*/penyewaan/5*' => Http::response(['data' => sewaPratinjau([
             'nama' => 'Budi Santoso', 'whatsapp' => '081234567890',
@@ -1237,7 +1246,7 @@ test('tulis pratinjau halaman Bantu bayar', function (string $nama, string $cara
      | diukur pembungkusannya.
      */
     expect($berkas)->toContain('Belum bisa dicicil')
-        ->toContain('Sewanya mulai 27 Desember 2026, tinggal 4 hari');
+        ->toContain('Sewanya mulai 24 Desember 2026, tinggal 1 hari');
 })->with([
     'belum memilih jalur' => ['sewa-bantu-bayar', ''],
     'jalur transfer' => ['sewa-bantu-transfer', 'transfer'],
@@ -1280,9 +1289,8 @@ test('tulis pratinjau borang catat uang masuk di halaman Bantu bayar', function 
              | sungguhan, dan pembungkusan barisnya yang paling berat justru
              | tidak pernah teruji.
              */
-            'alasan' => 'Sewanya mulai 27 Desember 2026, tinggal 4 hari. '
-                .'Waktu sampai tenggat pelunasan tidak cukup untuk satu termin pun. '
-                .'Angsuran butuh jarak minimal 7 hari antar termin.',
+            'alasan' => 'Sewanya mulai 24 Desember 2026, tinggal 1 hari. '
+                .'Waktunya cuma cukup untuk 1 cicilan, sedangkan paling sedikit 2.',
         ]]),
         '*/penyewaan/5*' => Http::response(['data' => sewaPratinjau([
             'nama' => 'Budi Santoso', 'whatsapp' => '081234567890',
@@ -1378,9 +1386,8 @@ test('tulis pratinjau tautan DOKU yang sudah hidup saat halaman dibuka', functio
              | sungguhan, dan pembungkusan barisnya yang paling berat justru
              | tidak pernah teruji.
              */
-            'alasan' => 'Sewanya mulai 27 Desember 2026, tinggal 4 hari. '
-                .'Waktu sampai tenggat pelunasan tidak cukup untuk satu termin pun. '
-                .'Angsuran butuh jarak minimal 7 hari antar termin.',
+            'alasan' => 'Sewanya mulai 24 Desember 2026, tinggal 1 hari. '
+                .'Waktunya cuma cukup untuk 1 cicilan, sedangkan paling sedikit 2.',
         ]]),
         '*/penyewaan/5*' => Http::response(['data' => sewaPratinjau([
             'nama' => 'Budi Santoso', 'whatsapp' => '081234567890',
