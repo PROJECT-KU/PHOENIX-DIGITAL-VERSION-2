@@ -2573,3 +2573,63 @@ test('kolom kanan jalur transfer punya permukaan dan setinggi slipnya', function
     expect($gaya)->not->toContain('.sw-bayar-blok .sw-transfer {
             margin-top: 14px; padding:');
 });
+
+test('jalur DOKU memakai dua kartu bersebelahan, seperti jalur transfer', function () {
+    /*
+     | Cacat yang sama dengan jalur transfer, dilaporkan sehari sesudahnya
+     | (23 Des 2026): "perbaiki tampilan nya supaya lebih rapi, menarik, dan
+     | clean. pastikan tidak ada space kosong".
+     |
+     | Tombol ungu "Buatkan halaman bayarnya" berakhir di tengah panel dengan
+     | sisa barisnya menganggur di kanan — terukur ±600px pada 1280 —
+     | sementara kolom kirinya berhenti di tempat lain lagi, jadi dasar
+     | keduanya tidak pernah bertemu.
+     |
+     | PUTARAN SEBELUMNYA uji ini menuntut KEBALIKANNYA: kolom kanan tidak
+     | boleh berkartu, dengan alasan panel luar DOKU sudah berbingkai dan
+     | kartu di dalam kartu membuat keduanya berhenti berarti. Pemilik proyek
+     | mengusulkan jalan ketiga yang tidak terpikir waktu itu — "bagaimana
+     | kalau di buat card terpisah seperti transfer bank?" — yaitu membuang
+     | BINGKAI LUARNYA, bukan kartunya. Keberatannya hilang bersama bingkai
+     | itu, jadi penegasannya dibalik, sengaja, bukan karena lupa.
+     |
+     | Yang dijaga sekarang: bentuknya SAMA dengan jalur transfer. Dua kartu
+     | putih bergaris rambut bersebelahan, pembungkusnya telanjang. Kalau
+     | bingkai luarnya kembali, uji ini merah — karena saat itu dua bingkai
+     | bersarang itulah yang akan terbaca sebagai "kurang rapi".
+     */
+    $gaya = file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/penyewaan/partials/bayar-gaya.blade.php'
+    ));
+
+    // Pembungkusnya cuma grid: tanpa padding, tanpa garis, tanpa latar.
+    expect($gaya)->toContain('.sw-bayar-blok .sw-bantu-panel {
+            margin-top: 14px;
+            display: grid; gap: 14px; align-items: stretch;
+        }');
+
+    // Kedua kolom berkartu, dan kartunya sama persis dengan kolom kanan transfer.
+    $kartu = 'padding: 14px 16px; border: 1px solid var(--dsb-tepi);
+            border-radius: 14px; background: #fff;';
+
+    expect($gaya)
+        ->toContain('.sw-bayar-blok .sw-doku-medan {
+            display: grid; gap: 6px; align-content: start; min-width: 0;
+            '.$kartu)
+        ->toContain('.sw-bayar-blok .sw-doku-samping {
+            display: grid; gap: 12px; align-content: space-between; min-width: 0;
+            '.$kartu)
+        // Tombolnya selebar kartunya, dan menempel dasar lewat space-between.
+        ->toContain('.sw-bayar-blok .sw-doku-samping .sw-bantu-aksi .dsb-tombol {
+            width: 100%; justify-content: center;
+        }');
+
+    /*
+     | Isi kolom KIRI tetap start di dalam kartunya: keterangan "Tanyakan
+     | dulu, lalu pilih" milik kotak pilih tepat di atasnya, dan mendorongnya
+     | ke dasar kartu memutus hubungan itu demi meratakan sesuatu yang tidak
+     | perlu rata. Yang diratakan TINGGI KARTUNYA (align-items: stretch di
+     | pembungkus), bukan isinya.
+     */
+    expect($gaya)->toContain('gap: 6px; align-content: start;');
+});

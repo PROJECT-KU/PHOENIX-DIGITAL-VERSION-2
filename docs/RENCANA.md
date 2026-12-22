@@ -1778,3 +1778,32 @@ bentuknya sendiri: DP, lalu Pelunasan).
   tempat lain, dan melebarkan keduanya di situ membuat dua tindakan berbeda
   terlihat sama penting. Dijaga, dan mutasinya (stretch → start) mati.
 ```
+
+```
+[RINGAN] bayar-gaya — kolom kanan jalur DOKU menggantung (23 Des 2026)
+  Munculkan: buka panel Lewat DOKU di Catat Sewa, lebar 1280
+  Terjadi:   tombol ungu "Buatkan halaman bayarnya" berakhir di tengah panel
+             dengan ±600px baris menganggur di kanannya, dan dasarnya tidak
+             bertemu dasar kolom kiri — panelnya align-items:start
+  Seharusnya: kedua kolom setinggi baris, kalimat di atas, tombol menempel
+             dasar dan selebar kolomnya
+  Rugi:      tampilan; ketujuh angka tidak menyentuhnya
+  Sudah diperbaiki, dan bentuknya SAMA dengan jalur transfer: dua kartu putih
+  bergaris rambut bersebelahan, pembungkusnya telanjang.
+  Perbaikan pertama menolak memberi kartu pada kolom kanan, dengan alasan panel
+  luar DOKU sudah berbingkai dan kartu di dalam kartu membuat keduanya berhenti
+  berarti. Pemilik proyek mengusulkan jalan ketiga yang tidak terpikir waktu itu
+  — "bagaimana kalau di buat card terpisah seperti transfer bank?" — yaitu
+  membuang BINGKAI LUARNYA, bukan kartunya. Keberatannya hilang bersama bingkai
+  itu, jadi penjaganya DIBALIK: yang tadinya melarang padding di kolom kanan
+  sekarang menuntutnya, dan menuntut pembungkusnya telanjang.
+  Isi kolom KIRI tetap start di dalam kartunya: keterangan "Tanyakan dulu, lalu
+  pilih" milik kotak pilih tepat di atasnya. Yang diratakan tinggi KARTUNYA,
+  bukan isinya.
+  Ambang dua-kolomnya tetap 992px dan itu dihitung ulang, bukan dibiarkan:
+  padding 2×14px yang lepas dari panel seluruhnya jatuh ke kolom kanan (kolom
+  kiri lebar tetap), 231 → 259px, lalu kartu kolom kanan mengambil 2×16px lagi
+  → 227px untuk tombol yang butuh 244px. Paddingnya pindah, tidak hilang.
+  Diukur 9× bersih (390/768/1280 × sewa-tuntas-doku, -kosong, sewa-bantu-doku),
+  PNG-nya dibuka, mutasinya mati.
+```

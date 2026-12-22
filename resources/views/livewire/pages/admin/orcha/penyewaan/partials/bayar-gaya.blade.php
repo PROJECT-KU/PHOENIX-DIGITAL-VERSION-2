@@ -78,10 +78,21 @@
            nama channel terpanjang ("QRIS (semua e-wallet & m-banking)") harus
            terbaca utuh. Kotak yang memotong nama channel membuat admin
            menjanjikan yang salah. */
+        /* Bingkai panelnya DIHAPUS 23 Des 2026, atas usul pemilik proyek:
+           "bagaimana kalau di buat card terpisah seperti transfer bank?".
+
+           Bentuknya jadi sama persis dengan jalur transfer — dua kartu
+           bersebelahan, bukan satu panel berisi dua kolom. Itu sekaligus
+           menyelesaikan keberatan yang menahan perbaikan sebelumnya: kolom
+           kanan jalur DOKU tidak bisa diberi kartu selama panel luarnya
+           masih berbingkai, karena kartu di dalam kartu membuat keduanya
+           berhenti berarti. Yang dibuang bingkai luarnya, bukan kartunya.
+
+           Pembungkusnya TETAP ada dan tetap gridnya: ia yang memegang dua
+           kolom, jaraknya, dan baris ketiga untuk panel hasil tautan. */
         .sw-bayar-blok .sw-bantu-panel {
-            margin-top: 14px; padding: 14px; border: 1px solid var(--dsb-tepi);
-            border-radius: 12px; background: var(--dsb-latar, #fbfdff);
-            display: grid; gap: 14px; align-items: start;
+            margin-top: 14px;
+            display: grid; gap: 14px; align-items: stretch;
         }
         /* 992px, BUKAN 768px seperti jalur transfer.
 
@@ -92,16 +103,65 @@
            pendek; angka yang sama tidak berlaku untuk dua isi yang berbeda.
 
            Di bawah 992 keduanya bertumpuk selebar panel: kotak pilihan yang
-           melebar penuh bukan lubang, sedangkan tombol yang meluber adalah. */
+           melebar penuh bukan lubang, sedangkan tombol yang meluber adalah.
+
+           Masih 992 SESUDAH bingkai luarnya dibuang (23 Des 2026), dan itu
+           dihitung ulang, bukan dibiarkan: padding 2×14px yang lepas dari
+           panel seluruhnya jatuh ke kolom kanan karena kolom kirinya lebar
+           tetap, jadi 231 → 259px — lalu kartu kolom kanan mengambil 2×16px
+           lagi, menyisakan 227px untuk tombol yang butuh 244px. Paddingnya
+           PINDAH, tidak hilang. Menurunkannya ke 768 mengembalikan luberan
+           yang sama. */
         @media (min-width: 992px) {
             .sw-bayar-blok .sw-bantu-panel {
                 grid-template-columns: minmax(0, 23rem) minmax(0, 1fr); gap: 18px;
             }
         }
-        .sw-bayar-blok .sw-doku-medan { display: grid; gap: 6px; align-content: start; min-width: 0; }
-        .sw-bayar-blok .sw-doku-samping { display: grid; gap: 12px; align-content: start; min-width: 0; }
+        /* Kedua kolom berkartu, dan kartunya SAMA — bentuk yang sama dengan
+           kolom kanan jalur transfer: putih, garis rambut, 14px/16px.
+
+           Putih keduanya, bukan satu bertint seperti slip rekening: yang
+           bertint di jalur transfer adalah slip yang memuat NOMOR REKENING,
+           dan di jalur ini tidak ada angka yang perlu dibacakan. Yang paling
+           berat di sini tombol ungunya, dan menambah kotak berwarna di
+           sebelahnya cuma membuat keduanya bersaing. */
+        .sw-bayar-blok .sw-doku-medan {
+            display: grid; gap: 6px; align-content: start; min-width: 0;
+            padding: 14px 16px; border: 1px solid var(--dsb-tepi);
+            border-radius: 14px; background: #fff;
+        }
+        /* Kolom kanan jalur DOKU: kalimat di atas, tombol menempel dasar.
+
+           Cacat yang sama dengan jalur transfer, dan dilaporkan sehari
+           sesudahnya (23 Des 2026): tombol ungu berakhir di tengah panel
+           dengan sisa baris menganggur di kanannya — terukur ±600px pada
+           1280 — sementara kolom kirinya berhenti di tempat lain lagi, jadi
+           dasar keduanya tidak pernah bertemu.
+
+           BEDA dari jalur transfer: di sini TIDAK ada kartu baru untuk kolom
+           kanannya. Panel luarnya sudah berbingkai, dan kartu di dalam kartu
+           membuat keduanya berhenti berarti. Jalur transfer boleh karena di
+           sana memang tidak ada panel luar — slipnya berdiri sendiri.
+
+           Kolom KIRI tetap align-content:start, bukan space-between:
+           keterangan "Tanyakan dulu, lalu pilih" milik kotak pilih tepat di
+           atasnya, dan mendorongnya ke dasar panel memutus hubungan itu
+           demi meratakan sesuatu yang tidak perlu rata. */
+        .sw-bayar-blok .sw-doku-samping {
+            display: grid; gap: 12px; align-content: space-between; min-width: 0;
+            padding: 14px 16px; border: 1px solid var(--dsb-tepi);
+            border-radius: 14px; background: #fff;
+        }
         .sw-bayar-blok .sw-doku-samping .sw-bantu-ket { margin: 0; }
         .sw-bayar-blok .sw-doku-samping .sw-bantu-aksi { margin: 0; }
+
+        /* Tombolnya selebar kolomnya — sama alasannya dengan jalur transfer,
+           dan dilingkupi .sw-doku-samping karena alasan yang sama pula:
+           .sw-bantu-aksi memuat DUA tombol di tempat lain. */
+        .sw-bayar-blok .sw-doku-samping .sw-bantu-aksi { display: grid; }
+        .sw-bayar-blok .sw-doku-samping .sw-bantu-aksi .dsb-tombol {
+            width: 100%; justify-content: center;
+        }
         .sw-bayar-blok .sw-bantu-ket { margin: 12px 0 0; font-size: .8rem; color: var(--dsb-redup); }
 
         /* ===== Jalur transfer: slip rekening + keterangannya, BERDAMPINGAN.
