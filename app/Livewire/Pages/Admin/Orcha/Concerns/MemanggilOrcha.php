@@ -421,15 +421,36 @@ trait MemanggilOrcha
          | itu. Daftarnya dimuat utuh; yang nonaktif dilumpuhkan di borang,
          | kecuali yang memang sedang terpasang.
          */
-        $balasan = $this->muat('/vendor', ['per_halaman' => 200, 'rekam_sewa' => 1]);
+        /*
+         | /vendor-sewa, BUKAN /vendor. Vendor sewa disendirikan dari vendor
+         | RAB 22 Des 2026 atas permintaan pemilik proyek; daftar lama memuat
+         | katering, tiket masuk, dan asuransi yang tidak akan pernah memasok
+         | satu unit pun.
+         |
+         | `rekam_sewa` tidak lagi dikirim: di endpoint baru rekam jejaknya
+         | SELALU ikut, karena di sanalah ia jadi isi layar dan bukan
+         | tambahan.
+         */
+        $balasan = $this->muat('/vendor-sewa', ['per_halaman' => 200]);
 
         return collect($balasan['data'] ?? [])
             ->filter(fn ($baris) => is_array($baris) && isset($baris['id'], $baris['nama']))
             ->map(fn ($baris) => [
                 'id' => (int) $baris['id'],
                 'nama' => (string) $baris['nama'],
-                'jenis' => $baris['jenis'] ?? null,
-                'armada' => strcasecmp(trim((string) ($baris['jenis'] ?? '')), 'Armada') === 0,
+                /*
+                 | `jenis` tidak ikut pindah ke tbl_vendor_sewa, dan tidak
+                 | perlu: ia dulu menyebut macam usaha (katering, tiket,
+                 | armada) karena satu daftar memuat belasan macam. Di daftar
+                 | vendor sewa semuanya pemilik armada, jadi kolom itu tidak
+                 | membedakan apa pun. Yang berguna di sini wilayah
+                 | layanannya.
+                 */
+                'provinsi' => $baris['provinsi'] ?? null,
+                // Berapa unit yang terdaftar padanya. Nol berarti ia tidak
+                // akan pernah muncul di pilihan vendor pesanan mana pun —
+                // keterangan yang menjelaskan kenapa, bukan sekadar angka.
+                'unit' => isset($baris['jumlah_unit']) ? (int) $baris['jumlah_unit'] : null,
                 /*
                  | Nonaktif hanya kalau peladen benar-benar bilang begitu.
                  | Kunci yang hilang berarti "tidak tahu", dan menebaknya
@@ -442,16 +463,13 @@ trait MemanggilOrcha
                 'terakhir' => $baris['sewa_terakhir'] ?? null,
             ])
             /*
-             | Vendor armada didahulukan, tetapi yang lain TIDAK disembunyikan.
-             | Menyaringnya keluar terasa rapi sampai ada vendor transportasi
-             | yang jenisnya terlanjur diisi "Lainnya" — ia lalu hilang dari
-             | pemilih, dan admin menyimpulkan vendornya belum terdaftar lalu
-             | membuat kembarannya.
+             | Urut nama saja. Dulu vendor berjenis "Armada" didahulukan
+             | karena daftarnya bercampur dengan katering dan tiket; sesudah
+             | dipisah, seluruh isinya pemilik armada dan pengurutan itu tidak
+             | membedakan apa pun — ia cuma membuat urutannya tampak acak bagi
+             | yang membaca.
              */
-            ->sortBy([
-                fn ($a, $b) => ($b['armada'] <=> $a['armada']),
-                fn ($a, $b) => strcasecmp($a['nama'], $b['nama']),
-            ])
+            ->sortBy(fn ($v) => mb_strtolower($v['nama']))
             ->values()
             ->all();
     }

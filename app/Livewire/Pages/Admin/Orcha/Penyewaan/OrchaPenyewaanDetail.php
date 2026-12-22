@@ -270,6 +270,62 @@ class OrchaPenyewaanDetail extends Component
     }
 
     /**
+     * Vendor mana saja yang bisa memasok unit pesanan ini.
+     *
+     * Datang utuh dari Orcha — lemon TIDAK menghitung ulang modal maupun
+     * untungnya. Menghitungnya di sini berarti rumus kedua untuk angka uang
+     * yang sama, dan selisihnya muncul sebagai dua angka berbeda di dua layar
+     * untuk pesanan yang sama tanpa satu pun galat.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function pilihanVendor(): array
+    {
+        return array_values(array_filter(
+            (array) ($this->data['pilihan_vendor'] ?? []),
+            'is_array',
+        ));
+    }
+
+    /**
+     * Pakai satu baris pilihan vendor: vendornya dan modal hitungannya.
+     *
+     * Hanya MENGISI borangnya — Simpan tetap ditekan sendiri, sebentuk dengan
+     * pakaiPenawaran(). Memasang vendor begitu tombol ini ditekan menghapus
+     * langkah di mana admin masih bisa berubah pikiran, dan di layar yang
+     * memperlihatkan tiga vendor berdampingan langkah itu justru intinya.
+     */
+    public function pakaiPilihanVendor(int $vendorId): void
+    {
+        $baris = collect($this->pilihanVendor())->firstWhere('vendor_id', $vendorId);
+
+        if (! is_array($baris)) {
+            return;
+        }
+
+        $this->bukaBorangVendor();
+        $this->vendorId = (string) $vendorId;
+
+        /*
+         | Modal diisi HANYA dari baris yang modalnya benar-benar terhitung.
+         |
+         | Baris riwayat sengaja tidak punya modal — angkanya untuk durasi
+         | yang lain. Memakai modal_terakhir di sini berarti mengisikan harga
+         | sewa 2 hari ke pesanan 5 hari, dan angka itu akan tersimpan sebagai
+         | modal yang dipakai menghitung untung.
+         */
+        if (($baris['modal'] ?? null) !== null) {
+            $this->modal = number_format((int) $baris['modal'], 0, ',', '.');
+
+            $this->dispatch('order-updated', message: 'Vendor dan modalnya dimasukkan. Periksa dulu, lalu tekan Simpan.');
+
+            return;
+        }
+
+        $this->dispatch('order-updated', message: 'Vendornya dimasukkan. Modalnya belum ada angkanya — isi sendiri, lalu tekan Simpan.');
+    }
+
+    /**
      * Simpan vendor pemasok unit dan modal yang dibayarkan kepadanya.
      *
      * Modal kosong dikirim sebagai null, BUKAN nol. Nol berarti gratis;
@@ -1404,6 +1460,10 @@ class OrchaPenyewaanDetail extends Component
             // sudah tidak bekerja sama tidak boleh bisa dipilih lagi, tetapi
             // tetap tampil pada pesanan lama yang memang memakainya.
             'daftarVendor' => $this->daftarVendor(),
+            // Siapa yang BISA memasok unit ini, berikut harga dan untungnya.
+            // Dibedakan dari daftarVendor di atas: itu seluruh vendor untuk
+            // <select>, ini hanya yang punya unitnya.
+            'pilihanVendor' => $this->pilihanVendor(),
             'marginRataRata' => $marginRataRata,
         ])->layout('livewire.layout.templateindex');
     }

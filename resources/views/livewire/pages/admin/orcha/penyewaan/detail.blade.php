@@ -574,6 +574,156 @@ Detail Sewa Kendaraan || lemon
         /* Daftar vendor yang sudah ditanya. Dipisahkan dari isi kartu di
            atasnya dengan garis rambut, bukan dengan latar berwarna: ia bagian
            dari kartu yang sama, cuma bagian yang berbeda. */
+        /* ---- Pilihan vendor per unit ---- */
+
+        .sw-vdr-blok { margin-top: 14px; padding-top: 14px; border-top: 1px solid #e5e7eb; }
+
+        .sw-vdr-kepala > strong { display: block; }
+
+        /*
+         | text-align DISEBUT, tidak diwariskan. Terukur: tanpa baris ini
+         | keterangannya mewarisi text-align:right dari aturan lain di layar
+         | ini dan berdiri rata kanan di bawah judulnya yang rata kiri —
+         | terbaca sebagai dua hal yang tidak berhubungan, bukan sebagai
+         | judul dan keterangannya.
+         */
+        .sw-vdr-ket {
+            display: block;
+            text-align: left;
+            font-size: .8125rem;
+            line-height: 1.45;
+            color: #6b7280;
+        }
+
+        /*
+         | Jalur geser mendatar di <lg, grid di atasnya.
+         |
+         | Kartunya 78% supaya kartu berikutnya MENYEMBUL — tanpa potongan itu
+         | tidak ada yang tahu jalurnya bisa digeser, dan vendor kedua tidak
+         | pernah terlihat. scroll-padding WAJIB menyertai padding: tanpa itu
+         | snap mengabaikan padding dan jalurnya menggeser sendiri saat dimuat.
+         */
+        .sw-vdr-jalur {
+            margin-top: 12px;
+            display: grid;
+            grid-auto-flow: column;
+            grid-auto-columns: 78%;
+            gap: 10px;
+            overflow-x: auto;
+            scroll-snap-type: x mandatory;
+            padding-bottom: 4px;
+            scroll-padding-left: 0;
+            /*
+             | Tiap kartu setinggi ISINYA, tidak diregangkan menyamai yang
+             | tertinggi. Terukur pada bentuk sebelumnya: kartu tanpa catatan
+             | menyisakan lubang tegak 75px dan 101px sebelum baris kakinya —
+             | tepat bentuk "space kosong" yang dikeluhkan pemilik proyek di
+             | layar-layar sebelumnya, dan yang TIDAK tersentuh satu pun dari
+             | tujuh angka alat ukur.
+             */
+            align-items: start;
+        }
+
+        @media (min-width: 992px) {
+            .sw-vdr-jalur {
+                grid-auto-flow: row;
+                grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+                grid-auto-columns: auto;
+                overflow-x: visible;
+            }
+        }
+
+        .sw-vdr-kartu {
+            scroll-snap-align: start;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding: 12px 14px;
+            border: 1px solid var(--dsb-tepi, #e5e7eb);
+            border-radius: 12px;
+            background: #fff;
+        }
+
+        /* Yang sedang terpasang diberi garis, bukan latar: latar berwarna di
+           kartu yang juga memuat angka uang membuat angkanya yang kalah. */
+        .sw-vdr-kartu.is-terpasang { border-color: #c2410c; box-shadow: 0 0 0 1px #c2410c inset; }
+
+        .sw-vdr-nama {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+            font-weight: 600;
+            line-height: 1.35;
+            min-width: 0;
+        }
+
+        .sw-vdr-nama > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+
+        .sw-vdr-tanda {
+            flex: 0 0 auto;
+            font-size: .6875rem;
+            font-weight: 600;
+            line-height: 1;
+            padding: 4px 7px;
+            border-radius: 999px;
+        }
+
+        .sw-vdr-tanda.is-riwayat { background: #eef2ff; color: #3730a3; }
+        .sw-vdr-tanda.is-terpasang { background: #fff7ed; color: #9a3412; }
+
+        .sw-vdr-angka { display: flex; flex-wrap: wrap; gap: 10px 18px; }
+
+        .sw-vdr-angka > div { min-width: 0; }
+
+        .sw-vdr-label {
+            display: block;
+            font-size: .6875rem;
+            text-transform: uppercase;
+            letter-spacing: .04em;
+            color: #6b7280;
+        }
+
+        /* Angka uang TIDAK boleh pecah dua baris: pembacanya menduga digit
+           yang hilang lalu memakainya memutuskan vendor. */
+        .sw-vdr-angka strong { font-size: .9375rem; white-space: nowrap; }
+
+        .sw-vdr-untung strong { color: #15803d; }
+        .sw-vdr-untung.is-rugi strong { color: #991b1b; }
+
+        .sw-vdr-margin { font-weight: 600; font-size: .8125rem; opacity: .85; }
+
+        .sw-vdr-riwayat, .sw-vdr-catatan {
+            font-size: .8125rem;
+            line-height: 1.45;
+            color: #6b7280;
+        }
+
+        .sw-vdr-catatan { padding-left: 10px; border-left: 2px solid #e5e7eb; }
+
+        .sw-vdr-kaki {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .sw-vdr-kontak { font-size: .8125rem; color: #6b7280; min-width: 0; overflow-wrap: anywhere; }
+
+        .sw-vdr-jawab {
+            font-size: .75rem;
+            font-weight: 600;
+            padding: 3px 8px;
+            border-radius: 999px;
+        }
+
+        .sw-vdr-jawab.is-bisa { background: #dcfce7; color: #166534; }
+        .sw-vdr-jawab.is-tidak { background: #fee2e2; color: #991b1b; }
+        .sw-vdr-jawab.is-menunggu { background: #fef3c7; color: #92400e; }
+
+        .sw-vdr-aksi { margin-left: auto; flex: 0 0 auto; }
+
         .sw-tanya-blok { margin-top: 14px; padding-top: 14px; border-top: 1px solid #e5e7eb; }
 
         .sw-tanya-kepala {
@@ -1606,6 +1756,113 @@ Detail Sewa Kendaraan || lemon
 
                              Tidak terbit untuk unit milik sendiri: unit itu tidak perlu
                              dicarikan ke siapa pun. --}}
+                        {{-- Siapa yang BISA memasok unit ini, berikut harga vendornya
+                             dan untungnya untuk pesanan INI.
+
+                             Permintaan pemilik proyek 22 Des 2026: "misal cust sewa
+                             Xpander Ultimate, di vendor A tidak ada tapi vendor B dan C
+                             ada, maka ditampilkan langsung vendor B dan C serta harganya
+                             supaya kelihatan yang harus dibayar ke vendor dan untungnya
+                             berapa. Admin tinggal pilih."
+
+                             Yang digantikannya: kartu kosong dengan satu tombol "Tanya
+                             vendor" yang menuntut admin SUDAH TAHU siapa yang punya
+                             unitnya — pengetahuan yang hidup di kepala satu-dua orang.
+
+                             Angka modal, untung, dan marginnya datang UTUH dari Orcha.
+                             Dihitung di sini, ia jadi rumus kedua untuk angka uang yang
+                             sama. --}}
+                        @unless ($sewa['milik_sendiri'] ?? false)
+                            @if ($pilihanVendor !== [])
+                                <div class="sw-vdr-blok">
+                                    <div class="sw-vdr-kepala">
+                                        <strong>Vendor yang punya unit ini</strong>
+                                        <span class="sw-vdr-ket">
+                                            {{ count($pilihanVendor) }} vendor. Pilih satu untuk mengisi
+                                            borang di atas — belum tersimpan sampai Simpan ditekan.
+                                        </span>
+                                    </div>
+
+                                    <div class="sw-vdr-jalur">
+                                        @foreach ($pilihanVendor as $pv)
+                                            @php
+                                                $riwayat = ($pv['sumber'] ?? '') === 'riwayat';
+                                                $terpasang = (string) ($sewa['vendor']['id'] ?? '') === (string) $pv['vendor_id'];
+                                            @endphp
+                                            <div class="sw-vdr-kartu @if ($terpasang) is-terpasang @endif">
+                                                <div class="sw-vdr-nama">
+                                                    <span>{{ $pv['nama'] }}</span>
+                                                    @if ($riwayat)
+                                                        {{-- Penanda sumber, dan bukan hiasan: baris riwayat
+                                                             TIDAK punya angka untung, dan tanpa penanda ini
+                                                             kekosongan itu terbaca sebagai data yang hilang. --}}
+                                                        <span class="sw-vdr-tanda is-riwayat">Pernah dipakai</span>
+                                                    @endif
+                                                    @if ($terpasang)
+                                                        <span class="sw-vdr-tanda is-terpasang">Terpasang</span>
+                                                    @endif
+                                                </div>
+
+                                                @if (($pv['modal'] ?? null) !== null)
+                                                    <div class="sw-vdr-angka">
+                                                        <div>
+                                                            <span class="sw-vdr-label">Bayar ke vendor</span>
+                                                            <strong>{{ $rp($pv['modal']) }}</strong>
+                                                        </div>
+                                                        <div class="sw-vdr-untung @if ((int) ($pv['untung'] ?? 0) < 0) is-rugi @endif">
+                                                            <span class="sw-vdr-label">Untung</span>
+                                                            <strong>
+                                                                {{ $rp($pv['untung'] ?? 0) }}
+                                                                @if (($pv['margin_persen'] ?? null) !== null)
+                                                                    <span class="sw-vdr-margin">{{ $pv['margin_persen'] }}%</span>
+                                                                @endif
+                                                            </strong>
+                                                        </div>
+                                                    </div>
+                                                @elseif ($riwayat)
+                                                    {{-- Angka apa adanya berikut DURASINYA. Tanpa durasinya
+                                                         ia terbaca sebagai harga untuk pesanan ini, dan
+                                                         itulah satu-satunya cara angka ini menyesatkan. --}}
+                                                    <div class="sw-vdr-riwayat">
+                                                        Terakhir Rp {{ number_format((int) ($pv['modal_terakhir'] ?? 0), 0, ',', '.') }}
+                                                        untuk {{ $pv['durasi_terakhir'] ?? '—' }}
+                                                        @if ($pv['terakhir_dipakai'] ?? null)
+                                                            ({{ $this->tanggalSaja($pv['terakhir_dipakai']) }})
+                                                        @endif
+                                                    </div>
+                                                @else
+                                                    <div class="sw-vdr-riwayat">
+                                                        Harganya belum dicatat untuk satuan sewa ini.
+                                                    </div>
+                                                @endif
+
+                                                @if ($pv['catatan'] ?? null)
+                                                    <div class="sw-vdr-catatan">{{ $pv['catatan'] }}</div>
+                                                @endif
+
+                                                <div class="sw-vdr-kaki">
+                                                    @if ($pv['sudah_ditanya'] ?? null)
+                                                        <span class="sw-vdr-jawab is-{{ $pv['sudah_ditanya'] }}">
+                                                            {{ $pv['sudah_ditanya_label'] ?? $pv['sudah_ditanya'] }}
+                                                        </span>
+                                                    @elseif ($pv['kontak'] ?? null)
+                                                        <span class="sw-vdr-kontak">{{ $pv['kontak'] }}</span>
+                                                    @else
+                                                        <span class="sw-vdr-kontak">Nomornya belum dicatat</span>
+                                                    @endif
+
+                                                    <button type="button" class="dsb-tombol is-lembut sw-vdr-aksi"
+                                                        wire:click="pakaiPilihanVendor({{ (int) $pv['vendor_id'] }})">
+                                                        <i class="bi bi-check2-circle"></i><span>Pakai</span>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @endif
+                        @endunless
+
                         @unless ($sewa['milik_sendiri'] ?? false)
                             @php
                                 $penawaran = $sewa['penawaran'] ?? [];

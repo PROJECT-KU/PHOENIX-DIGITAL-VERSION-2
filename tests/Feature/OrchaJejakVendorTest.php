@@ -36,16 +36,20 @@ function layarJejak(array $vendor, array $sewa = []): string
         ->html();
 }
 
-test('rekam jejak diminta ke Orcha, bukan parameter aktif yang tidak pernah dibaca', function () {
+test('daftar vendor diminta ke /vendor-sewa, bukan ke daftar vendor RAB', function () {
     /*
-     | Dulu di sini terkirim ?aktif=1 dengan maksud menyembunyikan vendor
-     | nonaktif. Peladen tidak pernah membaca parameter bernama `aktif` — jadi
-     | selama ini ia tidak menyaring apa pun, dan komentarnya berbohong.
+     | DIBALIK 22 Des 2026, saat vendor sewa disendirikan dari vendor RAB atas
+     | permintaan pemilik proyek. Sebelumnya penjaga ini menuntut `rekam_sewa=1`
+     | terkirim ke /vendor; sekarang yang benar justru sebaliknya — endpoint
+     | barunya SELALU memulangkan rekam jejak, karena di daftar vendor sewa ia
+     | isi layarnya dan bukan tambahan.
      |
-     | `hanya_aktif` juga TIDAK boleh dikirim: itu yang akan menghapus opsi
-     | vendor nonaktif yang sudah terpasang pada pesanan lama.
+     | Yang tetap berlaku dari bentuk lamanya: `hanya_aktif` TIDAK boleh
+     | dikirim. Itu yang akan menghapus opsi vendor nonaktif yang sudah
+     | terpasang pada pesanan lama — peramban jatuh ke "belum ditentukan", dan
+     | menyimpan borangnya MENGHAPUS vendor yang sebenarnya memasok unit itu.
      */
-    layarJejak([['id' => 9, 'nama' => 'CV Rekanan', 'jenis' => 'Armada']]);
+    layarJejak([['id' => 9, 'nama' => 'CV Rekanan']]);
 
     /*
      | Dua pernyataan terpisah, dan itu bukan kelebihan.
@@ -53,19 +57,19 @@ test('rekam jejak diminta ke Orcha, bukan parameter aktif yang tidak pernah diba
      | Bentuk pertama penjaga ini satu assertSent dengan `return true` untuk
      | permintaan yang bukan /vendor — dan itu LOLOS HAMPA: assertSent lulus
      | begitu ADA satu permintaan yang cocok, jadi permintaan lain yang
-     | dikembalikan true sudah meluluskannya sendiri. Mutasi yang menambahkan
-     | hanya_aktif=1 tetap hijau. Yang melarang harus assertNotSent.
+     | dikembalikan true sudah meluluskannya sendiri. Yang melarang harus
+     | assertNotSent.
      */
-    Http::assertSent(fn ($r) => str_contains($r->url(), '/vendor')
-        && $r->method() === 'GET'
-        && str_contains($r->url(), 'rekam_sewa=1'));
+    Http::assertSent(fn ($r) => str_contains($r->url(), '/vendor-sewa')
+        && $r->method() === 'GET');
 
     Http::assertNotSent(fn ($r) => str_contains($r->url(), 'hanya_aktif'));
+    Http::assertNotSent(fn ($r) => str_contains($r->url(), 'rekam_sewa'));
 });
 
 test('tiap vendor membawa berapa kali dipakai dan untungnya', function () {
     $isi = layarJejak([
-        ['id' => 9, 'nama' => 'CV Rekanan', 'jenis' => 'Armada',
+        ['id' => 9, 'nama' => 'CV Rekanan',
             'aktif' => true, 'sewa_pesanan' => 7, 'sewa_margin_persen' => 24.0],
     ]);
 
@@ -80,7 +84,7 @@ test('vendor yang modalnya belum dicatat bilang begitu, bukan untung 0%', functi
      | diketahui, dan dua kalimat itu mengarahkan pilihan ke arah berlawanan.
      */
     $isi = layarJejak([
-        ['id' => 9, 'nama' => 'CV Rekanan', 'jenis' => 'Armada',
+        ['id' => 9, 'nama' => 'CV Rekanan',
             'aktif' => true, 'sewa_pesanan' => 3, 'sewa_margin_persen' => null],
     ]);
 

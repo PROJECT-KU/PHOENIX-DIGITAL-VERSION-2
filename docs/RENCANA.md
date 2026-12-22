@@ -1132,6 +1132,72 @@ Dengan jarak 7 ia tetap HIJAU sambil berhenti membuktikan apa pun — perbatasan
 dipindah ke 15 hari. Mutasi 4/4 mati (jarak dikembalikan ke 14, `jarakHari()` dibuat
 abai jenis pesanan, pesan tolak membaca config trip, tenggat sewa dipotong 5 hari lagi).
 
+## Vendor sewa disendirikan, dan pilihan vendor per pesanan — SELESAI 22 Des 2026
+
+Dua permintaan pemilik proyek, dan yang kedua tidak bisa dikerjakan tanpa yang pertama.
+
+**"Untuk vendor dll antara trip dengan sewa kendaraan sendirikan saja jangan digabungkan."**
+Vendor sewa kini `tbl_vendor_sewa` di Orcha, terpisah dari `tbl_vendor` milik RAB. Ketiga
+kolom `vendor_id` jalur sewa — `cars`, `tbl_penyewaan_kendaraan`, `tbl_penawaran_sewa` —
+ikut pindah; separuh pemisahan bukan pemisahan. Rekam jejak sewa dan belanja sewa yang
+dulu menumpang halaman vendor RAB ikut pindah ke `/vendor-sewa`.
+
+Dikerjakan sekarang karena sekarang paling murah: nol unit bervendor, nol penawaran, satu
+pesanan bervendor, satu baris di `tbl_vendor`. Pemisahan yang ditunda sampai datanya
+banyak adalah pemisahan yang tidak pernah terjadi.
+
+**"Misal cust sewa Xpander Ultimate. Di vendor A tidak ada tapi vendor B dan C ada, maka
+ditampilkan langsung vendor B dan C serta harganya."** Pertanyaan itu tidak punya tempat
+untuk ditulis sebelum ini: `cars` adalah katalog JUAL, satu baris per model, `vendor_id`-nya
+menyimpan paling banyak SATU pemasok. Menambah baris `cars` per vendor ditolak — situs
+publik membaca tabel yang sama, dan Xpander akan muncul tiga kali kepada pelanggan. Jadi
+`tbl_harga_vendor_sewa`: satu baris per (vendor, unit).
+
+Dua sumber, dan bedanya dinyatakan terang karena yang satu boleh dipakai memutuskan dan
+yang satu tidak. TERDAFTAR: modal dan untung dihitung penuh untuk durasi pesanan ini.
+RIWAYAT: vendor yang pernah memasok unit yang sama, angkanya apa adanya berikut durasinya,
+untungnya SENGAJA tidak dihitung.
+
+Angka: orcha pint bersih, 2546 lulus (26 uji baru), mutasi 6/6 mati. Tujuh angka BERSIH di
+390/768/1280 pada `sewa-pilih-vendor` dan `sewa-pilih-vendor-riwayat`.
+
+### Dua cacat yang hanya terlihat di PNG, dan satu yang hanya terlihat dari probe
+
+Ketiganya lolos dari tujuh angka, dan dua di antaranya buatan sendiri pada putaran ini:
+
+1. **Lubang tegak 75px dan 101px** di kartu vendor yang isinya lebih pendek daripada
+   tetangganya — `margin-top:auto` pada kakinya ditambah kartu yang diregangkan sama
+   tinggi. Persis bentuk "space kosong" yang dikeluhkan pemilik proyek di layar-layar
+   sebelumnya. Diperbaiki dengan `align-items: start`; terukur 8/8/8 sesudahnya.
+2. **Keterangan kepala panel rata KANAN** sementara judulnya rata kiri — terbaca sebagai
+   dua hal yang tidak berhubungan. Sebabnya **tabrakan nama kelas**: `.sw-pilih-ket` SUDAH
+   dipakai layar ini untuk keterangan bilah lepas kunci, dengan selektor `.sw-detail
+   .sw-pilih-ket` yang lebih khusus. Awalan panel baru diganti `sw-vdr-`.
+3. **Penjaga `not->toContain` yang lolos hampa.** Tiga penanda dicoba dan dua gagal:
+   kata "Untung" (ada di kartu lain halaman ini) dan nama kelas CSS (gaya layar ini
+   ditulis INLINE, jadi tiap nama kelas selalu ada di halaman entah elemennya terbit atau
+   tidak). Penanda yang benar harus teks yang cuma lahir bersama elemennya — di sini
+   "Bayar ke vendor".
+
+### Yang SENGAJA tidak dibangun
+
+Menggabungkan master harga sewa dengan master harga RAB; menebak vendor otomatis (yang
+dipilih tetap admin — unit lebih baru, sopir yang sudah dikenal, dan vendor yang membalas
+cepat tidak punya kolom di tabel mana pun); dan menghitung untung dari baris riwayat.
+
+### BELUM dikerjakan — layar pengelola harga vendor di lemon
+
+Orcha sudah punya jalurnya penuh (`/vendor-sewa` CRUD, `/vendor-sewa/{id}/harga`,
+`/vendor-sewa/unit/{kendaraan}`), tetapi **lemon belum punya layarnya**. Akibatnya hari ini
+daftar "Vendor yang punya unit ini" hanya bisa terisi dari RIWAYAT — admin belum bisa
+mendaftarkan "vendor B punya Xpander Rp 300.000/hari" dari mana pun.
+
+Yang perlu dibuat: `app/Livewire/Pages/Admin/Orcha/VendorSewa/{OrchaVendorSewaList,
+OrchaVendorSewaForm,OrchaVendorSewaDetail}.php` berikut Blade-nya, dan panel "Vendor yang
+punya unit ini" di layar Armada yang memanggil `/vendor-sewa/unit/{kendaraan}`. Layar
+Armada tetap HANYA harga jual kita — permintaan pemilik proyek: "layar armada itu harga
+dari kita, untuk harga dari vendor dibuat fitur sendiri".
+
 ## Yang tersisa dari putaran Bantu bayar
 
 [SELESAI 22 Des 2026] Tombol "Kirim tautan bayar" di halaman detail dulu terbit tanpa

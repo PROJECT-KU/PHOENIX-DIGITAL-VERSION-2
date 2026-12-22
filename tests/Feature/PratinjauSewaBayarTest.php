@@ -167,6 +167,92 @@ test('tulis pratinjau detail sewa', function (string $nama, string $tanya, bool 
     'DOKU dimatikan di Orcha' => ['doku-mati', '', false],
 ]);
 
+test('tulis pratinjau kartu vendor dengan pilihan vendornya', function (string $nama, array $pilihan) {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    /*
+     | Panel "Vendor yang punya unit ini" — permintaan pemilik proyek 22 Des
+     | 2026. Diukur tersendiri karena bentuknya berbeda jauh dari kartu
+     | vendor yang kosong: tiga kartu berdampingan yang masing-masing memuat
+     | dua angka uang, di dalam kartu yang sudah memuat borang.
+     |
+     | Yang paling mungkin rusak dan tidak terlihat dari kode: angka uang
+     | pecah dua baris di 390px. Pembacanya menduga digit yang hilang lalu
+     | memakainya memutuskan vendor mana yang dipilih.
+     */
+    $sewa = sewaPratinjau([
+        'vendor' => null, 'vendor_ditentukan' => false, 'modal' => null,
+        'milik_sendiri' => false,
+        'penawaran' => [], 'penawaran_menunggu' => 0,
+        'pilihan_vendor' => $pilihan,
+    ]);
+
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => $sewa]),
+        '*/penyewaan*' => Http::response(['data' => [$sewa], 'meta' => []]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $isi = $this->actingAs(adminPeserta())
+        ->get('/admin/orcha/penyewaan/5')->assertOk()->getContent();
+
+    expect($isi)->toContain('livewire.js')
+        // Penjaga isi: tangkapan yang panelnya tidak terbentuk akan diukur
+        // dengan tenang lalu dilaporkan BERSIH.
+        ->and($isi)->toContain('Vendor yang punya unit ini');
+
+    $dir = public_path('pratinjau');
+    is_dir($dir) || mkdir($dir, 0775, true);
+
+    file_put_contents(
+        $dir.'/sewa-'.$nama.'.html',
+        str_replace('http://localhost/', rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/', $isi)
+    );
+
+    expect(filesize($dir.'/sewa-'.$nama.'.html'))->toBeGreaterThan(20000);
+})->with([
+    // Tiga vendor berangka penuh: bentuk yang paling padat.
+    'tiga vendor terdaftar' => ['pilih-vendor', [
+        [
+            'vendor_id' => 12, 'nama' => 'CV Rejeki Transport', 'kontak' => '0813-5555-7777',
+            'provinsi' => 'DI Yogyakarta', 'sumber' => 'terdaftar', 'harga_id' => 1,
+            'modal' => 600000, 'untung' => 300000, 'margin_persen' => 33.3,
+            'rincian_modal' => [], 'catatan' => null, 'berlaku_sejak' => null,
+            'sudah_ditanya' => null, 'sudah_ditanya_label' => null,
+        ],
+        [
+            'vendor_id' => 13, 'nama' => 'PO Sumber Jaya Armada Nusantara',
+            'kontak' => '0812-1111-2222', 'provinsi' => 'Jawa Tengah',
+            'sumber' => 'terdaftar', 'harga_id' => 2,
+            'modal' => 640000, 'untung' => 260000, 'margin_persen' => 28.9,
+            'rincian_modal' => [], 'catatan' => 'Minimal 2 hari, sopir menginap ditanggung penyewa',
+            'berlaku_sejak' => null, 'sudah_ditanya' => 'bisa', 'sudah_ditanya_label' => 'Bisa',
+        ],
+        [
+            'vendor_id' => 14, 'nama' => 'Hartono Rent', 'kontak' => null,
+            'provinsi' => null, 'sumber' => 'terdaftar', 'harga_id' => 3,
+            'modal' => null, 'untung' => null, 'margin_persen' => null,
+            'rincian_modal' => [], 'catatan' => null, 'berlaku_sejak' => null,
+            'sudah_ditanya' => null, 'sudah_ditanya_label' => null,
+        ],
+    ]],
+    // Satu baris riwayat: bentuk yang angkanya TIDAK terhitung, dan yang
+    // kalimatnya paling panjang.
+    'riwayat saja' => ['pilih-vendor-riwayat', [
+        [
+            'vendor_id' => 15, 'nama' => 'CV Langganan Lama', 'kontak' => '0856-9999-0000',
+            'provinsi' => null, 'sumber' => 'riwayat', 'harga_id' => null,
+            'modal' => null, 'untung' => null, 'margin_persen' => null,
+            'rincian_modal' => [], 'catatan' => null, 'berlaku_sejak' => null,
+            'dipakai' => 4, 'modal_terakhir' => 580000, 'durasi_terakhir' => '2 hari',
+            'terakhir_dipakai' => '2026-11-01',
+            'sudah_ditanya' => null, 'sudah_ditanya_label' => null,
+        ],
+    ]],
+]);
+
 test('tulis pratinjau layar sewa lainnya', function (string $nama, string $alamat) {
     if (! env('PRATINJAU')) {
         $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
