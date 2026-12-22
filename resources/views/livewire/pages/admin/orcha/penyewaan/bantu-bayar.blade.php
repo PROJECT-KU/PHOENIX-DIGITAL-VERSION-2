@@ -206,7 +206,16 @@ Bantu Bayar Sewa || lemon
                         @endif
                     </div>
 
-                    @if (! ($cicilan['boleh_diangsur'] ?? false) && ! ($cicilan['rencana'] ?? null) && ($cicilan['alasan'] ?? null))
+                    @if ($cicilan['gagal'] ?? false)
+                        {{-- Keadaan KETIGA, dan ia yang paling membingungkan kalau
+                             dibiarkan diam: Orcha tidak menjawab. Tanpa kalimat ini
+                             pilihan "Cicilan" lenyap tanpa sebab, dan admin
+                             menyimpulkan pesanannya memang tidak bisa dicicil. --}}
+                        <p class="sw-ditagih-ket">
+                            Pilihan cicilan belum bisa ditampilkan — Orcha tidak menjawab
+                            saat halaman ini dibuka. Muat ulang halamannya untuk mencoba lagi.
+                        </p>
+                    @elseif (! ($cicilan['boleh_diangsur'] ?? false) && ! ($cicilan['rencana'] ?? null) && ($cicilan['alasan'] ?? null))
                         {{-- Alasannya disebut, bukan disembunyikan: penyewa di
                              telepon baru saja menanyakannya. Selebar kedua kolom,
                              supaya kartu nominal tetap sejajar dengan pemilihnya. --}}

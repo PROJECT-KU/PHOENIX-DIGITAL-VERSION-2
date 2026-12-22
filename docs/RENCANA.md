@@ -1617,3 +1617,71 @@ diam-diam. Sekarang satu partial `partials/hasil-tautan`.
   Rugi:      tampilan — persis "space kosong" yang diminta hilang
   Sudah diperbaiki. Dijaga: "bilah tautan menumpuk di ponsel".
 ```
+
+## Alasan cicilan ditolak menyebut tanggalnya (22 Des 2026)
+
+Ditanyakan pemilik proyek: "untuk termin nya di mana?".
+
+Jawabannya: tidak hilang. "Cicilan — dibayar bertahap" adalah pilihan di dropdown "Yang
+ditagih sekarang", dan ia terbit hanya kalau Orcha menjawab `boleh_diangsur`. Pesanan di
+layar itu ditolak dengan BENAR — totalnya Rp 3.150.000 lolos ambang, tapi kalendernya
+tidak: tenggat pelunasan sewa adalah tanggal MULAI, dan sewa yang dikembalikan 29 Des
+pasti mulai sebelum itu, jadi jaraknya tidak pernah mencapai 7 hari.
+
+Yang kurang ada di KALIMATNYA, dan itu yang menimbulkan pertanyaannya: ia cuma menyebut
+aturan, tanpa angka yang bisa dicocokkan — sementara yang tertulis besar di layar justru
+"ditunggu kembali", tanggal yang bukan tanggal yang menolaknya. Diperbaiki di Orcha
+(`28dd77b`); lemon tidak berubah, kalimatnya mengalir lewat `alasan`.
+
+```
+[SEDANG] PratinjauSewaBayarTest — fake '*/angsuran' ditelan pola penyewaan di atasnya
+  Munculkan: grep "Belum bisa dicicil" di public/pratinjau/sewa-bantu-*.html → 0
+  Terjadi:   Http::fake cocok BERURUTAN, pola penyewaan berbintang ikut menangkap
+             alamat angsuran; barisnya tidak pernah tergambar di satu pun tangkapan
+  Seharusnya: '*/angsuran' didaftarkan LEBIH DULU
+  Rugi:      bukan uji merah — tangkapan kehilangan satu baris lalu terukur "bersih"
+  Sudah diperbaiki. Dijaga: penegasan 'Belum bisa dicicil' di pratinjau Bantu bayar.
+```
+
+## "Orcha tidak menjawab" dibedakan dari "tidak boleh dicicil" (22 Des 2026)
+
+Dilaporkan pemilik proyek: "ketika memilih transfer termin nya juga tidak muncul".
+
+Diperiksa dulu sebelum menduga, dan dugaan pertama SALAH: servernya benar. Pesanan
+sewa yang masih berjalan (`maksTermin 2`) dijawab Orcha `boleh_diangsur: true` dalam
+0,16 detik, dan layar Catat Sewa yang dirender melawan Orcha sungguhan memuat pilihan
+"Cicilan" pada keempat keadaan yang dicoba — belum pilih metode, transfer, DOKU, dan
+transfer+cicilan. Jadi tidak ada yang perlu diperbaiki pada aturannya.
+
+Yang tersisa cuma satu keadaan yang cocok dengan layar itu: pilihan hilang DAN kalimat
+alasannya ikut hilang. Itu hanya terjadi kalau pertanyaannya sendiri gagal.
+
+```
+[SEDANG] OrchaSewaBaru.php:649, OrchaSewaBantuBayar.php — Orcha yang tidak menjawab
+         terbaca sama persis seperti "cicilan tidak boleh"
+  Munculkan: uji "Orcha yang tidak menjawab dibedakan dari tidak boleh dicicil"
+             (Http::fake '*/angsuran' => 500)
+  Terjadi:   catch (OrchaTidakTerjangkau) memulangkan [], sama dengan jawaban yang
+             belum pernah diminta; pilihan "Cicilan" hilang dan tidak ada satu kalimat
+             pun yang menyebut kenapa
+  Seharusnya: ['gagal' => true], dan layarnya menyebut bahwa pertanyaannya yang gagal
+             serta menyuruh muat ulang
+  Rugi:      alur macet — admin menyimpulkan pesanan itu tidak bisa dicicil, lalu
+             mengatakannya ke penyewa di telepon, padahal cuma perlu dimuat ulang
+  Sudah diperbaiki di kedua layar. Dijaga tiga uji; mutasi (kembalikan ['gagal']
+  menjadi []) mematikan dua di antaranya.
+```
+
+Ditemukan saat MELIHAT tangkapannya (tujuh angkanya BERSIH — ini lolos dari semuanya):
+
+```
+[RINGAN] dasbor-gaya.blade.php:1052 — label pilihan "Yang ditagih" terpotong di 390px
+  Munculkan: buka /private PNG pratinjau sewa-bantu-sunyi @390, kotak pilih teratas
+  Terjadi:   "Uang muka (DP) 30% — Rp 150.000" tidak muat di kotak ±330px dan
+             dipotong native select tanpa elipsis, berhenti di "Rp 150.00"
+  Seharusnya: muat, atau dipendekkan di <sm — angka uang yang kehilangan digit
+             terakhirnya terbaca sebagai angka lain
+  Rugi:      tampilan, BUKAN uang salah: nominal yang sama tercetak besar di kartu
+             NOMINALNYA tepat di bawahnya, jadi tidak ada yang menduga digitnya
+  Belum dikerjakan — milik .dsb-isian bersama, menyentuhnya berarti seluruh dasbor.
+```

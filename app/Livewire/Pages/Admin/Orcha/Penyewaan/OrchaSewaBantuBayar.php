@@ -248,7 +248,25 @@ class OrchaSewaBantuBayar extends Component
                 "/penyewaan/{$this->penyewaanId}/angsuran"
             )['data'] ?? []);
         } catch (OrchaTidakTerjangkau) {
-            return $this->cicilanTersimpan = [];
+            /*
+             | GAGAL BERTANYA bukan "tidak boleh", dan bedanya harus terbaca.
+             |
+             | Sebelum ini kegagalan memulangkan array kosong — sama persis
+             | dengan jawaban yang belum pernah diminta. Akibatnya di layar:
+             | pilihan "Cicilan" hilang DAN kalimat alasannya ikut hilang, jadi
+             | yang terlihat admin cuma pilihan yang lenyap tanpa sebab. Ia lalu
+             | menyimpulkan cicilan tidak mungkin untuk pesanan itu — padahal
+             | Orcha cuma tidak terjawab sedetik, dan memuat ulang halamannya
+             | sudah cukup. Dilaporkan pemilik proyek 22 Des 2026: "ketika
+             | memilih transfer termin nya juga tidak muncul", pada pesanan yang
+             | ketika diperiksa ternyata BOLEH diangsur 2x.
+             |
+             | Penandanya kunci sendiri, bukan nilai palsu pada boleh_diangsur:
+             | menawarkan cicilan yang servernya belum tentu izinkan membuat
+             | admin menjanjikan sesuatu di telepon yang bisa ditolak semenit
+             | kemudian.
+             */
+            return $this->cicilanTersimpan = ['gagal' => true];
         }
     }
 

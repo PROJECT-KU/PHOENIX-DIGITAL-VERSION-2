@@ -567,7 +567,18 @@ Catat Sewa Kendaraan || lemon
                                              Alasan cicilan tidak ditawarkan DISEBUTKAN, bukan
                                              disembunyikan: penyewa di telepon baru saja
                                              menanyakannya, dan admin butuh kalimatnya sekarang. --}}
-                                        @if (! ($cicilan['boleh_diangsur'] ?? false) && ($cicilan['alasan'] ?? null))
+                                        @if ($cicilan['gagal'] ?? false)
+                                            {{-- Keadaan KETIGA, dan ia yang paling membingungkan
+                                                 kalau dibiarkan diam: Orcha tidak menjawab. Tanpa
+                                                 kalimat ini pilihan "Cicilan" lenyap tanpa sebab
+                                                 dan admin menyimpulkan pesanannya memang tidak
+                                                 bisa dicicil — padahal memuat ulang sudah cukup. --}}
+                                            <p class="sw-ditagih-ket">
+                                                Pilihan cicilan belum bisa ditampilkan — Orcha tidak
+                                                menjawab saat halaman ini dibuka. Muat ulang halamannya
+                                                untuk mencoba lagi; pesanannya sendiri sudah tersimpan.
+                                            </p>
+                                        @elseif (! ($cicilan['boleh_diangsur'] ?? false) && ($cicilan['alasan'] ?? null))
                                             <p class="sw-ditagih-ket">Belum bisa dicicil — {{ $cicilan['alasan'] }}</p>
                                         @endif
 

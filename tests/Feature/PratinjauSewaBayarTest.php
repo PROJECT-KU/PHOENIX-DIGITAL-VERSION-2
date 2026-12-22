@@ -1114,6 +1114,34 @@ test('tulis pratinjau halaman Bantu bayar', function (string $nama, string $cara
      | tidak bisa terbuka bersamaan.
      */
     Http::fake([
+        // DIDAFTARKAN SEBELUM pola penyewaan, dan itu yang menentukan.
+        //
+        // Http::fake mencocokkan BERURUTAN, dan pola penyewaan di bawah ini
+        // berbintang di ujung — ia ikut cocok dengan alamat angsuran. Selama
+        // ia di atas, jawaban angsuran TIDAK PERNAH dipakai. Yang terjadi
+        // bukan uji merah melainkan tangkapan yang kehilangan satu barisnya:
+        // "Belum bisa dicicil ..." tidak pernah tergambar, jadi tidak pernah
+        // ikut terukur. Ketahuan 22 Des 2026 saat memeriksa apakah kalimat
+        // penolakan yang baru muat di layar.
+        //
+        // Komentarnya SATU BARIS, bukan blok: teksnya menyebut pola yang
+        // memuat bintang-garis-miring, dan urutan itu menutup komentar blok
+        // di tengah kalimat. Sudah terjadi di berkas ini.
+        '*/angsuran' => Http::response(['data' => [
+            'boleh_diangsur' => false, 'lunas' => false, 'maks_termin' => 0,
+            'total' => 500000, 'total_teks' => 'Rp 500.000', 'pilihan' => [], 'rencana' => null,
+            /*
+             | Kalimat penolakan TERPANJANG yang benar-benar dikirim Orcha —
+             | sejak 22 Des 2026 ia menyebut tanggal dan sisa harinya, bukan
+             | cuma aturannya. Fake yang memakai kalimat pendek membuat
+             | tangkapannya mengukur bentuk yang tidak pernah muncul di layar
+             | sungguhan, dan pembungkusan barisnya yang paling berat justru
+             | tidak pernah teruji.
+             */
+            'alasan' => 'Sewanya mulai 27 Desember 2026, tinggal 4 hari. '
+                .'Waktu sampai tenggat pelunasan tidak cukup untuk satu termin pun. '
+                .'Angsuran butuh jarak minimal 7 hari antar termin.',
+        ]]),
         '*/penyewaan/5*' => Http::response(['data' => sewaPratinjau([
             'nama' => 'Budi Santoso', 'whatsapp' => '081234567890',
             'tagihan' => [
@@ -1124,11 +1152,6 @@ test('tulis pratinjau halaman Bantu bayar', function (string $nama, string $cara
                 'lunas' => false,
             ],
         ])]),
-        '*/angsuran' => Http::response(['data' => [
-            'boleh_diangsur' => false, 'lunas' => false, 'maks_termin' => 0,
-            'total' => 500000, 'total_teks' => 'Rp 500.000', 'pilihan' => [], 'rencana' => null,
-            'alasan' => 'Total tagihan Rp 500.000 di bawah ambang angsuran (Rp 1.000.000).',
-        ]]),
         // Rujukan LENGKAP: rekening DAN DOKU. Fake yang kehilangan salah
         // satunya membuat kartu jalurnya tidak terbit, dan tangkapan tanpa
         // kartunya terukur bersih tanpa mengukur apa pun.
@@ -1199,6 +1222,22 @@ test('tulis pratinjau halaman Bantu bayar', function (string $nama, string $cara
     // menunggu satu pun jalur bayar dipilih, apalagi hidup.
     expect($berkas)->toContain('Uangnya sudah masuk?')
         ->toContain('Catat pembayaran');
+
+    /*
+     | Kalimat penolakan cicilan BENAR-BENAR tergambar.
+     |
+     | Sampai 22 Des 2026 ia tidak pernah ada di satu pun tangkapan: fake
+     | angsurannya ditelan pola penyewaan di atasnya, jadi barisnya hilang
+     | tanpa membuat apa pun merah. Tangkapan yang kehilangan satu baris
+     | tetap terukur "bersih" — bukan karena rapi, melainkan karena tidak
+     | ada apa pun untuk diukur. Penegasan ini yang menutup pintu itu.
+     |
+     | Dan yang ditegaskan TANGGALNYA, bukan cuma kalimat aturannya: itu
+     | bagian yang membuat barisnya panjang, dan panjang itulah yang perlu
+     | diukur pembungkusannya.
+     */
+    expect($berkas)->toContain('Belum bisa dicicil')
+        ->toContain('Sewanya mulai 27 Desember 2026, tinggal 4 hari');
 })->with([
     'belum memilih jalur' => ['sewa-bantu-bayar', ''],
     'jalur transfer' => ['sewa-bantu-transfer', 'transfer'],
@@ -1217,6 +1256,34 @@ test('tulis pratinjau borang catat uang masuk di halaman Bantu bayar', function 
      | kaki borangnya tidak menumpuk tombol di ponsel.
      */
     Http::fake([
+        // DIDAFTARKAN SEBELUM pola penyewaan, dan itu yang menentukan.
+        //
+        // Http::fake mencocokkan BERURUTAN, dan pola penyewaan di bawah ini
+        // berbintang di ujung — ia ikut cocok dengan alamat angsuran. Selama
+        // ia di atas, jawaban angsuran TIDAK PERNAH dipakai. Yang terjadi
+        // bukan uji merah melainkan tangkapan yang kehilangan satu barisnya:
+        // "Belum bisa dicicil ..." tidak pernah tergambar, jadi tidak pernah
+        // ikut terukur. Ketahuan 22 Des 2026 saat memeriksa apakah kalimat
+        // penolakan yang baru muat di layar.
+        //
+        // Komentarnya SATU BARIS, bukan blok: teksnya menyebut pola yang
+        // memuat bintang-garis-miring, dan urutan itu menutup komentar blok
+        // di tengah kalimat. Sudah terjadi di berkas ini.
+        '*/angsuran' => Http::response(['data' => [
+            'boleh_diangsur' => false, 'lunas' => false, 'maks_termin' => 0,
+            'total' => 500000, 'total_teks' => 'Rp 500.000', 'pilihan' => [], 'rencana' => null,
+            /*
+             | Kalimat penolakan TERPANJANG yang benar-benar dikirim Orcha —
+             | sejak 22 Des 2026 ia menyebut tanggal dan sisa harinya, bukan
+             | cuma aturannya. Fake yang memakai kalimat pendek membuat
+             | tangkapannya mengukur bentuk yang tidak pernah muncul di layar
+             | sungguhan, dan pembungkusan barisnya yang paling berat justru
+             | tidak pernah teruji.
+             */
+            'alasan' => 'Sewanya mulai 27 Desember 2026, tinggal 4 hari. '
+                .'Waktu sampai tenggat pelunasan tidak cukup untuk satu termin pun. '
+                .'Angsuran butuh jarak minimal 7 hari antar termin.',
+        ]]),
         '*/penyewaan/5*' => Http::response(['data' => sewaPratinjau([
             'nama' => 'Budi Santoso', 'whatsapp' => '081234567890',
             'tagihan' => [
@@ -1227,11 +1294,6 @@ test('tulis pratinjau borang catat uang masuk di halaman Bantu bayar', function 
                 'lunas' => false, 'jenis_disarankan' => 'dp',
             ],
         ])]),
-        '*/angsuran' => Http::response(['data' => [
-            'boleh_diangsur' => false, 'lunas' => false, 'maks_termin' => 0,
-            'total' => 500000, 'total_teks' => 'Rp 500.000', 'pilihan' => [], 'rencana' => null,
-            'alasan' => 'Total tagihan Rp 500.000 di bawah ambang angsuran (Rp 1.000.000).',
-        ]]),
         '*/rujukan*' => Http::response(['data' => [
             'jenis_pembayaran' => ['dp' => 'DP', 'pelunasan' => 'Pelunasan'],
             'status_penyewaan' => ['baru' => 'Baru', 'berjalan' => 'Berjalan'],
@@ -1292,6 +1354,34 @@ test('tulis pratinjau tautan DOKU yang sudah hidup saat halaman dibuka', functio
      | sekaligus, dan itu baris paling padat di halaman ini.
      */
     Http::fake([
+        // DIDAFTARKAN SEBELUM pola penyewaan, dan itu yang menentukan.
+        //
+        // Http::fake mencocokkan BERURUTAN, dan pola penyewaan di bawah ini
+        // berbintang di ujung — ia ikut cocok dengan alamat angsuran. Selama
+        // ia di atas, jawaban angsuran TIDAK PERNAH dipakai. Yang terjadi
+        // bukan uji merah melainkan tangkapan yang kehilangan satu barisnya:
+        // "Belum bisa dicicil ..." tidak pernah tergambar, jadi tidak pernah
+        // ikut terukur. Ketahuan 22 Des 2026 saat memeriksa apakah kalimat
+        // penolakan yang baru muat di layar.
+        //
+        // Komentarnya SATU BARIS, bukan blok: teksnya menyebut pola yang
+        // memuat bintang-garis-miring, dan urutan itu menutup komentar blok
+        // di tengah kalimat. Sudah terjadi di berkas ini.
+        '*/angsuran' => Http::response(['data' => [
+            'boleh_diangsur' => false, 'lunas' => false, 'maks_termin' => 0,
+            'total' => 500000, 'total_teks' => 'Rp 500.000', 'pilihan' => [], 'rencana' => null,
+            /*
+             | Kalimat penolakan TERPANJANG yang benar-benar dikirim Orcha —
+             | sejak 22 Des 2026 ia menyebut tanggal dan sisa harinya, bukan
+             | cuma aturannya. Fake yang memakai kalimat pendek membuat
+             | tangkapannya mengukur bentuk yang tidak pernah muncul di layar
+             | sungguhan, dan pembungkusan barisnya yang paling berat justru
+             | tidak pernah teruji.
+             */
+            'alasan' => 'Sewanya mulai 27 Desember 2026, tinggal 4 hari. '
+                .'Waktu sampai tenggat pelunasan tidak cukup untuk satu termin pun. '
+                .'Angsuran butuh jarak minimal 7 hari antar termin.',
+        ]]),
         '*/penyewaan/5*' => Http::response(['data' => sewaPratinjau([
             'nama' => 'Budi Santoso', 'whatsapp' => '081234567890',
             'tagihan' => [
@@ -1311,11 +1401,6 @@ test('tulis pratinjau tautan DOKU yang sudah hidup saat halaman dibuka', functio
                 'kedaluwarsa_pada' => now()->addMinutes(25)->toIso8601String(),
             ],
         ])]),
-        '*/angsuran' => Http::response(['data' => [
-            'boleh_diangsur' => false, 'lunas' => false, 'maks_termin' => 0,
-            'total' => 500000, 'total_teks' => 'Rp 500.000', 'pilihan' => [], 'rencana' => null,
-            'alasan' => 'Total tagihan Rp 500.000 di bawah ambang angsuran (Rp 1.000.000).',
-        ]]),
         '*/rujukan*' => Http::response(['data' => [
             'jenis_pembayaran' => ['dp' => 'DP', 'pelunasan' => 'Pelunasan'],
             'status_penyewaan' => ['baru' => 'Baru', 'berjalan' => 'Berjalan'],
@@ -1360,4 +1445,81 @@ test('tulis pratinjau tautan DOKU yang sudah hidup saat halaman dibuka', functio
         ->toContain('<span class="lbl">Asalnya</span>')
         ->toContain('+ 417')
         ->toContain('Salin tautan');
+});
+
+test('tulis pratinjau Bantu bayar saat Orcha tidak menjawab soal angsuran', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    /*
+     | Keadaan KETIGA, yang sampai 22 Des 2026 tidak pernah tergambar sama
+     | sekali: bukan "boleh dicicil", bukan "ditolak dengan alasan", melainkan
+     | pertanyaannya sendiri yang gagal. Dulu ia terbaca persis seperti
+     | penolakan — pilihan "Cicilan" hilang tanpa satu kalimat pun.
+     |
+     | Kalimatnya perlu tangkapan SENDIRI karena ia tiga baris di ponsel dan
+     | menempati tempat yang di tangkapan lain diisi kalimat penolakan; di
+     | berkas yang sama keduanya tidak pernah muncul bersamaan.
+     */
+    Http::fake([
+        // Didaftarkan SEBELUM pola penyewaan — lihat alasannya di uji
+        // sebelumnya; pola berbintang di bawah ikut menelan alamat ini.
+        '*/angsuran' => Http::response(['message' => 'galat'], 500),
+        '*/penyewaan/5*' => Http::response(['data' => sewaPratinjau([
+            'nama' => 'Budi Santoso', 'whatsapp' => '081234567890',
+            'tagihan' => [
+                'total' => 500000, 'total_teks' => 'Rp 500.000',
+                'sudah' => 0, 'sudah_teks' => 'Rp 0',
+                'sisa' => 500000, 'sisa_teks' => 'Rp 500.000',
+                'dp' => 150000, 'dp_teks' => 'Rp 150.000', 'dp_persen' => 30,
+                'lunas' => false,
+            ],
+        ])]),
+        '*/rujukan*' => Http::response(['data' => [
+            'jenis_pembayaran' => ['dp' => 'DP', 'pelunasan' => 'Pelunasan'],
+            'status_penyewaan' => ['baru' => 'Baru', 'berjalan' => 'Berjalan'],
+            'doku' => ['aktif' => true, 'metode' => [
+                ['kode' => 'QRIS', 'label' => 'QRIS (semua e-wallet & m-banking)'],
+            ]],
+            'pembayaran' => [
+                'atas_nama' => 'PT ASTHANA CIPTA MANDIRI',
+                'rekening_admin' => ['bank' => 'Bank Mandiri', 'nomor' => '1370027110804', 'atas_nama' => null],
+            ],
+        ]]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $komponen = fn () => Livewire::actingAs(adminPeserta())
+        ->test(\App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaSewaBantuBayar::class, ['penyewaan' => 5]);
+
+    $tutup = $komponen();
+    $buka = $komponen()->call('pilihCaraTautan', 'transfer')->assertSet('tautanCara', 'transfer');
+
+    $penuh = $this->actingAs(adminPeserta())
+        ->get('/admin/orcha/penyewaan/5/bantu-bayar')->assertOk()->getContent();
+
+    $dir = public_path('pratinjau');
+    is_dir($dir) || mkdir($dir, 0775, true);
+
+    file_put_contents(
+        $dir.'/sewa-bantu-sunyi.html',
+        str_replace(
+            'http://localhost/',
+            rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
+            sdTukarKomponen($penuh, $tutup->html(), $buka->html())
+        )
+    );
+
+    /*
+     | Jarumnya POTONGAN SATU BARIS. Kalimatnya dibungkus di sumber Blade,
+     | jadi di HTML ia memuat pergantian baris berikut indentasinya; jarum
+     | yang melintasi pergantian baris itu merah walaupun kalimatnya benar
+     | tergambar. Sudah terjadi di putaran ini.
+     */
+    expect(file_get_contents($dir.'/sewa-bantu-sunyi.html'))
+        ->toContain('Pilihan cicilan belum bisa ditampilkan')
+        ->toContain('Muat ulang halamannya')
+        // Dan BUKAN kalimat penolakan: keduanya tidak pernah bersamaan.
+        ->not->toContain('Belum bisa dicicil');
 });

@@ -4937,3 +4937,33 @@ test('tautan bayar di halaman Bantu bayar punya tombol salinnya sendiri', functi
         // Keduanya duduk di dalam bilah tautannya, bukan di baris sendiri.
         ->toContain('class="sw-hasil-bilah"');
 });
+
+test('halaman Bantu bayar juga membedakan "tidak menjawab" dari "tidak boleh"', function () {
+    /*
+     | Pasangan penjaga di OrchaSewaBaruTest, untuk layar yang lain. Keduanya
+     | ada dengan sengaja: kedua layar memanggil endpoint angsuran yang sama
+     | dan menampilkan hasilnya dengan markup sendiri-sendiri, jadi penjaga di
+     | satu layar tidak mengatakan apa pun tentang layar yang lain.
+     |
+     | Dilaporkan pemilik proyek 22 Des 2026: "ketika memilih transfer termin
+     | nya juga tidak muncul" — pada pesanan yang ternyata BOLEH diangsur.
+     */
+    Http::fake([
+        // Angsuran lebih dulu: pola penyewaan berbintang di bawah ikut
+        // menangkap alamat ini kalau ia didaftarkan lebih awal.
+        '*/penyewaan/5/angsuran' => Http::response(['pesan' => 'meledak'], 500),
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        '*/rujukan*' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $html = Livewire::actingAs(adminPeserta())
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
+        ->html();
+
+    // Potongan satu baris: kalimatnya dibungkus di sumber Blade.
+    expect($html)->toContain('Pilihan cicilan belum bisa ditampilkan')
+        ->toContain('Muat ulang halamannya')
+        ->not->toContain('Cicilan — dibayar bertahap')
+        ->not->toContain('Belum bisa dicicil');
+});

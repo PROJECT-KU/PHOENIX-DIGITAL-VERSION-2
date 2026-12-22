@@ -2224,3 +2224,104 @@ test('bilah tautan menumpuk di ponsel, supaya tombolnya tidak terpotong tepi pan
             '/@media \(max-width: 767\.98px\)\s*\{[^@]*\.sw-hasil-bilah code\s*\{[^}]*flex:\s*0 0 auto/s'
         );
 });
+
+test('Orcha yang tidak menjawab dibedakan dari "tidak boleh dicicil"', function () {
+    /*
+     | Dilaporkan pemilik proyek 22 Des 2026: "ketika memilih transfer termin
+     | nya juga tidak muncul" — pada pesanan yang ketika diperiksa langsung ke
+     | Orcha ternyata BOLEH diangsur 2x (SK-2212-2L72KN, total Rp 4.500.000,
+     | mulai 31 Des, maksTermin 2).
+     |
+     | Satu-satunya keadaan yang cocok dengan layarnya: pilihan "Cicilan"
+     | hilang DAN kalimat alasannya juga hilang. Itu bukan penolakan — kalau
+     | ditolak, alasannya tertulis. Itu jawaban yang TIDAK PERNAH DATANG, dan
+     | sebelum ini lemon memulangkan array kosong untuknya: sama persis
+     | dengan "belum ditanya".
+     |
+     | Yang dirugikan bukan tampilan. Admin menyimpulkan pesanannya tidak bisa
+     | dicicil, lalu menawarkan pelunasan penuh kepada penyewa yang sebenarnya
+     | berhak mencicil — dan penyewa yang tidak sanggup membayar penuh batal.
+     */
+    sewaBaruSetel();
+
+    Http::fake([
+        // Angsuran GAGAL, sisanya normal. Didaftarkan paling atas: Http::fake
+        // mencocokkan berurutan, dan pola penyewaan di bawah ikut menangkap
+        // alamat angsuran kalau ia lebih dulu.
+        '*/api/v1/penyewaan/31/angsuran' => Http::response(['pesan' => 'meledak'], 500),
+        '*/api/v1/penyewaan' => Http::response(['data' => [
+            'id' => 31, 'kode' => 'SK-2612-ABC123', 'nama' => 'Pak Budi',
+            'nama_kendaraan' => 'Avanza Uji', 'whatsapp' => '0812-3456-7890',
+            'estimasi_biaya' => 4500000,
+            'tagihan' => [
+                'total' => 4500000, 'total_teks' => 'Rp 4.500.000',
+                'sudah' => 0, 'sudah_teks' => 'Rp 0',
+                'sisa' => 4500000, 'sisa_teks' => 'Rp 4.500.000',
+                'dp' => 1350000, 'dp_teks' => 'Rp 1.350.000', 'dp_persen' => 30,
+                'lunas' => false, 'jenis_disarankan' => 'dp',
+            ],
+        ]], 201),
+        '*/api/v1/rujukan*' => Http::response(sewaBaruSatuan()),
+        '*/api/v1/kendaraan*' => Http::response(['data' => [sewaBaruUnit()]], 200),
+        '*/api/v1/penyewaan/cek-bentrok*' => Http::response(['data' => ['bentrok' => false]]),
+        // Penangkap sisa: tanpa ini permintaan yang tidak tercocok lolos ke
+        // jaringan sungguhan, dan yang gagal bukan angsurannya saja.
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $html = Livewire::actingAs(sewaBaruOrang())->test(OrchaSewaBaru::class)
+        ->set('unitId', '7')
+        ->set('nama', 'Pak Budi')
+        ->set('whatsapp', '0812-3456-7890')
+        ->set('lokasiAntar', 'Bandara YIA')
+        ->set('tujuan', 'Borobudur')
+        ->set('tanggalMulai', '2026-12-10')
+        ->call('simpan')
+        ->call('pilihCara', 'transfer')
+        ->html();
+
+    /*
+     | Jarumnya POTONGAN yang tidak melintasi pergantian baris Blade.
+     |
+     | Kalimatnya dibungkus di sumber, jadi "Orcha tidak menjawab" di layar
+     | sebenarnya "Orcha tidak\n menjawab" di HTML. Penjaga yang mencarinya
+     | utuh merah karena perapian baris, bukan karena artinya hilang — dan
+     | penjaga yang merah tanpa sebab mengajari orang mengabaikannya.
+     */
+    expect($html)
+        // Kalimatnya menyebut SEBABNYA dan JALAN KELUARNYA.
+        ->toContain('Pilihan cicilan belum bisa ditampilkan')
+        ->toContain('Muat ulang halamannya')
+        // Dan menegaskan pesanannya sendiri selamat — itu ketakutan pertama
+        // admin yang membaca kata "tidak menjawab" di layar yang baru saja
+        // menyimpan sesuatu.
+        ->toContain('pesanannya sendiri sudah tersimpan')
+        // Cicilan TIDAK ditawarkan: izinnya belum pernah didapat, dan
+        // menawarkannya berarti menjanjikan yang bisa ditolak semenit lagi.
+        ->not->toContain('Cicilan — dibayar bertahap')
+        // Dan BUKAN kalimat penolakan — tidak ada penolakan yang terjadi.
+        ->not->toContain('Belum bisa dicicil');
+});
+
+test('kalimat "tidak menjawab" TIDAK muncul saat Orcha menolak dengan alasan', function () {
+    /*
+     | Pasangan penjaga di atas. Dua kalimat yang muncul bersamaan lebih buruk
+     | daripada satu yang salah: admin membaca "ditolak karena tanggal" dan
+     | "Orcha tidak menjawab" di baris yang sama, lalu tidak memercayai
+     | keduanya.
+     */
+    $html = sewaBaruTersimpan([], [
+        '*/api/v1/penyewaan/31/angsuran' => Http::response(['data' => [
+            'boleh_diangsur' => false, 'maks_termin' => 1, 'lunas' => false,
+            'total' => 4500000, 'total_teks' => 'Rp 4.500.000', 'pilihan' => [], 'rencana' => null,
+            'alasan' => 'Sewanya mulai 27 Desember 2026, tinggal 4 hari. '
+                .'Waktu sampai tenggat pelunasan tidak cukup untuk satu termin pun. '
+                .'Angsuran butuh jarak minimal 7 hari antar termin.',
+        ]]),
+    ])->call('pilihCara', 'transfer')->html();
+
+    expect($html)->toContain('Belum bisa dicicil')
+        ->toContain('Sewanya mulai 27 Desember 2026, tinggal 4 hari')
+        // Potongan satu baris — lihat catatan di penjaga sebelumnya.
+        ->not->toContain('Pilihan cicilan belum bisa ditampilkan');
+});
