@@ -2487,3 +2487,39 @@ test('pesanan yang BELUM boleh dicicil tetap tidak menampilkan panel terminnya',
         // Yang muncul sebagai gantinya kalimat alasannya, bukan diam.
         ->toContain('Belum bisa dicicil');
 });
+
+test('tombol "Buat rencananya" selebar barisnya, dan tombol batal TIDAK', function () {
+    /*
+     | Dilaporkan pemilik proyek 23 Des 2026: "samping button buat rencana
+     | masih ada space kosong". Tombolnya berdiri sendiri di baris terakhir,
+     | selebar isinya, dengan empat perlima baris menganga di kanannya.
+     |
+     | Ketujuh angka tidak menyentuhnya — wadah yang isinya satu tombol bukan
+     | wadah kosong, dan tidak ada yang menumpuk maupun melebar. Jadi
+     | penjaganya memeriksa SUMBER gayanya.
+     |
+     | Sisi lain yang ikut dijaga, dan yang paling mahal kalau terbawa:
+     | wadah yang sama memuat "Batalkan rencananya" ketika rencananya sudah
+     | ada. Tombol MERUSAK selebar panel adalah tombol yang berteriak, dan
+     | aturan lebar yang menempel di wadahnya — bukan di tombolnya — akan
+     | menyeretnya ikut.
+     */
+    $gaya = file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/penyewaan/partials/bayar-gaya.blade.php'
+    ));
+
+    expect($gaya)->toContain('.sw-cicilan-buat { width: 100%;')
+        // Lebarnya milik TOMBOLNYA, bukan wadahnya.
+        ->not->toContain('.sw-cicilan-aksi { width: 100%')
+        ->not->toContain('.sw-bantu-aksi { width: 100%');
+
+    // Dan kedua layar benar-benar memasang kelasnya.
+    foreach (['sewa-baru', 'bantu-bayar'] as $layar) {
+        expect(file_get_contents(resource_path(
+            "views/livewire/pages/admin/orcha/penyewaan/{$layar}.blade.php"
+        )))->toContain('sw-cicilan-buat');
+    }
+
+    // Tergambar juga, bukan cuma tertulis di berkas gayanya.
+    expect(sewaBaruBesar()->html())->toContain('sw-cicilan-buat');
+});

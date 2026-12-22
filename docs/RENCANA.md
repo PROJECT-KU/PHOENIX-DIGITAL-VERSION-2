@@ -1740,3 +1740,21 @@ Yang SENGAJA tidak dibangun putaran ini: tangga dua jenjang untuk sewa (sepuluh 
 tidak membuka lebih dari lima cicilan — yang membatasi sewa kalendernya, bukan
 harganya), dan pilihan "1× cicilan" (uang muka lalu sisanya sekali lagi sudah punya
 bentuknya sendiri: DP, lalu Pelunasan).
+
+```
+[RINGAN] bayar-gaya — tombol "Buat rencananya" sendirian di barisnya (23 Des 2026)
+  Munculkan: buka panel cicilan di Catat Sewa, lebar 1280
+  Terjadi:   tombolnya selebar isinya di baris terakhir, empat perlima baris
+             menganga di kanannya — dilaporkan pemilik proyek: "samping button
+             buat rencana masih ada space kosong"
+  Seharusnya: selebar barisnya
+  Rugi:      tampilan, dan ketujuh angka tidak menyentuhnya — wadah yang isinya
+             satu tombol bukan wadah kosong, dan tidak ada yang menumpuk
+  Sudah diperbaiki: .sw-cicilan-buat { width: 100% }. DILEBARKAN, bukan
+  dipindah ke sebelah judul — ia tindakan terakhir blok itu, dan admin
+  menekannya sesudah membaca jadwal yang terbit di atasnya; tombol di kepala
+  seksi memaksa mata naik lagi melewati lima baris jadwal.
+  Lebarnya menempel di TOMBOLNYA, bukan di wadahnya: wadah yang sama memuat
+  "Batalkan rencananya" saat rencananya sudah ada, dan tombol merusak selebar
+  panel adalah tombol yang berteriak. Dijaga, dan mutasinya mati.
+```

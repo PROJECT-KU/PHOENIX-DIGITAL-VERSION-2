@@ -665,7 +665,7 @@ Catat Sewa Kendaraan || lemon
                                                 @endforeach
 
                                                 <div class="sw-bantu-aksi">
-                                                    <button type="button" class="dsb-tombol is-lembut"
+                                                    <button type="button" class="dsb-tombol is-lembut sw-cicilan-buat"
                                                         style="--ikon: #0284c7"
                                                         wire:click="buatRencanaCicilan" wire:target="buatRencanaCicilan"
                                                         wire:loading.attr="disabled">

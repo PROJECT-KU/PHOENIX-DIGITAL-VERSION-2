@@ -443,4 +443,22 @@
         .sw-cicilan-jadwal li small {
             flex: 0 0 auto; font-size: .76rem; color: var(--dsb-redup);
         }
+        /* Tombol "Buat rencananya" SELEBAR baris aksinya.
+
+           Sebelum ini ia berdiri sendiri di baris terakhir, selebar isinya,
+           dengan empat perlima baris menganga di kanannya — dilaporkan
+           pemilik proyek 23 Des 2026: "samping button buat rencana masih ada
+           space kosong". Ketujuh angka tidak menyentuhnya: wadah yang isinya
+           satu tombol bukan wadah kosong.
+
+           Melebarkannya, bukan memindahkannya ke sebelah judul: ia tindakan
+           TERAKHIR blok ini, dan admin menekannya sesudah membaca jadwal yang
+           terbit di atasnya. Tombol di kepala seksi memaksa mata naik lagi
+           melewati lima baris jadwal — jauh lebih mahal daripada ruang kosong.
+
+           Yang DITULIS kelasnya sendiri, bukan wadahnya: wadah yang sama
+           memuat "Batalkan rencananya" saat rencananya sudah ada, dan tombol
+           merusak selebar panel adalah tombol yang berteriak. */
+        .sw-cicilan-buat { width: 100%; justify-content: center; }
+
 </style>
