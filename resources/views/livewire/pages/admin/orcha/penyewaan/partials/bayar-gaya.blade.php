@@ -121,7 +121,7 @@
            Bingkai panelnya DIHAPUS di sini: slipnya sudah berbingkai, dan dua
            bingkai bersarang membuat keduanya berhenti berarti. */
         .sw-bayar-blok .sw-transfer {
-            margin-top: 14px; display: grid; gap: 14px; align-items: start;
+            margin-top: 14px; display: grid; gap: 14px; align-items: stretch;
         }
         /* 20rem, bukan 19rem — dan angkanya DIUKUR, bukan dipilih.
 
@@ -206,9 +206,47 @@
         .sw-bayar-blok .sw-salin-kata > * { grid-area: 1 / 1; }
         .sw-bayar-blok .sw-salin-ukur { visibility: hidden; }
 
-        .sw-bayar-blok .sw-transfer-samping { display: grid; gap: 12px; align-content: start; }
+        /* Kolom kanan jalur transfer: PUNYA PERMUKAAN, dan setinggi slipnya.
+
+           Bentuk sebelumnya kalimat telanjang di atas latar halaman dengan
+           tombol WhatsApp menggantung di bawahnya — dan karena gridnya
+           align-items:start, kolomnya berhenti setinggi isinya sementara slip
+           di sebelahnya menerus ke bawah. Hasilnya dua lubang sekaligus: satu
+           di bawah tombol sampai sejajar dasar slip, satu lagi di kanan
+           tombol sampai tepi panel. Dilaporkan pemilik proyek 23 Des 2026.
+
+           Tiga hal yang memperbaikinya, dan ketiganya perlu:
+
+             stretch   — kolomnya setinggi baris, bukan setinggi isinya;
+             kartu     — ruang sisanya jadi BAGIAN DALAM sebuah bentuk, bukan
+                         petak kosong di sebelah kartu lain. Garis rambut dan
+                         latar putih, supaya slip biru di kirinya tetap yang
+                         pertama dibaca — ia yang memuat nomor rekening;
+             space-between — kalimatnya di atas, tombolnya menempel dasar,
+                         sejajar dasar slip. Jaraknya jadi jarak antar dua
+                         hal, bukan sisa di ujung.
+
+           Dua bingkai BERSEBELAHAN, bukan bersarang: catatan di atas yang
+           menolak bingkai panel menolak bingkai yang MEMBUNGKUS slip, dan itu
+           tetap tidak ada. */
+        .sw-bayar-blok .sw-transfer-samping {
+            display: grid; gap: 12px; align-content: space-between;
+            padding: 14px 16px; border: 1px solid var(--dsb-tepi);
+            border-radius: 14px; background: #fff;
+        }
         .sw-bayar-blok .sw-transfer-samping .sw-bantu-ket { margin: 0; }
         .sw-bayar-blok .sw-transfer-samping .sw-bantu-aksi { margin: 0; }
+
+        /* Tombolnya selebar kolomnya. Satu tombol di baris flex berarti sisa
+           baris menganggur di kanannya — di 1280 terukur ratusan piksel, dan
+           itu lubang yang sama yang baru saja ditutup di bawah tombol.
+           Dilingkupi .sw-transfer-samping: wadah .sw-bantu-aksi yang sama
+           memuat DUA tombol di tempat lain, dan di situ melebarkan keduanya
+           akan membuat dua tindakan berbeda terlihat sama penting. */
+        .sw-bayar-blok .sw-transfer-samping .sw-bantu-aksi { display: grid; }
+        .sw-bayar-blok .sw-transfer-samping .sw-bantu-aksi .dsb-tombol {
+            width: 100%; justify-content: center;
+        }
 
         .sw-bayar-blok .sw-bantu-aksi {
             display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px;

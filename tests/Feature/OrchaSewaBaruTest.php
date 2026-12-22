@@ -2523,3 +2523,53 @@ test('tombol "Buat rencananya" selebar barisnya, dan tombol batal TIDAK', functi
     // Tergambar juga, bukan cuma tertulis di berkas gayanya.
     expect(sewaBaruBesar()->html())->toContain('sw-cicilan-buat');
 });
+
+test('kolom kanan jalur transfer punya permukaan dan setinggi slipnya', function () {
+    /*
+     | Dilaporkan pemilik proyek 23 Des 2026 atas panel transfer: "perbaiki
+     | tampilan nya supaya lebih rapi, menarik, dan clean. pastikan tidak ada
+     | space kosong".
+     |
+     | Dua lubang sekaligus, dan keduanya lahir dari satu sebab — kolom
+     | kanannya kalimat telanjang di atas latar halaman, sementara gridnya
+     | align-items:start:
+     |
+     |   - di BAWAH tombol WhatsApp sampai sejajar dasar slip rekening, yang
+     |     lebih tinggi;
+     |   - di KANAN tombol itu sampai tepi panel, karena satu tombol di baris
+     |     flex meninggalkan sisa barisnya menganggur.
+     |
+     | Ketujuh angka tidak menyentuh keduanya: tidak ada yang menumpuk, tidak
+     | ada yang melebar, dan kolom yang isinya dua elemen bukan wadah kosong.
+     | Penjaganya karena itu memeriksa SUMBER gayanya.
+     */
+    $gaya = file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/penyewaan/partials/bayar-gaya.blade.php'
+    ));
+
+    // Kolomnya setinggi BARIS, bukan setinggi isinya.
+    expect($gaya)->toContain('.sw-bayar-blok .sw-transfer {
+            margin-top: 14px; display: grid; gap: 14px; align-items: stretch;
+        }')
+        // Punya permukaan sendiri: ruang sisanya jadi bagian dalam bentuk.
+        ->toContain('.sw-bayar-blok .sw-transfer-samping {
+            display: grid; gap: 12px; align-content: space-between;')
+        // Tombolnya selebar kolomnya.
+        ->toContain('.sw-bayar-blok .sw-transfer-samping .sw-bantu-aksi .dsb-tombol {
+            width: 100%; justify-content: center;
+        }');
+
+    /*
+     | Dan aturan lebarnya DILINGKUPI .sw-transfer-samping. Wadah
+     | .sw-bantu-aksi yang sama memuat DUA tombol di tempat lain ("Buka
+     | rinciannya" + "Catat satu lagi"); melebarkan keduanya di situ membuat
+     | dua tindakan berbeda terlihat sama penting, dan yang kedua bukan yang
+     | dimaksud siapa pun.
+     */
+    expect($gaya)->not->toContain('.sw-bayar-blok .sw-bantu-aksi .dsb-tombol {
+            width: 100%;');
+
+    // Dan slipnya TIDAK ikut dibungkus bingkai kedua — ia sudah berbingkai.
+    expect($gaya)->not->toContain('.sw-bayar-blok .sw-transfer {
+            margin-top: 14px; padding:');
+});

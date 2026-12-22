@@ -1758,3 +1758,23 @@ bentuknya sendiri: DP, lalu Pelunasan).
   "Batalkan rencananya" saat rencananya sudah ada, dan tombol merusak selebar
   panel adalah tombol yang berteriak. Dijaga, dan mutasinya mati.
 ```
+
+```
+[RINGAN] bayar-gaya — kolom kanan jalur transfer menggantung (23 Des 2026)
+  Munculkan: buka panel Transfer bank di Catat Sewa, lebar 1280
+  Terjadi:   kalimatnya telanjang di atas latar halaman dan gridnya
+             align-items:start, jadi kolomnya berhenti setinggi isinya
+             sementara slip rekening di sebelahnya menerus ke bawah. Dua
+             lubang: di bawah tombol WhatsApp sampai sejajar dasar slip, dan
+             di kanan tombol itu sampai tepi panel
+  Seharusnya: kolomnya setinggi baris, punya permukaan sendiri, kalimat di
+             atas dan tombol menempel dasar — sejajar dasar slip
+  Rugi:      tampilan; ketujuh angka tidak menyentuhnya — tidak ada yang
+             menumpuk, tidak ada yang melebar, dan kolom berisi dua elemen
+             bukan wadah kosong
+  Sudah diperbaiki: stretch + kartu garis rambut + align-content:space-between,
+  dan tombolnya selebar kolomnya. Aturan lebarnya DILINGKUPI
+  .sw-transfer-samping — wadah .sw-bantu-aksi yang sama memuat dua tombol di
+  tempat lain, dan melebarkan keduanya di situ membuat dua tindakan berbeda
+  terlihat sama penting. Dijaga, dan mutasinya (stretch → start) mati.
+```
