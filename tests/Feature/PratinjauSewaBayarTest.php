@@ -934,7 +934,7 @@ test('tulis pratinjau borang ubah pesanan', function (string $nama, array $tamba
  | terukur.
  */
 
-test('tulis pratinjau rencana cicilan di halaman detail', function () {
+test('tulis pratinjau rencana cicilan di halaman Bantu bayar', function () {
     if (! env('PRATINJAU')) {
         $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
     }
@@ -988,16 +988,15 @@ test('tulis pratinjau rencana cicilan di halaman detail', function () {
     ]);
 
     $komponen = fn () => Livewire::actingAs(adminPeserta())
-        ->test(\App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaPenyewaanDetail::class, ['penyewaan' => 5]);
+        ->test(\App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaSewaBantuBayar::class, ['penyewaan' => 5]);
 
     $tutup = $komponen();
 
     $buka = $komponen()
-        ->call('bukaFormulirTautan')
         ->set('tautanJenis', 'cicilan');
 
     $penuh = $this->actingAs(adminPeserta())
-        ->get('/admin/orcha/penyewaan/5')->assertOk()->getContent();
+        ->get('/admin/orcha/penyewaan/5/bantu-bayar')->assertOk()->getContent();
 
     expect($penuh)->toContain('livewire.js');
 
@@ -1052,15 +1051,14 @@ test('tulis pratinjau tautan bayar', function () {
     ]);
 
     $tutup = Livewire::actingAs(adminPeserta())
-        ->test(\App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaPenyewaanDetail::class, ['penyewaan' => 5]);
+        ->test(\App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaSewaBantuBayar::class, ['penyewaan' => 5]);
 
     $buka = Livewire::actingAs(adminPeserta())
-        ->test(\App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaPenyewaanDetail::class, ['penyewaan' => 5])
-        ->call('bukaFormulirTautan')
+        ->test(\App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaSewaBantuBayar::class, ['penyewaan' => 5])
         ->call('buatkanTautan');
 
     $penuh = $this->actingAs(adminPeserta())
-        ->get('/admin/orcha/penyewaan/5')->assertOk()->getContent();
+        ->get('/admin/orcha/penyewaan/5/bantu-bayar')->assertOk()->getContent();
 
     expect($penuh)->toContain('livewire.js');
 
@@ -1079,17 +1077,16 @@ test('tulis pratinjau tautan bayar', function () {
     expect(file_get_contents($dir.'/sewa-tautan.html'))->toContain('bayar.orchajourney.com');
 });
 
-test('tulis pratinjau Bantu bayar di halaman rincian', function (string $nama, string $cara) {
+test('tulis pratinjau halaman Bantu bayar', function (string $nama, string $cara) {
     if (! env('PRATINJAU')) {
         $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
     }
 
     /*
-     | Bentuk yang diminta pemilik proyek 22 Des 2026: tombol "Bantu bayar" di
-     | halaman rincian membuka blok yang SAMA dengan yang terbit sesudah
-     | "Simpan catat sewa" — kepala, dua kartu jalur, lalu panel jalur yang
-     | dipilih. Tiga keadaan, tiga berkas: yang tidak dipotret tidak pernah
-     | diukur, dan ketiganya tidak bisa terbuka bersamaan.
+     | Bentuk yang diminta pemilik proyek 22 Des 2026: "Bantu bayar" punya
+     | HALAMAN SENDIRI, bukan panel di tengah halaman rincian. Tiga keadaan,
+     | tiga berkas: yang tidak dipotret tidak pernah diukur, dan ketiganya
+     | tidak bisa terbuka bersamaan.
      */
     Http::fake([
         '*/penyewaan/5*' => Http::response(['data' => sewaPratinjau([
@@ -1126,17 +1123,17 @@ test('tulis pratinjau Bantu bayar di halaman rincian', function (string $nama, s
     ]);
 
     $komponen = fn () => Livewire::actingAs(adminPeserta())
-        ->test(\App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaPenyewaanDetail::class, ['penyewaan' => 5]);
+        ->test(\App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaSewaBantuBayar::class, ['penyewaan' => 5]);
 
     $tutup = $komponen();
-    $buka = $komponen()->call('bukaFormulirTautan');
+    $buka = $komponen();
 
     if ($cara !== '') {
         $buka->call('pilihCaraTautan', $cara)->assertSet('tautanCara', $cara);
     }
 
     $penuh = $this->actingAs(adminPeserta())
-        ->get('/admin/orcha/penyewaan/5')->assertOk()->getContent();
+        ->get('/admin/orcha/penyewaan/5/bantu-bayar')->assertOk()->getContent();
 
     expect($penuh)->toContain('livewire.js');
 
@@ -1154,8 +1151,9 @@ test('tulis pratinjau Bantu bayar di halaman rincian', function (string $nama, s
 
     $berkas = file_get_contents($dir.'/'.$nama.'.html');
 
-    // Kepala dan KEDUA kartu jalur ada di ketiga berkas — itu inti bentuknya.
+    // Kepala, ringkasan pesanan, dan KEDUA kartu jalur ada di ketiga berkas.
     expect($berkas)->toContain('Bantu bayar')
+        ->toContain('SW-0001')
         ->toContain('Transfer bank')
         ->toContain('Lewat DOKU')
         ->toContain('Yang ditagih');

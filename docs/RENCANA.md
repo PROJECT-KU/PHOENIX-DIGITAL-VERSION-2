@@ -1347,3 +1347,46 @@ mengetik nomor rekening dari ingatan.
 
   Terukur: 9 pengukuran tujuh angka BERSIH (3 tangkapan × 390/768/1280), ditambah
   sewa-cicilan dan sewa-tautan yang ikut berubah bentuknya.
+
+## "Bantu bayar" pindah jadi HALAMAN SENDIRI, bukan panel di dalam rincian
+
+[SELESAI 22 Des 2026] Permintaan pemilik proyek: tombolnya jangan membuka panel di
+tengah halaman rincian, melainkan membuka halamannya sendiri — seperti halaman "Catat
+Sewa" yang sudah ada. Alasannya terbaca begitu dipakai: panel itu tumbuh sampai sembilan
+medan, dua kartu jalur, slip rekening, dan blok "tautan yang sudah jadi", lalu semuanya
+hidup di bawah rincian pesanan yang panjangnya sudah dua layar. Admin harus menggulir ke
+bawah untuk menemukannya, dan begitu tautannya jadi, ia menggulir lagi untuk menyalinnya.
+
+  Sekarang: rute `admin.orcha.penyewaan.bantu-bayar` + komponen `OrchaSewaBantuBayar`.
+  Tombol "Bantu bayar" di halaman rincian menjadi `<a wire:navigate>` — bukan `wire:click`
+  lagi — jadi alamatnya bisa dibuka, dibagikan, dan dibuka di tab baru. Halamannya
+  menyebut sendiri pesanan siapa (kode, penyewa, unit) dan sisa tagihannya berapa, karena
+  halaman yang berdiri sendiri tidak boleh menuntut orang mengingat ia datang dari mana.
+
+  Yang DIPOTONG, bukan disalin: 400 baris PHP dari `OrchaPenyewaanDetail` dan 389 baris
+  Blade dari `detail.blade.php`. Gaya bersamanya sudah berada di
+  `partials/bayar-gaya.blade.php` sejak putaran sebelumnya, jadi pemindahan ini tidak
+  menyentuh satu pun selektornya — itu yang membuat kerjanya satu putaran, bukan tiga.
+
+  Dua penjaga DIBALIK, dan pembalikannya buktinya:
+  - "rekening DAN DOKU sama-sama mati: borangnya tidak terbuka" → sekarang halamannya
+    MENJELASKAN dirinya (keadaan kosong "Belum ada cara bayar yang aktif"), karena
+    halaman yang dibuka lewat alamatnya tidak bisa "tidak terbuka";
+  - "halaman rincian menanyakan cicilan" → rincian TIDAK pernah menanyakannya lagi,
+    halaman Bantu bayar SELALU.
+  Tiga penjaga BARU: tombolnya memang `href` (bukan `wire:click`), halamannya menyebut
+  penyewa + sisa tagihan, dan alamatnya bisa dibuka langsung tanpa lewat rincian.
+
+  Terukur: `OrchaSewaTest` 150 lulus (634 assertions), `PratinjauSewaBayarTest` 25 lulus,
+  `--filter=Orcha` 2283 lulus 0 gagal, suite penuh 4105 lulus / 7 gagal (ketujuhnya
+  `Auth\*` patokan lama) + `KopPdfBerulangTest` flaky yang sudah tercatat di atas.
+  15 pengukuran tujuh angka BERSIH (sewa-bantu-bayar / -transfer / -doku / sewa-cicilan /
+  sewa-tautan × 390/768/1280). Pint PASS.
+
+  Jebakan yang menggigit lagi di putaran ini, persis seperti sebelumnya: KOMENTAR CSS ikut
+  terkirim ke peramban. Penjaga "tautan bayar tidak ditawarkan pada pesanan yang sudah
+  lunas" merah bukan karena markupnya, melainkan karena komentar
+  `/* Gaya borang tautan bayar ikut pindah ... */` yang tertinggal di `detail.blade.php`.
+  Dan satu lagi yang khas layar Orcha: layar baru WAJIB memuat
+  `@include('livewire.pages.admin.partials.dasbor-gaya')` — tanpa itu `.dsb-tombol` tidak
+  ada, dan seluruh tombolnya tampil sebagai tautan biru polos pada tangkapan pertama.

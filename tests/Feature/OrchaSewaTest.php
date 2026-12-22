@@ -3,6 +3,7 @@
 use App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaPenyewaanDetail;
 use App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaPenyewaanList;
 use App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaRekapBatalSewa;
+use App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaSewaBantuBayar;
 use App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaSewaBaru;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
@@ -3082,10 +3083,8 @@ test('tautan bayar dibuatkan lewat Orcha, dan URL-nya tergambar untuk DISALIN', 
     ]);
 
     $html = Livewire::actingAs(adminPeserta())
-        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
-        ->call('bukaFormulirTautan')
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
         ->call('buatkanTautan')
-        ->assertSet('borangTautan', false)
         ->html();
 
     expect($html)->toContain('https://bayar.example/inv/SW-0001')
@@ -3118,8 +3117,7 @@ test('halaman detail menawarkan VA atau QRIS, sama seperti layar Catat Sewa', fu
     ]);
 
     Livewire::actingAs(adminPeserta())
-        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
-        ->call('bukaFormulirTautan')
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
         ->assertSee('QRIS (semua e-wallet & m-banking)')
         ->set('tautanMetode', 'QRIS')
         ->call('buatkanTautan');
@@ -3141,8 +3139,7 @@ test('cara bayar kosong TIDAK dikirim dari halaman detail', function () {
     ]);
 
     Livewire::actingAs(adminPeserta())
-        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
-        ->call('bukaFormulirTautan')
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
         ->call('buatkanTautan');
 
     /*
@@ -3185,13 +3182,11 @@ test('nominal "sebagian" yang melebihi sisa ditahan SEBELUM menembak Orcha', fun
     ]);
 
     Livewire::actingAs(adminPeserta())
-        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
-        ->call('bukaFormulirTautan')
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
         ->set('tautanJenis', 'sebagian')
         ->set('tautanNominal', '900.000')
         ->call('buatkanTautan')
-        ->assertHasErrors('tautanNominal')
-        ->assertSet('borangTautan', true);
+        ->assertHasErrors('tautanNominal');
 
     Http::assertNotSent(fn ($r) => str_contains($r->url(), '/bayar-doku'));
 });
@@ -3212,8 +3207,7 @@ test('nominal hanya ditanyakan pada jenis "sebagian"', function () {
     ]);
 
     $komponen = Livewire::actingAs(adminPeserta())
-        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
-        ->call('bukaFormulirTautan');
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5]);
 
     /*
      | Penandanya id medannya, BUKAN bentuk wire:model-nya: sejak isian ini
@@ -3271,10 +3265,8 @@ test('penolakan Orcha membiarkan borang tautan terbuka', function () {
     ]);
 
     Livewire::actingAs(adminPeserta())
-        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
-        ->call('bukaFormulirTautan')
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
         ->call('buatkanTautan')
-        ->assertSet('borangTautan', true)
         ->assertSet('tagihanTautan', []);
 });
 
@@ -3391,10 +3383,8 @@ test('borang yang terlanjur terbuka tetap ditolak di server saat DOKU mati', fun
     ]);
 
     Livewire::actingAs(adminPeserta())
-        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
-        ->set('borangTautan', true)
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
         ->call('buatkanTautan')
-        ->assertSet('borangTautan', false)
         ->assertSet('tagihanTautan', [])
         ->assertDispatched('toast-error');
 
@@ -3418,8 +3408,7 @@ test('alasannya disebut dengan kata orang warung, bukan kode galat', function ()
     $pesan = '';
 
     Livewire::actingAs(adminPeserta())
-        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
-        ->set('borangTautan', true)
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
         ->call('buatkanTautan')
         ->assertDispatched('toast-error', function (string $nama, array $isi) use (&$pesan) {
             $pesan = $isi['message'] ?? '';
@@ -3453,9 +3442,7 @@ test('DOKU mati: borangnya TETAP terbuka pada jalur transfer', function () {
     ]);
 
     Livewire::actingAs(adminPeserta())
-        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
-        ->call('bukaFormulirTautan')
-        ->assertSet('borangTautan', true)
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
         ->assertSet('tautanCara', 'transfer')
         ->assertNotDispatched('toast-error')
         // Nomornya terbaca, dan kartu DOKU-nya TIDAK ikut tergambar.
@@ -3463,13 +3450,19 @@ test('DOKU mati: borangnya TETAP terbuka pada jalur transfer', function () {
         ->assertDontSee('Lewat DOKU');
 });
 
-test('rekening DAN DOKU sama-sama mati: borangnya tidak terbuka', function () {
+test('rekening DAN DOKU sama-sama mati: halamannya MENJELASKAN dirinya', function () {
     /*
-     | Yang lama tetap berlaku untuk keadaan yang lama: borang yang terbuka
-     | lalu menolak saat disimpan lebih membingungkan daripada borang yang
-     | tidak terbuka. Tanpa penjaga ini, pembalikan di atas berarti borangnya
-     | selalu terbuka — termasuk saat tidak ada satu pun jalur yang bisa
-     | diselesaikan.
+     | DIBALIK lagi 22 Des 2026, karena bentuknya berubah: dulu yang dijaga
+     | "borangnya tidak terbuka" — benar selama ia panel di tengah halaman
+     | rincian. Di halaman SENDIRI menolak membuka berarti halaman kosong
+     | tanpa penjelasan, dan admin yang mengetuk tombolnya lalu melihat layar
+     | putih membaca itu sebagai sistem rusak.
+     |
+     | Yang dijaga sekarang: halamannya terbit, menyebut apa yang mati, dan
+     | menyebut apa yang MASIH bisa dikerjakan — uangnya tetap bisa diterima,
+     | yang hilang cuma cara memberitahukannya dari sini. Kartu jalurnya
+     | sendiri tidak boleh ada: kartu yang pasti gagal adalah persis yang
+     | dihindari sejak awal.
      */
     $rujukan = rujukanDokuMati();
     $rujukan['data']['pembayaran'] = ['atas_nama' => 'PT ASTHANA CIPTA MANDIRI', 'rekening_admin' => []];
@@ -3480,11 +3473,15 @@ test('rekening DAN DOKU sama-sama mati: borangnya tidak terbuka', function () {
         '*' => Http::response(['data' => [], 'meta' => []]),
     ]);
 
-    Livewire::actingAs(adminPeserta())
-        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
-        ->call('bukaFormulirTautan')
-        ->assertSet('borangTautan', false)
-        ->assertDispatched('toast-error');
+    $html = Livewire::actingAs(adminPeserta())
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
+        ->assertSet('tautanCara', '')
+        ->html();
+
+    expect($html)->toContain('Belum ada cara bayar yang aktif')
+        ->toContain('tetap bisa dicatat dari halaman rinciannya')
+        ->not->toContain('Transfer bank')
+        ->not->toContain('Lewat DOKU');
 });
 
 test('pemeriksaan DOKU hidup di SATU tempat, dipakai kedua layar', function () {
@@ -3606,8 +3603,7 @@ test('uang muka di borang tautan menyebut persen DAN nominalnya', function () {
     ]);
 
     $html = Livewire::actingAs(adminPeserta())
-        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
-        ->call('bukaFormulirTautan')
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
         ->html();
 
     expect($html)->toContain('25%')
@@ -3624,8 +3620,7 @@ test('cicilan ditawarkan hanya kalau Orcha mengizinkan', function () {
     ]);
 
     expect(Livewire::actingAs(adminPeserta())
-        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
-        ->call('bukaFormulirTautan')
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
         ->html())->toContain('Cicilan — termin berikutnya');
 });
 
@@ -3652,8 +3647,7 @@ test('di bawah ambang, cicilan tidak ditawarkan dan alasannya disebut', function
     ]);
 
     $html = Livewire::actingAs(adminPeserta())
-        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
-        ->call('bukaFormulirTautan')
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
         ->html();
 
     expect($html)->not->toContain('Cicilan — termin berikutnya');
@@ -3671,8 +3665,7 @@ test('rencana cicilan dibuat lewat Orcha, lalu bisa dibatalkan', function () {
     ]);
 
     $komponen = Livewire::actingAs(adminPeserta())
-        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
-        ->call('bukaFormulirTautan')
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
         ->set('tautanJenis', 'cicilan')
         ->set('cicilanTermin', 3)
         ->call('buatRencanaCicilan');
@@ -3696,8 +3689,7 @@ test('belum memilih berapa kali: tidak ada yang dikirim', function () {
     ]);
 
     Livewire::actingAs(adminPeserta())
-        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
-        ->call('bukaFormulirTautan')
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
         ->call('buatRencanaCicilan')
         ->assertDispatched('toast-error');
 
@@ -3728,8 +3720,7 @@ test('cicilan dikirim ke Orcha sebagai jenis angsuran', function () {
     ]);
 
     Livewire::actingAs(adminPeserta())
-        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
-        ->call('bukaFormulirTautan')
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
         ->set('tautanJenis', 'cicilan')
         ->call('buatkanTautan');
 
@@ -3751,8 +3742,7 @@ test('cicilan tanpa rencana ditolak SEBELUM Orcha dihubungi', function () {
     ]);
 
     Livewire::actingAs(adminPeserta())
-        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
-        ->call('bukaFormulirTautan')
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
         ->set('tautanJenis', 'cicilan')
         ->call('buatkanTautan')
         ->assertDispatched('toast-error');
@@ -3760,12 +3750,20 @@ test('cicilan tanpa rencana ditolak SEBELUM Orcha dihubungi', function () {
     Http::assertNotSent(fn ($r) => str_contains($r->url(), 'bayar-doku'));
 });
 
-test('cicilan TIDAK ditanyakan ke Orcha selama borang tautan tertutup', function () {
+test('halaman rincian TIDAK pernah menanyakan cicilan; halaman Bantu bayar selalu', function () {
     /*
-     | render() berjalan pada setiap pembaruan Livewire di halaman ini — tiap
-     | ketikan di borang ubah, tiap panel dibuka. Memanggil Orcha di situ
-     | berarti satu perjalanan jaringan tambahan untuk pertanyaan yang hanya
-     | ditanyakan borang tautan.
+     | DIBALIK 22 Des 2026 bersama pemindahan bloknya ke halaman sendiri.
+     |
+     | Yang lama menjaga "selama borangnya tertutup" — bentuk yang sudah tidak
+     | ada. Alasannya tetap sama dan itu yang dijaga di sini: render() halaman
+     | rincian berjalan pada SETIAP pembaruan Livewire — tiap ketikan di borang
+     | ubah, tiap panel dibuka — dan satu perjalanan jaringan tambahan di situ
+     | dibayar berkali-kali untuk pertanyaan yang hanya ditanyakan satu layar.
+     | Sejak bloknya pindah, halaman rincian tidak punya alasan menanyakannya
+     | sama sekali.
+     |
+     | Pembandingnya WAJIB ada: tanpa itu penjaga ini lulus juga pada aplikasi
+     | yang tidak pernah menanyakan cicilan di mana pun.
      */
     Http::fake([
         '*/penyewaan/5/angsuran*' => Http::response(angsuranSewaBoleh()),
@@ -3780,12 +3778,9 @@ test('cicilan TIDAK ditanyakan ke Orcha selama borang tautan tertutup', function
 
     Http::assertNotSent(fn ($r) => str_contains($r->url(), '/angsuran'));
 
-    // Pembanding: begitu borangnya dibuka, ia MEMANG ditanyakan — kalau
-    // tidak, penjaga di atas lulus juga pada layar yang tidak pernah
-    // menanyakannya sama sekali.
     Livewire::actingAs(adminPeserta())
-        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
-        ->call('bukaFormulirTautan');
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
+        ->html();
 
     Http::assertSent(fn ($r) => str_contains($r->url(), '/angsuran'));
 });
@@ -4322,8 +4317,7 @@ test('jalur transfer di halaman rincian membacakan nomor rekening dari Orcha', f
     ]);
 
     $html = Livewire::actingAs(adminPeserta())
-        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
-        ->call('bukaFormulirTautan')
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
         // Dua jalur hidup, jadi tidak ada yang dipilihkan: admin memilih.
         ->assertSet('tautanCara', '')
         ->call('pilihCaraTautan', 'transfer')
@@ -4355,8 +4349,7 @@ test('menekan jalur yang sama dua kali menutupnya kembali', function () {
     ]);
 
     Livewire::actingAs(adminPeserta())
-        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
-        ->call('bukaFormulirTautan')
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
         ->call('pilihCaraTautan', 'doku')
         ->assertSet('tautanCara', 'doku')
         ->call('pilihCaraTautan', 'doku')
@@ -4376,8 +4369,7 @@ test('jalur DOKU ditolak di server saat DOKU mati, walau muatannya dikirim', fun
     ]);
 
     Livewire::actingAs(adminPeserta())
-        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
-        ->call('bukaFormulirTautan')
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
         ->call('pilihCaraTautan', 'doku')
         // Tetap di transfer — jalur yang dipilihkan saat dibuka tadi.
         ->assertSet('tautanCara', 'transfer')
@@ -4407,8 +4399,7 @@ test('pesan WhatsApp jalur transfer menyebut nominal yang sedang ditagih', funct
     ]);
 
     $komponen = Livewire::actingAs(adminPeserta())
-        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
-        ->call('bukaFormulirTautan')
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
         ->call('pilihCaraTautan', 'transfer');
 
     $pesan = $komponen->instance()->pesanTransferTautan();
@@ -4441,8 +4432,7 @@ test('cicilan TIDAK menebak nominal di pesan transfernya', function () {
     ]);
 
     $pesan = Livewire::actingAs(adminPeserta())
-        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
-        ->call('bukaFormulirTautan')
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
         ->set('tautanJenis', 'cicilan')
         ->instance()->pesanTransferTautan();
 
@@ -4450,4 +4440,75 @@ test('cicilan TIDAK menebak nominal di pesan transfernya', function () {
     expect($pesan)->toContain('1370027110804')
         ->not->toContain('Rp 150.000')
         ->not->toContain('Rp 500.000');
+});
+
+test('tombol "Bantu bayar" adalah TAUTAN ke halamannya sendiri, bukan pembuka panel', function () {
+    /*
+     | Diminta pemilik proyek 22 Des 2026. Halaman rincian adalah yang
+     | terpanjang di lemon — tagihan, vendor, serah terima, pemeriksaan,
+     | pesan siap kirim — dan borang yang terbuka di tengahnya mendorong
+     | separuh isinya ke bawah layar tepat saat admin berbicara di telepon.
+     |
+     | Dijaga sebagai TAUTAN, bukan sekadar "teksnya ada": tombol wire:click
+     | juga memuat teks yang sama, dan penjaga yang cuma mencari teksnya akan
+     | hijau walau panelnya kembali terbuka di tempat.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        '*/rujukan*' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $html = Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->html();
+
+    expect($html)->toContain('/admin/orcha/penyewaan/5/bantu-bayar')
+        // Panelnya benar-benar tidak ada lagi di halaman ini.
+        ->not->toContain('sw-bayar-blok')
+        ->not->toContain('bukaFormulirTautan');
+});
+
+test('halaman Bantu bayar menyebut pesanan siapa dan sisanya berapa', function () {
+    /*
+     | Halaman yang berdiri sendiri harus menyebut pesanan mana yang sedang
+     | ditagih. Tanpa itu admin yang membuka dua tab tidak punya cara
+     | membedakannya — dan yang ditagih di tab yang salah adalah uang orang
+     | lain.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji([
+            'nama' => 'Budi', 'kode' => 'SW-0001',
+            'tagihan' => ['sisa' => 500000, 'sisa_teks' => 'Rp 500.000', 'lunas' => false],
+        ])]),
+        '*/rujukan*' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $html = Livewire::actingAs(adminPeserta())
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
+        ->html();
+
+    expect($html)->toContain('SW-0001')
+        ->toContain('Budi')
+        ->toContain('Rp 500.000')
+        // Jalan pulangnya ada, dan menunjuk rinciannya.
+        ->toContain('/admin/orcha/penyewaan/5');
+});
+
+test('halaman Bantu bayar bisa dibuka lewat alamatnya sendiri', function () {
+    /*
+     | Rute sungguhan, bukan cuma komponen. Tautan di halaman rincian menuju
+     | alamat ini, dan alamat yang membalas 404 membuat tombolnya mati.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        '*/rujukan*' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $this->actingAs(adminPeserta())
+        ->get('/admin/orcha/penyewaan/5/bantu-bayar')
+        ->assertOk()
+        ->assertSee('Bantu bayar');
 });
