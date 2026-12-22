@@ -1169,8 +1169,88 @@ test('tulis pratinjau halaman Bantu bayar', function (string $nama, string $cara
         expect($berkas)->not->toContain('1370027110804')
             ->not->toContain('Mau bayar lewat apa');
     }
+
+    // Kartu "uangnya sudah masuk" ada di KETIGANYA — mencatat uang tidak
+    // menunggu satu pun jalur bayar dipilih, apalagi hidup.
+    expect($berkas)->toContain('Uangnya sudah masuk?')
+        ->toContain('Catat pembayaran');
 })->with([
     'belum memilih jalur' => ['sewa-bantu-bayar', ''],
     'jalur transfer' => ['sewa-bantu-transfer', 'transfer'],
     'jalur DOKU' => ['sewa-bantu-doku', 'doku'],
 ]);
+
+test('tulis pratinjau borang catat uang masuk di halaman Bantu bayar', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    /*
+     | Berkas SENDIRI karena borangnya enam medan dan tidak bisa terbuka
+     | bersamaan dengan kartu ajakannya. Yang diukur di sini: enam medan
+     | ditambah medan berkas tidak membuat halaman menggulir mendatar, dan
+     | kaki borangnya tidak menumpuk tombol di ponsel.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaPratinjau([
+            'nama' => 'Budi Santoso', 'whatsapp' => '081234567890',
+            'tagihan' => [
+                'total' => 500000, 'total_teks' => 'Rp 500.000',
+                'sudah' => 0, 'sudah_teks' => 'Rp 0',
+                'sisa' => 500000, 'sisa_teks' => 'Rp 500.000',
+                'dp' => 150000, 'dp_teks' => 'Rp 150.000', 'dp_persen' => 30,
+                'lunas' => false, 'jenis_disarankan' => 'dp',
+            ],
+        ])]),
+        '*/angsuran' => Http::response(['data' => [
+            'boleh_diangsur' => false, 'lunas' => false, 'maks_termin' => 0,
+            'total' => 500000, 'total_teks' => 'Rp 500.000', 'pilihan' => [], 'rencana' => null,
+            'alasan' => 'Total tagihan Rp 500.000 di bawah ambang angsuran (Rp 1.000.000).',
+        ]]),
+        '*/rujukan*' => Http::response(['data' => [
+            'jenis_pembayaran' => ['dp' => 'DP', 'pelunasan' => 'Pelunasan'],
+            'status_penyewaan' => ['baru' => 'Baru', 'berjalan' => 'Berjalan'],
+            'doku' => ['aktif' => true, 'metode' => [
+                ['kode' => 'QRIS', 'label' => 'QRIS (semua e-wallet & m-banking)'],
+            ]],
+            'pembayaran' => [
+                'atas_nama' => 'PT ASTHANA CIPTA MANDIRI',
+                'rekening_admin' => ['bank' => 'Bank Mandiri', 'nomor' => '1370027110804', 'atas_nama' => null],
+            ],
+        ]]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $komponen = fn () => Livewire::actingAs(adminPeserta())
+        ->test(\App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaSewaBantuBayar::class, ['penyewaan' => 5]);
+
+    $tutup = $komponen();
+    $buka = $komponen()
+        ->call('pilihCaraTautan', 'transfer')
+        ->call('bukaFormulirBayar')
+        ->assertSet('borangBayar', true);
+
+    $penuh = $this->actingAs(adminPeserta())
+        ->get('/admin/orcha/penyewaan/5/bantu-bayar')->assertOk()->getContent();
+
+    $dir = public_path('pratinjau');
+    is_dir($dir) || mkdir($dir, 0775, true);
+
+    file_put_contents(
+        $dir.'/sewa-bantu-catat.html',
+        str_replace(
+            'http://localhost/',
+            rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
+            sdTukarKomponen($penuh, $tutup->html(), $buka->html())
+        )
+    );
+
+    expect(file_get_contents($dir.'/sewa-bantu-catat.html'))
+        ->toContain('Catat uang yang diterima')
+        ->toContain('Nominal diterima')
+        ->toContain('Bukti transfer')
+        // Nominalnya DIISIKAN dari tagihan, bukan dikosongkan: angka jutaan
+        // yang diketik ulang adalah angka yang satu digitnya hilang.
+        ->toContain('value="150.000"')
+        ->toContain('type="file"');
+});

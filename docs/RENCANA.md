@@ -1390,3 +1390,50 @@ bawah untuk menemukannya, dan begitu tautannya jadi, ia menggulir lagi untuk men
   Dan satu lagi yang khas layar Orcha: layar baru WAJIB memuat
   `@include('livewire.pages.admin.partials.dasbor-gaya')` — tanpa itu `.dsb-tombol` tidak
   ada, dan seluruh tombolnya tampil sebagai tautan biru polos pada tangkapan pertama.
+
+## Unggah bukti transfer: dijawab di halaman Bantu bayar, bukan dikirim ke layar lain
+
+[SELESAI 22 Des 2026] Pertanyaan pemilik proyek sesudah memakai halaman itu: "jika
+memilih transfer lalu upload bukti pembayarannya bagaimana?". Jawaban yang berlaku
+sebelum putaran ini: kembali ke halaman rinciannya — halaman terpanjang di lemon, dibuka
+ulang hanya untuk enam medan yang kodenya sudah ada, tepat sesudah admin membacakan nomor
+rekening lewat telepon.
+
+  Yang TIDAK dibangun, dan sengaja: jalur unggah bukti dari sisi PENYEWA. Formulir
+  publiknya sudah dicabut di Orcha (lihat kepala konfirmasi-pembayaran.blade.php) karena
+  bukti unggahan cuma klaim — ia tetap harus dicocokkan dengan mutasi rekening, dan
+  selama pemeriksaan itu kursi pelanggan menggantung. Menghidupkannya kembali di lemon
+  berarti memulihkan persis hal yang hendak dihilangkan. Yang mencatat tetap admin yang
+  SUDAH melihat mutasinya; yang berubah cuma DI MANA ia bisa melakukannya.
+
+  Sekarang: kartu "Uangnya sudah masuk?" di halaman Bantu bayar, dengan borang enam medan
+  plus medan berkas yang opsional. Borangnya SATU SUMBER untuk dua layar —
+  partials/catat-bayar.blade.php dan trait MencatatPembayaranSewa. Enam medan tentang
+  uang: dua salinan yang menyimpang satu medan saja berarti pembayaran tercatat berbeda
+  tergantung dari layar mana admin membukanya, dan yang menyimpang duluan selalu medan
+  yang jarang dipakai — jadi selisihnya baru ketahuan saat rekapnya tidak cocok.
+
+  Kartunya di LUAR percabangan jalur bayar, dan itu yang menentukan: menerima uang tidak
+  menunggu DOKU hidup atau nomor rekening disetel. Menaruhnya di dalam cabang "ada jalur
+  bayar" berarti justru pada keadaan paling repot — kedua jalur mati — satu-satunya hal
+  yang masih bisa dikerjakan ikut hilang. Penjaga keadaan kosong DIBALIK untuk itu:
+  dulu ia menuntut kalimat "dicatat dari halaman rinciannya", sekarang ia melarangnya.
+
+  Dua cacat rupa ditemukan dari POTRET, bukan dari uji, dan keduanya sudah diperbaiki:
+  - dua tombol berwarna penuh di jalur DOKU ("Buatkan tautannya" + "Catat pembayaran").
+    Tombolnya kini is-lembut selama masih ada tindakan utama lain, dan is-utama hanya
+    saat kedua jalur mati — di situ ia satu-satunya jalan keluar.
+  - DUA tombol "Buka rinciannya" dalam satu layar (dilaporkan pemilik proyek). Yang di
+    kaki kartu dibuang: sejak kartu "uangnya sudah masuk" ada di bawahnya, tombol itu
+    mengajak pergi tepat sebelum pekerjaan terakhirnya. Yang di kepala tetap, karena ia
+    terlihat tanpa menggulir.
+
+  Terukur: uji mutasi pada jalur unggah (ternarinya dimatikan → penjaga multipart merah,
+  dipulihkan → hijau); OrchaSewaTest + OrchaSewaBaruTest + PratinjauSewaBayarTest 288
+  lulus; 12 pengukuran tujuh angka BERSIH sesudah perbaikan terakhir, ditambah 3 pada
+  halaman rincian yang borangnya ikut pindah.
+
+  Catatan alat ukur, supaya tidak dicari dua kali: tangkapan pratinjau WAJIB dibuka dari
+  origin yang sama dengan URL aset di dalamnya. Dibuka lewat 127.0.0.1 sementara asetnya
+  tertulis localhost, lima berkas gagal dimuat karena CORS dan seluruh barisnya ditandai
+  TIDAK SAH — angkanya tetap tujuh nol, jadi tanpa tanda itu ia akan lolos sebagai bersih.

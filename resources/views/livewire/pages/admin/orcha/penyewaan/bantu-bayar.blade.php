@@ -43,6 +43,29 @@ Bantu Bayar Sewa || lemon
             font-size: .72rem; font-weight: 800; letter-spacing: .05em;
             text-transform: uppercase; color: var(--dsb-redup);
         }
+        /* ===== Kartu "uangnya sudah masuk" =====
+           Kepala + ajakan sebaris selama muat, membungkus di ponsel. Tombolnya
+           seukuran isinya, tidak melar: satu tindakan utama per layar sudah
+           dipakai "Buatkan tautannya" di kartu atas, dan dua tombol selebar
+           kartu membuat keduanya berhenti berarti. */
+        .sw-bantu-halaman .sw-masuk-kepala {
+            display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center;
+        }
+        .sw-bantu-halaman .sw-masuk-teks { flex: 1 1 16rem; min-width: 0; }
+        .sw-bantu-halaman .sw-masuk-judul {
+            margin: 0; font-size: .95rem; font-weight: 800; color: var(--dsb-tinta);
+        }
+        .sw-bantu-halaman .sw-masuk-ket {
+            margin: 4px 0 0; font-size: .8rem; line-height: 1.55; color: var(--dsb-redup);
+        }
+        .sw-bantu-halaman .sw-masuk-ket strong { color: var(--dsb-tinta); }
+
+        @media (max-width: 575.98px) {
+            .sw-bantu-halaman .sw-masuk-kepala > .dsb-tombol {
+                width: 100%; justify-content: center;
+            }
+        }
+
         .sw-bantu-halaman .sw-ringkas-sel b {
             font-size: .95rem; font-weight: 800; font-variant-numeric: tabular-nums;
             overflow-wrap: anywhere;
@@ -107,7 +130,8 @@ Bantu Bayar Sewa || lemon
                 <p class="dsb-kosong-judul">Belum ada cara bayar yang aktif</p>
                 <p class="dsb-kosong-ket">
                     Nomor rekening belum disetel di Orcha dan pembayaran lewat DOKU sedang
-                    dimatikan. Uang yang diterima tetap bisa dicatat dari halaman rinciannya.
+                    dimatikan. Uang yang sudah diterima tetap bisa dicatat di bawah — menerima
+                    uang tidak menunggu satu pun jalur bayar hidup.
                 </p>
             </div>
         @else
@@ -441,24 +465,30 @@ Bantu Bayar Sewa || lemon
                     </div>
                 @endif
 
+                {{-- Kaki kartu ini KALIMAT saja, tanpa tombol.
+
+                     Jalan pulangnya ada di kepala halaman, dan dulu ada di
+                     sini juga — dua tombol "Buka rinciannya" dalam satu layar,
+                     dilaporkan pemilik proyek 22 Des 2026. Keduanya menuju
+                     tempat yang sama, jadi yang kedua tidak menambah satu
+                     pilihan pun; yang ditambahkannya cuma pertanyaan "apa
+                     bedanya" tepat saat admin sedang membaca nomor rekening
+                     lewat telepon.
+
+                     Yang dibuang yang BAWAH, bukan yang atas: sejak kartu
+                     "uangnya sudah masuk" berada di bawah kartu ini, tombol di
+                     sini bukan lagi akhir halaman — ia mengajak pergi tepat
+                     sebelum pekerjaan terakhirnya. Yang di kepala tetap
+                     terlihat tanpa menggulir. --}}
                 <div class="col-12 sw-kaki-borang">
                     <p class="sw-kaki-ket">
                         @if ($tautanCara === '')
                             Pilih dulu jalurnya — keduanya menagih angka yang sama.
                         @else
-                            Sudah selesai? Kembali ke rinciannya — pembayaran yang
-                            masuk dicatat dari sana.
+                            Sudah dikirim? Uang yang masuk dicatat di bawah, di
+                            halaman ini juga.
                         @endif
                     </p>
-                    <div class="sw-kaki-aksi">
-                        {{-- Jalan pulang, bukan "tutup": di halaman sendiri tidak ada
-                             yang bisa ditutup, dan admin yang sudah selesai di sini
-                             selalu kembali ke rincian pesanannya. --}}
-                        <a href="{{ $this->tautanRincian() }}" wire:navigate
-                            class="dsb-tombol is-lembut" style="--ikon: #64748b">
-                            <i class="bi bi-arrow-left"></i><span>Buka rinciannya</span>
-                        </a>
-                    </div>
                 </div>
             </div>
         </div>
@@ -490,6 +520,66 @@ Bantu Bayar Sewa || lemon
         </div>
     @endif
         @endif
+            </div>
+        </div>
+
+        {{-- ============ UANG YANG SUDAH MASUK ============
+
+             Kartu SENDIRI, di luar percabangan jalur bayar di atasnya — dan itu
+             yang menentukan. Menerima uang tidak menunggu DOKU hidup atau nomor
+             rekening disetel: penyewa yang membayar tunai di loket, atau yang
+             sudah mentransfer semalam, tetap harus bisa dicatat. Menaruhnya di
+             dalam cabang "ada jalur bayar" berarti justru pada keadaan paling repot — kedua jalur
+             mati — satu-satunya hal yang masih bisa dikerjakan ikut hilang.
+
+             Diminta pemilik proyek 22 Des 2026: "jika memilih transfer lalu
+             upload bukti pembayarannya bagaimana?". Sebelum ini jawabannya
+             "kembali ke halaman rinciannya" — halaman terpanjang di lemon,
+             dibuka ulang hanya untuk enam medan yang sudah ada kodenya. --}}
+        <div class="dsb-kartu">
+            <div class="dsb-kartu-isi">
+                @if (! $borangBayar)
+                    <div class="sw-masuk-kepala">
+                        <div class="sw-masuk-teks">
+                            <p class="sw-masuk-judul">Uangnya sudah masuk?</p>
+                            <p class="sw-masuk-ket">
+                                @if ((int) ($sewa['tagihan']['sisa'] ?? 0) > 0)
+                                    Sisa <strong>{{ $sewa['tagihan']['sisa_teks'] ?? '—' }}</strong>.
+                                    Catat di sini begitu uangnya diterima — bukti transfernya
+                                    ikut diunggah di borang yang sama, dan boleh dilewati.
+                                @else
+                                    Tagihannya sudah tertutup. Pembayaran tambahan tetap bisa dicatat.
+                                @endif
+                            </p>
+                        </div>
+                        {{-- Berwarna penuh HANYA kalau tidak ada tindakan utama
+                             lain di layar ini.
+
+                             Terukur dari potret, bukan dikira: pada jalur DOKU
+                             "Buatkan tautannya" sudah .is-utama, dan dua tombol
+                             ungu penuh di satu layar membuat keduanya berhenti
+                             berarti — mata tidak lagi tahu mana yang sedang
+                             dikerjakan. Saat kedua jalur mati tombol ini satu-
+                             satunya yang bisa ditekan, dan di situ meredamnya
+                             justru menyembunyikan satu-satunya jalan keluar. --}}
+                        <button type="button" wire:click="bukaFormulirBayar"
+                            class="dsb-tombol {{ $dokuHidup || $rekening ? 'is-lembut' : 'is-utama' }}"
+                            style="--ikon: #7c3aed">
+                            <i class="bi bi-cash-coin"></i><span>Catat pembayaran</span>
+                        </button>
+                    </div>
+                @else
+                    <div class="sw-masuk-kepala">
+                        <div class="sw-masuk-teks">
+                            <p class="sw-masuk-judul">Catat uang yang diterima</p>
+                            <p class="sw-masuk-ket">
+                                Angkanya boleh berbeda dari yang ditagih di atas — transfer
+                                sering datang tidak persis sebesar tagihannya.
+                            </p>
+                        </div>
+                    </div>
+                    @include('livewire.pages.admin.orcha.penyewaan.partials.catat-bayar')
+                @endif
             </div>
         </div>
     </div>

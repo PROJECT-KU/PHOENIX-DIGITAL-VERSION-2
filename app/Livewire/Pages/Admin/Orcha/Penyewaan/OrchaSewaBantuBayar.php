@@ -6,7 +6,9 @@ use App\Exceptions\OrchaTidakTerjangkau;
 use App\Livewire\Pages\Admin\Orcha\Concerns\IsianRupiah;
 use App\Livewire\Pages\Admin\Orcha\Concerns\MemanggilOrcha;
 use App\Livewire\Pages\Admin\Orcha\Concerns\MembacaRekeningTransfer;
+use App\Livewire\Pages\Admin\Orcha\Concerns\MencatatPembayaranSewa;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 /**
  * "Bantu bayar": satu halaman untuk menjawab "bayarnya ke mana".
@@ -28,6 +30,8 @@ class OrchaSewaBantuBayar extends Component
     use IsianRupiah;
     use MemanggilOrcha;
     use MembacaRekeningTransfer;
+    use MencatatPembayaranSewa;
+    use WithFileUploads;
 
     public int $penyewaanId;
 
@@ -87,6 +91,16 @@ class OrchaSewaBantuBayar extends Component
              | paling banyak memanggil Orcha.
              */
             'cicilan' => $this->cicilan(),
+            /*
+             | Jenis pembayaran untuk borang "catat uang masuk".
+             |
+             | Daftarnya dari Orcha, sama dengan halaman rincian dan Detail
+             | Pendaftaran Trip. Menyalinnya ke lemon berarti jenis yang
+             | ditambahkan di Orcha diam-diam tidak muncul di sini, dan yang
+             | terjadi berikutnya bukan admin melapor melainkan ia memilih
+             | jenis yang paling mendekati.
+             */
+            'pilihanJenisBayar' => $this->rujukan('jenis_pembayaran'),
         ])->layout('livewire.layout.templateindex');
     }
 

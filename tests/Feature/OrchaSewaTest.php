@@ -1126,6 +1126,36 @@ function sdSumber(): string
     );
 }
 
+/**
+ * Berkas Blade borang "catat uang masuk".
+ *
+ * Satu partial untuk dua layar — rincian DAN Bantu bayar. Penjaga yang
+ * tetap menunjuk detail.blade.php sesudah pemindahan tidak menjadi merah
+ * melainkan LULUS HAMPA: irisannya kosong, dan kosong tidak mengandung
+ * apa pun yang dilarang. Karena itu sdIris() menolak irisan kosong.
+ */
+function sdSumberBorangBayar(): string
+{
+    return file_get_contents(
+        resource_path('views/livewire/pages/admin/orcha/penyewaan/partials/catat-bayar.blade.php')
+    );
+}
+
+/**
+ * Sumber PHP borang "catat uang masuk" — trait MencatatPembayaranSewa.
+ *
+ * Ditarik keluar dari OrchaPenyewaanDetail supaya halaman Bantu bayar
+ * memakai aturan validasi yang SAMA, bukan salinannya. Enam medan tentang
+ * uang: dua salinan yang menyimpang satu medan berarti pembayaran tercatat
+ * berbeda tergantung dari layar mana admin membukanya.
+ */
+function sdSumberTraitBayar(): string
+{
+    return file_get_contents(
+        app_path('Livewire/Pages/Admin/Orcha/Concerns/MencatatPembayaranSewa.php')
+    );
+}
+
 /*
  | Potong MARKUP-nya, dan jangan pernah berjangkar pada nama kelas saja.
  |
@@ -1751,11 +1781,7 @@ test('bukti transfer tidak diwajibkan di jalur admin', function () {
      | yang terjadi berikutnya bukan admin mengejar gambarnya, melainkan
      | pembayarannya tidak dicatat sama sekali.
      */
-    $sumber = file_get_contents(
-        app_path('Livewire/Pages/Admin/Orcha/Penyewaan/OrchaPenyewaanDetail.php')
-    );
-
-    preg_match("/'buktiBayar' => '([^']*)'/", $sumber, $c);
+    preg_match("/'buktiBayar' => '([^']*)'/", sdSumberTraitBayar(), $c);
 
     expect($c[1] ?? '')->not->toBeEmpty()
         ->toContain('nullable')
@@ -1961,7 +1987,7 @@ test('jenis pembayaran yang terisi memang TERTANDAI di kotak pilihnya', function
      | terkirim adalah apa yang terbaca. Ketahuan oleh penjaga sapuan
      | SelectCariOrchaTest, bukan oleh mata.
      */
-    $iris = sdIris(sdSumber(), '<select wire:model="bayar.jenis"', '</select>');
+    $iris = sdIris(sdSumberBorangBayar(), '<select wire:model="bayar.jenis"', '</select>');
 
     expect($iris)->toContain('@selected(');
 });
@@ -2003,7 +2029,7 @@ test('jalur unggah bukti transfer punya medannya di layar, bukan cuma di kompone
      | menyebutnya seolah ada. Ketahuan dari potret, bukan dari uji: setiap
      | uji sisi PHP memanggil propertinya langsung.
      */
-    $iris = sdIris(sdSumber(), '<div class="sw-bayar-borang">', '<div class="sw-kaki-aksi">');
+    $iris = sdIris(sdSumberBorangBayar(), '<div class="sw-bayar-borang">', '<div class="sw-kaki-aksi">');
 
     expect($iris)
         ->toContain('type="file"')
@@ -3479,9 +3505,18 @@ test('rekening DAN DOKU sama-sama mati: halamannya MENJELASKAN dirinya', functio
         ->html();
 
     expect($html)->toContain('Belum ada cara bayar yang aktif')
-        ->toContain('tetap bisa dicatat dari halaman rinciannya')
         ->not->toContain('Transfer bank')
-        ->not->toContain('Lewat DOKU');
+        ->not->toContain('Lewat DOKU')
+        /*
+         | Dan yang MASIH bisa dikerjakan memang ada di layar, bukan cuma
+         | disebut. Sampai 22 Des 2026 kalimatnya menunjuk ke halaman lain
+         | ("dicatat dari halaman rinciannya") — menyuruh orang pindah layar
+         | justru pada keadaan paling repot, padahal borangnya enam medan
+         | yang kodenya sudah ada. Menerima uang tidak menunggu satu pun
+         | jalur bayar hidup: tunai di loket tetap tunai di loket.
+         */
+        ->toContain('Catat pembayaran')
+        ->not->toContain('dicatat dari halaman rinciannya');
 });
 
 test('pemeriksaan DOKU hidup di SATU tempat, dipakai kedua layar', function () {
@@ -4511,4 +4546,192 @@ test('halaman Bantu bayar bisa dibuka lewat alamatnya sendiri', function () {
         ->get('/admin/orcha/penyewaan/5/bantu-bayar')
         ->assertOk()
         ->assertSee('Bantu bayar');
+});
+
+/*
+ |--------------------------------------------------------------------------
+ | Uang masuk dicatat DI halaman Bantu bayar — bukan di halaman lain
+ |--------------------------------------------------------------------------
+ |
+ | Pertanyaan pemilik proyek 22 Des 2026, setelah memakai halaman ini:
+ | "jika memilih transfer lalu upload bukti pembayarannya bagaimana?".
+ | Jawaban sebelumnya: kembali ke halaman rinciannya — halaman terpanjang di
+ | lemon, dibuka ulang hanya untuk enam medan yang kodenya sudah ada.
+ |
+ | Jalur unggah bukti dari sisi PENYEWA memang sengaja tidak ada: formulir
+ | publiknya sudah dicabut di Orcha, karena bukti unggahan cuma klaim yang
+ | tetap harus dicocokkan dengan mutasi rekening. Yang mencatat adalah admin
+ | yang SUDAH melihat mutasinya — dan sekarang ia bisa melakukannya di layar
+ | tempat ia baru saja mengirim nomor rekeningnya.
+ */
+
+test('uang masuk bisa dicatat dari halaman Bantu bayar, tanpa pindah layar', function () {
+    Http::fake([
+        '*/rujukan*' => Http::response(rujukanSewa()),
+        '*/penyewaan/5/pembayaran' => Http::response(['pesan' => 'Pembayaran dicatat.'], 201),
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
+        ->call('bukaFormulirBayar')
+        ->assertSet('borangBayar', true)
+        ->set('bayar.nominal', '300.000')
+        ->set('bayar.bank_pengirim', 'Tunai')
+        ->set('bayar.atas_nama_pengirim', 'Pak Budi')
+        ->call('catatBayar')
+        ->assertHasNoErrors()
+        // Tertutup kembali: borang yang masih terbuka sesudah tersimpan
+        // mengundang tombol Simpan ditekan dua kali, dan dua kali di sini
+        // berarti dua baris uang masuk untuk satu transfer.
+        ->assertSet('borangBayar', false);
+
+    Http::assertSent(fn ($request) => str_contains($request->url(), '/penyewaan/5/pembayaran')
+        // Titiknya dibuang sebelum dikirim — dikirim apa adanya, Orcha
+        // menolaknya sebagai bukan-integer dan admin cuma membaca "gagal".
+        && $request['nominal'] === 300000
+        && $request['bank_pengirim'] === 'Tunai');
+});
+
+test('bukti transfer yang dilampirkan di Bantu bayar benar-benar ikut terkirim', function () {
+    /*
+     | Yang dijaga di sini BUKAN medannya ada di layar — itu penjaga lain —
+     | melainkan berkasnya sampai ke Orcha sebagai multipart. Pola yang sudah
+     | menggigit di repo ini: borang menerima berkasnya, propertinya terisi,
+     | ujinya hijau, dan kirimannya tetap JSON tanpa satu pun berkas.
+     */
+    Http::fake([
+        '*/rujukan*' => Http::response(rujukanSewa()),
+        '*/penyewaan/5/pembayaran' => Http::response(['pesan' => 'Pembayaran dicatat.'], 201),
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
+        ->call('bukaFormulirBayar')
+        ->set('bayar.nominal', '450.000')
+        ->set('bayar.bank_pengirim', 'BCA')
+        ->set('bayar.atas_nama_pengirim', 'Pak Budi')
+        ->set('buktiBayar', \Illuminate\Http\UploadedFile::fake()->createWithContent(
+            'mutasi.jpg', 'isi-gambar-palsu'
+        ))
+        ->call('catatBayar')
+        ->assertHasNoErrors();
+
+    Http::assertSent(function ($request) {
+        if (! str_contains($request->url(), '/penyewaan/5/pembayaran')) {
+            return false;
+        }
+
+        $namaBagian = collect($request->data())->pluck('name')->all();
+
+        return $request->isMultipart()
+            && in_array('bukti', $namaBagian, true)
+            && in_array('nominal', $namaBagian, true);
+    });
+});
+
+test('borang catat bayar SATU sumber untuk dua layar, bukan dua salinan', function () {
+    /*
+     | Enam medan tentang UANG. Dua salinan yang menyimpang satu medan saja
+     | berarti pembayaran tercatat berbeda tergantung dari layar mana admin
+     | membukanya — dan yang menyimpang duluan selalu medan yang jarang
+     | dipakai, jadi selisihnya baru ketahuan saat rekapnya tidak cocok.
+     |
+     | Penjaganya memeriksa INCLUDE-nya, bukan kemiripan teks: dua berkas
+     | yang kebetulan masih sama hari ini tidak membuktikan apa pun tentang
+     | putaran berikutnya.
+     */
+    $partial = 'livewire.pages.admin.orcha.penyewaan.partials.catat-bayar';
+
+    foreach (['detail', 'bantu-bayar'] as $layar) {
+        $isi = file_get_contents(
+            resource_path("views/livewire/pages/admin/orcha/penyewaan/{$layar}.blade.php")
+        );
+
+        // Pesan tambahan SENGAJA tidak dipakai: toContain() membaca argumen
+        // keduanya sebagai jarum KEDUA, bukan sebagai keterangan — penjaga
+        // yang "menjelaskan dirinya" begitu justru mencari kalimatnya
+        // sendiri di dalam blade dan merah tanpa sebab.
+        expect($isi)->toContain("@include('{$partial}')");
+    }
+
+    // Dan sumbernya memang ADA — penjaga yang menunjuk berkas hilang lulus
+    // hampa: @include-nya tetap tertulis, dan tertulis bukan terpasang.
+    expect(file_exists(resource_path(
+        'views/livewire/pages/admin/orcha/penyewaan/partials/catat-bayar.blade.php'
+    )))->toBeTrue();
+
+    // Pasangan PHP-nya ikut dipakai keduanya, bukan disalin.
+    foreach (['OrchaPenyewaanDetail', 'OrchaSewaBantuBayar'] as $kelas) {
+        $sumber = file_get_contents(
+            app_path("Livewire/Pages/Admin/Orcha/Penyewaan/{$kelas}.php")
+        );
+
+        expect($sumber)->toContain('use MencatatPembayaranSewa;')
+            // WithFileUploads tidak dibawa diam-diam oleh trait itu: medan
+            // berkas yang tidak pernah terunggah adalah cacat yang muncul
+            // sebagai "berkasnya kosong atau tidak terbaca".
+            ->toContain('use WithFileUploads;');
+    }
+});
+
+test('tombol "Catat pembayaran" tidak jadi tombol penuh KEDUA di layar yang sama', function () {
+    /*
+     | Satu tindakan utama per layar. Pada jalur DOKU "Buatkan tautannya"
+     | sudah .is-utama; tombol ungu penuh kedua membuat keduanya berhenti
+     | berarti — ketahuan dari potret 1280px, bukan dari uji.
+     |
+     | Tapi meredamnya TANPA syarat juga salah: saat rekening dan DOKU
+     | sama-sama mati, mencatat uang adalah satu-satunya yang masih bisa
+     | dikerjakan di halaman ini, dan satu-satunya jalan keluar tidak boleh
+     | jadi yang paling tidak terlihat.
+     */
+    $sumber = file_get_contents(
+        resource_path('views/livewire/pages/admin/orcha/penyewaan/bantu-bayar.blade.php')
+    );
+
+    $tanpaKomentar = preg_replace('/\{\{--.*?--\}\}/s', '', $sumber);
+
+    expect($tanpaKomentar)
+        ->toContain("{{ \$dokuHidup || \$rekening ? 'is-lembut' : 'is-utama' }}")
+        // Dan bukan .is-utama yang diketik mati di tombolnya.
+        ->not->toContain('class="dsb-tombol is-utama" wire:click="bukaFormulirBayar"');
+});
+
+test('jalan pulang ke rincian HANYA satu di halaman Bantu bayar', function () {
+    /*
+     | Dilaporkan pemilik proyek 22 Des 2026 dari layar sungguhan: "ada 2
+     | button buka rinciannya". Keduanya menuju tempat yang sama, jadi yang
+     | kedua tidak menambah satu pilihan pun — yang ditambahkannya pertanyaan
+     | "apa bedanya", tepat saat admin membaca nomor rekening lewat telepon.
+     |
+     | Yang dijaga HTML-nya, bukan sumbernya: tombol yang muncul dua kali bisa
+     | datang dari dua tempat berbeda di blade, dan penjaga yang menghitung
+     | baris blade tidak melihat yang dirender @include.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        '*/rujukan*' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $html = Livewire::actingAs(adminPeserta())
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
+        ->call('pilihCaraTautan', 'transfer')
+        ->html();
+
+    expect(substr_count($html, 'Buka rinciannya'))->toBe(1);
+
+    // Dan yang tersisa yang di KEPALA: ia terlihat tanpa menggulir, sementara
+    // yang di kaki mengajak pergi tepat sebelum "uangnya sudah masuk".
+    // Jangkarnya tag pembukanya, bukan nama kelasnya: CSS layar ini inline,
+    // jadi 'sw-ringkas' muncul lebih dulu di dalam <style> dan potongannya
+    // berhenti sebelum satu baris markup pun lewat. Jebakan yang sama sudah
+    // tiga kali menggigit di berkas ini.
+    $kepala = substr($html, 0, strpos($html, '<div class="sw-ringkas">'));
+
+    expect($kepala)->toContain('Buka rinciannya');
 });
