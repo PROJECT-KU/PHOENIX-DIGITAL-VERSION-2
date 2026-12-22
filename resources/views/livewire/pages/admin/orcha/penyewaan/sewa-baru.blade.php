@@ -130,11 +130,35 @@ Catat Sewa Kendaraan || lemon
             display: flex; flex-wrap: wrap; justify-content: center; gap: 10px;
             margin-top: 16px;
         }
+        /*
+         | Ikon di kiri, SEBARIS dengan teksnya.
+         |
+         | Keluhan 23 Des 2026: "pastikan tidak ada space kosong". Kartunya
+         | 262px sementara label terpanjangnya 120px, jadi separuh kanan tiap
+         | kartu putih — dan mengecilkan kartunya bukan jawabannya, karena
+         | keduanya berbagi satu baris yang lebarnya sudah dipatok 34rem.
+         | Ikonnya mengisi ruang itu dengan sesuatu yang menandai isinya.
+         |
+         | Bertint, bukan ikon telanjang, dan sebabnya bukan selera: kotak
+         | yang cuma memuat ikon font tidak memuat teks, gambar, latar,
+         | maupun garis menurut periksa-rapi.js — ::before tidak terlihat
+         | olehnya — jadi ia terhitung wadahKosong. Catatan yang sama ada di
+         | .sw-tuntas-ikon, dan sudah pernah menggigit di situ.
+         */
         .sw-baru .sw-tuntas-pos {
             flex: 1 1 11rem; min-width: 0;
+            display: flex; align-items: center; gap: 10px;
             padding: 10px 14px; border: 1px solid var(--dsb-tepi); border-radius: 12px;
             background: #fcfdff; text-align: left;
         }
+        .sw-baru .sw-tuntas-pos-ikon {
+            display: inline-flex; align-items: center; justify-content: center;
+            flex: 0 0 auto; width: 36px; height: 36px; border-radius: 10px;
+            background: #eff6ff; color: #1d4ed8; font-size: 1rem; line-height: 1;
+        }
+        /* min-width: 0 — tanpa ini anak flex memakai min-content dan tanggal
+           terpanjang mendorong kartunya melewati tepi barisnya. */
+        .sw-baru .sw-tuntas-pos-teks { display: grid; min-width: 0; }
         .sw-baru .sw-tuntas-pos-label {
             display: block; font-size: .7rem; font-weight: 800;
             letter-spacing: .06em; text-transform: uppercase; color: var(--dsb-redup);
@@ -380,9 +404,23 @@ Catat Sewa Kendaraan || lemon
                             <div class="sw-tuntas">
                                 <div class="sw-tuntas-ikon"><i class="bi bi-check-circle-fill"></i></div>
                                 <h2 class="sw-tuntas-judul">Penyewaan tercatat</h2>
+                                {{-- Kalimatnya DIRAKIT, bukan ditempel.
+
+                                     Dulu "— {kendaraan} untuk {nama}." ditulis apa adanya,
+                                     dan pesanan tanpa nama kendaraan membacanya sebagai
+                                     "Kode SK-2212-2L72KN — untuk gass." — tanda pisah yang
+                                     menunjuk tempat kosong. Terpotret 23 Des 2026 pada
+                                     pesanan sungguhan. --}}
+                                @php
+                                    $sebutan = collect([
+                                        trim((string) ($hasil['nama_kendaraan'] ?? '')),
+                                        trim((string) ($hasil['nama'] ?? '')) !== ''
+                                            ? 'untuk '.trim((string) $hasil['nama'])
+                                            : '',
+                                    ])->filter()->implode(' ');
+                                @endphp
                                 <p class="sw-tuntas-ket">
-                                    Kode <span class="orcha-kode">{{ $hasil['kode'] ?? '—' }}</span>
-                                    — {{ $hasil['nama_kendaraan'] ?? '' }} untuk {{ $hasil['nama'] ?? '' }}.
+                                    Kode <span class="orcha-kode">{{ $hasil['kode'] ?? '—' }}</span>{{ $sebutan !== '' ? ' — '.$sebutan.'.' : '.' }}
                                 </p>
 
                                 @if ($peringatan)
@@ -408,14 +446,20 @@ Catat Sewa Kendaraan || lemon
                                     <div class="sw-tuntas-angka">
                                         @if (!empty($hasil['estimasi_biaya']))
                                             <div class="sw-tuntas-pos">
-                                                <span class="sw-tuntas-pos-label">Perkiraan total</span>
-                                                <span class="sw-tuntas-pos-nilai">Rp {{ number_format((float) $hasil['estimasi_biaya'], 0, ',', '.') }}</span>
+                                                <span class="sw-tuntas-pos-ikon"><i class="bi bi-cash-stack"></i></span>
+                                                <span class="sw-tuntas-pos-teks">
+                                                    <span class="sw-tuntas-pos-label">Perkiraan total</span>
+                                                    <span class="sw-tuntas-pos-nilai">Rp {{ number_format((float) $hasil['estimasi_biaya'], 0, ',', '.') }}</span>
+                                                </span>
                                             </div>
                                         @endif
                                         @if (!empty($hasil['jadwal_selesai']))
                                             <div class="sw-tuntas-pos">
-                                                <span class="sw-tuntas-pos-label">Ditunggu kembali</span>
-                                                <span class="sw-tuntas-pos-nilai">{{ \Carbon\Carbon::parse($hasil['jadwal_selesai'])->locale('id')->translatedFormat('j F Y, H:i') }}</span>
+                                                <span class="sw-tuntas-pos-ikon"><i class="bi bi-calendar-check"></i></span>
+                                                <span class="sw-tuntas-pos-teks">
+                                                    <span class="sw-tuntas-pos-label">Ditunggu kembali</span>
+                                                    <span class="sw-tuntas-pos-nilai">{{ \Carbon\Carbon::parse($hasil['jadwal_selesai'])->locale('id')->translatedFormat('j F Y, H:i') }}</span>
+                                                </span>
                                             </div>
                                         @endif
                                     </div>

@@ -1780,6 +1780,35 @@ bentuknya sendiri: DP, lalu Pelunasan).
 ```
 
 ```
+[RINGAN] sewa-baru — kepala "Penyewaan tercatat" separuh kosong (23 Des 2026)
+  Munculkan: simpan satu sewa, lihat kartu "Penyewaan tercatat"
+  Terjadi:   dua kartu angka 262px sementara label terpanjangnya 120px —
+             separuh kanan tiap kartu putih
+  Seharusnya: terisi
+  Rugi:      tampilan
+  Sudah diperbaiki: tiap kartu dapat ikon bertint 36px SEBARIS dengan teksnya
+  (dompet dan kalender). Mengecilkan kartunya tidak dipilih: keduanya berbagi
+  satu baris yang lebarnya sudah dipatok 34rem, jadi yang mengecil cuma
+  memindahkan ruang kosongnya ke antara keduanya. Bertint, bukan ikon
+  telanjang — kotak yang cuma memuat ikon font terhitung wadahKosong oleh
+  periksa-rapi.js karena ::before tidak terlihat olehnya, dan itu sudah pernah
+  menggigit di .sw-tuntas-ikon pada layar yang sama.
+  Cacat KEDUA yang ikut tertangkap saat membaca markupnya: kalimat kodenya
+  ditempel apa adanya ("— {kendaraan} untuk {nama}."), jadi pesanan tanpa nama
+  kendaraan menyisakan spasi ganda, dan pesanan tanpa keduanya berakhir dengan
+  tanda pisah yang tidak menunjuk apa pun. Kini dirakit.
+  Yang TIDAK diubah, dan sempat saya kira cacat: "Kode X — untuk gass." tanpa
+  nama kendaraan. Itu bentuk yang benar untuk pesanan yang unitnya memang
+  belum ada; menambahkan kalimat penjelas berarti mengarang sebab yang tidak
+  diketahui layar ini.
+  Penjaganya dipecah DUA uji, bukan satu dengan dua bagian: Http::fake
+  dicocokkan berurutan dan menumpuk, jadi fake kedua dalam satu uji tidak
+  pernah menang — bagian keduanya akan lolos hampa. Ketahuan saat ujinya
+  ditulis, bukan belakangan.
+  Diukur 9x bersih di 390/768/1280, PNG-nya dibuka, dua mutasi mati.
+```
+
+```
 [RINGAN] sewa-baru/bantu-bayar — kotak pilih "Yang ditagih" menganga (23 Des 2026)
   Munculkan: buka Catat Sewa / Bantu bayar di 1280, lihat baris "Yang ditagih
              sekarang"

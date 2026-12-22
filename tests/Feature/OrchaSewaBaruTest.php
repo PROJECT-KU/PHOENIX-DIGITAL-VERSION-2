@@ -2574,6 +2574,98 @@ test('kolom kanan jalur transfer punya permukaan dan setinggi slipnya', function
             margin-top: 14px; padding:');
 });
 
+test('kalimat kode TIDAK menggantung ketika nama kendaraannya kosong', function () {
+    /*
+     | Kalimatnya dulu ditempel apa adanya: "— {kendaraan} untuk {nama}.".
+     | Pesanan yang unitnya belum ditentukan — masih dicarikan ke vendor —
+     | menghasilkan dua lubang sekaligus di sumbernya: spasi ganda di tempat
+     | nama kendaraan, dan, kalau namanya pun kosong, kalimat yang berakhir
+     | dengan tanda pisah yang tidak menunjuk apa pun.
+     |
+     | Yang TIDAK dianggap cacat, dan sempat saya kira begitu: "Kode X —
+     | untuk gass." tanpa nama kendaraan. Itu bentuk yang benar untuk pesanan
+     | yang unitnya memang belum ada, dan menambahkan kalimat penjelas di
+     | situ berarti mengarang sebab yang tidak diketahui layar ini.
+     */
+    $html = sewaBaruTersimpan([], [
+        '*/api/v1/penyewaan' => Http::response(['data' => [
+            'id' => 31, 'kode' => 'SK-2212-2L72KN', 'nama' => 'gass',
+            'nama_kendaraan' => '', 'estimasi_biaya' => 4_500_000,
+        ]], 201),
+    ])->html();
+
+    expect($html)->toContain('</span> — untuk gass.')
+        // Spasi ganda di tempat nama kendaraan yang kosong.
+        ->not->toContain('—  untuk');
+});
+
+test('kalimat kode berhenti di kodenya kalau nama DAN unitnya kosong', function () {
+    /*
+     | Pasangan uji di atas, dan SENGAJA uji sendiri, bukan penegasan kedua
+     | di dalamnya: Http::fake dicocokkan berurutan dan MENUMPUK, jadi
+     | panggilan fake kedua dalam satu uji tidak pernah menang atas yang
+     | pertama. Ditulis sebagai satu uji, bagian ini diam-diam memeriksa
+     | pesanan yang sama dengan bagian pertama dan lolos hampa.
+     |
+     | Yang dijaga: kalimatnya berhenti di kodenya, bukan berakhir dengan
+     | tanda pisah yang tidak menunjuk apa pun.
+     */
+    $html = sewaBaruTersimpan([], [
+        '*/api/v1/penyewaan' => Http::response(['data' => [
+            'id' => 32, 'kode' => 'SK-2212-KOSONG', 'nama' => '',
+            'nama_kendaraan' => '', 'estimasi_biaya' => 4_500_000,
+        ]], 201),
+    ])->html();
+
+    expect($html)->toContain('SK-2212-KOSONG</span>.')
+        ->not->toContain('SK-2212-KOSONG</span> —');
+});
+
+test('dua kartu angka di kepala "Penyewaan tercatat" tidak separuh kosong', function () {
+    /*
+     | Keluhan pemilik proyek 23 Des 2026: "perbaiki tampilan nya supaya lebih
+     | rapi, menarik, dan clean. pastikan tidak ada space kosong".
+     |
+     | Kartunya 262px sementara label terpanjangnya 120px, jadi separuh kanan
+     | tiap kartu putih. Mengecilkan kartunya bukan jawabannya: keduanya
+     | berbagi satu baris yang lebarnya sudah dipatok 34rem, jadi yang
+     | mengecil cuma memindahkan ruang kosongnya ke antara keduanya.
+     |
+     | Ikonnya SEBARIS, tidak ditumpuk di atas teks, dan BERTINT — kotak yang
+     | cuma memuat ikon font terhitung wadahKosong oleh periksa-rapi.js,
+     | karena ::before tidak terlihat olehnya. Itu sudah pernah menggigit di
+     | .sw-tuntas-ikon pada layar yang sama.
+     */
+    $html = sewaBaruTersimpan([], [
+        '*/api/v1/penyewaan' => Http::response(['data' => [
+            'id' => 31, 'kode' => 'SK-2612-ABC123', 'nama' => 'Pak Budi',
+            'nama_kendaraan' => 'Avanza Uji', 'estimasi_biaya' => 4_500_000,
+            'jadwal_selesai' => '2027-01-10 08:00:00',
+        ]], 201),
+    ])->html();
+
+    expect($html)->toContain('<span class="sw-tuntas-pos-ikon"><i class="bi bi-cash-stack"></i></span>')
+        ->toContain('<span class="sw-tuntas-pos-ikon"><i class="bi bi-calendar-check"></i></span>');
+
+    $berkas = file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/penyewaan/sewa-baru.blade.php'
+    ));
+
+    expect($berkas)->toContain('.sw-baru .sw-tuntas-pos {
+            flex: 1 1 11rem; min-width: 0;
+            display: flex; align-items: center; gap: 10px;')
+        ->toContain('.sw-baru .sw-tuntas-pos-ikon {
+            display: inline-flex; align-items: center; justify-content: center;
+            flex: 0 0 auto; width: 36px; height: 36px; border-radius: 10px;
+            background: #eff6ff;')
+        /*
+         | min-width: 0 pada kolom teksnya — tanpa itu anak flex memakai
+         | min-content dan tanggal terpanjang mendorong kartunya melewati
+         | tepi barisnya.
+         */
+        ->toContain('.sw-baru .sw-tuntas-pos-teks { display: grid; min-width: 0; }');
+});
+
 test('keempat pilihan "Yang ditagih" terbaca tanpa dibuka, dan mengisi lebarnya', function () {
     /*
      | Keluhan pemilik proyek 23 Des 2026 atas baris "Yang ditagih sekarang":
