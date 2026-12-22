@@ -123,9 +123,18 @@
         .sw-bayar-blok .sw-transfer {
             margin-top: 14px; display: grid; gap: 14px; align-items: start;
         }
+        /* 20rem, bukan 19rem — dan angkanya DIUKUR, bukan dipilih.
+
+           Pada 19rem barisnya 270px sementara nomor + tombol Salin butuh 277px:
+           kurang 7px, jadi tombolnya membungkus ke baris sendiri dan menempel
+           kanan (margin-left:auto), terbaca sebagai tombol yang terlempar.
+           Satu rem menambah 16px — selisih 9px, bukan 1px, jadi ia tidak
+           kembali membungkus begitu nomor rekeningnya berganti jadi lebih
+           panjang satu digit. Kolom kanannya ikut diukur: tombol WhatsApp-nya
+           tetap tidak meluber di 768px. */
         @media (min-width: 768px) {
             .sw-bayar-blok .sw-transfer {
-                grid-template-columns: minmax(0, 19rem) minmax(0, 1fr); gap: 18px;
+                grid-template-columns: minmax(0, 20rem) minmax(0, 1fr); gap: 18px;
             }
         }
 
@@ -177,6 +186,25 @@
             background: #fff; font-size: .76rem; color: #075985; cursor: pointer;
         }
         .sw-bayar-blok .sw-salin:hover { border-color: #7dd3fc; color: #0c4a6e; }
+
+        /* Lebar tombol Salin TIDAK berubah saat labelnya berubah.
+
+           "Salin" jadi "Tersalin" menambah tiga huruf, dan di kolom selebar
+           19rem tiga huruf itu cukup untuk melewati batas: .sw-rek-nomor-baris
+           membungkus, tombolnya turun ke baris berikutnya, dan yang baru saja
+           menekannya membaca itu sebagai layar yang rusak — tepat pada detik
+           ia sedang membacakan nomor rekening lewat telepon. Dilaporkan
+           pemilik proyek 22 Des 2026.
+
+           Yang menahannya kata terpanjang yang IKUT DIRENDER tapi tak
+           terlihat, menumpuk di petak yang sama. Lebarnya jadi lebar kata
+           terpanjang, diukur peramban — bukan min-width yang ditebak, yang
+           pasti basi begitu font atau kata gantinya berubah, dan basinya tidak
+           kelihatan sampai ada yang menekan tombolnya lagi. */
+        .sw-bayar-blok .sw-salin { white-space: nowrap; }
+        .sw-bayar-blok .sw-salin-kata { display: grid; }
+        .sw-bayar-blok .sw-salin-kata > * { grid-area: 1 / 1; }
+        .sw-bayar-blok .sw-salin-ukur { visibility: hidden; }
 
         .sw-bayar-blok .sw-transfer-samping { display: grid; gap: 12px; align-content: start; }
         .sw-bayar-blok .sw-transfer-samping .sw-bantu-ket { margin: 0; }

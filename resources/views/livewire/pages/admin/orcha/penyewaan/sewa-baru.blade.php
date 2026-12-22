@@ -732,7 +732,18 @@ Catat Sewa Kendaraan || lemon
                                                     <button type="button" class="sw-salin"
                                                         x-on:click="salin('{{ $rekening['nomor'] }}')">
                                                         <i class="bi" x-bind:class="tersalin ? 'bi-check-lg' : 'bi-clipboard'"></i>
-                                                        <span x-text="tersalin ? 'Tersalin' : 'Salin'">Salin</span>
+                                                        {{-- Kata terpanjang ikut dirender, TAK TERLIHAT, menumpuk
+                                                             di petak yang sama. Ia yang menentukan lebar tombolnya,
+                                                             jadi lebar itu tidak berubah saat "Salin" jadi
+                                                             "Tersalin". Tanpa ini tombolnya melebar tiga huruf dan
+                                                             terlempar ke baris berikutnya — dilaporkan pemilik
+                                                             proyek 22 Des 2026. Lebarnya DIUKUR peramban, bukan
+                                                             diketik: min-width yang ditebak akan basi begitu font
+                                                             atau kata gantinya berubah. --}}
+                                                        <span class="sw-salin-kata">
+                                                            <span class="sw-salin-ukur" aria-hidden="true">Tersalin</span>
+                                                            <span x-text="tersalin ? 'Tersalin' : 'Salin'">Salin</span>
+                                                        </span>
                                                     </button>
                                                 </div>
 

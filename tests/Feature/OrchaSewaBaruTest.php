@@ -1359,18 +1359,36 @@ test('slip rekening tidak melebar sampai separuh layar kosong', function () {
      | 1280 dan 722px di 1440. Nomor 13 digit menggantung sendirian di kiri
      | lajur selebar itu justru lebih sulit dibacakan, bukan lebih mudah.
      |
-     | Bentuknya sekarang dua lajur: slip rekening dibatasi 19rem di kiri,
-     | keterangan dan tombol WhatsApp mengambil sisanya. Sesudahnya sisa
-     | putih .sw-rek 0px di 390/768/1280/1440.
+     | Bentuknya sekarang dua lajur: slip rekening dibatasi di kiri, keterangan
+     | dan tombol WhatsApp mengambil sisanya. Sesudahnya sisa putih .sw-rek 0px
+     | di 390/768/1280/1440.
+     |
+     | Lebarnya 19rem sampai 22 Des 2026, lalu 20rem — dan sebabnya diukur:
+     | pada 19rem baris nomornya 270px sementara nomor + tombol Salin butuh
+     | 277px, jadi tombolnya membungkus ke baris sendiri dan menempel kanan.
+     | Angkanya TIDAK dikunci di penjaga ini: yang dijaga dua lajurnya dan
+     | lebar yang cukup, bukan satu angka yang akan berubah lagi begitu nomor
+     | rekening atau fontnya berganti. Penjaga yang mengunci angka memaksa
+     | orang berikutnya menyuntingnya tanpa tahu kenapa angkanya begitu.
      */
     $sumber = sumberGayaBayar();
 
-    expect($sumber)->toMatch('/\.sw-bayar-blok \.sw-transfer\s*\{[^}]*display:\s*grid/s')
-        ->and($sumber)->toMatch(
-            '/@media \(min-width: 768px\)\s*\{\s*\.sw-bayar-blok \.sw-transfer\s*\{[^}]*'
-            .'grid-template-columns:\s*minmax\(0, 19rem\) minmax\(0, 1fr\)/s',
-            'Panel transfer tidak lagi dua lajur — slipnya kembali melebar sepanjang panel.'
-        );
+    expect($sumber)->toMatch('/\.sw-bayar-blok \.sw-transfer\s*\{[^}]*display:\s*grid/s');
+
+    preg_match(
+        '/@media \(min-width: 768px\)\s*\{\s*\.sw-bayar-blok \.sw-transfer\s*\{[^}]*'
+        .'grid-template-columns:\s*minmax\(0, ([\d.]+)rem\) minmax\(0, 1fr\)/s',
+        $sumber,
+        $c
+    );
+
+    expect($c[1] ?? null)->not->toBeNull(
+        'Panel transfer tidak lagi dua lajur — slipnya kembali melebar sepanjang panel.'
+    );
+
+    // 20rem = 320px; dikurangi padding slip 32px tersisa 288px, sementara
+    // nomor + gap + tombol terukur 277px. Di bawah itu tombolnya membungkus.
+    expect((float) $c[1])->toBeGreaterThanOrEqual(20.0);
 
     // Slipnya tetap berbingkai sendiri; itu yang membuatnya terbaca sebagai
     // sesuatu yang disalin, bukan sebagai paragraf.
@@ -1933,4 +1951,53 @@ test('tautan yang sudah jadi sebaris dengan tombol kirimnya', function () {
         ->call('buatkanTagihan')
         ->assertSee('class="sw-jadi-baris"', false)
         ->assertSee('https://pay.doku.test/abc');
+});
+
+test('tombol Salin tidak berubah lebar saat labelnya berganti jadi Tersalin', function () {
+    /*
+     | Dilaporkan pemilik proyek 22 Des 2026: "ketika di klik salin button
+     | tulisan salin nya kenapa jadi turun ke bawah?". Sebabnya terukur, bukan
+     | diduga: "Salin" jadi "Tersalin" menambah tiga huruf, baris nomornya
+     | flex-wrap, dan tombol yang melewati batas turun ke baris sendiri —
+     | lalu menempel kanan karena margin-left:auto. Yang baru menekannya
+     | membaca itu sebagai layar rusak, tepat saat ia membacakan nomor
+     | rekening lewat telepon.
+     |
+     | Yang menahannya kata terpanjang yang IKUT DIRENDER tapi tak terlihat,
+     | menumpuk di petak grid yang sama. Lebarnya ditentukan peramban.
+     | min-width yang ditebak akan basi begitu font atau kata gantinya
+     | berubah, dan basinya baru ketahuan saat ada yang menekan tombolnya.
+     |
+     | Terukur sesudahnya: lebar tombol 84px pada KEDUA keadaan, dan
+     | posisi atasnya tidak bergeser satu piksel pun di 390/768/1280.
+     */
+    foreach (['sewa-baru', 'bantu-bayar'] as $layar) {
+        $isi = file_get_contents(
+            resource_path("views/livewire/pages/admin/orcha/penyewaan/{$layar}.blade.php")
+        );
+
+        $tanpaKomentar = preg_replace('/\{\{--.*?--\}\}/s', '', $isi);
+
+        expect($tanpaKomentar)
+            ->toContain('<span class="sw-salin-kata">')
+            // aria-hidden: pembaca layar tidak boleh mendengar kata itu dua kali.
+            ->toContain('<span class="sw-salin-ukur" aria-hidden="true">Tersalin</span>');
+    }
+
+    $gaya = sumberGayaBayar();
+
+    // Bertumpuk di SATU petak, bukan bersebelahan — bersebelahan justru
+    // menggandakan lebarnya, persis kebalikan dari yang dicari.
+    expect($gaya)->toMatch('/\.sw-bayar-blok \.sw-salin-kata\s*\{[^}]*display:\s*grid/s')
+        ->toMatch('/\.sw-bayar-blok \.sw-salin-kata > \*\s*\{[^}]*grid-area:\s*1 \/ 1/s')
+        /*
+         | visibility:hidden, BUKAN display:none. display:none membuatnya
+         | berhenti menempati ruang — dan ruang itulah satu-satunya alasan ia
+         | ada. Kekeliruan yang mudah sekali dilakukan orang berikutnya saat
+         | "merapikan" elemen yang tidak terlihat.
+         */
+        ->toMatch('/\.sw-bayar-blok \.sw-salin-ukur\s*\{[^}]*visibility:\s*hidden/s')
+        ->not->toMatch('/\.sw-bayar-blok \.sw-salin-ukur\s*\{[^}]*display:\s*none/s')
+        // Labelnya sendiri juga tidak boleh pecah dua baris.
+        ->toMatch('/\.sw-bayar-blok \.sw-salin\s*\{[^}]*white-space:\s*nowrap/s');
 });

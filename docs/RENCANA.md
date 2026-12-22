@@ -1437,3 +1437,36 @@ rekening lewat telepon.
   origin yang sama dengan URL aset di dalamnya. Dibuka lewat 127.0.0.1 sementara asetnya
   tertulis localhost, lima berkas gagal dimuat karena CORS dan seluruh barisnya ditandai
   TIDAK SAH — angkanya tetap tujuh nol, jadi tanpa tanda itu ia akan lolos sebagai bersih.
+
+## Tombol "Salin" tidak lagi pindah baris saat ditekan
+
+[SELESAI 22 Des 2026] Dilaporkan pemilik proyek: "ketika di klik salin button tulisan
+salin nya kenapa jadi turun ke bawah?". Dua sebab, keduanya terukur — bukan satu.
+
+1. **Labelnya melebarkan tombolnya.** "Salin" jadi "Tersalin" menambah tiga huruf;
+   `.sw-rek-nomor-baris` memakai `flex-wrap`, jadi tombol yang melewati batas turun ke
+   baris sendiri lalu menempel kanan karena `margin-left: auto`. Yang baru menekannya
+   membaca itu sebagai layar rusak, tepat saat ia membacakan nomor rekening lewat
+   telepon.
+   Perbaikannya: kata terpanjang IKUT DIRENDER tapi tak terlihat, menumpuk di petak grid
+   yang sama (`.sw-salin-kata` + `.sw-salin-ukur`, `visibility: hidden` — bukan
+   `display: none`, yang justru menghapus ruang yang jadi satu-satunya alasan ia ada).
+   Lebarnya diukur peramban; `min-width` yang ditebak akan basi begitu font atau kata
+   gantinya berubah, dan basinya baru ketahuan saat ada yang menekan tombolnya lagi.
+   Terukur: lebar 84px pada KEDUA keadaan, posisi atas tidak bergeser satu piksel pun di
+   390/768/1280.
+
+2. **Slipnya kurang 7px.** Dengan lebar tombol yang kini tetap, pengukuran menunjukkan
+   barisnya 270px sementara nomor (185) + gap (8) + tombol (84) butuh 277px — jadi di
+   ≥768px tombolnya SELALU di baris bawah, bukan hanya sesudah ditekan. Kolom slip
+   dilebarkan 19rem → 20rem: selisihnya jadi 9px, bukan 1px, jadi ia tidak kembali
+   membungkus begitu nomor rekeningnya bertambah satu digit.
+   Terukur sesudahnya: `turun=false` di 768 dan 1280 pada layar Catat Sewa maupun
+   Bantu bayar; dua belas pengukuran tujuh angka BERSIH.
+
+   Penjaga `slip rekening tidak melebar` ikut diubah supaya TIDAK mengunci angkanya,
+   hanya menuntut dua lajur dan lebar ≥20rem. Penjaga yang mengunci satu angka memaksa
+   orang berikutnya menyuntingnya tanpa tahu kenapa angkanya begitu.
+
+   Uji mutasi: `visibility: hidden` diganti `display: none` → penjaga merah; dipulihkan
+   → hijau.
