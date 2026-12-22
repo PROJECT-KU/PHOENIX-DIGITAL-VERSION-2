@@ -222,6 +222,78 @@ test('tulis pratinjau layar sewa lainnya', function (string $nama, string $alama
     'serah terima' => ['serah', '/admin/orcha/penyewaan/5/serah-terima'],
 ]);
 
+test('tulis pratinjau pita unit bertabrakan', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    /*
+     | Keadaan yang belum pernah diukur sama sekali: pita peringatan di atas
+     | borang. Ia hanya terbit kalau cek-bentrok menjawab bentrok, jadi tidak
+     | ada URL yang merendernya — badan komponennya ditukar ke dalam halaman
+     | penuh, sama seperti kartu tuntas.
+     */
+    Http::fake([
+        '*/penyewaan/cek-bentrok*' => Http::response(['data' => [
+            'bentrok' => true, 'jumlah' => 1, 'estimasi' => 700000,
+            'rincian' => [['label' => 'Tarif sewa', 'keterangan' => 'Rp 350.000 × 2 hari', 'jumlah' => 700000]],
+            'pesanan' => [[
+                'kode' => 'SK-2212-HFMC6X', 'nama' => 'Pak Hadi', 'status' => 'baru',
+                'status_label' => 'Baru', 'mulai' => '2026-12-22 08:00',
+                'selesai' => '2026-12-24 08:00',
+            ]],
+        ]]),
+        '*/kendaraan*' => Http::response(['data' => [
+            ['id' => 1, 'nama' => 'Toyota Avanza', 'sebutan' => 'Avanza (matic)', 'kapasitas' => 6,
+                'jenis_label' => 'Mobil keluarga', 'lepas_kunci' => true,
+                'lepas_kunci_label' => 'Boleh lepas kunci', 'sopir_label' => 'Sopir opsional',
+                'transmisi_tersedia' => ['Manual', 'Matic'],
+                'tarif' => ['jam' => 55000, '12jam' => 280000, 'hari' => 350000,
+                    'luar_kota' => 500000, 'sopir_per_hari' => 150000]],
+        ]]),
+        '*/rujukan*' => Http::response(['data' => [
+            'status_penyewaan' => ['baru' => 'Baru', 'dp_masuk' => 'DP masuk'],
+            'satuan_sewa' => [
+                'hari' => ['label' => 'Per hari (24 jam)', 'satuan' => 'hari', 'maks' => 30],
+            ],
+        ]]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $isi = fn () => Livewire::actingAs(adminPeserta())
+        ->test(\App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaSewaBaru::class);
+
+    $tutup = $isi();
+    $buka = $isi()->set('unitId', '1')->set('tanggalMulai', '2026-12-22');
+
+    expect($buka->get('bentrok'))->not->toBeEmpty();
+
+    $penuh = $this->actingAs(adminPeserta())
+        ->get('/admin/orcha/penyewaan/baru')->assertOk()->getContent();
+
+    expect($penuh)->toContain('livewire.js');
+
+    $dir = public_path('pratinjau');
+    is_dir($dir) || mkdir($dir, 0775, true);
+
+    file_put_contents(
+        $dir.'/sewa-bentrok.html',
+        str_replace(
+            'http://localhost/',
+            rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
+            sdTukarKomponen($penuh, $tutup->html(), $buka->html())
+        )
+    );
+
+    // Pitanya harus BENAR-BENAR ada — tangkapan tanpa pita tetap terukur
+    // bersih, karena tidak ada apa pun untuk diukur.
+    expect(file_get_contents($dir.'/sewa-bentrok.html'))
+        ->toContain('SK-2212-HFMC6X')
+        // Dan tanggalnya terbaca orang, bukan terbaca mesin.
+        ->toContain('22 Des 2026, 08:00')
+        ->not->toContain('2026-12-22 08:00');
+});
+
 test('tulis pratinjau kartu tuntas beserta Bantu bayar', function (string $cara) {
     if (! env('PRATINJAU')) {
         $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');

@@ -280,6 +280,17 @@ Catat Sewa Kendaraan || lemon
             font-size: 1.1rem; color: #0284c7;
         }
         .sw-baru .sw-bantu-cara b { display: block; font-size: .88rem; line-height: 1.5; }
+
+        /* Aturan yang SAMA untuk ikon pita peringatan, dan bukan kebetulan ia
+           butuh: pita juga rata-atas, ikonnya juga lebih besar daripada baris
+           pertamanya. Terukur 3,3px terlalu tinggi, dan ditemukan oleh
+           tests/browser/periksa-ikon-sejajar.js — bukan oleh mata, bukan oleh
+           tujuh angka. Tingginya dari .orcha-alasan: font-size .84rem,
+           line-height 1.5. */
+        .sw-baru .orcha-alasan.d-flex > i {
+            flex: 0 0 auto; display: flex; align-items: center;
+            height: calc(.84rem * 1.5);
+        }
         .sw-baru .sw-bantu-cara small { display: block; font-size: .78rem; color: var(--dsb-redup); }
 
         .sw-baru .sw-bantu-panel {
@@ -393,8 +404,16 @@ Catat Sewa Kendaraan || lemon
                 </div>
             </header>
 
+            {{-- .dsb-bagian, bukan margin bikinan sendiri.
+
+                 .orcha-alasan tidak membawa jarak bawah sama sekali, jadi pita
+                 ini menempel pada kartu di bawahnya — terbaca seolah pita dan
+                 kartu itu satu benda. Angkanya diambil dari irama antar-seksi
+                 yang sudah dipakai seluruh layar ini; jarak yang diketik
+                 sendiri di sini akan berbeda tipis dari tetangganya dan
+                 perbedaan tipis itulah yang terbaca "kurang rapi". --}}
             @if ($galat)
-                <div class="orcha-alasan orcha-alasan-tinggi">
+                <div class="orcha-alasan orcha-alasan-tinggi dsb-bagian">
                     <i class="bi bi-exclamation-triangle-fill"></i> {{ $galat }}
                 </div>
             @endif
@@ -410,7 +429,7 @@ Catat Sewa Kendaraan || lemon
                  Kuning, bukan merah: merah dipakai untuk yang tidak bisa
                  dilanjutkan, dan peringatan ini bisa. --}}
             @if ($bentrok)
-                <div class="orcha-alasan orcha-alasan-sedang d-flex gap-2 align-items-start">
+                <div class="orcha-alasan orcha-alasan-sedang dsb-bagian d-flex gap-2 align-items-start">
                     <i class="bi bi-calendar-x-fill"></i>
                     <div>
                         <strong>Unit ini sudah dipesan pada jam yang bertabrakan.</strong>
@@ -419,7 +438,14 @@ Catat Sewa Kendaraan || lemon
                                 <div>
                                     <b>{{ $lain['kode'] }}</b> — {{ $lain['nama'] }}
                                     ({{ $lain['status_label'] ?? $lain['status'] }}),
-                                    {{ $lain['mulai'] }} sampai {{ $lain['selesai'] }}
+                                    {{-- "2026-12-22 08:00" adalah tanggal yang dibaca MESIN.
+                                         Layar yang sama menulis "12 Maret 2027, 08:00" di
+                                         kartu tuntas dan panel perkiraan; dua bentuk tanggal
+                                         dalam satu layar membuat yang membacanya berhenti
+                                         sejenak tiap kali, dan di pita peringatan jeda itu
+                                         jatuh tepat saat ia sedang buru-buru. --}}
+                                    {{ $this->tanggalTerbaca($lain['mulai'] ?? null) }}
+                                    sampai {{ $this->tanggalTerbaca($lain['selesai'] ?? null) }}
                                 </div>
                             @endforeach
                             <div class="mt-1">

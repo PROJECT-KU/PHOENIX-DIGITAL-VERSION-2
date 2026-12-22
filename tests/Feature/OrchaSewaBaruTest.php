@@ -1005,6 +1005,93 @@ test('ikon jam tidak ditinggal sendirian saat tenggatnya membungkus', function (
         ->and($sumber)->toMatch('/\.sw-baru \.sw-tenggat span\s*\{[^}]*flex:\s*1 1 auto/s');
 });
 
+test('pita peringatan berjarak dari kartu di bawahnya', function () {
+    /*
+     | .orcha-alasan tidak membawa jarak bawah sama sekali, jadi pitanya
+     | menempel pada kartu berikutnya — terukur 0px, dan terbaca seolah pita
+     | dan kartu itu satu benda. Dilaporkan pemilik proyek.
+     |
+     | Angkanya TIDAK diketik sendiri: .dsb-bagian adalah irama antar-seksi
+     | yang sudah dipakai seluruh layar ini. Jarak bikinan sendiri akan
+     | berbeda tipis dari tetangganya, dan perbedaan tipis itulah yang
+     | terbaca "kurang rapi" tanpa bisa ditunjuk apa.
+     |
+     | Terukur 20px di 390 dan 32px di 1280, dari 0px.
+     */
+    $sumber = file_get_contents(
+        resource_path('views/livewire/pages/admin/orcha/penyewaan/sewa-baru.blade.php')
+    );
+
+    expect($sumber)->toContain('orcha-alasan orcha-alasan-sedang dsb-bagian')
+        ->and($sumber)->toContain('orcha-alasan orcha-alasan-tinggi dsb-bagian');
+
+    // Dan ikonnya sejajar dengan baris pertama kalimatnya — pita juga
+    // rata-atas, dan ikonnya juga lebih besar. Terukur 3,3px terlalu tinggi,
+    // ditemukan periksa-ikon-sejajar.js, bukan mata.
+    expect($sumber)->toMatch('/\.sw-baru \.orcha-alasan\.d-flex > i\s*\{[^}]*height:\s*calc\(\.84rem \* 1\.5\)/s');
+});
+
+test('tanggal di pita bentrok dibaca orang, bukan dibaca mesin', function () {
+    /*
+     | Layar yang sama menulis "12 Maret 2027, 08:00" di kartu tuntas dan
+     | panel perkiraan. Dua bentuk tanggal dalam satu layar membuat yang
+     | membacanya berhenti sejenak tiap kali — dan di pita peringatan jeda itu
+     | jatuh tepat saat ia sedang buru-buru.
+     */
+    sewaBaruSetel();
+
+    Http::fake([
+        '*/api/v1/rujukan*' => Http::response(sewaBaruSatuan()),
+        '*/api/v1/kendaraan*' => Http::response(['data' => [sewaBaruUnit()]], 200),
+        '*/api/v1/penyewaan/cek-bentrok*' => Http::response(['data' => [
+            'bentrok' => true, 'jumlah' => 1,
+            'pesanan' => [[
+                'kode' => 'SK-2212-HFMC6X', 'nama' => 'Pak Hadi',
+                'status' => 'baru', 'status_label' => 'Baru',
+                'mulai' => '2026-12-22 08:00', 'selesai' => '2026-12-24 08:00',
+            ]],
+        ]]),
+    ]);
+
+    Livewire::actingAs(sewaBaruOrang())->test(OrchaSewaBaru::class)
+        ->set('unitId', '7')
+        ->set('tanggalMulai', '2026-12-22')
+        ->assertSee('22 Des 2026, 08:00')
+        ->assertSee('24 Des 2026, 08:00')
+        ->assertDontSee('2026-12-22 08:00');
+});
+
+test('tanggal yang tidak bisa diurai TIDAK mematikan layarnya', function () {
+    /*
+     | Pita peringatan yang melempar kekecualian membuat SELURUH layar mati,
+     | dan yang hilang bukan cuma peringatannya melainkan borang yang sedang
+     | diisi admin. Satu tanggal berbentuk aneh jauh lebih murah daripada itu.
+     */
+    sewaBaruSetel();
+
+    Http::fake([
+        '*/api/v1/rujukan*' => Http::response(sewaBaruSatuan()),
+        '*/api/v1/kendaraan*' => Http::response(['data' => [sewaBaruUnit()]], 200),
+        '*/api/v1/penyewaan/cek-bentrok*' => Http::response(['data' => [
+            'bentrok' => true, 'jumlah' => 1,
+            'pesanan' => [[
+                'kode' => 'SK-0001', 'nama' => 'Pak Hadi',
+                'status' => 'baru', 'status_label' => 'Baru',
+                'mulai' => 'entah kapan', 'selesai' => null,
+            ]],
+        ]]),
+    ]);
+
+    Livewire::actingAs(sewaBaruOrang())->test(OrchaSewaBaru::class)
+        ->set('unitId', '7')
+        ->set('tanggalMulai', '2026-12-22')
+        ->assertOk()
+        // Dipulangkan apa adanya, dan yang kosong jadi penanda — bukan petak
+        // hampa yang terbaca sebagai data yang hilang.
+        ->assertSee('entah kapan')
+        ->assertSee('SK-0001');
+});
+
 test('ikon jalur bayar sejajar dengan baris pertama judulnya', function () {
     /*
      | Ikonnya lebih besar daripada judulnya, jadi kotak barisnya lebih tinggi

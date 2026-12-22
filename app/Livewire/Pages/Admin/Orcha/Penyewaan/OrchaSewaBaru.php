@@ -682,6 +682,27 @@ class OrchaSewaBaru extends Component
         return implode("\n", $baris);
     }
 
+    /**
+     * Tanggal yang dibaca ORANG.
+     *
+     * Dipulangkan apa adanya kalau tidak bisa diurai: pita peringatan yang
+     * melempar kekecualian membuat SELURUH layar mati, dan yang hilang bukan
+     * cuma peringatannya melainkan borang yang sedang diisi admin. Satu
+     * tanggal berbentuk aneh jauh lebih murah daripada itu.
+     */
+    public function tanggalTerbaca(?string $waktu): string
+    {
+        if (! $waktu) {
+            return '—';
+        }
+
+        try {
+            return \Carbon\Carbon::parse($waktu)->locale('id')->translatedFormat('j M Y, H:i');
+        } catch (\Throwable) {
+            return $waktu;
+        }
+    }
+
     public function tautanWa(string $pesan): string
     {
         return TautanWa::kirim($this->hasil['whatsapp'] ?? null, $pesan);
