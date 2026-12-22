@@ -1074,3 +1074,22 @@ tidak, sementara layar Catat Sewa sudah memeriksanya.
 admin tetap harus membuka mutasi rekening lalu mencatat pembayarannya sendiri di
 halaman rincian. Itu memang bentuk yang disepakati putaran ini (DOKU-lah jalan yang
 tercatat sendiri), dicatat di sini supaya tidak disangka kelupaan.
+
+## Alat baru: ikon yang tidak sejajar dengan baris pertama teksnya
+
+[CATATAN] tests/browser/periksa-ikon-sejajar.js — mengukur selisih pusat tegak kotak
+ikon terhadap baris PERTAMA teks di sebelahnya, pada baris yang menyatakan dirinya
+rata-atas. Tujuh angka periksa-rapi.js buta terhadapnya: tidak ada yang tertimpa,
+kosong, maupun menggulir — ikonnya cuma turun satu-dua piksel, dan yang melihatnya
+bilang "kurang rapi" tanpa bisa menunjuk apa. Dilaporkan pemilik proyek, bukan
+tertangkap alat.
+  Dua jebakan yang SUDAH menggigit saat alat ini dibuat, keduanya membuatnya lulus
+  hampa:
+  1. align-items: center yang labelnya DUA baris memang menengahkan ikonnya, dan itu
+     benar. Versi pertama menuduh menu sidebar "Bagian Pemeriksaan" turun 11,8px.
+  2. Chrome menghitung `align-items: flex-start` menjadi **"flow-start"**, bukan
+     "flex-start". Versi kedua hanya menerima dua nama pertama, jadi ia melaporkan 0
+     untuk keadaan yang CACAT — mutasi yang mengembalikan cacatnya tetap hijau.
+     Ketahuan hanya karena mutasinya benar-benar dijalankan.
+  Baris pertama teks diukur lewat Range + getClientRects(), bukan kotak elemennya:
+  pada teks dua baris kotak elemen memberi pusat BLOK, bukan pusat baris pertama.

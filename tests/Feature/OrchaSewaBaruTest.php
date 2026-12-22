@@ -1005,6 +1005,33 @@ test('ikon jam tidak ditinggal sendirian saat tenggatnya membungkus', function (
         ->and($sumber)->toMatch('/\.sw-baru \.sw-tenggat span\s*\{[^}]*flex:\s*1 1 auto/s');
 });
 
+test('ikon jalur bayar sejajar dengan baris pertama judulnya', function () {
+    /*
+     | Ikonnya lebih besar daripada judulnya, jadi kotak barisnya lebih tinggi
+     | — dan karena kedua kotak mulai dari atas yang sama (align-items:
+     | flex-start), pusat GAMBAR ikonnya jatuh lebih tinggi daripada pusat
+     | judulnya. Terukur 1,8px, dan terlihat: ikonnya seperti melayang di
+     | antara judul dan keterangannya. Dilaporkan pemilik proyek.
+     |
+     | Yang menutupnya: kotak ikon setinggi SATU baris judul, isinya
+     | ditengahkan di dalamnya. Dua pusat yang dihitung dari tinggi yang sama
+     | tidak bisa berselisih — karena itu line-height judulnya ditulis
+     | EKSPLISIT; diwariskan, angka di sini menebak.
+     |
+     | Terukur 0 dengan tests/browser/periksa-ikon-sejajar.js; tujuh angka
+     | periksa-rapi.js buta terhadapnya — tidak ada yang tertimpa, kosong,
+     | maupun menggulir.
+     */
+    $sumber = file_get_contents(
+        resource_path('views/livewire/pages/admin/orcha/penyewaan/sewa-baru.blade.php')
+    );
+
+    expect($sumber)->toMatch('/\.sw-baru \.sw-bantu-cara i\s*\{[^}]*align-items:\s*center/s')
+        ->and($sumber)->toMatch('/\.sw-baru \.sw-bantu-cara i\s*\{[^}]*height:\s*calc\(\.88rem \* 1\.5\)/s')
+        // Tanpa yang satu ini tingginya di atas cuma angka yang kebetulan.
+        ->and($sumber)->toMatch('/\.sw-baru \.sw-bantu-cara b\s*\{[^}]*line-height:\s*1\.5/s');
+});
+
 test('catatan memanjang mengisi sisa tinggi kartu penyewa', function () {
     /*
      | Kartu Penyewa lebih pendek daripada Unit & Jadwal di sebelahnya, dan

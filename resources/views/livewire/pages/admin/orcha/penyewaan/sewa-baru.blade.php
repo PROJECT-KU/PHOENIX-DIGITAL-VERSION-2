@@ -261,8 +261,25 @@ Catat Sewa Kendaraan || lemon
         }
         .sw-baru .sw-bantu-cara:hover { border-color: #cbd5e1; }
         .sw-baru .sw-bantu-cara.is-pilih { border-color: #bae6fd; background: #f0f9ff; }
-        .sw-baru .sw-bantu-cara i { font-size: 1.1rem; color: #0284c7; line-height: 1.4; }
-        .sw-baru .sw-bantu-cara b { display: block; font-size: .88rem; }
+        /* Ikon SEJAJAR dengan baris pertama judulnya, bukan dengan seluruh
+           blok dua baris.
+
+           Ikonnya lebih besar daripada judulnya, jadi kotak barisnya sendiri
+           lebih tinggi — dan karena kedua kotak dimulai dari atas yang sama
+           (align-items: flex-start), pusat gambar ikon jatuh lebih RENDAH
+           daripada pusat judulnya. Terukur 2,7px, dan terlihat: ikonnya
+           seperti melayang di antara judul dan keterangannya.
+
+           Caranya: kotak ikonnya setinggi SATU baris judul, isinya ditengahkan
+           di dalam kotak itu. Dua pusat yang dihitung dari tinggi yang sama
+           tidak bisa berselisih. Karena itu line-height judulnya ditulis
+           EKSPLISIT — kalau diwariskan, angka yang dipakai di sini menebak. */
+        .sw-baru .sw-bantu-cara i {
+            flex: 0 0 auto; display: flex; align-items: center;
+            height: calc(.88rem * 1.5);
+            font-size: 1.1rem; color: #0284c7;
+        }
+        .sw-baru .sw-bantu-cara b { display: block; font-size: .88rem; line-height: 1.5; }
         .sw-baru .sw-bantu-cara small { display: block; font-size: .78rem; color: var(--dsb-redup); }
 
         .sw-baru .sw-bantu-panel {
