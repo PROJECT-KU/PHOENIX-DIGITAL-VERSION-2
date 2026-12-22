@@ -203,6 +203,16 @@ test('tulis pratinjau kartu vendor dengan pilihan vendornya', function (string $
         // dengan tenang lalu dilaporkan BERSIH.
         ->and($isi)->toContain('Vendor yang punya unit ini');
 
+    // Dan isi yang MEMBEDAKAN kedua keadaan — judulnya sendiri kini terbit
+    // di keduanya, jadi ia tidak lagi membuktikan yang mana yang tergambar.
+    //
+    // Nama vendor baris pertama dipakai sebagai penandanya, bukan "Bayar ke
+    // vendor": petak angka itu TIDAK ada pada baris riwayat, jadi penjaga
+    // yang memakainya merah untuk tangkapan yang sebenarnya benar.
+    $pilihan === []
+        ? expect($isi)->toContain('belum pernah disewa lewat vendor mana pun')
+        : expect($isi)->toContain($pilihan[0]['nama']);
+
     $dir = public_path('pratinjau');
     is_dir($dir) || mkdir($dir, 0775, true);
 
@@ -251,6 +261,15 @@ test('tulis pratinjau kartu vendor dengan pilihan vendornya', function (string $
             'sudah_ditanya' => null, 'sudah_ditanya_label' => null,
         ],
     ]],
+    /*
+     | KOSONG — dan ini keadaan yang paling sering dilihat orang, bukan yang
+     | paling jarang: pada pemasangan baru daftar harga vendor masih nol, jadi
+     | inilah yang terbit di layar pertama kali. Dulu panelnya tidak terbit
+     | sama sekali di sini, dan yang terlihat admin cuma kartu tanpa pilihan —
+     | yang dibacanya sebagai fitur yang tidak jalan. Diukur supaya kalimat
+     | penjelasnya tidak meninggalkan lubang.
+     */
+    'belum ada yang punya unitnya' => ['pilih-vendor-kosong', []],
 ]);
 
 test('tulis pratinjau layar sewa lainnya', function (string $nama, string $alamat) {

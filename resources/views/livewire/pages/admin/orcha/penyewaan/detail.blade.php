@@ -1471,13 +1471,24 @@ Detail Sewa Kendaraan || lemon
                                     <label class="dsb-label">Vendor pemasok unit</label>
                                     <select class="dsb-isian" wire:model="vendorId">
                                         <option value="" @selected($this->vendorId === '')>— belum ditentukan —</option>
-                                        {{-- Dikelompokkan, bukan disaring: vendor transportasi
-                                             yang jenisnya terlanjur diisi "Lainnya" tetap bisa
-                                             dipilih, cuma tidak lagi berebut tempat dengan yang
-                                             memang armada. --}}
+                                        {{-- TIDAK lagi dikelompokkan "armada" lawan "lain".
+
+                                             Pengelompokan itu lahir saat daftarnya masih satu
+                                             tabel dengan vendor RAB — katering, tiket masuk, dan
+                                             asuransi berebut tempat dengan pemilik armada. Sejak
+                                             vendor sewa dipisah (22 Des 2026) seluruh isinya
+                                             pemilik armada, jadi optgroup "Vendor lain" menamai
+                                             mereka dengan sebutan yang salah.
+
+                                             Dan ia sudah RUSAK diam-diam: daftarVendorOrcha()
+                                             tidak lagi mengirim kunci `armada`, sehingga
+                                             where('armada', true) selalu kosong dan
+                                             where('armada', false) menampung semuanya hanya
+                                             karena null == false pada perbandingan longgar.
+                                             Satu perbandingan yang diperketat, dan SELURUH opsi
+                                             vendor lenyap tanpa satu pun galat. --}}
                                         @php
-                                            $vArmada = collect($daftarVendor)->where('armada', true);
-                                            $vLain = collect($daftarVendor)->where('armada', false);
+                                            $vSemua = collect($daftarVendor);
 
                                             /*
                                              | Rekam jejak di teks opsinya sendiri.
@@ -1528,31 +1539,51 @@ Detail Sewa Kendaraan || lemon
                                              */
                                             $lumpuh = fn (array $v): bool => ! ($v['aktif'] ?? true)
                                                 && (string) $this->vendorId !== (string) $v['id'];
+
+                                            /*
+                                             | Berapa unit yang terdaftar padanya.
+                                             |
+                                             | Nol berarti vendor itu tidak akan pernah muncul di
+                                             | "Vendor yang punya unit ini" di bawah — ia masih
+                                             | bisa dipilih di sini, tetapi harganya belum
+                                             | diketahui aplikasi, jadi modalnya harus diketik
+                                             | tangan. Disebut di teks opsinya supaya pilihan itu
+                                             | dibuat sadar, bukan ditemukan belakangan sebagai
+                                             | kartu pilihan vendor yang tetap kosong.
+                                             */
+                                            $unitVendor = function (array $v): string {
+                                                $unit = $v['unit'] ?? null;
+
+                                                if ($unit === null) {
+                                                    return '';
+                                                }
+
+                                                return $unit === 0
+                                                    ? ' · belum ada harga unit'
+                                                    : ' · '.$unit.' unit berharga';
+                                            };
                                         @endphp
-                                        @if ($vArmada->isNotEmpty())
-                                            <optgroup label="Vendor armada">
-                                                @foreach ($vArmada as $v)
-                                                    <option value="{{ $v['id'] }}" @selected((string) $this->vendorId === (string) $v['id']) @disabled($lumpuh($v))>
-                                                        {{ $v['nama'] }}{{ ($v['aktif'] ?? true) ? '' : ' (nonaktif)' }}{{ $jejakVendor($v) }}
-                                                    </option>
-                                                @endforeach
-                                            </optgroup>
-                                        @endif
-                                        @if ($vLain->isNotEmpty())
-                                            <optgroup label="Vendor lain">
-                                                @foreach ($vLain as $v)
-                                                    <option value="{{ $v['id'] }}" @selected((string) $this->vendorId === (string) $v['id']) @disabled($lumpuh($v))>
-                                                        {{ $v['nama'] }}{{ ! empty($v['jenis']) ? ' · '.$v['jenis'] : '' }}{{ ($v['aktif'] ?? true) ? '' : ' (nonaktif)' }}{{ $jejakVendor($v) }}
-                                                    </option>
-                                                @endforeach
-                                            </optgroup>
-                                        @endif
+                                        @foreach ($vSemua as $v)
+                                            <option value="{{ $v['id'] }}" @selected((string) $this->vendorId === (string) $v['id']) @disabled($lumpuh($v))>
+                                                {{ $v['nama'] }}{{ ($v['aktif'] ?? true) ? '' : ' (nonaktif)' }}{{ $unitVendor($v) }}{{ $jejakVendor($v) }}
+                                            </option>
+                                        @endforeach
                                     </select>
+                                    {{-- Menunjuk menu VENDOR SEWA, bukan menu Vendor.
+
+                                         Sejak kedua daftar dipisah, menambahkan vendor di menu
+                                         Vendor tidak akan pernah memunculkannya di kotak ini —
+                                         itu daftar katering, tiket, dan asuransi untuk paket
+                                         wisata. Petunjuk yang menyuruh ke sana membuat admin
+                                         mengerjakan sesuatu yang tidak bisa berhasil, lalu
+                                         menyimpulkan kotak pilih ini yang rusak. --}}
                                     <div class="sw-bantu">
-                                        Angka di samping nama = rekam jejaknya di sewa kendaraan:
-                                        berapa kali dipakai dan untungnya berapa persen. Pesanan
-                                        yang batal tidak ikut dihitung.
-                                        Belum ada di daftar? Tambahkan dulu lewat menu Vendor.
+                                        Angka di samping nama = berapa unit yang harganya sudah
+                                        didaftarkan, lalu rekam jejaknya di sewa kendaraan: berapa
+                                        kali dipakai dan untungnya berapa persen. Pesanan yang
+                                        batal tidak ikut dihitung.
+                                        Belum ada di daftar? Tambahkan dulu di
+                                        <a href="{{ route('admin.orcha.vendor-sewa') }}" wire:navigate>Vendor Sewa</a>.
                                     </div>
                                 </div>
 
@@ -1858,6 +1889,27 @@ Detail Sewa Kendaraan || lemon
                                                 </div>
                                             </div>
                                         @endforeach
+                                    </div>
+                                </div>
+                            @else
+                                {{-- Kekosongan yang MENJELASKAN dirinya.
+
+                                     Panel ini hanya terbit kalau ada vendor yang harganya
+                                     terdaftar untuk unit ini, atau yang pernah dipakai untuk
+                                     unit ini. Keduanya kosong pada pemasangan yang baru — dan
+                                     tanpa kalimat ini yang terlihat admin cuma kartu tanpa
+                                     pilihan, yang dibacanya sebagai fitur yang tidak jalan.
+                                     Pertanyaan itu benar-benar diajukan. --}}
+                                <div class="sw-vdr-blok">
+                                    <div class="sw-vdr-kepala">
+                                        <strong>Vendor yang punya unit ini</strong>
+                                        <span class="sw-vdr-ket">
+                                            Belum ada satu pun vendor yang harganya terdaftar untuk unit ini,
+                                            dan unit ini juga belum pernah disewa lewat vendor mana pun.
+                                            Daftarkan vendornya beserta harga per unit di
+                                            <a href="{{ route('admin.orcha.vendor-sewa') }}" wire:navigate>Vendor Sewa</a>,
+                                            lalu modal dan untungnya terisi sendiri di sini.
+                                        </span>
                                     </div>
                                 </div>
                             @endif

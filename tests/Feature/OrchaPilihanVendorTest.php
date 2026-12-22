@@ -91,13 +91,107 @@ test('vendor yang punya unitnya terbit berikut harga dan untungnya', function ()
         ->and(strpos($isi, 'Vendor C'))->toBeLessThan(strpos($isi, 'Vendor B'));
 });
 
-test('panelnya tidak terbit sama sekali kalau tidak ada yang punya unitnya', function () {
+test('panel kosong MENJELASKAN dirinya dan menunjuk ke Vendor Sewa', function () {
     /*
-     | Kepala panel tanpa isi adalah kotak kosong — persis keluhan yang
-     | melahirkan putaran ini. Yang benar: panelnya tidak ada, dan notis
-     | "unitnya belum dicarikan" yang sudah berdiri di atasnya yang bicara.
+     | DIBALIK dari keputusan sebelumnya, karena keputusan itu salah di
+     | lapangan.
+     |
+     | Semula panelnya sengaja tidak terbit sama sekali saat kosong: kepala
+     | panel tanpa isi dianggap kotak kosong. Yang terjadi justru pertanyaan
+     | yang persis sama — "kenapa belum ada pilihannya?" — karena pada
+     | pemasangan baru daftar harga vendor memang masih nol, dan layar tidak
+     | mengatakan apa pun tentang itu. Kekosongan yang diam terbaca sebagai
+     | fitur yang tidak jalan.
+     |
+     | Yang benar: kosong boleh, asal menyebut SEBABNYA dan jalan keluarnya.
      */
-    expect(layarPiv([]))->not->toContain('Vendor yang punya unit ini');
+    $isi = layarPiv([]);
+
+    expect($isi)->toContain('Vendor yang punya unit ini')
+        ->and($isi)->toContain('belum pernah disewa lewat vendor mana pun')
+        // Tautannya ke Vendor Sewa, bukan ke daftar Vendor RAB.
+        ->and($isi)->toContain(route('admin.orcha.vendor-sewa'))
+        // Dan TIDAK ada kartu vendor satu pun — hanya penjelasannya.
+        ->and($isi)->not->toContain('Bayar ke vendor');
+});
+
+test('kotak pilih vendor merender opsinya tanpa bergantung kunci "armada" yang sudah tidak dikirim', function () {
+    /*
+     | Cacat yang lolos karena PHP memaafkan.
+     |
+     | Kotak pilih ini dulu dikelompokkan jadi optgroup "Vendor armada" dan
+     | "Vendor lain" lewat where('armada', true|false). Sejak vendor sewa
+     | dipisah, daftarVendorOrcha() tidak lagi mengirim kunci itu sama sekali
+     | — dan seluruh vendor jatuh ke "Vendor lain" HANYA karena null == false
+     | pada perbandingan longgar Collection::where().
+     |
+     | Jadi: namanya salah (semuanya pemilik armada), dan satu perbandingan
+     | yang diperketat akan melenyapkan SELURUH opsi vendor tanpa satu pun
+     | galat — kotak pilih yang cuma berisi "belum ditentukan", dan tidak ada
+     | pesanan yang bisa dicatat vendornya lagi.
+     */
+    Http::fake([
+        '*/penyewaan*' => Http::response(['data' => jvSewa([
+            'pilihan_vendor' => [], 'milik_sendiri' => false, 'vendor' => null,
+            'vendor_ditentukan' => false, 'penawaran' => [], 'penawaran_menunggu' => 0,
+            'modal' => null, 'rincian_modal' => [], 'untung' => null,
+            'margin_persen' => null, 'saran_modal' => null,
+        ])]),
+        // Bentuk baris PERSIS seperti /vendor-sewa memulangkannya: tidak ada
+        // `armada`, tidak ada `jenis`.
+        '*/vendor-sewa*' => Http::response([
+            'data' => [
+                ['id' => 11, 'nama' => 'PO Sumber Jaya', 'kontak' => '0812', 'provinsi' => 'DIY',
+                    'aktif' => true, 'jumlah_unit' => 2, 'sewa_pesanan' => 3, 'sewa_margin_persen' => 24.5],
+                ['id' => 12, 'nama' => 'Sewa Mandiri', 'kontak' => null, 'provinsi' => null,
+                    'aktif' => true, 'jumlah_unit' => 0, 'sewa_pesanan' => 0, 'sewa_margin_persen' => null],
+            ],
+            'meta' => ['total' => 2],
+        ]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $isi = Livewire::actingAs(jvAdmin())
+        ->test(App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaBorangVendor')
+        ->html();
+
+    expect($isi)->toContain('PO Sumber Jaya')
+        ->and($isi)->toContain('Sewa Mandiri')
+        // Sebutan yang salah itu sudah tidak dipakai.
+        ->and($isi)->not->toContain('Vendor lain')
+        // Berapa unit yang harganya terdaftar ikut disebut: nol berarti
+        // vendor itu tidak akan pernah muncul di panel pilihan vendor, dan
+        // modalnya harus diketik tangan.
+        ->and($isi)->toContain('2 unit berharga')
+        ->and($isi)->toContain('belum ada harga unit');
+});
+
+test('petunjuk "belum ada di daftar" menunjuk Vendor Sewa, BUKAN menu Vendor RAB', function () {
+    /*
+     | Petunjuk yang menyuruh ke tempat yang salah lebih buruk daripada tidak
+     | ada petunjuk: admin mengerjakan sesuatu yang tidak bisa berhasil —
+     | menambah vendor di daftar katering/tiket/asuransi — lalu menyimpulkan
+     | kotak pilih ini yang rusak.
+     */
+    Http::fake([
+        '*/penyewaan*' => Http::response(['data' => jvSewa([
+            'pilihan_vendor' => [], 'milik_sendiri' => false, 'vendor' => null,
+            'vendor_ditentukan' => false, 'penawaran' => [], 'penawaran_menunggu' => 0,
+            'modal' => null, 'rincian_modal' => [], 'untung' => null,
+            'margin_persen' => null, 'saran_modal' => null,
+        ])]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $isi = Livewire::actingAs(jvAdmin())
+        ->test(App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaBorangVendor')
+        ->html();
+
+    expect($isi)->toContain('Tambahkan dulu di')
+        ->and($isi)->toContain(route('admin.orcha.vendor-sewa'))
+        ->and($isi)->not->toContain('lewat menu Vendor.');
 });
 
 test('unit milik sendiri tidak ditawari vendor sama sekali', function () {
