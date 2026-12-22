@@ -254,31 +254,59 @@ Catat Sewa Kendaraan || lemon
            angka yang pindah tempat tiap kali pilihannya berubah membuatnya
            berhenti di tengah kalimat untuk mencarinya lagi. */
         .sw-baru .sw-ditagih {
-            display: grid; gap: 12px; margin-top: 14px; align-items: end;
+            display: grid; gap: 12px 16px; margin-top: 14px;
         }
+        /*
+         | Kolom kanan DIPATOK lebarnya, tidak `auto`.
+         |
+         | Dengan `auto` lebarnya mengikuti isi kartunya, dan isi itu berubah
+         | tiap pilihan diganti — terukur di 1280: kotak pilihnya sendiri ikut
+         | bergoyang 470 → 542 → 479 px antara "Uang muka", "Sebagian", dan
+         | "Cicilan". Admin sedang membacakan angkanya lewat telepon sambil
+         | mengganti pilihan, dan kotak yang berpindah lebar tiap kali membuat
+         | matanya kehilangan tempat.
+         |
+         | align-items: stretch (bawaan) — kartu kanan setinggi kolom kirinya,
+         | jadi tidak ada sisa ruang menganga di bawahnya.
+         */
         @media (min-width: 768px) {
-            .sw-baru .sw-ditagih {
-                grid-template-columns: minmax(0, 1fr) auto;
-            }
+            .sw-baru .sw-ditagih { grid-template-columns: minmax(0, 1fr) 17rem; }
         }
-        .sw-baru .sw-ditagih-medan { min-width: 0; }
-        .sw-baru .sw-ditagih-medan .sw-bantu-sub { display: block; margin-top: 6px; }
+        .sw-baru .sw-ditagih-medan {
+            display: flex; flex-direction: column; gap: 7px; min-width: 0;
+        }
         .sw-baru .sw-ditagih-angka {
-            display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px;
-            padding: 10px 14px; border-radius: 12px;
-            border: 1px solid #bae6fd; background: #f0f9ff;
+            display: flex; flex-direction: column; justify-content: center; gap: 5px;
+            padding: 12px 16px; border-radius: 12px;
+            border: 1px solid #bae6fd; background: #f0f9ff; min-width: 0;
         }
         .sw-baru .sw-ditagih-label {
-            flex: 0 0 100%; font-size: .72rem; font-weight: 800;
+            display: flex; align-items: center; gap: 4px;
+            font-size: .72rem; font-weight: 800;
             letter-spacing: .05em; text-transform: uppercase; color: #075985;
         }
         /* tabular-nums: angkanya berubah tiap pilihan diganti, dan digit
            yang lebarnya berbeda membuat seluruh kotak bergoyang. */
         .sw-baru .sw-ditagih-angka b {
             font-size: 1.05rem; font-weight: 800; font-variant-numeric: tabular-nums;
+            line-height: 1.25;
         }
         .sw-baru .sw-ditagih-angka small { font-size: .76rem; color: #0c4a6e; }
-        .sw-baru .sw-ditagih-isian { margin-top: 12px; max-width: 22rem; }
+        .sw-baru .sw-ditagih-angka .orcha-rupiah { margin-top: 1px; }
+        .sw-baru .sw-ditagih-angka .dsb-isian { min-height: 38px; background: #fff; }
+        /*
+         | Keterangan mengambil SELURUH lebar, di bawah kedua kolom.
+         |
+         | Sebelumnya ia tinggal di dalam kolom kiri, sehingga kolom itu lebih
+         | tinggi daripada tetangganya dan kartu nominal tidak pernah bisa
+         | sejajar dengan kotak pilihnya. Di bawah keduanya, tinggi kedua
+         | kolom sama dan kalimatnya punya lebar penuh untuk dibaca.
+         */
+        .sw-baru .sw-ditagih-ket {
+            grid-column: 1 / -1; margin: 0;
+            font-size: .8rem; line-height: 1.5; color: var(--dsb-redup);
+        }
+        .sw-baru .sw-ditagih-ket + .sw-ditagih-ket { margin-top: -6px; }
 
         /* ===== Rencana cicilan ===== */
         .sw-baru .sw-cicilan {
@@ -701,44 +729,56 @@ Catat Sewa Kendaraan || lemon
                                                 </option>
                                             </select>
 
-                                            {{-- Alasan cicilan tidak ditawarkan DISEBUTKAN, bukan
-                                                 disembunyikan: penyewa di telepon baru saja
-                                                 menanyakannya, dan admin butuh kalimatnya sekarang. --}}
-                                            @if (! ($cicilan['boleh_diangsur'] ?? false) && ($cicilan['alasan'] ?? null))
-                                                <span class="sw-bantu-sub">Belum bisa dicicil — {{ $cicilan['alasan'] }}</span>
-                                            @endif
                                         </div>
 
                                         {{-- Angkanya DISEBUT, bukan cuma istilahnya. "Uang muka"
                                              tanpa nominal bukan uang muka, cuma istilah — dan yang
-                                             membacakannya lewat telepon harus menyebut angkanya. --}}
+                                             membacakannya lewat telepon harus menyebut angkanya.
+
+                                             Pada jenis "sebagian" kartu ini BERISI ISIANNYA,
+                                             bukan kalimat "sebutkan di bawah" yang menyuruh mata
+                                             turun ke medan terpisah. Medan terpisah itu selebar
+                                             22rem di blok selebar 834px — terukur 482px menganga
+                                             di kanannya — dan ia menambah satu baris untuk
+                                             menjawab pertanyaan yang kartunya sendiri ajukan. --}}
                                         <div class="sw-ditagih-angka">
-                                            <span class="sw-ditagih-label">Nominalnya</span>
-                                            <b>{{ $this->nominalDitagihTeks() }}</b>
-                                            @if ($bantuJenis === 'dp' && ($tagihan['total_teks'] ?? null))
-                                                <small>dari {{ $tagihan['total_teks'] }}</small>
+                                            <span class="sw-ditagih-label">
+                                                Nominalnya
+                                                @if ($bantuJenis === 'sebagian')
+                                                    <span class="dsb-wajib">*</span>
+                                                @endif
+                                            </span>
+
+                                            @if ($bantuJenis === 'sebagian')
+                                                <div class="orcha-rupiah">
+                                                    <label class="visually-hidden" for="sw-bantu-nominal">Berapa yang ditagih</label>
+                                                    <input id="sw-bantu-nominal" type="text" inputmode="numeric"
+                                                        class="dsb-isian @error('bantuNominal') is-galat @enderror"
+                                                        wire:model.blur="bantuNominal" value="{{ $bantuNominal }}"
+                                                        placeholder="mis. 250.000">
+                                                </div>
+                                                @error('bantuNominal')<span class="dsb-galat">{{ $message }}</span>@enderror
+                                            @else
+                                                <b>{{ $this->nominalDitagihTeks() }}</b>
+                                                @if ($bantuJenis === 'dp' && ($tagihan['total_teks'] ?? null))
+                                                    <small>dari {{ $tagihan['total_teks'] }}</small>
+                                                @endif
                                             @endif
                                         </div>
-                                    </div>
 
-                                    {{-- Nominal yang disebut admin sendiri. Di luar panel DOKU
-                                         karena jalur transfer pun memakainya: pesan WhatsApp-nya
-                                         menyebut angka ini. --}}
-                                    @if ($bantuJenis === 'sebagian')
-                                        <div class="sw-ditagih-isian">
-                                            <label class="dsb-label" for="sw-bantu-nominal">
-                                                Berapa yang ditagih <span class="dsb-wajib">*</span>
-                                            </label>
-                                            <div class="orcha-rupiah">
-                                                <input id="sw-bantu-nominal" type="text" inputmode="numeric"
-                                                    class="dsb-isian @error('bantuNominal') is-galat @enderror"
-                                                    wire:model.blur="bantuNominal" value="{{ $bantuNominal }}"
-                                                    placeholder="mis. 250.000">
-                                            </div>
-                                            @error('bantuNominal')<div class="dsb-galat">{{ $message }}</div>@enderror
-                                            <span class="sw-bantu-sub">Kode unik tetap ditambahkan Orcha di atas angka ini.</span>
-                                        </div>
-                                    @endif
+                                        {{-- Keterangan di baris sendiri, selebar kedua kolom.
+
+                                             Alasan cicilan tidak ditawarkan DISEBUTKAN, bukan
+                                             disembunyikan: penyewa di telepon baru saja
+                                             menanyakannya, dan admin butuh kalimatnya sekarang. --}}
+                                        @if (! ($cicilan['boleh_diangsur'] ?? false) && ($cicilan['alasan'] ?? null))
+                                            <p class="sw-ditagih-ket">Belum bisa dicicil — {{ $cicilan['alasan'] }}</p>
+                                        @endif
+
+                                        @if ($bantuJenis === 'sebagian')
+                                            <p class="sw-ditagih-ket">Kode unik tetap ditambahkan Orcha di atas angka ini.</p>
+                                        @endif
+                                    </div>
 
                                     {{-- ===== Rencana cicilan ===== --}}
                                     @if ($bantuJenis === 'cicilan')

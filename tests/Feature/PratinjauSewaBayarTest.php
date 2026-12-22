@@ -524,7 +524,16 @@ test('tulis pratinjau kartu tuntas beserta Bantu bayar', function (string $cara)
         ->set('tujuan', 'Borobudur')
         ->set('tanggalMulai', '2027-03-10')
         ->call('simpan')
-        ->call('pilihCara', $cara === 'cicilan' ? 'transfer' : $cara);
+        ->call('pilihCara', in_array($cara, ['cicilan', 'sebagian'], true) ? 'transfer' : $cara);
+
+    if ($cara === 'sebagian') {
+        /*
+         | Bentuk yang isian nominalnya terbit — satu-satunya jenis yang
+         | menambah medan ke blok "Yang ditagih", jadi satu-satunya yang bisa
+         | membuktikan medan itu tidak meninggalkan lubang di sebelahnya.
+         */
+        $buka->set('bantuJenis', 'sebagian');
+    }
 
     if ($cara === 'cicilan') {
         // Bentuk terpanjang blok "Yang ditagih": jadwal tiga terminnya
@@ -592,6 +601,11 @@ test('tulis pratinjau kartu tuntas beserta Bantu bayar', function (string $cara)
     } elseif ($cara === 'cicilan') {
         expect($berkas)->toContain('Rp 1.750.000')
             ->toContain('Cicilan ke-2');
+    } elseif ($cara === 'sebagian') {
+        expect($berkas)->toContain('sw-bantu-nominal')
+            // Isiannya hidup DI DALAM kartu nominal, bukan di medan terpisah
+            // di bawahnya — penandanya kelas kartu itu, bukan labelnya.
+            ->toContain('sw-ditagih-angka');
     } else {
         expect($berkas)->toContain('sandbox.doku.com')
             ->toContain('Virtual Account Mandiri');
@@ -602,6 +616,7 @@ test('tulis pratinjau kartu tuntas beserta Bantu bayar', function (string $cara)
     'jalur transfer' => ['transfer'],
     'jalur DOKU' => ['doku'],
     'jadwal cicilan' => ['cicilan'],
+    'nominal disebut sendiri' => ['sebagian'],
 ]);
 
 test('tulis pratinjau panel pembatalan', function () {

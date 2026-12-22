@@ -738,7 +738,19 @@ class OrchaSewaBaru extends Component
 
         return match ($this->bantuJenis) {
             'cicilan' => 'setelah rencananya dibuat',
-            'sebagian' => 'sebutkan di bawah',
+            /*
+             | 'sebagian' TIDAK punya kalimatnya sendiri lagi, dan itu
+             | disengaja: kartu "Nominalnya" pada jenis itu berisi KOTAK
+             | ISIANNYA, bukan kalimat. Kalimat lama "sebutkan di bawah"
+             | menunjuk medan terpisah yang sudah tidak ada — petunjuk yang
+             | menyuruh melihat ke tempat kosong.
+             |
+             | Nilai '—' di bawah karena itu tidak pernah sampai ke layar
+             | untuk jenis ini; yang menjaganya penjaga di OrchaSewaBaruTest,
+             | bukan kebetulan. Metodenya tetap dipakai jenis itu lewat jalan
+             | lain: begitu nominalnya diisi, cabang di atas sudah memulangkan
+             | "Rp …" sebelum match ini tersentuh.
+             */
             default => '—',
         };
     }

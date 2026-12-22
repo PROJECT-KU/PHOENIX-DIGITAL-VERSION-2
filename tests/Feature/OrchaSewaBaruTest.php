@@ -1594,9 +1594,24 @@ test('petak nominal tidak pernah cuma tanda pisah', function () {
     expect($cicilan->instance()->nominalDitagihTeks())->toBe('setelah rencananya dibuat');
     expect($cicilan->html())->toContain('setelah rencananya dibuat');
 
+    /*
+     | DIBALIK 22 Des 2026: jenis "sebagian" tidak lagi memakai kalimat sama
+     | sekali — kartu "Nominalnya" pada jenis itu BERISI kotak isiannya.
+     |
+     | Kalimat lamanya, "sebutkan di bawah", menunjuk medan terpisah yang
+     | sudah tidak ada; dan medan itu dibuang karena terukur meninggalkan
+     | 482px menganga di kanannya pada 1280. Yang dijaga di sini: kartunya
+     | memuat isiannya, dan TIDAK memuat kalimat yang menyuruh melihat ke
+     | tempat yang sudah kosong.
+     */
     $sebagian = sewaBaruBesar()->set('bantuJenis', 'sebagian');
+    $isiSebagian = $sebagian->html();
 
-    expect($sebagian->instance()->nominalDitagihTeks())->toBe('sebutkan di bawah');
+    expect($isiSebagian)->toContain('sw-bantu-nominal')
+        ->and($isiSebagian)->not->toContain('sebutkan di bawah')
+        // Dan BUKAN petak kosong: '—' tidak pernah sampai ke layar untuk
+        // jenis ini, karena cabang teksnya tidak dirender sama sekali.
+        ->and($isiSebagian)->not->toContain('<b>—</b>');
 });
 
 test('pilihan 2x dan 3x dibedakan oleh cicilan SESUDAH uang muka', function () {
