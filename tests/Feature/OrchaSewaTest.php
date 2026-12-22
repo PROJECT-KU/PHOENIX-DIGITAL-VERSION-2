@@ -3461,6 +3461,265 @@ test('pemeriksaan DOKU hidup di SATU tempat, dipakai kedua layar', function () {
     }
 });
 
+/*
+ |--------------------------------------------------------------------------
+ | Cicilan & uang muka di halaman detail
+ |--------------------------------------------------------------------------
+ |
+ | Permintaan pemilik proyek 22 Des 2026: uang muka pembayaran yang dibantu
+ | admin disamakan dengan pendaftaran trip (30%), dan pesanan sewa bisa
+ | dicicil dengan syarat total minimal satu juta.
+ |
+ | KEDUA ANGKANYA HIDUP DI ORCHA dan tidak disalin ke lemon —
+ | orcha.pembayaran.dp_persen dan orcha.pembayaran.angsuran.tangga. Yang
+ | dijaga di bawah justru itu: layar ini MENAMPILKAN angkanya, tidak
+ | menghitungnya.
+ */
+
+/** Jawaban /penyewaan/5/angsuran yang menyatakan pesanan ini boleh dicicil. */
+function angsuranSewaBoleh(array $ubah = []): array
+{
+    $jadwal = [
+        ['urutan' => 1, 'nominal' => 1_500_000, 'nominal_teks' => 'Rp 1.500.000',
+            'jatuh_tempo' => '2026-12-23', 'kurang' => 1_500_000, 'status' => 'menunggu'],
+        ['urutan' => 2, 'nominal' => 1_750_000, 'nominal_teks' => 'Rp 1.750.000',
+            'jatuh_tempo' => '2027-01-06', 'kurang' => 1_750_000, 'status' => 'menunggu'],
+        ['urutan' => 3, 'nominal' => 1_750_000, 'nominal_teks' => 'Rp 1.750.000',
+            'jatuh_tempo' => '2027-01-20', 'kurang' => 1_750_000, 'status' => 'menunggu'],
+    ];
+
+    return ['data' => array_merge([
+        'maks_termin' => 3, 'boleh_diangsur' => true, 'lunas' => false,
+        'total' => 5_000_000, 'total_teks' => 'Rp 5.000.000', 'alasan' => null,
+        'pilihan' => [
+            ['jumlah_termin' => 2, 'termin' => array_slice($jadwal, 0, 2)],
+            ['jumlah_termin' => 3, 'termin' => $jadwal],
+        ],
+        'rencana' => null,
+    ], $ubah)];
+}
+
+/** Pesanan lima juta yang tagihannya lengkap, seperti dikirim PenyewaanResource. */
+function sewaBesarUji(): array
+{
+    return sewaUji([
+        'estimasi_biaya' => 5_000_000, 'total_tagihan' => 5_000_000,
+        'tagihan' => [
+            'total' => 5_000_000, 'total_teks' => 'Rp 5.000.000',
+            'sudah' => 0, 'sudah_teks' => 'Rp 0',
+            'sisa' => 5_000_000, 'sisa_teks' => 'Rp 5.000.000',
+            'dp' => 1_500_000, 'dp_teks' => 'Rp 1.500.000', 'dp_persen' => 30,
+            'lunas' => false, 'jenis_disarankan' => 'dp',
+        ],
+    ]);
+}
+
+test('uang muka di borang tautan menyebut persen DAN nominalnya', function () {
+    /*
+     | "Uang muka (DP)" tanpa angka bukan uang muka, cuma istilah — dan admin
+     | yang sedang berbicara di telepon harus menyebut angkanya. Sebelum ini
+     | ia baru tahu berapa setelah halaman DOKU terbit.
+     |
+     | Angkanya dari Orcha. Dibuktikan dengan mengirim 25%: layar yang
+     | menghitung sendiri 30% akan tetap menggambar 1.500.000.
+     */
+    $sewa = sewaBesarUji();
+    $sewa['tagihan']['dp'] = 1_250_000;
+    $sewa['tagihan']['dp_teks'] = 'Rp 1.250.000';
+    $sewa['tagihan']['dp_persen'] = 25;
+
+    Http::fake([
+        '*/penyewaan/5/angsuran*' => Http::response(angsuranSewaBoleh()),
+        '*/penyewaan/5*' => Http::response(['data' => $sewa]),
+        '*/rujukan*' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $html = Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaFormulirTautan')
+        ->html();
+
+    expect($html)->toContain('25%')
+        ->toContain('Rp 1.250.000')
+        ->not->toContain('Rp 1.500.000');
+});
+
+test('cicilan ditawarkan hanya kalau Orcha mengizinkan', function () {
+    Http::fake([
+        '*/penyewaan/5/angsuran*' => Http::response(angsuranSewaBoleh()),
+        '*/penyewaan/5*' => Http::response(['data' => sewaBesarUji()]),
+        '*/rujukan*' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    expect(Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaFormulirTautan')
+        ->html())->toContain('Cicilan — termin berikutnya');
+});
+
+test('di bawah ambang, cicilan tidak ditawarkan dan alasannya disebut', function () {
+    /*
+     | Ujinya SENDIRI, bukan dua Http::fake dalam satu uji: pemalsuan HTTP
+     | menumpuk — panggilan kedua menambah stub, tidak menggantinya, dan yang
+     | cocok duluan tetap yang didaftarkan lebih dulu.
+     |
+     | Kalimat alasannya DARI ORCHA: ambangnya disebut di sana, dan lemon
+     | yang merakitnya sendiri akan menyebut angka lain begitu tangganya
+     | diubah.
+     */
+    Http::fake([
+        '*/penyewaan/5/angsuran*' => Http::response(['data' => [
+            'maks_termin' => 1, 'boleh_diangsur' => false, 'lunas' => false,
+            'total' => 500_000, 'total_teks' => 'Rp 500.000',
+            'alasan' => 'Total tagihan Rp 500.000 di bawah ambang angsuran (Rp 1.000.000).',
+            'pilihan' => [], 'rencana' => null,
+        ]]),
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        '*/rujukan*' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $html = Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaFormulirTautan')
+        ->html();
+
+    expect($html)->not->toContain('Cicilan — termin berikutnya');
+
+    expect($html)->toContain('Belum bisa dicicil')
+        ->toContain('di bawah ambang angsuran');
+});
+
+test('rencana cicilan dibuat lewat Orcha, lalu bisa dibatalkan', function () {
+    Http::fake([
+        '*/penyewaan/5/angsuran*' => Http::response(angsuranSewaBoleh()),
+        '*/penyewaan/5*' => Http::response(['data' => sewaBesarUji()]),
+        '*/rujukan*' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $komponen = Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaFormulirTautan')
+        ->set('tautanJenis', 'cicilan')
+        ->set('cicilanTermin', 3)
+        ->call('buatRencanaCicilan');
+
+    Http::assertSent(fn ($r) => $r->method() === 'POST'
+        && str_contains($r->url(), '/penyewaan/5/angsuran')
+        && $r['jumlah_termin'] === 3);
+
+    $komponen->call('batalkanRencanaCicilan');
+
+    Http::assertSent(fn ($r) => $r->method() === 'DELETE'
+        && str_contains($r->url(), '/penyewaan/5/angsuran'));
+});
+
+test('belum memilih berapa kali: tidak ada yang dikirim', function () {
+    Http::fake([
+        '*/penyewaan/5/angsuran*' => Http::response(angsuranSewaBoleh()),
+        '*/penyewaan/5*' => Http::response(['data' => sewaBesarUji()]),
+        '*/rujukan*' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaFormulirTautan')
+        ->call('buatRencanaCicilan')
+        ->assertDispatched('toast-error');
+
+    Http::assertNotSent(fn ($r) => $r->method() === 'POST'
+        && str_contains($r->url(), '/angsuran'));
+});
+
+test('cicilan dikirim ke Orcha sebagai jenis angsuran', function () {
+    /*
+     | Kata layarnya "cicilan" karena itu kata yang dipakai penyewa; nama
+     | jenis di API tetap "angsuran" karena itu nama yang sama dengan jalur
+     | trip. Satu peta, di satu tempat.
+     */
+    Http::fake([
+        '*/bayar-doku' => Http::response(['data' => ['url' => 'https://bayar.example/x']]),
+        '*/penyewaan/5/angsuran*' => Http::response(angsuranSewaBoleh([
+            'rencana' => [
+                'id' => 9, 'jumlah_termin' => 3, 'catatan' => null,
+                'termin' => [[
+                    'urutan' => 1, 'nominal' => 1_500_000, 'nominal_teks' => 'Rp 1.500.000',
+                    'jatuh_tempo' => '2026-12-23', 'kurang' => 1_500_000, 'status' => 'menunggu',
+                ]],
+            ],
+        ])),
+        '*/penyewaan/5*' => Http::response(['data' => sewaBesarUji()]),
+        '*/rujukan*' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaFormulirTautan')
+        ->set('tautanJenis', 'cicilan')
+        ->call('buatkanTautan');
+
+    Http::assertSent(fn ($r) => str_contains($r->url(), 'bayar-doku')
+        && $r['jenis'] === 'angsuran');
+});
+
+test('cicilan tanpa rencana ditolak SEBELUM Orcha dihubungi', function () {
+    /*
+     | Orcha menjawab "Tidak ada tagihan yang bisa dibayar untuk pilihan itu"
+     | — benar, tapi tidak memberi tahu admin apa yang harus ia lakukan.
+     */
+    Http::fake([
+        '*/bayar-doku' => Http::response(['data' => ['url' => 'https://bayar.example/x']]),
+        '*/penyewaan/5/angsuran*' => Http::response(angsuranSewaBoleh()),
+        '*/penyewaan/5*' => Http::response(['data' => sewaBesarUji()]),
+        '*/rujukan*' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaFormulirTautan')
+        ->set('tautanJenis', 'cicilan')
+        ->call('buatkanTautan')
+        ->assertDispatched('toast-error');
+
+    Http::assertNotSent(fn ($r) => str_contains($r->url(), 'bayar-doku'));
+});
+
+test('cicilan TIDAK ditanyakan ke Orcha selama borang tautan tertutup', function () {
+    /*
+     | render() berjalan pada setiap pembaruan Livewire di halaman ini — tiap
+     | ketikan di borang ubah, tiap panel dibuka. Memanggil Orcha di situ
+     | berarti satu perjalanan jaringan tambahan untuk pertanyaan yang hanya
+     | ditanyakan borang tautan.
+     */
+    Http::fake([
+        '*/penyewaan/5/angsuran*' => Http::response(angsuranSewaBoleh()),
+        '*/penyewaan/5*' => Http::response(['data' => sewaBesarUji()]),
+        '*/rujukan*' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->html();
+
+    Http::assertNotSent(fn ($r) => str_contains($r->url(), '/angsuran'));
+
+    // Pembanding: begitu borangnya dibuka, ia MEMANG ditanyakan — kalau
+    // tidak, penjaga di atas lulus juga pada layar yang tidak pernah
+    // menanyakannya sama sekali.
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaFormulirTautan');
+
+    Http::assertSent(fn ($r) => str_contains($r->url(), '/angsuran'));
+});
+
 test('pilihan satuan tergambar dari bentuk yang BENAR-BENAR dikirim orcha', function () {
     /*
      | Cacat yang mematikan seluruh halaman, dan lolos dari 111 penjaga.

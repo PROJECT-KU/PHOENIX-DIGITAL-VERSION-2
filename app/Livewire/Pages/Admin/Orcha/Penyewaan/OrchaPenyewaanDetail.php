@@ -458,6 +458,109 @@ class OrchaPenyewaanDetail extends Component
     /** @var array<string, mixed> */
     public array $tagihanTautan = [];
 
+    /**
+     * Berapa kali cicilan yang dipilih admin. 0 = belum memilih.
+     *
+     * Admin MEMILIH dari yang diizinkan Orcha. Batasnya ditentukan harga
+     * pesanan dan jarak sampai unit diserahkan, keduanya hidup di sana.
+     */
+    public int $cicilanTermin = 0;
+
+    /** @var array<string, mixed>|null Jawaban /angsuran, dibaca sekali per daur. */
+    private ?array $cicilanTersimpan = null;
+
+    /**
+     * Keadaan cicilan pesanan ini menurut Orcha.
+     *
+     * Syaratnya TIDAK diketik di lemon: ambang satu juta hidup di
+     * orcha.pembayaran.angsuran.tangga, satu tangga untuk trip maupun sewa.
+     * Ambang kedua yang disalin ke sini akan ketinggalan diubah.
+     *
+     * @return array<string, mixed>
+     */
+    public function cicilan(): array
+    {
+        /*
+         | ambil() langsung, BUKAN muat(): muat() menuliskan kegagalannya ke
+         | $this->galat, pita merah yang di layar ini berarti "pesanannya
+         | gagal dimuat". Yang gagal cuma pertanyaan tambahan tentang
+         | cicilan, dan halamannya sendiri sudah tergambar lengkap.
+         */
+        try {
+            return $this->cicilanTersimpan ??= (array) ($this->orcha()->ambil(
+                "/penyewaan/{$this->penyewaanId}/angsuran"
+            )['data'] ?? []);
+        } catch (OrchaTidakTerjangkau) {
+            return $this->cicilanTersimpan = [];
+        }
+    }
+
+    /** @return array<string, mixed>|null */
+    public function rencanaCicilan(): ?array
+    {
+        return $this->cicilan()['rencana'] ?? null;
+    }
+
+    public function bolehDicicil(): bool
+    {
+        return (bool) ($this->cicilan()['boleh_diangsur'] ?? false);
+    }
+
+    /**
+     * Terbitkan rencana cicilannya.
+     *
+     * Jumlah terminnya tetap diperiksa Orcha: batasnya bergantung pada
+     * tanggal mulai sewa, dan tanggal itu bisa berubah antara layar dibuka
+     * dan tombol ditekan.
+     */
+    public function buatRencanaCicilan(): void
+    {
+        if ($this->cicilanTermin < 2) {
+            $this->dispatch('toast-error', message: 'Pilih dulu berapa kali cicilannya.');
+
+            return;
+        }
+
+        try {
+            $jawaban = $this->orcha()->kirim(
+                "/penyewaan/{$this->penyewaanId}/angsuran",
+                ['jumlah_termin' => $this->cicilanTermin],
+            );
+        } catch (OrchaTidakTerjangkau $e) {
+            $this->dispatch('toast-error', message: $e->getMessage());
+
+            return;
+        }
+
+        $this->cicilanTersimpan = null;
+
+        $this->dispatch('order-updated',
+            message: $jawaban['pesan'] ?? 'Rencana cicilan dibuat.');
+    }
+
+    /**
+     * Batalkan rencananya.
+     *
+     * Tagihannya TIDAK ikut berubah, dan Orcha yang menyebutkannya di pesan
+     * balasan — uang yang sudah masuk tetap masuk, sisanya tetap sisa.
+     */
+    public function batalkanRencanaCicilan(): void
+    {
+        try {
+            $jawaban = $this->orcha()->hapus("/penyewaan/{$this->penyewaanId}/angsuran");
+        } catch (OrchaTidakTerjangkau $e) {
+            $this->dispatch('toast-error', message: $e->getMessage());
+
+            return;
+        }
+
+        $this->cicilanTersimpan = null;
+        $this->cicilanTermin = 0;
+
+        $this->dispatch('order-updated',
+            message: $jawaban['pesan'] ?? 'Rencana cicilan dibatalkan.');
+    }
+
     public function bukaFormulirTautan(): void
     {
         // Tombolnya sudah hilang saat DOKU mati; ini untuk muatan Livewire
@@ -472,6 +575,7 @@ class OrchaPenyewaanDetail extends Component
         $this->tautanJenis = 'dp';
         $this->tautanNominal = '';
         $this->tautanMetode = '';
+        $this->cicilanTermin = 0;
         $this->resetValidation();
         $this->borangTautan = true;
     }
@@ -504,10 +608,28 @@ class OrchaPenyewaanDetail extends Component
         }
 
         $this->validate([
-            'tautanJenis' => 'required|in:dp,pelunasan,sebagian',
+            'tautanJenis' => 'required|in:dp,pelunasan,cicilan,sebagian',
         ], [], ['tautanJenis' => 'jenis pembayaran']);
 
-        $isi = ['jenis' => $this->tautanJenis];
+        /*
+         | 'cicilan' di layar, 'angsuran' di Orcha — kata layarnya memakai
+         | kata yang dipakai penyewa, nama jenis di API tetap sama dengan
+         | jalur trip. Satu peta, di satu tempat.
+         */
+        $jenis = $this->tautanJenis === 'cicilan' ? 'angsuran' : $this->tautanJenis;
+
+        /*
+         | Tanpa rencana tidak ada termin yang bisa ditagih. Orcha menjawab
+         | "Tidak ada tagihan yang bisa dibayar untuk pilihan itu" — benar,
+         | tapi tidak memberi tahu admin apa yang harus ia lakukan.
+         */
+        if ($jenis === 'angsuran' && ! $this->rencanaCicilan()) {
+            $this->dispatch('toast-error', message: 'Buat dulu rencana cicilannya — tagihan per termin baru ada setelah itu.');
+
+            return;
+        }
+
+        $isi = ['jenis' => $jenis];
 
         if ($this->tautanJenis === 'sebagian') {
             $nominal = $this->angkaDari($this->tautanNominal);
@@ -1250,6 +1372,16 @@ class OrchaPenyewaanDetail extends Component
             // Sewa" memeriksa hal yang sama dari satu tempat.
             'metodeDoku' => $this->metodeDoku(),
             'dokuHidup' => $this->dokuHidup(),
+            /*
+             | Hanya saat borang tautan TERBUKA.
+             |
+             | render() berjalan pada setiap pembaruan Livewire di halaman
+             | ini — tiap ketikan di borang ubah, tiap panel dibuka. Memanggil
+             | Orcha di situ berarti satu perjalanan jaringan tambahan untuk
+             | pertanyaan yang hanya ditanyakan borang tautan, dan halaman
+             | ini sudah termasuk yang paling banyak memanggil.
+             */
+            'cicilan' => $this->borangTautan ? $this->cicilan() : [],
             // Daftar alasan SEWA, bukan daftar perjalanan: pembatalan sewa
             // paling sering soal unitnya, bukan soal penyewanya.
             'pilihanAlasanBatal' => $this->rujukan('alasan_pembatalan_sewa'),

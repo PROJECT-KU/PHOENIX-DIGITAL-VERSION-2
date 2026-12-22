@@ -144,19 +144,60 @@ function sewaBaruTersimpan(array $rujukan = [], array $tambahan = []): \Livewire
 {
     sewaBaruSetel();
 
+    /*
+     | $tambahan dipasang TERAKHIR, supaya pemanggil bisa menimpa pola apa
+     | pun — termasuk jawaban pembuatan pesanannya sendiri.
+     |
+     | Dulu ia dipasang di tengah dan jawaban pembuatan ditaruh sesudahnya;
+     | array_merge membuat yang belakangan menang, jadi penimpaan dari
+     | pemanggil DIAM-DIAM tidak berlaku dan ujinya mengukur pesanan contoh
+     | yang itu-itu juga. Yang terjadi bukan uji merah melainkan uji yang
+     | menguji hal lain.
+     |
+     | Urutan kuncinya tetap aman: array_merge mengganti nilai di TEMPATNYA,
+     | tidak memindahkannya ke belakang, dan 'penyewaan' tanpa bintang di
+     | ujung hanya cocok dengan alamat pembuatan — bukan dengan cek-bentrok
+     | maupun angsuran.
+     */
     Http::fake(array_merge([
+        '*/api/v1/penyewaan' => Http::response(['data' => [
+            'id' => 31, 'kode' => 'SK-2612-ABC123', 'nama' => 'Pak Budi',
+            'nama_kendaraan' => 'Avanza Uji', 'whatsapp' => '0812-3456-7890',
+            'estimasi_biaya' => 350000,
+            /*
+             | tagihan IKUT, karena PenyewaanResource memang mengirimnya —
+             | TagihanPesanan::untuk() lengkap dengan uang mukanya. Fake tanpa
+             | kunci ini membuat seluruh penjaga "DP 30%" hijau tanpa pernah
+             | menyentuh satu angka pun; yang tergambar cuma tanda pisah.
+             */
+            'tagihan' => [
+                'total' => 350000, 'total_teks' => 'Rp 350.000',
+                'sudah' => 0, 'sudah_teks' => 'Rp 0',
+                'sisa' => 350000, 'sisa_teks' => 'Rp 350.000',
+                'dp' => 105000, 'dp_teks' => 'Rp 105.000', 'dp_persen' => 30,
+                'lunas' => false, 'jenis_disarankan' => 'dp',
+            ],
+        ]], 201),
         '*/api/v1/rujukan*' => Http::response(sewaBaruSatuan($rujukan)),
         '*/api/v1/kendaraan*' => Http::response(['data' => [sewaBaruUnit()]], 200),
         // Cek-bentrok didaftarkan SEBELUM '*/penyewaan*': Http::fake mencocokkan
         // berurutan, dan pola yang lebih longgar di atas akan menelannya.
         '*/api/v1/penyewaan/cek-bentrok*' => Http::response(['data' => ['bentrok' => false]]),
-    ], $tambahan, [
-        '*/api/v1/penyewaan' => Http::response(['data' => [
-            'id' => 31, 'kode' => 'SK-2612-ABC123', 'nama' => 'Pak Budi',
-            'nama_kendaraan' => 'Avanza Uji', 'whatsapp' => '0812-3456-7890',
-            'estimasi_biaya' => 350000,
-        ]], 201),
-    ]));
+        /*
+         | Cicilan: bawaannya TIDAK boleh.
+         |
+         | 350.000 memang di bawah ambang sejuta, jadi inilah jawaban yang
+         | benar-benar dikirim Orcha untuk pesanan contoh ini. Fake yang
+         | menjawab "boleh" di sini akan membuat seluruh penjaga pilihan
+         | cicilan hijau untuk pesanan yang di dunia nyata ditolak.
+         */
+        '*/api/v1/penyewaan/31/angsuran' => Http::response(['data' => [
+            'maks_termin' => 1, 'boleh_diangsur' => false, 'lunas' => false,
+            'total' => 350000, 'total_teks' => 'Rp 350.000',
+            'alasan' => 'Total tagihan Rp 350.000 di bawah ambang angsuran (Rp 1.000.000).',
+            'pilihan' => [], 'rencana' => null,
+        ]]),
+    ], $tambahan));
 
     return Livewire::actingAs(sewaBaruOrang())->test(OrchaSewaBaru::class)
         ->set('unitId', '7')
@@ -1365,6 +1406,305 @@ test('nomor dan tombol Salin tetap sebaris di lebar ponsel', function () {
     preg_match('/font-size:\s*([\d.]+)rem/', $m[1] ?? '', $ukuran);
 
     expect((float) ($ukuran[1] ?? 0))->toBeGreaterThanOrEqual(1.0);
+});
+
+/* ------------------------------------------------- DP 30% & cicilan */
+
+/*
+ | Permintaan pemilik proyek 22 Des 2026: "untuk pembayaran yang dibantu admin
+ | — transfer atau DOKU — DP-nya sama seperti pendaftaran trip yaitu 30%, dan
+ | bisa dibuat cicilan juga, minimal total 1 juta baru bisa cicilan".
+ |
+ | Kedua angkanya hidup di Orcha dan TIDAK disalin ke lemon:
+ | orcha.pembayaran.dp_persen dan orcha.pembayaran.angsuran.tangga. Salinan
+ | kedua akan ketinggalan diubah, dan yang membacakannya lewat telepon tidak
+ | punya cara tahu mana yang benar.
+ */
+
+/** Pesanan yang cukup besar untuk dicicil, lengkap dengan jawaban /angsuran. */
+function sewaBaruBesar(array $angsuran = []): \Livewire\Features\SupportTesting\Testable
+{
+    $jadwal = [
+        ['urutan' => 1, 'label' => 'Uang muka 30%', 'nominal' => 1_500_000,
+            'nominal_teks' => 'Rp 1.500.000', 'jatuh_tempo' => '2026-12-23'],
+        ['urutan' => 2, 'label' => 'Angsuran ke-1', 'nominal' => 1_750_000,
+            'nominal_teks' => 'Rp 1.750.000', 'jatuh_tempo' => '2027-01-06'],
+        ['urutan' => 3, 'label' => 'Angsuran ke-2', 'nominal' => 1_750_000,
+            'nominal_teks' => 'Rp 1.750.000', 'jatuh_tempo' => '2027-01-20'],
+    ];
+
+    return sewaBaruTersimpan([], [
+        '*/api/v1/penyewaan/31/angsuran' => Http::response(['data' => array_merge([
+            'maks_termin' => 3, 'boleh_diangsur' => true, 'lunas' => false,
+            'total' => 5_000_000, 'total_teks' => 'Rp 5.000.000', 'alasan' => null,
+            'pilihan' => [
+                ['jumlah_termin' => 2, 'termin' => array_slice($jadwal, 0, 2)],
+                ['jumlah_termin' => 3, 'termin' => $jadwal],
+            ],
+            'rencana' => null,
+        ], $angsuran)]),
+        '*/api/v1/penyewaan' => Http::response(['data' => [
+            'id' => 31, 'kode' => 'SK-2612-ABC123', 'nama' => 'Pak Budi',
+            'nama_kendaraan' => 'Hiace Uji', 'whatsapp' => '0812-3456-7890',
+            'estimasi_biaya' => 5_000_000,
+            'tagihan' => [
+                'total' => 5_000_000, 'total_teks' => 'Rp 5.000.000',
+                'sudah' => 0, 'sudah_teks' => 'Rp 0',
+                'sisa' => 5_000_000, 'sisa_teks' => 'Rp 5.000.000',
+                'dp' => 1_500_000, 'dp_teks' => 'Rp 1.500.000', 'dp_persen' => 30,
+                'lunas' => false, 'jenis_disarankan' => 'dp',
+            ],
+        ]], 201),
+    ]);
+}
+
+test('uang muka menyebut ANGKANYA, bukan cuma istilahnya', function () {
+    /*
+     | "Uang muka" tanpa nominal bukan uang muka, cuma istilah — dan yang
+     | membacakannya lewat telepon harus menyebut angkanya. Sebelum ini admin
+     | memilih "Uang muka (DP)" tanpa tahu berapa yang akan ditagihkan, lalu
+     | menunggu halaman DOKU terbit untuk mengetahuinya.
+     */
+    $html = sewaBaruBesar()->html();
+
+    expect($html)->toContain('Yang ditagih sekarang')
+        ->toContain('Rp 1.500.000')
+        // Persennya ikut, karena itu yang ditanyakan penyewa berikutnya.
+        ->toContain('30%')
+        // Dan konteksnya: 1,5 juta dari berapa.
+        ->toContain('Rp 5.000.000');
+});
+
+test('lemon TIDAK menghitung 30% sendiri', function () {
+    /*
+     | Dibuktikan dengan mengubah angkanya di Orcha: kalau lemon menghitung
+     | sendiri dari total, yang tergambar tetap 1.500.000.
+     |
+     | Dua tempat yang menghitung uang muka adalah dua tempat yang bisa
+     | berbeda, dan selisihnya baru ketahuan saat penyewa sudah mentransfer.
+     */
+    $html = sewaBaruTersimpan([], [
+        '*/api/v1/penyewaan' => Http::response(['data' => [
+            'id' => 31, 'kode' => 'SK-2612-ABC123', 'nama' => 'Pak Budi',
+            'nama_kendaraan' => 'Avanza Uji', 'whatsapp' => '0812-3456-7890',
+            'estimasi_biaya' => 5_000_000,
+            'tagihan' => [
+                'total' => 5_000_000, 'total_teks' => 'Rp 5.000.000',
+                'sisa' => 5_000_000, 'sisa_teks' => 'Rp 5.000.000', 'sudah' => 0,
+                // Study tour memakai 25%. Angkanya datang dari sana, bukan dari sini.
+                'dp' => 1_250_000, 'dp_teks' => 'Rp 1.250.000', 'dp_persen' => 25,
+                'lunas' => false,
+            ],
+        ]], 201),
+    ])->html();
+
+    expect($html)->toContain('Rp 1.250.000')
+        ->toContain('25%')
+        ->not->toContain('Rp 1.500.000');
+});
+
+test('pelunasan menyebut SISANYA, bukan totalnya', function () {
+    // Beda keduanya baru terasa setelah ada uang yang masuk — dan di situlah
+    // menagih "total" berarti menagih dua kali untuk bagian yang sama.
+    $html = sewaBaruTersimpan([], [
+        '*/api/v1/penyewaan' => Http::response(['data' => [
+            'id' => 31, 'kode' => 'SK-2612-ABC123', 'nama' => 'Pak Budi',
+            'nama_kendaraan' => 'Avanza Uji', 'whatsapp' => '0812-3456-7890',
+            'estimasi_biaya' => 5_000_000,
+            'tagihan' => [
+                'total' => 5_000_000, 'total_teks' => 'Rp 5.000.000',
+                'sudah' => 1_500_000, 'sisa' => 3_500_000, 'sisa_teks' => 'Rp 3.500.000',
+                'dp' => 1_500_000, 'dp_teks' => 'Rp 1.500.000', 'dp_persen' => 30,
+                'lunas' => false,
+            ],
+        ]], 201),
+    ])->set('bantuJenis', 'pelunasan')->html();
+
+    expect($html)->toContain('Rp 3.500.000');
+});
+
+test('cicilan ditawarkan HANYA kalau Orcha mengizinkan', function () {
+    /*
+     | Ambang sejuta hidup di orcha.pembayaran.angsuran.tangga. Lemon tidak
+     | memeriksanya sendiri — pilihan yang ditawarkan lalu ditolak servernya
+     | sendiri membuat admin menjanjikan sesuatu di telepon yang tidak bisa
+     | ia tepati semenit kemudian.
+     */
+    expect(sewaBaruBesar()->html())->toContain('Cicilan — dibayar bertahap');
+});
+
+test('di bawah ambang, cicilan TIDAK ditawarkan', function () {
+    /*
+     | Pembanding uji di atas, dan ujinya SENDIRI — bukan dua Http::fake
+     | dalam satu uji. Pemalsuan HTTP menumpuk: panggilan kedua menambah
+     | stub, tidak menggantinya, dan yang cocok duluan tetap yang didaftarkan
+     | lebih dulu. Dicoba, dan hasilnya pesanan 350 ribu menjawab dengan
+     | jawaban milik pesanan lima juta.
+     |
+     | Pesanan contoh bawaan: 350.000, di bawah ambang sejuta.
+     */
+    expect(sewaBaruTersimpan()->html())->not->toContain('Cicilan — dibayar bertahap');
+});
+
+test('alasan cicilan ditolak DISEBUTKAN, bukan disembunyikan', function () {
+    /*
+     | Penyewa di telepon baru saja menanyakannya, dan admin butuh
+     | kalimatnya sekarang. Pilihan yang hilang tanpa penjelasan membuatnya
+     | menjawab "sepertinya tidak bisa" — jawaban yang tidak bisa dipercaya
+     | penyewa maupun admin berikutnya.
+     */
+    $html = sewaBaruTersimpan()->html();
+
+    expect($html)->toContain('Belum bisa dicicil')
+        // Kalimatnya DARI ORCHA, bukan dirakit di lemon: ambangnya disebut di
+        // sana, dan lemon yang merakitnya sendiri akan menyebut angka lain
+        // begitu tangganya diubah.
+        ->toContain('di bawah ambang angsuran');
+});
+
+test('jadwal cicilan terlihat SEBELUM rencananya dibuat', function () {
+    /*
+     | Menjanjikan "boleh 3×" tanpa menyebut nominalnya adalah janji yang
+     | tidak bisa dinilai orang yang sedang menghitung kemampuannya.
+     */
+    $html = sewaBaruBesar()
+        ->set('bantuJenis', 'cicilan')
+        ->set('cicilanTermin', 3)
+        ->html();
+
+    expect($html)->toContain('Rp 1.750.000')
+        // Termin pertama disebut UANG MUKA, bukan "Cicilan ke-1": rencana 3×
+        // berarti uang muka plus dua cicilan, dan menyebut yang pertama
+        // sebagai cicilan membuat penyewa mengira ada empat pembayaran.
+        ->toContain('Uang muka')
+        ->toContain('Cicilan ke-2');
+});
+
+test('petak nominal tidak pernah cuma tanda pisah', function () {
+    /*
+     | Kotak berjudul "Nominalnya" yang isinya satu garis adalah petak kosong
+     | — dan petak kosong di layar ini terbaca sebagai layar rusak, lalu admin
+     | menekan tombolnya lagi untuk "memperbaiki". Yang keluar kalimat yang
+     | menyebut langkah yang kurang.
+     |
+     | Terukur di 1280: kotaknya ada dan isinya "—" sebelum ini.
+     */
+    $cicilan = sewaBaruBesar()->set('bantuJenis', 'cicilan');
+
+    expect($cicilan->instance()->nominalDitagihTeks())->toBe('setelah rencananya dibuat');
+    expect($cicilan->html())->toContain('setelah rencananya dibuat');
+
+    $sebagian = sewaBaruBesar()->set('bantuJenis', 'sebagian');
+
+    expect($sebagian->instance()->nominalDitagihTeks())->toBe('sebutkan di bawah');
+});
+
+test('pilihan 2x dan 3x dibedakan oleh cicilan SESUDAH uang muka', function () {
+    /*
+     | Termin pertama selalu uang muka, nominalnya sama di semua pilihan —
+     | menyebutnya membuat 2× dan 3× terbaca persis sama ("mulai Rp
+     | 1.500.000" dua kali), dan admin memilih tanpa ada yang membedakan.
+     | Terlihat di tangkapan 390 dan 1280, bukan di tujuh angka.
+     */
+    $html = sewaBaruBesar()->set('bantuJenis', 'cicilan')->html();
+
+    expect($html)->toContain('lalu 2× Rp 1.750.000')
+        ->toContain('lalu 1× Rp 1.750.000');
+});
+
+test('rencana cicilan dibuat lewat Orcha, jumlah terminnya dikirim', function () {
+    $komponen = sewaBaruBesar()
+        ->set('bantuJenis', 'cicilan')
+        ->set('cicilanTermin', 3)
+        ->call('buatRencanaCicilan');
+
+    Http::assertSent(fn ($r) => $r->method() === 'POST'
+        && str_contains($r->url(), '/penyewaan/31/angsuran')
+        && $r['jumlah_termin'] === 3);
+
+    $komponen->assertDispatched('order-updated');
+});
+
+test('belum memilih berapa kali: tidak ada yang dikirim ke Orcha', function () {
+    // Kalimatnya menyebut langkah yang kurang, bukan "gagal".
+    sewaBaruBesar()
+        ->set('bantuJenis', 'cicilan')
+        ->call('buatRencanaCicilan')
+        ->assertDispatched('toast-error');
+
+    Http::assertNotSent(fn ($r) => $r->method() === 'POST'
+        && str_contains($r->url(), '/angsuran'));
+});
+
+test('cicilan dikirim ke Orcha sebagai jenis angsuran', function () {
+    /*
+     | Kata layarnya "cicilan" karena itu kata yang dipakai penyewa; nama
+     | jenis di API tetap "angsuran" karena itu nama yang sama dengan jalur
+     | trip. Menggantinya berarti migrasi tanpa menambah satu pun kejelasan.
+     */
+    sewaBaruBesar(['rencana' => [
+        'id' => 9, 'jumlah_termin' => 3, 'catatan' => null,
+        'termin' => [
+            ['urutan' => 1, 'nominal' => 1_500_000, 'nominal_teks' => 'Rp 1.500.000',
+                'jatuh_tempo' => '2026-12-23', 'kurang' => 1_500_000, 'status' => 'menunggu'],
+        ],
+    ]])
+        ->set('bantuJenis', 'cicilan')
+        ->call('buatkanTagihan');
+
+    Http::assertSent(fn ($r) => str_contains($r->url(), '/bayar-doku')
+        && $r['jenis'] === 'angsuran');
+});
+
+test('cicilan tanpa rencana ditolak SEBELUM Orcha dihubungi', function () {
+    /*
+     | Orcha menjawab "Tidak ada tagihan yang bisa dibayar untuk pilihan itu"
+     | — benar, tapi tidak memberi tahu admin apa yang harus ia lakukan. Yang
+     | di sini menyebut langkahnya, dan muncul sebelum ada yang menunggu.
+     */
+    sewaBaruBesar()
+        ->set('bantuJenis', 'cicilan')
+        ->call('buatkanTagihan')
+        ->assertDispatched('toast-error');
+
+    Http::assertNotSent(fn ($r) => str_contains($r->url(), '/bayar-doku'));
+});
+
+test('pesan WhatsApp transfer menyebut uang mukanya, bukan cuma totalnya', function () {
+    /*
+     | Sebelum ini pesannya cuma menyebut total, dan admin yang sudah
+     | menyepakati "DP dulu ya" lewat telepon mengirim angka penuh — penyewa
+     | lalu mentransfer seluruhnya atau, lebih sering, tidak mentransfer sama
+     | sekali karena uangnya belum ada.
+     */
+    $pesan = sewaBaruBesar()->instance()->pesanTransfer();
+
+    expect($pesan)->toContain('Uang mukanya 30% = Rp 1.500.000')
+        // Perkiraan totalnya TETAP disebut: yang dihitung Orcha belum
+        // termasuk BBM, tol, parkir, dan tiket masuk.
+        ->and($pesan)->toContain('Perkiraan total')
+        ->and($pesan)->toContain('Rp 5.000.000');
+});
+
+test('pesan WhatsApp mengikuti pilihan, bukan selalu uang muka', function () {
+    $komponen = sewaBaruBesar()->set('bantuJenis', 'pelunasan');
+
+    expect($komponen->instance()->pesanTransfer())
+        ->toContain('Yang ditransfer Rp 5.000.000 — seluruh sisanya.');
+});
+
+test('catat satu lagi membuang rencana cicilan pesanan sebelumnya', function () {
+    /*
+     | Rencana itu milik pesanan yang TADI. Dibawa ke pesanan berikutnya,
+     | admin melihat jadwal milik orang lain di layar yang judulnya nama
+     | penyewa baru — dan membacakannya.
+     */
+    sewaBaruBesar()
+        ->set('bantuJenis', 'cicilan')
+        ->set('cicilanTermin', 3)
+        ->call('lagi')
+        ->assertSet('cicilanTermin', 0)
+        ->assertSet('bantuJenis', 'dp');
 });
 
 test('pilihan VA atau QRIS ikut dikirim ke Orcha', function () {

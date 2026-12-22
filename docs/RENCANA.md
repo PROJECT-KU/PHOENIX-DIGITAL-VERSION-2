@@ -1063,6 +1063,61 @@ yang menagih hal yang sama tidak menyimpang diam-diam.
   pencatatannya tetap di halaman rincian; dan mengunci penyewa pada satu cara bayar —
   tagihan DOKU yang dibuatkan tidak membatalkan transfer yang terlanjur dikirim.
 
+## Uang muka 30% & cicilan untuk sewa — SELESAI 22 Des 2026
+
+Permintaan pemilik proyek: "untuk pembayaran yang dibantu admin saat memilih transfer
+atau lewat DOKU, DP dibuat sama seperti pendaftaran trip yaitu 30%; dan bisa dibuat
+cicilan juga, minimal total 1 juta baru bisa cicilan".
+
+[SELESAI] Kedua angkanya SUDAH ADA di Orcha dan tidak ditulis ulang:
+`orcha.pembayaran.dp_persen` (30, dipakai pendaftaran maupun penyewaan lewat
+`TagihanPesanan::persenDp()`) dan `orcha.pembayaran.angsuran.tangga` (sejuta → 3 termin,
+sepuluh juta → 5, sejak 28 Nov 2026). `RencanaAngsuran` pun sudah menerima
+`PenyewaanKendaraan` sejak lama. Yang kurang JALANNYA, bukan aturannya.
+
+Orcha: `GET/POST/DELETE /penyewaan/{id}/angsuran`, memakai `AngsuranController` yang
+SAMA — pintunya metode terpisah (`showSewa`/`storeSewa`/`destroySewa`) yang
+mendelegasikan ke badan bersama, karena pengikatan model implisit tidak bisa
+menyelesaikan tipe gabungan. 11 uji di `ApiAngsuranSewaTest`, termasuk perbatasan
+ambang (tepat sejuta boleh, serupiah di bawahnya tidak).
+
+Dua cacat nyata ikut ketahuan begitu jalurnya dibuka — keduanya tidak pernah merah
+karena tidak satu pun rencana angsuran sewa pernah terbit:
+- `RencanaAngsuran::terbitkan()` menyimpan `$pesanan->omzet`, atribut yang TIDAK ADA
+  pada `PenyewaanKendaraan` → galat mentah SQLSTATE[23000] (`tbl_angsuran.total` NOT
+  NULL). Sekarang dari `TagihanPesanan::untuk()['total']`.
+- Tenggat pelunasan sewa dipotong 5 hari seperti trip, padahal
+  `orcha.pembayaran.pelunasan_sewa_kendaraan` menyebutnya "saat unit diserahkan".
+
+lemon: blok "Yang ditagih sekarang" dipindah ke ATAS kedua jalur (transfer & DOKU) —
+pertanyaannya sama untuk keduanya, dan ditanyakan di dalam masing-masing panel, admin
+yang berpindah jalur kehilangan jawabannya. Nominalnya DISEBUT angkanya, bukan cuma
+istilahnya. Pilihan "Cicilan" hanya terbit kalau Orcha mengizinkan; kalau tidak,
+ALASANNYA dari Orcha ditampilkan. Jadwalnya terlihat sebelum rencananya dibuat.
+Halaman detail mendapat yang sama, plus pembatalan rencana lewat SweetAlert
+(`pcek-konfirmasi`). `dokuHidup()`, `metodeDoku()`, `tanggalTerbaca()` dan
+`tanggalSaja()` hidup di trait `MemanggilOrcha` — satu tempat untuk kedua layar.
+
+Terukur: tujuh angka BERSIH + 0 lubang di 390/768/1280 (dan 1440 untuk Catat Sewa) pada
+`sewa-tuntas-transfer`, `sewa-tuntas-doku`, `sewa-tuntas-cicilan`, `sewa-cicilan`.
+Dua cacat yang HANYA terlihat di PNG, tidak tersentuh tujuh angka:
+- kotak "Nominalnya" berisi satu tanda pisah saat cicilan belum berencana → diganti
+  kalimat yang menyebut langkah yang kurang
+- pilihan "2×" dan "3×" sama-sama berbunyi "mulai Rp 1.500.000" (termin pertama selalu
+  uang muka) → yang disebut sekarang cicilan SESUDAH uang muka
+
+SENGAJA tidak dibangun: mengubah persen DP per pesanan (tetap dari config Orcha), dan
+nominal termin bebas (jumlahnya dipilih dari yang diizinkan, bukan diketik).
+
+[PERLU KEPUTUSAN] Jarak minimal antar termin 14 hari (`angsuran.jarak_hari`), dan
+tenggat sewa = hari unit diserahkan. Akibatnya cicilan sewa praktis hanya tersedia untuk
+pesanan yang mulainya **≥ 29 hari lagi** (3 termin) atau ≥ 15 hari (2 termin) — padahal
+sewa kendaraan paling sering dipesan beberapa hari di muka. Angkanya sengaja TIDAK
+diturunkan sendiri: ia dipakai bersama jalur trip, dan menurunkannya untuk sewa saja
+berarti tangga kedua — hal yang justru dihindari putaran ini. Kalau pemilik proyek mau
+cicilan sewa lebih mudah tersedia, yang diubah satu angka di
+`orcha.pembayaran.angsuran` (jarak khusus sewa), bukan kode layarnya.
+
 ## Yang tersisa dari putaran Bantu bayar
 
 [SELESAI 22 Des 2026] Tombol "Kirim tautan bayar" di halaman detail dulu terbit tanpa

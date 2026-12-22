@@ -238,6 +238,53 @@ trait MemanggilOrcha
     }
 
     /**
+     * Tanggal yang dibaca ORANG.
+     *
+     * Dipulangkan apa adanya kalau tidak bisa diurai: pita peringatan yang
+     * melempar kekecualian membuat SELURUH layar mati, dan yang hilang bukan
+     * cuma peringatannya melainkan borang yang sedang diisi admin. Satu
+     * tanggal berbentuk aneh jauh lebih murah daripada itu.
+     *
+     * Di trait karena dipakai lebih dari satu layar — "Catat Sewa" untuk
+     * pita bentrok, halaman detail untuk jadwal cicilan. Dua salinan adalah
+     * dua tanggal yang suatu hari berbeda bentuknya di layar yang sama
+     * alurnya.
+     */
+    public function tanggalTerbaca(?string $waktu): string
+    {
+        if (! $waktu) {
+            return '—';
+        }
+
+        try {
+            return \Carbon\Carbon::parse($waktu)->locale('id')->translatedFormat('j M Y, H:i');
+        } catch (\Throwable) {
+            return $waktu;
+        }
+    }
+
+    /**
+     * Tanggal TANPA jamnya, untuk yang memang tidak punya jam.
+     *
+     * Jatuh tempo cicilan adalah tanggal, bukan saat. Dicetak lewat
+     * tanggalTerbaca() ia jadi "23 Des 2026, 00:00" — dan jam nol yang
+     * tidak pernah dimaksudkan siapa pun terbaca sebagai tenggat tengah
+     * malam, lalu dibacakan begitu kepada penyewa.
+     */
+    public function tanggalSaja(?string $waktu): string
+    {
+        if (! $waktu) {
+            return '—';
+        }
+
+        try {
+            return \Carbon\Carbon::parse($waktu)->locale('id')->translatedFormat('j M Y');
+        } catch (\Throwable) {
+            return $waktu;
+        }
+    }
+
+    /**
      * Channel DOKU yang dinyalakan di dasbor DOKU (VA bank mana saja, QRIS).
      *
      * Tidak disalin ke lemon: daftar yang basi di sini berarti admin

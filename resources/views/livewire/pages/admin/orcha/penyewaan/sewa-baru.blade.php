@@ -247,6 +247,80 @@ Catat Sewa Kendaraan || lemon
         .sw-baru .sw-bantu-judul { margin: 0; font-size: .95rem; font-weight: 800; }
         .sw-baru .sw-bantu-sub { font-size: .8rem; color: var(--dsb-redup); }
 
+        /* ===== Yang ditagih: pemilih + angkanya, sebaris di meja =====
+
+           Angkanya dipasang BERSAMA pemilihnya, bukan di bawahnya. Admin
+           sedang membacakannya lewat telepon sambil mengubah pilihan, dan
+           angka yang pindah tempat tiap kali pilihannya berubah membuatnya
+           berhenti di tengah kalimat untuk mencarinya lagi. */
+        .sw-baru .sw-ditagih {
+            display: grid; gap: 12px; margin-top: 14px; align-items: end;
+        }
+        @media (min-width: 768px) {
+            .sw-baru .sw-ditagih {
+                grid-template-columns: minmax(0, 1fr) auto;
+            }
+        }
+        .sw-baru .sw-ditagih-medan { min-width: 0; }
+        .sw-baru .sw-ditagih-medan .sw-bantu-sub { display: block; margin-top: 6px; }
+        .sw-baru .sw-ditagih-angka {
+            display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px;
+            padding: 10px 14px; border-radius: 12px;
+            border: 1px solid #bae6fd; background: #f0f9ff;
+        }
+        .sw-baru .sw-ditagih-label {
+            flex: 0 0 100%; font-size: .72rem; font-weight: 800;
+            letter-spacing: .05em; text-transform: uppercase; color: #075985;
+        }
+        /* tabular-nums: angkanya berubah tiap pilihan diganti, dan digit
+           yang lebarnya berbeda membuat seluruh kotak bergoyang. */
+        .sw-baru .sw-ditagih-angka b {
+            font-size: 1.05rem; font-weight: 800; font-variant-numeric: tabular-nums;
+        }
+        .sw-baru .sw-ditagih-angka small { font-size: .76rem; color: #0c4a6e; }
+        .sw-baru .sw-ditagih-isian { margin-top: 12px; max-width: 22rem; }
+
+        /* ===== Rencana cicilan ===== */
+        .sw-baru .sw-cicilan {
+            margin-top: 14px; padding: 14px; border-radius: 12px;
+            border: 1px solid var(--dsb-tepi); background: #fbfdff;
+        }
+        .sw-baru .sw-cicilan-kepala { display: grid; gap: 2px; font-size: .84rem; }
+        .sw-baru .sw-cicilan-kepala span { font-size: .8rem; color: var(--dsb-redup); }
+        .sw-baru .sw-cicilan-pilih {
+            display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px;
+        }
+        .sw-baru .sw-cicilan-opsi {
+            display: grid; gap: 2px; padding: 8px 14px; cursor: pointer;
+            border: 1px solid var(--dsb-tepi); border-radius: 10px; background: #fff;
+            color: inherit; text-align: left;
+        }
+        .sw-baru .sw-cicilan-opsi:hover { border-color: #cbd5e1; }
+        .sw-baru .sw-cicilan-opsi.is-pilih { border-color: #bae6fd; background: #f0f9ff; }
+        .sw-baru .sw-cicilan-opsi b { font-size: .95rem; font-weight: 800; }
+        .sw-baru .sw-cicilan-opsi small { font-size: .74rem; color: var(--dsb-redup); }
+
+        /* Jadwalnya daftar bernomor, dan nomornya DISEMBUNYIKAN: tiap baris
+           sudah menyebut namanya sendiri ("Uang muka", "Cicilan ke-2"), dan
+           nomor di depannya membuat "1. Uang muka" terbaca seperti cicilan
+           pertama dari sekian — padahal uang muka bukan cicilan. */
+        .sw-baru .sw-cicilan-jadwal {
+            list-style: none; margin: 12px 0 0; padding: 0;
+            display: grid; gap: 6px;
+        }
+        .sw-baru .sw-cicilan-jadwal li {
+            display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px;
+            padding: 8px 12px; border-radius: 10px; background: #fff;
+            border: 1px solid var(--dsb-tepi); font-size: .82rem;
+        }
+        .sw-baru .sw-cicilan-jadwal li span { flex: 1 1 8rem; min-width: 0; }
+        .sw-baru .sw-cicilan-jadwal li b {
+            font-weight: 800; font-variant-numeric: tabular-nums;
+        }
+        .sw-baru .sw-cicilan-jadwal li small {
+            flex: 0 0 auto; font-size: .76rem; color: var(--dsb-redup);
+        }
+
         /* Dua jalur berdampingan di meja, bertumpuk di ponsel. Keduanya
            setara — tidak ada yang "benar": yang menanyakan rekening dan yang
            mau membayar saat itu juga sama-sama sering. */
@@ -589,6 +663,164 @@ Catat Sewa Kendaraan || lemon
                                         </div>
                                     </div>
 
+                                    {{-- ===== Yang ditagih — SATU kali, di atas kedua jalur =====
+
+                                         Pertanyaannya sama untuk transfer maupun DOKU: berapa
+                                         yang dibayar sekarang. Ditanyakan di dalam masing-masing
+                                         jalur, admin yang berpindah jalur kehilangan jawabannya
+                                         dan dua panel menjawab hal yang sama dengan kata yang
+                                         berbeda.
+
+                                         Angkanya DARI ORCHA, tidak dihitung di sini — uang muka
+                                         30% adalah aturan yang sama dengan pendaftaran trip
+                                         (orcha.pembayaran.dp_persen), dan salinan kedua akan
+                                         ketinggalan diubah. --}}
+                                    <div class="sw-ditagih">
+                                        <div class="sw-ditagih-medan">
+                                            <label class="dsb-label" for="sw-bantu-jenis">
+                                                Yang ditagih sekarang <span class="dsb-wajib">*</span>
+                                            </label>
+                                            <select id="sw-bantu-jenis" class="dsb-isian" wire:model.live="bantuJenis">
+                                                <option value="dp" @selected($bantuJenis === 'dp')>
+                                                    Uang muka (DP){{ isset($tagihan['dp_persen']) ? ' — '.$tagihan['dp_persen'].'%' : '' }}
+                                                </option>
+                                                <option value="pelunasan" @selected($bantuJenis === 'pelunasan')>
+                                                    Pelunasan — seluruhnya
+                                                </option>
+                                                {{-- Cicilan hanya kalau Orcha mengizinkan. Pilihan yang
+                                                     ditawarkan lalu ditolak servernya sendiri membuat admin
+                                                     menjanjikan sesuatu di telepon yang tidak bisa ia
+                                                     tepati semenit kemudian. --}}
+                                                @if ($cicilan['boleh_diangsur'] ?? false)
+                                                    <option value="cicilan" @selected($bantuJenis === 'cicilan')>
+                                                        Cicilan — dibayar bertahap
+                                                    </option>
+                                                @endif
+                                                <option value="sebagian" @selected($bantuJenis === 'sebagian')>
+                                                    Sebagian — angkanya saya sebutkan
+                                                </option>
+                                            </select>
+
+                                            {{-- Alasan cicilan tidak ditawarkan DISEBUTKAN, bukan
+                                                 disembunyikan: penyewa di telepon baru saja
+                                                 menanyakannya, dan admin butuh kalimatnya sekarang. --}}
+                                            @if (! ($cicilan['boleh_diangsur'] ?? false) && ($cicilan['alasan'] ?? null))
+                                                <span class="sw-bantu-sub">Belum bisa dicicil — {{ $cicilan['alasan'] }}</span>
+                                            @endif
+                                        </div>
+
+                                        {{-- Angkanya DISEBUT, bukan cuma istilahnya. "Uang muka"
+                                             tanpa nominal bukan uang muka, cuma istilah — dan yang
+                                             membacakannya lewat telepon harus menyebut angkanya. --}}
+                                        <div class="sw-ditagih-angka">
+                                            <span class="sw-ditagih-label">Nominalnya</span>
+                                            <b>{{ $this->nominalDitagihTeks() }}</b>
+                                            @if ($bantuJenis === 'dp' && ($tagihan['total_teks'] ?? null))
+                                                <small>dari {{ $tagihan['total_teks'] }}</small>
+                                            @endif
+                                        </div>
+                                    </div>
+
+                                    {{-- Nominal yang disebut admin sendiri. Di luar panel DOKU
+                                         karena jalur transfer pun memakainya: pesan WhatsApp-nya
+                                         menyebut angka ini. --}}
+                                    @if ($bantuJenis === 'sebagian')
+                                        <div class="sw-ditagih-isian">
+                                            <label class="dsb-label" for="sw-bantu-nominal">
+                                                Berapa yang ditagih <span class="dsb-wajib">*</span>
+                                            </label>
+                                            <div class="orcha-rupiah">
+                                                <input id="sw-bantu-nominal" type="text" inputmode="numeric"
+                                                    class="dsb-isian @error('bantuNominal') is-galat @enderror"
+                                                    wire:model.blur="bantuNominal" value="{{ $bantuNominal }}"
+                                                    placeholder="mis. 250.000">
+                                            </div>
+                                            @error('bantuNominal')<div class="dsb-galat">{{ $message }}</div>@enderror
+                                            <span class="sw-bantu-sub">Kode unik tetap ditambahkan Orcha di atas angka ini.</span>
+                                        </div>
+                                    @endif
+
+                                    {{-- ===== Rencana cicilan ===== --}}
+                                    @if ($bantuJenis === 'cicilan')
+                                        <div class="sw-cicilan">
+                                            @if ($this->rencanaCicilan())
+                                                @php($rencana = $this->rencanaCicilan())
+                                                <div class="sw-cicilan-kepala">
+                                                    <strong>Rencana {{ $rencana['jumlah_termin'] }}× sudah dibuat.</strong>
+                                                    <span>Yang ditagih sekarang termin pertamanya.</span>
+                                                </div>
+                                                <ol class="sw-cicilan-jadwal">
+                                                    @foreach ($rencana['termin'] as $termin)
+                                                        <li>
+                                                            <span>{{ $termin['urutan'] === 1 ? 'Uang muka' : 'Cicilan ke-'.($termin['urutan'] - 1) }}</span>
+                                                            <b>{{ $termin['nominal_teks'] }}</b>
+                                                            <small>{{ $this->tanggalSaja($termin['jatuh_tempo']) }}</small>
+                                                        </li>
+                                                    @endforeach
+                                                </ol>
+                                            @else
+                                                <div class="sw-cicilan-kepala">
+                                                    <strong>Pilih berapa kali.</strong>
+                                                    {{-- Jadwalnya diperlihatkan SEBELUM disepakati:
+                                                         menjanjikan "boleh 3×" tanpa menyebut nominalnya
+                                                         adalah janji yang tidak bisa dinilai orang yang
+                                                         sedang menghitung kemampuannya. --}}
+                                                    <span>Jadwalnya terlihat dulu, baru dibuat.</span>
+                                                </div>
+
+                                                <div class="sw-cicilan-pilih">
+                                                    @foreach ($cicilan['pilihan'] ?? [] as $pilih)
+                                                        <button type="button"
+                                                            wire:click="$set('cicilanTermin', {{ $pilih['jumlah_termin'] }})"
+                                                            class="sw-cicilan-opsi @if ($cicilanTermin === $pilih['jumlah_termin']) is-pilih @endif">
+                                                            <b>{{ $pilih['jumlah_termin'] }}×</b>
+                                                            {{-- Yang disebut termin KEDUA, bukan pertama.
+
+                                                                 Termin pertama selalu uang muka, nominalnya
+                                                                 sama di semua pilihan — menyebutnya membuat
+                                                                 2× dan 3× terbaca persis sama, dan admin
+                                                                 memilih tanpa ada yang membedakan. Yang
+                                                                 benar-benar berbeda cicilan sesudahnya. --}}
+                                                            <small>
+                                                                @if (isset($pilih['termin'][1]['nominal_teks']))
+                                                                    lalu {{ $pilih['jumlah_termin'] - 1 }}× {{ $pilih['termin'][1]['nominal_teks'] }}
+                                                                @else
+                                                                    mulai {{ $pilih['termin'][0]['nominal_teks'] }}
+                                                                @endif
+                                                            </small>
+                                                        </button>
+                                                    @endforeach
+                                                </div>
+
+                                                @foreach ($cicilan['pilihan'] ?? [] as $pilih)
+                                                    @if ($cicilanTermin === $pilih['jumlah_termin'])
+                                                        <ol class="sw-cicilan-jadwal">
+                                                            @foreach ($pilih['termin'] as $termin)
+                                                                <li>
+                                                                    <span>{{ $termin['urutan'] === 1 ? 'Uang muka' : 'Cicilan ke-'.($termin['urutan'] - 1) }}</span>
+                                                                    <b>{{ $termin['nominal_teks'] }}</b>
+                                                                    <small>{{ $this->tanggalSaja($termin['jatuh_tempo']) }}</small>
+                                                                </li>
+                                                            @endforeach
+                                                        </ol>
+                                                    @endif
+                                                @endforeach
+
+                                                <div class="sw-bantu-aksi">
+                                                    <button type="button" class="dsb-tombol is-lembut"
+                                                        style="--ikon: #0284c7"
+                                                        wire:click="buatRencanaCicilan" wire:target="buatRencanaCicilan"
+                                                        wire:loading.attr="disabled">
+                                                        <span wire:loading.remove wire:target="buatRencanaCicilan" class="sw-lipat">
+                                                            <i class="bi bi-calendar2-check"></i><span>Buat rencananya</span>
+                                                        </span>
+                                                        <span wire:loading wire:target="buatRencanaCicilan">Menyimpan…</span>
+                                                    </button>
+                                                </div>
+                                            @endif
+                                        </div>
+                                    @endif
+
                                     <div class="sw-bantu-pil">
                                         @if ($rekening)
                                             <button type="button" wire:click="pilihCara('transfer')"
@@ -706,25 +938,9 @@ Catat Sewa Kendaraan || lemon
                                     @if ($bantuCara === 'doku' && $dokuHidup)
                                         <div class="sw-bantu-panel">
                                             <div class="sw-bantu-medan">
-                                                <div>
-                                                    <label class="dsb-label" for="sw-bantu-jenis">
-                                                        Yang ditagih <span class="dsb-wajib">*</span>
-                                                    </label>
-                                                    <select id="sw-bantu-jenis" class="dsb-isian" wire:model.live="bantuJenis">
-                                                        @foreach ([
-                                                            'dp' => 'Uang muka (DP)',
-                                                            'pelunasan' => 'Pelunasan — seluruhnya',
-                                                            'sebagian' => 'Sebagian — angkanya saya sebutkan',
-                                                        ] as $kunci => $label)
-                                                            <option value="{{ $kunci }}" @selected($bantuJenis === $kunci)>{{ $label }}</option>
-                                                        @endforeach
-                                                    </select>
-                                                    {{-- Nominalnya dihitung Orcha, dan memang harus begitu:
-                                                         dua mesin yang menghitung angka yang sama adalah dua
-                                                         angka yang bisa berbeda. --}}
-                                                    <span class="sw-bantu-sub">Nominalnya dihitung Orcha, beserta kode uniknya.</span>
-                                                </div>
-
+                                                {{-- "Yang ditagih" TIDAK ditanyakan lagi di sini: ia
+                                                     sudah dijawab di atas, satu kali, untuk kedua jalur.
+                                                     Yang khas DOKU cuma channel-nya. --}}
                                                 <div>
                                                     <label class="dsb-label" for="sw-bantu-metode">Mau bayar lewat apa</label>
                                                     <select id="sw-bantu-metode" class="dsb-isian" wire:model="bantuMetode">
@@ -745,21 +961,6 @@ Catat Sewa Kendaraan || lemon
                                                     <span class="sw-bantu-sub">Tanyakan dulu, lalu pilih — halamannya menampilkan yang itu saja.</span>
                                                 </div>
 
-                                                @if ($bantuJenis === 'sebagian')
-                                                    <div>
-                                                        <label class="dsb-label" for="sw-bantu-nominal">
-                                                            Berapa yang ditagih <span class="dsb-wajib">*</span>
-                                                        </label>
-                                                        <div class="orcha-rupiah">
-                                                            <input id="sw-bantu-nominal" type="text" inputmode="numeric"
-                                                                class="dsb-isian @error('bantuNominal') is-galat @enderror"
-                                                                wire:model.blur="bantuNominal" value="{{ $bantuNominal }}"
-                                                                placeholder="mis. 250.000">
-                                                        </div>
-                                                        @error('bantuNominal')<div class="dsb-galat">{{ $message }}</div>@enderror
-                                                        <span class="sw-bantu-sub">Kode unik tetap ditambahkan Orcha di atas angka ini.</span>
-                                                    </div>
-                                                @endif
                                             </div>
 
                                             <div class="sw-bantu-aksi">

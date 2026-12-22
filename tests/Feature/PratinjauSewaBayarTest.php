@@ -364,10 +364,42 @@ test('tulis pratinjau kartu tuntas beserta Bantu bayar', function (string $cara)
                 'rekening_admin' => ['bank' => 'Bank Mandiri', 'nomor' => '1370027110804', 'atas_nama' => null],
             ],
         ]]),
+        // Didaftarkan SEBELUM pola pembuatan pesanan: Http::fake mencocokkan
+        // berurutan. Lima juta supaya cicilannya ikut terpotret — di bawah
+        // ambang sejuta pilihannya tidak terbit sama sekali, dan tangkapan
+        // yang bersih karena isinya tidak ada bukan tangkapan yang
+        // membuktikan apa pun.
+        //
+        // (Polanya tidak ditulis di dalam komentar blok: bintang-garis-miring
+        // di tengahnya menutup komentarnya lebih awal. Sudah terjadi.)
+        '*/penyewaan/31/angsuran' => Http::response(['data' => [
+            'maks_termin' => 3, 'boleh_diangsur' => true, 'lunas' => false,
+            'total' => 5000000, 'total_teks' => 'Rp 5.000.000', 'alasan' => null,
+            'pilihan' => [
+                ['jumlah_termin' => 2, 'termin' => [
+                    ['urutan' => 1, 'nominal' => 1500000, 'nominal_teks' => 'Rp 1.500.000', 'jatuh_tempo' => '2026-12-23'],
+                    ['urutan' => 2, 'nominal' => 3500000, 'nominal_teks' => 'Rp 3.500.000', 'jatuh_tempo' => '2027-03-10'],
+                ]],
+                ['jumlah_termin' => 3, 'termin' => [
+                    ['urutan' => 1, 'nominal' => 1500000, 'nominal_teks' => 'Rp 1.500.000', 'jatuh_tempo' => '2026-12-23'],
+                    ['urutan' => 2, 'nominal' => 1750000, 'nominal_teks' => 'Rp 1.750.000', 'jatuh_tempo' => '2027-01-20'],
+                    ['urutan' => 3, 'nominal' => 1750000, 'nominal_teks' => 'Rp 1.750.000', 'jatuh_tempo' => '2027-03-10'],
+                ]],
+            ],
+            'rencana' => null,
+        ]]),
         '*/penyewaan' => Http::response(['data' => [
             'id' => 31, 'kode' => 'SK-2612-ABC123', 'nama' => 'Bu Sari',
             'nama_kendaraan' => 'Avanza (matic)', 'whatsapp' => '0812-3456-7890',
-            'estimasi_biaya' => 1000000, 'jadwal_selesai' => '2027-03-12T08:00:00+07:00',
+            'estimasi_biaya' => 5000000, 'jadwal_selesai' => '2027-03-12T08:00:00+07:00',
+            // Seperti dikirim PenyewaanResource: lengkap dengan uang mukanya.
+            'tagihan' => [
+                'total' => 5000000, 'total_teks' => 'Rp 5.000.000',
+                'sudah' => 0, 'sudah_teks' => 'Rp 0',
+                'sisa' => 5000000, 'sisa_teks' => 'Rp 5.000.000',
+                'dp' => 1500000, 'dp_teks' => 'Rp 1.500.000', 'dp_persen' => 30,
+                'lunas' => false, 'jenis_disarankan' => 'dp',
+            ],
         ]], 201),
         '*' => Http::response(['data' => [], 'meta' => []]),
     ];
@@ -387,7 +419,13 @@ test('tulis pratinjau kartu tuntas beserta Bantu bayar', function (string $cara)
         ->set('tujuan', 'Borobudur')
         ->set('tanggalMulai', '2027-03-10')
         ->call('simpan')
-        ->call('pilihCara', $cara);
+        ->call('pilihCara', $cara === 'cicilan' ? 'transfer' : $cara);
+
+    if ($cara === 'cicilan') {
+        // Bentuk terpanjang blok "Yang ditagih": jadwal tiga terminnya
+        // ikut tergambar, lengkap dengan tombol pilih berapa kali.
+        $buka->set('bantuJenis', 'cicilan')->set('cicilanTermin', 3);
+    }
 
     if ($cara === 'doku') {
         $buka->set('bantuMetode', 'VIRTUAL_ACCOUNT_BANK_MANDIRI')->call('buatkanTagihan');
@@ -438,18 +476,27 @@ test('tulis pratinjau kartu tuntas beserta Bantu bayar', function (string $cara)
 
     expect($berkas)->toContain('SK-2612-ABC123');
 
+    // Uang mukanya DISEBUT angkanya di ketiga tangkapan: itu inti perubahan
+    // 22 Des 2026, dan tangkapan tanpa angkanya tidak membuktikannya.
+    expect($berkas)->toContain('Yang ditagih sekarang');
+
     if ($cara === 'transfer') {
         expect($berkas)->toContain('1370027110804')
-            ->toContain('PT ASTHANA CIPTA MANDIRI');
+            ->toContain('PT ASTHANA CIPTA MANDIRI')
+            ->toContain('Rp 1.500.000');
+    } elseif ($cara === 'cicilan') {
+        expect($berkas)->toContain('Rp 1.750.000')
+            ->toContain('Cicilan ke-2');
     } else {
         expect($berkas)->toContain('sandbox.doku.com')
             ->toContain('Virtual Account Mandiri');
     }
 })->with([
-    // Dua berkas, satu per jalur: keduanya tidak bisa terbuka bersamaan, dan
+    // Satu berkas per bentuk: ketiganya tidak bisa terbuka bersamaan, dan
     // yang tidak dipotret tidak pernah diukur.
     'jalur transfer' => ['transfer'],
     'jalur DOKU' => ['doku'],
+    'jadwal cicilan' => ['cicilan'],
 ]);
 
 test('tulis pratinjau panel pembatalan', function () {
@@ -727,6 +774,95 @@ test('tulis pratinjau borang ubah pesanan', function (string $nama, array $tamba
  | Tercatat di docs/RENCANA.md; jangan menyatakannya "rapi" sampai
  | terukur.
  */
+
+test('tulis pratinjau rencana cicilan di halaman detail', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    /*
+     | Panel cicilan di halaman detail, dengan jadwal tiga termin yang salah
+     | satunya sudah LUNAS dan satunya TELAT — bentuk terpanjang sekaligus
+     | yang paling banyak warnanya. Jadwal yang semua terminnya "menunggu"
+     | tidak pernah menguji lencana statusnya.
+     */
+    $sewa = sewaPratinjau([
+        'vendor' => ['id' => 2, 'nama' => 'CV Rejeki Transport', 'whatsapp' => '0813'],
+        'vendor_ditentukan' => true, 'modal' => 3000000,
+        'estimasi_biaya' => 5000000, 'total_tagihan' => 5000000,
+        'tagihan' => [
+            'total' => 5000000, 'total_teks' => 'Rp 5.000.000',
+            'sudah' => 1500000, 'sudah_teks' => 'Rp 1.500.000',
+            'sisa' => 3500000, 'sisa_teks' => 'Rp 3.500.000',
+            'dp' => 1500000, 'dp_teks' => 'Rp 1.500.000', 'dp_persen' => 30,
+            'lunas' => false, 'jenis_disarankan' => 'pelunasan',
+        ],
+    ]);
+
+    Http::fake([
+        '*/penyewaan/5/angsuran' => Http::response(['data' => [
+            'maks_termin' => 3, 'boleh_diangsur' => true, 'lunas' => false,
+            'total' => 5000000, 'total_teks' => 'Rp 5.000.000', 'alasan' => null,
+            'pilihan' => [],
+            'rencana' => [
+                'id' => 9, 'jumlah_termin' => 3, 'catatan' => null,
+                'dibuat_oleh' => 'admin', 'dibuat_pada' => '2026-12-22T09:00:00+07:00',
+                'termin' => [
+                    ['urutan' => 1, 'nominal' => 1500000, 'nominal_teks' => 'Rp 1.500.000',
+                        'jatuh_tempo' => '2026-12-23', 'kurang' => 0, 'status' => 'lunas'],
+                    ['urutan' => 2, 'nominal' => 1750000, 'nominal_teks' => 'Rp 1.750.000',
+                        'jatuh_tempo' => '2026-12-20', 'kurang' => 1750000, 'status' => 'telat'],
+                    ['urutan' => 3, 'nominal' => 1750000, 'nominal_teks' => 'Rp 1.750.000',
+                        'jatuh_tempo' => '2027-03-10', 'kurang' => 1750000, 'status' => 'menunggu'],
+                ],
+            ],
+        ]]),
+        '*/penyewaan/5*' => Http::response(['data' => $sewa]),
+        '*/rujukan*' => Http::response(['data' => [
+            'jenis_pembayaran' => ['dp' => 'DP', 'pelunasan' => 'Pelunasan'],
+            'status_penyewaan' => ['baru' => 'Baru', 'berjalan' => 'Berjalan'],
+            'doku' => ['aktif' => true, 'metode' => [
+                ['kode' => 'QRIS', 'label' => 'QRIS (semua e-wallet & m-banking)'],
+            ]],
+        ]]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $komponen = fn () => Livewire::actingAs(adminPeserta())
+        ->test(\App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaPenyewaanDetail::class, ['penyewaan' => 5]);
+
+    $tutup = $komponen();
+
+    $buka = $komponen()
+        ->call('bukaFormulirTautan')
+        ->set('tautanJenis', 'cicilan');
+
+    $penuh = $this->actingAs(adminPeserta())
+        ->get('/admin/orcha/penyewaan/5')->assertOk()->getContent();
+
+    expect($penuh)->toContain('livewire.js');
+
+    $dir = public_path('pratinjau');
+    is_dir($dir) || mkdir($dir, 0775, true);
+
+    file_put_contents(
+        $dir.'/sewa-cicilan.html',
+        str_replace(
+            'http://localhost/',
+            rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
+            sdTukarKomponen($penuh, $tutup->html(), $buka->html())
+        )
+    );
+
+    // Isinya harus BENAR-BENAR ada: tangkapan yang kehilangan panelnya tetap
+    // terukur "bersih" — bukan karena rapi, melainkan karena tidak ada apa
+    // pun untuk diukur.
+    expect(file_get_contents($dir.'/sewa-cicilan.html'))
+        ->toContain('Rencana 3× berlaku')
+        ->toContain('Cicilan ke-2')
+        ->toContain('Telat')
+        ->toContain('Lunas');
+});
 
 test('tulis pratinjau tautan bayar', function () {
     if (! env('PRATINJAU')) {

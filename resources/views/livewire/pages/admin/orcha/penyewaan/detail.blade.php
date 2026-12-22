@@ -310,6 +310,55 @@ Detail Sewa Kendaraan || lemon
         }
         .sw-detail .sw-bayar-ajak .sw-kaki-ket { flex: 1 1 240px; }
 
+        /* ===== Rencana cicilan =====
+           Bentuknya sengaja sama persis dengan layar Catat Sewa: dua layar
+           yang menunjukkan jadwal yang sama dengan rupa berbeda membuat
+           admin mengira salah satunya menampilkan hal lain. */
+        .sw-detail .sw-cicilan {
+            padding: 14px; border-radius: 12px;
+            border: 1px solid var(--dsb-tepi); background: #fbfdff;
+        }
+        .sw-detail .sw-cicilan-kepala { display: grid; gap: 2px; font-size: .84rem; }
+        .sw-detail .sw-cicilan-kepala span { font-size: .8rem; color: var(--dsb-redup); }
+        .sw-detail .sw-cicilan-pilih {
+            display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px;
+        }
+        .sw-detail .sw-cicilan-opsi {
+            display: grid; gap: 2px; padding: 8px 14px; cursor: pointer;
+            border: 1px solid var(--dsb-tepi); border-radius: 10px; background: #fff;
+            color: inherit; text-align: left;
+        }
+        .sw-detail .sw-cicilan-opsi:hover { border-color: #cbd5e1; }
+        .sw-detail .sw-cicilan-opsi.is-pilih { border-color: #bae6fd; background: #f0f9ff; }
+        .sw-detail .sw-cicilan-opsi b { font-size: .95rem; font-weight: 800; }
+        .sw-detail .sw-cicilan-opsi small { font-size: .74rem; color: var(--dsb-redup); }
+        .sw-detail .sw-cicilan-jadwal {
+            list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px;
+        }
+        .sw-detail .sw-cicilan-jadwal li {
+            display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px;
+            padding: 8px 12px; border-radius: 10px; background: #fff;
+            border: 1px solid var(--dsb-tepi); font-size: .82rem;
+        }
+        .sw-detail .sw-cicilan-jadwal li span { flex: 1 1 8rem; min-width: 0; }
+        .sw-detail .sw-cicilan-jadwal li b { font-weight: 800; font-variant-numeric: tabular-nums; }
+        .sw-detail .sw-cicilan-jadwal li small { font-size: .76rem; color: var(--dsb-redup); }
+        /* Statusnya kata, bukan warna saja: "lunas" dan "telat" yang cuma
+           dibedakan hijau/merah hilang untuk yang tidak membedakan keduanya. */
+        .sw-detail .sw-cicilan-jadwal li em {
+            flex: 0 0 auto; font-style: normal; font-size: .72rem; font-weight: 800;
+            padding: 2px 8px; border-radius: 999px;
+            background: #f1f5f9; color: var(--dsb-redup);
+        }
+        .sw-detail .sw-cicilan-jadwal li.is-lunas em { background: #dcfce7; color: #15803d; }
+        .sw-detail .sw-cicilan-jadwal li.is-telat em { background: #fee2e2; color: #b91c1c; }
+        .sw-detail .sw-cicilan-aksi { margin-top: 12px; }
+        /* Pemicu tindakan merusak: latar tint, bukan merah pekat. Yang pekat
+           dipakai tombol pembenar di dalam dialognya. */
+        .sw-detail .sw-cicilan-batal {
+            background: rgba(220, 38, 38, .1); color: #991b1b; --ikon: #991b1b;
+        }
+
         .sw-detail .sw-bayar-borang {
             margin-top: 12px; padding-top: 14px;
             border-top: 1px solid var(--dsb-tepi);
@@ -1986,15 +2035,126 @@ Detail Sewa Kendaraan || lemon
                                     <div class="col-12 col-lg-5">
                                         <label class="dsb-label">Yang ditagih <span class="dsb-wajib">*</span></label>
                                         <select class="dsb-isian" wire:model.live="tautanJenis">
-                                            @foreach ([
-                                                'dp' => 'Uang muka (DP)',
-                                                'pelunasan' => 'Pelunasan — seluruh sisanya',
-                                                'sebagian' => 'Sebagian — saya sebutkan sendiri',
-                                            ] as $kunci => $label)
-                                                <option value="{{ $kunci }}" @selected($tautanJenis === $kunci)>{{ $label }}</option>
-                                            @endforeach
+                                            {{-- Persen dan nominal uang mukanya DISEBUT.
+
+                                                 Angkanya dari Orcha (30%, sama dengan pendaftaran
+                                                 trip) — lemon tidak menghitungnya sendiri. "Uang
+                                                 muka" tanpa nominal bukan uang muka, cuma istilah,
+                                                 dan yang membacakannya lewat telepon harus
+                                                 menyebut angkanya. --}}
+                                            <option value="dp" @selected($tautanJenis === 'dp')>
+                                                Uang muka (DP){{ isset($sewa['tagihan']['dp_persen']) ? ' '.$sewa['tagihan']['dp_persen'].'%' : '' }}{{ isset($sewa['tagihan']['dp_teks']) ? ' — '.$sewa['tagihan']['dp_teks'] : '' }}
+                                            </option>
+                                            <option value="pelunasan" @selected($tautanJenis === 'pelunasan')>
+                                                Pelunasan — seluruh sisanya{{ isset($sewa['tagihan']['sisa_teks']) ? ' ('.$sewa['tagihan']['sisa_teks'].')' : '' }}
+                                            </option>
+                                            {{-- Cicilan hanya kalau Orcha mengizinkan: pilihan yang
+                                                 ditawarkan lalu ditolak servernya sendiri membuat
+                                                 admin menjanjikan sesuatu yang tidak bisa ia
+                                                 tepati semenit kemudian. --}}
+                                            @if (($cicilan['boleh_diangsur'] ?? false) || ($cicilan['rencana'] ?? null))
+                                                <option value="cicilan" @selected($tautanJenis === 'cicilan')>
+                                                    Cicilan — termin berikutnya
+                                                </option>
+                                            @endif
+                                            <option value="sebagian" @selected($tautanJenis === 'sebagian')>
+                                                Sebagian — saya sebutkan sendiri
+                                            </option>
                                         </select>
+
+                                        @if (! ($cicilan['boleh_diangsur'] ?? false) && ! ($cicilan['rencana'] ?? null) && ($cicilan['alasan'] ?? null))
+                                            {{-- Alasannya disebut, bukan disembunyikan: penyewa di
+                                                 telepon baru saja menanyakannya. --}}
+                                            <div class="sw-kaki-ket mt-2">Belum bisa dicicil — {{ $cicilan['alasan'] }}</div>
+                                        @endif
                                     </div>
+
+                                    {{-- ===== Rencana cicilan ===== --}}
+                                    @if ($tautanJenis === 'cicilan')
+                                        <div class="col-12">
+                                            <div class="sw-cicilan">
+                                                @if ($cicilan['rencana'] ?? null)
+                                                    <div class="sw-cicilan-kepala">
+                                                        <strong>Rencana {{ $cicilan['rencana']['jumlah_termin'] }}× berlaku.</strong>
+                                                        <span>Yang ditagih termin terdekat yang belum tertutup.</span>
+                                                    </div>
+                                                    <ol class="sw-cicilan-jadwal">
+                                                        @foreach ($cicilan['rencana']['termin'] as $termin)
+                                                            <li class="is-{{ $termin['status'] }}">
+                                                                <span>{{ $termin['urutan'] === 1 ? 'Uang muka' : 'Cicilan ke-'.($termin['urutan'] - 1) }}</span>
+                                                                <b>{{ $termin['nominal_teks'] }}</b>
+                                                                <small>{{ $this->tanggalSaja($termin['jatuh_tempo']) }}</small>
+                                                                <em>{{ ['lunas' => 'Lunas', 'telat' => 'Telat', 'menunggu' => 'Menunggu'][$termin['status']] ?? $termin['status'] }}</em>
+                                                            </li>
+                                                        @endforeach
+                                                    </ol>
+                                                    <div class="sw-cicilan-aksi">
+                                                        {{-- Latar tint merah, bukan tombol merah pekat:
+                                                             ini pemicu tindakan merusak, bukan tindakan
+                                                             merusaknya sendiri. --}}
+                                                        <button type="button" class="dsb-tombol is-lembut sw-cicilan-batal pcek-konfirmasi"
+                                                            data-action="batalkanRencanaCicilan"
+                                                            data-title="Batalkan rencana cicilan {{ $cicilan['rencana']['jumlah_termin'] }}×?"
+                                                            data-text="Uang yang sudah masuk TETAP tercatat dan sisanya tetap sisa — yang hilang cuma jadwalnya, dan seluruh sisa jatuh tempo saat unit diserahkan."
+                                                            data-confirm="Ya, batalkan" data-icon="warning">
+                                                            <i class="bi bi-x-circle"></i><span>Batalkan rencananya</span>
+                                                        </button>
+                                                    </div>
+                                                @else
+                                                    <div class="sw-cicilan-kepala">
+                                                        <strong>Pilih berapa kali.</strong>
+                                                        <span>Jadwalnya terlihat dulu, baru dibuat.</span>
+                                                    </div>
+
+                                                    <div class="sw-cicilan-pilih">
+                                                        @foreach ($cicilan['pilihan'] ?? [] as $pilih)
+                                                            <button type="button"
+                                                                wire:click="$set('cicilanTermin', {{ $pilih['jumlah_termin'] }})"
+                                                                class="sw-cicilan-opsi @if ($cicilanTermin === $pilih['jumlah_termin']) is-pilih @endif">
+                                                                <b>{{ $pilih['jumlah_termin'] }}×</b>
+                                                                {{-- Termin KEDUA, bukan pertama: yang pertama
+                                                                     selalu uang muka dan nominalnya sama di
+                                                                     semua pilihan. --}}
+                                                                <small>
+                                                                    @if (isset($pilih['termin'][1]['nominal_teks']))
+                                                                        lalu {{ $pilih['jumlah_termin'] - 1 }}× {{ $pilih['termin'][1]['nominal_teks'] }}
+                                                                    @else
+                                                                        mulai {{ $pilih['termin'][0]['nominal_teks'] }}
+                                                                    @endif
+                                                                </small>
+                                                            </button>
+                                                        @endforeach
+                                                    </div>
+
+                                                    @foreach ($cicilan['pilihan'] ?? [] as $pilih)
+                                                        @if ($cicilanTermin === $pilih['jumlah_termin'])
+                                                            <ol class="sw-cicilan-jadwal">
+                                                                @foreach ($pilih['termin'] as $termin)
+                                                                    <li>
+                                                                        <span>{{ $termin['urutan'] === 1 ? 'Uang muka' : 'Cicilan ke-'.($termin['urutan'] - 1) }}</span>
+                                                                        <b>{{ $termin['nominal_teks'] }}</b>
+                                                                        <small>{{ $this->tanggalSaja($termin['jatuh_tempo']) }}</small>
+                                                                    </li>
+                                                                @endforeach
+                                                            </ol>
+                                                        @endif
+                                                    @endforeach
+
+                                                    <div class="sw-cicilan-aksi">
+                                                        <button type="button" class="dsb-tombol is-lembut"
+                                                            style="--ikon: #0284c7"
+                                                            wire:click="buatRencanaCicilan" wire:target="buatRencanaCicilan"
+                                                            wire:loading.attr="disabled">
+                                                            <span wire:loading.remove wire:target="buatRencanaCicilan" class="sw-lipat">
+                                                                <i class="bi bi-calendar2-check"></i><span>Buat rencananya</span>
+                                                            </span>
+                                                            <span wire:loading wire:target="buatRencanaCicilan">Menyimpan…</span>
+                                                        </button>
+                                                    </div>
+                                                @endif
+                                            </div>
+                                        </div>
+                                    @endif
 
                                     @if ($tautanJenis === 'sebagian')
                                         <div class="col-12 col-lg-4">

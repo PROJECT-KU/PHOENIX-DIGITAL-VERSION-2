@@ -577,6 +577,18 @@ class OrchaSewaBaru extends Component
     /** @var array<string, mixed> */
     public array $tagihanBantu = [];
 
+    /**
+     * Berapa termin cicilan yang dipilih admin. 0 = belum memilih.
+     *
+     * Admin MEMILIH dari yang diizinkan Orcha, tidak pernah mengetik
+     * angkanya. Batasnya ditentukan dua hal sekaligus — harga pesanan dan
+     * jarak sampai unit diserahkan — dan keduanya hidup di Orcha.
+     */
+    public int $cicilanTermin = 0;
+
+    /** @var array<string, mixed>|null Jawaban /angsuran, dibaca sekali per daur. */
+    private ?array $cicilanTersimpan = null;
+
     public function pilihCara(string $cara): void
     {
         // Ditekan lagi = ditutup. Panel yang hanya bisa dibuka memaksa admin
@@ -618,6 +630,158 @@ class OrchaSewaBaru extends Component
     }
 
     /**
+     * Posisi tagihan pesanan yang baru tercatat, APA ADANYA dari Orcha.
+     *
+     * Termasuk uang mukanya: Orcha menghitungnya 30% dari total
+     * (orcha.pembayaran.dp_persen) — angka yang sama dengan pendaftaran
+     * trip. Lemon TIDAK menghitungnya sendiri; dua tempat yang menghitung
+     * uang muka adalah dua tempat yang bisa berbeda, dan yang membacakannya
+     * lewat telepon tidak punya cara tahu mana yang benar.
+     *
+     * @return array<string, mixed>
+     */
+    public function tagihan(): array
+    {
+        return (array) ($this->hasil['tagihan'] ?? []);
+    }
+
+    /**
+     * Keadaan cicilan pesanan ini menurut Orcha: boleh atau tidak, berapa
+     * kali, berapa nominal tiap terminnya, dan alasannya bila tidak boleh.
+     *
+     * Syaratnya TIDAK diketik di lemon. Ambang satu juta hidup di
+     * orcha.pembayaran.angsuran.tangga, dan ambang kedua yang disalin ke
+     * sini akan ketinggalan diubah — yang membacanya lalu menjanjikan
+     * cicilan untuk pesanan yang ditolak servernya sendiri.
+     *
+     * @return array<string, mixed>
+     */
+    public function cicilan(): array
+    {
+        if (empty($this->hasil['id'])) {
+            return [];
+        }
+
+        /*
+         | ambil() langsung, BUKAN muat().
+         |
+         | muat() menuliskan kegagalannya ke $this->galat — pita merah besar
+         | di kepala layar ini, yang artinya "pesanannya gagal disimpan".
+         | Pesanannya justru sudah tersimpan; yang gagal cuma pertanyaan
+         | tambahan tentang cicilan. Pita yang berbohong tentang hal sebesar
+         | itu membuat admin mencatat ulang pesanan yang sudah ada.
+         */
+        try {
+            return $this->cicilanTersimpan = (array) ($this->orcha()->ambil(
+                "/penyewaan/{$this->hasil['id']}/angsuran"
+            )['data'] ?? []);
+        } catch (OrchaTidakTerjangkau) {
+            // Tanpa jawaban, cicilan tidak ditawarkan — dan itu benar:
+            // rencananya pun harus dibuat lewat Orcha.
+            return $this->cicilanTersimpan = [];
+        }
+    }
+
+    /** Rencana cicilan yang sedang berlaku, kalau ada. */
+    public function rencanaCicilan(): ?array
+    {
+        return $this->cicilan()['rencana'] ?? null;
+    }
+
+    public function bolehDicicil(): bool
+    {
+        return (bool) ($this->cicilan()['boleh_diangsur'] ?? false);
+    }
+
+    /**
+     * Berapa yang akan ditagih dengan pilihan sekarang, dalam rupiah.
+     *
+     * null berarti angkanya belum bisa disebut — admin yang mengetik
+     * sendiri, atau rencana cicilannya belum dibuat. Angka yang DIKARANG
+     * untuk mengisi tempat kosong jauh lebih mahal daripada tanda pisah:
+     * ia dibacakan lewat telepon dan jadi janji.
+     */
+    public function nominalDitagih(): ?int
+    {
+        $tagihan = $this->tagihan();
+
+        return match ($this->bantuJenis) {
+            'dp' => isset($tagihan['dp']) ? (int) $tagihan['dp'] : null,
+            'pelunasan' => isset($tagihan['sisa']) ? (int) $tagihan['sisa'] : null,
+            'cicilan' => isset($this->rencanaCicilan()['termin'][0]['nominal'])
+                ? (int) $this->rencanaCicilan()['termin'][0]['nominal']
+                : null,
+            // Yang diketik admin sendiri ikut disebut di pesan WhatsApp —
+            // itu gunanya ia mengetiknya. Di bawah seribu dianggap belum
+            // selesai mengetik, bukan angka.
+            'sebagian' => ($n = (int) preg_replace('/\D/', '', $this->bantuNominal)) >= 1000 ? $n : null,
+            default => null,
+        };
+    }
+
+    /**
+     * Nominal yang akan ditagih, sudah berbentuk rupiah.
+     *
+     * Kalau belum bisa disebut, yang keluar KALIMAT — bukan tanda pisah.
+     * Kotak berjudul "Nominalnya" yang isinya satu garis adalah petak kosong
+     * yang terbaca sebagai layar rusak, dan admin yang melihatnya menekan
+     * tombolnya lagi untuk "memperbaiki". Kalimatnya menyebut langkah yang
+     * kurang, jadi ia tahu apa yang harus dilakukannya.
+     */
+    public function nominalDitagihTeks(): string
+    {
+        $nominal = $this->nominalDitagih();
+
+        if ($nominal !== null) {
+            return 'Rp '.number_format($nominal, 0, ',', '.');
+        }
+
+        return match ($this->bantuJenis) {
+            'cicilan' => 'setelah rencananya dibuat',
+            'sebagian' => 'sebutkan di bawah',
+            default => '—',
+        };
+    }
+
+    /**
+     * Terbitkan rencana cicilannya di Orcha.
+     *
+     * Jumlah terminnya tetap diperiksa Orcha, bukan hanya di sini: batasnya
+     * bergantung pada tanggal mulai sewa, dan tanggal itu bisa berubah
+     * antara layar dibuka dan tombol ditekan.
+     */
+    public function buatRencanaCicilan(): void
+    {
+        if (empty($this->hasil['id'])) {
+            return;
+        }
+
+        if ($this->cicilanTermin < 2) {
+            $this->dispatch('toast-error', message: 'Pilih dulu berapa kali cicilannya.');
+
+            return;
+        }
+
+        try {
+            $jawaban = $this->orcha()->kirim(
+                "/penyewaan/{$this->hasil['id']}/angsuran",
+                ['jumlah_termin' => $this->cicilanTermin],
+            );
+        } catch (OrchaTidakTerjangkau $e) {
+            $this->dispatch('toast-error', message: $e->getMessage());
+
+            return;
+        }
+
+        // Dibaca ulang dari Orcha, bukan ditambal dari jawaban POST: yang
+        // dipakai layar ini bukan cuma rencananya melainkan posisi tiap
+        // termin terhadap uang yang sudah masuk, dan itu dihitung di sana.
+        $this->cicilanTersimpan = null;
+
+        $this->dispatch('order-updated', message: $jawaban['pesan'] ?? 'Rencana cicilan dibuat.');
+    }
+
+    /**
      * Pesan siap kirim berisi rekeningnya.
      *
      * Disusun di sini, bukan diketik admin: nomor rekening yang diketik ulang
@@ -651,6 +815,34 @@ class OrchaSewaBaru extends Component
          | harus ditransfer" lewat WhatsApp membuat selisih di akhir sewa jadi
          | tuduhan menaikkan harga, dan yang menanggungnya admin yang sama.
          */
+        /*
+         | Yang ditagih SEKARANG disebut lebih dulu, baru perkiraan totalnya.
+         |
+         | Sebelum ini pesannya cuma menyebut total, dan admin yang sudah
+         | menyepakati "DP dulu ya" lewat telepon mengirim angka penuh —
+         | penyewa lalu mentransfer seluruhnya atau, lebih sering, tidak
+         | mentransfer sama sekali karena uangnya belum ada. Uang muka yang
+         | tidak pernah disebut angkanya bukan uang muka, cuma istilah.
+         |
+         | Angkanya dari Orcha (30% dari total, orcha.pembayaran.dp_persen),
+         | tidak dihitung di sini.
+         */
+        $ditagih = $this->nominalDitagih();
+
+        if ($ditagih !== null) {
+            $tagihan = $this->tagihan();
+
+            $baris[] = '';
+            $baris[] = match ($this->bantuJenis) {
+                'dp' => 'Uang mukanya '.($tagihan['dp_persen'] ?? 30).'% = '
+                    .$this->nominalDitagihTeks().'.',
+                'pelunasan' => 'Yang ditransfer '.$this->nominalDitagihTeks()
+                    .' — seluruh sisanya.',
+                'cicilan' => 'Cicilan pertamanya '.$this->nominalDitagihTeks().'.',
+                default => 'Yang ditransfer '.$this->nominalDitagihTeks().'.',
+            };
+        }
+
         if (! empty($this->hasil['estimasi_biaya'])) {
             $baris[] = '';
             $baris[] = 'Perkiraan totalnya Rp '
@@ -662,27 +854,6 @@ class OrchaSewaBaru extends Component
         $baris[] = 'Setelah transfer, mohon kirimkan buktinya ke nomor ini ya. Terima kasih.';
 
         return implode("\n", $baris);
-    }
-
-    /**
-     * Tanggal yang dibaca ORANG.
-     *
-     * Dipulangkan apa adanya kalau tidak bisa diurai: pita peringatan yang
-     * melempar kekecualian membuat SELURUH layar mati, dan yang hilang bukan
-     * cuma peringatannya melainkan borang yang sedang diisi admin. Satu
-     * tanggal berbentuk aneh jauh lebih murah daripada itu.
-     */
-    public function tanggalTerbaca(?string $waktu): string
-    {
-        if (! $waktu) {
-            return '—';
-        }
-
-        try {
-            return \Carbon\Carbon::parse($waktu)->locale('id')->translatedFormat('j M Y, H:i');
-        } catch (\Throwable) {
-            return $waktu;
-        }
     }
 
     public function tautanWa(string $pesan): string
@@ -704,10 +875,33 @@ class OrchaSewaBaru extends Component
         }
 
         $this->validate([
-            'bantuJenis' => 'required|in:dp,pelunasan,sebagian',
+            'bantuJenis' => 'required|in:dp,pelunasan,cicilan,sebagian',
         ], [], ['bantuJenis' => 'yang ditagih']);
 
-        $isi = ['jenis' => $this->bantuJenis];
+        /*
+         | 'cicilan' di layar, 'angsuran' di Orcha.
+         |
+         | Kata layarnya sengaja berbeda: yang dibaca admin dan dibacakannya
+         | lewat telepon adalah kata yang dipakai penyewa, dan tidak ada
+         | penyewa yang bertanya "boleh diangsur?". Nama jenis di API tidak
+         | ikut diganti — itu nama yang sama dengan jalur trip, dan
+         | menggantinya berarti migrasi tanpa menambah satu pun kejelasan.
+         */
+        $jenis = $this->bantuJenis === 'cicilan' ? 'angsuran' : $this->bantuJenis;
+
+        /*
+         | Tanpa rencana, tidak ada termin yang bisa ditagih — Orcha menjawab
+         | "Tidak ada tagihan yang bisa dibayar untuk pilihan itu", kalimat
+         | yang tidak memberi tahu admin apa yang harus ia lakukan. Yang di
+         | sini menyebut langkahnya.
+         */
+        if ($jenis === 'angsuran' && ! $this->rencanaCicilan()) {
+            $this->dispatch('toast-error', message: 'Buat dulu rencana cicilannya — tagihan per termin baru ada setelah itu.');
+
+            return;
+        }
+
+        $isi = ['jenis' => $jenis];
 
         if ($this->bantuJenis === 'sebagian') {
             $nominal = (int) preg_replace('/\D/', '', $this->bantuNominal);
@@ -756,6 +950,11 @@ class OrchaSewaBaru extends Component
         $this->bantuMetode = '';
         $this->bantuNominal = '';
         $this->bantuJenis = 'dp';
+        // Rencana cicilan milik pesanan yang TADI. Dibawa ke pesanan
+        // berikutnya, admin melihat jadwal milik orang lain di layar yang
+        // judulnya nama penyewa baru.
+        $this->cicilanTermin = 0;
+        $this->cicilanTersimpan = null;
         $this->reset(['nama', 'whatsapp', 'email', 'catatan', 'tujuan', 'lokasiKembali']);
         $this->status = 'baru';
 
@@ -777,6 +976,8 @@ class OrchaSewaBaru extends Component
             'rekening' => $this->rekeningTransfer(),
             'dokuHidup' => $this->dokuHidup(),
             'metodeDoku' => $this->metodeDoku(),
+            'tagihan' => $this->tagihan(),
+            'cicilan' => $this->cicilan(),
         ])->layout('livewire.layout.templateindex');
     }
 }
