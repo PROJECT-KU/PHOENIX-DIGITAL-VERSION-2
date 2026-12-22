@@ -453,6 +453,106 @@
         .sw-bayar-blok .sw-ditagih-medan {
             display: flex; flex-direction: column; gap: 7px; min-width: 0;
         }
+        /*
+         | ===== Pilihan "Yang ditagih": pil berderet, bukan kotak pilih =====
+         |
+         | Keluhan 23 Des 2026: "pastikan tidak ada space kosong". Kotak
+         | pilihnya selebar 750px di meja sementara isinya dua puluh huruf.
+         | Mengecilkan kotaknya TIDAK menutup lubangnya, cuma memindahkannya
+         | ke kanan — kartu "Nominalnya" lebarnya dipatok dan tidak boleh
+         | ikut melar (alasannya di catatan grid di atas). Yang menutupnya:
+         | mengisi lebar itu dengan keempat pilihannya sekaligus.
+         |
+         | Pilnya MELAR setinggi barisnya (flex: 1 pada wadah + stretch),
+         | supaya dasarnya bertemu dasar kartu nominal di sebelahnya. Tanpa
+         | itu ada sisa 6–30px di bawah deretan pil, berubah-ubah mengikuti
+         | isi kartu kanan — persis lubang yang sedang ditutup.
+         */
+        .sw-bayar-blok .sw-ditagih-medan .sw-jenis {
+            flex: 1 1 auto; display: grid; gap: 8px;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        /*
+         | Pil terakhir mengisi barisnya kalau jumlahnya GANJIL.
+         |
+         | Jumlahnya tidak tetap: "Cicilan" cuma ada kalau Orcha mengizinkan,
+         | jadi barisnya berisi empat pil atau tiga. Tanpa aturan ini yang
+         | tiga meninggalkan satu sel kosong di kanan bawah — terpotret di
+         | 768 pada halaman Bantu bayar, dan itu lubang yang persis sama
+         | dengan yang sedang ditutup, cuma pindah tempat.
+         |
+         | Tujuh angka TIDAK menangkapnya: sel yang tidak pernah ada
+         | elemennya bukan wadah kosong, ia cuma ruang grid.
+         */
+        .sw-bayar-blok .sw-jenis-pil:last-child:nth-child(odd) {
+            grid-column: 1 / -1;
+        }
+        /*
+         | Sebaris penuh baru di ≥768, dua-dua di bawahnya.
+         |
+         | Empat pil dibagi 390px menyisakan ±90px masing-masing, dan
+         | keterangan seperti "angkanya saya sebutkan" pecah empat baris di
+         | lebar itu — pil yang isinya tidak terbaca sama saja tidak ada.
+         */
+        /*
+         | Sebaris penuh baru di >=1100px: flex nowrap, lebar MENURUT ISI.
+         |
+         | Dua bentuk lain sudah dicoba dan dipotret, dan keduanya membuat
+         | lubang baru di tempat yang berbeda:
+         |
+         | 1. Empat kolom grid sama lebar (127px): pil uang muka —
+         |    satu-satunya yang memuat angka — pecah EMPAT baris sementara
+         |    tetangganya memakai dua. Pilnya sama lebar, isinya tidak.
+         | 2. flex-wrap: pil keempat turun sendirian dan flex-grow
+         |    melebarkannya jadi 530px. Satu pil selebar barisnya terbaca
+         |    sebagai tombol raksasa, bukan pilihan keempat dari empat.
+         |
+         | nowrap + flex: 1 1 auto membagi lebarnya menurut isi dan menyusut
+         | bersama-sama kalau kurang, jadi keempatnya tetap sebaris dan
+         | barisnya tetap penuh.
+         |
+         | 1100, bukan 768: di 768 kolom kirinya tinggal +-410px, dan empat
+         | pil di situ masing-masing 95px — "angkanya saya sebutkan" pecah
+         | empat baris lagi. Di bawah ambang itu dua-dua, yang di 410px
+         | memberi tiap pil 200px.
+         */
+        @media (min-width: 1100px) {
+            .sw-bayar-blok .sw-ditagih-medan .sw-jenis {
+                display: flex; flex-wrap: nowrap;
+            }
+            .sw-bayar-blok .sw-jenis-pil { flex: 1 1 auto; }
+        }
+        .sw-bayar-blok .sw-jenis-pil {
+            display: flex; flex-direction: column; justify-content: center; gap: 2px;
+            min-width: 0; padding: 9px 12px; text-align: left;
+            border: 1px solid var(--dsb-tepi); border-radius: 12px;
+            background: #fff; cursor: pointer;
+            transition: border-color .15s ease, background .15s ease;
+        }
+        .sw-bayar-blok .sw-jenis-pil b {
+            font-size: .86rem; font-weight: 700; color: var(--dsb-tinta);
+            line-height: 1.25;
+        }
+        /* tabular-nums: keterangan dp memuat angka, dan digit yang lebarnya
+           berbeda membuat deretan pil bergoyang saat pilihannya diganti. */
+        .sw-bayar-blok .sw-jenis-pil small {
+            font-size: .74rem; color: var(--dsb-redup); line-height: 1.3;
+            font-variant-numeric: tabular-nums;
+        }
+        .sw-bayar-blok .sw-jenis-pil:hover { border-color: #7dd3fc; }
+        /*
+         | Yang terpilih ditandai GARIS TEBAL + latar, bukan latar saja.
+         |
+         | Latar biru muda sendirian cuma 1,2:1 terhadap putih di sebelahnya;
+         | di layar warung yang dipakai sambil berdiri, pil aktifnya tidak
+         | kelihatan. Garisnya yang membawa tandanya, latarnya menegaskan.
+         */
+        .sw-bayar-blok .sw-jenis-pil.is-pilih {
+            border-color: #0284c7; background: #f0f9ff;
+            box-shadow: inset 0 0 0 1px #0284c7;
+        }
+        .sw-bayar-blok .sw-jenis-pil.is-pilih b { color: #075985; }
+        .sw-bayar-blok .sw-jenis-pil.is-pilih small { color: #0c4a6e; }
         .sw-bayar-blok .sw-ditagih-angka {
             display: flex; flex-direction: column; justify-content: center; gap: 5px;
             padding: 12px 16px; border-radius: 12px;

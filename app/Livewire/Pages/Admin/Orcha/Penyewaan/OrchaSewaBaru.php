@@ -742,6 +742,99 @@ class OrchaSewaBaru extends Component
     }
 
     /**
+     * Keempat pilihan "Yang ditagih sekarang", berikut angkanya.
+     *
+     * Dipindah ke sini dari kotak pilih di Blade pada 23 Des 2026, atas
+     * keluhan pemilik proyek: "perbaiki tampilan nya supaya lebih rapi,
+     * menarik, dan clean. pastikan tidak ada space kosong". Kotak pilih
+     * selebar 750px yang isinya dua puluh huruf adalah lubang, dan lubang
+     * itu tidak bisa ditutup dengan mengecilkan kotaknya — mengecilkannya
+     * memindahkan lubangnya ke kanan. Yang menutupnya: mengisi lebar itu
+     * dengan keempat pilihannya sekaligus.
+     *
+     * Dan itu bukan cuma soal rapi. Admin sedang menelepon; pilihan yang
+     * tersembunyi di balik kotak harus DIBUKA dulu untuk dibacakan, satu
+     * per satu, sambil penyewa menunggu di saluran.
+     *
+     * Angkanya DARI ORCHA, tidak dihitung di sini — sama dengan alasan
+     * nominalDitagih(): salinan kedua aturan 30% akan ketinggalan diubah.
+     *
+     * @return list<array{nilai: string, judul: string, ket: string, aria: string}>
+     */
+    public function pilihanJenis(): array
+    {
+        $tagihan = $this->tagihan();
+        $cicilan = $this->cicilan();
+
+        $rupiah = fn (int $n): string => 'Rp '.number_format($n, 0, ',', '.');
+
+        /*
+         | Keterangan uang muka: persennya DAN nominalnya, karena penyewa
+         | menanyakan keduanya dan yang satu tidak bisa diperiksa tanpa yang
+         | lain. Kalau Orcha tidak mengirim salah satunya, yang ada saja yang
+         | disebut — keterangan kosong membuat pilnya tinggi sendiri.
+         */
+        $dpKet = collect([
+            isset($tagihan['dp_persen']) ? $tagihan['dp_persen'].'%' : null,
+            isset($tagihan['dp']) ? $rupiah((int) $tagihan['dp']) : null,
+        ])->filter()->implode(' — ');
+
+        $pilihan = [
+            [
+                'nilai' => 'dp',
+                'judul' => 'Uang muka (DP)',
+                'ket' => $dpKet !== '' ? $dpKet : 'dibayar di muka',
+            ],
+            [
+                'nilai' => 'pelunasan',
+                'judul' => 'Pelunasan',
+                /*
+                 | "Rp 5.000.000" saja, tanpa "seluruhnya": judulnya sudah
+                 | mengatakan itu, dan kata yang mengulang judul memakan
+                 | lebar yang dibutuhkan pil uang muka di sebelahnya —
+                 | terukur, "Uang muka (DP)" pecah dua baris karenanya.
+                 */
+                'ket' => isset($tagihan['sisa'])
+                    ? $rupiah((int) $tagihan['sisa'])
+                    : 'seluruhnya',
+            ],
+        ];
+
+        // Cicilan hanya kalau Orcha mengizinkan. Pilihan yang ditawarkan lalu
+        // ditolak servernya sendiri membuat admin menjanjikan sesuatu di
+        // telepon yang tidak bisa ia tepati semenit kemudian.
+        if ($cicilan['boleh_diangsur'] ?? false) {
+            $pilihan[] = ['nilai' => 'cicilan', 'judul' => 'Cicilan', 'ket' => 'dibayar bertahap'];
+        }
+
+        /*
+         | "saya sebutkan", bukan "angkanya saya sebutkan".
+         |
+         | Terukur, bukan selera: keempat pil berbagi +-530px di meja, dan
+         | keterangan terpanjanglah yang menentukan apakah SEMUANYA muat
+         | sebaris. Dengan "angkanya" di depan, total lebar alaminya 543px —
+         | lewat 13px, dan keempat keterangan pecah dua baris karenanya,
+         | termasuk "Rp 5.000.000" yang jadi "Rp" lalu "5.000.000".
+         | Tanpa kata itu totalnya 491px dan keempatnya muat sebaris.
+         | Judulnya sudah mengatakan apa yang disebutkan.
+         */
+        $pilihan[] = ['nilai' => 'sebagian', 'judul' => 'Sebagian', 'ket' => 'saya sebutkan'];
+
+        /*
+         | aria-label memuat kalimat UTUHNYA.
+         |
+         | Judul dan keterangannya terpisah dua baris supaya terbaca sekilas,
+         | dan pembaca layar yang mengeja keduanya tanpa jeda menghasilkan
+         | "Cicilan dibayar bertahap" — kalimat yang bisa terdengar seperti
+         | pernyataan, bukan pilihan. Tanda pisahnya mengembalikan jedanya.
+         */
+        return array_map(
+            fn (array $p): array => $p + ['aria' => $p['judul'].' — '.$p['ket']],
+            $pilihan
+        );
+    }
+
+    /**
      * Admin memilih berapa termin — dan itu SEKALIGUS memilih cicilan.
      *
      * Sejak 22 Des 2026 pilihan terminnya terbit BEGITU Orcha mengizinkan,

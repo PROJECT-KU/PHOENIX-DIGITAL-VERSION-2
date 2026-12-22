@@ -381,6 +381,72 @@ class OrchaSewaBantuBayar extends Component
     }
 
     /**
+     * Keempat pilihan "Yang ditagih", berikut angkanya.
+     *
+     * Kembarannya di OrchaSewaBaru::pilihanJenis(); keterangan lengkap
+     * kenapa kotak pilihnya diganti pil ada di sana. Bentuknya WAJIB sama
+     * karena markup .sw-ditagih dan gayanya memang satu, dipakai dua layar.
+     *
+     * Yang berbeda cuma katanya, dan tiap bedanya ada sebabnya: di sini
+     * pelunasan berarti "seluruh SISAnya" karena uang bisa saja sudah masuk,
+     * dan cicilan berarti "termin BERIKUTNYA" karena rencananya mungkin
+     * sudah berjalan. Di layar Catat Sewa belum ada yang berjalan.
+     *
+     * @return list<array{nilai: string, judul: string, ket: string, aria: string}>
+     */
+    public function pilihanJenis(): array
+    {
+        $tagihan = $this->data['tagihan'] ?? [];
+        $cicilan = $this->cicilan();
+
+        /*
+         | Persen DAN nominal, keduanya dari Orcha.
+         |
+         | Dijaga uji "uang muka di borang tautan menyebut persen DAN
+         | nominalnya": layar yang menghitung 30% sendiri akan terus
+         | menjanjikan angka lama ketika Orcha mengubah aturannya.
+         */
+        $dpKet = collect([
+            isset($tagihan['dp_persen']) ? $tagihan['dp_persen'].'%' : null,
+            $tagihan['dp_teks'] ?? null,
+        ])->filter()->implode(' — ');
+
+        $pilihan = [
+            [
+                'nilai' => 'dp',
+                'judul' => 'Uang muka (DP)',
+                'ket' => $dpKet !== '' ? $dpKet : 'dibayar di muka',
+            ],
+            [
+                'nilai' => 'pelunasan',
+                'judul' => 'Pelunasan',
+                // "sisanya", bukan "seluruh sisanya": katanya harus muat
+                // sebaris bersama tiga pil lain, dan "seluruh" tidak
+                // menambah apa pun yang tidak sudah dikatakan "Pelunasan".
+                'ket' => isset($tagihan['sisa_teks'])
+                    ? 'sisanya '.$tagihan['sisa_teks']
+                    : 'seluruh sisanya',
+            ],
+        ];
+
+        // Rencana yang SUDAH berlaku ikut membuka pilihan ini, bukan cuma
+        // izin Orcha: terminnya masih harus ditagih satu per satu.
+        if (($cicilan['boleh_diangsur'] ?? false) || ($cicilan['rencana'] ?? null)) {
+            $pilihan[] = ['nilai' => 'cicilan', 'judul' => 'Cicilan', 'ket' => 'termin berikutnya'];
+        }
+
+        // Sependek kembarannya di OrchaSewaBaru, dan karena alasan yang
+        // sama: keterangan terpanjang yang menentukan apakah keempat pil
+        // muat sebaris.
+        $pilihan[] = ['nilai' => 'sebagian', 'judul' => 'Sebagian', 'ket' => 'saya sebutkan'];
+
+        return array_map(
+            fn (array $p): array => $p + ['aria' => $p['judul'].' — '.$p['ket']],
+            $pilihan
+        );
+    }
+
+    /**
      * Teks nominal yang sedang ditagih, untuk DIBACAKAN — bukan untuk dihitung.
      *
      * null berarti "tidak bisa disebut angkanya di sini", dan pemanggilnya

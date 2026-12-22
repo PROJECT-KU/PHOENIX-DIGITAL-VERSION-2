@@ -146,35 +146,25 @@ Bantu Bayar Sewa || lemon
                 <div class="col-12">
                   <div class="sw-ditagih">
                     <div class="sw-ditagih-medan">
-                    <label class="dsb-label">Yang ditagih <span class="dsb-wajib">*</span></label>
-                    <select class="dsb-isian" wire:model.live="tautanJenis">
-                        {{-- Persen dan nominal uang mukanya DISEBUT.
-
-                             Angkanya dari Orcha (30%, sama dengan pendaftaran
-                             trip) — lemon tidak menghitungnya sendiri. "Uang
-                             muka" tanpa nominal bukan uang muka, cuma istilah,
-                             dan yang membacakannya lewat telepon harus
-                             menyebut angkanya. --}}
-                        <option value="dp" @selected($tautanJenis === 'dp')>
-                            Uang muka (DP){{ isset($sewa['tagihan']['dp_persen']) ? ' '.$sewa['tagihan']['dp_persen'].'%' : '' }}{{ isset($sewa['tagihan']['dp_teks']) ? ' — '.$sewa['tagihan']['dp_teks'] : '' }}
-                        </option>
-                        <option value="pelunasan" @selected($tautanJenis === 'pelunasan')>
-                            Pelunasan — seluruh sisanya{{ isset($sewa['tagihan']['sisa_teks']) ? ' ('.$sewa['tagihan']['sisa_teks'].')' : '' }}
-                        </option>
-                        {{-- Cicilan hanya kalau Orcha mengizinkan: pilihan yang
-                             ditawarkan lalu ditolak servernya sendiri membuat
-                             admin menjanjikan sesuatu yang tidak bisa ia
-                             tepati semenit kemudian. --}}
-                        @if (($cicilan['boleh_diangsur'] ?? false) || ($cicilan['rencana'] ?? null))
-                            <option value="cicilan" @selected($tautanJenis === 'cicilan')>
-                                Cicilan — termin berikutnya
-                            </option>
-                        @endif
-                        <option value="sebagian" @selected($tautanJenis === 'sebagian')>
-                            Sebagian — saya sebutkan sendiri
-                        </option>
-                    </select>
-
+                    {{-- Pilihannya BERDERET, bukan di dalam kotak pilih — bentuk
+                         yang sama dengan Catat Sewa, dan kenapanya ada di sana.
+                         Teksnya disusun pilihanJenis(); yang di sini menyebut
+                         "seluruh sisanya" dan "termin berikutnya" karena di
+                         halaman ini pembayarannya mungkin sudah berjalan. --}}
+                    <span class="dsb-label" id="sw-tautan-jenis-label">Yang ditagih <span class="dsb-wajib">*</span></span>
+                    <div class="sw-jenis" role="group" aria-labelledby="sw-tautan-jenis-label">
+                        @foreach ($this->pilihanJenis() as $pilih)
+                            <button type="button"
+                                data-jenis="{{ $pilih['nilai'] }}"
+                                class="sw-jenis-pil{{ $tautanJenis === $pilih['nilai'] ? ' is-pilih' : '' }}"
+                                aria-pressed="{{ $tautanJenis === $pilih['nilai'] ? 'true' : 'false' }}"
+                                aria-label="{{ $pilih['aria'] }}"
+                                wire:click="$set('tautanJenis', '{{ $pilih['nilai'] }}')">
+                                <b>{{ $pilih['judul'] }}</b>
+                                <small>{{ $pilih['ket'] }}</small>
+                            </button>
+                        @endforeach
+                    </div>
                     </div>
 
                     {{-- Kartu nominal: ia yang MENANYAKAN sekaligus MENJAWAB

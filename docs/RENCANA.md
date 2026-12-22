@@ -1780,6 +1780,40 @@ bentuknya sendiri: DP, lalu Pelunasan).
 ```
 
 ```
+[RINGAN] sewa-baru/bantu-bayar — kotak pilih "Yang ditagih" menganga (23 Des 2026)
+  Munculkan: buka Catat Sewa / Bantu bayar di 1280, lihat baris "Yang ditagih
+             sekarang"
+  Terjadi:   kotak pilihnya selebar 750px sementara isinya dua puluh huruf
+             ("Uang muka (DP) — 30%")
+  Seharusnya: lebar itu terisi
+  Rugi:      tampilan — DAN waktu di telepon: pilihan yang tersembunyi di
+             balik kotak harus dibuka dulu untuk dibacakan satu per satu
+  Sudah diperbaiki: kotaknya diganti EMPAT PIL berderet yang menyebut angkanya
+  (pilihanJenis() di kedua komponen; aria-label memuat kalimat utuhnya, jadi
+  semua jarum uji lama tetap jatuh di tempatnya). Mengecilkan kotaknya tidak
+  dipilih karena itu cuma memindahkan lubangnya ke kanan — kartu "Nominalnya"
+  lebarnya sengaja dipatok.
+  Tiga bentuk dicoba dan DIPOTRET sebelum yang terakhir dipakai:
+   1. empat kolom grid sama lebar (127px) — pil uang muka, satu-satunya yang
+      memuat angka, pecah EMPAT baris sementara tetangganya dua;
+   2. flex-wrap — pil keempat turun sendirian dan flex-grow melebarkannya
+      jadi 530px, terbaca sebagai tombol raksasa;
+   3. nowrap di >=1100 + dua-dua di bawahnya — dipakai. Ambangnya 1100 bukan
+      768 karena di 768 kolom kirinya tinggal +-410px.
+  Satu kata dibuang karena TERUKUR, bukan selera: dengan "angkanya saya
+  sebutkan" lebar alami keempat pil 543px, lewat 13px dari 530px yang ada, dan
+  keempat keterangan pecah dua baris karenanya — termasuk "Rp 5.000.000" yang
+  jadi "Rp" lalu "5.000.000". Tanpa kata itu 491px dan semuanya muat sebaris.
+  Lubang KEDUA yang ikut tertangkap: jumlah pilnya tidak tetap ("Cicilan" cuma
+  ada kalau Orcha mengizinkan), dan tiga pil di grid dua kolom meninggalkan
+  satu sel kosong di kanan bawah — terpotret di 768 pada Bantu bayar. Pil
+  ganjil terakhir kini mengisi barisnya. Tujuh angka tidak menangkap keduanya:
+  sel yang tidak pernah ada elemennya bukan wadah kosong.
+  Diukur 22x bersih di 390/768/1280, PNG-nya dibuka di tiap putaran, dua
+  mutasi mati.
+```
+
+```
 [RINGAN] bayar-gaya — kolom kanan jalur DOKU menggantung (23 Des 2026)
   Munculkan: buka panel Lewat DOKU di Catat Sewa, lebar 1280
   Terjadi:   tombol ungu "Buatkan halaman bayarnya" berakhir di tengah panel

@@ -467,30 +467,34 @@ Catat Sewa Kendaraan || lemon
                                          ketinggalan diubah. --}}
                                     <div class="sw-ditagih">
                                         <div class="sw-ditagih-medan">
-                                            <label class="dsb-label" for="sw-bantu-jenis">
-                                                Yang ditagih sekarang <span class="dsb-wajib">*</span>
-                                            </label>
-                                            <select id="sw-bantu-jenis" class="dsb-isian" wire:model.live="bantuJenis">
-                                                <option value="dp" @selected($bantuJenis === 'dp')>
-                                                    Uang muka (DP){{ isset($tagihan['dp_persen']) ? ' — '.$tagihan['dp_persen'].'%' : '' }}
-                                                </option>
-                                                <option value="pelunasan" @selected($bantuJenis === 'pelunasan')>
-                                                    Pelunasan — seluruhnya
-                                                </option>
-                                                {{-- Cicilan hanya kalau Orcha mengizinkan. Pilihan yang
-                                                     ditawarkan lalu ditolak servernya sendiri membuat admin
-                                                     menjanjikan sesuatu di telepon yang tidak bisa ia
-                                                     tepati semenit kemudian. --}}
-                                                @if ($cicilan['boleh_diangsur'] ?? false)
-                                                    <option value="cicilan" @selected($bantuJenis === 'cicilan')>
-                                                        Cicilan — dibayar bertahap
-                                                    </option>
-                                                @endif
-                                                <option value="sebagian" @selected($bantuJenis === 'sebagian')>
-                                                    Sebagian — angkanya saya sebutkan
-                                                </option>
-                                            </select>
+                                            {{-- Pilihannya BERDERET, bukan di dalam kotak pilih.
 
+                                                 Keluhan 23 Des 2026: "pastikan tidak ada space
+                                                 kosong". Kotaknya selebar 750px di meja sementara
+                                                 isinya dua puluh huruf, dan mengecilkannya cuma
+                                                 memindahkan lubang itu ke kanan. Yang menutupnya:
+                                                 mengisi lebarnya dengan keempat pilihan sekaligus.
+
+                                                 Sekalian menyelesaikan hal yang lebih mahal
+                                                 daripada rapi — admin sedang menelepon, dan
+                                                 pilihan yang tersembunyi di balik kotak harus
+                                                 dibuka dulu untuk dibacakan satu per satu. --}}
+                                            <span class="dsb-label" id="sw-bantu-jenis-label">
+                                                Yang ditagih sekarang <span class="dsb-wajib">*</span>
+                                            </span>
+                                            <div class="sw-jenis" role="group" aria-labelledby="sw-bantu-jenis-label">
+                                                @foreach ($this->pilihanJenis() as $pilih)
+                                                    <button type="button"
+                                                        data-jenis="{{ $pilih['nilai'] }}"
+                                                        class="sw-jenis-pil{{ $bantuJenis === $pilih['nilai'] ? ' is-pilih' : '' }}"
+                                                        aria-pressed="{{ $bantuJenis === $pilih['nilai'] ? 'true' : 'false' }}"
+                                                        aria-label="{{ $pilih['aria'] }}"
+                                                        wire:click="$set('bantuJenis', '{{ $pilih['nilai'] }}')">
+                                                        <b>{{ $pilih['judul'] }}</b>
+                                                        <small>{{ $pilih['ket'] }}</small>
+                                                    </button>
+                                                @endforeach
+                                            </div>
                                         </div>
 
                                         {{-- Angkanya DISEBUT, bukan cuma istilahnya. "Uang muka"

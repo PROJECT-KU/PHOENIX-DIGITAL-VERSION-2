@@ -2574,6 +2574,117 @@ test('kolom kanan jalur transfer punya permukaan dan setinggi slipnya', function
             margin-top: 14px; padding:');
 });
 
+test('keempat pilihan "Yang ditagih" terbaca tanpa dibuka, dan mengisi lebarnya', function () {
+    /*
+     | Keluhan pemilik proyek 23 Des 2026 atas baris "Yang ditagih sekarang":
+     | "perbaiki tampilan nya supaya lebih rapi, menarik, dan clean. pastikan
+     | tidak ada space kosong".
+     |
+     | Kotak pilihnya selebar 750px di meja sementara isinya dua puluh huruf
+     | ("Uang muka (DP) — 30%"). Mengecilkan kotaknya TIDAK menutup lubang
+     | itu, cuma memindahkannya ke kanan: kartu "Nominalnya" di sebelahnya
+     | lebarnya dipatok dan sengaja tidak boleh ikut melar.
+     |
+     | Yang menutupnya mengisi lebar itu dengan keempat pilihannya sekaligus
+     | — dan itu menyelesaikan hal yang lebih mahal daripada rapi. Admin
+     | sedang menelepon; pilihan yang tersembunyi di balik kotak harus dibuka
+     | dulu untuk dibacakan, satu per satu, sambil penyewa menunggu.
+     */
+    $html = sewaBaruBesar()->html();
+
+    // Tidak ada lagi kotak pilih untuk jenisnya.
+    expect($html)->not->toContain('wire:model.live="bantuJenis"');
+
+    // Keempatnya tergambar sekaligus, masing-masing sebagai tombolnya sendiri.
+    foreach (['dp', 'pelunasan', 'cicilan', 'sebagian'] as $jenis) {
+        expect($html)->toContain('data-jenis="'.$jenis.'"');
+    }
+
+    /*
+     | Angkanya ikut terbaca di pilnya, bukan cuma istilahnya — itu sebab
+     | pilnya ada. Admin membacakan "uang muka satu juta lima ratus" tanpa
+     | menekan apa pun, dan "pelunasan lima juta" tanpa berpindah pilihan.
+     */
+    expect($html)->toContain('aria-label="Uang muka (DP) — 30% — Rp 1.500.000"')
+        ->toContain('aria-label="Pelunasan — Rp 5.000.000"');
+
+    /*
+     | aria-label memuat kalimat UTUHNYA. Judul dan keterangannya terpisah
+     | dua baris supaya terbaca sekilas, dan pembaca layar yang mengeja
+     | keduanya tanpa jeda menghasilkan "Cicilan dibayar bertahap" — yang
+     | terdengar seperti pernyataan, bukan pilihan.
+     */
+    expect($html)->toContain('aria-label="Cicilan — dibayar bertahap"')
+        ->toContain('aria-label="Sebagian — saya sebutkan"');
+
+    // Yang sedang dipilih ditandai, dan ditandai juga untuk pembaca layar.
+    expect($html)->toContain('sw-jenis-pil is-pilih')
+        ->toContain('aria-pressed="true"');
+});
+
+test('deretan pil "Yang ditagih" melar setinggi kartu nominal di sebelahnya', function () {
+    /*
+     | Lubang yang paling mudah kembali sesudah pilnya dipasang: deretan pil
+     | lebih pendek daripada kartu "Nominalnya", menyisakan 6–30px kosong di
+     | bawahnya yang berubah-ubah mengikuti isi kartu kanan — paling lebar
+     | justru pada jenis "sebagian", saat kartu kanan berisi kotak isian.
+     |
+     | Tujuh angka TIDAK menangkapnya: kolomnya berisi tombol, jadi ia tidak
+     | terhitung wadah kosong, dan tidak ada yang tertimpa.
+     */
+    $gaya = file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/penyewaan/partials/bayar-gaya.blade.php'
+    ));
+
+    expect($gaya)->toContain('.sw-bayar-blok .sw-ditagih-medan .sw-jenis {
+            flex: 1 1 auto; display: grid; gap: 8px;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }')
+        // Pil itu sendiri memusatkan isinya, jadi melarnya tidak meninggalkan
+        // teks menggantung di puncak pil.
+        ->toContain('.sw-bayar-blok .sw-jenis-pil {
+            display: flex; flex-direction: column; justify-content: center; gap: 2px;')
+        /*
+         | Jumlah pilnya TIDAK tetap — "Cicilan" cuma ada kalau Orcha
+         | mengizinkan — jadi yang ganjil mengisi barisnya. Tanpa ini tiga
+         | pil meninggalkan satu sel kosong di kanan bawah; terpotret di 768
+         | pada halaman Bantu bayar, dan tujuh angka tidak menangkapnya:
+         | sel yang tidak pernah ada elemennya bukan wadah kosong.
+         */
+        ->toContain('.sw-bayar-blok .sw-jenis-pil:last-child:nth-child(odd) {
+            grid-column: 1 / -1;
+        }');
+
+    /*
+     | Dua-dua sampai 1099px, sebaris penuh baru di >=1100: di 768 kolom
+     | kirinya tinggal +-410px, dan empat pil di situ masing-masing 95px —
+     | "angkanya saya sebutkan" pecah empat baris di lebar itu.
+     */
+    expect($gaya)->toContain('@media (min-width: 1100px) {
+            .sw-bayar-blok .sw-ditagih-medan .sw-jenis {
+                display: flex; flex-wrap: nowrap;
+            }
+            .sw-bayar-blok .sw-jenis-pil { flex: 1 1 auto; }
+        }');
+
+    /*
+     | nowrap, bukan wrap: dengan wrap pil keempat turun sendirian dan
+     | flex-grow melebarkannya jadi 530px — satu pil selebar barisnya,
+     | terpotret 23 Des 2026.
+     */
+    expect($gaya)->not->toContain('display: flex; flex-wrap: wrap;
+            }
+            .sw-bayar-blok .sw-jenis-pil');
+
+    /*
+     | flex: 1 1 auto, BUKAN kolom grid yang sama lebar. Sama lebar sudah
+     | dicoba dan terpotret: keempat pil dapat 127px, dan pil uang muka —
+     | satu-satunya yang memuat angka — pecah empat baris sementara
+     | tetangganya memakai dua.
+     */
+    expect($gaya)->not->toContain('grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);');
+});
+
 test('jalur DOKU memakai dua kartu bersebelahan, seperti jalur transfer', function () {
     /*
      | Cacat yang sama dengan jalur transfer, dilaporkan sehari sesudahnya
