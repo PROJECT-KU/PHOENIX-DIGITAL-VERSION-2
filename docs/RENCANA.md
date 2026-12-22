@@ -1277,3 +1277,41 @@ tertangkap alat.
      Ketahuan hanya karena mutasinya benar-benar dijalankan.
   Baris pertama teks diukur lewat Range + getClientRects(), bukan kotak elemennya:
   pada teks dua baris kotak elemen memberi pusat BLOK, bukan pusat baris pertama.
+
+## Panel DOKU di Catat Sewa: dua lajur, dan blok hijaunya tidak lagi berlubang
+
+[SELESAI 22 Des 2026] Panelnya memakai grid dua kolom tetapi hanya punya SATU anak,
+jadi kolom keduanya tidak pernah terisi. Terukur di 1280 sebelum disentuh: 409px putih
+di kanan kotak pilihan, 410px di kanan keterangannya, 561px di kanan tombolnya — panel
+setinggi 173px yang separuh kanannya kosong dari atas sampai bawah. Blok hijau tautan
+jadi punya dua lubang lagi: kotak tautan yang melar sendirian (±310px) dan tombol
+WhatsApp sendirian di baris berikutnya (±560px).
+  Sesudahnya: 1px di ketiga titik pertama, tombol WhatsApp 1px dari tepi dalam blok,
+  dan 15 pengukuran tujuh angka BERSIH (5 tangkapan × 390/768/1280).
+  Ambangnya 992px, bukan 768px seperti jalur transfer: pada 768 sisa untuk kolom kanan
+  tinggal 231px sementara tombolnya butuh 244px — terukur meluber 12px. Angka yang
+  benar untuk satu panel tidak otomatis benar untuk panel di sebelahnya.
+
+[RINGAN] resources/views/livewire/pages/admin/orcha/penyewaan/sewa-baru.blade.php —
+nama channel terpanjang terpotong di kotak pilihan pada lebar ponsel.
+  Munculkan: probe canvas measureText atas seluruh <option> pada tangkapan
+             sewa-tuntas-doku-kosong di 390.
+  Terjadi:   ruang teks di dalam kotaknya 182px, nama terpanjang
+             ("QRIS (semua e-wallet & m-banking)") 238px — terpotong tanpa elipsis,
+             karena <select> bawaan memang memotong begitu saja.
+  Seharusnya: terbaca utuh, atau dipendekkan di sisi Orcha yang mengirim labelnya.
+  Rugi:      cuma kurang rapi — "QRIS" di depan masih mengenali pilihannya, dan
+             mengecilkan fontnya pun tidak cukup (0,8rem masih 190px > 182px).
+             Keadaan LAMA, bukan kemunduran putaran ini.
+
+[SEDANG] tests/Feature/KopPdfBerulangTest.php — merah berpindah-pindah tanpa ada yang
+disentuh.
+  Munculkan: jalankan berkasnya berkali-kali; 22 Des 2026 ia merah pada "enam lembar
+             berkop PT Asthana" di satu jalan dan pada "lima lembar daftar berkop ungu"
+             di jalan berikutnya, lalu hijau tiga kali berturut-turut.
+  Terjadi:   "halaman 1 tidak menyebut Halaman 1 dari 3" — jumlah halamannya ikut data
+             yang dibuat faker, jadi harapannya kadang tidak cocok.
+  Seharusnya: datanya dipatok (seed tetap atau jumlah baris yang ditentukan), supaya
+             merahnya berarti kopnya hilang, bukan jumlah barisnya berubah.
+  Rugi:      cuma kepercayaan pada suite — tapi itu mahal: merah yang biasa diabaikan
+             membuat merah yang sungguhan ikut diabaikan.

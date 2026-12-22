@@ -1843,3 +1843,80 @@ test('catat satu lagi membuang tagihan dan pilihan bayar yang lama', function ()
         ->assertSet('bantuMetode', '')
         ->assertDontSee('https://pay.doku.test/x');
 });
+
+test('panel DOKU dua lajur: kotak channel di kiri, kalimatnya dan tombolnya di kanan', function () {
+    /*
+     | Cacat nyata 22 Des 2026, dibuktikan dengan probe DOM di 1280 sebelum
+     | disentuh: panelnya memakai grid dua kolom tetapi hanya punya SATU anak,
+     | jadi kolom keduanya tidak pernah terisi. Terukur 409px putih di kanan
+     | kotak pilihan, 410px di kanan keterangannya, dan 561px di kanan
+     | tombolnya — di panel setinggi 173px yang separuh kanannya kosong dari
+     | atas sampai bawah. Sesudah dibentuk ulang: 1px di ketiganya.
+     |
+     | Diperiksa dari KELUARAN, bukan dari sumber: kelas .sw-doku-samping juga
+     | ada di blok <style> yang selalu ikut terkirim, jadi mencarinya di
+     | sumber akan lulus walau markupnya tidak pernah memakainya.
+     */
+    sewaBaruTersimpan()
+        ->call('pilihCara', 'doku')
+        ->assertSee('class="sw-doku-medan"', false)
+        ->assertSee('class="sw-doku-samping"', false)
+        ->assertSee('Mau bayar lewat apa');
+});
+
+test('panel DOKU menyebut bahwa pembayarannya TIDAK perlu dicatat lagi', function () {
+    /*
+     | Satu-satunya beda yang penting antara kedua jalur bukan channel-nya,
+     | melainkan siapa yang mencatat uangnya: transfer harus dicatat sendiri
+     | di halaman rincian, DOKU tidak. Admin yang mengira keduanya sama akan
+     | mencatat pembayaran DOKU sekali lagi dengan tangan — dan tagihannya
+     | terbaca lunas dua kali lipat.
+     |
+     | Kalimatnya sama persis dengan borang tautan di halaman rincian; dua
+     | layar yang mengerjakan hal yang sama tidak boleh menjelaskannya dengan
+     | dua kalimat yang berbeda.
+     */
+    sewaBaruTersimpan()
+        ->call('pilihCara', 'doku')
+        ->assertSee('Tidak ada uang yang berpindah di sini')
+        // Potongan yang TIDAK terpotong pergantian baris Blade: kalimatnya
+        // dibungkus di sumber, dan menuntut satu kalimat utuh membuat penjaga
+        // ini merah setiap kali barisnya dirapikan — bukan setiap kali artinya
+        // berubah.
+        ->assertSee('Pembayarannya tercatat sendiri begitu');
+
+    // Jalur transfer menyatakan KEBALIKANNYA, dan itu harus tetap begitu.
+    sewaBaruTersimpan()
+        ->call('pilihCara', 'transfer')
+        ->assertSee('masih harus dicatat sendiri di halaman')
+        ->assertDontSee('Tidak ada uang yang berpindah di sini');
+});
+
+test('tautan yang sudah jadi sebaris dengan tombol kirimnya', function () {
+    /*
+     | Dipisah ke dua baris, keduanya meninggalkan lubang: kotak tautan yang
+     | melar sendirian menyisakan ±310px putih di kanannya pada 1280, dan
+     | tombol WhatsApp di baris berikutnya ±560px. Terukur sesudah disatukan:
+     | tombolnya 1px dari tepi dalam blok, tingginya 44px (target sentuh),
+     | dan di 390 ia MEMBUNGKUS ke baris sendiri alih-alih menyusut.
+     */
+    $sumber = file_get_contents(
+        resource_path('views/livewire/pages/admin/orcha/penyewaan/sewa-baru.blade.php')
+    );
+
+    expect($sumber)->toMatch(
+        '/\.sw-baru \.sw-jadi-baris\s*\{[^}]*display:\s*flex[^}]*flex-wrap:\s*wrap/s',
+        'Baris tautan tidak lagi membungkus — di ponsel tombolnya ikut menyusut.'
+    );
+
+    sewaBaruTersimpan([], [
+        '*/api/v1/penyewaan/31/bayar-doku' => Http::response(['data' => [
+            'url' => 'https://pay.doku.test/abc', 'nominal_teks' => 'Rp 350.000',
+        ]]),
+    ])
+        ->call('pilihCara', 'doku')
+        ->set('bantuMetode', 'QRIS')
+        ->call('buatkanTagihan')
+        ->assertSee('class="sw-jadi-baris"', false)
+        ->assertSee('https://pay.doku.test/abc');
+});

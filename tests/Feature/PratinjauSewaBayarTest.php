@@ -423,7 +423,7 @@ test('tulis pratinjau pita unit bertabrakan', function () {
         ->not->toContain('2026-12-22 08:00');
 });
 
-test('tulis pratinjau kartu tuntas beserta Bantu bayar', function (string $cara) {
+test('tulis pratinjau kartu tuntas beserta Bantu bayar', function (string $nama, string $cara, bool $sudahJadi) {
     if (! env('PRATINJAU')) {
         $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
     }
@@ -542,9 +542,24 @@ test('tulis pratinjau kartu tuntas beserta Bantu bayar', function (string $cara)
     }
 
     if ($cara === 'doku') {
-        $buka->set('bantuMetode', 'VIRTUAL_ACCOUNT_BANK_MANDIRI')->call('buatkanTagihan');
+        $buka->set('bantuMetode', 'VIRTUAL_ACCOUNT_BANK_MANDIRI');
 
-        expect($buka->get('tagihanBantu'))->not->toBeEmpty();
+        /*
+         | Dua bentuk, dua berkas. Yang SUDAH jadi punya blok hijau berisi
+         | tautannya; yang BARU DIPILIH tidak punya apa-apa selain kotak
+         | channel dan tombolnya — dan justru bentuk kedua itu yang dilihat
+         | admin paling lama, karena ia yang terbuka sebelum tombolnya
+         | ditekan. Mengukur hanya bentuk pertama membuat lubang di bentuk
+         | kedua tidak pernah terlihat; itu persis yang terjadi sampai
+         | 22 Des 2026.
+         */
+        if ($sudahJadi) {
+            $buka->call('buatkanTagihan');
+
+            expect($buka->get('tagihanBantu'))->not->toBeEmpty();
+        } else {
+            expect($buka->get('tagihanBantu'))->toBeEmpty();
+        }
     }
 
     $penuh = $this->actingAs(adminPeserta())
@@ -556,7 +571,7 @@ test('tulis pratinjau kartu tuntas beserta Bantu bayar', function (string $cara)
     is_dir($dir) || mkdir($dir, 0775, true);
 
     file_put_contents(
-        $dir.'/sewa-tuntas-'.$cara.'.html',
+        $dir.'/sewa-tuntas-'.$nama.'.html',
         str_replace(
             'http://localhost/',
             rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
@@ -586,7 +601,7 @@ test('tulis pratinjau kartu tuntas beserta Bantu bayar', function (string $cara)
      | terjadi di repo ini pada popup foto bukti, dan sempat dilaporkan
      | sebagai bersih.
      */
-    $berkas = file_get_contents($dir.'/sewa-tuntas-'.$cara.'.html');
+    $berkas = file_get_contents($dir.'/sewa-tuntas-'.$nama.'.html');
 
     expect($berkas)->toContain('SK-2612-ABC123');
 
@@ -606,17 +621,25 @@ test('tulis pratinjau kartu tuntas beserta Bantu bayar', function (string $cara)
             // Isiannya hidup DI DALAM kartu nominal, bukan di medan terpisah
             // di bawahnya — penandanya kelas kartu itu, bukan labelnya.
             ->toContain('sw-ditagih-angka');
-    } else {
+    } elseif ($sudahJadi) {
         expect($berkas)->toContain('sandbox.doku.com')
             ->toContain('Virtual Account Mandiri');
+    } else {
+        // Bentuk sebelum tombolnya ditekan: kotak channel dan tombolnya ada,
+        // blok hijau tautannya BELUM. Keduanya ditegaskan — berkas yang
+        // kehilangan panelnya juga tidak memuat 'sandbox.doku.com'.
+        expect($berkas)->toContain('sw-doku-samping')
+            ->toContain('Mau bayar lewat apa')
+            ->not->toContain('sandbox.doku.com');
     }
 })->with([
-    // Satu berkas per bentuk: ketiganya tidak bisa terbuka bersamaan, dan
+    // Satu berkas per bentuk: kelimanya tidak bisa terbuka bersamaan, dan
     // yang tidak dipotret tidak pernah diukur.
-    'jalur transfer' => ['transfer'],
-    'jalur DOKU' => ['doku'],
-    'jadwal cicilan' => ['cicilan'],
-    'nominal disebut sendiri' => ['sebagian'],
+    'jalur transfer' => ['transfer', 'transfer', false],
+    'jalur DOKU, tautannya sudah jadi' => ['doku', 'doku', true],
+    'jalur DOKU, baru dipilih' => ['doku-kosong', 'doku', false],
+    'jadwal cicilan' => ['cicilan', 'cicilan', false],
+    'nominal disebut sendiri' => ['sebagian', 'sebagian', false],
 ]);
 
 test('tulis pratinjau panel pembatalan', function () {

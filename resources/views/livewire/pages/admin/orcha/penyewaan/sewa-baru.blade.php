@@ -395,10 +395,47 @@ Catat Sewa Kendaraan || lemon
         }
         .sw-baru .sw-bantu-cara small { display: block; font-size: .78rem; color: var(--dsb-redup); }
 
+        /* ===== Jalur DOKU: kotak channel + keterangannya, BERDAMPINGAN.
+
+           Bentuk pertamanya satu kotak pilihan selebar separuh panel dengan
+           kolom kedua grid yang TIDAK PERNAH diisi — terukur 409px putih di
+           kanan kotaknya pada 1280, dan 561px di kanan tombolnya, di panel
+           setinggi 173px yang separuh kanannya kosong dari atas sampai bawah.
+
+           Dibentuk ulang mengikuti jalur transfer di atasnya, bukan dikarang
+           sendiri: kiri medan yang ditanyakan, kanan kalimat yang harus
+           terbaca sebelum tautannya dikirim beserta tombolnya. Dua jalur yang
+           dipilih dari dua tombol bersebelahan sebaiknya juga berakhir pada
+           bentuk yang sama.
+
+           23rem, bukan 19rem seperti slip rekening: isinya kotak pilihan, dan
+           nama channel terpanjang ("QRIS (semua e-wallet & m-banking)") harus
+           terbaca utuh. Kotak yang memotong nama channel membuat admin
+           menjanjikan yang salah. */
         .sw-baru .sw-bantu-panel {
             margin-top: 14px; padding: 14px; border: 1px solid var(--dsb-tepi);
             border-radius: 12px; background: var(--dsb-latar, #fbfdff);
+            display: grid; gap: 14px; align-items: start;
         }
+        /* 992px, BUKAN 768px seperti jalur transfer.
+
+           Dua kolomnya sudah dicoba mulai 768: di situ sisa untuk kolom kanan
+           tinggal 231px sementara tombol "Buatkan halaman bayarnya" butuh
+           244px — terukur meluber 12px melewati tepi dalam panel. Jalur
+           transfer tidak kena karena kolom kirinya 19rem dan tombolnya lebih
+           pendek; angka yang sama tidak berlaku untuk dua isi yang berbeda.
+
+           Di bawah 992 keduanya bertumpuk selebar panel: kotak pilihan yang
+           melebar penuh bukan lubang, sedangkan tombol yang meluber adalah. */
+        @media (min-width: 992px) {
+            .sw-baru .sw-bantu-panel {
+                grid-template-columns: minmax(0, 23rem) minmax(0, 1fr); gap: 18px;
+            }
+        }
+        .sw-baru .sw-doku-medan { display: grid; gap: 6px; align-content: start; min-width: 0; }
+        .sw-baru .sw-doku-samping { display: grid; gap: 12px; align-content: start; min-width: 0; }
+        .sw-baru .sw-doku-samping .sw-bantu-ket { margin: 0; }
+        .sw-baru .sw-doku-samping .sw-bantu-aksi { margin: 0; }
         .sw-baru .sw-bantu-ket { margin: 12px 0 0; font-size: .8rem; color: var(--dsb-redup); }
 
         /* ===== Jalur transfer: slip rekening + keterangannya, BERDAMPINGAN.
@@ -479,10 +516,6 @@ Catat Sewa Kendaraan || lemon
         .sw-baru .sw-transfer-samping .sw-bantu-ket { margin: 0; }
         .sw-baru .sw-transfer-samping .sw-bantu-aksi { margin: 0; }
 
-        .sw-baru .sw-bantu-medan { display: grid; gap: 12px; }
-        @media (min-width: 768px) {
-            .sw-baru .sw-bantu-medan { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        }
         .sw-baru .sw-bantu-aksi {
             display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px;
         }
@@ -502,8 +535,12 @@ Catat Sewa Kendaraan || lemon
            detail.blade.php; sudah pernah terjadi dan terpotret di sana. */
         .sw-baru .sw-lipat { display: contents; }
 
+        /* Selebar panel, bukan setengahnya: isinya URL yang panjang dan tidak
+           boleh dipaksa membungkus empat baris di kolom sempit. grid-column
+           di luar @media pun aman — pada satu kolom "1 / -1" tetap berarti
+           kolom itu. */
         .sw-baru .sw-bantu-jadi {
-            margin-top: 14px; padding: 12px 14px; border-radius: 10px;
+            grid-column: 1 / -1; margin-top: 0; padding: 12px 14px; border-radius: 10px;
             background: #f0fdf4; border: 1px solid #bbf7d0;
         }
         .sw-baru .sw-bantu-url {
@@ -511,6 +548,16 @@ Catat Sewa Kendaraan || lemon
             background: #fff; border: 1px solid var(--dsb-tepi);
             font-size: .82rem; word-break: break-all; font-family: ui-monospace, monospace;
         }
+        /* flex-wrap, bukan dua kolom tetap: di lebar ponsel tautan dan tombol
+           tidak muat sebaris, dan tombol yang menyusut di bawah 44px tidak
+           lagi bisa ditekan dengan ibu jari. Membungkus adalah jawabannya,
+           bukan mengecilkan. 18rem sebagai basis tautan supaya ia yang
+           mengalah lebih dulu — tombolnya tidak pernah ikut menyusut. */
+        .sw-baru .sw-jadi-baris {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px;
+        }
+        .sw-baru .sw-jadi-baris .sw-bantu-url { flex: 1 1 18rem; min-width: 0; margin-top: 0; }
+        .sw-baru .sw-jadi-baris .sw-bantu-aksi { flex: 0 0 auto; margin: 0; }
 
         /* Kaki borang. Simpan mengisi sisa lebar — ia tindakan utamanya —
            dan di ponsel keduanya dua-duaan, bukan satu melebar penuh di atas
@@ -977,42 +1024,53 @@ Catat Sewa Kendaraan || lemon
                                     {{-- ===== Jalur 2: DOKU ===== --}}
                                     @if ($bantuCara === 'doku' && $dokuHidup)
                                         <div class="sw-bantu-panel">
-                                            <div class="sw-bantu-medan">
-                                                {{-- "Yang ditagih" TIDAK ditanyakan lagi di sini: ia
-                                                     sudah dijawab di atas, satu kali, untuk kedua jalur.
-                                                     Yang khas DOKU cuma channel-nya. --}}
-                                                <div>
-                                                    <label class="dsb-label" for="sw-bantu-metode">Mau bayar lewat apa</label>
-                                                    <select id="sw-bantu-metode" class="dsb-isian" wire:model="bantuMetode">
-                                                        {{-- Kosong BUKAN kelalaian: yang menjawab "terserah"
-                                                             tetap harus bisa dibuatkan, dan ia menerima halaman
-                                                             DOKU biasa berisi seluruh channel yang aktif. --}}
-                                                        <option value="" @selected($bantuMetode === '')>Biar penyewa yang memilih</option>
-                                                        @foreach ($metodeDoku as $satu)
-                                                            <option value="{{ $satu['kode'] }}" @selected($bantuMetode === $satu['kode'])>
-                                                                {{ $satu['label'] }}
-                                                            </option>
-                                                        @endforeach
-                                                    </select>
-                                                    {{-- Daftarnya datang dari Orcha, mengikuti yang dinyalakan
-                                                         di dasbor DOKU — tidak disalin ke lemon. Daftar yang
-                                                         basi di sini berarti admin menjanjikan channel yang
-                                                         halamannya sendiri tidak menawarkan. --}}
-                                                    <span class="sw-bantu-sub">Tanyakan dulu, lalu pilih — halamannya menampilkan yang itu saja.</span>
-                                                </div>
-
+                                            {{-- "Yang ditagih" TIDAK ditanyakan lagi di sini: ia
+                                                 sudah dijawab di atas, satu kali, untuk kedua jalur.
+                                                 Yang khas DOKU cuma channel-nya. --}}
+                                            <div class="sw-doku-medan">
+                                                <label class="dsb-label" for="sw-bantu-metode">Mau bayar lewat apa</label>
+                                                <select id="sw-bantu-metode" class="dsb-isian" wire:model="bantuMetode">
+                                                    {{-- Kosong BUKAN kelalaian: yang menjawab "terserah"
+                                                         tetap harus bisa dibuatkan, dan ia menerima halaman
+                                                         DOKU biasa berisi seluruh channel yang aktif. --}}
+                                                    <option value="" @selected($bantuMetode === '')>Biar penyewa yang memilih</option>
+                                                    @foreach ($metodeDoku as $satu)
+                                                        <option value="{{ $satu['kode'] }}" @selected($bantuMetode === $satu['kode'])>
+                                                            {{ $satu['label'] }}
+                                                        </option>
+                                                    @endforeach
+                                                </select>
+                                                {{-- Daftarnya datang dari Orcha, mengikuti yang dinyalakan
+                                                     di dasbor DOKU — tidak disalin ke lemon. Daftar yang
+                                                     basi di sini berarti admin menjanjikan channel yang
+                                                     halamannya sendiri tidak menawarkan. --}}
+                                                <span class="sw-bantu-sub">Tanyakan dulu, lalu pilih — halamannya menampilkan yang itu saja.</span>
                                             </div>
 
-                                            <div class="sw-bantu-aksi">
-                                                <button type="button" class="dsb-tombol is-utama"
-                                                    wire:click="buatkanTagihan" wire:target="buatkanTagihan"
-                                                    wire:loading.attr="disabled">
-                                                    <span wire:loading.remove wire:target="buatkanTagihan" class="sw-lipat">
-                                                        <i class="bi bi-link-45deg"></i><span>Buatkan halaman bayarnya</span>
-                                                    </span>
-                                                    {{-- Tanpa kelas — lihat catatan .sw-lipat di gayanya. --}}
-                                                    <span wire:loading wire:target="buatkanTagihan">Menghubungi DOKU…</span>
-                                                </button>
+                                            <div class="sw-doku-samping">
+                                                {{-- Kalimat yang sama persis dengan borang tautan di
+                                                     halaman rincian, dan sengaja: yang membedakan jalur
+                                                     ini dari transfer bukan channel-nya, melainkan bahwa
+                                                     pembayarannya TIDAK perlu dicatat lagi. Admin yang
+                                                     mengira harus mencatatnya akan mencatat dua kali. --}}
+                                                <p class="sw-bantu-ket">
+                                                    Tidak ada uang yang berpindah di sini — yang dibuat
+                                                    halaman bayarnya. Pembayarannya tercatat sendiri begitu
+                                                    penyewa menyelesaikannya, dan tautannya tinggal dikirim
+                                                    lewat percakapan yang sedang berjalan.
+                                                </p>
+
+                                                <div class="sw-bantu-aksi">
+                                                    <button type="button" class="dsb-tombol is-utama"
+                                                        wire:click="buatkanTagihan" wire:target="buatkanTagihan"
+                                                        wire:loading.attr="disabled">
+                                                        <span wire:loading.remove wire:target="buatkanTagihan" class="sw-lipat">
+                                                            <i class="bi bi-link-45deg"></i><span>Buatkan halaman bayarnya</span>
+                                                        </span>
+                                                        {{-- Tanpa kelas — lihat catatan .sw-lipat di gayanya. --}}
+                                                        <span wire:loading wire:target="buatkanTagihan">Menghubungi DOKU…</span>
+                                                    </button>
+                                                </div>
                                             </div>
 
                                             {{-- Tautannya ditampilkan SEBAGAI TEKS yang bisa disalin, bukan
@@ -1037,15 +1095,21 @@ Catat Sewa Kendaraan || lemon
                                                     </span>
 
                                                     @if ($tagihanBantu['url'] ?? null)
-                                                        <div class="sw-bantu-url">{{ $tagihanBantu['url'] }}</div>
-                                                        @if ($this->tautanWa('Halo, ini tautan untuk membayar sewanya: '.$tagihanBantu['url']))
-                                                            <div class="sw-bantu-aksi">
-                                                                <a href="{{ $this->tautanWa('Halo, ini tautan untuk membayar sewanya: '.$tagihanBantu['url']) }}"
-                                                                    target="_blank" rel="noopener" class="dsb-tombol is-aman">
-                                                                    <i class="bi bi-whatsapp"></i><span>Kirim lewat WhatsApp</span>
-                                                                </a>
-                                                            </div>
-                                                        @endif
+                                                        {{-- Tautannya dan tombol kirimnya SEBARIS: keduanya
+                                                             satu pekerjaan, dan dipisah ke dua baris keduanya
+                                                             meninggalkan lubang — kotak tautan yang melar
+                                                             sendirian ±310px, tombolnya ±560px. --}}
+                                                        <div class="sw-jadi-baris">
+                                                            <div class="sw-bantu-url">{{ $tagihanBantu['url'] }}</div>
+                                                            @if ($this->tautanWa('Halo, ini tautan untuk membayar sewanya: '.$tagihanBantu['url']))
+                                                                <div class="sw-bantu-aksi">
+                                                                    <a href="{{ $this->tautanWa('Halo, ini tautan untuk membayar sewanya: '.$tagihanBantu['url']) }}"
+                                                                        target="_blank" rel="noopener" class="dsb-tombol is-aman">
+                                                                        <i class="bi bi-whatsapp"></i><span>Kirim lewat WhatsApp</span>
+                                                                    </a>
+                                                                </div>
+                                                            @endif
+                                                        </div>
                                                     @endif
                                                 </div>
                                             @endif
