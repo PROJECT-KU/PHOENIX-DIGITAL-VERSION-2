@@ -455,9 +455,17 @@ test('tulis pratinjau kartu tuntas beserta Bantu bayar', function (string $nama,
      | pun.
      */
     $fake = [
+        /*
+         | Nominalnya sengaja TIDAK BULAT, dan pokok + kode uniknya ikut —
+         | seperti yang benar-benar dipulangkan TagihanDokuHidup::ringkas().
+         | Fake berangka bulat membuat baris "Rp x + kode unik y" tidak pernah
+         | tergambar, jadi tangkapannya bersih untuk bentuk yang tidak pernah
+         | ada di dunia nyata: DOKU selalu menambahkan kode uniknya.
+         */
         '*/penyewaan/31/bayar-doku' => Http::response(['data' => [
             'url' => 'https://sandbox.doku.com/checkout/link/INV-SK-2612-ABC123',
-            'nominal_teks' => 'Rp 350.000', 'metode_label' => 'Virtual Account Mandiri',
+            'nominal_teks' => 'Rp 1.500.913', 'metode_label' => 'Virtual Account Mandiri',
+            'nominal_pokok' => 1500000, 'kode_unik' => 913,
             'jenis_label' => 'Uang muka', 'invoice' => 'INV-SK-2612-ABC123',
         ]]),
         '*/penyewaan/cek-bentrok*' => Http::response(['data' => ['bentrok' => false]]),
@@ -639,7 +647,17 @@ test('tulis pratinjau kartu tuntas beserta Bantu bayar', function (string $nama,
             ->toContain('sw-ditagih-angka');
     } elseif ($sudahJadi) {
         expect($berkas)->toContain('sandbox.doku.com')
-            ->toContain('Virtual Account Mandiri');
+            ->toContain('Virtual Account Mandiri')
+            /*
+             | Dua hal yang diminta pemilik proyek 22 Des 2026 dan sebelumnya
+             | TIDAK ada di tangkapan ini: asal angkanya (pokok + kode unik)
+             | dan tombol menyalin tautannya. Ditegaskan di sini supaya
+             | keduanya benar-benar IKUT TERUKUR, bukan cuma diuji sebagai
+             | potongan HTML — yang diukur ketujuh angka hanya yang tergambar.
+             */
+            ->toContain('<span class="sw-asal-hitung">')
+            ->toContain('kode unik 913')
+            ->toContain('Salin tautan');
     } else {
         // Bentuk sebelum tombolnya ditekan: kotak channel dan tombolnya ada,
         // blok hijau tautannya BELUM. Keduanya ditegaskan — berkas yang
@@ -1028,9 +1046,12 @@ test('tulis pratinjau tautan bayar', function () {
     }
 
     Http::fake([
+        // Tidak bulat, dan pokok + kode uniknya ikut: lihat catatan pada
+        // fake bayar-doku di pratinjau kartu tuntas.
         '*/bayar-doku' => Http::response(['data' => [
             'url' => 'https://bayar.orchajourney.com/inv/SW-0001-A7K3',
-            'nominal_teks' => 'Rp 250.000',
+            'nominal_teks' => 'Rp 250.731',
+            'nominal_pokok' => 250000, 'kode_unik' => 731,
         ], 'pesan' => 'Halaman pembayaran dibuatkan.']),
         '*/penyewaan/5*' => Http::response(['data' => sewaPratinjau([
             'nama' => 'Budi Santoso', 'whatsapp' => '081234567890',
@@ -1074,7 +1095,11 @@ test('tulis pratinjau tautan bayar', function () {
         )
     );
 
-    expect(file_get_contents($dir.'/sewa-tautan.html'))->toContain('bayar.orchajourney.com');
+    expect(file_get_contents($dir.'/sewa-tautan.html'))
+        ->toContain('bayar.orchajourney.com')
+        ->toContain('<span class="sw-asal-hitung">')
+        ->toContain('kode unik 731')
+        ->toContain('Salin tautan');
 });
 
 test('tulis pratinjau halaman Bantu bayar', function (string $nama, string $cara) {
@@ -1329,5 +1354,9 @@ test('tulis pratinjau tautan DOKU yang sudah hidup saat halaman dibuka', functio
     expect(file_get_contents($dir.'/sewa-bantu-hidup.html'))
         ->toContain('Halaman bayarnya siap.')
         ->toContain('https://sandbox.doku.com/checkout/link/hidup')
-        ->toContain('Rp 150.417');
+        ->toContain('Rp 150.417')
+        // Asal angkanya dan tombol salinnya ikut terukur, bukan cuma diuji.
+        ->toContain('<span class="sw-asal-hitung">')
+        ->toContain('kode unik 417')
+        ->toContain('Salin tautan');
 });

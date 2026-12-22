@@ -12,7 +12,12 @@ Bantu Bayar Sewa || lemon
             font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
             font-size: .76rem; word-break: break-all; line-height: 1.6;
         }
-        .sw-bantu-halaman .sw-tautan-kirim { margin-top: 10px; }
+        /* Dua tombol SEBARIS, bukan satu tombol dan satu lagi di bawahnya.
+           Keduanya pekerjaan yang sama — mengantar tautannya ke penyewa —
+           dan yang satu dipakai justru saat percakapannya bukan WhatsApp. */
+        .sw-bantu-halaman .sw-tautan-aksi {
+            display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px;
+        }
         .sw-bantu-halaman .sw-kaki-borang {
             display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
             margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--dsb-tepi);
@@ -511,20 +516,31 @@ Bantu Bayar Sewa || lemon
          tombol yang membuka halaman di tab admin tidak menolong
          sama sekali. --}}
     @if ($tagihanTautan)
-        <div class="orcha-alasan orcha-alasan-tenang sw-tautan-jadi">
+        {{-- sw-hasil-tautan: lihat catatannya di sewa-baru.blade.php. Blok ini
+             BERADA DI LUAR .sw-bayar-blok, dan itu yang membuat gaya partial
+             harus punya kelas sendiri. --}}
+        <div class="orcha-alasan orcha-alasan-tenang sw-tautan-jadi sw-hasil-tautan"
+            @include('livewire.pages.admin.orcha.penyewaan.partials.salin-alpine')>
             <i class="bi bi-link-45deg"></i>
             <div>
                 <strong>Halaman bayarnya siap.</strong>
                 @if ($tagihanTautan['nominal_teks'] ?? null)
                     <span>Menagih {{ $tagihanTautan['nominal_teks'] }}.</span>
                 @endif
+
+                @include('livewire.pages.admin.orcha.penyewaan.partials.kode-unik', ['tagihan' => $tagihanTautan])
+
                 @if ($tagihanTautan['url'] ?? null)
                     <div class="sw-tautan-url">{{ $tagihanTautan['url'] }}</div>
-                    <a href="{{ $this->tautanWa('Halo, ini tautan untuk membayar sewanya: '.$tagihanTautan['url']) }}"
-                        target="_blank" rel="noopener"
-                        class="dsb-tombol is-aman sw-tautan-kirim">
-                        <i class="bi bi-whatsapp"></i><span>Kirim lewat WhatsApp</span>
-                    </a>
+                    <div class="sw-tautan-aksi">
+                        @include('livewire.pages.admin.orcha.penyewaan.partials.salin-tautan', ['url' => $tagihanTautan['url']])
+
+                        <a href="{{ $this->tautanWa('Halo, ini tautan untuk membayar sewanya: '.$tagihanTautan['url']) }}"
+                            target="_blank" rel="noopener"
+                            class="dsb-tombol is-aman">
+                            <i class="bi bi-whatsapp"></i><span>Kirim lewat WhatsApp</span>
+                        </a>
+                    </div>
                 @endif
             </div>
         </div>

@@ -1543,3 +1543,49 @@ tangkapan baru `sewa-bantu-hidup`.
              pembuatan tautan dipindah ke antrean dan layarnya menunggu hasilnya
   Rugi:      cuma kepercayaan — tapi berulang, dan tiap kali admin menekan dua kali
 ```
+
+## Kode unik disebut, dan tautannya bisa disalin (22 Des 2026)
+
+Dilaporkan pemilik proyek, dua hal berurutan pada panel yang sama: "kenapa kode unik nya
+tidak tampil?" dan "tombol salin url nya juga belum ada".
+
+**Kode unik.** DOKU menagih pokok DITAMBAH kode unik, jadi angka yang muncul tidak pernah
+bulat — Rp 135.824 untuk uang muka Rp 135.000. Panel hasil di jalur sewa cuma menyebut
+totalnya. Ruginya UANG, bukan kerapian: admin yang membacakan angka itu lewat telepon
+tanpa tahu asalnya akan MEMBULATKANNYA, dan transfer yang dibulatkan tidak dikenali
+sendiri oleh gerbangnya — uangnya masuk, pembayarannya tidak pernah tercatat, lalu dicari
+tangan. Datanya sudah dipulangkan Orcha sejak lama (`nominal_pokok`, `kode_unik`), dan
+panel tagihan pendaftaran trip sudah menyebutnya; yang tertinggal cuma jalur sewa. Tidak
+ada perubahan di Orcha.
+
+**Tombol salin.** Tautan DOKU 97 huruf monospace membungkus tiga baris, dan menyalinnya
+dengan menyorot berarti separuhnya tertinggal — tautan yang terpotong membuka halaman
+galat di ponsel penyewa. Tombolnya sengaja DI LUAR percabangan nomor WhatsApp: pesanan
+yang nomornya tidak terbaca justru pesanan yang tautannya harus dikirim lewat jalan lain,
+dan di situlah sebelum ini kotak tautannya berdiri tanpa satu tombol pun.
+
+Keduanya satu partial untuk dua layar (`partials/kode-unik`, `partials/salin-tautan`,
+`partials/salin-alpine`) — dua salinan kalimat uang pasti menyimpang suatu hari.
+
+### Dua cacat yang ditemukan sendiri sesudahnya, keduanya lewat pengukuran
+
+```
+[SEDANG] bayar-gaya.blade.php — gaya blok hasil disaring .sw-bayar-blok
+  Munculkan: node ukur.mjs pada sewa-bantu-hidup dan sewa-tautan di 768 & 1280
+  Terjadi:   tumpangTindih=1 — di halaman Bantu bayar blok hasilnya DI LUAR
+             .sw-bayar-blok, jadi petak kode uniknya runtuh jadi teks biasa dan kata
+             penahan lebar tombol Salin tercetak dua kali
+  Seharusnya: disaring .sw-hasil-tautan, kelas yang dipakai kedua layar
+  Rugi:      cuma tampilan — tapi di panel yang sedang menyebut angka uang
+  Sudah diperbaiki. Dijaga: "gaya blok hasil disaring kelasnya sendiri".
+```
+
+```
+[SEDANG] bayar-gaya.blade.php — deret tombol di bawah tautan dilarang menyusut
+  Munculkan: BUKA PNG 390px sewa-tuntas-doku — ketujuh angka melaporkan BERSIH
+  Terjadi:   dua tombol (Salin + WhatsApp) melebihi panel; karena flex: 0 0 auto ia
+             tidak membungkus melainkan TERPOTONG tepi panel hijau
+  Seharusnya: flex: 0 1 auto + min-width: 0, lalu isinya membungkus ke baris berikutnya
+  Rugi:      tampilan — tapi contoh nyata bahwa tujuh angka nol tidak cukup
+  Sudah diperbaiki. Dijaga: "deret tombol di bawah tautan boleh menyusut".
+```

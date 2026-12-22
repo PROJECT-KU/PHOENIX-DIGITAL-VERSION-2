@@ -251,7 +251,51 @@
             display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px;
         }
         .sw-bayar-blok .sw-jadi-baris .sw-bantu-url { flex: 1 1 18rem; min-width: 0; margin-top: 0; }
-        .sw-bayar-blok .sw-jadi-baris .sw-bantu-aksi { flex: 0 0 auto; margin: 0; }
+        /* 0 1 auto + min-width:0, BUKAN 0 0 auto.
+
+           Sejak deret tombolnya berisi DUA tombol (Salin tautan + WhatsApp),
+           lebar alaminya melewati panel di 390px — dan karena ia dilarang
+           menyusut, yang terjadi bukan membungkus melainkan tombol kedua
+           TERPOTONG tepi panel. Terlihat di tangkapan 390, dan TIDAK terlihat
+           di ketujuh angka: lebar dokumennya tidak ikut melebar, dan tidak ada
+           teks yang bertindihan. Boleh menyusut berarti ia turun ke lebar
+           tombol terlebarnya, lalu isinya membungkus ke baris berikutnya —
+           tombolnya sendiri tidak pernah ikut mengecil karena flex-wrap
+           menempatkan yang tidak muat ke baris baru, bukan memampatkannya. */
+        .sw-bayar-blok .sw-jadi-baris .sw-bantu-aksi { flex: 0 1 auto; min-width: 0; margin: 0; }
+
+        /* ===== Blok hasil: tautan bayar yang sudah jadi =====
+
+           Disaring .sw-hasil-tautan, BUKAN .sw-bayar-blok. Blok hasil di
+           halaman Bantu bayar berdiri di luar pembungkus itu — ia kartu
+           sendiri — jadi rule yang bersandar padanya berlaku di satu layar
+           dan diam-diam tidak berlaku di layar lain. Yang terjadi bukan gaya
+           yang hilang begitu saja: petak kode uniknya runtuh jadi teks biasa
+           yang bertindihan dengan kalimat di sebelahnya, dan kata penahan
+           lebar tombol Salin berhenti tak terlihat lalu TERCETAK DUA KALI.
+           Terukur 22 Des 2026: tumpangTindih=1 di 768 dan 1280.
+
+           Petaknya putih separuh tembus, bukan berwarna: kotak hasil ini
+           hijau di Catat Sewa dan biru di Bantu bayar, dan satu warna pekat
+           yang dipilih di sini pasti salah di salah satunya.
+           Alasan kalimatnya ada di kode-unik.blade.php. */
+        .sw-hasil-tautan .sw-asal-angka {
+            display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px;
+            margin: 8px 0 0; font-size: .8rem; line-height: 1.55;
+        }
+        .sw-hasil-tautan .sw-asal-hitung {
+            padding: 2px 8px; border-radius: 7px; white-space: nowrap;
+            background: rgba(255, 255, 255, .78); border: 1px solid rgba(15, 23, 42, .1);
+            font-weight: 700; font-variant-numeric: tabular-nums;
+        }
+
+        /* Penahan lebar tombol Salin, salinan kedua DENGAN SENGAJA: yang di
+           atas disaring .sw-bayar-blok untuk slip rekening, dan blok hasil
+           tidak selalu ada di dalamnya. Nilainya harus sama persis —
+           keterangan lengkap kenapa ia ada di catatan .sw-salin-kata. */
+        .sw-hasil-tautan .sw-salin-kata { display: grid; }
+        .sw-hasil-tautan .sw-salin-kata > * { grid-area: 1 / 1; }
+        .sw-hasil-tautan .sw-salin-ukur { visibility: hidden; }
 
         /* ===== Yang ditagih: pemilih + angkanya, sebaris di meja =====
 

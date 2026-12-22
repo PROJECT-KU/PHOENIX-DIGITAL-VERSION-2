@@ -4856,3 +4856,83 @@ test('galat batas waktu menyebut bahwa tautannya BISA JADI sudah dibuat', functi
             && str_contains($pesan, 'buka lagi halaman ini');
     });
 });
+
+test('halaman Bantu bayar menyebut asal angkanya: pokok + kode unik', function () {
+    /*
+     | Pasangan penjaga yang sama di OrchaSewaBaruTest, untuk layar yang lain.
+     | Keduanya ada dengan sengaja: kedua layar menggambar panel hasil yang
+     | sama dari SATU partial, dan penjaga di satu layar saja akan hijau terus
+     | kalau partial-nya lepas dari layar yang lain — justru kegagalan yang
+     | paling mungkin, karena ia tidak mengubah apa pun di layar yang diuji.
+     |
+     | Dilaporkan pemilik proyek 22 Des 2026: "kenapa kode unik nya tidak
+     | tampil?". Ruginya uang — keterangannya di penjaga OrchaSewaBaruTest.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaDenganTagihanDoku()]),
+        '*/rujukan*' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $html = Livewire::actingAs(adminPeserta())
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
+        ->html();
+
+    // Tag pembuka LENGKAP, bukan nama kelasnya saja: gaya layar ini inline di
+    // <body>, jadi nama kelas apa pun selalu muncul lebih dulu di <style>.
+    expect($html)->toContain('<span class="sw-asal-hitung">')
+        ->toContain('Rp 150.417')   // yang benar-benar ditransfer
+        ->toContain('Rp 150.000')   // pokoknya
+        ->toContain('kode unik 417')
+        ->toContain('harus persis');
+});
+
+test('halaman Bantu bayar tidak mengarang kode unik yang tidak dikirim Orcha', function () {
+    /*
+     | "Rp 0 + kode unik 0" lebih buruk daripada diam: ia menyebut angka yang
+     | tidak pernah ada, dan admin yang membacanya akan mencarinya di dasbor
+     | DOKU. Tagihan tanpa kode unik adalah keadaan yang sah.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaDenganTagihanDoku([
+            'kode_unik' => 0, 'nominal_pokok' => 150000, 'nominal_teks' => 'Rp 150.000',
+        ])]),
+        '*/rujukan*' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $html = Livewire::actingAs(adminPeserta())
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
+        ->html();
+
+    expect($html)->toContain('https://sandbox.doku.com/checkout/link/hidup')
+        ->not->toContain('<span class="sw-asal-hitung">');
+});
+
+test('tautan bayar di halaman Bantu bayar punya tombol salinnya sendiri', function () {
+    /*
+     | Dilaporkan pemilik proyek 22 Des 2026: "tombol salin url nya juga belum
+     | ada". Tautan DOKU 97 huruf yang disorot setengah membuka halaman galat
+     | di ponsel penyewa — dan yang menyorotnya tidak punya cara tahu.
+     |
+     | Tombolnya SEBARIS dengan tombol WhatsApp, keduanya .dsb-tombol: dua
+     | tombol sebaris yang beda tinggi terbaca sebagai layar belum selesai,
+     | dan itu salah satu dari tujuh angka yang diukur.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaDenganTagihanDoku()]),
+        '*/rujukan*' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $html = Livewire::actingAs(adminPeserta())
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
+        ->html();
+
+    expect($html)->toContain('sw-salin-tautan')
+        // Yang disalin TAUTANNYA, bukan pesan lain atau nomor rekening.
+        ->toContain("salin('https:\\/\\/sandbox.doku.com\\/checkout\\/link\\/hidup')")
+        ->toContain('Salin tautan')
+        // Keduanya dalam satu baris tombol, bukan bertumpuk.
+        ->toContain('class="sw-tautan-aksi"');
+});

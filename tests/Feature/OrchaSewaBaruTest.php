@@ -2001,3 +2001,187 @@ test('tombol Salin tidak berubah lebar saat labelnya berganti jadi Tersalin', fu
         // Labelnya sendiri juga tidak boleh pecah dua baris.
         ->toMatch('/\.sw-bayar-blok \.sw-salin\s*\{[^}]*white-space:\s*nowrap/s');
 });
+
+test('kode unik disebut, bukan dilebur diam-diam ke dalam angka yang ditagih', function () {
+    /*
+     | Dilaporkan pemilik proyek 22 Des 2026: "kenapa kode unik nya tidak
+     | tampil?". Potretnya menunjukkan panel yang menagih Rp 135.824 untuk
+     | uang muka Rp 135.000 — dan tidak satu pun kata di layar menjelaskan
+     | 824-nya dari mana.
+     |
+     | Ruginya UANG, bukan kerapian. Admin yang membacakan angka itu lewat
+     | telepon tanpa tahu asalnya akan MEMBULATKANNYA, dan transfer yang
+     | dibulatkan tidak dikenali sendiri oleh gerbangnya: uangnya masuk,
+     | pembayarannya tidak pernah tercatat, lalu dicari dengan tangan.
+     |
+     | Datanya sudah ada sejak lama — TagihanDokuHidup::ringkas() memulangkan
+     | nominal_pokok dan kode_unik, dan panel tagihan pendaftaran trip sudah
+     | menyebutnya. Yang tertinggal cuma jalur sewa.
+     */
+    $html = sewaBaruTersimpan([], [
+        '*/api/v1/penyewaan/31/bayar-doku' => Http::response(['data' => [
+            'url' => 'https://pay.doku.test/abc',
+            'nominal_teks' => 'Rp 105.824',
+            'nominal_pokok' => 105000,
+            'kode_unik' => 824,
+        ]]),
+    ])
+        ->call('pilihCara', 'doku')
+        ->set('bantuMetode', 'QRIS')
+        ->call('buatkanTagihan')
+        ->html();
+
+    expect($html)
+        // Tag pembuka yang LENGKAP: lihat catatan di penjaga berikutnya.
+        ->toContain('<span class="sw-asal-hitung">')
+        // Totalnya tetap disebut — itu angka yang benar-benar ditransfer.
+        ->toContain('Rp 105.824')
+        // Dan asalnya, dua bagian, terbaca terpisah.
+        ->toContain('Rp 105.000')
+        ->toContain('kode unik 824')
+        // Kalimat yang mencegah pembulatan. Potongan pendek, supaya penjaga
+        // ini merah saat ARTINYA hilang — bukan saat barisnya dirapikan.
+        ->toContain('harus persis');
+});
+
+test('kode unik tidak dikarang saat Orcha tidak mengirimnya', function () {
+    /*
+     | Penjaga ini kebalikan yang di atas, dan ia yang menahan jawaban salah.
+     | "Rp 0 + kode unik 0" adalah kalimat yang lebih buruk daripada diam:
+     | ia menyebut angka yang tidak pernah dikirim siapa pun, dan admin yang
+     | membacanya akan mencarinya di dasbor DOKU.
+     */
+    $html = sewaBaruTersimpan([], [
+        '*/api/v1/penyewaan/31/bayar-doku' => Http::response(['data' => [
+            'url' => 'https://pay.doku.test/abc', 'nominal_teks' => 'Rp 105.000',
+        ]]),
+    ])
+        ->call('pilihCara', 'doku')
+        ->set('bantuMetode', 'QRIS')
+        ->call('buatkanTagihan')
+        ->html();
+
+    /*
+     | Jarumnya KELAS petaknya, bukan kata "kode unik".
+     |
+     | Kata itu muncul dua kali lagi di halaman yang sama dan keduanya sah:
+     | keterangan di bawah isian nominal ("Kode unik tetap ditambahkan Orcha
+     | di atas angka ini") dan komentar CSS di dalam <style> — yang IKUT
+     | terkirim ke peramban, tidak seperti komentar Blade. Penjaga yang
+     | mencari katanya akan merah untuk alasan yang bukan cacat.
+     |
+     | Dan jarumnya TAG PEMBUKA yang lengkap, bukan nama kelasnya saja: gaya
+     | layar ini ditulis inline di <body>, jadi setiap nama kelas selalu
+     | muncul lebih dulu di dalam <style>. Penjaga yang mencari namanya saja
+     | hijau atau merah karena gayanya, bukan karena yang tergambar.
+     */
+    expect($html)->toContain('https://pay.doku.test/abc')
+        ->not->toContain('<span class="sw-asal-hitung">');
+});
+
+test('tautan bayar punya tombol salin, dan tombol itu tidak bergantung nomor WhatsApp', function () {
+    /*
+     | Dilaporkan pemilik proyek 22 Des 2026: "tombol salin url nya juga
+     | belum ada". Sebelum ini tautannya cuma TEKS: menyalinnya berarti
+     | menyorot 97 huruf monospace yang membungkus tiga baris, dan tautan
+     | DOKU yang tersorot setengah membuka halaman galat di ponsel penyewa.
+     |
+     | Bagian kedua penjaga ini yang penting: tombolnya DI LUAR percabangan
+     | nomor WhatsApp. Pesanan yang nomornya tidak terbaca justru pesanan
+     | yang tautannya harus dikirim lewat jalan lain — dan sebelum ini di
+     | situlah kotak tautannya berdiri tanpa satu tombol pun.
+     */
+    $html = sewaBaruTersimpan([], [
+        // Tanpa whatsapp: tombol WhatsApp-nya memang tidak boleh tergambar.
+        '*/api/v1/penyewaan' => Http::response(['data' => [
+            'id' => 31, 'kode' => 'SK-2612-ABC123', 'nama' => 'Pak Budi',
+            'nama_kendaraan' => 'Avanza Uji', 'whatsapp' => '',
+            'estimasi_biaya' => 350000,
+            'tagihan' => [
+                'total' => 350000, 'total_teks' => 'Rp 350.000',
+                'sudah' => 0, 'sudah_teks' => 'Rp 0',
+                'sisa' => 350000, 'sisa_teks' => 'Rp 350.000',
+                'dp' => 105000, 'dp_teks' => 'Rp 105.000', 'dp_persen' => 30,
+                'lunas' => false, 'jenis_disarankan' => 'dp',
+            ],
+        ]], 201),
+        '*/api/v1/penyewaan/31/bayar-doku' => Http::response(['data' => [
+            'url' => 'https://pay.doku.test/abc', 'nominal_teks' => 'Rp 105.000',
+        ]]),
+    ])
+        ->call('pilihCara', 'doku')
+        ->set('bantuMetode', 'QRIS')
+        ->call('buatkanTagihan')
+        ->html();
+
+    expect($html)->toContain('sw-salin-tautan')
+        // Yang disalin TAUTANNYA, bukan nomor rekening atau pesan lain.
+        ->toContain("salin('https:\\/\\/pay.doku.test\\/abc')")
+        ->toContain('Salin tautan')
+        // Dan benar: tanpa nomor, tombol WhatsApp-nya tidak ada.
+        ->not->toContain('Kirim lewat WhatsApp');
+});
+
+test('gaya blok hasil disaring kelasnya sendiri, bukan pembungkus satu layar', function () {
+    /*
+     | Cacat yang ditemukan sendiri sesudah perubahan 22 Des 2026, lewat
+     | pengukuran — bukan dugaan.
+     |
+     | Gaya petak kode unik dan penahan lebar tombol Salin mula-mula disaring
+     | .sw-bayar-blok. Di Catat Sewa itu benar; di halaman Bantu bayar blok
+     | hasilnya BERDIRI DI LUAR pembungkus itu (ia kartu sendiri), jadi
+     | rule-nya diam-diam tidak berlaku. Akibatnya bukan "kurang rapi":
+     | petaknya runtuh jadi teks biasa yang bertindihan dengan kalimat di
+     | sebelahnya, dan kata penahan lebar berhenti tak terlihat lalu tercetak
+     | dua kali — "Salin tautanSalin tautan". Terukur: tumpangTindih=1 di 768
+     | dan 1280, nol sesudah disaring .sw-hasil-tautan.
+     |
+     | Penjaga ini yang menahan orang berikutnya "merapikannya" kembali ke
+     | pembungkus layar, karena di layar yang ia buka hasilnya tampak benar.
+     */
+    $gaya = sumberGayaBayar();
+
+    expect($gaya)->toMatch('/\.sw-hasil-tautan \.sw-asal-angka\s*\{[^}]*display:\s*flex/s')
+        ->toMatch('/\.sw-hasil-tautan \.sw-salin-kata\s*\{[^}]*display:\s*grid/s')
+        // visibility:hidden, BUKAN display:none — ruang yang ditempatinya
+        // adalah satu-satunya alasan kata itu dirender.
+        ->toMatch('/\.sw-hasil-tautan \.sw-salin-ukur\s*\{[^}]*visibility:\s*hidden/s')
+        ->not->toMatch('/\.sw-hasil-tautan \.sw-salin-ukur\s*\{[^}]*display:\s*none/s');
+
+    // Dan kelas itu benar-benar dipakai KEDUA layar. Tanpa bagian ini,
+    // gayanya bisa benar sementara satu layar tidak pernah memakainya.
+    foreach (['sewa-baru', 'bantu-bayar'] as $layar) {
+        $isi = file_get_contents(
+            resource_path("views/livewire/pages/admin/orcha/penyewaan/{$layar}.blade.php")
+        );
+
+        expect(preg_replace('/\{\{--.*?--\}\}/s', '', $isi))->toContain('sw-hasil-tautan');
+    }
+});
+
+test('deret tombol di bawah tautan boleh menyusut, supaya tidak terpotong tepi panel', function () {
+    /*
+     | Cacat yang LOLOS dari ketujuh angka dan ketahuan dari PNG-nya.
+     |
+     | Sejak deret itu berisi dua tombol (Salin tautan + Kirim lewat
+     | WhatsApp), lebar alaminya melewati panel di 390px. Karena ia dilarang
+     | menyusut (flex: 0 0 auto), yang terjadi bukan membungkus melainkan
+     | tombol WhatsApp-nya TERPOTONG tepi panel hijau — separuh kata hilang.
+     | Lebar dokumennya tidak ikut melebar dan tidak ada teks yang
+     | bertindihan, jadi gulirMendatar dan tumpangTindih tetap nol: ketujuh
+     | angka melaporkan BERSIH untuk tombol yang separuhnya tidak terlihat.
+     |
+     | Catatan untuk yang membaca ini sambil mengukur: angka nol memang tidak
+     | cukup, dan ini contohnya.
+     */
+    $gaya = sumberGayaBayar();
+
+    expect($gaya)->toMatch(
+        '/\.sw-bayar-blok \.sw-jadi-baris \.sw-bantu-aksi\s*\{[^}]*flex:\s*0 1 auto/s'
+    )
+        // min-width:0 menyertainya: tanpa itu min-width:auto pada anak flex
+        // menahan lebarnya di max-content, dan "boleh menyusut" jadi tidak
+        // berarti apa-apa — jebakan yang sama persis dengan gulirMendatar.
+        ->toMatch('/\.sw-bayar-blok \.sw-jadi-baris \.sw-bantu-aksi\s*\{[^}]*min-width:\s*0/s')
+        ->not->toMatch('/\.sw-bayar-blok \.sw-jadi-baris \.sw-bantu-aksi\s*\{[^}]*flex:\s*0 0 auto/s');
+});

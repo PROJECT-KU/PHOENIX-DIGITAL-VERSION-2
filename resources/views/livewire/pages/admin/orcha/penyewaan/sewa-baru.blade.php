@@ -839,7 +839,17 @@ Catat Sewa Kendaraan || lemon
                                                  yang membuka halaman di tab admin tidak menolong sama
                                                  sekali. --}}
                                             @if ($tagihanBantu)
-                                                <div class="sw-bantu-jadi">
+                                                {{-- sw-hasil-tautan: kelas yang MENJANGKAU kedua layar.
+
+                                                     Gaya partial di bawahnya tidak bisa bersandar pada
+                                                     .sw-bayar-blok — di halaman Bantu bayar blok hasilnya
+                                                     berdiri di luar pembungkus itu, dan rulenya diam-diam
+                                                     tidak berlaku: petak kode uniknya jadi teks biasa yang
+                                                     bertindihan, dan kata penahan lebar tombol Salin
+                                                     berhenti tak terlihat lalu tercetak dua kali. Terukur,
+                                                     bukan diduga — tumpangTindih=1 di 768 dan 1280. --}}
+                                                <div class="sw-bantu-jadi sw-hasil-tautan"
+                                                    @include('livewire.pages.admin.orcha.penyewaan.partials.salin-alpine')>
                                                     <strong>Halaman bayarnya siap.</strong>
                                                     <span>
                                                         {{ $tagihanBantu['jenis_label'] ?? 'Pembayaran' }}
@@ -854,6 +864,8 @@ Catat Sewa Kendaraan || lemon
                                                             lewat {{ $tagihanBantu['metode_label'] }}@endif.
                                                     </span>
 
+                                                    @include('livewire.pages.admin.orcha.penyewaan.partials.kode-unik', ['tagihan' => $tagihanBantu])
+
                                                     @if ($tagihanBantu['url'] ?? null)
                                                         {{-- Tautannya dan tombol kirimnya SEBARIS: keduanya
                                                              satu pekerjaan, dan dipisah ke dua baris keduanya
@@ -861,14 +873,23 @@ Catat Sewa Kendaraan || lemon
                                                              sendirian ±310px, tombolnya ±560px. --}}
                                                         <div class="sw-jadi-baris">
                                                             <div class="sw-bantu-url">{{ $tagihanBantu['url'] }}</div>
-                                                            @if ($this->tautanWa('Halo, ini tautan untuk membayar sewanya: '.$tagihanBantu['url']))
-                                                                <div class="sw-bantu-aksi">
+                                                            {{-- Tombol salin BERDIRI SENDIRI, tidak di dalam
+                                                                 @if tautan WhatsApp: penyewa tanpa nomor yang
+                                                                 terbaca tetap harus bisa dikirimi tautannya
+                                                                 lewat percakapan lain, dan di situlah menyalin
+                                                                 jadi satu-satunya jalan. Sebelum ini kotak
+                                                                 tautannya berdiri sendirian tanpa tombol apa
+                                                                 pun pada pesanan tanpa nomor. --}}
+                                                            <div class="sw-bantu-aksi">
+                                                                @include('livewire.pages.admin.orcha.penyewaan.partials.salin-tautan', ['url' => $tagihanBantu['url']])
+
+                                                                @if ($this->tautanWa('Halo, ini tautan untuk membayar sewanya: '.$tagihanBantu['url']))
                                                                     <a href="{{ $this->tautanWa('Halo, ini tautan untuk membayar sewanya: '.$tagihanBantu['url']) }}"
                                                                         target="_blank" rel="noopener" class="dsb-tombol is-aman">
                                                                         <i class="bi bi-whatsapp"></i><span>Kirim lewat WhatsApp</span>
                                                                     </a>
-                                                                </div>
-                                                            @endif
+                                                                @endif
+                                                            </div>
                                                         </div>
                                                     @endif
                                                 </div>
