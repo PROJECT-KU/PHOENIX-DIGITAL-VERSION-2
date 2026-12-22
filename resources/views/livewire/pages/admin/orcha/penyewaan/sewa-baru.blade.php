@@ -243,70 +243,11 @@ Catat Sewa Kendaraan || lemon
             margin-top: 22px; padding-top: 18px;
             border-top: 1px solid var(--dsb-tepi); text-align: left;
         }
-        .sw-baru .sw-bantu-kepala { display: flex; gap: 10px; align-items: flex-start; }
-        .sw-baru .sw-bantu-judul { margin: 0; font-size: .95rem; font-weight: 800; }
-        .sw-baru .sw-bantu-sub { font-size: .8rem; color: var(--dsb-redup); }
+        /* Kepala blok ikut partials/bayar-gaya — halaman rincian memakai
+           kepala yang sama. */
 
-        /* ===== Yang ditagih: pemilih + angkanya, sebaris di meja =====
-
-           Angkanya dipasang BERSAMA pemilihnya, bukan di bawahnya. Admin
-           sedang membacakannya lewat telepon sambil mengubah pilihan, dan
-           angka yang pindah tempat tiap kali pilihannya berubah membuatnya
-           berhenti di tengah kalimat untuk mencarinya lagi. */
-        .sw-baru .sw-ditagih {
-            display: grid; gap: 12px 16px; margin-top: 14px;
-        }
-        /*
-         | Kolom kanan DIPATOK lebarnya, tidak `auto`.
-         |
-         | Dengan `auto` lebarnya mengikuti isi kartunya, dan isi itu berubah
-         | tiap pilihan diganti — terukur di 1280: kotak pilihnya sendiri ikut
-         | bergoyang 470 → 542 → 479 px antara "Uang muka", "Sebagian", dan
-         | "Cicilan". Admin sedang membacakan angkanya lewat telepon sambil
-         | mengganti pilihan, dan kotak yang berpindah lebar tiap kali membuat
-         | matanya kehilangan tempat.
-         |
-         | align-items: stretch (bawaan) — kartu kanan setinggi kolom kirinya,
-         | jadi tidak ada sisa ruang menganga di bawahnya.
-         */
-        @media (min-width: 768px) {
-            .sw-baru .sw-ditagih { grid-template-columns: minmax(0, 1fr) 17rem; }
-        }
-        .sw-baru .sw-ditagih-medan {
-            display: flex; flex-direction: column; gap: 7px; min-width: 0;
-        }
-        .sw-baru .sw-ditagih-angka {
-            display: flex; flex-direction: column; justify-content: center; gap: 5px;
-            padding: 12px 16px; border-radius: 12px;
-            border: 1px solid #bae6fd; background: #f0f9ff; min-width: 0;
-        }
-        .sw-baru .sw-ditagih-label {
-            display: flex; align-items: center; gap: 4px;
-            font-size: .72rem; font-weight: 800;
-            letter-spacing: .05em; text-transform: uppercase; color: #075985;
-        }
-        /* tabular-nums: angkanya berubah tiap pilihan diganti, dan digit
-           yang lebarnya berbeda membuat seluruh kotak bergoyang. */
-        .sw-baru .sw-ditagih-angka b {
-            font-size: 1.05rem; font-weight: 800; font-variant-numeric: tabular-nums;
-            line-height: 1.25;
-        }
-        .sw-baru .sw-ditagih-angka small { font-size: .76rem; color: #0c4a6e; }
-        .sw-baru .sw-ditagih-angka .orcha-rupiah { margin-top: 1px; }
-        .sw-baru .sw-ditagih-angka .dsb-isian { min-height: 38px; background: #fff; }
-        /*
-         | Keterangan mengambil SELURUH lebar, di bawah kedua kolom.
-         |
-         | Sebelumnya ia tinggal di dalam kolom kiri, sehingga kolom itu lebih
-         | tinggi daripada tetangganya dan kartu nominal tidak pernah bisa
-         | sejajar dengan kotak pilihnya. Di bawah keduanya, tinggi kedua
-         | kolom sama dan kalimatnya punya lebar penuh untuk dibaca.
-         */
-        .sw-baru .sw-ditagih-ket {
-            grid-column: 1 / -1; margin: 0;
-            font-size: .8rem; line-height: 1.5; color: var(--dsb-redup);
-        }
-        .sw-baru .sw-ditagih-ket + .sw-ditagih-ket { margin-top: -6px; }
+        /* Gaya "Yang ditagih" ikut partials/bayar-gaya — halaman rincian
+           memakai kartu nominal yang sama. */
 
         /* ===== Rencana cicilan ===== */
         .sw-baru .sw-cicilan {
@@ -349,40 +290,11 @@ Catat Sewa Kendaraan || lemon
             flex: 0 0 auto; font-size: .76rem; color: var(--dsb-redup);
         }
 
-        /* Dua jalur berdampingan di meja, bertumpuk di ponsel. Keduanya
-           setara — tidak ada yang "benar": yang menanyakan rekening dan yang
-           mau membayar saat itu juga sama-sama sering. */
-        .sw-baru .sw-bantu-pil {
-            display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px;
-        }
-        .sw-baru .sw-bantu-cara {
-            flex: 1 1 15rem; min-width: 0;
-            display: flex; gap: 10px; align-items: flex-start; text-align: left;
-            padding: 12px 14px; border: 1px solid var(--dsb-tepi); border-radius: 12px;
-            background: #fff; color: inherit; cursor: pointer;
-        }
-        .sw-baru .sw-bantu-cara:hover { border-color: #cbd5e1; }
-        .sw-baru .sw-bantu-cara.is-pilih { border-color: #bae6fd; background: #f0f9ff; }
-        /* Ikon SEJAJAR dengan baris pertama judulnya, bukan dengan seluruh
-           blok dua baris.
-
-           Ikonnya lebih besar daripada judulnya, jadi kotak barisnya sendiri
-           lebih tinggi — dan karena kedua kotak dimulai dari atas yang sama
-           (align-items: flex-start), pusat gambar ikon jatuh lebih RENDAH
-           daripada pusat judulnya. Terukur 2,7px, dan terlihat: ikonnya
-           seperti melayang di antara judul dan keterangannya.
-
-           Caranya: kotak ikonnya setinggi SATU baris judul, isinya ditengahkan
-           di dalam kotak itu. Dua pusat yang dihitung dari tinggi yang sama
-           tidak bisa berselisih. Karena itu line-height judulnya ditulis
-           EKSPLISIT — kalau diwariskan, angka yang dipakai di sini menebak. */
-        .sw-baru .sw-bantu-cara i {
-            flex: 0 0 auto; display: flex; align-items: center;
-            height: calc(.88rem * 1.5);
-            font-size: 1.1rem; color: #0284c7;
-        }
-        .sw-baru .sw-bantu-cara b { display: block; font-size: .88rem; line-height: 1.5; }
-
+        /*
+         | Gaya blok "Bantu bayar" hidup di partials/bayar-gaya.blade.php,
+         | dipakai bersama halaman rincian. Pembungkusnya .sw-bayar-blok;
+         | kartu di bawah memakainya.
+         */
         /* Aturan yang SAMA untuk ikon pita peringatan, dan bukan kebetulan ia
            butuh: pita juga rata-atas, ikonnya juga lebih besar daripada baris
            pertamanya. Terukur 3,3px terlalu tinggi, dan ditemukan oleh
@@ -393,172 +305,6 @@ Catat Sewa Kendaraan || lemon
             flex: 0 0 auto; display: flex; align-items: center;
             height: calc(.84rem * 1.5);
         }
-        .sw-baru .sw-bantu-cara small { display: block; font-size: .78rem; color: var(--dsb-redup); }
-
-        /* ===== Jalur DOKU: kotak channel + keterangannya, BERDAMPINGAN.
-
-           Bentuk pertamanya satu kotak pilihan selebar separuh panel dengan
-           kolom kedua grid yang TIDAK PERNAH diisi — terukur 409px putih di
-           kanan kotaknya pada 1280, dan 561px di kanan tombolnya, di panel
-           setinggi 173px yang separuh kanannya kosong dari atas sampai bawah.
-
-           Dibentuk ulang mengikuti jalur transfer di atasnya, bukan dikarang
-           sendiri: kiri medan yang ditanyakan, kanan kalimat yang harus
-           terbaca sebelum tautannya dikirim beserta tombolnya. Dua jalur yang
-           dipilih dari dua tombol bersebelahan sebaiknya juga berakhir pada
-           bentuk yang sama.
-
-           23rem, bukan 19rem seperti slip rekening: isinya kotak pilihan, dan
-           nama channel terpanjang ("QRIS (semua e-wallet & m-banking)") harus
-           terbaca utuh. Kotak yang memotong nama channel membuat admin
-           menjanjikan yang salah. */
-        .sw-baru .sw-bantu-panel {
-            margin-top: 14px; padding: 14px; border: 1px solid var(--dsb-tepi);
-            border-radius: 12px; background: var(--dsb-latar, #fbfdff);
-            display: grid; gap: 14px; align-items: start;
-        }
-        /* 992px, BUKAN 768px seperti jalur transfer.
-
-           Dua kolomnya sudah dicoba mulai 768: di situ sisa untuk kolom kanan
-           tinggal 231px sementara tombol "Buatkan halaman bayarnya" butuh
-           244px — terukur meluber 12px melewati tepi dalam panel. Jalur
-           transfer tidak kena karena kolom kirinya 19rem dan tombolnya lebih
-           pendek; angka yang sama tidak berlaku untuk dua isi yang berbeda.
-
-           Di bawah 992 keduanya bertumpuk selebar panel: kotak pilihan yang
-           melebar penuh bukan lubang, sedangkan tombol yang meluber adalah. */
-        @media (min-width: 992px) {
-            .sw-baru .sw-bantu-panel {
-                grid-template-columns: minmax(0, 23rem) minmax(0, 1fr); gap: 18px;
-            }
-        }
-        .sw-baru .sw-doku-medan { display: grid; gap: 6px; align-content: start; min-width: 0; }
-        .sw-baru .sw-doku-samping { display: grid; gap: 12px; align-content: start; min-width: 0; }
-        .sw-baru .sw-doku-samping .sw-bantu-ket { margin: 0; }
-        .sw-baru .sw-doku-samping .sw-bantu-aksi { margin: 0; }
-        .sw-baru .sw-bantu-ket { margin: 12px 0 0; font-size: .8rem; color: var(--dsb-redup); }
-
-        /* ===== Jalur transfer: slip rekening + keterangannya, BERDAMPINGAN.
-
-           Bentuk pertamanya tiga baris label-nilai selebar panel, dan tiga
-           nilainya pendek semua — terukur 401px putih di kanannya pada 1280,
-           722px pada 1440. Mata membacanya sebagai layar yang belum selesai,
-           dan di panel yang isinya nomor rekening kesan itu paling tidak
-           boleh ada.
-
-           Sisi kiri dibatasi 19rem: slip rekening tidak perlu melebar, dan
-           melebarkannya justru mengembalikan petak putih yang sama. Sisi
-           kanan mengambil sisanya untuk keterangan dan tombolnya — ruang yang
-           dulu kosong sekarang memuat kalimat yang memang harus terbaca
-           sebelum uang berpindah.
-
-           Bingkai panelnya DIHAPUS di sini: slipnya sudah berbingkai, dan dua
-           bingkai bersarang membuat keduanya berhenti berarti. */
-        .sw-baru .sw-transfer {
-            margin-top: 14px; display: grid; gap: 14px; align-items: start;
-        }
-        @media (min-width: 768px) {
-            .sw-baru .sw-transfer {
-                grid-template-columns: minmax(0, 19rem) minmax(0, 1fr); gap: 18px;
-            }
-        }
-
-        .sw-baru .sw-rek {
-            display: grid; gap: 8px; margin: 0;
-            padding: 14px 16px; border-radius: 14px;
-            border: 1px solid #bae6fd; background: #f0f9ff;
-        }
-        .sw-baru .sw-rek-bank {
-            display: flex; align-items: center; gap: 8px;
-            font-size: .78rem; font-weight: 800; color: #075985;
-            text-transform: uppercase; letter-spacing: .05em;
-        }
-        .sw-baru .sw-rek-bank i {
-            flex: 0 0 auto; display: flex; align-items: center;
-            height: calc(.78rem * 1.5); font-size: .95rem;
-        }
-
-        /* Nomor rekening: baris sendiri, berjarak huruf, dan BESAR.
-
-           Ia dibacakan digit per digit sementara lawan bicara mengetiknya di
-           aplikasi bank. Nomor seukuran teks biasa membuat 0 dan 8 bertukar
-           di layar yang dipegang miring, dan yang menanggung akibatnya bukan
-           yang membacakan. */
-        .sw-baru .sw-rek-nomor-baris {
-            display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-        }
-        .sw-baru .sw-rek-nomor {
-            font-size: 1.22rem; font-weight: 800; letter-spacing: .07em;
-            font-variant-numeric: tabular-nums; word-break: break-all;
-            color: var(--dsb-tinta);
-        }
-        /* Di lebar ponsel nomor + tombol Salin tidak muat sebaris, dan tombol
-           yang terlempar ke baris sendiri meninggalkan ±160px putih di
-           kanannya — persis lubang yang diminta hilang. Nomornya dikecilkan
-           sedikit supaya keduanya tetap sebaris; 1,05rem masih jauh di atas
-           teks biasa, jadi alasan nomor dibuat besar tetap terpenuhi. */
-        @media (max-width: 575.98px) {
-            .sw-baru .sw-rek-nomor { font-size: 1.05rem; letter-spacing: .04em; }
-        }
-        .sw-baru .sw-rek-nama { font-size: .8rem; color: #0c4a6e; }
-        .sw-baru .sw-rek-nama b { display: block; font-size: .88rem; font-weight: 800; }
-
-        /* margin-left:auto — tombolnya menempel tepi kanan slip, jadi tidak ada
-           sisa putih menganggur di antara nomor dan tepi kartu. */
-        .sw-baru .sw-salin {
-            display: inline-flex; align-items: center; gap: 6px; margin-left: auto;
-            padding: 4px 10px; border: 1px solid #bae6fd; border-radius: 8px;
-            background: #fff; font-size: .76rem; color: #075985; cursor: pointer;
-        }
-        .sw-baru .sw-salin:hover { border-color: #7dd3fc; color: #0c4a6e; }
-
-        .sw-baru .sw-transfer-samping { display: grid; gap: 12px; align-content: start; }
-        .sw-baru .sw-transfer-samping .sw-bantu-ket { margin: 0; }
-        .sw-baru .sw-transfer-samping .sw-bantu-aksi { margin: 0; }
-
-        .sw-baru .sw-bantu-aksi {
-            display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px;
-        }
-        /* Ikon + teks di dalam satu <span> pembungkus wire:loading.remove.
-
-           display: contents membuat pembungkusnya hilang dari tata letak,
-           sehingga ikon dan teksnya jadi anak langsung tombol dan mendapat
-           gap-nya. Tanpa ini keduanya menempel — terpotret sebagai
-           "(ikon)Buatkan halaman bayarnya" tanpa spasi.
-
-           HANYA untuk wire:loading.remove, JANGAN dipasang pada elemen
-           wire:loading biasa: gaya suntikan Livewire untuk menyembunyikannya
-           berkekhususan (0,2,0), persis sama dengan pemilih ini, dan gaya
-           layar ini ditulis inline di <body> sehingga MENANG atas yang di
-           <head> — penyembunyinya kalah dan "Menghubungi DOKU…" berdiri
-           permanen di sebelah tombolnya. Keterangan panjangnya ada di
-           detail.blade.php; sudah pernah terjadi dan terpotret di sana. */
-        .sw-baru .sw-lipat { display: contents; }
-
-        /* Selebar panel, bukan setengahnya: isinya URL yang panjang dan tidak
-           boleh dipaksa membungkus empat baris di kolom sempit. grid-column
-           di luar @media pun aman — pada satu kolom "1 / -1" tetap berarti
-           kolom itu. */
-        .sw-baru .sw-bantu-jadi {
-            grid-column: 1 / -1; margin-top: 0; padding: 12px 14px; border-radius: 10px;
-            background: #f0fdf4; border: 1px solid #bbf7d0;
-        }
-        .sw-baru .sw-bantu-url {
-            margin-top: 8px; padding: 8px 10px; border-radius: 8px;
-            background: #fff; border: 1px solid var(--dsb-tepi);
-            font-size: .82rem; word-break: break-all; font-family: ui-monospace, monospace;
-        }
-        /* flex-wrap, bukan dua kolom tetap: di lebar ponsel tautan dan tombol
-           tidak muat sebaris, dan tombol yang menyusut di bawah 44px tidak
-           lagi bisa ditekan dengan ibu jari. Membungkus adalah jawabannya,
-           bukan mengecilkan. 18rem sebagai basis tautan supaya ia yang
-           mengalah lebih dulu — tombolnya tidak pernah ikut menyusut. */
-        .sw-baru .sw-jadi-baris {
-            display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px;
-        }
-        .sw-baru .sw-jadi-baris .sw-bantu-url { flex: 1 1 18rem; min-width: 0; margin-top: 0; }
-        .sw-baru .sw-jadi-baris .sw-bantu-aksi { flex: 0 0 auto; margin: 0; }
-
         /* Kaki borang. Simpan mengisi sisa lebar — ia tindakan utamanya —
            dan di ponsel keduanya dua-duaan, bukan satu melebar penuh di atas
            yang lain. */
@@ -587,6 +333,8 @@ Catat Sewa Kendaraan || lemon
             .sw-baru .sw-total { flex: 1 1 100%; }
         }
     </style>
+
+    @include('livewire.pages.admin.orcha.penyewaan.partials.bayar-gaya')
 
     <div class="dsb sw-baru">
             <header class="dsb-hero">
@@ -729,7 +477,8 @@ Catat Sewa Kendaraan || lemon
                                  dan panel kosong berbingkai terbaca sebagai fitur rusak.
                                  Pesanannya sendiri TETAP tersimpan. --}}
                             @if ($rekening || $dokuHidup)
-                                <div class="sw-bantu">
+                                {{-- sw-bayar-blok: pembungkus yang dituju gaya bersamanya. --}}
+                                <div class="sw-bantu sw-bayar-blok">
                                     <div class="sw-bantu-kepala">
                                         <span class="dsb-ikon is-kecil" style="--c: #0284c7"><i class="bi bi-wallet2"></i></span>
                                         <div>

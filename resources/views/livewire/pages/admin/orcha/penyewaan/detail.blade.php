@@ -790,6 +790,8 @@ Detail Sewa Kendaraan || lemon
         }
     </style>
 
+    @include('livewire.pages.admin.orcha.penyewaan.partials.bayar-gaya')
+
     <div class="dsb sw-detail" x-data="{ tab: 'uang' }">
 
         @if ($galat)
@@ -2318,17 +2320,22 @@ Detail Sewa Kendaraan || lemon
                                  untuk uang yang belum. Tautan sengaja is-lembut —
                                  satu tindakan utama per layar, dan yang paling
                                  sering tetap mencatat uang yang sudah diterima. --}}
-                            {{-- $dokuHidup, bukan hanya $sisaSewa: tautannya dibuat
-                                 lewat DOKU, dan saat DOKU dimatikan di Orcha tombol
-                                 ini membalas 422 "Pembayaran lewat DOKU sedang tidak
-                                 aktif di server ini" — admin membacanya sebagai
-                                 sistem yang rusak, bukan sebagai setelan yang mati.
-                                 Layar Catat Sewa sudah memeriksanya sejak awal;
-                                 layar ini dulu tidak, dan itu satu-satunya bedanya. --}}
-                            @if ($sisaSewa > 0 && $dokuHidup)
+                            {{-- Syaratnya KEDUA jalur, bukan DOKU saja.
+
+                                 Sampai 22 Des 2026 tombol ini cuma membuka jalur DOKU,
+                                 jadi ia disembunyikan begitu DOKU dimatikan — padahal
+                                 nomor rekening tetap ada di Orcha dan transfer tetap
+                                 jalan. Sejak tombolnya membuka KEDUA jalur, yang
+                                 menyembunyikannya adalah keduanya mati sekaligus.
+
+                                 Yang tidak berubah: tombol yang pasti gagal lebih buruk
+                                 daripada tombol yang tidak ada — 422 "Pembayaran lewat
+                                 DOKU sedang tidak aktif" dibaca admin sebagai sistem
+                                 yang rusak, bukan sebagai setelan yang mati. --}}
+                            @if ($sisaSewa > 0 && ($dokuHidup || $rekening))
                                 <button type="button" class="dsb-tombol is-lembut"
                                     style="--ikon: #0284c7" wire:click="bukaFormulirTautan">
-                                    <i class="bi bi-link-45deg"></i><span>Kirim tautan bayar</span>
+                                    <i class="bi bi-wallet2"></i><span>Bantu bayar</span>
                                 </button>
                             @endif
 
@@ -2339,9 +2346,32 @@ Detail Sewa Kendaraan || lemon
 
                         {{-- ===== Borang tautan bayar ===== --}}
                         @if ($borangTautan)
-                            <div class="sw-tautan-borang">
+                            {{-- sw-bayar-blok: pembungkus yang dituju gaya bersamanya
+                                 di partials/bayar-gaya.blade.php. --}}
+                            <div class="sw-tautan-borang sw-bayar-blok">
+                                {{-- Kepala yang SAMA dengan "Catat Sewa", dan bukan hiasan:
+                                     tanpa kalimat ini dua kartu jalur bayar muncul begitu saja
+                                     di bawah kotak "Yang ditagih" dan terbaca sebagai bagian
+                                     dari borang, bukan sebagai jawaban atas pertanyaan yang
+                                     sedang ditanyakan penyewa di telepon. --}}
+                                <div class="sw-bantu-kepala mb-3">
+                                    <span class="dsb-ikon is-kecil" style="--c: #0284c7"><i class="bi bi-wallet2"></i></span>
+                                    <div>
+                                        <h3 class="sw-bantu-judul">Bantu bayar</h3>
+                                        <span class="sw-bantu-sub">Jawab "bayarnya ke mana" dari sini, tanpa pindah halaman.</span>
+                                    </div>
+                                </div>
+
                                 <div class="row g-3">
-                                    <div class="col-12 col-lg-5">
+                                    {{-- Pemilih dan ANGKANYA bersebelahan, sama persis dengan
+                                         "Catat Sewa": admin membacakannya lewat telepon sambil
+                                         mengganti pilihan, dan angka yang pindah tempat tiap
+                                         kali membuatnya berhenti di tengah kalimat untuk
+                                         mencarinya lagi. Sebelum ini kolom kanan di sini
+                                         KOSONG — pemilihnya 5 dari 12 kolom, sisanya putih. --}}
+                                    <div class="col-12">
+                                      <div class="sw-ditagih">
+                                        <div class="sw-ditagih-medan">
                                         <label class="dsb-label">Yang ditagih <span class="dsb-wajib">*</span></label>
                                         <select class="dsb-isian" wire:model.live="tautanJenis">
                                             {{-- Persen dan nominal uang mukanya DISEBUT.
@@ -2371,11 +2401,44 @@ Detail Sewa Kendaraan || lemon
                                             </option>
                                         </select>
 
+                                        </div>
+
+                                        {{-- Kartu nominal: ia yang MENANYAKAN sekaligus MENJAWAB
+                                             pada jenis "sebagian". Dua petak untuk satu angka —
+                                             kartu yang cuma menulis "sebutkan di bawah" dan isian
+                                             terpisah di bawahnya — sudah dicoba dan meninggalkan
+                                             482px kosong di sebelahnya. --}}
+                                        <div class="sw-ditagih-angka">
+                                            <span class="sw-ditagih-label">
+                                                Nominalnya
+                                                @if ($tautanJenis === 'sebagian')<span class="dsb-wajib">*</span>@endif
+                                            </span>
+                                            @if ($tautanJenis === 'sebagian')
+                                                <div class="orcha-rupiah">
+                                                    <label class="visually-hidden" for="sw-tautan-nominal">Berapa yang ditagih</label>
+                                                    <input id="sw-tautan-nominal" type="text" inputmode="numeric"
+                                                        class="dsb-isian @error('tautanNominal') is-galat @enderror"
+                                                        wire:model.blur="tautanNominal" value="{{ $tautanNominal }}"
+                                                        placeholder="mis. 250.000">
+                                                </div>
+                                                @error('tautanNominal')<span class="dsb-galat">{{ $message }}</span>@enderror
+                                            @else
+                                                <b>{{ $this->nominalDitagihTautan() ?? '—' }}</b>
+                                                @if ($tautanJenis === 'dp' && ($sewa['tagihan']['total_teks'] ?? null))
+                                                    <small>dari {{ $sewa['tagihan']['total_teks'] }}</small>
+                                                @elseif ($tautanJenis === 'cicilan')
+                                                    <small>mengikuti rencana cicilannya</small>
+                                                @endif
+                                            @endif
+                                        </div>
+
                                         @if (! ($cicilan['boleh_diangsur'] ?? false) && ! ($cicilan['rencana'] ?? null) && ($cicilan['alasan'] ?? null))
                                             {{-- Alasannya disebut, bukan disembunyikan: penyewa di
-                                                 telepon baru saja menanyakannya. --}}
-                                            <div class="sw-kaki-ket mt-2">Belum bisa dicicil — {{ $cicilan['alasan'] }}</div>
+                                                 telepon baru saja menanyakannya. Selebar kedua kolom,
+                                                 supaya kartu nominal tetap sejajar dengan pemilihnya. --}}
+                                            <p class="sw-ditagih-ket">Belum bisa dicicil — {{ $cicilan['alasan'] }}</p>
                                         @endif
+                                      </div>
                                     </div>
 
                                     {{-- ===== Rencana cicilan ===== --}}
@@ -2465,58 +2528,178 @@ Detail Sewa Kendaraan || lemon
                                         </div>
                                     @endif
 
-                                    @if ($tautanJenis === 'sebagian')
-                                        <div class="col-12 col-lg-4">
-                                            <label class="dsb-label">Nominal <span class="dsb-wajib">*</span></label>
-                                            <input type="text" inputmode="numeric"
-                                                class="dsb-isian @error('tautanNominal') is-galat @enderror"
-                                                wire:model="tautanNominal" value="{{ $tautanNominal }}"
-                                                placeholder="mis. 250.000">
-                                            @error('tautanNominal')<div class="dsb-galat">{{ $message }}</div>@enderror
+                                    {{-- ===== Jalurnya: transfer atau DOKU =====
+
+                                         Bentuk yang sama persis dengan "Catat Sewa", dan
+                                         gayanya berkas yang sama (partials/bayar-gaya):
+                                         admin yang baru saja memakai layar itu tidak boleh
+                                         menemukan pertanyaan yang sama dalam bentuk lain di
+                                         sini. Sampai 22 Des 2026 layar ini hanya menawarkan
+                                         DOKU — dilaporkan pemilik proyek, karena begitu
+                                         halaman Catat Sewa ditinggalkan nomor rekening cuma
+                                         bisa diketik dari ingatan. --}}
+                                    <div class="col-12">
+                                        <div class="sw-bantu-pil">
+                                            @if ($rekening)
+                                                <button type="button" wire:click="pilihCaraTautan('transfer')"
+                                                    class="sw-bantu-cara @if ($tautanCara === 'transfer') is-pilih @endif">
+                                                    <i class="bi bi-bank2"></i>
+                                                    <span>
+                                                        <b>Transfer bank</b>
+                                                        <small>{{ $rekening['bank'] }} — nomornya dibacakan ke penyewa</small>
+                                                    </span>
+                                                </button>
+                                            @endif
+
+                                            @if ($dokuHidup)
+                                                <button type="button" wire:click="pilihCaraTautan('doku')"
+                                                    class="sw-bantu-cara @if ($tautanCara === 'doku') is-pilih @endif">
+                                                    <i class="bi bi-qr-code"></i>
+                                                    <span>
+                                                        <b>Lewat DOKU</b>
+                                                        <small>Virtual account atau QRIS, bayar saat itu juga</small>
+                                                    </span>
+                                                </button>
+                                            @endif
+                                        </div>
+                                    </div>
+
+                                    {{-- ===== Jalur 1: transfer ===== --}}
+                                    @if ($tautanCara === 'transfer' && $rekening)
+                                        <div class="col-12">
+                                            <div class="sw-transfer"
+                                                x-data="{
+                                                    tersalin: false,
+                                                    salin(teks) {
+                                                        const jadi = () => {
+                                                            this.tersalin = true;
+                                                            setTimeout(() => this.tersalin = false, 1600);
+                                                        };
+                                                        if (navigator.clipboard && window.isSecureContext) {
+                                                            navigator.clipboard.writeText(teks).then(jadi);
+                                                            return;
+                                                        }
+                                                        {{-- execCommand bukan peninggalan: clipboard API hanya ada
+                                                             di konteks aman, dan tablet yang membuka lemon lewat
+                                                             alamat LAN (http) tidak punya itu. --}}
+                                                        const kotak = document.createElement('textarea');
+                                                        kotak.value = teks;
+                                                        kotak.setAttribute('readonly', '');
+                                                        kotak.style.position = 'fixed';
+                                                        kotak.style.opacity = '0';
+                                                        document.body.appendChild(kotak);
+                                                        kotak.select();
+                                                        document.execCommand('copy');
+                                                        kotak.remove();
+                                                        jadi();
+                                                    },
+                                                }">
+                                                <div class="sw-rek">
+                                                    <div class="sw-rek-bank">
+                                                        <i class="bi bi-bank2"></i>
+                                                        <span>{{ $rekening['bank'] }}</span>
+                                                    </div>
+
+                                                    <div class="sw-rek-nomor-baris">
+                                                        <span class="sw-rek-nomor">{{ $rekening['nomor'] }}</span>
+                                                        <button type="button" class="sw-salin"
+                                                            x-on:click="salin('{{ $rekening['nomor'] }}')">
+                                                            <i class="bi" x-bind:class="tersalin ? 'bi-check-lg' : 'bi-clipboard'"></i>
+                                                            <span x-text="tersalin ? 'Tersalin' : 'Salin'">Salin</span>
+                                                        </button>
+                                                    </div>
+
+                                                    <div class="sw-rek-nama">
+                                                        Atas nama
+                                                        <b>{{ $rekening['atas_nama'] }}</b>
+                                                    </div>
+                                                </div>
+
+                                                <div class="sw-transfer-samping">
+                                                    {{-- Disebut, bukan dianggap sudah diketahui: nama
+                                                         penerima adalah satu-satunya hal yang bisa dicek
+                                                         sendiri penyewa di aplikasi banknya sebelum
+                                                         uangnya berpindah. --}}
+                                                    <p class="sw-bantu-ket">
+                                                        Minta penyewa mencocokkan <strong>nama penerimanya</strong>
+                                                        sebelum mengirim — nama selain itu bukan kami.
+                                                        Pembayarannya masih harus dicatat sendiri di sini
+                                                        setelah uangnya diterima.
+                                                    </p>
+
+                                                    @if ($this->tautanWa($this->pesanTransferTautan()))
+                                                        <div class="sw-bantu-aksi">
+                                                            <a href="{{ $this->tautanWa($this->pesanTransferTautan()) }}"
+                                                                target="_blank" rel="noopener"
+                                                                class="dsb-tombol is-aman">
+                                                                <i class="bi bi-whatsapp"></i><span>Kirim lewat WhatsApp</span>
+                                                            </a>
+                                                        </div>
+                                                    @endif
+                                                </div>
+                                            </div>
                                         </div>
                                     @endif
 
-                                    {{-- Cara bayarnya, sama seperti di layar Catat Sewa.
+                                    {{-- ===== Jalur 2: DOKU ===== --}}
+                                    @if ($tautanCara === 'doku' && $dokuHidup)
+                                        <div class="col-12">
+                                            <div class="sw-bantu-panel">
+                                                {{-- Daftarnya datang dari Orcha dan mengikuti yang
+                                                     dinyalakan di dasbor DOKU — tidak disalin ke lemon.
+                                                     Kosong BUKAN kelalaian: yang menjawab "terserah"
+                                                     tetap harus bisa dibuatkan, dan ia menerima halaman
+                                                     DOKU biasa berisi seluruh channel yang aktif. --}}
+                                                <div class="sw-doku-medan">
+                                                    <label class="dsb-label" for="sw-tautan-metode">Mau bayar lewat apa</label>
+                                                    <select id="sw-tautan-metode" class="dsb-isian" wire:model="tautanMetode">
+                                                        <option value="" @selected($tautanMetode === '')>Biar penyewa yang memilih</option>
+                                                        @foreach ($metodeDoku as $satu)
+                                                            <option value="{{ $satu['kode'] }}" @selected($tautanMetode === $satu['kode'])>
+                                                                {{ $satu['label'] }}
+                                                            </option>
+                                                        @endforeach
+                                                    </select>
+                                                    <span class="sw-bantu-sub">Tanyakan dulu, lalu pilih — halamannya menampilkan yang itu saja.</span>
+                                                </div>
 
-                                         Daftarnya datang dari Orcha dan mengikuti yang
-                                         dinyalakan di dasbor DOKU — tidak disalin ke lemon.
-                                         Kosong BUKAN kelalaian: yang menjawab "terserah" tetap
-                                         harus bisa dibuatkan, dan ia menerima halaman DOKU
-                                         biasa berisi seluruh channel yang aktif. --}}
-                                    <div class="col-12 col-lg-5">
-                                        <label class="dsb-label">Mau bayar lewat apa</label>
-                                        <select class="dsb-isian" wire:model="tautanMetode">
-                                            <option value="" @selected($tautanMetode === '')>Biar penyewa yang memilih</option>
-                                            @foreach ($metodeDoku as $satu)
-                                                <option value="{{ $satu['kode'] }}" @selected($tautanMetode === $satu['kode'])>
-                                                    {{ $satu['label'] }}
-                                                </option>
-                                            @endforeach
-                                        </select>
-                                    </div>
+                                                <div class="sw-doku-samping">
+                                                    <p class="sw-bantu-ket">
+                                                        Tidak ada uang yang berpindah di sini — yang dibuat
+                                                        halaman bayarnya. Pembayarannya tercatat sendiri begitu
+                                                        penyewa menyelesaikannya, dan tautannya tinggal dikirim
+                                                        lewat percakapan yang sedang berjalan.
+                                                    </p>
+
+                                                    <div class="sw-bantu-aksi">
+                                                        <button type="button" class="dsb-tombol is-utama"
+                                                            wire:click="buatkanTautan" wire:target="buatkanTautan"
+                                                            wire:loading.attr="disabled">
+                                                            <span wire:loading.remove wire:target="buatkanTautan" class="sw-lipat">
+                                                                <i class="bi bi-link-45deg"></i><span>Buatkan tautannya</span>
+                                                            </span>
+                                                            {{-- Tanpa kelas — lihat catatan .sw-lipat di gayanya. --}}
+                                                            <span wire:loading wire:target="buatkanTautan">Membuatkan…</span>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    @endif
 
                                     <div class="col-12 sw-kaki-borang">
                                         <p class="sw-kaki-ket">
-                                            Tidak ada uang yang berpindah di sini — yang dibuat halaman
-                                            bayarnya. Pembayarannya tercatat sendiri begitu penyewa
-                                            menyelesaikannya.
+                                            @if ($tautanCara === '')
+                                                Pilih dulu jalurnya — keduanya menagih angka yang sama.
+                                            @else
+                                                Tutup kalau sudah; yang ditagih di atas tetap tersimpan
+                                                sampai halaman ini ditinggalkan.
+                                            @endif
                                         </p>
                                         <div class="sw-kaki-aksi">
                                             <button type="button" class="dsb-tombol is-lembut"
                                                 style="--ikon: #64748b" wire:click="tutupFormulirTautan">
-                                                <i class="bi bi-x-lg"></i><span>Batal</span>
-                                            </button>
-                                            <button type="button" class="dsb-tombol is-utama"
-                                                wire:click="buatkanTautan" wire:target="buatkanTautan"
-                                                wire:loading.attr="disabled">
-                                                <span wire:loading.remove wire:target="buatkanTautan" class="sw-lipat">
-                                                    <i class="bi bi-link-45deg"></i><span>Buatkan tautannya</span>
-                                                </span>
-                                                {{-- Tanpa kelas — lihat catatan .sw-lipat di gayanya. --}}
-                                                <span wire:loading wire:target="buatkanTautan">
-                                                    <span class="spinner-border spinner-border-sm me-2" role="status"
-                                                        aria-hidden="true"></span>Membuatkan…
-                                                </span>
+                                                <i class="bi bi-x-lg"></i><span>Tutup</span>
                                             </button>
                                         </div>
                                     </div>

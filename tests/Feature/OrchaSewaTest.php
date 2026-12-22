@@ -3215,10 +3215,17 @@ test('nominal hanya ditanyakan pada jenis "sebagian"', function () {
         ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
         ->call('bukaFormulirTautan');
 
-    expect($komponen->html())->not->toContain('wire:model="tautanNominal"');
+    /*
+     | Penandanya id medannya, BUKAN bentuk wire:model-nya: sejak isian ini
+     | pindah ke dalam kartu "Nominalnya" ia memakai .blur (penjaga rupiah
+     | repo ini menuntutnya — formatter yang jalan tiap ketikan melempar
+     | kursor ke ujung), dan penjaga yang mengeja modifier-nya akan merah tiap
+     | kali modifier itu benar-benar diperbaiki.
+     */
+    expect($komponen->html())->not->toContain('sw-tautan-nominal');
 
     expect($komponen->set('tautanJenis', 'sebagian')->html())
-        ->toContain('wire:model="tautanNominal"');
+        ->toContain('sw-tautan-nominal');
 });
 
 test('tautan bayar tidak ditawarkan pada pesanan yang sudah lunas', function () {
@@ -3248,7 +3255,7 @@ test('tautan bayar tidak ditawarkan pada pesanan yang sudah lunas', function () 
      | ditagih, yang satu lagi harus tetap ada karena pembayaran tambahan
      | tetap boleh dicatat.
      */
-    expect($html)->not->toContain('Kirim tautan bayar')
+    expect($html)->not->toContain('Bantu bayar')
         ->toContain('Catat pembayaran');
 });
 
@@ -3298,11 +3305,15 @@ function rujukanDokuMati(): array
 
 test('DOKU mati menghilangkan tombol tautan bayar, catat pembayaran TETAP ada', function () {
     /*
-     | Tombol yang pasti gagal lebih buruk daripada tombol yang tidak ada.
-     | Tapi yang hilang hanya tombolnya — jalannya tetap ada dan tetap
-     | terbaca: uangnya ditransfer manual lalu dicatat dari layar ini juga.
-     | Itu sebabnya "Catat pembayaran" dituntut ADA di penjaga yang sama;
-     | tanpa itu ia lulus juga pada halaman yang seksi uangnya mati total.
+     | DIBALIK 22 Des 2026, bersama tombolnya yang sekarang membuka DUA jalur.
+     |
+     | Yang hilang saat DOKU mati bukan lagi tombolnya, melainkan kartu
+     | "Lewat DOKU" di dalamnya — tombol yang pasti gagal memang lebih buruk
+     | daripada tombol yang tidak ada, tapi yang pasti gagal cuma satu dari
+     | dua jalurnya. Transfer tetap jalan, dan nomornya ada di Orcha.
+     |
+     | "Catat pembayaran" tetap dituntut ADA: tanpa itu penjaga ini lulus juga
+     | pada halaman yang seluruh seksi uangnya mati.
      */
     Http::fake([
         '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
@@ -3314,10 +3325,34 @@ test('DOKU mati menghilangkan tombol tautan bayar, catat pembayaran TETAP ada', 
         ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
         ->html();
 
-    expect($html)->not->toContain('Kirim tautan bayar')
+    expect($html)->toContain('Bantu bayar')
         ->toContain('Catat pembayaran')
         // Sisanya tetap dibacakan — yang mati cara bayarnya, bukan tagihannya.
         ->toContain('Rp 300.000');
+});
+
+test('rekening DAN DOKU mati: tombolnya benar-benar hilang', function () {
+    /*
+     | Pembanding penjaga di atas dari arah sebaliknya. Tanpa ini, "tombolnya
+     | tetap ada" lulus juga pada layar yang tombolnya tidak pernah bisa
+     | hilang dalam keadaan apa pun — dan tombol yang pasti gagal adalah
+     | persis yang dihindari sejak awal.
+     */
+    $rujukan = rujukanDokuMati();
+    $rujukan['data']['pembayaran'] = ['atas_nama' => 'PT ASTHANA CIPTA MANDIRI', 'rekening_admin' => []];
+
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        '*/rujukan*' => Http::response($rujukan),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $html = Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->html();
+
+    expect($html)->not->toContain('Bantu bayar')
+        ->toContain('Catat pembayaran');
 });
 
 test('DOKU hidup: tombolnya terbit — pembanding penjaga di atas', function () {
@@ -3336,7 +3371,7 @@ test('DOKU hidup: tombolnya terbit — pembanding penjaga di atas', function () 
         ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
         ->html();
 
-    expect($html)->toContain('Kirim tautan bayar');
+    expect($html)->toContain('Bantu bayar');
 });
 
 test('borang yang terlanjur terbuka tetap ditolak di server saat DOKU mati', function () {
@@ -3398,15 +3433,50 @@ test('alasannya disebut dengan kata orang warung, bukan kode galat', function ()
         ->and($pesan)->not->toContain('server');
 });
 
-test('membuka borang tautan saat DOKU mati tidak membuka apa pun', function () {
+test('DOKU mati: borangnya TETAP terbuka pada jalur transfer', function () {
     /*
-     | Borang yang terbuka lalu menolak saat disimpan lebih membingungkan
-     | daripada borang yang tidak terbuka: admin sudah terlanjur memilih
-     | jenis tagihan dan mengetik nominalnya.
+     | DIBALIK 22 Des 2026. Sebelumnya borang ini menolak terbuka begitu DOKU
+     | dimatikan, dan itu benar selama ia cuma punya satu jalur. Sejak ia
+     | menawarkan transfer juga, menolak terbuka berarti menyembunyikan nomor
+     | rekening yang ada dan hidup — admin lalu mengetiknya dari ingatan, dan
+     | nomor rekening yang diketik dari ingatan adalah nomor yang cepat atau
+     | lambat salah satu digitnya.
+     |
+     | Jalurnya ikut DIPILIHKAN: satu-satunya yang hidup tidak perlu dipilih
+     | sendiri, dan dua kartu yang salah satunya tidak bisa ditekan hanya
+     | menambah satu ketukan tanpa menambah satu pilihan.
      */
     Http::fake([
         '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
         '*/rujukan*' => Http::response(rujukanDokuMati()),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaFormulirTautan')
+        ->assertSet('borangTautan', true)
+        ->assertSet('tautanCara', 'transfer')
+        ->assertNotDispatched('toast-error')
+        // Nomornya terbaca, dan kartu DOKU-nya TIDAK ikut tergambar.
+        ->assertSee('1370027110804')
+        ->assertDontSee('Lewat DOKU');
+});
+
+test('rekening DAN DOKU sama-sama mati: borangnya tidak terbuka', function () {
+    /*
+     | Yang lama tetap berlaku untuk keadaan yang lama: borang yang terbuka
+     | lalu menolak saat disimpan lebih membingungkan daripada borang yang
+     | tidak terbuka. Tanpa penjaga ini, pembalikan di atas berarti borangnya
+     | selalu terbuka — termasuk saat tidak ada satu pun jalur yang bisa
+     | diselesaikan.
+     */
+    $rujukan = rujukanDokuMati();
+    $rujukan['data']['pembayaran'] = ['atas_nama' => 'PT ASTHANA CIPTA MANDIRI', 'rekening_admin' => []];
+
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        '*/rujukan*' => Http::response($rujukan),
         '*' => Http::response(['data' => [], 'meta' => []]),
     ]);
 
@@ -4230,4 +4300,154 @@ test('kaki borang catat sewa tidak boleh menyusut di bawah label tombolnya', fun
     expect($gaya)->toContain('min-width: max-content')
         ->not->toMatch('/\.sw-kaki > \.dsb-tombol \{[^}]*min-width:\s*0/s')
         ->toMatch('/\.sw-pilih\s*\{[^}]*flex:\s*1 1 100%/s');
+});
+
+/*
+ |--------------------------------------------------------------------------
+ | Bantu bayar di halaman rincian: DUA jalur, sama dengan "Catat Sewa"
+ |--------------------------------------------------------------------------
+ |
+ | Dilaporkan pemilik proyek 22 Des 2026: begitu halaman "Catat Sewa"
+ | ditinggalkan — ditutup, atau ditinggal lewat tombol kembali — pilihan
+ | "transfer atau DOKU" hilang bersamanya, dan satu-satunya pintu yang
+ | tersisa di halaman rincian cuma DOKU. Pertanyaan penyewa tidak berubah
+ | hanya karena admin berpindah halaman.
+ */
+
+test('jalur transfer di halaman rincian membacakan nomor rekening dari Orcha', function () {
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        '*/rujukan*' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $html = Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaFormulirTautan')
+        // Dua jalur hidup, jadi tidak ada yang dipilihkan: admin memilih.
+        ->assertSet('tautanCara', '')
+        ->call('pilihCaraTautan', 'transfer')
+        ->assertSet('tautanCara', 'transfer')
+        ->html();
+
+    /*
+     | Nomornya DARI ORCHA, tidak diketik di lemon — dua salinan nomor
+     | rekening adalah dua nomor yang bisa berbeda, dan yang membacakannya
+     | lewat telepon tidak punya cara tahu mana yang benar.
+     */
+    expect($html)->toContain('1370027110804')
+        ->toContain('PT ASTHANA CIPTA MANDIRI')
+        ->toContain('Bank Mandiri');
+});
+
+test('menekan jalur yang sama dua kali menutupnya kembali', function () {
+    /*
+     | Panel yang tidak bisa ditutup memaksa admin menggulir melewatinya
+     | setiap kali ia salah tekan. Perilakunya sama persis dengan pilihCara()
+     | di "Catat Sewa"; dua layar yang bentuknya sama harus juga berperilaku
+     | sama, kalau tidak yang berpindah di antaranya mengira salah satunya
+     | rusak.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        '*/rujukan*' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaFormulirTautan')
+        ->call('pilihCaraTautan', 'doku')
+        ->assertSet('tautanCara', 'doku')
+        ->call('pilihCaraTautan', 'doku')
+        ->assertSet('tautanCara', '');
+});
+
+test('jalur DOKU ditolak di server saat DOKU mati, walau muatannya dikirim', function () {
+    /*
+     | Kartunya memang tidak digambar saat DOKU mati — tapi kartu yang hilang
+     | BUKAN pengamannya, sama seperti dialog konfirmasi. Muatan Livewire bisa
+     | dikirim tanpa pernah melewati kartu apa pun.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji()]),
+        '*/rujukan*' => Http::response(rujukanDokuMati()),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaFormulirTautan')
+        ->call('pilihCaraTautan', 'doku')
+        // Tetap di transfer — jalur yang dipilihkan saat dibuka tadi.
+        ->assertSet('tautanCara', 'transfer')
+        ->assertDispatched('toast-error');
+});
+
+test('pesan WhatsApp jalur transfer menyebut nominal yang sedang ditagih', function () {
+    /*
+     | Uang muka yang tidak pernah disebut angkanya bukan uang muka, cuma
+     | istilah. Cacat yang sama sudah pernah diperbaiki di "Catat Sewa":
+     | admin yang sudah menyepakati "DP dulu ya" lewat telepon mengirim angka
+     | penuh, dan penyewa lalu tidak mentransfer sama sekali karena uangnya
+     | belum ada.
+     |
+     | Angkanya DARI ORCHA (tagihan.dp_teks), tidak dihitung di lemon.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji(['tagihan' => [
+            'total' => 500000, 'total_teks' => 'Rp 500.000',
+            'sudah' => 0, 'sudah_teks' => 'Rp 0',
+            'sisa' => 500000, 'sisa_teks' => 'Rp 500.000',
+            'dp' => 150000, 'dp_teks' => 'Rp 150.000', 'dp_persen' => 30,
+            'lunas' => false,
+        ]])]),
+        '*/rujukan*' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $komponen = Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaFormulirTautan')
+        ->call('pilihCaraTautan', 'transfer');
+
+    $pesan = $komponen->instance()->pesanTransferTautan();
+
+    expect($pesan)->toContain('1370027110804')
+        ->toContain('PT ASTHANA CIPTA MANDIRI')
+        ->toContain('Uang mukanya 30% = Rp 150.000.');
+
+    // Pelunasan menyebut SISANYA, bukan totalnya — keduanya kebetulan sama
+    // di fixture ini, jadi yang dijaga kalimatnya.
+    $pesanLunas = $komponen->set('tautanJenis', 'pelunasan')
+        ->instance()->pesanTransferTautan();
+
+    expect($pesanLunas)->toContain('Rp 500.000 — seluruh sisanya.');
+});
+
+test('cicilan TIDAK menebak nominal di pesan transfernya', function () {
+    /*
+     | Nominal terminnya ditentukan rencana yang hidup di Orcha. Angka yang
+     | ditebak lemon adalah angka yang berbeda dari yang ditagih — dan yang
+     | menanggung selisihnya admin yang membacakannya lewat telepon.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaUji(['tagihan' => [
+            'dp' => 150000, 'dp_teks' => 'Rp 150.000', 'dp_persen' => 30,
+            'sisa' => 500000, 'sisa_teks' => 'Rp 500.000',
+        ]])]),
+        '*/rujukan*' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $pesan = Livewire::actingAs(adminPeserta())
+        ->test(OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaFormulirTautan')
+        ->set('tautanJenis', 'cicilan')
+        ->instance()->pesanTransferTautan();
+
+    // Rekeningnya tetap dibacakan; yang tidak disebut cuma angkanya.
+    expect($pesan)->toContain('1370027110804')
+        ->not->toContain('Rp 150.000')
+        ->not->toContain('Rp 500.000');
 });

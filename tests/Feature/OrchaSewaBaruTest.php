@@ -229,6 +229,22 @@ function sewaBaruIris(string $html, string $pembuka, string $penutup): string
 
 /* ------------------------------------------------- Borang catat sewa */
 
+/*
+ | Sumber gaya blok "Bantu bayar".
+ |
+ | Sejak 22 Des 2026 ia tidak lagi hidup di sewa-baru.blade.php: halaman
+ | rincian memakai bentuk yang sama, dan gaya yang menyebut nama layarnya
+ | (.sw-baru) tidak bisa dipakai layar lain — itu yang membuat gaya disalin
+ | alih-alih dipakai bersama. Penjaga-penjaga di bawah membacanya dari sini,
+ | jadi pemindahan berikutnya cukup menyentuh satu fungsi.
+ */
+function sumberGayaBayar(): string
+{
+    return file_get_contents(
+        resource_path('views/livewire/pages/admin/orcha/penyewaan/partials/bayar-gaya.blade.php')
+    );
+}
+
 test('borang hanya menawarkan satuan yang benar-benar bertarif untuk unitnya', function () {
     sewaBaruSetel();
 
@@ -1154,10 +1170,12 @@ test('ikon jalur bayar sejajar dengan baris pertama judulnya', function () {
         resource_path('views/livewire/pages/admin/orcha/penyewaan/sewa-baru.blade.php')
     );
 
-    expect($sumber)->toMatch('/\.sw-baru \.sw-bantu-cara i\s*\{[^}]*align-items:\s*center/s')
-        ->and($sumber)->toMatch('/\.sw-baru \.sw-bantu-cara i\s*\{[^}]*height:\s*calc\(\.88rem \* 1\.5\)/s')
+    $gaya = sumberGayaBayar();
+
+    expect($gaya)->toMatch('/\.sw-bayar-blok \.sw-bantu-cara i\s*\{[^}]*align-items:\s*center/s')
+        ->and($gaya)->toMatch('/\.sw-bayar-blok \.sw-bantu-cara i\s*\{[^}]*height:\s*calc\(\.88rem \* 1\.5\)/s')
         // Tanpa yang satu ini tingginya di atas cuma angka yang kebetulan.
-        ->and($sumber)->toMatch('/\.sw-baru \.sw-bantu-cara b\s*\{[^}]*line-height:\s*1\.5/s');
+        ->and($gaya)->toMatch('/\.sw-bayar-blok \.sw-bantu-cara b\s*\{[^}]*line-height:\s*1\.5/s');
 });
 
 test('catatan memanjang mengisi sisa tinggi kartu penyewa', function () {
@@ -1345,20 +1363,18 @@ test('slip rekening tidak melebar sampai separuh layar kosong', function () {
      | keterangan dan tombol WhatsApp mengambil sisanya. Sesudahnya sisa
      | putih .sw-rek 0px di 390/768/1280/1440.
      */
-    $sumber = file_get_contents(
-        resource_path('views/livewire/pages/admin/orcha/penyewaan/sewa-baru.blade.php')
-    );
+    $sumber = sumberGayaBayar();
 
-    expect($sumber)->toMatch('/\.sw-baru \.sw-transfer\s*\{[^}]*display:\s*grid/s')
+    expect($sumber)->toMatch('/\.sw-bayar-blok \.sw-transfer\s*\{[^}]*display:\s*grid/s')
         ->and($sumber)->toMatch(
-            '/@media \(min-width: 768px\)\s*\{\s*\.sw-baru \.sw-transfer\s*\{[^}]*'
+            '/@media \(min-width: 768px\)\s*\{\s*\.sw-bayar-blok \.sw-transfer\s*\{[^}]*'
             .'grid-template-columns:\s*minmax\(0, 19rem\) minmax\(0, 1fr\)/s',
             'Panel transfer tidak lagi dua lajur — slipnya kembali melebar sepanjang panel.'
         );
 
     // Slipnya tetap berbingkai sendiri; itu yang membuatnya terbaca sebagai
     // sesuatu yang disalin, bukan sebagai paragraf.
-    expect($sumber)->toMatch('/\.sw-baru \.sw-rek\s*\{[^}]*border:\s*1px solid/s');
+    expect($sumber)->toMatch('/\.sw-bayar-blok \.sw-rek\s*\{[^}]*border:\s*1px solid/s');
 });
 
 test('jalur transfer tidak memakai bingkai bersarang', function () {
@@ -1392,17 +1408,19 @@ test('nomor dan tombol Salin tetap sebaris di lebar ponsel', function () {
         resource_path('views/livewire/pages/admin/orcha/penyewaan/sewa-baru.blade.php')
     );
 
+    $sumber = sumberGayaBayar();
+
     expect($sumber)->toMatch(
-        '/@media \(max-width: 575\.98px\)\s*\{\s*\.sw-baru \.sw-rek-nomor\s*\{[^}]*font-size:/s',
+        '/@media \(max-width: 575\.98px\)\s*\{\s*\.sw-bayar-blok \.sw-rek-nomor\s*\{[^}]*font-size:/s',
         'Nomornya tidak lagi dikecilkan di ponsel — tombol Salin terlempar ke baris sendiri.'
     )->and($sumber)->toMatch(
-        '/\.sw-baru \.sw-salin\s*\{[^}]*margin-left:\s*auto/s',
+        '/\.sw-bayar-blok \.sw-salin\s*\{[^}]*margin-left:\s*auto/s',
         'Tombol Salin tidak lagi menempel tepi kanan slip.'
     );
 
     // Dan nomornya tetap jauh lebih besar daripada teks biasa — itu alasan
     // ia dibuat besar sejak awal: dibacakan digit per digit lewat telepon.
-    preg_match('/@media \(max-width: 575\.98px\)\s*\{\s*\.sw-baru \.sw-rek-nomor\s*\{([^}]*)\}/s', $sumber, $m);
+    preg_match('/@media \(max-width: 575\.98px\)\s*\{\s*\.sw-bayar-blok \.sw-rek-nomor\s*\{([^}]*)\}/s', $sumber, $m);
     preg_match('/font-size:\s*([\d.]+)rem/', $m[1] ?? '', $ukuran);
 
     expect((float) ($ukuran[1] ?? 0))->toBeGreaterThanOrEqual(1.0);
@@ -1900,12 +1918,8 @@ test('tautan yang sudah jadi sebaris dengan tombol kirimnya', function () {
      | tombolnya 1px dari tepi dalam blok, tingginya 44px (target sentuh),
      | dan di 390 ia MEMBUNGKUS ke baris sendiri alih-alih menyusut.
      */
-    $sumber = file_get_contents(
-        resource_path('views/livewire/pages/admin/orcha/penyewaan/sewa-baru.blade.php')
-    );
-
-    expect($sumber)->toMatch(
-        '/\.sw-baru \.sw-jadi-baris\s*\{[^}]*display:\s*flex[^}]*flex-wrap:\s*wrap/s',
+    expect(sumberGayaBayar())->toMatch(
+        '/\.sw-bayar-blok \.sw-jadi-baris\s*\{[^}]*display:\s*flex[^}]*flex-wrap:\s*wrap/s',
         'Baris tautan tidak lagi membungkus — di ponsel tombolnya ikut menyusut.'
     );
 

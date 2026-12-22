@@ -3528,6 +3528,22 @@ function rujukanSewa(): array
             ['kode' => 'VIRTUAL_ACCOUNT_BANK_MANDIRI', 'label' => 'Virtual Account Mandiri'],
             ['kode' => 'QRIS', 'label' => 'QRIS (semua e-wallet & m-banking)'],
         ]],
+        /*
+         | Rekening transfer, SAMA bentuknya dengan yang dikirim orcha.
+         |
+         | Kuncinya sempat tidak ada sama sekali di sini, persis seperti
+         | 'doku' dan 'satuan_sewa' sebelumnya — dan sejak 22 Des 2026
+         | halaman detail menawarkan jalur transfer juga, jadi fake tanpa
+         | kunci ini membuat seluruh penjaga jalur itu lulus tanpa pernah
+         | menyentuh satu barisnya. 'atas_nama' di rekening_admin memang
+         | null di sana; namanya diturunkan dari 'atas_nama' di atasnya.
+         */
+        'pembayaran' => [
+            'atas_nama' => 'PT ASTHANA CIPTA MANDIRI',
+            'rekening_admin' => [
+                'bank' => 'Bank Mandiri', 'nomor' => '1370027110804', 'atas_nama' => null,
+            ],
+        ],
         'satuan_sewa' => [
             'jam' => ['label' => 'Per jam', 'satuan' => 'jam', 'maks' => 23],
             '12jam' => ['label' => 'Paket 12 jam', 'satuan' => '× 12 jam', 'maks' => 2],

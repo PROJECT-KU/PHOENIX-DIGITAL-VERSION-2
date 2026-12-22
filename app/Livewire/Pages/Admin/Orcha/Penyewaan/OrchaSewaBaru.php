@@ -4,6 +4,7 @@ namespace App\Livewire\Pages\Admin\Orcha\Penyewaan;
 
 use App\Exceptions\OrchaTidakTerjangkau;
 use App\Livewire\Pages\Admin\Orcha\Concerns\MemanggilOrcha;
+use App\Livewire\Pages\Admin\Orcha\Concerns\MembacaRekeningTransfer;
 use App\Support\NomorWa;
 use App\Support\TautanWa;
 use Illuminate\Validation\Rule;
@@ -33,6 +34,7 @@ use Livewire\Component;
 class OrchaSewaBaru extends Component
 {
     use MemanggilOrcha;
+    use MembacaRekeningTransfer;
 
     /**
      * Tanggal yang diklik di Kalender Kegiatan, lewat ?tanggal=YYYY-MM-DD.
@@ -595,38 +597,6 @@ class OrchaSewaBaru extends Component
         // menggulir melewatinya setiap kali ia salah tekan.
         $this->bantuCara = $this->bantuCara === $cara ? '' : $cara;
         $this->resetValidation();
-    }
-
-    /**
-     * Rekening transfer, dibaca dari Orcha.
-     *
-     * TIDAK diketik di lemon. Dua salinan nomor rekening adalah dua nomor
-     * yang bisa berbeda, dan yang membacakannya lewat telepon tidak punya
-     * cara tahu mana yang benar.
-     *
-     * @return array<string, string>
-     */
-    public function rekeningTransfer(): array
-    {
-        $pembayaran = $this->rujukan('pembayaran');
-        $rekening = $pembayaran['rekening_admin'] ?? [];
-
-        if (empty($rekening['nomor'])) {
-            return [];
-        }
-
-        return [
-            'bank' => (string) ($rekening['bank'] ?? 'Bank'),
-            'nomor' => (string) $rekening['nomor'],
-            /*
-             | Nama penerima DITURUNKAN dari nama yang sudah dipakai kwitansi
-             | dan surel tagihan — di rekening_admin ia sengaja null. Satu
-             | nama untuk satu rekening; dua tempat yang menyebutnya adalah
-             | dua tempat yang bisa berbeda.
-             */
-            'atas_nama' => (string) ($rekening['atas_nama']
-                ?: ($pembayaran['atas_nama'] ?? 'PT ASTHANA CIPTA MANDIRI')),
-        ];
     }
 
     /**

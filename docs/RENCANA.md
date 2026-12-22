@@ -1315,3 +1315,35 @@ disentuh.
              merahnya berarti kopnya hilang, bukan jumlah barisnya berubah.
   Rugi:      cuma kepercayaan pada suite — tapi itu mahal: merah yang biasa diabaikan
              membuat merah yang sungguhan ikut diabaikan.
+
+## "Bantu bayar" hidup juga di halaman rincian — bentuk yang sama, satu sumber
+
+[SELESAI 22 Des 2026] Dilaporkan pemilik proyek: begitu halaman "Catat Sewa"
+ditinggalkan, pilihan "transfer atau DOKU" hilang bersamanya. Satu-satunya pintu yang
+tersisa di halaman rincian cuma DOKU — dan saat DOKU dimatikan di Orcha, tombolnya ikut
+hilang seluruhnya, padahal nomor rekening tetap ada dan transfer tetap jalan. Admin lalu
+mengetik nomor rekening dari ingatan.
+  Sekarang tombolnya bernama "Bantu bayar" dan membuka blok yang SAMA: kepala, "Yang
+  ditagih" beserta kartu nominalnya, dua kartu jalur, lalu panel jalur yang dipilih.
+  Gayanya satu berkas untuk dua layar — partials/bayar-gaya.blade.php, pembungkusnya
+  .sw-bayar-blok. Selektor yang menyebut nama layarnya (.sw-baru / .sw-detail) tidak bisa
+  dipakai layar lain, dan itu yang membuat gaya disalin alih-alih dipakai bersama.
+  Nomor rekeningnya lewat trait MembacaRekeningTransfer, satu tempat untuk dua layar.
+
+  Tiga penjaga DIBALIK, dan pembalikannya yang membuktikan perubahannya nyata:
+  - "DOKU mati menghilangkan tombol tautan bayar" → tombolnya TETAP ada, yang hilang
+    kartu "Lewat DOKU" di dalamnya;
+  - "membuka borang tautan saat DOKU mati tidak membuka apa pun" → borangnya TETAP
+    terbuka, jalurnya dipilihkan ke transfer;
+  - penjaga yang menyebut teks "Kirim tautan bayar" — dibiarkan apa adanya ia akan lulus
+    hampa, karena teks itu tidak ada lagi di mana pun.
+  Dua pembanding BARU dari arah sebaliknya, supaya pembalikan di atas tidak berarti
+  "selalu terbuka": rekening DAN DOKU sama-sama mati → borangnya tidak terbuka dan
+  tombolnya benar-benar hilang.
+
+  Fikstur rujukanSewa() ikut dilengkapi 'pembayaran.rekening_admin' — tanpa itu seluruh
+  penjaga jalur transfer lulus tanpa menyentuh satu barisnya, persis pola yang sudah
+  menggigit di repo ini pada 'doku' dan 'satuan_sewa'.
+
+  Terukur: 9 pengukuran tujuh angka BERSIH (3 tangkapan × 390/768/1280), ditambah
+  sewa-cicilan dan sewa-tautan yang ikut berubah bentuknya.

@@ -111,14 +111,21 @@ test('tulis pratinjau detail sewa', function (string $nama, string $tanya, bool 
             'jenis_pembayaran' => ['dp' => 'DP', 'pelunasan' => 'Pelunasan', 'tambahan' => 'Tambahan'],
             'status_penyewaan' => ['baru' => 'Baru', 'dp_masuk' => 'DP masuk', 'berjalan' => 'Berjalan'],
             /*
-             | Bendera yang menentukan terbit atau tidaknya "Kirim tautan
-             | bayar". Dipratinjau DUA-DUANYA: tombol yang hilang mengubah
-             | susunan baris ajakan bayar, dan satu-satunya cara tahu ia tidak
-             | meninggalkan lubang adalah mengukur bentuk tanpa tombolnya.
+             | Bendera yang menentukan terbit atau tidaknya kartu "Lewat DOKU"
+             | di dalam blok Bantu bayar. Dipratinjau DUA-DUANYA: kartu yang
+             | hilang mengubah susunan blok itu, dan satu-satunya cara tahu ia
+             | tidak meninggalkan lubang adalah mengukur bentuk tanpa kartunya.
+             |
+             | Sejak 22 Des 2026 TOMBOLNYA sendiri tidak lagi ikut hilang —
+             | jalur transfer tetap hidup, dan rekeningnya dikirim di bawah.
              */
             'doku' => ['aktif' => $dokuAktif, 'metode' => [
                 ['kode' => 'QRIS', 'label' => 'QRIS (semua e-wallet & m-banking)'],
             ]],
+            'pembayaran' => [
+                'atas_nama' => 'PT ASTHANA CIPTA MANDIRI',
+                'rekening_admin' => ['bank' => 'Bank Mandiri', 'nomor' => '1370027110804', 'atas_nama' => null],
+            ],
         ]]),
         '*' => Http::response(['data' => [], 'meta' => []]),
     ]);
@@ -157,9 +164,18 @@ test('tulis pratinjau detail sewa', function (string $nama, string $tanya, bool 
      | dan ketiadaannya tidak membuktikan apa pun tentang DOKU.
      */
     if ($tanya === '') {
-        $dokuAktif
-            ? expect($isi)->toContain('Kirim tautan bayar')
-            : expect($isi)->not->toContain('Kirim tautan bayar');
+        /*
+         | Sejak 22 Des 2026 tombolnya membuka DUA jalur, jadi DOKU yang mati
+         | tidak lagi menghilangkannya — fake ini mengirim rekening, dan
+         | transfer tetap bisa dilayani dari sini. Itu INTI perubahannya, dan
+         | karena itu dijaga pada kedua nilai benderanya.
+         |
+         | Kartu "Lewat DOKU" sendiri belum tergambar di sini: blok Bantu
+         | bayar baru terbit sesudah tombolnya ditekan, dan bentuk terbukanya
+         | dipotret oleh "tulis pratinjau Bantu bayar di halaman rincian".
+         */
+        expect($isi)->toContain('Bantu bayar')
+            ->not->toContain('Lewat DOKU');
     }
 })->with([
     'borang tertutup' => ['tutup', '', true],
@@ -1062,3 +1078,101 @@ test('tulis pratinjau tautan bayar', function () {
 
     expect(file_get_contents($dir.'/sewa-tautan.html'))->toContain('bayar.orchajourney.com');
 });
+
+test('tulis pratinjau Bantu bayar di halaman rincian', function (string $nama, string $cara) {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    /*
+     | Bentuk yang diminta pemilik proyek 22 Des 2026: tombol "Bantu bayar" di
+     | halaman rincian membuka blok yang SAMA dengan yang terbit sesudah
+     | "Simpan catat sewa" — kepala, dua kartu jalur, lalu panel jalur yang
+     | dipilih. Tiga keadaan, tiga berkas: yang tidak dipotret tidak pernah
+     | diukur, dan ketiganya tidak bisa terbuka bersamaan.
+     */
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => sewaPratinjau([
+            'nama' => 'Budi Santoso', 'whatsapp' => '081234567890',
+            'tagihan' => [
+                'total' => 500000, 'total_teks' => 'Rp 500.000',
+                'sudah' => 0, 'sudah_teks' => 'Rp 0',
+                'sisa' => 500000, 'sisa_teks' => 'Rp 500.000',
+                'dp' => 150000, 'dp_teks' => 'Rp 150.000', 'dp_persen' => 30,
+                'lunas' => false,
+            ],
+        ])]),
+        '*/angsuran' => Http::response(['data' => [
+            'boleh_diangsur' => false, 'lunas' => false, 'maks_termin' => 0,
+            'total' => 500000, 'total_teks' => 'Rp 500.000', 'pilihan' => [], 'rencana' => null,
+            'alasan' => 'Total tagihan Rp 500.000 di bawah ambang angsuran (Rp 1.000.000).',
+        ]]),
+        // Rujukan LENGKAP: rekening DAN DOKU. Fake yang kehilangan salah
+        // satunya membuat kartu jalurnya tidak terbit, dan tangkapan tanpa
+        // kartunya terukur bersih tanpa mengukur apa pun.
+        '*/rujukan*' => Http::response(['data' => [
+            'jenis_pembayaran' => ['dp' => 'DP', 'pelunasan' => 'Pelunasan'],
+            'status_penyewaan' => ['baru' => 'Baru', 'berjalan' => 'Berjalan'],
+            'doku' => ['aktif' => true, 'metode' => [
+                ['kode' => 'VIRTUAL_ACCOUNT_BANK_MANDIRI', 'label' => 'Virtual Account Mandiri'],
+                ['kode' => 'QRIS', 'label' => 'QRIS (semua e-wallet & m-banking)'],
+            ]],
+            'pembayaran' => [
+                'atas_nama' => 'PT ASTHANA CIPTA MANDIRI',
+                'rekening_admin' => ['bank' => 'Bank Mandiri', 'nomor' => '1370027110804', 'atas_nama' => null],
+            ],
+        ]]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $komponen = fn () => Livewire::actingAs(adminPeserta())
+        ->test(\App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaPenyewaanDetail::class, ['penyewaan' => 5]);
+
+    $tutup = $komponen();
+    $buka = $komponen()->call('bukaFormulirTautan');
+
+    if ($cara !== '') {
+        $buka->call('pilihCaraTautan', $cara)->assertSet('tautanCara', $cara);
+    }
+
+    $penuh = $this->actingAs(adminPeserta())
+        ->get('/admin/orcha/penyewaan/5')->assertOk()->getContent();
+
+    expect($penuh)->toContain('livewire.js');
+
+    $dir = public_path('pratinjau');
+    is_dir($dir) || mkdir($dir, 0775, true);
+
+    file_put_contents(
+        $dir.'/'.$nama.'.html',
+        str_replace(
+            'http://localhost/',
+            rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
+            sdTukarKomponen($penuh, $tutup->html(), $buka->html())
+        )
+    );
+
+    $berkas = file_get_contents($dir.'/'.$nama.'.html');
+
+    // Kepala dan KEDUA kartu jalur ada di ketiga berkas — itu inti bentuknya.
+    expect($berkas)->toContain('Bantu bayar')
+        ->toContain('Transfer bank')
+        ->toContain('Lewat DOKU')
+        ->toContain('Yang ditagih');
+
+    if ($cara === 'transfer') {
+        expect($berkas)->toContain('1370027110804')
+            ->toContain('PT ASTHANA CIPTA MANDIRI');
+    } elseif ($cara === 'doku') {
+        expect($berkas)->toContain('Mau bayar lewat apa')
+            ->toContain('sw-doku-samping');
+    } else {
+        // Belum memilih: tidak ada panel jalur sama sekali.
+        expect($berkas)->not->toContain('1370027110804')
+            ->not->toContain('Mau bayar lewat apa');
+    }
+})->with([
+    'belum memilih jalur' => ['sewa-bantu-bayar', ''],
+    'jalur transfer' => ['sewa-bantu-transfer', 'transfer'],
+    'jalur DOKU' => ['sewa-bantu-doku', 'doku'],
+]);
