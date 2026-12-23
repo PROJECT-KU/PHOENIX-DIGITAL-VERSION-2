@@ -216,51 +216,71 @@ Daftarkan Rombongan || lemon
            tanpa garis terhitung wadahKosong oleh periksa-rapi.js, catatan yang
            sudah menggigit dua kali di layar ini. */
         .dk-rab-kosong {
-            display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px;
-            padding: 14px 16px; border-radius: 12px;
+            /* KISI tiga lajur, bukan baris lentur.
+
+               Bentuk lenturnya menyisakan dua lubang sekaligus, dan keduanya
+               terpotret 23 Des 2026. Kalimat keterangannya berbagi lajur
+               dengan tombol, jadi ia pecah dua baris padahal pitanya selebar
+               1400px — lalu baris keduanya pendek, dan di sebelah kanannya
+               menganga ruang sampai ke tombol.
+
+               Dengan kisi: judul dan tombol berbagi baris PERTAMA, dan
+               kalimatnya menempati baris kedua SELEBAR sisa pita — termasuk
+               ruang di bawah tombolnya. Keduanya hilang sekaligus, dan
+               pitanya turun dari tiga baris jadi dua. */
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr) auto;
+            column-gap: 12px; row-gap: 2px;
+            padding: 13px 16px; border-radius: 12px;
             background: #fffbeb; border: 1px solid #fde68a; color: #92400e;
         }
-        /* Ikon + teks satu kelompok, dan kelompok ITU yang ditengahkan
-           terhadap tombolnya. Ikonnya sendiri rata ATAS di dalam kelompok —
-           sejajar baris pertama judulnya, sama dengan .dk-seksi-kepala dan
-           .sw-bantu-kepala.
-
-           Tanpa pengelompokan ini ikon jadi anak flex sejajar tombol, dan
-           align-items: center menaruhnya di TENGAH teks empat baris — di 390px
-           ia tergambar melayang di sebelah baris ketiga. Pola yang sama sudah
-           ditulis di .sw-bantu-cara i. */
-        .dk-rab-kosong-pokok {
-            display: flex; align-items: flex-start; gap: 12px;
-            flex: 1 1 10rem; min-width: 0;
-        }
+        /* Ketiganya di baris pertama dan ditengahkan satu sama lain. Pusat
+           yang dihitung dari tinggi baris yang SAMA tidak bisa berselisih —
+           pelajaran yang sudah ditulis di .sw-bantu-cara i, dan di bentuk
+           lentur sebelumnya ikon ini meleset 7px dari judulnya. */
         .dk-rab-kosong-ikon {
+            grid-row: 1; grid-column: 1; align-self: center;
             display: inline-flex; align-items: center; justify-content: center;
-            flex: 0 0 auto; width: 36px; height: 36px; border-radius: 10px;
+            width: 36px; height: 36px; border-radius: 10px;
             background: #fef3c7; color: #b45309; font-size: 1rem; line-height: 1;
         }
-        /* 10rem, dan angkanya DIHITUNG bukan dikira.
-
-           min-width: 0 menahan teksnya memakai min-content — tanpa itu
-           tombolnya terdorong ke baris sendiri jauh sebelum lebarnya habis.
-           Basisnya menahan hal yang berlawanan: basis yang lebih lebar
-           daripada sisa ruang membuat teksnya turun ke baris berikutnya dan
-           meninggalkan IKON SENDIRIAN di baris atas — terbaca sebagai butir
-           yang kehilangan isinya. Terpotret di 390px pada basis 16rem, dan
-           cacat yang sama persis sudah tercatat di .sw-tenggat layar sewa.
-
-           Di 390px sisa untuk teksnya 234px: kartu 318 - padding blok 32 -
-           ikon 36 - gap 16. 10rem = 160px, jadi ia masih muat bahkan di 320px
-           (164px tersisa). Tujuh angka periksa-rapi.js TIDAK menyentuh ini:
-           tidak ada yang tertimpa, tidak ada yang kosong, tidak ada gulir. */
-        .dk-rab-kosong-teks { flex: 1 1 auto; min-width: 0; }
-        .dk-rab-kosong-judul { display: block; font-weight: 800; font-size: .9rem; }
-        .dk-rab-kosong-ket { display: block; margin-top: 2px; font-size: .82rem; line-height: 1.55; }
-        /* Tombolnya ikut mengisi lebar saat sudah turun sendiri: tombol selebar
-           isinya yang berdiri sendiri di satu baris meninggalkan lubang yang
-           baru saja ditutup di lebar lain. */
-        .dk-rab-kosong .dsb-tombol { flex: 0 0 auto; }
+        .dk-rab-kosong-judul {
+            grid-row: 1; grid-column: 2; align-self: center;
+            font-weight: 800; font-size: .9rem; line-height: 1.4; min-width: 0;
+        }
+        .dk-rab-kosong .dsb-tombol { grid-row: 1; grid-column: 3; align-self: center; }
+        /* Kalimatnya menembus sampai lajur tombol — itu yang menutup lubang di
+           bawah tombol. Lajur pertama dibiarkan kosong supaya ia menjorok
+           sejajar judulnya, bukan sejajar ikonnya. */
+        .dk-rab-kosong-ket {
+            grid-row: 2; grid-column: 2 / -1;
+            font-size: .82rem; line-height: 1.55; min-width: 0;
+        }
         @media (max-width: 575.98px) {
-            .dk-rab-kosong .dsb-tombol { flex: 1 1 100%; justify-content: center; }
+            /* Tombol turun ke barisnya sendiri DAN melebar penuh: tombol
+               selebar isinya yang berdiri sendiri di satu baris meninggalkan
+               lubang yang baru saja ditutup di lebar lain. */
+            .dk-rab-kosong { grid-template-columns: auto minmax(0, 1fr); row-gap: 10px; }
+            .dk-rab-kosong .dsb-tombol {
+                grid-row: 3; grid-column: 1 / -1; justify-content: center;
+            }
+            .dk-rab-kosong-ket { row-gap: 2px; }
+        }
+
+        /* Pernyataan "tanpa RAB" berwadah garis rambut, bukan kalimat
+           telanjang.
+
+           Sebelumnya ia satu baris teks yang menggantung di bawah pita kuning,
+           panjangnya ±1150px di pita selebar 1400 — dan sisanya kosong tanpa
+           ada yang menutupnya. Berwadah, barisnya penuh selebar kartu dan
+           kartu 1 berisi DUA benda yang sengaja, bukan satu panel berwarna
+           ditambah kalimat yang tercecer.
+
+           Garis rambut, bukan latar berwarna: ia bukan peringatan dan bukan
+           tindakan utama — ia pilihan yang sengaja dibuat tidak memanggil. */
+        .dk-tanpa-kotak {
+            padding: 11px 14px; border: 1px solid var(--dsb-tepi); border-radius: 12px;
+            background: #fff;
         }
 
         .dk-tanpa {
@@ -1642,27 +1662,27 @@ Daftarkan Rombongan || lemon
                              dan satu-satunya tindakan yang memang tersedia. --}}
                         @if ($pilihanRab === [])
                             <div class="col-12">
+                                {{-- Tiga anak LANGSUNG, tanpa pembungkus: masing-masing
+                                     ditempatkan sendiri di kisinya — judul dan tombol di
+                                     baris pertama, kalimatnya di baris kedua selebar sisa
+                                     pita. Pembungkus teks yang dulu ada di sini justru yang
+                                     memaksa kalimatnya berbagi lajur dengan tombol. --}}
                                 <div class="dk-rab-kosong">
-                                    <span class="dk-rab-kosong-pokok">
                                     <span class="dk-rab-kosong-ikon"><i class="bi bi-exclamation-triangle"></i></span>
-                                    <span class="dk-rab-kosong-teks">
-                                        <strong class="dk-rab-kosong-judul">Belum ada RAB yang bisa dipakai</strong>
-                                        {{-- Dua sebabnya DISEBUT, dan nasihatnya memang
-                                             berbeda: belum ada yang disetujui, atau semuanya
-                                             sudah terpakai rombongan lain. Kabar tanpa sebab
-                                             terbaca sebagai layar rusak, dan yang membacanya
-                                             mencentang "tanpa RAB" — jalan keluar yang paling
-                                             mahal di layar ini. --}}
-                                        <span class="dk-rab-kosong-ket">
-                                            Yang muncul di sini hanya RAB berstatus <em>Disetujui</em> dan
-                                            belum dipakai rombongan lain.
-                                        </span>
-                                    </span>
-                                    </span>
+                                    <strong class="dk-rab-kosong-judul">Belum ada RAB yang bisa dipakai</strong>
                                     <a href="{{ route('admin.orcha.rab') }}" wire:navigate
                                         class="dsb-tombol is-lembut">
                                         <i class="bi bi-box-arrow-up-right"></i><span>Buka daftar RAB</span>
                                     </a>
+                                    {{-- Dua sebabnya DISEBUT, dan nasihatnya memang berbeda:
+                                         belum ada yang disetujui, atau semuanya sudah terpakai
+                                         rombongan lain. Kabar tanpa sebab terbaca sebagai layar
+                                         rusak, dan yang membacanya mencentang "tanpa RAB" —
+                                         jalan keluar yang paling mahal di layar ini. --}}
+                                    <span class="dk-rab-kosong-ket">
+                                        Yang muncul di sini hanya RAB berstatus <em>Disetujui</em> dan belum
+                                        dipakai rombongan lain.
+                                    </span>
                                 </div>
 
                                 {{-- Galatnya tetap punya rumah di sini: menyimpan tanpa RAB
@@ -1824,6 +1844,10 @@ Daftarkan Rombongan || lemon
                              trip ini tidak ada di Keuangan Trip?" punya
                              jawaban, dan jawabannya ada di jejak audit. --}}
                         <div class="col-12">
+                            {{-- Berwadah garis rambut — lihat .dk-tanpa-kotak di blok
+                                 gaya. Sebagai kalimat telanjang ia menggantung di bawah
+                                 pita kuning dan sisanya kosong tanpa ada yang menutupnya. --}}
+                            <div class="dk-tanpa-kotak">
                             <label class="dk-tanpa">
                                 {{-- @checked WAJIB di sini: markup dari server tidak
                                      memuat keadaan centang yang diikat wire:model,
@@ -1846,6 +1870,7 @@ Daftarkan Rombongan || lemon
                                     </span>
                                 </div>
                             @endif
+                            </div>
                         </div>
                     </div>
 

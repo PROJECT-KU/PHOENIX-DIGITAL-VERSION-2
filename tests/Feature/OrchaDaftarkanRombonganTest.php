@@ -1248,6 +1248,102 @@ test('begitu ada RAB, pemilihnya kembali — blok kosongnya yang pergi', functio
     test()->assertStringContainsString('1 RAB siap dipakai', $html);
 });
 
+test('pita "belum ada RAB" berkisi: judul dan tombol sebaris, kalimatnya selebar sisa', function () {
+    /*
+     | Keluhan pemilik proyek 23 Des 2026 atas pita ini sendiri: "pastikan
+     | tidak ada space kosong".
+     |
+     | Bentuk lenturnya menyisakan DUA lubang sekaligus. Kalimat keterangannya
+     | berbagi lajur dengan tombol, jadi ia pecah dua baris padahal pitanya
+     | selebar 1400px — lalu baris keduanya pendek, dan di sebelah kanannya
+     | menganga ruang sampai ke tombol.
+     |
+     | Kisi menutup keduanya: judul dan tombol berbagi baris pertama, dan
+     | kalimatnya menempati baris kedua SELEBAR sisa pita, termasuk ruang di
+     | bawah tombolnya. Lajur pertama sengaja dibiarkan kosong supaya kalimat
+     | itu menjorok sejajar judulnya, bukan sejajar ikonnya.
+     |
+     | Diperiksa pada SUMBERNYA: tujuh angka periksa-rapi.js tidak menyentuh
+     | satu pun dari kedua lubang itu — tidak ada yang tertimpa, tidak ada
+     | kotak kosong, tidak ada gulir mendatar.
+     */
+    $berkas = file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/pendaftaran/daftarkan.blade.php'
+    ));
+
+    test()->assertMatchesRegularExpression(
+        '/\.dk-rab-kosong\s*\{[^}]*display:\s*grid/s',
+        $berkas,
+    );
+
+    // Judul dan tombol di baris yang SAMA.
+    test()->assertMatchesRegularExpression(
+        '/\.dk-rab-kosong-judul\s*\{[^}]*grid-row:\s*1/s',
+        $berkas,
+    );
+    test()->assertMatchesRegularExpression(
+        '/\.dk-rab-kosong \.dsb-tombol\s*\{[^}]*grid-row:\s*1/s',
+        $berkas,
+    );
+
+    // Kalimatnya menembus SAMPAI lajur tombol — itu yang menutup lubang di
+    // bawah tombol. "2 / -1", bukan "2" telanjang.
+    test()->assertMatchesRegularExpression(
+        '/\.dk-rab-kosong-ket\s*\{[^}]*grid-column:\s*2 \/ -1/s',
+        $berkas,
+    );
+
+    // Pembungkus teks yang dulu memaksa kalimatnya berbagi lajur dengan
+    // tombol sudah tidak ada — ketiganya anak LANGSUNG kisinya.
+    expect($berkas)->not->toContain('dk-rab-kosong-pokok')
+        ->not->toContain('dk-rab-kosong-teks');
+});
+
+test('pernyataan "tanpa RAB" berwadah, bukan kalimat yang tercecer', function () {
+    /*
+     | Sebelumnya satu baris teks menggantung di bawah pita kuning, panjangnya
+     | ±1150px di kartu selebar 1400 — sisanya kosong tanpa ada yang
+     | menutupnya. Berwadah, barisnya penuh selebar kartu dan kartu 1 berisi
+     | DUA benda yang sengaja.
+     |
+     | Garis rambut, bukan latar berwarna: ia bukan peringatan dan bukan
+     | tindakan utama — ia pilihan yang sengaja dibuat tidak memanggil.
+     | Latar berwarna di sini akan membuat "tanpa RAB" terbaca seperti jalan
+     | yang ditawarkan, padahal ia jalan keluar yang paling mahal di layar ini.
+     */
+    $berkas = file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/pendaftaran/daftarkan.blade.php'
+    ));
+
+    test()->assertStringContainsString('<div class="dk-tanpa-kotak">', $berkas);
+    test()->assertMatchesRegularExpression(
+        '/\.dk-tanpa-kotak\s*\{[^}]*border:\s*1px solid var\(--dsb-tepi\)/s',
+        $berkas,
+    );
+
+    // Dan ia memang membungkus pernyataannya, di KEDUA keadaan kartu 1 —
+    // bukan cuma saat daftarnya kosong.
+    $html = Livewire::actingAs(adminRombongan())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->html();
+
+    test()->assertStringContainsString('dk-tanpa-kotak', $html);
+
+    config()->set('uji.rab_siap', [[
+        'id' => 77, 'kode' => 'RAB-2612-4FXU', 'judul' => 'Study Tour SMA 3',
+        'jumlah_peserta' => 42, 'tanggal_teks' => '12 Jan 2027',
+        'harga_jual' => 750000, 'harga_modal' => 500000, 'biaya_tetap' => 0,
+        'modal_total' => 21000000, 'untung' => 10500000,
+        'punya_paket' => false, 'terpakai' => null, 'peserta_cocok' => true,
+    ]]);
+
+    $berisi = Livewire::actingAs(adminRombongan())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->html();
+
+    test()->assertStringContainsString('dk-tanpa-kotak', $berisi);
+});
+
 test('kartu hasil berseksi, dan kakinya rata tengah seperti Catat Sewa', function () {
     /*
      | Keluhan pemilik proyek 23 Des 2026, dua tangkapan: "tampilan nya masih

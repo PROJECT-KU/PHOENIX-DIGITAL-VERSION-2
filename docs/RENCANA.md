@@ -2615,3 +2615,45 @@ Komentar penjelas blok baru ini mengutip kalimat di dalam pemilihnya, dan
 `assertDontSee` membaca komentar CSS yang memang ikut terender. Kalimatnya
 dicabut dari komentar. Jebakan yang sudah tercatat di CLAUDE.md dan tetap
 menggigit.
+
+### Pita "belum ada RAB", putaran kedua: kisi, bukan baris lentur
+
+Keluhan pemilik proyek 23 Des 2026 atas pita yang baru saja dibuat: "perbaiki
+tampilan nya supaya lebih rapi, menarik, dan clean. pastikan tidak ada space
+kosong."
+
+Bentuk lenturnya menyisakan DUA lubang sekaligus, dan keduanya hanya terlihat
+di lebar lajur yang sebenarnya — ±673px pada layar 1470 pemilik proyek, bukan
+830px di 1280 tempat saya mengukur putaran sebelumnya:
+
+1. Kalimat keterangannya berbagi lajur dengan tombol, jadi sisa untuknya
+   tinggal ±405px sementara kalimatnya butuh ±525px — ia pecah dua baris, dan
+   baris keduanya pendek.
+2. Di kanan baris pendek itu menganga ruang sampai ke tombolnya.
+
+Kisi tiga lajur menutup keduanya: judul dan tombol berbagi baris PERTAMA,
+kalimatnya menempati baris kedua `grid-column: 2 / -1` — menembus sampai lajur
+tombol, termasuk ruang di bawahnya. Lajur pertama dibiarkan kosong supaya
+kalimat itu menjorok sejajar judulnya, bukan sejajar ikonnya.
+
+Terukur di 1470 (lebar lajur yang dikeluhkan): `barisKalimat=1`,
+`sisaKananKalimat=1`, `judulSebarisTombol=ya`, `bedaPusatIkonJudul=0`.
+
+`bedaPusatIkonJudul` jadi 0 di SEMUA lebar — bukan 4-7px seperti bentuk lentur
+sebelumnya. Sebabnya bukan penyetelan tangan: ikon, judul, dan tombol kini
+ketiganya `align-self: center` di baris kisi yang sama, dan pusat yang dihitung
+dari tinggi baris yang SAMA tidak bisa berselisih.
+
+Pernyataan "tanpa RAB" diberi wadah garis rambut. Sebagai kalimat telanjang ia
+menggantung di bawah pita kuning, ±1150px di kartu 1400 — sisanya kosong tanpa
+ada yang menutupnya. Berwadah, `lebarWadahTanpa` persis sama dengan `lebarPita`
+di 390/768/1280/1470. Garis rambut, BUKAN latar berwarna: latar berwarna
+membuat "tanpa RAB" terbaca seperti jalan yang ditawarkan, padahal ia jalan
+keluar yang paling mahal di layar ini.
+
+### Pelajaran alat ukur: ukur di lebar yang DIKELUHKAN
+
+Putaran pertama diukur di 390/768/1280 dan sembilan-sembilannya BERSIH. Cacat
+yang dilaporkan hidup di ±673px — lebar lajur kiri pada layar 1470 milik
+pemilik proyek, yang tidak sama dengan lebar layar mana pun yang saya ukur.
+1470 kini ikut diprobe untuk kartu ini.
