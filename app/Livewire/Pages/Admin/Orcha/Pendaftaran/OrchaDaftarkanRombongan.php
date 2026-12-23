@@ -206,6 +206,9 @@ class OrchaDaftarkanRombongan extends Component
 
     public bool $pemesanDicari = false;
 
+    /** Pencariannya gagal menyambung — BEDA dari "tidak ada yang cocok". */
+    public bool $pemesanGagal = false;
+
     /**
      * Angka yang AKAN ditagih, dihitung Orcha — bukan oleh layar ini.
      *
@@ -379,6 +382,7 @@ class OrchaDaftarkanRombongan extends Component
         $cari = trim($this->cariPemesan);
 
         $this->pemesanDicari = true;
+        $this->pemesanGagal = false;
 
         if (mb_strlen($cari) < 3) {
             $this->hasilPemesan = [];
@@ -388,10 +392,39 @@ class OrchaDaftarkanRombongan extends Component
 
         try {
             $jawab = $this->orcha()->ambil('/pelanggan', ['cari' => $cari, 'per_halaman' => 8]);
-            $this->hasilPemesan = array_slice($jawab['data'] ?? [], 0, 8);
         } catch (OrchaTidakTerjangkau) {
+            /*
+             | Gagal menyambung TIDAK disamarkan jadi "tidak ada yang cocok".
+             |
+             | Dilaporkan 23 Des 2026: "belum jalan untuk pencarian nya".
+             | Sebelum ini kedua keadaan menghasilkan kalimat yang sama —
+             | "Tidak ada yang cocok dengan ... berarti pemesan baru" — jadi
+             | admin yang Orcha-nya sedang mati menyimpulkan sekolah langganan
+             | itu belum pernah memesan, lalu mengetik ulang nomornya dari
+             | ingatan. Nomor yang meleset satu angka memecah riwayatnya jadi
+             | dua pelanggan, dan itulah yang semula hendak dicegah kotak ini.
+             */
             $this->hasilPemesan = [];
+            $this->pemesanGagal = true;
+
+            return;
         }
+
+        /*
+         | Barisnya DISARING, bukan dipakai apa adanya.
+         |
+         | Yang digambar memanggil $orang['nama'] langsung, jadi satu baris
+         | berbentuk lain — jawaban yang terbungkus beda, atau galat yang
+         | terlanjur ber-HTTP 200 — mematikan seluruh layar dengan "Undefined
+         | array key". Terbukti saat uji pencarian ini ditulis: tiruan yang
+         | salah sasaran membuat render MELEDAK, bukan sekadar kosong.
+         */
+        $this->hasilPemesan = collect($jawab['data'] ?? [])
+            ->filter(fn ($baris) => is_array($baris)
+                && (($baris['nama'] ?? null) !== null || ($baris['whatsapp'] ?? null) !== null))
+            ->take(8)
+            ->values()
+            ->all();
     }
 
     public function pakaiPemesan(int $nomor): void
@@ -415,6 +448,7 @@ class OrchaDaftarkanRombongan extends Component
         $this->hasilPemesan = [];
         $this->cariPemesan = '';
         $this->pemesanDicari = false;
+        $this->pemesanGagal = false;
 
         $this->segarkanPerkiraan();
     }
@@ -424,6 +458,7 @@ class OrchaDaftarkanRombongan extends Component
         $this->hasilPemesan = [];
         $this->cariPemesan = '';
         $this->pemesanDicari = false;
+        $this->pemesanGagal = false;
     }
 
     /**
@@ -1786,7 +1821,7 @@ class OrchaDaftarkanRombongan extends Component
         $this->reset(['paketId', 'keberangkatanId', 'nama', 'whatsapp', 'email', 'jumlahPeserta',
             'pendampingGratis', 'hargaJual', 'hargaModal', 'biayaTetap', 'titikJemput', 'jemputKetik', 'catatan',
             'catatanInternal', 'kodeRujukan', 'perkiraan', 'perkiraanUntuk', 'caraPeserta',
-            'cariPemesan', 'hasilPemesan', 'pemesanDicari',
+            'cariPemesan', 'hasilPemesan', 'pemesanDicari', 'pemesanGagal',
             'berkasPeserta', 'hasil', 'rabId', 'rabTerpilih', 'tanpaRab',
             'kembaran', 'kembaranPesan']);
 

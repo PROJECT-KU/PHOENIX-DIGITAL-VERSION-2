@@ -1366,7 +1366,20 @@ Daftarkan Rombongan || lemon
                                      terbaca sebagai tombol yang tidak berfungsi, dan
                                      yang membacanya menekannya berulang kali. --}}
                                 <div class="dsb-label-ket mt-1">
-                                    @if (mb_strlen(trim($cariPemesan)) < 3)
+                                    @if ($pemesanGagal)
+                                        {{-- Keadaan KETIGA, dan ia yang paling menyesatkan
+                                             kalau disamarkan: Orcha tidak menjawab.
+                                             Dilaporkan 23 Des 2026 ("belum jalan untuk
+                                             pencarian nya"). Dengan kalimat "tidak ada yang
+                                             cocok", admin menyimpulkan sekolah langganannya
+                                             belum pernah memesan lalu mengetik ulang nomornya
+                                             dari ingatan — dan nomor yang meleset satu angka
+                                             memecah riwayatnya jadi dua pelanggan, persis yang
+                                             hendak dicegah kotak ini. --}}
+                                        Pencariannya belum bisa dijalankan — Orcha tidak menjawab.
+                                        Coba tekan Cari sekali lagi; kalau tetap begini, nomornya
+                                        masih boleh diketik langsung di bawah.
+                                    @elseif (mb_strlen(trim($cariPemesan)) < 3)
                                         Ketik minimal tiga huruf dulu.
                                     @else
                                         Tidak ada yang cocok dengan "{{ $cariPemesan }}" — berarti pemesan baru,

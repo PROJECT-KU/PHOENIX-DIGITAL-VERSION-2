@@ -1780,6 +1780,35 @@ bentuknya sendiri: DP, lalu Pelunasan).
 ```
 
 ```
+[SEDANG] daftarkan — "Pernah memesan sebelumnya?" menyamarkan Orcha mati (23 Des 2026)
+  Munculkan: tekan Cari saat Orcha tidak terjangkau
+  Terjadi:   layar menulis "Tidak ada yang cocok dengan ... berarti pemesan
+             baru" — kalimat yang sama persis dengan hasil kosong sungguhan
+  Seharusnya: kedua keadaan dibedakan
+  Rugi:      DATA — admin menyimpulkan sekolah langganannya belum pernah
+             memesan, lalu mengetik ulang nomornya dari ingatan; nomor yang
+             meleset satu angka memecah riwayatnya jadi dua pelanggan di
+             seluruh laporan, persis yang hendak dicegah kotak ini
+  Dilaporkan sebagai "belum jalan untuk pencarian nya". Yang diperiksa lebih
+  dulu, dan hasilnya: endpoint Orcha /api/v1/pelanggan HIDUP (dipanggil
+  langsung, http 200, barisnya memuat nama/whatsapp/email), dan jalur lemon
+  BENAR (uji "pencarian pemesan memanggil Orcha dan menggambar hasilnya"
+  hijau, termasuk memilih hasilnya untuk mengisi ketiga medan kontak). Jadi
+  yang tersisa sebagai sebab: sambungannya gagal dan layarnya tidak
+  mengatakannya.
+  Sudah diperbaiki: properti $pemesanGagal + kalimat ketiga di layar
+  ("Pencariannya belum bisa dijalankan — Orcha tidak menjawab").
+  Cacat KEDUA yang tersingkap saat ujinya ditulis, dan bukan dugaan: tiruan
+  yang salah sasaran membuat Orcha "menjawab" bentuk rujukan, dan render
+  MELEDAK di $orang['nama'] — bukan sekadar daftar kosong. Jawaban yang
+  terbungkus beda sesudah perubahan di Orcha akan melakukan hal yang sama di
+  produksi. Barisnya kini disaring di komponen.
+  BELUM DIKONFIRMASI PELAPOR: kalau sesudah ini layarnya menulis "Orcha tidak
+  menjawab", sebabnya sambungan; kalau tetap menulis "tidak ada yang cocok",
+  berarti pencariannya memang jalan dan datanya yang tidak ada.
+```
+
+```
 [SEDANG] daftarkan/sewa-baru/detail — tiga medan kontak saling terisi (23 Des 2026)
   Munculkan: buka Daftarkan Rombongan di Safari, ketik di Nama pemesan
   Terjadi:   Nomor WhatsApp dan Email ikut terisi nilai yang sama; begitu pula

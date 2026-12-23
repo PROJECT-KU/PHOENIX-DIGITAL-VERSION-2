@@ -56,6 +56,24 @@ beforeEach(function () {
             return Http::response(['data' => config('uji.rab_siap', [])]);
         }
 
+        /*
+         | Daftar pelanggan — dan cabangnya WAJIB ada di sini, bukan dipasang
+         | Http::fake kedua di dalam ujinya: fake yang dipanggil dua kali
+         | MENAMBAH tiruan dan yang terdaftar lebih dulu menang, jadi tiruan
+         | pelanggan yang dipasang belakangan tidak pernah dipakai.
+         |
+         | Yang terjadi bukan uji merah yang jelas melainkan render MELEDAK:
+         | balasan terakhir di bawah berisi 'status_pendaftaran' dan kawannya,
+         | layar membacanya sebagai baris pelanggan, lalu mati di $orang['nama'].
+         | Itu yang menyingkap cacatnya — barisnya kini disaring di komponen.
+         */
+        if (str_contains($permintaan->url(), '/pelanggan')) {
+            return Http::response([
+                'data' => config('uji.pelanggan', []),
+                'meta' => [],
+            ]);
+        }
+
         if (str_contains($permintaan->url(), '/pendaftaran') && $permintaan->method() === 'POST') {
             return Http::response(['data' => [
                 'id' => 12, 'kode' => 'OT-0309-K7QMXV', 'nama' => 'Panitia Sekolah',
@@ -687,4 +705,88 @@ test('atribut pemisah medan kontak benar-benar sampai ke HTML yang dirender', fu
      | saja tidak menghentikan AutoFill Safari.
      */
     expect($html)->not->toContain('type="email"');
+});
+
+test('pencarian pemesan memanggil Orcha dan menggambar hasilnya', function () {
+    /*
+     | Dilaporkan 23 Des 2026: "Pernah memesan sebelumnya? ... belum jalan
+     | untuk pencarian nya".
+     |
+     | Uji ini memisahkan lemon dari Orcha: kalau merah, jalur di lemon yang
+     | putus (tombolnya tidak memanggil apa pun, atau jawabannya salah
+     | dibaca); kalau hijau, lemon benar dan yang perlu diperiksa jawaban
+     | Orcha sungguhan.
+     */
+    config()->set('uji.pelanggan', [
+        ['nama' => 'SMP Negeri 1 Jombor', 'whatsapp' => '0812-3456-7890',
+            'email' => 'tu@smpn1.sch.id', 'jumlah_trip' => 3, 'jumlah_sewa' => 1],
+    ]);
+
+    $k = Livewire::actingAs(adminRombongan())->test(OrchaDaftarkanRombongan::class)
+        ->set('cariPemesan', 'Jombor')
+        ->call('cariPemesan');
+
+    expect($k->get('pemesanDicari'))->toBeTrue()
+        ->and($k->get('hasilPemesan'))->toHaveCount(1);
+
+    $k->assertSee('SMP Negeri 1 Jombor');
+
+    // Dan memilihnya mengisi ketiga medan kontak sekaligus.
+    $k->call('pakaiPemesan', 0);
+
+    expect($k->get('nama'))->toBe('SMP Negeri 1 Jombor')
+        ->and($k->get('whatsapp'))->toBe('0812-3456-7890')
+        ->and($k->get('email'))->toBe('tu@smpn1.sch.id');
+});
+
+test('Orcha yang tidak menjawab TIDAK dilaporkan sebagai "tidak ada yang cocok"', function () {
+    /*
+     | Inilah yang paling mungkin dialami pelapor 23 Des 2026 ("belum jalan
+     | untuk pencarian nya"), dan sebelum ini layarnya tidak punya cara
+     | mengatakannya: gagal menyambung dan hasil kosong menghasilkan kalimat
+     | yang sama persis.
+     |
+     | Ruginya bukan kebingungan sesaat. Admin yang Orcha-nya sedang mati
+     | menyimpulkan sekolah langganan itu belum pernah memesan, lalu mengetik
+     | ulang nomornya dari ingatan — dan nomor yang meleset satu angka memecah
+     | riwayatnya jadi dua pelanggan di seluruh laporan, persis yang hendak
+     | dicegah kotak pencarian ini.
+     */
+    config()->set('orcha.url', '');
+
+    $k = Livewire::actingAs(adminRombongan())->test(OrchaDaftarkanRombongan::class)
+        ->set('cariPemesan', 'Jombor')
+        ->call('cariPemesan');
+
+    expect($k->get('pemesanGagal'))->toBeTrue()
+        ->and($k->get('hasilPemesan'))->toBe([]);
+
+    $k->assertSee('Orcha tidak menjawab')
+        ->assertDontSee('berarti pemesan baru');
+});
+
+test('baris yang bentuknya lain disaring, layarnya tidak mati', function () {
+    /*
+     | Yang digambar memanggil $orang['nama'] langsung, jadi satu baris
+     | berbentuk lain mematikan SELURUH layar dengan "Undefined array key" —
+     | bukan cuma mengosongkan daftarnya.
+     |
+     | Bukan kemungkinan yang dikarang: ini benar-benar terjadi saat uji
+     | pencarian di atas ditulis, ketika tiruannya salah sasaran dan Orcha
+     | "menjawab" bentuk rujukan. Jawaban yang terbungkus beda sesudah
+     | perubahan di Orcha akan melakukan hal yang sama di produksi.
+     */
+    config()->set('uji.pelanggan', [
+        ['status_pendaftaran' => ['baru' => 'Baru']],   // bentuk lain
+        'bukan-array',                                   // bukan array sama sekali
+        ['nama' => 'Bu Sari', 'whatsapp' => '08123'],    // yang sah
+    ]);
+
+    $k = Livewire::actingAs(adminRombongan())->test(OrchaDaftarkanRombongan::class)
+        ->set('cariPemesan', 'Sari')
+        ->call('cariPemesan');
+
+    expect($k->get('hasilPemesan'))->toHaveCount(1);
+
+    $k->assertSee('Bu Sari');
 });
