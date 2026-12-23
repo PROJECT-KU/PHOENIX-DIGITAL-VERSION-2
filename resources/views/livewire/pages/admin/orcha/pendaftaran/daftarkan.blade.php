@@ -290,11 +290,6 @@ Daftarkan Rombongan || lemon
         }
         .dk-tanpa input { margin-top: 4px; flex-shrink: 0; }
 
-        .orcha-serah {
-            background: #f0fdf4;
-            border: 1px solid #bbf7d0;
-            border-radius: 1rem;
-        }
 
         /* ===== Kepala "Rombongan terdaftar" — seragam dengan Catat Sewa =====
 
@@ -385,35 +380,37 @@ Daftarkan Rombongan || lemon
            baris kisi — bukan karena kolomnya diregangkan. Nilainya dipusatkan
            di barisnya supaya tautan setinggi 18px tidak menggantung di atas
            baris setinggi kode 1,6rem. */
-        .dk-serah { display: grid; gap: 14px; }
+        /* DUA KARTU, bukan satu kotak berisi dua kolom. Permintaan pemilik
+           proyek 23 Des 2026: "bisa di buat card yang berbeda supaya rapi dan
+           clean". Keduanya memang dua pekerjaan yang terpisah — kode dibacakan
+           lewat telepon, tautan ditempel ke WhatsApp — dan sebelumnya cuma
+           dipisahkan oleh jarak di dalam satu kotak.
+
+           Tingginya disamakan dari BARIS NILAINYA, bukan dari kartunya.
+           Menyamakan tinggi kartu (align-items: stretch) mengembalikan cacat
+           yang baru saja diperbaiki: kartu yang isinya lebih pendek punya
+           ruang menganga di bawah tombolnya. Dengan .dk-serah-nilai bertinggi
+           minimum tetap, kode 1,6rem dan tautan 0,82rem menempati baris yang
+           sama tingginya — kartunya jadi sama tinggi dengan sendirinya, dan
+           tidak ada yang diregangkan. */
+        .dk-serah { display: grid; gap: 12px; align-items: start; }
         .dk-serah-pos {
-            display: grid; gap: 6px; min-width: 0;
+            display: grid; gap: 6px; min-width: 0; align-content: start;
+            padding: 14px 16px; border-radius: 14px;
+            border: 1px solid #bbf7d0; background: #f0fdf4;
         }
+        .dk-serah-pos > * { justify-self: start; max-width: 100%; }
         .dk-serah-label { font-size: .78rem; color: var(--dsb-redup); }
+        .dk-serah-nilai {
+            display: flex; align-items: center; min-height: 2.4rem;
+            min-width: 0; max-width: 100%;
+        }
         .dk-serah-tautan {
             font-size: .82rem; line-height: 1.5; overflow-wrap: anywhere; min-width: 0;
         }
-        /* justify-self di ANAKNYA, bukan justify-items di wadahnya: begitu
-           .dk-serah-pos jadi display: contents ia tidak lagi membentuk kisi,
-           dan justify-items miliknya berhenti berlaku — ketiganya akan melar
-           selebar kolom dan tombol salin jadi selebar separuh kartu. */
-        .dk-serah > *, .dk-serah-pos > * { justify-self: start; }
         .dk-serah-salin { margin-top: 4px; }
-
-        /* Media query ini WAJIB di bawah aturan dasarnya. display: contents di
-           sini dan display: grid di .dk-serah-pos sama kuat (0,1,0); yang
-           menang yang terakhir dibaca. Ditaruh di atas, dua kolomnya tidak
-           pernah terbentuk dan lembarnya tetap bertumpuk — sudah terjadi, dan
-           ketahuan karena bedaAtasLabel terukur -123 alih-alih 0. */
         @media (min-width: 768px) {
-            .dk-serah {
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-                grid-template-rows: auto auto auto;
-                grid-auto-flow: column;
-                column-gap: 18px; row-gap: 6px;
-            }
-            .dk-serah-pos { display: contents; }
-            .orcha-kode-serah, .dk-serah-tautan { align-self: center; }
+            .dk-serah { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
         }
 
         /* Kode pemesanannya dibuat besar dan berjarak huruf: ia dibacakan lewat
@@ -424,6 +421,15 @@ Daftarkan Rombongan || lemon
             font-weight: 700;
             letter-spacing: .12em;
             color: #0f172a;
+            white-space: nowrap;
+        }
+        /* Di ponsel kartunya 277px dan kode 15 huruf berjarak .12em butuh
+           ±285px — ia patah dua baris. Kode yang patah dibacakan salah lewat
+           telepon, dan yang menanggungnya pemesan yang membayar ke kode yang
+           tidak ada. Dikecilkan, bukan dibiarkan patah: 1,25rem/.08em butuh
+           ±225px di ruang 245px. */
+        @media (max-width: 575.98px) {
+            .orcha-kode-serah { font-size: 1.25rem; letter-spacing: .08em; }
         }
 
         .orcha-pesan-siap {
@@ -1159,10 +1165,10 @@ Daftarkan Rombongan || lemon
                         </div>
 
                         <div class="dk-seksi-isi">
-                    <div class="orcha-serah dk-serah p-3 p-lg-4 mb-3">
+                    <div class="dk-serah mb-3">
                         <div class="dk-serah-pos">
                             <span class="dk-serah-label">Kode pemesanan</span>
-                            <div class="orcha-kode-serah">{{ $kode }}</div>
+                            <div class="dk-serah-nilai"><div class="orcha-kode-serah">{{ $kode }}</div></div>
                             <button type="button" class="dsb-tombol is-lembut dk-serah-salin"
                                 x-data="{ oke: false }"
                                 x-on:click="navigator.clipboard.writeText($el.dataset.teks)
@@ -1175,7 +1181,7 @@ Daftarkan Rombongan || lemon
 
                         <div class="dk-serah-pos">
                             <span class="dk-serah-label">Tautan riwayat kesehatan</span>
-                            <a class="dk-serah-tautan" href="{{ $tautan }}" target="_blank" rel="noopener">{{ $tautan }}</a>
+                            <div class="dk-serah-nilai"><a class="dk-serah-tautan" href="{{ $tautan }}" target="_blank" rel="noopener">{{ $tautan }}</a></div>
                             <button type="button" class="dsb-tombol is-lembut dk-serah-salin"
                                 x-data="{ oke: false }"
                                 x-on:click="navigator.clipboard.writeText($el.dataset.teks)

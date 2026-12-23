@@ -2970,3 +2970,46 @@ aturan dasarnya, dan alasannya ditulis di komentar supaya tidak ada yang
 "merapikannya" kembali ke atas.
 
 Tujuh angka: 12× BERSIH (empat pratinjau hasil × 390/768/1280). PNG 1470 dibuka.
+
+## Lembar serah, putaran kedua: DUA kartu, bukan satu kotak berisi dua kolom (23 Des 2026)
+
+Permintaan pemilik proyek: "bisa di buat card yang berbeda supaya rapi dan
+clean." Memang dua pekerjaan yang terpisah — kode dibacakan lewat telepon,
+tautan ditempel ke WhatsApp — dan sebelumnya cuma dipisahkan oleh jarak di
+dalam satu kotak hijau.
+
+Sekarang masing-masing kartu sendiri: `padding 14/16`, `border-radius 14`,
+garis `#bbf7d0`, latar `#f0fdf4`. Kotak hijau pembungkusnya (`.orcha-serah`)
+dicabut seluruhnya — kalau tidak, kartu hijau di dalam kotak hijau.
+
+**Tingginya disamakan dari BARIS NILAINYA, bukan dari kartunya.** Menyamakan
+tinggi kartu (`align-items: stretch`) akan mengembalikan cacat yang baru saja
+diperbaiki satu putaran sebelumnya: kartu yang isinya lebih pendek punya ruang
+menganga di bawah tombolnya. Dengan `.dk-serah-nilai { min-height: 2.4rem }`,
+kode 1,6rem dan tautan 0,82rem menempati baris yang sama tingginya — kartunya
+jadi sama tinggi dengan sendirinya, dan tidak ada yang diregangkan.
+
+Terukur pada pratinjau hasil-siap:
+
+```
+1470px  tinggiKartu=147/147  bedaAtasTombol=0   sisaBawahTombol=1/1  lebarKartu=503/503
+1280px  tinggiKartu=147/148  bedaAtasTombol=-1  sisaBawahTombol=1/1  lebarKartu=408/408
+ 768px  tinggiKartu=147/148  bedaAtasTombol=-1  sisaBawahTombol=1/1  lebarKartu=315/315
+```
+
+`sisaBawahTombol=1` artinya tidak ada ruang tersisa di bawah tombol di dalam
+kartunya — persis yang dikeluhkan sebelumnya.
+
+### Cacat yang ketahuan karena kartunya menyempit
+
+Begitu kodenya pindah ke kartu selebar 277px di ponsel, ia **patah dua baris**
+(`tinggiKartu=186/148` di 390px). Kode yang patah dibacakan salah lewat
+telepon, dan yang menanggungnya pemesan yang membayar ke kode yang tidak ada.
+Dikecilkan, bukan dibiarkan patah: `1,25rem/.08em` di ≤575px butuh ±191px di
+ruang 245px, ditambah `white-space: nowrap` supaya patahnya jadi luapan yang
+TERUKUR (`gulirMendatar`) kalau suatu hari kodenya memanjang, bukan patah diam.
+
+Terukur: `barisKode=1` dan `kodeMelewatiKartu=tidak` di 360/390/575/768/1470.
+
+Tujuh angka: 12× BERSIH (empat pratinjau hasil × 390/768/1280). PNG 1470 dan
+390 dibuka.
