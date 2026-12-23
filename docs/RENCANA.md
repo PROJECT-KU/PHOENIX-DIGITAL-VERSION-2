@@ -2439,3 +2439,56 @@ Batas yang perlu diingat: nilai `wire:model` tidak tergambar di berkas
 pratinjau (Livewire menghidrasi ulang dari snapshot komponen kosong), jadi
 elipsisnya tidak bisa dibuktikan lewat PNG — yang dibuktikan aturan CSS-nya
 benar-benar berlaku pada elemennya.
+
+---
+
+## Kartu 2 lanjutan: pita tab keluar dari kolom paket, kolomnya jadi 7/5
+
+Tangkapan kedua pemilik proyek, 23 Des 2026, memperbesar kedua kolomnya. Dua
+cacat yang tujuh angka tidak menyentuhnya:
+
+1. **Dua pemilih setara tergambar bertingkat.** Pita tab jenis rombongan duduk
+   di DALAM kolom paket, jadi ia menambah ~54px tinggi hanya di kolom kiri —
+   pemilih paket turun jauh di bawah pemilih tanggal yang sebaris dengannya.
+2. **Ruas tab terpotong sendiri.** Dibagi tiga di kolom setengah lebar, tiap
+   ruas tinggal ~130px, dan `overflow: hidden` miliknya sendiri memotong
+   "Private Trip" beserta angkanya.
+
+Pitanya dipindah ke luar `.row`, selebar kartu: ruasnya jadi ~280px dan kedua
+pemilih kembali sebaris.
+
+**Kolomnya jadi 7/5, bukan 6/6**, dan ini yang akhirnya menyelesaikan nama
+paket yang terpotong. Elipsis yang dipasang putaran sebelumnya hanya
+MENGATAKAN ada yang terpotong; lebar yang dibagi rata memang memotong yang
+panjang sambil menyisakan ruang pada yang pendek. Terukur di 1280:
+
+```
+bedaTinggiKolom=0  bedaAtasPemilih=0
+paket:   ruang=411  teks=333  muat=true
+tanggal: ruang=270  teks=240  muat=true
+ruasTabTerpotong=0
+```
+
+Teks terpanjang diukur dengan font pemilihnya sendiri lewat canvas
+`measureText`, bukan ditaksir dari jumlah huruf.
+
+Petunjuk kolom tanggal dipendekkan jadi satu baris — "{n} rombongan belum
+berangkat" mengulang apa yang sudah terbaca saat daftarnya dibuka, dan baris
+keduanya itulah yang membuat kolom tanggal lebih tinggi daripada kolom paket.
+
+### Penjaga yang mengunci angka, bukan maksud
+
+`OrchaRombonganTanggalTest > paket dan tanggal berdiri bersebelahan` dulu
+menuntut `col-lg-6` di kedua sisi. Itu menjadikan perbandingan lebar sebagai
+ATURAN padahal ia pengukuran, dan uji yang merah hanya karena perbandingannya
+digeser mengajari orang untuk tidak mengukurnya lagi. Sekarang ia menuntut
+yang sebenarnya penting: jumlah pecahannya tepat 12, masing-masing >= 4, dan
+lajur paket tidak boleh lebih sempit daripada lajur tanggal.
+
+12x BERSIH (390/768/1280 x empat pratinjau).
+
+### Catatan alat ukur
+
+`ukur.mjs` menggantung kalau Chrome headless-nya dinyalakan di pemanggilan
+bash yang BERBEDA dari loop pengukurannya — tiga kali berturut-turut dalam
+sesi ini. Nyalakan Chrome dan jalankan loop-nya dalam satu perintah.

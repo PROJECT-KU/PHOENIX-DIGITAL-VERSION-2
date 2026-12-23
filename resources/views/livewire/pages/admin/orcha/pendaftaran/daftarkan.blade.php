@@ -1416,8 +1416,50 @@ Daftarkan Rombongan || lemon
                         $titikPaket = $this->titikJemputPaket();
                     @endphp
 
+                    {{-- Tab jenis rombongan: SELEBAR KARTU, di atas kedua pemilihnya.
+
+                         Permintaan pemilik proyek 23 Des 2026: "buatkan tabs untuk
+                         pendaftaran rombongan private trip, open trip dan study tour
+                         supaya admin tidak bingung nantinya". Sebelumnya ketiganya cuma
+                         optgroup di dalam <select>, jadi jenis rombongan baru terbaca
+                         SESUDAH pemilihnya dibuka — padahal jenis itulah yang admin
+                         sudah tahu lebih dulu dari percakapan WhatsApp-nya.
+
+                         ANGKANYA ikut, dan itu bukan hiasan: ia yang membuat tab kosong
+                         terbaca sebelum diklik. Tab tanpa angka memaksa admin menekannya
+                         untuk tahu, menemukannya kosong, lalu menyimpulkan jenis itu
+                         tidak didukung.
+
+                         KENAPA PINDAH KE SINI, terpotret 23 Des 2026: di dalam kolom
+                         paket, pita ini menambah ~54px tinggi HANYA di kolom kiri, jadi
+                         pemilih paket turun jauh di bawah pemilih tanggal yang sebaris
+                         dengannya — dua isian setara yang tergambar bertingkat. Dan
+                         dibagi tiga di kolom setengah lebar, tiap ruasnya tinggal ~130px:
+                         "Private Trip" beserta angkanya terpotong oleh overflow:hidden
+                         milik ruasnya sendiri.
+
+                         Selebar kartu, ruasnya ~280px — muat utuh — dan kedua pemilih
+                         kembali sebaris. --}}
+                    <div class="dk-tab dk-tab-jenis" role="tablist" aria-label="Jenis rombongan">
+                        @foreach ($this->tabKategori() as $tab)
+                            <button type="button" role="tab"
+                                wire:key="tab-{{ $tab['kunci'] }}"
+                                wire:click="pilihKategori('{{ $tab['kunci'] }}')"
+                                aria-selected="{{ $this->kategoriAktif() === $tab['kunci'] ? 'true' : 'false' }}"
+                                class="{{ $this->kategoriAktif() === $tab['kunci'] ? 'is-aktif' : '' }}">
+                                {{ $tab['label'] }}
+                                <span class="dk-tab-angka">{{ $tab['jumlah'] }}</span>
+                            </button>
+                        @endforeach
+                    </div>
+
                     <div class="row g-3">
-                        <div class="col-12{{ $adaPilihanTanggal ? ' col-lg-6' : '' }}" data-isian="paketId">
+                        {{-- 7/5, bukan 6/6. Nama paket jauh lebih panjang daripada
+                             rentang tanggalnya ("Open Trip Dieng Sunrise (UJI COBA) ·
+                             21 Des 2026" lawan "21 Des – 23 Des 2026 — sisa 12 kursi"),
+                             jadi lebar yang dibagi rata memotong yang panjang sambil
+                             menyisakan ruang pada yang pendek. --}}
+                        <div class="col-12{{ $adaPilihanTanggal ? ' col-lg-7' : '' }}" data-isian="paketId">
                             {{-- Wajibnya IKUT berubah, bukan cuma pesannya.
 
                                  Bintang merah di sebelah isian yang sebenarnya
@@ -1443,36 +1485,6 @@ Daftarkan Rombongan || lemon
                             @else
                                 <label class="dsb-label">Paket <span class="dsb-wajib">*</span></label>
                             @endif
-
-                            {{-- Tab jenis rombongan, di ATAS pemilihnya.
-
-                                 Permintaan pemilik proyek 23 Des 2026: "buatkan tabs
-                                 untuk pendaftaran rombongan private trip, open trip
-                                 dan study tour supaya admin tidak bingung nantinya".
-
-                                 Sebelumnya ketiganya cuma optgroup di dalam <select>,
-                                 jadi jenis rombongan baru terbaca SESUDAH pemilihnya
-                                 dibuka — padahal jenis itulah yang admin sudah tahu
-                                 lebih dulu dari percakapan WhatsApp-nya.
-
-                                 ANGKANYA ikut, dan itu bukan hiasan: ia yang membuat
-                                 tab kosong terbaca sebelum diklik. Tab tanpa angka
-                                 memaksa admin menekannya untuk tahu, menemukannya
-                                 kosong, lalu menyimpulkan jenis itu tidak didukung —
-                                 persis kekeliruan yang dulu lahir waktu grup kosong
-                                 masih dilewati begitu saja. --}}
-                            <div class="dk-tab" role="tablist" aria-label="Jenis rombongan">
-                                @foreach ($this->tabKategori() as $tab)
-                                    <button type="button" role="tab"
-                                        wire:key="tab-{{ $tab['kunci'] }}"
-                                        wire:click="pilihKategori('{{ $tab['kunci'] }}')"
-                                        aria-selected="{{ $this->kategoriAktif() === $tab['kunci'] ? 'true' : 'false' }}"
-                                        class="{{ $this->kategoriAktif() === $tab['kunci'] ? 'is-aktif' : '' }}">
-                                        {{ $tab['label'] }}
-                                        <span class="dk-tab-angka">{{ $tab['jumlah'] }}</span>
-                                    </button>
-                                @endforeach
-                            </div>
 
                             @php
                                 $paketTab = $this->paketTab();
@@ -1574,7 +1586,7 @@ Daftarkan Rombongan || lemon
                              salah cuma tanggalnya, dan itu baru ketahuan di hari
                              keberangkatan. --}}
                         @if ($adaPilihanTanggal)
-                            <div class="col-12 col-lg-6" data-isian="keberangkatanId">
+                            <div class="col-12 col-lg-5" data-isian="keberangkatanId">
                                 <label class="dsb-label">
                                     Tanggal keberangkatan <span class="dsb-wajib">*</span>
                                 </label>
@@ -1594,9 +1606,13 @@ Daftarkan Rombongan || lemon
                                         </option>
                                     @endforeach
                                 </select>
+                                {{-- Satu baris, bukan dua. "{n} rombongan belum
+                                     berangkat" mengulang apa yang sudah terbaca saat
+                                     daftarnya dibuka, dan baris kedua itulah yang
+                                     membuat kolom tanggal lebih tinggi daripada kolom
+                                     paket di sebelahnya. --}}
                                 <div class="dsb-label-ket">
-                                    {{ count($pilihanKb) }} rombongan belum berangkat. Tanggal ini yang
-                                    dipakai kuota dan batas pelunasan.
+                                    Tanggal ini yang dipakai kuota dan batas pelunasan.
                                 </div>
                                 @error('keberangkatanId')
                                     <div class="dsb-galat">{{ $message }}</div>

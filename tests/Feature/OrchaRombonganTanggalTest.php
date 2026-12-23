@@ -282,8 +282,38 @@ test('paket dan tanggal berdiri bersebelahan saat tanggalnya ditanyakan', functi
         ->set('paketId', '7')
         ->html();
 
-    expect(kelasKolomSebelum($isi, 'Paket <span class="dsb-wajib">'))->toContain('col-lg-6')
-        ->and(kelasKolomSebelum($isi, 'Tanggal keberangkatan'))->toContain('col-lg-6');
+    /*
+     | Yang dijaga BERSEBELAHANNYA, bukan angka pecahannya.
+     |
+     | Dulu uji ini mengunci 'col-lg-6' di kedua sisi, dan itu menjadikan
+     | perbandingan lebar sebagai aturan padahal ia pengukuran: nama paket jauh
+     | lebih panjang daripada rentang tanggalnya, jadi 7/5 memuat keduanya
+     | sementara 6/6 memotong yang panjang. Uji yang merah hanya karena
+     | perbandingannya digeser mengajari orang untuk tidak mengukurnya lagi.
+     |
+     | Jumlahnya tetap WAJIB 12: dua kolom yang jumlahnya kurang menyisakan
+     | lajur kosong di kanan, yang lebih membuat keduanya turun bertumpuk —
+     | persis keadaan yang uji ini ada untuk mencegahnya.
+     */
+    $pecahan = function (string $jarum) use ($isi): int {
+        $kelas = kelasKolomSebelum($isi, $jarum);
+        expect($kelas)->toMatch('/\bcol-lg-\d+\b/');
+        preg_match('/\bcol-lg-(\d+)\b/', $kelas, $cocok);
+
+        return (int) $cocok[1];
+    };
+
+    $paket = $pecahan('Paket <span class="dsb-wajib">');
+    $tanggal = $pecahan('Tanggal keberangkatan');
+
+    expect($paket + $tanggal)->toBe(12)
+        // Masing-masing tetap kolom yang bisa dipakai: 1/11 "bersebelahan"
+        // di atas kertas, tetapi pemilihnya tinggal selebar ikon.
+        ->and($paket)->toBeGreaterThanOrEqual(4)
+        ->and($tanggal)->toBeGreaterThanOrEqual(4)
+        // Nama paket yang lebih panjang tidak boleh mendapat lajur yang lebih
+        // sempit daripada tanggalnya.
+        ->and($paket)->toBeGreaterThanOrEqual($tanggal);
 });
 
 test('paket memakai seluruh baris saat tanggalnya tidak ditanyakan', function () {
