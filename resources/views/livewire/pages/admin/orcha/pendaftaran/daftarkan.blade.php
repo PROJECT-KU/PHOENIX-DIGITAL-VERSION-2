@@ -2176,14 +2176,14 @@ Daftarkan Rombongan || lemon
                                         </option>
                                     @endforeach
                                 </select>
-                                {{-- Satu baris, bukan dua. "{n} rombongan belum
-                                     berangkat" mengulang apa yang sudah terbaca saat
-                                     daftarnya dibuka, dan baris kedua itulah yang
-                                     membuat kolom tanggal lebih tinggi daripada kolom
-                                     paket di sebelahnya. --}}
-                                <div class="dsb-label-ket">
-                                    Tanggal ini yang dipakai kuota dan batas pelunasan.
-                                </div>
+                                {{-- Dulu ada satu baris bantu di sini: "Tanggal ini yang
+                                     dipakai kuota dan batas pelunasan." Dicabut 23 Des
+                                     2026 atas permintaan pemilik proyek — dan dengan itu
+                                     kolom tanggal berhenti lebih tinggi daripada kolom
+                                     paket di sebelahnya, yang memang sudah jadi keluhan
+                                     tersendiri ("pastikan tidak ada space kosong"):
+                                     kolom kiri berhenti di kotaknya, kolom kanan
+                                     meneruskan satu baris lagi, dan lubangnya di kiri. --}}
                                 @error('keberangkatanId')
                                     <div class="dsb-galat">{{ $message }}</div>
                                 @enderror
@@ -2210,8 +2210,7 @@ Daftarkan Rombongan || lemon
                                         <i class="bi bi-diagram-3"></i>
                                         <span>
                                             <strong>Paket ini tidak lahir dari RAB.</strong>
-                                            Untung yang dilaporkan nanti hanya sebaik angka yang
-                                            diketik di bawah.
+                                            Untungnya sebaik angka yang diketik di bawah.
                                         </span>
                                     </div>
                                 @elseif (! ($rabPaket['disetujui'] ?? false))

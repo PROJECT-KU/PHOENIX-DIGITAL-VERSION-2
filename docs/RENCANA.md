@@ -2863,3 +2863,34 @@ Dua uji diperbarui: `OrchaRombonganAngkaSemiOtomatisTest` dan
 `OrchaRombonganHargaPublikTest` dulu menuntut kalimat "belum berharga di
 sistem" ADA; sekarang menuntut placeholder-nya ada DAN kalimatnya tidak —
 supaya kotak uang yang kosong tetap tidak boleh membisu.
+
+## Baris Paket / Tanggal: lubangnya di KIRI, sebabnya di kanan (23 Des 2026)
+
+Permintaan ketiga dengan kalimat yang sama persis. Yang terpotret kali ini
+baris paling atas kartu 2.
+
+Satu baris abu-abu di bawah pemilih tanggal — "Tanggal ini yang dipakai kuota
+dan batas pelunasan." — membuat kolom KANAN 40px lebih tinggi daripada kolom
+kiri, dan yang terlihat sebagai ruang kosong justru di KIRI, di bawah pemilih
+paket yang sudah selesai. Itu bentuk yang sama dengan sudut kanan bawah kartu
+3: kalimat bantu yang cuma ada di salah satu kolom selalu melubangi kolom
+sebelahnya.
+
+Dicabut. Terukur: `bedaTinggiKolom=0` di 1470 dan 1280 (sebelumnya kolom
+tanggal lebih tinggi), `tinggiKolomPaket=tinggiKolomTanggal=63`.
+
+Kalimat kedua pita kuning "Paket ini tidak lahir dari RAB" ikut dipendekkan —
+"Untung yang dilaporkan nanti hanya sebaik angka yang diketik di bawah."
+menjadi "Untungnya sebaik angka yang diketik di bawah." Terukur
+`barisPitaKuning=1` di 673px maupun 830px; sebelumnya dua baris.
+
+**Pitanya sendiri DIPERTAHANKAN, dan itu keputusan yang perlu dikonfirmasi.**
+Pemilik proyek menulis "untuk pita teks hilang kan saja", dan kali ini pita
+kuning ada di dalam potongan yang dikirim — dua putaran sebelumnya tidak.
+Yang dicabut tetap teks bantu abu-abu, karena pita kuning ini bukan bantuan
+melainkan peringatan: ia memberi tahu bahwa angka untung yang dilaporkan nanti
+tidak punya pembanding RAB. Pertanyaannya sudah diajukan; kalau jawabannya
+"hilangkan juga", pitanya dicabut dan peringatan itu harus pindah ke tempat
+lain, bukan menguap.
+
+Tujuh angka: 18× BERSIH. PNG 1470 dibuka.
