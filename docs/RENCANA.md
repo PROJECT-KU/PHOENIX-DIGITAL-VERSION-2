@@ -2492,3 +2492,77 @@ lajur paket tidak boleh lebih sempit daripada lajur tanggal.
 `ukur.mjs` menggantung kalau Chrome headless-nya dinyalakan di pemanggilan
 bash yang BERBEDA dari loop pengukurannya — tiga kali berturut-turut dalam
 sesi ini. Nyalakan Chrome dan jalankan loop-nya dalam satu perintah.
+
+## Lembar serah rombongan: berseksi, dan bantu bayarnya dibangun di tempat
+
+Keluhan pemilik proyek 23 Des 2026, dua tangkapan lembar serah disandingkan
+dengan Catat Sewa: "tampilan nya masih belum sama seperti gambar 3. perbaiki
+supaya rapi, menarik, dan clean. pastikan tidak ada space kosong dan seragam
+dengan gambar 3." Lalu, di tengah putaran: "buatkan juga untuk bantu bayar ada
+transfer bank dan lewat doku sama seperti bantu bayar di sewa kendaraan."
+
+### Yang membuat kedua layar terbaca berbeda
+
+Bukan warnanya dan bukan jaraknya. Di Catat Sewa isi kartu hasilnya BERSEKSI —
+tiap blok punya kepala berikon yang menyebut untuk apa blok itu ada. Di lembar
+serah isinya setumpuk pita berwarna, satu kotak hijau, dan satu label abu-abu
+sebesar huruf kaki: tiga bentuk berbeda untuk tiga hal yang sama-sama "lakukan
+ini sekarang". Mata tidak punya pegangan, jadi semuanya dibaca ulang dari atas
+setiap kali.
+
+Tiga seksi sekarang, bentuknya satu (`.dk-seksi`): "Yang dikirim ke pemesan",
+"Bantu bayar", "Pesan yang akan dikirim". Kakinya rata TENGAH — dulu rata
+kanan, satu-satunya blok di kartu itu yang rata kanan.
+
+### Tautan ?bantu=1 DICABUT, panelnya dibangun di layar yang sama
+
+Putaran sebelumnya menaruh tautan ke halaman rincian, dengan alasan "mesinnya
+sudah lengkap di sana". Alasan itu benar tentang mesinnya dan salah tentang
+tempatnya: menempuh tautan itu berarti meninggalkan layar yang sedang memegang
+kode pemesanan dan tautan riwayat kesehatan yang BELUM SEMPAT DIKIRIM — dua
+hal yang jadi alasan layar ini ada, pada telepon yang masih tersambung.
+
+`?bayar=1` TETAP ada: ia untuk uang yang SUDAH masuk, dan mencatatnya memang
+pekerjaan halaman rincian.
+
+Yang dibangun jalurnya, BUKAN salinan mesinnya:
+
+- gayanya berkas yang sama dengan Catat Sewa dan halaman rincian penyewaan
+  (`penyewaan/partials/bayar-gaya`), lewat pembungkus `.sw-bayar-blok`;
+- kirimannya endpoint yang sama dengan halaman rincian
+  (`POST /pendaftaran/{id}/bayar-doku`);
+- angkanya dari `GET /pendaftaran/{id}` — uang muka TIDAK pernah dihitung di
+  lemon, karena study tour memakai `dp_persen_study_tour` (25%) sementara trip
+  biasa 30%. Lemon yang menghitung sendiri akan menyebut angka lebih besar
+  daripada tagihan sebenarnya, lewat telepon, pada rombongan empat puluh anak.
+
+Kegagalan mengambil tagihan DIAM — tidak menyentuh `$galat`. Pendaftarannya
+sudah tersimpan; pita merah di kepala layar akan membuat admin mendaftarkan
+ulang rombongan yang sudah ada.
+
+### `pilihBantuCara`, bukan `pilihCara`
+
+Layar ini sudah punya `pilihCara()` sendiri — ia memilih cara MENGISI peserta.
+Ketahuan `php -l` ("Cannot redeclare"), bukan mata.
+
+### Uji mutasi (keduanya menyentuh uang, keduanya MATI)
+
+- `nominalDitagih()['dp']` diganti `round(total * 0.30)` → "uang muka yang
+  dibacakan DARI ORCHA" merah.
+- `if ($sisa > 0 && $nominal > $sisa)` diganti `if (false)` → "nominal
+  'sebagian' yang melebihi sisa ditolak SEBELUM dikirim" merah.
+
+Angkanya: pint 1039 PASS · 4204 lulus, 7 merah patokan lama `Auth\*` ·
+12x BERSIH (390/768/1280 x empat pratinjau: siap, lokal, transfer, doku).
+PNG 1280 jalur transfer dan jalur DOKU dibuka dan dibaca.
+
+### Sisa yang DICATAT, belum dikerjakan
+
+- [RINGAN] `penyewaan/partials/bayar-gaya.blade.php` kini dipakai TIGA layar,
+  dan satu di antaranya bukan penyewaan. Jalurnya masih menyebut `penyewaan/`.
+  Dipindah saat ada yang menyentuh ketiganya sekaligus — dua uji
+  (`OrchaSewaTest`, `OrchaSewaBaruTest`) menyebut jalurnya apa adanya.
+- [RINGAN] Rencana cicilan SENGAJA tidak dibangun di lembar serah. Endpoint-nya
+  ada (`/pendaftaran/{id}/angsuran`), tetapi ia punya buat dan batal sendiri —
+  keputusan yang mengikat jadwal pembayaran rombongan, bukan jawaban atas
+  "bayarnya ke mana". Tempatnya halaman rincian, yang sudah memilikinya.

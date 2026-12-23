@@ -82,7 +82,7 @@
                 <span class="ket">halamannya langsung ke sini</span>
             @else
                 <strong class="nilai">Semua channel</strong>
-                <span class="ket">penyewa memilih di halamannya</span>
+                <span class="ket">{{ $sebutan ?? 'penyewa' }} memilih di halamannya</span>
             @endif
         </div>
     </div>

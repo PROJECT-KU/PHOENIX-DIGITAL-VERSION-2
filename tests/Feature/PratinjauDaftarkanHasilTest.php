@@ -70,6 +70,38 @@ beforeEach(function () {
             return Http::response(['data' => [], 'meta' => []]);
         }
 
+        /*
+         | Kedua cabang di atas cabang POST /pendaftaran — alamatnya memuat
+         | "/pendaftaran" juga, dan Http::fake memulangkan yang cocok lebih
+         | dulu. Ditaruh di bawah, keduanya tidak pernah terpakai dan panel
+         | bantu bayar terpotret tanpa angka.
+         */
+        if (str_contains($permintaan->url(), '/bayar-doku')) {
+            return Http::response(['data' => [
+                'url' => 'https://sandbox.doku.com/bayar/OT2312WRZXE8',
+                'kedaluwarsa_teks' => '30 menit',
+                'nominal_teks' => 'Rp 7.875.000',
+            ]]);
+        }
+
+        /*
+         | Posisi tagihan rombongan yang baru tercatat. Angkanya sengaja
+         | SEPANJANG yang sungguhan — 42 anak, puluhan juta — karena lebar
+         | pil "Yang ditagih sekarang" ditentukan angka terpanjangnya, dan
+         | contoh ratusan ribu tidak pernah memperlihatkan cacatnya.
+         |
+         | 25%, bukan 30%: study tour memakai dp_persen_study_tour.
+         */
+        if (preg_match('#/pendaftaran/\d+$#', $permintaan->url()) && $permintaan->method() === 'GET') {
+            return Http::response(['data' => ['tagihan' => [
+                'total' => 31_500_000, 'total_teks' => 'Rp 31.500.000',
+                'sudah' => 0, 'sudah_teks' => 'Rp 0',
+                'sisa' => 31_500_000, 'sisa_teks' => 'Rp 31.500.000',
+                'dp' => 7_875_000, 'dp_teks' => 'Rp 7.875.000', 'dp_persen' => 25,
+                'lunas' => false, 'jenis_disarankan' => 'dp',
+            ]]]);
+        }
+
         if (str_contains($permintaan->url(), '/pendaftaran') && $permintaan->method() === 'POST') {
             return Http::response(['data' => [
                 'id' => 12, 'kode' => 'OT-2312-WRZXE8', 'nama' => 'Panitia SMA 3 Yogyakarta',
@@ -83,6 +115,24 @@ beforeEach(function () {
 
         return Http::response(['data' => [
             'status_pendaftaran' => ['baru' => 'Baru'],
+            /*
+             | Kedua jalur bayar HIDUP di pratinjau: panel yang hendak diukur
+             | justru hilang kalau Orcha tidak menawarkan satu pun, dan
+             | tangkapan tanpa panel melaporkan tujuh angka nol untuk sesuatu
+             | yang tidak pernah tergambar. Salah-lulus, jenis yang sama
+             | dengan popup foto bukti.
+             */
+            'pembayaran' => [
+                'rekening_admin' => ['bank' => 'Bank Mandiri', 'nomor' => '1400012345678', 'atas_nama' => null],
+                'atas_nama' => 'PT ASTHANA CIPTA MANDIRI',
+            ],
+            'doku' => [
+                'aktif' => true,
+                'metode' => [
+                    ['kode' => 'QRIS', 'label' => 'QRIS (semua e-wallet & m-banking)'],
+                    ['kode' => 'VA_BCA', 'label' => 'Virtual Account BCA'],
+                ],
+            ],
             'paket_wisata' => [
                 ['id' => 5, 'nama' => 'Study Tour SMA 3 — Bali 4H3M', 'kategori' => 'study_tour',
                     'tanggal_berangkat' => now()->addDays(30)->toDateString()],
@@ -136,7 +186,7 @@ beforeEach(function () {
     });
 });
 
-test('tulis pratinjau lembar serah Rombongan terdaftar', function (string $nama, bool $lokal) {
+test('tulis pratinjau lembar serah Rombongan terdaftar', function (string $nama, bool $lokal, string $jalur = '') {
     if (! env('PRATINJAU')) {
         $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
     }
@@ -173,11 +223,40 @@ test('tulis pratinjau lembar serah Rombongan terdaftar', function (string $nama,
             ['nama' => 'Sari', 'titik_jemput' => 'Sekolah'],
             ['nama' => 'Rian', 'titik_jemput' => 'Sekolah'],
         ])
-        ->call('simpan')
-        ->html();
+        ->call('simpan');
+
+    /*
+     | Jalur bayarnya DIBUKA di pratinjau, satu tangkapan per jalur.
+     |
+     | Panel yang tertutup tidak punya tata letak untuk diukur — dan itulah
+     | tepatnya cacat yang pernah lolos di popup foto bukti: tujuh angka nol
+     | dilaporkan untuk sesuatu yang tidak pernah terbentuk. Jalur DOKU
+     | sekalian dibuatkan tagihannya, karena panel hasil tautannya baris
+     | ketiga dari grid yang sama dan hanya muncul sesudah tombolnya ditekan.
+     */
+    if ($jalur !== '') {
+        $terbuka->call('pilihBantuCara', $jalur);
+    }
+
+    if ($jalur === 'doku') {
+        $terbuka->call('buatkanTagihan');
+    }
+
+    $terbuka = $terbuka->html();
 
     // Jarum MARKUP, bukan kalimat yang juga ada di komentar CSS.
     expect($terbuka)->toContain('>Salin tautan<');
+
+    // Panelnya BENAR-BENAR terbentuk — jarumnya markup jalurnya sendiri,
+    // bukan judul seksinya yang tergambar walau jalurnya tertutup.
+    if ($jalur === 'transfer') {
+        expect($terbuka)->toContain('class="sw-rek-nomor"');
+    }
+
+    if ($jalur === 'doku') {
+        expect($terbuka)->toContain('id="dk-bantu-metode"')
+            ->toContain('sandbox.doku.com');
+    }
 
     $isi = fn (string $html) => substr(trim($html), strpos(trim($html), '>') + 1, -strlen('</div>'));
 
@@ -200,8 +279,10 @@ test('tulis pratinjau lembar serah Rombongan terdaftar', function (string $nama,
 
     expect(filesize($berkas))->toBeGreaterThan(20000);
 })->with([
-    'tautan publik' => ['siap', false],
-    'tautan mesin lokal' => ['lokal', true],
+    'tautan publik' => ['siap', false, ''],
+    'tautan mesin lokal' => ['lokal', true, ''],
+    'jalur transfer terbuka' => ['transfer', false, 'transfer'],
+    'jalur doku terbuka' => ['doku', false, 'doku'],
 ]);
 
 test('tulis pratinjau formulir Daftarkan Rombongan apa adanya', function () {

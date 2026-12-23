@@ -74,6 +74,35 @@ beforeEach(function () {
             ]);
         }
 
+        /*
+         | Kedua cabang ini WAJIB di atas cabang POST /pendaftaran di
+         | bawahnya: alamatnya memuat "/pendaftaran" juga, dan Http::fake
+         | memulangkan cabang yang cocok LEBIH DULU. Ditaruh di bawah,
+         | permintaan bayar-doku dijawab dengan muatan pendaftaran — jawaban
+         | yang bentuknya sah, jadi ujinya hijau tanpa pernah memanggil yang
+         | dimaksud.
+         */
+        if (str_contains($permintaan->url(), '/bayar-doku')) {
+            return Http::response([
+                'data' => config('uji.tagihan_doku', [
+                    'url' => 'https://sandbox.doku.com/bayar/abc123',
+                    'kedaluwarsa_teks' => '30 menit',
+                    'nominal_teks' => 'Rp 2.100.000',
+                ]),
+                'pesan' => 'Halaman pembayaran dibuatkan.',
+            ]);
+        }
+
+        /*
+         | Posisi tagihan, diminta sekali sesudah pendaftarannya tersimpan.
+         | Bawaannya KOSONG: layarnya harus tetap utuh saat Orcha tidak
+         | menjawab pertanyaan tambahan ini, dan uji yang selalu mendapat
+         | angka tidak pernah membuktikannya.
+         */
+        if (preg_match('#/pendaftaran/\d+$#', $permintaan->url()) && $permintaan->method() === 'GET') {
+            return Http::response(['data' => ['tagihan' => config('uji.tagihan', [])]]);
+        }
+
         if (str_contains($permintaan->url(), '/pendaftaran') && $permintaan->method() === 'POST') {
             return Http::response(['data' => [
                 'id' => 12, 'kode' => 'OT-0309-K7QMXV', 'nama' => 'Panitia Sekolah',
@@ -94,6 +123,15 @@ beforeEach(function () {
 
         return Http::response(['data' => [
             'status_pendaftaran' => ['baru' => 'Baru'],
+            /*
+             | Dua kunci yang menghidupkan panel "Bantu bayar" di lembar
+             | serah. Bawaannya MATI — panel yang muncul di setiap uji
+             | lain akan membuat jarum "tidak ada" di uji mana pun berhenti
+             | berarti, dan layarnya memang menyembunyikan seluruh seksi
+             | saat Orcha tidak menawarkan satu jalur pun.
+             */
+            'doku' => config('uji.doku', ['aktif' => false, 'metode' => []]),
+            'pembayaran' => config('uji.pembayaran', []),
             /*
              | Daftarnya lewat config supaya uji bisa menggantinya.
              |
@@ -939,26 +977,61 @@ test('kotak "Jangan kirim tautan ini" tidak pecah jadi empat kolom', function ()
                                 <strong>Jangan kirim tautan ini</strong>');
 });
 
-test('lembar serah menawarkan bantuan pembayaran, bukan cuma catat DP', function () {
+/**
+ * Menyalakan kedua jalur bayar di rujukan Orcha tiruan.
+ *
+ * Dipanggil SEBELUM komponennya digambar: rujukan disimpan sepuluh menit,
+ * jadi config yang disetel sesudah penggambaran pertama tidak pernah terbaca.
+ */
+function hidupkanJalurBayar(): void
+{
+    config()->set('uji.pembayaran', [
+        'rekening_admin' => ['bank' => 'Bank Mandiri', 'nomor' => '1400012345678', 'atas_nama' => null],
+        'atas_nama' => 'PT ASTHANA CIPTA MANDIRI',
+    ]);
+    config()->set('uji.doku', [
+        'aktif' => true,
+        'metode' => [['kode' => 'QRIS', 'label' => 'QRIS (semua e-wallet & m-banking)']],
+    ]);
+    cache()->forget('orcha.rujukan');
+}
+
+test('lembar serah menjawab "bayarnya ke mana" DI TEMPAT, bukan lewat tautan', function () {
     /*
-     | Permintaan pemilik proyek 23 Des 2026: "dan bantuan pembayaran".
+     | Permintaan pemilik proyek 23 Des 2026: "buatkan juga untuk bantu bayar
+     | ada transfer bank dan lewat doku sama seperti bantu bayar di sewa
+     | kendaraan".
      |
-     | Dua pertanyaan datang di telepon yang SAMA dengan yang mendaftarkan
-     | rombongannya: "sudah saya transfer" (catat DP) dan "bayarnya ke mana"
-     | (bantu bayar). Layar sewa sudah punya kedua jalannya; layar ini baru
-     | punya yang pertama.
+     | Putaran sebelumnya menaruh TAUTAN ?bantu=1 ke halaman rincian, dengan
+     | alasan "mesinnya sudah lengkap di sana". Alasan itu benar tentang
+     | mesinnya dan salah tentang tempatnya: menempuh tautan itu berarti
+     | meninggalkan layar yang sedang memegang kode pemesanan dan tautan
+     | riwayat kesehatan yang BELUM SEMPAT DIKIRIM — dua hal yang jadi alasan
+     | layar ini ada. Teleponnya masih tersambung saat itu.
      |
-     | TAUTAN ke halaman rinciannya, bukan panel kedua yang dibangun di sini:
-     | mesin bantu bayar trip sudah lengkap di sana — transfer, DOKU, cicilan
-     | — dan salinan keduanya akan menyimpang suatu hari.
+     | Yang dibangun di sini jalurnya, BUKAN salinan mesinnya: gayanya berkas
+     | yang sama dengan Catat Sewa (partials/bayar-gaya) dan kirimannya
+     | endpoint yang sama dengan halaman rincian (/bayar-doku).
+     |
+     | ?bayar=1 TETAP ada, dan bedanya penting: ia untuk uang yang SUDAH
+     | masuk, dan mencatatnya memang pekerjaan halaman rincian.
      */
+    hidupkanJalurBayar();
+
     $html = isiRombongan(Livewire::actingAs(adminRombongan())->test(OrchaDaftarkanRombongan::class))
         ->call('simpan')
         ->html();
 
-    expect($html)->toContain('?bantu=1')
-        ->toContain('Bantu bayar')
-        // Yang lama tidak dicabut: keduanya dibutuhkan.
+    expect($html)->toContain('Bantu bayar')
+        ->toContain('Transfer bank')
+        ->toContain('Lewat DOKU')
+        ->toContain('Bank Mandiri')
+        // Jalurnya dipilih DI SINI, bukan di halaman lain.
+        ->toContain("pilihBantuCara('transfer')")
+        ->toContain("pilihBantuCara('doku')")
+        // Tautan yang dicabut: ia mengirim admin pergi dari jawabannya.
+        ->not->toContain('?bantu=1')
+        // Yang lama tidak ikut dicabut — pekerjaannya berbeda.
         ->toContain('?bayar=1')
         // Teksnya dipecah <span> sejak 23 Des 2026 — di ponsel ia berbunyi
         // "Catat DP masuk", karena bentuk panjangnya menembus tepi kotaknya
@@ -967,6 +1040,215 @@ test('lembar serah menawarkan bantuan pembayaran, bukan cuma catat DP', function
         // antara dua elemen jadi item tersendiri — tanpa pembungkus tombolnya
         // terbaca "Catat DP  yang sudah  masuk".
         ->toContain('<span>Catat DP<span class="d-none d-sm-inline"> yang sudah</span> masuk</span>');
+});
+
+test('uang muka yang dibacakan DARI ORCHA, bukan dihitung lemon', function () {
+    /*
+     | Uang di telepon, jadi penjaganya menyentuh uang.
+     |
+     | Orcha memakai dua persen yang berbeda — orcha.pembayaran.dp_persen 30%
+     | untuk trip biasa, dp_persen_study_tour 25% — dan layar ini paling
+     | sering dipakai untuk study tour. Lemon yang menghitung sendiri "30%
+     | dari total" akan menyebut angka yang LEBIH BESAR daripada tagihan
+     | sebenarnya, lewat telepon, pada rombongan empat puluh anak. Selisihnya
+     | bukan kerapian: ia uang yang ditransfer lalu harus dikembalikan.
+     |
+     | Yang dijaga: angkanya persis apa yang dikirim Orcha, termasuk persennya.
+     */
+    hidupkanJalurBayar();
+    config()->set('uji.tagihan', [
+        'total' => 10_000_000, 'total_teks' => 'Rp 10.000.000',
+        'sisa' => 10_000_000, 'sisa_teks' => 'Rp 10.000.000',
+        'dp' => 2_500_000, 'dp_teks' => 'Rp 2.500.000', 'dp_persen' => 25,
+        'jenis_disarankan' => 'dp',
+    ]);
+
+    $html = isiRombongan(Livewire::actingAs(adminRombongan())->test(OrchaDaftarkanRombongan::class))
+        ->call('simpan')
+        ->html();
+
+    // 25%, bukan 30% — dan nominalnya yang dikirim Orcha, bukan hasil kali
+    // mana pun di lemon.
+    expect($html)->toContain('25%')
+        ->toContain('Rp 2.500.000')
+        ->not->toContain('Rp 3.000.000');
+});
+
+test('nominal yang ditagih ikut jenis yang dipilih', function () {
+    /*
+     | "Pelunasan" yang tetap menampilkan nominal uang muka adalah angka yang
+     | salah di tempat yang paling dipercaya — admin membacakan apa yang
+     | tertulis di kartu "Nominalnya", bukan menghitungnya ulang.
+     */
+    hidupkanJalurBayar();
+    config()->set('uji.tagihan', [
+        'total' => 10_000_000, 'total_teks' => 'Rp 10.000.000',
+        'sisa' => 7_500_000, 'sisa_teks' => 'Rp 7.500.000',
+        'dp' => 2_500_000, 'dp_persen' => 25, 'jenis_disarankan' => 'dp',
+    ]);
+
+    $halaman = isiRombongan(Livewire::actingAs(adminRombongan())->test(OrchaDaftarkanRombongan::class))
+        ->call('simpan');
+
+    expect($halaman->html())->toContain('Rp 2.500.000');
+
+    $halaman->set('bantuJenis', 'pelunasan');
+
+    expect($halaman->html())->toContain('Rp 7.500.000');
+});
+
+test('jenis yang ditagih mengikuti saran Orcha, bukan selalu uang muka', function () {
+    /*
+     | Rombongan yang DP-nya sudah masuk lewat layar lain semenit lalu ditagih
+     | PELUNASAN. Memutuskannya ulang di sini berarti dua aplikasi menagih
+     | jenis yang berbeda untuk pesanan yang sama — dan yang menanggungnya
+     | pemesan yang membayar uang muka dua kali.
+     */
+    hidupkanJalurBayar();
+    config()->set('uji.tagihan', [
+        'sisa' => 7_500_000, 'dp' => 2_500_000, 'jenis_disarankan' => 'pelunasan',
+    ]);
+
+    $halaman = isiRombongan(Livewire::actingAs(adminRombongan())->test(OrchaDaftarkanRombongan::class))
+        ->call('simpan');
+
+    expect($halaman->get('bantuJenis'))->toBe('pelunasan');
+});
+
+test('halaman bayar DOKU dibuat lewat endpoint yang sama dengan halaman rincian', function () {
+    /*
+     | Satu jalur, dua layar. Endpoint kedua untuk pekerjaan yang sama adalah
+     | dua tempat yang bisa menagih dengan aturan berbeda — dan yang
+     | ketinggalan diubah tidak pernah ketahuan sampai ada tagihan ganda.
+     |
+     | 'metode' ikut terkirim walau kosong: itu penjagaan yang sudah berlaku
+     | di halaman rincian, dan bentuk kiriman yang menyimpang di sini akan
+     | membuat Orcha memakai ulang tagihan yang salah.
+     */
+    hidupkanJalurBayar();
+
+    $halaman = isiRombongan(Livewire::actingAs(adminRombongan())->test(OrchaDaftarkanRombongan::class))
+        ->call('simpan')
+        ->call('pilihBantuCara', 'doku')
+        ->call('buatkanTagihan');
+
+    Http::assertSent(fn ($permintaan) => str_contains($permintaan->url(), '/pendaftaran/12/bayar-doku')
+        && $permintaan->method() === 'POST'
+        && $permintaan['jenis'] === 'dp'
+        && array_key_exists('metode', $permintaan->data()));
+
+    // Tautannya tergambar sebagai TEKS yang bisa disalin, bukan cuma tombol
+    // buka: yang dikirim admin ke pemesan adalah tautannya.
+    expect($halaman->html())->toContain('https://sandbox.doku.com/bayar/abc123');
+});
+
+test('nominal "sebagian" yang melebihi sisa tagihan ditolak SEBELUM dikirim', function () {
+    /*
+     | Penolakan Orcha datang sebagai toast setelah satu perjalanan jaringan,
+     | dan admin yang sedang berbicara di telepon membacanya sebagai
+     | "sistemnya bermasalah". Yang di sini menempel pada isiannya dan
+     | menyebut angka yang berlaku.
+     |
+     | Yang berwenang TETAP Orcha — ini cuma menahan yang sudah pasti salah.
+     */
+    hidupkanJalurBayar();
+    config()->set('uji.tagihan', ['sisa' => 1_000_000, 'dp' => 300_000]);
+
+    $halaman = isiRombongan(Livewire::actingAs(adminRombongan())->test(OrchaDaftarkanRombongan::class))
+        ->call('simpan')
+        ->set('bantuJenis', 'sebagian')
+        ->set('bantuNominal', '5.000.000')
+        ->call('buatkanTagihan');
+
+    $halaman->assertHasErrors('bantuNominal');
+
+    Http::assertNotSent(fn ($permintaan) => str_contains($permintaan->url(), '/bayar-doku'));
+});
+
+test('tagihan yang gagal diambil TIDAK dilaporkan sebagai pendaftaran gagal', function () {
+    /*
+     | Pendaftarannya sudah tersimpan dan kodenya sudah terbit; yang gagal
+     | cuma pertanyaan tambahan tentang angkanya. Pita merah di kepala layar
+     | ini akan membuat admin mendaftarkan ulang rombongan yang sudah ada —
+     | dua kode, dua tagihan, dua baris di laporan keuntungan.
+     |
+     | Yang dijaga: kodenya tetap tergambar, dan kalimatnya menyebut bahwa
+     | yang hilang cuma angkanya.
+     */
+    hidupkanJalurBayar();
+    config()->set('uji.tagihan', []);
+
+    $html = isiRombongan(Livewire::actingAs(adminRombongan())->test(OrchaDaftarkanRombongan::class))
+        ->call('simpan')
+        ->html();
+
+    expect($html)->toContain('OT-0309-K7QMXV')
+        ->toContain('pendaftarannya')
+        ->toContain('sudah tersimpan');
+});
+
+test('kartu hasil berseksi, dan kakinya rata tengah seperti Catat Sewa', function () {
+    /*
+     | Keluhan pemilik proyek 23 Des 2026, dua tangkapan: "tampilan nya masih
+     | belum sama seperti [Catat Sewa]. perbaiki supaya rapi, menarik, dan
+     | clean. pastikan tidak ada space kosong dan seragam".
+     |
+     | Dua hal yang membuatnya terbaca berbeda, dan keduanya diperiksa pada
+     | SUMBERNYA karena tujuh angka periksa-rapi.js tidak menyentuh satu pun:
+     |
+     |  1. Isi kartunya tidak berseksi. Catat Sewa memberi tiap blok kepala
+     |     berikon yang menyebut untuk apa blok itu ada; di sini dulu ada
+     |     setumpuk pita berwarna, satu kotak hijau, dan satu label abu-abu
+     |     sebesar huruf kaki — tiga bentuk berbeda untuk tiga hal yang
+     |     sama-sama "lakukan ini sekarang".
+     |  2. Kakinya rata KANAN, satu-satunya blok di kartu itu yang rata kanan.
+     */
+    $berkas = file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/pendaftaran/daftarkan.blade.php'
+    ));
+
+    // Ketiga seksinya ada, masing-masing dengan kepala berikon.
+    test()->assertStringContainsString('<h3 class="dk-seksi-judul">Yang dikirim ke pemesan</h3>', $berkas);
+    test()->assertStringContainsString('<h3 class="dk-seksi-judul">Bantu bayar</h3>', $berkas);
+    test()->assertStringContainsString('<h3 class="dk-seksi-judul">Pesan yang akan dikirim</h3>', $berkas);
+
+    // Kaki rata tengah — dan tidak ada sisa bentuk lamanya.
+    test()->assertStringContainsString('<div class="dk-tuntas-kaki">', $berkas);
+    expect($berkas)->not->toContain('<div class="d-flex flex-wrap gap-2 justify-content-end">');
+
+    test()->assertMatchesRegularExpression(
+        '/\.dk-tuntas-kaki\s*\{[^}]*justify-content:\s*center/s',
+        $berkas,
+    );
+});
+
+test('gaya bantu bayar DIPAKAI BERSAMA, bukan disalin ke layar ini', function () {
+    /*
+     | Tiga layar kini memakai blok yang sama: Catat Sewa, halaman rincian
+     | penyewaan, dan lembar serah rombongan. Salinan ketiga akan menyimpang
+     | suatu hari — dan admin yang berpindah di antaranya mengira salah
+     | satunya rusak.
+     |
+     | Yang dijaga: berkas gayanya dipanggil, bukan diketik ulang. Penjaga
+     | hampa di sini akan lolos tanpa membuktikan apa pun, jadi pembungkusnya
+     | ikut diperiksa — tanpa .sw-bayar-blok, seluruh gaya itu tidak pernah
+     | menyentuh satu elemen pun.
+     */
+    $berkas = file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/pendaftaran/daftarkan.blade.php'
+    ));
+
+    expect($berkas)->toContain('penyewaan.partials.bayar-gaya')
+        ->toContain('class="dk-seksi sw-bayar-blok"')
+        // Markup jalurnya memakai kelas milik berkas bersama itu, bukan
+        // kelas baru yang digayakan sendiri di layar ini.
+        ->toContain('class="sw-bantu-cara')
+        ->toContain('class="sw-jenis-pil');
+
+    // Dan berkas bersamanya memang ada di tempat yang disebut.
+    expect(file_exists(resource_path(
+        'views/livewire/pages/admin/orcha/penyewaan/partials/bayar-gaya.blade.php'
+    )))->toBeTrue();
 });
 
 test('angka uang di kepala lembar serah tidak pecah dua baris', function () {
