@@ -1708,8 +1708,17 @@ Daftarkan Rombongan || lemon
                                  "panitia / guru pendamping" menuntun admin mengetik nama
                                  orang — lalu invoice atas nama Bu Sri, dan bendahara
                                  sekolah menolaknya. --}}
+                            {{-- .blur, bukan polos dan bukan .live.
+
+                                 Polos, namanya baru sampai ke server pada aksi
+                                 berikutnya — dan baris peserta pertama yang
+                                 mengikutinya baru terisi entah kapan. .live membayar
+                                 satu perjalanan bolak-balik TIAP KETUKAN di borang
+                                 terpanjang di lemon. .blur mengirimnya sekali, saat
+                                 medannya ditinggalkan, yaitu tepat saat namanya
+                                 memang sudah selesai diketik. --}}
                             <input type="text" id="dk-nama" name="pemesan_nama" autocomplete="off"
-                                wire:model="nama" maxlength="120" value="{{ $nama }}"
+                                wire:model.blur="nama" maxlength="120" value="{{ $nama }}"
                                 class="dsb-isian @error('nama') is-galat @enderror"
                                 placeholder="{{ $this->contohPemesan() }}">
                             @if ($this->jenisRombongan() === 'study_tour')
@@ -1818,7 +1827,7 @@ Daftarkan Rombongan || lemon
                                     </button>
                                 </div>
                             @else
-                                <input type="text" wire:model="titikJemput" maxlength="191" value="{{ $titikJemput }}"
+                                <input type="text" wire:model.blur="titikJemput" maxlength="191" value="{{ $titikJemput }}"
                                     @if ($titikPaket !== []) list="dk-titik-jemput" @endif
                                     class="dsb-isian" placeholder="{{ $this->contohJemput() }}">
                                 @if ($titikPaket !== [])
@@ -2570,10 +2579,18 @@ Daftarkan Rombongan || lemon
                                  tergambar sebagai empat puluh kotak kosong — dan yang
                                  melihatnya menyimpulkan tempelannya gagal, lalu
                                  mengetiknya satu per satu. --}}
+                            {{-- Baris pertama MENGIKUTI pemesan; baris 2 ke bawah tidak.
+
+                                 Placeholder-nya yang mengatakan itu, bukan baris
+                                 keterangan baru di bawah kartunya — pemilik proyek
+                                 23 Des 2026 minta teks bantu hanya di beberapa medan.
+                                 Dan ia cuma terlihat selama barisnya memang kosong,
+                                 yaitu persis saat keterangannya masih dibutuhkan. --}}
                             <input type="text" maxlength="120"
                                 wire:model="peserta.{{ $nomor }}.nama"
                                 value="{{ $baris['nama'] ?? '' }}"
-                                class="dsb-isian" placeholder="Nama lengkap">
+                                class="dsb-isian"
+                                placeholder="{{ $nomor === 0 && $this->pemesanJadiPesertaPertama() ? 'Sama dengan pemesan' : 'Nama lengkap' }}">
 
                             {{-- list= menawarkan titik jemput paketnya sambil tetap
                                  menerima ketikan bebas: sebagian peserta open trip

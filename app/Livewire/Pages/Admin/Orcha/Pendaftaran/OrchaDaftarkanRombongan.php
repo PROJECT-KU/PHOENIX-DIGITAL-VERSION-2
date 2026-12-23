@@ -368,8 +368,36 @@ class OrchaDaftarkanRombongan extends Component
      * totalnya ada tujuh isian yang tersebar di tiga kartu, dan satu yang
      * terlewat berarti angka yang tertinggal basi di layar tanpa tanda.
      */
+    /**
+     * Nilai nama & titik jemput SEBELUM perubahan permintaan ini.
+     *
+     * private, jadi tidak ikut diserialkan — dan memang tidak perlu: ia cuma
+     * dipakai di dalam satu permintaan, antara updating() dan updated().
+     * Itulah yang membuat baris pertama bisa ikut berubah tanpa pernah
+     * menimpa nama yang sudah diketik admin sendiri: yang ditimpa hanya
+     * baris yang masih SAMA PERSIS dengan nilai lamanya.
+     */
+    private ?string $namaSebelum = null;
+
+    private ?string $titikSebelum = null;
+
+    public function updating(string $medan, $nilai): void
+    {
+        if ($medan === 'nama') {
+            $this->namaSebelum = $this->nama;
+        }
+
+        if ($medan === 'titikJemput') {
+            $this->titikSebelum = $this->titikJemput;
+        }
+    }
+
     public function updated(string $nama): void
     {
+        if ($nama === 'nama' || $nama === 'titikJemput') {
+            $this->ikutkanPemesanKeBarisPertama();
+        }
+
         $penentuTagihan = [
             'paketId', 'keberangkatanId', 'jumlahPeserta', 'pendampingGratis',
             'hargaJual', 'kodeRujukan', 'whatsapp', 'rabId', 'tanpaRab',
@@ -519,6 +547,12 @@ class OrchaDaftarkanRombongan extends Component
         $this->pemesanCari = '';
         $this->pemesanDicari = false;
         $this->pemesanGagal = false;
+
+        // Lewat jalur yang SAMA dengan ketikan tangan. Pemesan yang dipilih
+        // dari pencarian bukan pemesan yang berbeda jenisnya — kalau baris 1
+        // tidak ikut di sini, "ikut pemesan" jadi aturan yang berlaku
+        // setengah waktu, dan aturan setengah waktu tidak bisa dipelajari.
+        $this->ikutkanPemesanKeBarisPertama();
 
         $this->segarkanPerkiraan();
     }
@@ -902,6 +936,61 @@ class OrchaDaftarkanRombongan extends Component
     }
 
     /** Satu baris peserta yang masih kosong. */
+    /**
+     * Pemesan boleh ikut berangkat sebagai peserta nomor satu?
+     *
+     * Private trip & open trip: ya. Yang menelepon adalah orang yang ikut,
+     * dan mengetik namanya dua kali — di "Nama pemesan" lalu di baris 1 —
+     * adalah pekerjaan yang tidak menambah satu pun keterangan baru.
+     *
+     * Study tour: TIDAK, dan ini bukan kehati-hatian berlebih. Sejak
+     * 23 Des 2026 "Nama pemesan" di study tour memang diminta berisi nama
+     * SEKOLAH ("SMA Negeri 1 Klaten") — itu yang ditagih dan yang tercetak
+     * di surat konfirmasi. Menyalinnya ke baris peserta berarti nama sekolah
+     * berdiri di manifes panggil-nama sebagai penumpang, lalu tour leader
+     * memanggilnya di pagi keberangkatan dan tidak ada yang menyahut.
+     *
+     * Titik jemputnya TETAP ikut untuk ketiga jenis — "halaman sekolah"
+     * memang titik yang benar untuk peserta pertama, siapa pun dia.
+     */
+    public function pemesanJadiPesertaPertama(): bool
+    {
+        return $this->jenisRombongan() !== 'study_tour';
+    }
+
+    /**
+     * Baris peserta PERTAMA mengikuti pemesan; baris 2 dan seterusnya tidak.
+     *
+     * Permintaan pemilik proyek 23 Des 2026: "pada inputan 1 nama titik
+     * jemput mengikuti pemesan, baru yang ke-2 dst itu jika ada tambahan
+     * peserta input manual."
+     *
+     * Yang ditimpa HANYA baris yang masih kosong atau yang isinya masih sama
+     * persis dengan nilai pemesan sebelumnya. Tanpa syarat itu, membetulkan
+     * satu huruf di "Nama pemesan" akan menghapus nama yang sudah diketik
+     * admin di baris 1 — dan yang menemukannya tour leader, di manifes.
+     */
+    private function ikutkanPemesanKeBarisPertama(): void
+    {
+        if (! isset($this->peserta[0])) {
+            return;
+        }
+
+        if ($this->pemesanJadiPesertaPertama()) {
+            $kini = trim((string) ($this->peserta[0]['nama'] ?? ''));
+
+            if ($kini === '' || $kini === trim((string) $this->namaSebelum)) {
+                $this->peserta[0]['nama'] = trim($this->nama);
+            }
+        }
+
+        $titik = trim((string) ($this->peserta[0]['titik_jemput'] ?? ''));
+
+        if ($titik === '' || $titik === trim((string) $this->titikSebelum)) {
+            $this->peserta[0]['titik_jemput'] = trim($this->titikJemput);
+        }
+    }
+
     private function barisKosong(): array
     {
         return ['nama' => '', 'titik_jemput' => '', 'jenis_kelamin' => ''];
@@ -1351,6 +1440,8 @@ class OrchaDaftarkanRombongan extends Component
         $this->nama = $this->nama ?: (string) ($r['nama_pelanggan'] ?? '');
         $this->whatsapp = $this->whatsapp ?: (string) ($r['whatsapp'] ?? '');
         $this->email = $this->email ?: (string) ($r['email'] ?? '');
+
+        $this->ikutkanPemesanKeBarisPertama();
 
         /*
          | Catatan RAB ikut disalin, dengan kodenya di depan.
@@ -2222,6 +2313,18 @@ class OrchaDaftarkanRombongan extends Component
 
             throw $e;
         }
+
+        /*
+         | Jaring terakhir, dan ia hanya mengisi yang MASIH KOSONG.
+         |
+         | Nama pemesan diikat wire:model.blur, jadi ia sampai ke server saat
+         | medannya ditinggalkan. Admin yang mengetik nama lalu langsung
+         | menekan Simpan — tanpa menyentuh apa pun di antaranya — mengirim
+         | keduanya dalam satu permintaan yang sama, dan baris 1 belum sempat
+         | terisi. Tanpa baris ini rombongan sepasang suami istri tersimpan
+         | dengan manifes kosong, padahal namanya sudah ada di layar.
+         */
+        $this->ikutkanPemesanKeBarisPertama();
 
         $isi = collect($this->peserta)
             ->filter(fn ($baris) => trim($baris['nama'] ?? '') !== '')

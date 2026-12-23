@@ -2257,3 +2257,67 @@ pindah ke label, faktanya tetap di layar); penjaga "Jangan kirim tautan ini"
 mengikuti tanda bacanya yang berubah; dan "lahir sebagai draf" sempat merah
 karena pemenggalan barisnya — `assertSee` membaca teks terender apa adanya,
 termasuk baris barunya, jadi jarum tiga kata tidak boleh terpotong newline.
+
+## Baris peserta PERTAMA mengikuti pemesan (23 Des 2026)
+
+Permintaan pemilik proyek: *"pada inputan 1 nama titik jemput mengikuti
+pemesan, baru yang ke-2 dst itu jika ada tambahan peserta input manual."*
+
+Yang diselesaikannya nyata: rombongan dua-tiga orang tersimpan dengan manifes
+KOSONG, padahal nama pemesannya sudah ada di layar. Admin membaca "namanya
+boleh menyusul", menutup layar, dan yang mencari namanya adalah tour leader di
+pagi keberangkatan.
+
+Aturannya satu arah dan punya rem: **yang ditimpa hanya baris 1 yang masih
+kosong, atau yang isinya masih SAMA PERSIS dengan nilai pemesan sebelumnya.**
+Tanpa rem itu, membetulkan satu huruf di "Nama pemesan" akan menghapus nama
+yang sudah diketik admin di baris 1 — mis. pemesan "Bu Sri" yang mendaftarkan
+"Bapak Hartono". Nilai lamanya ditangkap di `updating()` dan disimpan di
+properti **private**, jadi tidak ikut diserialkan: ia cuma hidup di dalam satu
+permintaan.
+
+**Study tour: titik jemputnya ikut, NAMANYA tidak.** Sejak putaran sebelumnya
+"Nama pemesan" di study tour memang diminta berisi nama SEKOLAH — itu yang
+ditagih dan tercetak di surat konfirmasi. Menyalinnya ke baris peserta berarti
+"SMA Negeri 1 Klaten" berdiri di manifes panggil-nama sebagai penumpang, lalu
+tour leader memanggilnya di pagi keberangkatan dan tidak ada yang menyahut.
+Titiknya tetap ikut: "halaman sekolah" memang titik yang benar untuk peserta
+pertama, siapa pun dia.
+
+Tiga pintu masuk, satu jalur: ketikan tangan (`updated`), pemesan yang dipilih
+dari pencarian (`pakaiPemesan`), dan nama yang datang dari RAB (`updatedRabId`).
+Kalau salah satunya dilewatkan, "baris 1 mengikuti pemesan" jadi aturan yang
+berlaku setengah waktu — dan aturan setengah waktu tidak bisa dipelajari.
+
+`nama` dan `titikJemput` ketikan pindah ke **`wire:model.blur`**. Polos, nilainya
+baru sampai ke server pada aksi berikutnya dan baris 1 terisi entah kapan;
+`.live` membayar satu perjalanan bolak-balik tiap ketukan di borang terpanjang
+di lemon. `.blur` mengirimnya sekali, saat medannya ditinggalkan — tepat saat
+namanya memang sudah selesai diketik.
+
+Dan satu **jaring terakhir di `simpan()`**, yang hanya mengisi baris yang masih
+kosong: admin yang mengetik nama lalu LANGSUNG menekan Simpan mengirim keduanya
+dalam satu permintaan yang sama, sehingga `updated()` belum pernah berjalan
+untuk nama itu.
+
+Keterangannya lewat **placeholder** baris 1 ("Sama dengan pemesan"), bukan baris
+keterangan baru — teks bantu hanya di beberapa medan, dan placeholder itu cuma
+terlihat selama barisnya memang kosong, yaitu persis saat keterangannya masih
+dibutuhkan.
+
+Satu uji LOLOS HAMPA di putaran pertama dan ketahuan lewat mutasi: uji "menyimpan
+mengisi baris pertama yang masih kosong" menyetel `nama` paling akhir, sehingga
+hook `updated()` sudah mengisi baris 1 lebih dulu dan jaring di `simpan()` tidak
+pernah tersentuh — hijau untuk kode yang dicabut. Sekarang baris 1 dikosongkan
+SESUDAH namanya diisi, satu-satunya cara menirukan "keduanya tiba dalam satu
+permintaan".
+
+Empat mutasi dijalankan, keempatnya mati. 9x BERSIH (390/768/1280 x tiga jenis),
+PNG dibuka: baris 1 "Sama dengan pemesan", baris 2–3 "Nama lengkap".
+
+SISA, belum dikerjakan:
+[RINGAN] baris 1 tidak ikut TERHAPUS kalau nama pemesannya dikosongkan lagi —
+ia menyisakan nama lama. Jarang, karena mengosongkan nama pemesan berarti
+borangnya memang ditinggalkan.
+[RINGAN] jenis kelamin pemesan tidak ikut, karena layar ini memang tidak
+menanyakannya di kartu 2.

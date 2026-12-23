@@ -117,6 +117,12 @@ beforeEach(function () {
             ]]]);
         }
 
+        if (str_contains($permintaan->url(), '/pelanggan')) {
+            return Http::response(['data' => [
+                ['nama' => 'Joko Susilo', 'whatsapp' => '081200001111', 'email' => 'joko@mail.test'],
+            ], 'meta' => []]);
+        }
+
         if (str_contains($permintaan->url(), '/pendaftaran/perkiraan')) {
             return Http::response(['data' => [
                 'harga_satuan' => 750_000, 'harga_dari' => 'paket', 'peserta_dibayar' => 17,
@@ -506,4 +512,168 @@ test('paket PRIVATE yang belum lahir dari RAB tetap menanyakan RAB', function ()
         ->set('paketId', '9');
 
     expect($uji->instance()->rabDitanya())->toBeTrue();
+});
+
+/*
+|--------------------------------------------------------------------------
+| Baris peserta PERTAMA mengikuti pemesan; baris 2 ke bawah tidak
+|--------------------------------------------------------------------------
+|
+| Permintaan pemilik proyek 23 Des 2026: "pada inputan 1 nama titik jemput
+| mengikuti pemesan, baru yang ke-2 dst itu jika ada tambahan peserta input
+| manual."
+|
+| Yang diselesaikannya nyata: rombongan sepasang suami istri tersimpan dengan
+| manifes KOSONG, padahal nama pemesannya sudah ada di layar — admin membaca
+| "nama boleh menyusul" lalu menutup layar, dan yang mencari namanya adalah
+| tour leader di pagi keberangkatan.
+*/
+
+test('nama pemesan mengisi baris peserta pertama', function () {
+    $uji = Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '9')
+        ->set('nama', 'Andi Wijaya');
+
+    expect($uji->instance()->peserta[0]['nama'])->toBe('Andi Wijaya');
+});
+
+test('baris KEDUA dan seterusnya tidak ikut — itu tambahan peserta', function () {
+    $uji = Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '9')
+        ->set('jumlahPeserta', 3)
+        ->set('nama', 'Andi Wijaya');
+
+    $peserta = $uji->instance()->peserta;
+
+    expect($peserta)->toHaveCount(3);
+    expect($peserta[0]['nama'])->toBe('Andi Wijaya');
+    expect($peserta[1]['nama'])->toBe('');
+    expect($peserta[2]['nama'])->toBe('');
+});
+
+test('membetulkan nama pemesan ikut membetulkan baris pertama', function () {
+    // Satu huruf yang salah ketik dibetulkan di satu tempat, bukan dua.
+    $uji = Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '9')
+        ->set('nama', 'Andi Wijaya')
+        ->set('nama', 'Andi Wijaya Kusuma');
+
+    expect($uji->instance()->peserta[0]['nama'])->toBe('Andi Wijaya Kusuma');
+});
+
+test('nama yang diketik SENDIRI di baris pertama tidak pernah ditimpa', function () {
+    /*
+     | Batas yang menentukan. Tanpanya, membetulkan satu huruf di "Nama
+     | pemesan" akan menghapus nama yang sudah diketik admin di baris 1 —
+     | mis. pemesan "Bu Sri" yang mendaftarkan "Bapak Hartono" — dan yang
+     | menemukannya tour leader, di manifes.
+     */
+    $uji = Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '9')
+        ->set('nama', 'Bu Sri')
+        ->set('peserta.0.nama', 'Bapak Hartono')
+        ->set('nama', 'Bu Sri Wahyuni');
+
+    expect($uji->instance()->peserta[0]['nama'])->toBe('Bapak Hartono');
+});
+
+test('titik jemput utama mengisi titik jemput baris pertama', function () {
+    $uji = Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '9')
+        ->call('ketikJemputSendiri')
+        ->set('titikJemput', 'Bandara YIA');
+
+    expect($uji->instance()->peserta[0]['titik_jemput'])->toBe('Bandara YIA');
+});
+
+test('study tour: titiknya ikut, NAMANYA tidak', function () {
+    /*
+     | "Nama pemesan" di study tour memang diminta berisi nama SEKOLAH — itu
+     | yang ditagih dan yang tercetak di surat konfirmasi. Menyalinnya ke
+     | baris peserta berarti "SMA Negeri 1 Klaten" berdiri di manifes
+     | panggil-nama sebagai penumpang, lalu tour leader memanggilnya di pagi
+     | keberangkatan dan tidak ada yang menyahut.
+     |
+     | Titik jemputnya tetap ikut: "halaman sekolah" memang titik yang benar
+     | untuk peserta pertama, siapa pun dia.
+     */
+    $uji = Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '5')
+        ->set('nama', 'SMA Negeri 1 Klaten')
+        ->set('titikJemput', 'Halaman sekolah');
+
+    expect($uji->instance()->pemesanJadiPesertaPertama())->toBeFalse();
+    expect($uji->instance()->peserta[0]['nama'])->toBe('');
+    expect($uji->instance()->peserta[0]['titik_jemput'])->toBe('Halaman sekolah');
+});
+
+test('pemesan yang dipilih dari pencarian juga mengisi baris pertama', function () {
+    /*
+     | Lewat jalur yang SAMA dengan ketikan tangan. Kalau baris 1 tidak ikut
+     | di sini, "baris 1 mengikuti pemesan" jadi aturan yang berlaku setengah
+     | waktu — dan aturan setengah waktu tidak bisa dipelajari siapa pun.
+     */
+    $uji = Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '9')
+        ->set('pemesanCari', 'joko')
+        ->call('cariPemesan')
+        ->call('pakaiPemesan', 0);
+
+    $uji->assertSet('nama', 'Joko Susilo');
+    expect($uji->instance()->peserta[0]['nama'])->toBe('Joko Susilo');
+});
+
+test('menyimpan mengisi baris pertama yang MASIH kosong', function () {
+    /*
+     | Jaring terakhir. Nama pemesan diikat wire:model.blur, jadi admin yang
+     | mengetik nama lalu langsung menekan Simpan mengirim keduanya dalam satu
+     | permintaan yang sama — dan baris 1 belum sempat terisi. Tanpa jaring
+     | ini rombongan sepasang suami istri tersimpan dengan manifes kosong,
+     | padahal namanya sudah ada di layar.
+     */
+    Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '9')
+        ->set('tanpaRab', true)
+        ->set('whatsapp', '081234567890')
+        ->set('nama', 'Andi Wijaya')
+        /*
+         | Baris 1 DIKOSONGKAN SESUDAH namanya diisi, dan itu bukan kerumitan
+         | yang dikarang: inilah satu-satunya cara menirukan keadaan yang
+         | sebenarnya — nama dan perintah simpan tiba dalam SATU permintaan,
+         | sehingga hook updated() belum pernah berjalan untuk nama itu.
+         |
+         | Ditulis terbalik (nama disetel paling akhir), hook-nya sudah
+         | mengisi baris 1 lebih dulu dan jaring di simpan() tidak pernah
+         | tersentuh — uji yang hijau untuk kode yang dicabut. Sudah terjadi
+         | di putaran pertama uji ini, ketahuan lewat mutasi.
+         */
+        ->set('peserta', [['nama' => '', 'titik_jemput' => '', 'jenis_kelamin' => '']])
+        ->call('simpan')
+        ->assertHasNoErrors();
+
+    $kiriman = collect(Http::recorded())
+        ->map(fn ($pasang) => $pasang[0])
+        ->first(fn ($p) => $p->method() === 'POST' && str_ends_with($p->url(), '/pendaftaran'))
+        ?->data();
+
+    expect($kiriman['peserta'][0]['nama'] ?? null)->toBe('Andi Wijaya');
+});
+
+test('baris pertama menyebut dirinya lewat placeholder, bukan baris keterangan baru', function () {
+    $uji = Livewire::actingAs(adminJenis())->test(OrchaDaftarkanRombongan::class);
+
+    $uji->call('pilihKategori', 'private_trip');
+    test()->assertStringContainsString('placeholder="Sama dengan pemesan"', $uji->html());
+
+    // Study tour tidak menyalin namanya, jadi janji itu pun tidak diucapkan.
+    $uji->call('pilihKategori', 'study_tour');
+    test()->assertStringNotContainsString('placeholder="Sama dengan pemesan"', $uji->html());
 });
