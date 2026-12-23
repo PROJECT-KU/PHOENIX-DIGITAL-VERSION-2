@@ -39,10 +39,26 @@ function berkasDaftarkanRombongan(): string
 test('label di kartu dikunci tingginya supaya kotak isian sebaris tetap sejajar', function () {
     $isi = berkasDaftarkanRombongan();
 
-    // Tinggi dipesan dua baris.
-    expect($isi)->toMatch('/\.dk-kartu\s+\.dsb-label\s*\{[^}]*min-height:\s*calc\(2 \* 1\.35em\)/',
+    /*
+     | Tinggi dipesan dua baris — tapi sejak 23 Des 2026 hanya pada BARIS yang
+     | memang memuat label berketerangan, bukan pada setiap label.
+     |
+     | Maksudnya tidak berubah: yang diperbaiki aturan ini adalah kotak yang
+     | melorot sebelah ketika label kiri patah dua baris dan label kanan satu
+     | baris. Yang berubah, cadangan itu tidak lagi ditagihkan kepada kartu
+     | yang tidak punya keterangan sama sekali — di situ ia cuma 22px kosong
+     | antara label dan kotaknya, dan pemilik proyek mengeluhkannya di kartu 2
+     | sesudah teks bantunya dicabut: "jarak label dengan inputan jangan
+     | terlalu jauh".
+     */
+    expect($isi)->toMatch(
+        '/\.dk-kartu \.row:has\(\.dsb-label > \.dsb-label-ket\) \.dsb-label[^{]*\{[^}]*min-height:\s*calc\(2 \* 1\.35em\)/',
         'aturan tinggi label hilang — label berketerangan akan patah dua baris '
         .'sementara pasangannya satu baris, dan kotaknya melorot sebelah lagi');
+
+    // Dan TIDAK dipesan di semua label: mengembalikannya mengembalikan jarak
+    // yang dikeluhkan, di setiap kartu yang labelnya polos.
+    expect($isi)->not->toMatch('/\.dk-kartu\s+\.dsb-label\s*\{[^}]*min-height/');
 
     // Tinggi barisnya DITENTUKAN, bukan diwarisi: tanpa ini dua baris label
     // tidak pernah sama tinggi dengan min-height-nya.

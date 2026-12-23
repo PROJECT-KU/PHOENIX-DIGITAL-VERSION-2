@@ -188,19 +188,34 @@ test('catatan internal ada dan ikut terkirim', function () {
         && ($r->data()['catatan_internal'] ?? null) === 'Harga disetujui Pak Dedi.');
 });
 
-test('akibat email yang dikosongkan disebutkan', function () {
-    // "(opsional)" terbaca "tidak penting", dan faktur yang tidak terkirim
-    // ditagih pelanggan ke admin yang juga tidak tahu sebabnya.
+test('kartu pemesan tanpa teks bantu — wajibnya ditandai bintang, sisanya tidak', function () {
+    /*
+     | DIBALIK 23 Des 2026. Sebelumnya uji ini menuntut keterangan "(opsional —
+     | untuk faktur pembayaran)" ADA di kurung labelnya, supaya admin tahu
+     | akibat mengosongkan email.
+     |
+     | Pemilik proyek melihat kartunya utuh dan memutuskan sebaliknya: "untuk
+     | pita teks hilang kan saja supaya clean". Yang membedakan wajib dari
+     | tidak tinggal bintang merahnya, dan itu memang aturan rumah — required
+     | berbintang, nullable tidak pernah berbintang.
+     |
+     | Yang hilang bersamanya DICATAT di docs/RENCANA.md, bukan dianggap tidak
+     | pernah ada: layar tidak lagi mengatakan bahwa faktur hanya terkirim
+     | kalau alamatnya diisi.
+     */
     palsukanRombonganLengkap();
 
     $isi = Livewire::actingAs(adminPeserta())
         ->test(OrchaDaftarkanRombongan::class)
         ->html();
 
-    // Keterangannya pindah ke KURUNG LABELNYA, bukan hilang. Pemilik proyek
-    // 23 Des 2026 minta teks bantu hanya di beberapa medan, bukan di semua —
-    // dan akibat kosongnya tetap harus terbaca di tempat yang sama.
-    expect($isi)->toContain('untuk faktur pembayaran');
+    expect($isi)
+        ->not->toContain('untuk faktur pembayaran')
+        ->not->toContain('cari supaya nomornya tidak meleset')
+        ->not->toContain('Kode pemesanan dan tautannya dikirim ke nomor ini');
+
+    // Yang wajib tetap bertanda, dan itu sekarang satu-satunya pembedanya.
+    expect($isi)->toContain('Nomor WhatsApp <span class="dsb-wajib">*</span>');
 });
 
 /*

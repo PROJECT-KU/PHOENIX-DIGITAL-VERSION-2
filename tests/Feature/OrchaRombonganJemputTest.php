@@ -68,7 +68,10 @@ test('titik jemput paket ditawarkan sebagai pilihan, bukan kotak kosong', functi
     expect($isi)
         ->toContain('Terminal Jombor Jogja')
         ->toContain('Masjid Agung Klaten')
-        ->toContain('Dari daftar titik jemput paket ini')
+        // Penanda mode "daftar" adalah PINTU KELUARNYA, bukan kalimat bantu di
+        // atasnya: kalimat itu dicabut 23 Des 2026 atas permintaan pemilik
+        // proyek, tombolnya tetap karena ia satu-satunya jalan ke titik dadakan.
+        ->toContain('Titiknya tidak ada di daftar?')
         // Kotak ketikannya menyingkir selama daftarnya dipakai.
         ->not->toContain('placeholder="Halaman sekolah"');
 });
@@ -90,7 +93,7 @@ test('paket tanpa daftar titik jemput tetap diketik seperti sebelumnya', functio
     // uji ini tetap sama: yang tergelar KOTAK KETIK, bukan pemilih.
     expect($isi)
         ->toContain('placeholder="Titik jemput yang disepakati"')
-        ->not->toContain('Dari daftar titik jemput paket ini');
+        ->not->toContain('Titiknya tidak ada di daftar?');
 });
 
 test('titik dadakan tetap bisa diketik lewat pintu keluarnya', function () {

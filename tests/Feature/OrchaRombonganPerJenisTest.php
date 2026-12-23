@@ -374,7 +374,7 @@ test('open trip tetap MEMILIH dari daftar titik paketnya', function () {
         ->set('paketId', '7');
 
     expect($uji->instance()->modeJemput())->toBe('daftar');
-    test()->assertStringContainsString('Dari daftar titik jemput paket ini', $uji->html());
+    test()->assertStringContainsString('Titiknya tidak ada di daftar?', $uji->html());
 });
 
 test('pilihan admin tetap menang atas bawaan jenisnya', function () {
@@ -457,7 +457,15 @@ test('contoh nama pemesan study tour menuntun ke nama SEKOLAH', function () {
         ->html();
 
     test()->assertStringContainsString('placeholder="SMA Negeri 1 Klaten"', $isi);
-    test()->assertStringContainsString('Tulis nama sekolah atau yayasannya', $isi);
+
+    /*
+     | Dan contoh di dalam kotaknya SATU-SATUNYA yang menuntun sekarang. Satu
+     | baris bantu di bawah medannya dicabut 23 Des 2026 ("untuk pita teks
+     | hilang kan saja supaya clean"), jadi kalau placeholder-nya ikut hilang
+     | suatu hari, tidak ada lagi yang memberi tahu bahwa yang diketik di situ
+     | nama sekolah — dan uji ini yang menahannya.
+     */
+    test()->assertStringNotContainsString('Tulis nama sekolah atau yayasannya', $isi);
 });
 
 test('DP disebut dengan persen dari Orcha, bukan dihitung ulang di lemon', function () {

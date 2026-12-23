@@ -2758,3 +2758,64 @@ Terukur pada pratinjau formulir:
 Tujuh angka: 18x BERSIH (enam pratinjau formulir x 390/768/1280). PNG 1470 dan
 390 dibuka. Satu mutasi dipasang dan MATI: `flex: 1 1 0` diganti `0 0 auto`
 mengembalikan sisa di kanan, dan penjaganya memerah.
+
+## Kartu 2: teks bantunya dicabut, dan cadangan dua baris ikut dicabut (23 Des 2026)
+
+Permintaan pemilik proyek, melihat kartu "Paket dan pemesan" utuh: "untuk pita
+teks hilang kan saja supaya clean. jarak label dengan inputan jangan terlalu
+jauh."
+
+Yang dicabut dari kartu 2:
+
+| Teks | Tempatnya |
+|---|---|
+| `(opsional)` pada label Paket | kurung label, hanya saat paketnya dibuatkan |
+| `(opsional — cari supaya nomornya tidak meleset)` | kurung label "Pernah memesan sebelumnya?" |
+| `Kode pemesanan dan tautannya dikirim ke nomor ini.` | baris sendiri di bawah medan WhatsApp |
+| `(opsional — untuk faktur pembayaran)` | kurung label Email |
+| `(opsional)` pada Titik jemput utama | kurung label |
+| `Tulis nama sekolah atau yayasannya — itu yang tercetak di tagihan.` | baris sendiri, hanya study tour |
+| `Dari daftar titik jemput paket ini.` | baris sendiri; TOMBOLNYA tetap |
+
+Yang membedakan wajib dari tidak sekarang tinggal bintang merahnya, dan itu
+memang aturan rumah: `required` berbintang, `nullable` tidak pernah.
+
+**Yang hilang bersamanya, dicatat supaya tidak lenyap diam-diam:** layar tidak
+lagi mengatakan bahwa faktur pembayaran hanya terkirim kalau alamat emailnya
+diisi, dan tidak lagi mengatakan bahwa kode pemesanan dikirim ke nomor
+WhatsApp itu. Keduanya tetap benar; yang berubah cuma layar berhenti
+mengatakannya. Kalau suatu hari admin menanyakannya, tempat yang benar untuk
+menjawab adalah halaman "Arti istilah", bukan mengembalikan baris abu-abu ke
+setiap medan.
+
+### Jarak label–kotak: cadangan dua baris bukan untuk semua label
+
+`.dk-kartu .dsb-label` memesan `min-height: calc(2 * 1.35em)` supaya sepasang
+medan sebaris tidak melorot sebelah ketika label kiri berketerangan (dua baris)
+dan label kanan tidak. Itu benar untuk barisnya — dan salah ditagihkan kepada
+kartu yang tidak punya keterangan sama sekali: labelnya satu baris, kotaknya
+tetap didorong turun satu baris penuh. Sesudah teks bantu kartu 2 dicabut,
+yang tersisa persis itu: 22px kosong di bawah tiap label.
+
+Sekarang cadangan itu digantung pada barisnya sendiri:
+
+```css
+.dk-kartu .row:has(.dsb-label > .dsb-label-ket) .dsb-label { min-height: calc(2 * 1.35em); }
+```
+
+Baris yang masih punya label berketerangan (kartu harga, kartu catatan) tetap
+sejajar; baris yang tidak, kotaknya merapat.
+
+Terukur pada pratinjau study tour: `ketDiLabel=0`, jarak label→kotak **5px** di
+1470/1280/768/390 untuk keenam medan kartu 2 (sebelumnya 5px + satu baris
+tercadang), `bedaAtasNamaWa=0` di ≥lg — pasangan Nama/WhatsApp tetap sejajar.
+Tujuh angka: 18× BERSIH (enam pratinjau × 390/768/1280). PNG 1470 dan 390
+dibuka.
+
+Empat uji ikut DIBALIK/diperbarui, bukan dihapus:
+`OrchaRombonganLengkapTest` (dulu menuntut "untuk faktur pembayaran" ADA, kini
+menuntut tidak ada dan bintangnya yang menandai), `OrchaRombonganPerJenisTest`
+(penanda study tour pindah ke placeholder), `OrchaRombonganJemputTest` (penanda
+mode daftar pindah ke tombol "Titiknya tidak ada di daftar?"), dan
+`OrchaDaftarkanTataLetakTest` (cadangan dua baris kini dijaga dalam bentuk
+berpagar `:has()`, plus larangan mengembalikannya ke semua label).

@@ -780,7 +780,26 @@ Daftarkan Rombongan || lemon
            mengunci tingginya di mana-mana membuat setiap borang ikut melar. */
         .dk-kartu .dsb-label {
             display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px;
-            line-height: 1.35; min-height: calc(2 * 1.35em); margin-bottom: 4px;
+            line-height: 1.35; margin-bottom: 5px;
+        }
+        /* Tinggi dua baris DICADANGKAN hanya pada baris yang memang memuat
+           label berketerangan.
+
+           Dulu dicadangkan di SEMUA label, supaya sepasang medan sebaris tidak
+           melorot sebelah ketika yang satu punya keterangan dan yang lain
+           tidak. Itu benar untuk barisnya, dan salah untuk kartu yang tidak
+           punya keterangan sama sekali: labelnya satu baris, kotaknya tetap
+           didorong turun satu baris penuh. Pemilik proyek 23 Des 2026, melihat
+           kartu 2 sesudah teks bantunya dicabut: "jarak label dengan inputan
+           jangan terlalu jauh" — 22px kosong yang mencadangkan baris yang
+           tidak pernah datang.
+
+           :has() memindahkan keputusannya ke barisnya sendiri. Baris yang
+           masih punya label berketerangan (kartu harga, kartu catatan) tetap
+           sejajar; baris yang tidak, kotaknya naik merapat ke labelnya. */
+        .dk-kartu .row:has(.dsb-label > .dsb-label-ket) .dsb-label,
+        .dk-kartu .row:has(.dsb-label > .text-muted) .dsb-label {
+            min-height: calc(2 * 1.35em);
         }
         /* Keterangannya MEWARISI ukuran huruf dan tinggi baris labelnya.
 
@@ -2018,8 +2037,7 @@ Daftarkan Rombongan || lemon
                                  boleh kosong membuat admin mencari paket yang
                                  tidak ada — lalu memilih yang namanya mirip. --}}
                             @if ($this->paketDibuatkan())
-                                <label class="dsb-label">Paket
-                                    <span class="dsb-label-ket">(opsional)</span></label>
+                                <label class="dsb-label">Paket</label>
 
                                 <div class="dk-kotak is-aman mb-2">
                                     <i class="bi bi-magic"></i>
@@ -2260,7 +2278,6 @@ Daftarkan Rombongan || lemon
                         <div class="col-12">
                             <label class="dsb-label">
                                 Pernah memesan sebelumnya?
-                                <span class="dsb-label-ket">(opsional — cari supaya nomornya tidak meleset)</span>
                             </label>
 
                             <div class="d-flex gap-2 flex-wrap">
@@ -2367,18 +2384,11 @@ Daftarkan Rombongan || lemon
                                 wire:model.blur="nama" maxlength="120" value="{{ $nama }}"
                                 class="dsb-isian @error('nama') is-galat @enderror"
                                 placeholder="{{ $this->contohPemesan() }}">
-                            @if ($this->jenisRombongan() === 'study_tour')
-                                {{-- Satu baris, bukan tiga.
-
-                                     Alasannya — nama guru taruh di catatan internal supaya
-                                     tagihannya tidak atas nama perorangan — benar, tetapi
-                                     tempatnya di sini, bukan di layar. Pemilik proyek 23 Des
-                                     2026: teks bantu yang menumpuk membuat layarnya justru
-                                     lebih sulit dipahami, bukan lebih mudah. --}}
-                                <div class="dsb-label-ket">
-                                    Tulis nama sekolah atau yayasannya — itu yang tercetak di tagihan.
-                                </div>
-                            @endif
+                            {{-- Dulu ada satu baris bantu di sini untuk study tour
+                                 ("tulis nama sekolahnya"). Dicabut 23 Des 2026 atas
+                                 permintaan pemilik proyek. Yang menuntunnya sekarang
+                                 contoh di dalam kotaknya — placeholder "SMA Negeri 1
+                                 Klaten" — yang dijaga OrchaRombonganPerJenisTest. --}}
                             @error('nama')
                                 <div class="dsb-galat">{{ $message }}</div>
                             @enderror
@@ -2390,7 +2400,6 @@ Daftarkan Rombongan || lemon
                                 inputmode="tel" wire:model="whatsapp" maxlength="32" value="{{ $whatsapp }}"
                                 class="dsb-isian @error('whatsapp') is-galat @enderror"
                                 placeholder="0812-3456-7890">
-                            <div class="dsb-label-ket">Kode pemesanan dan tautannya dikirim ke nomor ini.</div>
                             @error('whatsapp')
                                 <div class="dsb-galat">{{ $message }}</div>
                             @enderror
@@ -2417,16 +2426,19 @@ Daftarkan Rombongan || lemon
 
                                  inputmode="email" dipertahankan: ia cuma memilih papan
                                  ketik di tablet, bukan petunjuk bagi AutoFill. --}}
-                            {{-- Akibat kosongnya ditaruh DI KURUNG LABELNYA, bukan di
-                                 baris sendiri di bawah kotaknya.
+                            {{-- Tanpa keterangan di kurung labelnya.
 
-                                 "(opsional)" saja terbaca "tidak penting", dan faktur
-                                 pembayaran HANYA dikirim kalau alamatnya ada — pelanggan
-                                 yang tidak menerimanya menagih ke admin, yang juga tidak
-                                 tahu kenapa. Keterangannya tetap ada; yang hilang cuma
-                                 satu baris abu-abu lagi di bawah medan. --}}
-                            <label class="dsb-label" for="dk-surel">Email
-                                <span class="dsb-label-ket">(opsional — untuk faktur pembayaran)</span></label>
+                                 Pemilik proyek 23 Des 2026, melihat kartu ini utuh:
+                                 "untuk pita teks hilang kan saja supaya clean. jarak
+                                 label dengan inputan jangan terlalu jauh". Yang
+                                 membedakan wajib dari tidak di kartu ini tinggal bintang
+                                 merahnya — dan itu memang aturan rumah: required
+                                 berbintang, nullable tidak pernah.
+
+                                 Yang hilang bersamanya, dan dicatat di RENCANA supaya
+                                 tidak lenyap diam-diam: faktur pembayaran hanya terkirim
+                                 kalau alamatnya ada, dan layar tidak lagi mengatakannya. --}}
+                            <label class="dsb-label" for="dk-surel">Email</label>
                             <input type="text" inputmode="email" id="dk-surel" name="pemesan_surel" autocomplete="off"
                                 wire:model="email" maxlength="150" value="{{ $email }}"
                                 class="dsb-isian @error('email') is-galat @enderror"
@@ -2437,7 +2449,7 @@ Daftarkan Rombongan || lemon
                         </div>
 
                         <div class="col-12 col-lg-6">
-                            <label class="dsb-label">Titik jemput utama <span class="dsb-label-ket">(opsional)</span></label>
+                            <label class="dsb-label">Titik jemput utama</label>
 
                             {{-- Titik jemput paket DIPILIH, tidak diketik ulang.
 
@@ -2467,7 +2479,6 @@ Daftarkan Rombongan || lemon
                                     @endforeach
                                 </select>
                                 <div class="dsb-label-ket">
-                                    Dari daftar titik jemput paket ini.
                                     <button type="button" wire:click="ketikJemputSendiri" class="dk-tautan">
                                         Titiknya tidak ada di daftar?
                                     </button>
