@@ -1780,6 +1780,34 @@ bentuknya sendiri: DP, lalu Pelunasan).
 ```
 
 ```
+[SEDANG] daftarkan/sewa-baru/detail — tiga medan kontak saling terisi (23 Des 2026)
+  Munculkan: buka Daftarkan Rombongan di Safari, ketik di Nama pemesan
+  Terjadi:   Nomor WhatsApp dan Email ikut terisi nilai yang sama; begitu pula
+             sebaliknya dari tiap medan
+  Seharusnya: tiap medan berdiri sendiri
+  Rugi:      DATA SALAH, bukan tampilan — nomor yang tertimpa adalah nomor
+             yang dikirimi kode pemesanan dan tautan bayarnya
+  Penyebabnya BUKAN komponen: uji "mengetik satu medan pemesan tidak menyentuh
+  dua medan lainnya" hijau sejak pertama dijalankan. Yang menyalin peramban —
+  ketiga input tidak punya name, id, maupun autocomplete, jadi Safari menebak
+  ketiganya satu grup kartu kontak dan mengisinya sekaligus. Tandanya terlihat
+  di tangkapan pelapor: daftar AutoFill terbuka di medan Email, dan nilai di
+  medan WhatsApp tersorot biru — penanda isian AutoFill, bukan ketikan.
+  Sudah diperbaiki di TIGA layar sekaligus (markupnya sama persis): tiap medan
+  dapat id, name berawalan pemesan_/penyewa_, autocomplete="off", dan labelnya
+  dapat for. "off", bukan "name"/"tel"/"email": yang diketik data PELANGGAN,
+  diisi oleh ADMIN — kartu kontak admin yang tersalin ke sini jadi nomor orang
+  lain di pesanan orang lain.
+  BELUM DIVERIFIKASI DI SAFARI. Yang terbukti: tidak ada penyalinan di server,
+  dan atributnya benar-benar sampai ke HTML yang dirender (bukan cuma ada di
+  sumber Blade — penjaganya memeriksa keduanya, karena yang berbasis berkas
+  saja akan lolos hampa kalau medannya ada di cabang @if yang tidak menyala).
+  Kalau masih terjadi, langkah berikutnya mengganti type="email" jadi
+  type="text" + inputmode="email": AutoFill Safari paling kuat pada type itu.
+  Mutasi (melepas atribut medan WhatsApp) membunuh kedua penjaganya.
+```
+
+```
 [RINGAN] sewa-baru — kepala "Penyewaan tercatat" separuh kosong (23 Des 2026)
   Munculkan: simpan satu sewa, lihat kartu "Penyewaan tercatat"
   Terjadi:   dua kartu angka 262px sementara label terpanjangnya 120px —

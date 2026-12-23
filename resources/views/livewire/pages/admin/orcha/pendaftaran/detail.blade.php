@@ -1681,22 +1681,30 @@ Detail Pendaftaran || lemon
                     <div class="dsb-kartu-isi">
                         <div class="row g-3">
                             <div class="col-12 col-lg-4">
-                                <label class="dsb-label">Nama pemesan <span class="dsb-wajib">*</span></label>
-                                <input type="text" wire:model="ubah.nama"
+                                {{-- id + name + autocomplete="off": sama dengan yang dipasang di
+                                     Daftarkan Rombongan 23 Des 2026, dan karena sebab yang sama —
+                                     tanpa ketiganya Safari menebak nama/WhatsApp/email satu grup
+                                     kartu kontak dan mengisinya sekaligus. Di layar INI akibatnya
+                                     lebih mahal: yang tertimpa data pemesan yang SUDAH tersimpan. --}}
+                                <label class="dsb-label" for="pd-ubah-nama">Nama pemesan <span class="dsb-wajib">*</span></label>
+                                <input type="text" id="pd-ubah-nama" name="pemesan_ubah_nama" autocomplete="off"
+                                    wire:model="ubah.nama"
                                     class="dsb-isian @error('ubah.nama') is-galat @enderror">
                                 @error('ubah.nama')<div class="dsb-galat">{{ $message }}</div>@enderror
                             </div>
 
                             <div class="col-12 col-lg-4">
-                                <label class="dsb-label">Nomor WhatsApp <span class="dsb-wajib">*</span></label>
-                                <input type="text" inputmode="tel" wire:model="ubah.whatsapp"
+                                <label class="dsb-label" for="pd-ubah-whatsapp">Nomor WhatsApp <span class="dsb-wajib">*</span></label>
+                                <input type="text" id="pd-ubah-whatsapp" name="pemesan_ubah_whatsapp" autocomplete="off"
+                                    inputmode="tel" wire:model="ubah.whatsapp"
                                     class="dsb-isian @error('ubah.whatsapp') is-galat @enderror">
                                 @error('ubah.whatsapp')<div class="dsb-galat">{{ $message }}</div>@enderror
                             </div>
 
                             <div class="col-12 col-lg-4">
-                                <label class="dsb-label">Email</label>
-                                <input type="email" wire:model="ubah.email"
+                                <label class="dsb-label" for="pd-ubah-email">Email</label>
+                                <input type="email" id="pd-ubah-email" name="pemesan_ubah_email" autocomplete="off"
+                                    wire:model="ubah.email"
                                     class="dsb-isian @error('ubah.email') is-galat @enderror">
                                 @error('ubah.email')<div class="dsb-galat">{{ $message }}</div>@enderror
                             </div>

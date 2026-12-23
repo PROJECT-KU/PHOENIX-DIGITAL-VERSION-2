@@ -1377,8 +1377,29 @@ Daftarkan Rombongan || lemon
                         </div>
 
                         <div class="col-12 col-lg-6" data-isian="nama">
-                            <label class="dsb-label">Nama pemesan <span class="dsb-wajib">*</span></label>
-                            <input type="text" wire:model="nama" maxlength="120" value="{{ $nama }}"
+                            {{-- id + name + autocomplete="off" pada ketiga medan kontak, dan itu
+                                 BUKAN kerapian markup.
+
+                                 Dilaporkan 23 Des 2026: "saat mengetik nama pemesan di nomor
+                                 whatsapp juga ikut ke ketik ... saat ketik nomor whatsapp nama
+                                 dan email juga ikut ke ketik". Komponennya bersih — dibuktikan
+                                 uji "mengetik satu medan pemesan tidak menyentuh dua medan
+                                 lainnya" — yang menyalin peramban: tanpa name, id, maupun
+                                 autocomplete, Safari menebak ketiganya satu grup kartu kontak
+                                 dan mengisinya sekaligus dengan nilai yang sama.
+
+                                 autocomplete="off", bukan "name"/"tel"/"email": yang diketik di
+                                 sini data PELANGGAN, diisi oleh ADMIN. Kartu kontak admin yang
+                                 tersalin ke sini bukan kemudahan, melainkan nomor orang lain di
+                                 pesanan orang lain — dan nomor itulah yang dikirimi kode
+                                 pemesanan.
+
+                                 name-nya berawalan "pemesan_" supaya tidak menyerupai medan
+                                 standar mana pun; heuristik peramban berpegang pada nama itu
+                                 lebih dulu daripada pada labelnya. --}}
+                            <label class="dsb-label" for="dk-nama">Nama pemesan <span class="dsb-wajib">*</span></label>
+                            <input type="text" id="dk-nama" name="pemesan_nama" autocomplete="off"
+                                wire:model="nama" maxlength="120" value="{{ $nama }}"
                                 class="dsb-isian @error('nama') is-galat @enderror"
                                 placeholder="Panitia / guru pendamping / pemesan">
                             @error('nama')
@@ -1387,8 +1408,9 @@ Daftarkan Rombongan || lemon
                         </div>
 
                         <div class="col-12 col-lg-6" data-isian="whatsapp">
-                            <label class="dsb-label">Nomor WhatsApp <span class="dsb-wajib">*</span></label>
-                            <input type="text" wire:model="whatsapp" maxlength="32" value="{{ $whatsapp }}"
+                            <label class="dsb-label" for="dk-whatsapp">Nomor WhatsApp <span class="dsb-wajib">*</span></label>
+                            <input type="text" id="dk-whatsapp" name="pemesan_whatsapp" autocomplete="off"
+                                inputmode="tel" wire:model="whatsapp" maxlength="32" value="{{ $whatsapp }}"
                                 class="dsb-isian @error('whatsapp') is-galat @enderror"
                                 placeholder="0812-3456-7890">
                             <div class="dsb-label-ket">Kode pemesanan dan tautannya dikirim ke nomor ini.</div>
@@ -1398,8 +1420,9 @@ Daftarkan Rombongan || lemon
                         </div>
 
                         <div class="col-12 col-lg-6" data-isian="email">
-                            <label class="dsb-label">Email <span class="dsb-label-ket">(opsional)</span></label>
-                            <input type="email" wire:model="email" maxlength="150" value="{{ $email }}"
+                            <label class="dsb-label" for="dk-email">Email <span class="dsb-label-ket">(opsional)</span></label>
+                            <input type="email" id="dk-email" name="pemesan_email" autocomplete="off"
+                                wire:model="email" maxlength="150" value="{{ $email }}"
                                 class="dsb-isian @error('email') is-galat @enderror"
                                 placeholder="panitia@sekolah.sch.id">
                             {{-- "(opsional)" terbaca "tidak penting", dan akibat

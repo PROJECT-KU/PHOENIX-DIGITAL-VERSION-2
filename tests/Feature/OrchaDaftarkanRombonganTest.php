@@ -628,3 +628,57 @@ test('rombongan besar dengan angka yang sama tidak diperingatkan', function () {
 
     $layar->assertDontSee('merugi');
 });
+
+test('mengetik satu medan pemesan tidak menyentuh dua medan lainnya', function () {
+    /*
+     | Dilaporkan 23 Des 2026: "saat mengetik nama pemesan di nomor whatsapp
+     | juga ikut ke ketik, ketik di email di nomor whatsapp juga ikut ke
+     | ketik, saat ketik nomor whatsapp nama dan email juga ikut ke ketik".
+     |
+     | Uji ini memisahkan SERVER dari peramban. Kalau ia merah, penyebabnya
+     | ada di komponen — hook updated(), properti yang berbagi nama, atau
+     | wire:model yang tertukar. Kalau hijau, komponennya bersih dan yang
+     | menyalin ada di sisi peramban, dan di situlah mencarinya.
+     |
+     | Dijalankan pertama kali ia HIJAU, jadi tidak ada penyalinan di server.
+     | Tetap disimpan: ia yang menjaga agar perbaikan di sisi peramban tidak
+     | ditambal dengan menyalin nilai di komponen.
+     */
+    $k = Livewire::actingAs(adminRombongan())->test(OrchaDaftarkanRombongan::class)
+        ->set('nama', 'joko');
+
+    expect($k->get('whatsapp'))->toBe('')
+        ->and($k->get('email'))->toBe('');
+
+    $k->set('whatsapp', '08123');
+
+    expect($k->get('nama'))->toBe('joko')
+        ->and($k->get('email'))->toBe('');
+
+    $k->set('email', 'joko@gmail.com');
+
+    expect($k->get('nama'))->toBe('joko')
+        ->and($k->get('whatsapp'))->toBe('08123');
+});
+
+test('atribut pemisah medan kontak benar-benar sampai ke HTML yang dirender', function () {
+    /*
+     | Penjaga di OrchaMedanKontakTerpisahTest membaca SUMBER Blade-nya. Itu
+     | belum membuktikan atributnya sampai ke peramban: medan ini bisa saja
+     | berada di dalam cabang @if yang tidak pernah menyala, dan penjaga
+     | berbasis berkas akan tetap hijau sambil halaman sungguhan mengirim
+     | input telanjang — persis bentuk "penjaga yang lolos hampa".
+     |
+     | Yang diperbaiki: Safari menebak nama/WhatsApp/email satu grup kartu
+     | kontak dan mengisinya sekaligus. Dilaporkan 23 Des 2026.
+     */
+    $html = Livewire::actingAs(adminRombongan())->test(OrchaDaftarkanRombongan::class)->html();
+
+    foreach (['nama', 'whatsapp', 'email'] as $medan) {
+        expect($html)->toContain('id="dk-'.$medan.'"')
+            ->toContain('name="pemesan_'.$medan.'"')
+            ->toContain('for="dk-'.$medan.'"');
+    }
+
+    expect(substr_count($html, 'autocomplete="off"'))->toBeGreaterThanOrEqual(3);
+});

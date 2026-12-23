@@ -1156,27 +1156,41 @@ Catat Sewa Kendaraan || lemon
                                 <div class="dsb-kartu-isi is-tegak">
                                     <div class="row g-3">
                                         <div class="col-12">
-                                            <label class="dsb-label">Nama <span class="dsb-wajib">*</span></label>
-                                            <input type="text" class="dsb-isian" wire:model="nama" value="{{ $nama }}">
+                                            {{-- id + name + autocomplete="off": tanpa ketiganya Safari
+                                                 menebak nama/WhatsApp/email satu grup kartu kontak dan
+                                                 mengisinya sekaligus dengan nilai yang sama. Dilaporkan
+                                                 23 Des 2026 di layar Daftarkan Rombongan; bentuk
+                                                 markupnya sama persis di sini, jadi diperbaiki sekalian
+                                                 sebelum ada yang melaporkannya dua kali.
+
+                                                 "off", bukan "name"/"tel"/"email": yang diketik di sini
+                                                 data PENYEWA, diisi oleh ADMIN — kartu kontak admin yang
+                                                 tersalin ke sini jadi nomor orang lain di pesanan orang
+                                                 lain, dan ke nomor itulah tautan bayarnya dikirim. --}}
+                                            <label class="dsb-label" for="sw-nama">Nama <span class="dsb-wajib">*</span></label>
+                                            <input type="text" id="sw-nama" name="penyewa_nama" autocomplete="off"
+                                                class="dsb-isian" wire:model="nama" value="{{ $nama }}">
                                             @error('nama')<div class="dsb-galat">{{ $message }}</div>@enderror
                                         </div>
 
                                         <div class="col-12">
-                                            <label class="dsb-label">WhatsApp <span class="dsb-wajib">*</span></label>
-                                            <input type="text" class="dsb-isian" wire:model="whatsapp"
+                                            <label class="dsb-label" for="sw-whatsapp">WhatsApp <span class="dsb-wajib">*</span></label>
+                                            <input type="text" id="sw-whatsapp" name="penyewa_whatsapp" autocomplete="off"
+                                                inputmode="tel" class="dsb-isian" wire:model="whatsapp"
                                                 value="{{ $whatsapp }}" placeholder="0812-3456-7890">
                                             @error('whatsapp')<div class="dsb-galat">{{ $message }}</div>@enderror
                                         </div>
 
                                         <div class="col-12">
-                                            <label class="dsb-label">
+                                            <label class="dsb-label" for="sw-email">
                                                 Email <span class="text-muted fw-normal">(opsional)</span>
                                             </label>
                                             {{-- Opsional di sini, wajib di borang publik: penyewa
                                                  yang menelepon kerap tidak punya surel, dan menolak
                                                  pesanannya karena itu berarti kehilangan pesanan
                                                  yang sudah disepakati. --}}
-                                            <input type="email" class="dsb-isian" wire:model="email" value="{{ $email }}">
+                                            <input type="email" id="sw-email" name="penyewa_email" autocomplete="off"
+                                                class="dsb-isian" wire:model="email" value="{{ $email }}">
                                             @error('email')<div class="dsb-galat">{{ $message }}</div>@enderror
                                         </div>
 
