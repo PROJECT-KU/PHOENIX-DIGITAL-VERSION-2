@@ -1,0 +1,509 @@
+<?php
+
+use App\Livewire\Pages\Admin\Orcha\Pendaftaran\OrchaDaftarkanRombongan;
+use App\Models\EmployeeDetail;
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\User;
+use Illuminate\Support\Facades\Http;
+use Livewire\Livewire;
+
+/**
+ * Isian Daftarkan Rombongan MENGIKUTI jenis rombongannya.
+ *
+ * Permintaan pemilik proyek 23 Des 2026: "untuk inputan antara study tour,
+ * private trip dan open trip kan berbeda-beda sesuaikan — pastikan isiannya
+ * saat dipilih tabnya juga berbeda, sekarang jangan dibuat global".
+ *
+ * Yang dijaga berkas ini bukan selera tata letak, melainkan empat hal yang
+ * masing-masing salah dengan caranya sendiri kalau formulirnya seragam:
+ *
+ *  1. Pemilih RAB tergelar di tab Open Trip. Daftar yang ditawarkannya justru
+ *     RAB PRIVATE — /rab/siap-pendaftaran memang mengecualikan yang berjenis
+ *     open — jadi memilih salah satunya membuat RAB rombongan lain terpakai:
+ *     kode_pendaftaran-nya terisi, ia lenyap dari daftar siap pakai, dan
+ *     modal rombongan itu menempel di pendaftaran open trip. Penjaga Orcha
+ *     tidak menyala karena yang ditolaknya hanya RAB berjenis open.
+ *  2. "Pendamping gratis" tergelar di semua jenis, padahal guru pendamping
+ *     cuma ada di study tour. Dan dua kali bintang pada hal yang tidak perlu
+ *     membuat admin berhenti membaca petunjuk berikutnya.
+ *  3. Titik jemput selalu tergelar sebagai DAFTAR paket, sehingga study tour
+ *     — yang titiknya hampir selalu "halaman sekolah" — menuntut admin
+ *     menekan "Titiknya tidak ada di daftar?" tiap kali mendaftarkan.
+ *  4. Tab peserta selalu terbuka di Ketik, sehingga daftar empat puluh siswa
+ *     disambut empat puluh kotak kosong — dan yang membacanya menyimpulkan
+ *     memang begitu caranya, lalu mengetiknya satu per satu.
+ */
+function adminJenis(): User
+{
+    $role = Role::create(['name' => 'uji-jenis-'.uniqid(), 'description' => 'Peran uji per jenis']);
+
+    $izin = Permission::firstOrCreate(['name' => 'akses_orcha'],
+        ['display_name' => 'akses_orcha', 'group' => 'orcha', 'description' => 'uji']);
+    $role->permissions()->attach($izin->id);
+
+    $user = User::factory()->create(['role_id' => $role->id]);
+
+    EmployeeDetail::create([
+        'user_id' => $user->id, 'jabatan' => 'Admin Uji', 'nomor_rekening' => '1234567890',
+        'tanggal_lahir' => '1995-01-01', 'phone' => '081234567890', 'alamat' => 'Yogyakarta',
+    ]);
+
+    return $user->fresh();
+}
+
+/**
+ * Tiruannya BERDIRI SENDIRI di berkas ini, tidak di-require dari berkas uji
+ * lain.
+ *
+ * beforeEach milik Pest TERIKAT pada berkas yang memanggilnya: require_once
+ * membawa fungsi biasa tetapi TIDAK membawa beforeEach. Sudah pernah membuat
+ * satu berkas uji di repo ini lulus tanpa satu pun tiruan terpasang —
+ * kirimannya gagal diam-diam, assertHasNoErrors tetap hijau, dan tangkapan
+ * yang dihasilkannya berisi formulir kosong.
+ */
+beforeEach(function () {
+    config()->set('orcha.url', 'https://orcha.test/api/v1');
+    config()->set('orcha.kunci', 'kunci-uji');
+    cache()->forget('orcha.rujukan');
+    cache()->forget('orcha.rab.siap-pendaftaran');
+
+    Http::fake(function ($permintaan) {
+        if (str_contains($permintaan->url(), '/rujukan')) {
+            return Http::response(['data' => [
+                'paket_wisata' => [
+                    [
+                        'id' => 5, 'nama' => 'Study Tour Jogja', 'kategori' => 'study_tour',
+                        'tanggal_berangkat' => '2027-02-20', 'keberangkatan' => [],
+                        // Titiknya PUNYA daftar — supaya uji titik jemput
+                        // membuktikan bawaannya, bukan sekadar ketiadaan daftar.
+                        'titik_jemput' => ['Halaman sekolah', 'Terminal Jombor Jogja'],
+                        'rab' => ['kode' => 'RAB-STUDY', 'disetujui' => true, 'status_label' => 'Disetujui', 'per_keberangkatan' => false],
+                    ],
+                    [
+                        'id' => 9, 'nama' => 'Private Trip Bromo', 'kategori' => 'private_trip',
+                        'tanggal_berangkat' => null, 'keberangkatan' => [],
+                        'titik_jemput' => ['Bandara YIA'],
+                        'rab' => null,
+                    ],
+                    [
+                        // Open trip yang belum lahir dari RAB — keadaan yang
+                        // terpotret 23 Des 2026 masih menggelar pemilih RAB.
+                        'id' => 8, 'nama' => 'Open Trip Dieng', 'kategori' => 'open_trip',
+                        'tanggal_berangkat' => '2027-04-02', 'keberangkatan' => [],
+                        'titik_jemput' => ['Terminal Jombor Jogja'],
+                        'rab' => null,
+                    ],
+                    [
+                        'id' => 7, 'nama' => 'Open Trip Banyuwangi', 'kategori' => 'open_trip',
+                        'tanggal_berangkat' => '2027-03-01', 'keberangkatan' => [],
+                        'titik_jemput' => ['Terminal Jombor Jogja', 'Masjid Agung Klaten'],
+                        'rab' => ['kode' => 'RAB-OPEN', 'disetujui' => true, 'status_label' => 'Disetujui', 'per_keberangkatan' => true],
+                    ],
+                ],
+            ]]);
+        }
+
+        if (str_contains($permintaan->url(), '/rab/siap-pendaftaran')) {
+            return Http::response(['data' => [[
+                'id' => 31, 'kode' => 'RAB-2612-ABCD', 'judul' => 'Study Tour SMA 1 Jogja',
+                'jenis' => 'private', 'jenis_label' => 'Private Trip',
+                'nama_pelanggan' => 'Bu Siti', 'whatsapp' => '081234567890', 'email' => '',
+                'jumlah_peserta' => 17,
+                'tanggal_mulai' => '2027-02-20', 'tanggal_teks' => '20 Feb 2027',
+                'harga_jual' => 750_000, 'harga_modal' => 500_000, 'biaya_tetap' => 3_000_000,
+                'modal_total' => 11_500_000, 'untung' => 1_250_000,
+                'travel_package_id' => null, 'paket_nama' => null, 'paket_kategori' => null,
+            ]]]);
+        }
+
+        if (str_contains($permintaan->url(), '/pendaftaran/perkiraan')) {
+            return Http::response(['data' => [
+                'harga_satuan' => 750_000, 'harga_dari' => 'paket', 'peserta_dibayar' => 17,
+                'sebelum_potongan' => 12_750_000, 'promo_potongan' => 0,
+                'rujukan_sah' => false, 'rujukan_potongan' => 0,
+                'total' => 12_750_000,
+                // Study tour 25%, selebihnya 30% — angkanya milik Orcha.
+                'dp_persen' => 25, 'dp' => 3_187_500,
+            ]]);
+        }
+
+        return Http::response(['data' => ['kode' => 'OT-2612-X']], 201);
+    });
+});
+
+/*
+|--------------------------------------------------------------------------
+| Jenis mana yang menentukan bentuk formulir
+|--------------------------------------------------------------------------
+*/
+
+test('tab yang dipilih menentukan jenisnya selama belum ada paket terpilih', function () {
+    // Inilah keadaan yang paling sering: admin memilih tab lebih dulu, karena
+    // jenis rombongan sudah diketahuinya dari percakapan WhatsApp sebelum ia
+    // tahu paket mana yang akan dipakai.
+    $uji = Livewire::actingAs(adminJenis())->test(OrchaDaftarkanRombongan::class);
+
+    $uji->call('pilihKategori', 'open_trip');
+    expect($uji->instance()->jenisRombongan())->toBe('open_trip');
+
+    $uji->call('pilihKategori', 'study_tour');
+    expect($uji->instance()->jenisRombongan())->toBe('study_tour');
+});
+
+test('paket yang sudah dipilih MENANG atas tab yang sedang diintip', function () {
+    /*
+     | Yang akan TERSIMPAN adalah paket yang dipilih, jadi formulirnya pun
+     | harus tetap berbentuk jenis paket itu. Formulir study tour yang
+     | menyimpan private trip menanyakan hal yang salah dan menyembunyikan
+     | hal yang benar — dan admin yang mengintip tab sebelah untuk
+     | membandingkan harga tidak sedang mengganti jenis rombongannya.
+     */
+    $uji = Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '9')
+        ->call('pilihKategori', 'study_tour');
+
+    expect($uji->instance()->jenisRombongan())->toBe('private_trip');
+    // Paketnya sendiri memang tidak ikut dibuang — itu perilaku yang dijaga
+    // OrchaDaftarkanRombonganTest dan tetap berlaku.
+    $uji->assertSet('paketId', '9');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Kartu 1 — RAB tidak ditanyakan untuk open trip
+|--------------------------------------------------------------------------
+*/
+
+test('tab Open Trip tidak lagi menggelar pemilih RAB, walau paketnya belum dipilih', function () {
+    /*
+     | Cacat yang sebenarnya: pemilihnya menawarkan RAB PRIVATE, karena
+     | /rab/siap-pendaftaran mengecualikan yang berjenis open. Memilih salah
+     | satunya membuat RAB rombongan lain terpakai tanpa satu pun galat.
+     */
+    $uji = Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->call('pilihKategori', 'open_trip');
+
+    expect($uji->instance()->rabDitanya())->toBeFalse();
+
+    $isi = $uji->html();
+
+    test()->assertStringContainsString('Open trip tidak menautkan RAB ke satu rombongan', $isi);
+    test()->assertStringNotContainsString('RAB-2612-ABCD', $isi);
+});
+
+test('tab Private Trip dan Study Tour tetap menanyakan RAB', function () {
+    // Batas dari uji di atas: tanpa RAB, private trip & study tour tidak
+    // punya angka modal di mana pun.
+    $uji = Livewire::actingAs(adminJenis())->test(OrchaDaftarkanRombongan::class);
+
+    foreach (['private_trip', 'study_tour'] as $jenis) {
+        $uji->call('pilihKategori', $jenis);
+
+        expect($uji->instance()->rabDitanya())->toBeTrue();
+        test()->assertStringContainsString('RAB-2612-ABCD', $uji->html());
+    }
+});
+
+test('open trip tanpa RAB tidak lagi ditahan galat "pilih RAB"', function () {
+    /*
+     | Sebelum ini penjaganya membaca paketPerKeberangkatan(), yang menuntut
+     | paket terpilih lebih dulu — jadi menyimpan dari tab Open Trip dihentikan
+     | galat rabId, sementara kartunya mengatakan tidak ada RAB yang perlu
+     | dipilih. Layar yang menyalahkan isian yang tidak ditanyakannya.
+     */
+    Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->call('pilihKategori', 'open_trip')
+        ->set('nama', 'Pak Budi')
+        ->set('whatsapp', '081234567890')
+        ->call('simpan')
+        ->assertHasNoErrors('rabId')
+        // Paketnya memang masih wajib, dan ITU galat yang benar di sini.
+        ->assertHasErrors('paketId');
+});
+
+/*
+|--------------------------------------------------------------------------
+| RAB yang nyasar — tertaut padahal jenisnya tidak menautkan RAB
+|--------------------------------------------------------------------------
+*/
+
+test('RAB yang tertinggal saat paketnya berpindah ke open trip DISEBUT, bukan dibuang diam-diam', function () {
+    /*
+     | Urutan yang benar-benar bisa terjadi: admin memilih RAB private, lalu
+     | memilih paket open trip. Kartu RAB-nya lenyap seluruhnya — ia memang
+     | disembunyikan untuk open trip — sementara rabId tetap ikut terkirim.
+     | Akibatnya RAB rombongan lain terhitung terpakai: kode_pendaftaran-nya
+     | terisi, ia hilang dari daftar RAB siap pakai, dan modal rombongan
+     | private menempel di pendaftaran open trip.
+     */
+    $uji = Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('rabId', '31')
+        ->set('paketId', '7');
+
+    expect($uji->instance()->rabNyasar())->toBeTrue();
+    test()->assertStringContainsString('Masih ada RAB tertaut', $uji->html());
+});
+
+test('menyimpan dengan RAB nyasar DITAHAN sebelum satu pun baris dibuat', function () {
+    $uji = Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('rabId', '31')
+        ->set('paketId', '7')
+        ->set('nama', 'Pak Budi')
+        ->set('whatsapp', '081234567890')
+        ->call('simpan')
+        ->assertHasErrors('rabId');
+
+    // Tidak ada satu pun POST /pendaftaran yang terkirim.
+    $terkirim = collect(Http::recorded())
+        ->map(fn ($pasang) => $pasang[0])
+        ->filter(fn ($p) => $p->method() === 'POST' && str_ends_with($p->url(), '/pendaftaran'));
+
+    expect($terkirim)->toHaveCount(0);
+});
+
+test('melepas RAB nyasar mengembalikan angka ke paketnya, bukan menguncinya manual', function () {
+    /*
+     | Bedanya dengan lepasRab() biasa, dan bedanya penting. lepasRab()
+     | menyerahkan ketiga angka kepada admin — orang yang menekannya memang
+     | menyatakan rombongan ini berbeda dari RAB-nya. Di sini sebaliknya: yang
+     | dilepas adalah RAB yang tidak pernah berhak ada, dan angka yang sah
+     | untuk pendaftaran open trip adalah angka PAKETNYA. Dibiarkan manual,
+     | harga RAB rombongan lain tertinggal di kotaknya lalu tersimpan.
+     */
+    Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('rabId', '31')
+        ->set('paketId', '7')
+        ->call('lepasRabNyasar')
+        ->assertSet('rabId', '')
+        ->assertSet('angkaManual', false);
+});
+
+/*
+|--------------------------------------------------------------------------
+| Kartu 4 — pendamping gratis
+|--------------------------------------------------------------------------
+*/
+
+test('pendamping gratis tergelar sendiri HANYA untuk study tour', function () {
+    $uji = Livewire::actingAs(adminJenis())->test(OrchaDaftarkanRombongan::class);
+
+    $uji->call('pilihKategori', 'study_tour');
+    expect($uji->instance()->pendampingDitanya())->toBeTrue();
+    test()->assertStringContainsString('Guru pendamping gratis', $uji->html());
+
+    $uji->call('pilihKategori', 'open_trip');
+    expect($uji->instance()->pendampingDitanya())->toBeFalse();
+    test()->assertStringContainsString('Ada peserta yang tidak ditagih?', $uji->html());
+});
+
+test('pintu pembukanya benar-benar menggelar isiannya', function () {
+    /*
+     | Disembunyikan sama sekali akan salah: panitia kantor yang ikut tanpa
+     | dibayar itu nyata, dan tanpa pintu ini satu-satunya cara menyatakannya
+     | adalah MENURUNKAN jumlah peserta — yang membuat orangnya hilang dari
+     | kursi bus, manifes, dan riwayat kesehatan sekaligus.
+     */
+    $uji = Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->call('pilihKategori', 'private_trip')
+        ->call('bukaPendamping');
+
+    expect($uji->instance()->pendampingDitanya())->toBeTrue();
+    test()->assertStringContainsString('Peserta gratis', $uji->html());
+});
+
+test('isian yang BERISI tidak pernah disembunyikan', function () {
+    /*
+     | Medan tersembunyi yang berisi tetap ikut terkirim. "2 orang tidak
+     | ditagih" yang tak pernah terlihat adalah tagihan yang salah tanpa sebab
+     | yang bisa ditunjuk admin — dan di sini keadaannya mudah terjadi: draf
+     | dipulihkan, atau jenisnya berpindah setelah angkanya diisi.
+     */
+    $uji = Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->call('pilihKategori', 'study_tour')
+        ->set('pendampingGratis', 2)
+        ->call('pilihKategori', 'open_trip');
+
+    expect($uji->instance()->pendampingDitanya())->toBeTrue();
+});
+
+/*
+|--------------------------------------------------------------------------
+| Kartu 2 — titik jemput
+|--------------------------------------------------------------------------
+*/
+
+test('study tour mengetik titiknya walau paketnya punya daftar', function () {
+    // Titik study tour dirundingkan per rombongan ("halaman sekolah"), dan
+    // bawaan daftar memaksa admin menekan pintu keluarnya tiap kali.
+    $uji = Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '5');
+
+    expect($uji->instance()->modeJemput())->toBe('ketik');
+    test()->assertStringContainsString('placeholder="Halaman sekolah"', $uji->html());
+});
+
+test('open trip tetap MEMILIH dari daftar titik paketnya', function () {
+    /*
+     | Batas dari uji di atas, dan alasannya diukur di lapangan: nama titik
+     | itulah yang mengelompokkan peserta jadi daftar jemput sopir. Diketik
+     | ulang, "Terminal Jombor" dan "Terminal Jombor Jogja" jadi dua kelompok
+     | — satu pesertanya berdiri sendirian, dan yang menemukannya sopir pagi
+     | itu di jalan.
+     */
+    $uji = Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '7');
+
+    expect($uji->instance()->modeJemput())->toBe('daftar');
+    test()->assertStringContainsString('Dari daftar titik jemput paket ini', $uji->html());
+});
+
+test('pilihan admin tetap menang atas bawaan jenisnya', function () {
+    $uji = Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '5')
+        ->call('pakaiDaftarJemput');
+
+    expect($uji->instance()->modeJemput())->toBe('daftar');
+
+    $uji->call('ketikJemputSendiri');
+    expect($uji->instance()->modeJemput())->toBe('ketik');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Kartu 4 — cara mengisi peserta
+|--------------------------------------------------------------------------
+*/
+
+test('study tour terbuka di tab Tempel, jenis lain di tab Ketik', function () {
+    $uji = Livewire::actingAs(adminJenis())->test(OrchaDaftarkanRombongan::class);
+
+    $uji->call('pilihKategori', 'study_tour');
+    expect($uji->instance()->caraAktif())->toBe('tempel');
+    test()->assertStringContainsString('Tempel daftar peserta', $uji->html());
+
+    $uji->call('pilihKategori', 'private_trip');
+    expect($uji->instance()->caraAktif())->toBe('ketik');
+    test()->assertStringContainsString('Tambah baris', $uji->html());
+});
+
+test('tempelan study tour TETAP mengembalikan layar ke daftar barisnya', function () {
+    /*
+     | Cacat yang lahir dari bawaan baru itu sendiri, dan tertangkap sebelum
+     | sempat dikirim: tempel() dulu menyetel caraPeserta langsung, sehingga
+     | bawaan "tempel" milik study tour tetap menang — empat puluh nama yang
+     | baru ditempel tidak terlihat satu pun, dan yang membacanya
+     | menempelkannya lagi. Persis kerusakan yang dicegah tempel() dulu, dalam
+     | bentuk yang baru.
+     */
+    $uji = Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->call('pilihKategori', 'study_tour')
+        ->call('tempel', "Budi Santoso\nSari Dewi");
+
+    expect($uji->instance()->caraAktif())->toBe('ketik');
+    $uji->assertSet('jumlahPeserta', 2);
+    test()->assertStringContainsString('Budi Santoso', $uji->html());
+});
+
+/*
+|--------------------------------------------------------------------------
+| Label, contoh, dan DP
+|--------------------------------------------------------------------------
+*/
+
+test('judul kartu harga menyebut yang sebenarnya terjadi di sana', function () {
+    // "Rundingan" di atas harga yang sudah tayang di website mengundang admin
+    // mengubahnya; harga open trip sudah dibaca pelanggan.
+    $uji = Livewire::actingAs(adminJenis())->test(OrchaDaftarkanRombongan::class);
+
+    $uji->call('pilihKategori', 'open_trip');
+    expect($uji->instance()->judulHarga())->toBe('Harga kursi');
+
+    $uji->call('pilihKategori', 'private_trip');
+    expect($uji->instance()->judulHarga())->toBe('Harga rundingan');
+});
+
+test('contoh nama pemesan study tour menuntun ke nama SEKOLAH', function () {
+    /*
+     | Yang ditagih dan yang namanya tercetak di surat konfirmasi adalah
+     | sekolahnya. Contoh "panitia / guru pendamping" menuntun admin mengetik
+     | nama orang — lalu invoice atas nama Bu Sri, dan bendahara sekolah
+     | menolaknya.
+     */
+    $isi = Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->call('pilihKategori', 'study_tour')
+        ->html();
+
+    test()->assertStringContainsString('placeholder="SMA Negeri 1 Klaten"', $isi);
+    test()->assertStringContainsString('Tulis nama sekolah atau yayasannya', $isi);
+});
+
+test('DP disebut dengan persen dari Orcha, bukan dihitung ulang di lemon', function () {
+    /*
+     | Study tour 25%, selebihnya 30% — dan angkanya datang dari
+     | /pendaftaran/perkiraan, yang membacanya dari config Orcha yang sama
+     | dengan yang nanti benar-benar menagih. Dihitung ulang di sini, dua
+     | sumber untuk satu angka suatu hari berselisih; yang pertama tahu
+     | pelanggan, saat nominal yang dibacakan admin di telepon ternyata bukan
+     | nominal yang muncul di tagihan.
+     */
+    $uji = Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '5')
+        ->set('jumlahPeserta', 17);
+
+    expect($uji->instance()->dpPersen())->toBe(25);
+    expect($uji->instance()->dpNominal())->toBe(3_187_500);
+
+    test()->assertStringContainsString('DP 25%', $uji->html());
+    test()->assertStringContainsString('Rp 3.187.500', $uji->html());
+});
+
+test('paket open trip yang BELUM lahir dari RAB pun tidak menggelar pemilih RAB', function () {
+    /*
+     | Terpotret 23 Des 2026 di pratinjau, bukan ditemukan uji: syarat lamanya
+     | hanya membaca per_keberangkatan di RAB paketnya, dan paket yang tidak
+     | punya RAB sama sekali membuatnya terbaca FALSE. Pemilih RAB lalu
+     | tergelar lengkap dengan daftar RAB private di dalamnya — justru di
+     | tempat yang paling tidak boleh menautkannya.
+     |
+     | Tujuh angka kerapian melaporkan BERSIH untuk halaman itu. Yang
+     | menemukannya mata, di PNG-nya.
+     */
+    $uji = Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '8');
+
+    expect($uji->instance()->rabDitanya())->toBeFalse();
+
+    $isi = $uji->html();
+
+    // Keterangan UMUM yang dipakai: paket ini memang belum punya RAB, jadi
+    // kalimat "RAB-nya menghitung seluruh keberangkatannya" akan bercerita
+    // tentang RAB yang tidak ada — dan admin lalu mencarinya di Keuangan Trip.
+    test()->assertStringContainsString('Open trip tidak menautkan RAB ke satu rombongan', $isi);
+    test()->assertStringNotContainsString('RAB-2612-ABCD', $isi);
+});
+
+test('paket PRIVATE yang belum lahir dari RAB tetap menanyakan RAB', function () {
+    // Batasnya: yang dilonggarkan hanya open trip. Private trip tanpa RAB
+    // tetap tidak punya angka modal di mana pun.
+    $uji = Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '9');
+
+    expect($uji->instance()->rabDitanya())->toBeTrue();
+});

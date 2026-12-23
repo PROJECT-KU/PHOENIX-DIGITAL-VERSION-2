@@ -1073,22 +1073,68 @@ Daftarkan Rombongan || lemon
 
                          Jadi yang ditampilkan di sini bukan pemilih, melainkan
                          keterangan bahwa memang tidak ada yang perlu dipilih. --}}
-                    @php
-                        $rabPerKeberangkatan = $this->paketPerKeberangkatan();
-                    @endphp
+                    {{-- Ditanyakan atau tidak, diputuskan SEBELUM paket dipilih juga.
 
-                    @if ($rabPerKeberangkatan)
+                         Dulu syaratnya paketPerKeberangkatan(), yang membaca RAB di
+                         belakang paket — jadi selama paketnya belum dipilih, pemilih
+                         RAB tetap tergelar lengkap dengan bintang merahnya, termasuk
+                         di tab Open Trip. Dan yang ditawarkannya justru RAB PRIVATE:
+                         /rab/siap-pendaftaran memang mengecualikan yang berjenis open.
+                         Memilih salah satunya membuat RAB rombongan lain terpakai.
+
+                         Begitu paketnya dipilih, yang memutuskan kembali RAB di
+                         belakang paket itu — bukan kategorinya. Lihat rabDitanya(). --}}
+                    @if (! $this->rabDitanya())
                         <div class="dk-kotak is-aman">
                             <i class="bi bi-check2-circle"></i>
                             <span>
-                                <strong>Paket ini open trip — tidak ada RAB yang perlu dipilih.</strong>
-                                <strong>{{ $rabPaket['kode'] ?? 'RAB-nya' }}</strong> menghitung seluruh
-                                keberangkatannya, bukan satu rombongan. Rombongan ini otomatis ikut
-                                terhitung di Keuangan Trip lewat paket dan tanggal berangkatnya.
-                                Ketiga angka uang di kartu 3 diambil dari RAB itu; boleh diambil alih
-                                kalau rombongan ini memang disepakati berbeda.
+                                {{-- Teks terperinci hanya kalau paketnya MEMANG punya RAB.
+                                     Dipakai pada paket yang belum lahir dari RAB, kalimat
+                                     "RAB-nya menghitung seluruh keberangkatannya" bercerita
+                                     tentang RAB yang tidak ada — dan admin lalu mencarinya
+                                     di Keuangan Trip. --}}
+                                @if ($paketId !== '' && $rabPaket !== [])
+                                    <strong>Paket ini open trip — tidak ada RAB yang perlu dipilih.</strong>
+                                    <strong>{{ $rabPaket['kode'] ?? 'RAB-nya' }}</strong> menghitung seluruh
+                                    keberangkatannya, bukan satu rombongan. Rombongan ini otomatis ikut
+                                    terhitung di Keuangan Trip lewat paket dan tanggal berangkatnya.
+                                    Ketiga angka uang di kartu 3 diambil dari RAB itu; boleh diambil alih
+                                    kalau rombongan ini memang disepakati berbeda.
+                                @else
+                                    <strong>Open trip tidak menautkan RAB ke satu rombongan.</strong>
+                                    RAB open trip menghitung SELURUH keberangkatan — satu bus, satu hotel,
+                                    satu tour leader — sementara pendaftarnya banyak dan tidak saling kenal.
+                                    Rombongan ini tetap terhitung di Keuangan Trip lewat paket dan tanggal
+                                    berangkatnya, jadi lanjut saja ke kartu 2.
+                                @endif
                             </span>
                         </div>
+
+                        {{-- RAB yang masih tertaut padahal kartunya sudah tidak
+                             menanyakannya: DISEBUT, bukan dibuang diam-diam.
+
+                             Terjadi tanpa satu pun tanda sebelum ini — admin memilih RAB
+                             private, lalu memilih paket open trip, dan kartu ini lenyap
+                             seluruhnya sementara rabId tetap ikut terkirim. Dibuang
+                             sendiri pun salah: yang dipilih admin tidak boleh hilang
+                             tanpa ia tahu, karena mungkin justru paketnya yang keliru. --}}
+                        @if ($this->rabNyasar())
+                            <div class="dk-kotak is-bahaya mt-2">
+                                <i class="bi bi-exclamation-octagon"></i>
+                                <span>
+                                    <strong>Masih ada RAB tertaut:
+                                    {{ $rabTerpilih['kode'] ?? 'RAB-nya' }}.</strong>
+                                    Ia dipilih sebelum jenisnya berpindah ke open trip. Ikut tersimpan,
+                                    RAB itu terhitung terpakai rombongan ini — hilang dari daftar RAB
+                                    siap pakai, dengan modal rombongan lain menempel di pendaftaran ini.
+                                    Lepas dulu, atau kembalikan paketnya kalau justru paketnya yang
+                                    keliru.
+                                    <button type="button" wire:click="lepasRabNyasar" class="dk-tautan">
+                                        Lepas RAB sekarang
+                                    </button>
+                                </span>
+                            </div>
+                        @endif
                     @else
 
                     <div class="row g-3">
@@ -1487,7 +1533,12 @@ Daftarkan Rombongan || lemon
                                         <span>
                                             Paket ini dirakit dari <strong>{{ $rabPaket['kode'] }}</strong>, dan
                                             RAB itu statusnya masih
-                                            <strong>{{ $rabPaket['status_label'] }}</strong> — belum disepakati
+                                            {{-- Dibaca dengan ??, bukan langsung: kunci yang tidak
+                                                 ada mati dengan "Undefined array key" dan SELURUH
+                                                 layar jadi putih, bukan satu baris yang hilang.
+                                                 Jebakan yang sama sudah dua kali menggigit layar
+                                                 ini — pada hasilPemesan dan pada kategori paket. --}}
+                                            <strong>{{ $rabPaket['status_label'] ?? 'belum disetujui' }}</strong> — belum disepakati
                                             siapa pun. Angkanya masih boleh berubah.
                                         </span>
                                     </div>
@@ -1495,7 +1546,7 @@ Daftarkan Rombongan || lemon
                                     <div class="dsb-label-ket">
                                         <i class="bi bi-check2-circle text-success"></i>
                                         Paket ini dirakit dari <strong>{{ $rabPaket['kode'] }}</strong>
-                                        ({{ $rabPaket['status_label'] }}).
+                                        ({{ $rabPaket['status_label'] ?? 'belum disetujui' }}).
                                     </div>
                                 @endif
                             @endif
@@ -1674,10 +1725,23 @@ Daftarkan Rombongan || lemon
                                  standar mana pun; heuristik peramban berpegang pada nama itu
                                  lebih dulu daripada pada labelnya. --}}
                             <label class="dsb-label" for="dk-nama">Nama pemesan <span class="dsb-wajib">*</span></label>
+                            {{-- Contohnya mengikuti jenisnya, karena yang diminta memang
+                                 berbeda. Study tour: yang ditagih dan yang namanya tercetak
+                                 di surat konfirmasi adalah SEKOLAHNYA, sementara contoh
+                                 "panitia / guru pendamping" menuntun admin mengetik nama
+                                 orang — lalu invoice atas nama Bu Sri, dan bendahara
+                                 sekolah menolaknya. --}}
                             <input type="text" id="dk-nama" name="pemesan_nama" autocomplete="off"
                                 wire:model="nama" maxlength="120" value="{{ $nama }}"
                                 class="dsb-isian @error('nama') is-galat @enderror"
-                                placeholder="Panitia / guru pendamping / pemesan">
+                                placeholder="{{ $this->contohPemesan() }}">
+                            @if ($this->jenisRombongan() === 'study_tour')
+                                <div class="dsb-label-ket">
+                                    Tulis nama sekolah atau yayasannya — itu yang tercetak di surat
+                                    konfirmasi dan tagihan. Nama guru yang dihubungi taruh di catatan
+                                    internal, supaya tagihannya tidak atas nama perorangan.
+                                </div>
+                            @endif
                             @error('nama')
                                 <div class="dsb-galat">{{ $message }}</div>
                             @enderror
@@ -1751,7 +1815,14 @@ Daftarkan Rombongan || lemon
                                  Ketikan bebas TIDAK dicabut: private trip & study tour
                                  titiknya memang dirundingkan per rombongan, dan open
                                  trip pun kadang menambah titik dadakan. --}}
-                            @if ($titikPaket !== [] && ! $jemputKetik)
+                            {{-- Bawaannya mengikuti JENIS, bukan seragam.
+
+                                 Dulu daftarnya selalu jadi bawaan begitu paketnya punya
+                                 titik — jadi study tour, yang titiknya hampir selalu
+                                 "halaman sekolah", memaksa admin menekan "Titiknya tidak
+                                 ada di daftar?" tiap kali mendaftarkan rombongan. Lihat
+                                 modeJemput(); pilihan admin tetap menang atas bawaan. --}}
+                            @if ($this->modeJemput() === 'daftar')
                                 <select wire:model.live="titikJemput" class="dsb-isian">
                                     <option value="" @selected($titikJemput === '')>Belum ditentukan</option>
                                     @foreach ($titikPaket as $titik)
@@ -1767,7 +1838,7 @@ Daftarkan Rombongan || lemon
                             @else
                                 <input type="text" wire:model="titikJemput" maxlength="191" value="{{ $titikJemput }}"
                                     @if ($titikPaket !== []) list="dk-titik-jemput" @endif
-                                    class="dsb-isian" placeholder="Halaman sekolah">
+                                    class="dsb-isian" placeholder="{{ $this->contohJemput() }}">
                                 <div class="dsb-label-ket">
                                     Dipakai sebagai titik bawaan tiap peserta.
                                     @if ($titikPaket !== [])
@@ -1800,7 +1871,12 @@ Daftarkan Rombongan || lemon
                         <div class="dsb-kartu-kepala-kiri">
                             <span class="dsb-ikon is-kecil" style="--c: #0f766e"><span class="dk-nomor">3</span></span>
                             <div>
-                                <h2 class="dsb-kartu-judul">Harga rundingan</h2>
+                                {{-- Judulnya mengikuti jenisnya: private trip & study tour
+                                     harganya memang sedang DIRUNDINGKAN sambil menelepon,
+                                     sedangkan harga open trip sudah tayang di website dan
+                                     sudah dibaca pelanggan. "Rundingan" di atas harga yang
+                                     sudah tayang mengundang admin mengubahnya. --}}
+                                <h2 class="dsb-kartu-judul">{{ $this->judulHarga() }}</h2>
                                 {{-- Keterangannya BERGANTI mengikuti sumber angkanya.
 
                                      Isian yang mati tanpa penjelasan terbaca sebagai
@@ -2159,8 +2235,20 @@ Daftarkan Rombongan || lemon
                         </div>
                     </div>
 
+                    @php
+                        /*
+                         | Lebar kolomnya IKUT berubah saat pendamping gratis tidak
+                         | ditanyakan. Dua isian yang tetap col-lg-4 menyisakan lubang
+                         | selebar sepertiga kartu, dan lubang di tengah formulir
+                         | terbaca sebagai sesuatu yang belum selesai dimuat — persis
+                         | cacat yang dulu melahirkan kotak Total tagihan di sini.
+                         */
+                        $pendampingDitanya = $this->pendampingDitanya();
+                        $kolomPeserta = $pendampingDitanya ? 'col-lg-4' : 'col-lg-6';
+                    @endphp
+
                     <div class="row g-3 mb-3">
-                        <div class="col-12 col-lg-4">
+                        <div class="col-12 {{ $kolomPeserta }}">
                             <label class="dsb-label" data-isian="jumlahPeserta">Jumlah peserta <span class="dsb-wajib">*</span></label>
                             {{-- value= ditulis meski nilainya sudah diikat wire:model.
 
@@ -2208,11 +2296,43 @@ Daftarkan Rombongan || lemon
                                     </div>
                                 @endif
                             @endif
+
+                            {{-- Pintu ke pendamping gratis untuk jenis yang tidak
+                                 menggelarnya. Ditaruh DI SINI, menempel pada angka yang
+                                 dikoreksinya: "berapa orang berangkat" dan "berapa yang
+                                 tidak ditagih" adalah dua jawaban atas satu pertanyaan
+                                 yang sama, dan tautan yang berdiri jauh dari angkanya
+                                 tidak akan ditemukan oleh yang sedang mengisinya. --}}
+                            @if (! $pendampingDitanya)
+                                <div class="dsb-label-ket">
+                                    <button type="button" wire:click="bukaPendamping" class="dk-tautan">
+                                        Ada peserta yang tidak ditagih?
+                                    </button>
+                                </div>
+                            @endif
                         </div>
 
+                        {{-- Pendamping gratis: TERGELAR untuk study tour, di balik
+                             tautan untuk jenis lain.
+
+                             Di study tour guru pendamping memang selalu ada, jadi
+                             pertanyaannya wajar tergelar. Private trip dan open trip
+                             tidak dicabut haknya — panitia kantor yang ikut tanpa
+                             dibayar itu nyata, dan tanpa pintunya satu-satunya cara
+                             menyatakannya adalah MENURUNKAN jumlah peserta, yang
+                             membuat orangnya hilang dari kursi bus, manifes, dan
+                             riwayat kesehatan sekaligus.
+
+                             Tetap tergelar kalau angkanya sudah terisi: medan
+                             tersembunyi yang berisi tetap ikut terkirim, dan "2 orang
+                             tidak ditagih" yang tak pernah terlihat adalah tagihan
+                             salah tanpa sebab yang bisa ditunjuk. Lihat
+                             pendampingDitanya(). --}}
+                        @if ($pendampingDitanya)
                         <div class="col-12 col-lg-4">
                             <label class="dsb-label">
-                                Pendamping gratis <span class="dsb-label-ket">(opsional)</span>
+                                {{ $this->jenisRombongan() === 'study_tour' ? 'Guru pendamping gratis' : 'Peserta gratis' }}
+                                <span class="dsb-label-ket">(opsional)</span>
                             </label>
                             <input type="number" min="0" wire:model.live="pendampingGratis"
                                 value="{{ $pendampingGratis }}"
@@ -2229,13 +2349,17 @@ Daftarkan Rombongan || lemon
                                     {{ $jumlahPeserta }} berangkat, {{ (int) $jumlahPeserta - (int) $pendampingGratis }} ditagih
                                 </div>
                             @else
-                                <div class="dsb-label-ket">Guru pendamping tetap dapat kursi dan masuk manifes.</div>
+                                <div class="dsb-label-ket">
+                                    {{ $this->jenisRombongan() === 'study_tour' ? 'Guru pendamping' : 'Yang gratis' }}
+                                    tetap dapat kursi dan masuk manifes.
+                                </div>
                             @endif
 
                             @error('pendampingGratis')
                                 <div class="dsb-galat">{{ $message }}</div>
                             @enderror
                         </div>
+                        @endif
 
                         {{-- Kolom ketiga TIDAK dibiarkan menganga.
 
@@ -2248,7 +2372,7 @@ Daftarkan Rombongan || lemon
                              merundingkan harga per orang dengan sekolah — dan
                              menghitungnya sendiri di kepala itulah yang paling sering
                              meleset. --}}
-                        <div class="col-12 col-lg-4">
+                        <div class="col-12 {{ $kolomPeserta }}">
                             <label class="dsb-label">Total tagihan</label>
 
                             @php $total = $this->totalTagihan(); @endphp
@@ -2306,6 +2430,26 @@ Daftarkan Rombongan || lemon
                                     <span class="d-block">sudah ikut dikurangkan dari total di atas.</span>
                                 </div>
                             @endif
+
+                            {{-- DP-nya BERBEDA menurut jenis: study tour 25%, selebihnya
+                                 30%. Angkanya tidak dihitung di sini dan tidak disalin —
+                                 ia datang dari /pendaftaran/perkiraan, yang membacanya
+                                 dari config Orcha yang sama dengan yang nanti benar-benar
+                                 menagih. Dua sumber untuk satu angka suatu hari
+                                 berselisih, dan yang satu pasti tertinggal.
+
+                                 Disebut di sini karena inilah angka yang dibacakan admin
+                                 ke sekolah di telepon. Tanpa itu ia menghitung 30% dari
+                                 total di atas dengan kalkulator, lalu menyebut nominal
+                                 yang lebih besar daripada yang ditagihkan sistem. --}}
+                            @if ($this->dpPersen() !== null && 0 < $this->dpNominal())
+                                <div class="dsb-label-ket mt-1">
+                                    <i class="bi bi-wallet2"></i>
+                                    DP {{ $this->dpPersen() }}% —
+                                    <strong>Rp {{ number_format($this->dpNominal(), 0, ',', '.') }}</strong>,
+                                    sisanya saat pelunasan.
+                                </div>
+                            @endif
                         </div>
 
                         {{-- Tiga cara mengisi peserta, SATU yang tergelar.
@@ -2320,24 +2464,39 @@ Daftarkan Rombongan || lemon
                              yang cuma disembunyikan tetap mengirimkan isinya, dan
                              daftar tempelan yang tertinggal di tab lain ikut terkirim
                              tanpa pernah terlihat. --}}
+                        {{-- Yang TERBUKA bawaannya mengikuti jenis rombongan.
+
+                             Study tour terbuka di Tempel: daftar empat puluh siswa
+                             datang sebagai satu blok teks dari WhatsApp atau satu kolom
+                             dari Excel, tidak pernah diketik satu-satu. Terbuka di
+                             Ketik, yang tergelar lebih dulu adalah empat puluh kotak
+                             kosong — dan yang membacanya menyimpulkan memang begitu
+                             caranya, lalu mengetiknya.
+
+                             $set diganti pilihCara(): tanpa penanda "sudah dipilih
+                             sendiri", tabnya akan melompat kembali ke bawaan jenisnya
+                             pada penggambaran berikutnya dan membuang teks yang sedang
+                             ditempel. --}}
+                        @php $caraAktif = $this->caraAktif(); @endphp
+
                         <div class="col-12">
                             <div class="dk-tab">
-                                <button type="button" wire:click="$set('caraPeserta', 'ketik')"
-                                    class="{{ $caraPeserta === 'ketik' ? 'is-aktif' : '' }}">
+                                <button type="button" wire:click="pilihCara('ketik')"
+                                    class="{{ $caraAktif === 'ketik' ? 'is-aktif' : '' }}">
                                     <i class="bi bi-pencil"></i> Ketik satu-satu
                                 </button>
-                                <button type="button" wire:click="$set('caraPeserta', 'tempel')"
-                                    class="{{ $caraPeserta === 'tempel' ? 'is-aktif' : '' }}">
+                                <button type="button" wire:click="pilihCara('tempel')"
+                                    class="{{ $caraAktif === 'tempel' ? 'is-aktif' : '' }}">
                                     <i class="bi bi-clipboard"></i> Tempel dari WhatsApp
                                 </button>
-                                <button type="button" wire:click="$set('caraPeserta', 'berkas')"
-                                    class="{{ $caraPeserta === 'berkas' ? 'is-aktif' : '' }}">
+                                <button type="button" wire:click="pilihCara('berkas')"
+                                    class="{{ $caraAktif === 'berkas' ? 'is-aktif' : '' }}">
                                     <i class="bi bi-file-earmark-spreadsheet"></i> Unggah berkas
                                 </button>
                             </div>
                         </div>
 
-                        @if ($caraPeserta === 'tempel')
+                        @if ($caraAktif === 'tempel')
                         <div class="col-12">
                             {{-- Tempel daftar dari WhatsApp.
 
@@ -2369,7 +2528,7 @@ Daftarkan Rombongan || lemon
                         </div>
                         @endif
 
-                        @if ($caraPeserta === 'berkas')
+                        @if ($caraAktif === 'berkas')
                         {{-- Unggah berkas, sejajar dengan kotak tempelan.
 
                              Daftar study tour biasanya sudah berbentuk berkas sejak
@@ -2426,7 +2585,7 @@ Daftarkan Rombongan || lemon
                         @endif
                     </div>
 
-                    @if ($caraPeserta === 'ketik')
+                    @if ($caraAktif === 'ketik')
                     <div class="orcha-baris-peserta mb-2 text-muted small fw-semibold d-none d-md-grid">
                         <div>#</div>
                         <div>Nama peserta</div>

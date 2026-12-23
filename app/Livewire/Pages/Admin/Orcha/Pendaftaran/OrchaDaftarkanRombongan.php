@@ -60,6 +60,37 @@ class OrchaDaftarkanRombongan extends Component
     public string $kategoriTab = '';
 
     /**
+     * Admin meminta sendiri kotak "pendamping gratis" dibuka.
+     *
+     * Medannya hanya tergelar untuk study tour — di sanalah guru pendamping
+     * memang selalu ada. Private trip dan open trip tidak dicabut haknya:
+     * panitia kantor yang ikut tanpa dibayar itu nyata, dan tanpa pintu ini
+     * satu-satunya cara menyatakannya adalah MENURUNKAN jumlah peserta —
+     * persis kerusakan yang membuat medan ini lahir, karena orangnya lalu
+     * hilang dari kursi bus, manifes, dan riwayat kesehatan sekaligus.
+     */
+    public bool $pendampingTampil = false;
+
+    /**
+     * Admin meminta sendiri daftar titik jemput paket, bukan kotak ketik.
+     *
+     * Pasangan dari $jemputKetik, dan keduanya memang dibutuhkan: tanpa
+     * penanda kedua ini "belum memilih apa-apa" tidak bisa dibedakan dari
+     * "sudah memilih daftarnya", sehingga bawaan per jenis akan menimpa
+     * pilihan admin pada penggambaran berikutnya.
+     */
+    public bool $jemputDaftar = false;
+
+    /**
+     * Admin sudah menentukan sendiri cara mengisi peserta.
+     *
+     * Sebelum ia menentukan, tabnya mengikuti jenis rombongan — lihat
+     * caraAktif(). Sesudah, pilihannya menang; tab yang melompat kembali ke
+     * bawaan saat jenisnya berubah membuang teks yang sedang ditempel.
+     */
+    public bool $caraDipilih = false;
+
+    /**
      * Rombongan mana yang diikuti — bukan sekadar paketnya.
      *
      * Tanpa ini, Orcha menaruh rombongan di keberangkatan TERDEKAT milik
@@ -943,8 +974,15 @@ class OrchaDaftarkanRombongan extends Component
          | dikosongkan — dan yang membacanya menyimpulkan tempelannya gagal,
          | lalu menempelkannya lagi. Nama-namanya ada; cuma di panel yang
          | sedang tidak tergelar.
+         |
+         | Lewat pilihCara(), BUKAN dengan menyetel caraPeserta langsung.
+         | Study tour bawaannya tab Tempel, dan bawaan itu menang selama
+         | belum ada yang dipilih sendiri — jadi caraPeserta yang disetel di
+         | sini akan diabaikan caraAktif(), dan empat puluh nama yang baru
+         | ditempel tetap tidak terlihat satu pun. Persis kerusakan yang
+         | hendak dicegah komentar di atas, dalam bentuk yang baru.
          */
-        $this->caraPeserta = 'ketik';
+        $this->pilihCara('ketik');
 
         $this->pakaiDaftar($this->uraikanTempelan($teks));
     }
@@ -963,8 +1001,9 @@ class OrchaDaftarkanRombongan extends Component
     public function updatedBerkasPeserta(): void
     {
         // Alasan yang sama dengan tempel(): hasil bacaannya ada di tab
-        // baris, bukan di pengunggahnya.
-        $this->caraPeserta = 'ketik';
+        // baris, bukan di pengunggahnya — dan lewat pilihCara() dengan alasan
+        // yang sama pula, supaya bawaan jenis tidak menimpanya.
+        $this->pilihCara('ketik');
 
         $this->validate([
             'berkasPeserta' => 'file|mimes:xlsx,xls,csv,txt|max:2048',
@@ -1380,6 +1419,26 @@ class OrchaDaftarkanRombongan extends Component
     }
 
     /**
+     * Melepas RAB yang tertaut padahal jenisnya tidak menautkan RAB.
+     *
+     * Berbeda dari lepasRab(), dan bedanya ada pada kepemilikan angka.
+     * lepasRab() menyerahkan ketiga angka uang kepada admin — orang yang
+     * menekannya memang sedang menyatakan rombongan ini berbeda dari
+     * RAB-nya. Di sini sebaliknya: yang dilepas adalah RAB yang memang
+     * tidak pernah berhak ada, dan angka yang sah untuk pendaftaran open
+     * trip adalah angka PAKETNYA. Dibiarkan manual, harga RAB rombongan
+     * lain tertinggal di kotaknya dan tersimpan tanpa pernah dipertanyakan.
+     */
+    public function lepasRabNyasar(): void
+    {
+        $this->rabId = '';
+        $this->rabTerpilih = [];
+        $this->angkaManual = false;
+        $this->isiAngkaOtomatis();
+        $this->resetValidation('rabId');
+    }
+
+    /**
      * Pertanyaan kembarannya DICABUT begitu isiannya berubah.
      *
      * Jawaban "ya, ini rombongan kedua" berlaku untuk kiriman yang sedang
@@ -1586,6 +1645,235 @@ class OrchaDaftarkanRombongan extends Component
         return is_array($paket) ? $paket : [];
     }
 
+    /**
+     * Jenis yang menentukan BENTUK formulir ini.
+     *
+     * Dibedakan dari kategoriAktif(), yang menjawab "tab mana yang terbuka
+     * di pemilih paket". Keduanya hampir selalu sama, dan sengaja berbeda
+     * pada satu keadaan: admin yang sudah memilih paket lalu mengintip tab
+     * sebelah untuk membandingkan harga. Di situ yang akan TERSIMPAN tetap
+     * paket yang dipilihnya, jadi formulirnya pun harus tetap berbentuk
+     * jenis paket itu — formulir study tour yang menyimpan private trip
+     * menanyakan hal yang salah dan menyembunyikan hal yang benar.
+     *
+     * Sebelum ada paket yang dipilih — keadaan yang paling sering, karena
+     * admin memang memilih tab lebih dulu — tabnyalah yang menentukan.
+     * Permintaan pemilik proyek 23 Des 2026: "pastikan isiannya saat
+     * dipilih tabnya juga berbeda".
+     */
+    public function jenisRombongan(): string
+    {
+        if ($this->paketId !== '') {
+            $paket = collect($this->rujukan('paket_wisata'))
+                ->firstWhere('id', (int) $this->paketId);
+
+            $kategori = is_array($paket) ? ($paket['kategori'] ?? null) : null;
+
+            // array_key_exists pada kunci yang bukan string melempar di PHP 8;
+            // paket dari Orcha TIDAK dijamin memuat kategori sama sekali.
+            if (is_string($kategori) && array_key_exists($kategori, $this->labelKategori())) {
+                return $kategori;
+            }
+        }
+
+        return $this->kategoriAktif();
+    }
+
+    /** Nama jenisnya untuk dibaca, mis. "Study Tour". */
+    public function labelJenis(): string
+    {
+        return $this->labelKategori()[$this->jenisRombongan()] ?? 'rombongan';
+    }
+
+    /**
+     * Kartu 1 memang menanyakan RAB untuk jenis ini?
+     *
+     * Open trip tidak. RAB-nya menghitung SELURUH keberangkatan, dan
+     * menautkannya ke rombongan yang kebetulan mendaftar paling dulu membuat
+     * modal satu bus penuh tercatat atas nama empat orang. Orcha menolak RAB
+     * berjenis open yang ditautkan, tetapi yang ditawarkan pemilih di layar
+     * ini justru RAB PRIVATE — /rab/siap-pendaftaran memang mengecualikan
+     * yang open — jadi penolakan itu tidak pernah menyala untuk salah pilih
+     * yang paling mungkin terjadi di sini.
+     *
+     * Begitu PAKET dipilih DAN paket itu punya RAB, yang memutuskan kembali
+     * jenis RAB di belakangnya, bukan kategorinya. Itu keputusan lama yang
+     * sengaja dipertahankan: kategori ditulis admin untuk mengelompokkan
+     * katalog, sedangkan yang mengatur uang adalah per_keberangkatan di
+     * RAB-nya. Lihat paketPerKeberangkatan().
+     *
+     * Syarat "punya RAB" itu bukan kehati-hatian berlebih — tanpanya
+     * lubangnya tetap terbuka, dan itu TERPOTRET 23 Des 2026 di pratinjau
+     * open trip: paket open trip yang belum lahir dari RAB membuat
+     * per_keberangkatan terbaca false, dan pemilih RAB tergelar lengkap
+     * dengan daftar RAB private di dalamnya. Tujuh angka kerapian tidak
+     * menyentuhnya sama sekali — yang menemukannya mata, di PNG-nya.
+     *
+     * Saat paketnya memang tidak punya RAB, kategorinya adalah satu-satunya
+     * keterangan yang kita punya, dan memakainya jelas lebih baik daripada
+     * menawarkan RAB rombongan lain.
+     */
+    public function rabDitanya(): bool
+    {
+        if ($this->paketId !== '' && $this->rabPaket() !== []) {
+            return ! $this->paketPerKeberangkatan();
+        }
+
+        return $this->jenisRombongan() !== 'open_trip';
+    }
+
+    /**
+     * RAB masih tertaut padahal jenisnya tidak menautkan RAB.
+     *
+     * Keadaan yang benar-benar bisa terjadi, dan dulu TANPA tanda apa pun:
+     * admin memilih RAB private, lalu memilih paket open trip. Kartu RAB-nya
+     * lenyap seluruhnya — ia memang disembunyikan untuk open trip — tetapi
+     * rabId tetap ikut terkirim ke Orcha. Akibatnya RAB rombongan lain
+     * terpakai: kode_pendaftaran-nya terisi, ia hilang dari daftar RAB siap
+     * pakai, dan modal satu rombongan private menempel di pendaftaran open
+     * trip. Tidak ada satu pun galat yang muncul.
+     */
+    public function rabNyasar(): bool
+    {
+        return $this->rabId !== '' && ! $this->rabDitanya();
+    }
+
+    /**
+     * Kotak "pendamping gratis" tergelar sekarang?
+     *
+     * Study tour: selalu. Jenis lain: hanya kalau diminta — ATAU kalau
+     * angkanya sudah terisi. Syarat terakhir itu bukan kemewahan: medan
+     * tersembunyi yang berisi tetap ikut terkirim, dan "2 orang tidak
+     * ditagih" yang tak pernah terlihat adalah tagihan yang salah tanpa
+     * sebab yang bisa ditunjuk admin.
+     */
+    public function pendampingDitanya(): bool
+    {
+        return $this->pendampingTampil
+            || (int) ($this->pendampingGratis ?: 0) > 0
+            || $this->jenisRombongan() === 'study_tour';
+    }
+
+    public function bukaPendamping(): void
+    {
+        $this->pendampingTampil = true;
+    }
+
+    /**
+     * Titik jemput ditanyakan sebagai daftar atau sebagai ketikan.
+     *
+     * Open trip MENJUAL titik jemputnya di halaman paket, dan nama titik itu
+     * yang mengelompokkan peserta jadi daftar jemput sopir — jadi di sana
+     * daftarnya yang jadi bawaan. Private trip dan study tour titiknya
+     * dirundingkan per rombongan ("halaman sekolah"), dan bawaan daftar di
+     * sana berarti admin menekan "Titiknya tidak ada di daftar?" tiap kali.
+     *
+     * Pilihan admin tetap menang atas keduanya.
+     */
+    public function modeJemput(): string
+    {
+        if ($this->titikJemputPaket() === []) {
+            return 'ketik';
+        }
+
+        if ($this->jemputKetik) {
+            return 'ketik';
+        }
+
+        if ($this->jemputDaftar) {
+            return 'daftar';
+        }
+
+        return $this->jenisRombongan() === 'open_trip' ? 'daftar' : 'ketik';
+    }
+
+    /**
+     * Contoh titik jemput yang masuk akal untuk jenis ini.
+     *
+     * Contoh untuk open trip SENGAJA tidak menyerupai nama titik sungguhan.
+     * Kotak ketiknya di sana cuma terbuka lewat "Titiknya tidak ada di
+     * daftar?", jadi contoh seperti "Terminal Jombor" — sementara paketnya
+     * menjual "Terminal Jombor Jogja" — justru menuntun admin mengetik
+     * varian yang berbeda satu kata dari yang ada di daftar. Dua kelompok
+     * jemput untuk satu titik, persis cacat yang daftarnya cegah.
+     */
+    public function contohJemput(): string
+    {
+        return match ($this->jenisRombongan()) {
+            'study_tour' => 'Halaman sekolah',
+            'open_trip' => 'Titik di luar daftar paket',
+            default => 'Titik jemput yang disepakati',
+        };
+    }
+
+    /** Contoh nama pemesan yang masuk akal untuk jenis ini. */
+    public function contohPemesan(): string
+    {
+        return $this->jenisRombongan() === 'study_tour'
+            ? 'SMA Negeri 1 Klaten'
+            : 'Nama lengkap pemesan';
+    }
+
+    /**
+     * Cara isi peserta yang tergelar sekarang.
+     *
+     * Study tour bawaannya TEMPEL: daftar empat puluh siswa datang sebagai
+     * satu blok teks dari WhatsApp atau satu kolom dari Excel, tidak pernah
+     * diketik satu-satu. Membuka tab Ketik untuknya berarti empat puluh
+     * kotak kosong tergelar lebih dulu, dan yang membacanya menyimpulkan
+     * memang begitu caranya.
+     */
+    public function caraAktif(): string
+    {
+        if ($this->caraDipilih) {
+            return $this->caraPeserta;
+        }
+
+        return $this->jenisRombongan() === 'study_tour' ? 'tempel' : 'ketik';
+    }
+
+    public function pilihCara(string $kunci): void
+    {
+        if (in_array($kunci, ['ketik', 'tempel', 'berkas'], true)) {
+            $this->caraPeserta = $kunci;
+            $this->caraDipilih = true;
+        }
+    }
+
+    /**
+     * Judul kartu harga, karena yang terjadi di sana memang berbeda.
+     *
+     * Private trip & study tour: harganya DIRUNDINGKAN — itu pekerjaan yang
+     * sedang dilakukan admin sambil menelepon. Open trip: harganya sudah
+     * tayang di website dan dibaca pelanggan; yang diketik di sini hanya
+     * menyimpang darinya.
+     */
+    public function judulHarga(): string
+    {
+        return $this->jenisRombongan() === 'open_trip' ? 'Harga kursi' : 'Harga rundingan';
+    }
+
+    /**
+     * Persen DP menurut Orcha — study tour 25%, selebihnya 30%.
+     *
+     * Angkanya TIDAK dihitung di sini dan tidak pula disalin: ia datang dari
+     * /pendaftaran/perkiraan, yang membacanya dari config Orcha yang sama
+     * dengan yang nanti benar-benar menagih. Mengetiknya ulang di lemon
+     * berarti dua sumber untuk satu angka, dan yang satu pasti tertinggal
+     * saat persennya diubah.
+     */
+    public function dpPersen(): ?int
+    {
+        $persen = (int) ($this->perkiraan['dp_persen'] ?? 0);
+
+        return $persen > 0 ? $persen : null;
+    }
+
+    public function dpNominal(): int
+    {
+        return (int) ($this->perkiraan['dp'] ?? 0);
+    }
+
     public function paketDibuatkan(): bool
     {
         return $this->rabTerpilih !== [] && empty($this->rabTerpilih['travel_package_id']);
@@ -1710,6 +1998,7 @@ class OrchaDaftarkanRombongan extends Component
     public function ketikJemputSendiri(): void
     {
         $this->jemputKetik = true;
+        $this->jemputDaftar = false;
     }
 
     /**
@@ -1722,6 +2011,7 @@ class OrchaDaftarkanRombongan extends Component
     public function pakaiDaftarJemput(): void
     {
         $this->jemputKetik = false;
+        $this->jemputDaftar = true;
 
         if (! in_array($this->titikJemput, $this->titikJemputPaket(), true)) {
             $this->titikJemput = '';
@@ -1763,6 +2053,11 @@ class OrchaDaftarkanRombongan extends Component
          */
         $this->jemputKetik = $this->titikJemput !== ''
             && ! in_array($this->titikJemput, $this->titikJemputPaket(), true);
+
+        // Paket baru berarti jenis baru, dan bawaannya boleh memutuskan lagi.
+        // Permintaan daftar yang menempel dari paket sebelumnya membuat study
+        // tour kembali tergelar sebagai pemilih titik milik paket open trip.
+        $this->jemputDaftar = false;
 
         // Paket berganti berarti RAB di belakangnya berganti; angkanya ikut.
         $this->isiAngkaOtomatis();
@@ -1841,10 +2136,37 @@ class OrchaDaftarkanRombongan extends Component
          | hanya bisa lewat mencentang "rombongan ini tanpa RAB" — pernyataan
          | yang keliru, dan peringatan yang menyertainya pun keliru.
          */
-        if ($this->rabId === '' && ! $this->tanpaRab && ! $this->paketPerKeberangkatan()) {
+        if ($this->rabId === '' && ! $this->tanpaRab && $this->rabDitanya()) {
             $this->addError('rabId',
                 'Pilih RAB yang sudah disetujui untuk rombongan ini. Kalau rombongannya memang '
                 .'belum punya RAB, centang dulu pernyataannya di bawah pemilih.');
+
+            $this->tuntunKeGalat('rabId');
+
+            return;
+        }
+
+        /*
+         | RAB yang TERTAUT padahal jenisnya tidak menautkan RAB: ditahan.
+         |
+         | Terjadi tanpa satu pun galat sebelum ini: admin memilih RAB
+         | private, lalu memilih paket open trip. Kartu RAB-nya lenyap — ia
+         | memang disembunyikan untuk open trip — sementara rabId tetap ikut
+         | terkirim. RAB rombongan lain lalu terpakai: kode_pendaftaran-nya
+         | terisi, ia hilang dari daftar RAB siap pakai, dan modal satu
+         | rombongan private menempel di pendaftaran open trip.
+         |
+         | Orcha punya penjaganya sendiri, tetapi hanya untuk RAB berjenis
+         | open — dan yang ditawarkan pemilih di layar ini justru yang
+         | private, karena /rab/siap-pendaftaran mengecualikan yang open.
+         | Jadi penjaga Orcha tidak pernah menyala untuk salah pilih yang
+         | paling mungkin terjadi di sini.
+         */
+        if ($this->rabNyasar()) {
+            $this->addError('rabId',
+                'Rombongan open trip tidak menautkan RAB — RAB-nya menghitung seluruh '
+                .'keberangkatan, bukan rombongan ini. Lepas dulu RAB yang masih tertaut '
+                .'di kartu 1, lalu simpan lagi.');
 
             $this->tuntunKeGalat('rabId');
 
@@ -1997,6 +2319,7 @@ class OrchaDaftarkanRombongan extends Component
             'pendampingGratis', 'hargaJual', 'hargaModal', 'biayaTetap', 'titikJemput', 'jemputKetik', 'catatan',
             'catatanInternal', 'kodeRujukan', 'perkiraan', 'perkiraanUntuk', 'caraPeserta',
             'pemesanCari', 'hasilPemesan', 'pemesanDicari', 'pemesanGagal', 'kategoriTab',
+            'pendampingTampil', 'jemputDaftar', 'caraDipilih',
             'berkasPeserta', 'hasil', 'rabId', 'rabTerpilih', 'tanpaRab',
             'kembaran', 'kembaranPesan']);
 

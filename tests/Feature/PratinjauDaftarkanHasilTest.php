@@ -87,7 +87,10 @@ beforeEach(function () {
                 ['id' => 5, 'nama' => 'Study Tour SMA 3 — Bali 4H3M', 'kategori' => 'study_tour',
                     'tanggal_berangkat' => now()->addDays(30)->toDateString()],
                 ['id' => 6, 'nama' => 'Open Trip Banyuwangi', 'kategori' => 'open_trip',
-                    'tanggal_berangkat' => now()->addDays(10)->toDateString()],
+                    'tanggal_berangkat' => now()->addDays(10)->toDateString(),
+                    // Open trip MENJUAL titik jemputnya; tanpa daftar ini
+                    // pratinjaunya tidak memuat pemilih yang hendak diukur.
+                    'titik_jemput' => ['Terminal Jombor Jogja', 'Masjid Agung Klaten']],
                 ['id' => 7, 'nama' => 'Private Trip Premium', 'kategori' => 'private_trip',
                     'tanggal_berangkat' => null],
             ],
@@ -193,3 +196,70 @@ test('tulis pratinjau formulir Daftarkan Rombongan apa adanya', function () {
 
     expect(filesize($dir.'/daftarkan-formulir.html'))->toBeGreaterThan(20000);
 });
+
+test('tulis pratinjau formulir per jenis rombongan', function (string $nama, string $jenis, string $paketId) {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    /*
+     | Tiga berkas, satu per jenis — karena yang berubah justru JUMLAH isian
+     | yang tergelar, dan itulah yang paling mungkin meninggalkan lubang.
+     |
+     | Kartu 4 yang paling rawan: tiga kolom col-lg-4 di study tour (jumlah,
+     | pendamping, total) tinggal DUA di jenis lain, dan dua isian yang tetap
+     | selebar sepertiga menyisakan ruang kosong selebar sepertiga kartu —
+     | persis cacat yang dulu melahirkan kotak Total tagihan di sana.
+     */
+    $penuh = $this->actingAs(adminPratinjauRombongan())
+        ->get('/admin/orcha/pendaftaran/daftarkan')->assertOk()->getContent();
+
+    expect($penuh)->toContain('livewire.js');
+
+    $tertutup = Livewire::actingAs(adminPratinjauRombongan())
+        ->test(OrchaDaftarkanRombongan::class)->html();
+
+    $terisi = Livewire::actingAs(adminPratinjauRombongan())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->call('pilihKategori', $jenis)
+        ->set('tanpaRab', true)
+        ->set('paketId', $paketId)
+        ->set('nama', 'Panitia SMA 3 Yogyakarta')
+        ->set('whatsapp', '081234567890')
+        ->set('hargaJual', '1.250.000')
+        ->set('jumlahPeserta', 3)
+        ->set('peserta', [
+            ['nama' => 'Budi Santoso', 'titik_jemput' => 'Halaman sekolah', 'jenis_kelamin' => 'L'],
+            ['nama' => 'Sari Dewi', 'titik_jemput' => 'Halaman sekolah', 'jenis_kelamin' => 'P'],
+            ['nama' => 'Rian Pratama', 'titik_jemput' => 'Halaman sekolah', 'jenis_kelamin' => 'L'],
+        ])
+        ->html();
+
+    // Jarum MARKUP: kalimat biasa ikut terbaca di komentar CSS yang memang
+    // dirender, dan jarum berbasis kalimat pernah lolos hampa lewat situ.
+    expect($terisi)->toContain('wire:click="simpan"');
+
+    $isi = fn (string $html) => substr(trim($html), strpos(trim($html), '>') + 1, -strlen('</div>'));
+
+    $sebelum = $isi($tertutup);
+    expect(substr_count($penuh, $sebelum))->toBe(1);
+
+    $halaman = str_replace($sebelum, $isi($terisi), $penuh);
+
+    $dir = public_path('pratinjau');
+    is_dir($dir) || mkdir($dir, 0775, true);
+
+    $berkas = $dir.'/daftarkan-'.$nama.'.html';
+
+    file_put_contents($berkas, str_replace(
+        'http://localhost/',
+        rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
+        $halaman
+    ));
+
+    expect(filesize($berkas))->toBeGreaterThan(20000);
+})->with([
+    'study tour' => ['study-tour', 'study_tour', '5'],
+    'private trip' => ['private-trip', 'private_trip', '7'],
+    'open trip' => ['open-trip', 'open_trip', '6'],
+]);

@@ -2110,3 +2110,97 @@ bentuknya sendiri: DP, lalu Pelunasan).
   terpisah. Paket kedaluwarsa ikut terhitung di angkanya, jadi tab bisa
   menjanjikan isi yang ternyata tidak terpakai.
 ```
+
+## Isian Daftarkan Rombongan menyesuaikan jenisnya (23 Des 2026)
+
+Permintaan pemilik proyek, menyusul tab jenis rombongan: *"untuk inputan antara
+study tour, private trip dan open trip kan berbeda-beda sesuaikan — pastikan
+isiannya saat dipilih tabnya juga berbeda, sekarang jangan dibuat global."*
+
+Sumber jenisnya `jenisRombongan()`, dan urutannya menentukan: **kategori paket
+yang sudah dipilih** menang, **tab** yang menentukan selama belum ada paket.
+Dibedakan dari `kategoriAktif()` dengan sengaja — admin yang mengintip tab
+sebelah untuk membandingkan harga tidak sedang mengganti jenis rombongannya,
+dan yang akan TERSIMPAN tetap paket yang dipilihnya. Formulir study tour yang
+menyimpan private trip menanyakan hal yang salah dan menyembunyikan hal yang
+benar.
+
+Yang berbeda sekarang:
+
+| | Private Trip | Study Tour | Open Trip |
+|---|---|---|---|
+| Kartu 1 RAB | ditanyakan | ditanyakan | **diganti keterangan** |
+| Titik jemput | kotak ketik | kotak ketik | **pemilih daftar paket** |
+| Pendamping gratis | di balik tautan | **tergelar**, "Guru pendamping" | di balik tautan |
+| Tab peserta | Ketik | **Tempel** | Ketik |
+| Judul kartu 3 | Harga rundingan | Harga rundingan | **Harga kursi** |
+| Contoh nama pemesan | nama orang | **nama sekolah** + petunjuk | nama orang |
+| DP | 30% | **25%** | 30% |
+
+DP-nya **tidak dihitung di lemon**: angkanya datang dari
+`/pendaftaran/perkiraan`, yang sudah mengirim `dp_persen` dan `dp` dari config
+Orcha yang sama dengan yang nanti benar-benar menagih. Dua sumber untuk satu
+angka suatu hari berselisih, dan yang pertama tahu adalah pelanggan — saat
+nominal yang dibacakan admin di telepon bukan nominal yang muncul di tagihan.
+
+Medan yang tidak berlaku **disembunyikan dengan pintu pembuka**, bukan dicabut
+(keputusan pemilik proyek). Panitia kantor yang ikut tanpa dibayar itu nyata,
+dan tanpa pintunya satu-satunya cara menyatakannya adalah MENURUNKAN jumlah
+peserta — yang membuat orangnya hilang dari kursi bus, manifes, dan riwayat
+kesehatan sekaligus. Dan medan yang BERISI tidak pernah disembunyikan: medan
+tersembunyi yang berisi tetap ikut terkirim.
+
+Dua cacat nyata yang ikut tertutup:
+
+```
+[BERAT] OrchaDaftarkanRombongan — RAB yang nyasar ikut terkirim tanpa tanda
+  Munculkan: pilih RAB private, lalu pilih paket open trip
+  Terjadi:   kartu RAB lenyap seluruhnya (memang disembunyikan untuk open
+             trip) sementara rabId tetap ikut terkirim. RAB rombongan LAIN
+             terhitung terpakai: kode_pendaftaran-nya terisi, ia hilang dari
+             daftar RAB siap pakai, dan modal rombongan private menempel di
+             pendaftaran open trip. Tidak ada satu pun galat.
+             Penjaga Orcha tidak menyala: yang ditolaknya hanya RAB berjenis
+             open, sedangkan yang ditawarkan pemilih justru yang private —
+             /rab/siap-pendaftaran memang mengecualikan yang open.
+  Seharusnya: disebut di layar dengan tombol lepasnya, dan ditahan di simpan()
+  Rugi:      uang & data — RAB rombongan lain terpakai
+  Sudah diperbaiki: rabNyasar() + lepasRabNyasar(). Melepasnya mengembalikan
+  angka ke PAKETNYA (angkaManual = false), berbeda dari lepasRab() biasa yang
+  menyerahkan angka kepada admin.
+```
+
+```
+[SEDANG] daftarkan.blade.php — paket open trip yang belum lahir dari RAB
+  Munculkan: pratinjau daftarkan-open-trip.html, 1280px — PNG-nya dibuka
+  Terjadi:   rabDitanya() membaca per_keberangkatan di RAB paketnya; paket
+             tanpa RAB membuatnya terbaca false, jadi pemilih RAB tergelar
+             lengkap dengan daftar RAB PRIVATE di dalamnya — justru di tempat
+             yang paling tidak boleh menautkannya.
+  Seharusnya: tanpa RAB paket, kategorinya yang memutuskan
+  Rugi:      pintu masuk ke cacat BERAT di atas
+  Sudah diperbaiki. TUJUH ANGKA MELAPORKAN BERSIH untuk halaman itu — yang
+  menemukannya mata, di PNG-nya.
+```
+
+Satu jebakan yang lahir dari perubahan ini sendiri dan tertangkap sebelum
+dikirim: `tempel()` dulu menyetel `caraPeserta` langsung untuk mengembalikan
+layar ke tab baris. Dengan bawaan "tempel" milik study tour, setelan itu
+diabaikan `caraAktif()` — empat puluh nama yang baru ditempel tidak terlihat
+satu pun, dan yang membacanya menempelkannya lagi. Persis kerusakan yang
+dicegah `tempel()` dulu, dalam bentuk baru. Sekarang lewat `pilihCara()`.
+
+Diukur 9x BERSIH (study tour / private trip / open trip × 390/768/1280), tanpa
+baris `TIDAK SAH`; PNG ketiganya dibuka. Pratinjaunya bertambah tiga berkas,
+satu per jenis — karena yang berubah justru JUMLAH isian yang tergelar, dan
+kartu 4 turun dari tiga kolom ke dua. Enam mutasi dijalankan, semuanya mati.
+Uji barunya `OrchaRombonganPerJenisTest` (21 uji).
+
+SISA, belum dikerjakan:
+[RINGAN] kotak "Peserta gratis" untuk private/open trip belum punya petunjuk
+sedetail versi study tour — teksnya memakai kalimat umum "Yang gratis tetap
+dapat kursi dan masuk manifes".
+[RINGAN] jenisnya belum menyesuaikan apa pun di kartu 3 selain judulnya. Open
+trip yang harganya sudah tayang masih menawarkan "Ubah manual" sejajar dengan
+private trip, padahal akibatnya berbeda: di open trip ia membuat satu
+pendaftaran berharga lain dari yang dibaca pelanggan di website.

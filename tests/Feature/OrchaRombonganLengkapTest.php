@@ -516,13 +516,16 @@ test('hanya satu cara mengisi peserta yang tergelar', function () {
         ->toContain('Tambah baris')
         ->not->toContain('Tempel daftar peserta');
 
-    $uji->set('caraPeserta', 'tempel');
+    // Lewat aksinya, bukan menyetel propertinya: bawaan tab mengikuti jenis
+    // rombongan sampai admin memilih sendiri, dan caraPeserta yang disetel
+    // tanpa penanda "dipilih sendiri" memang sengaja diabaikan caraAktif().
+    $uji->call('pilihCara', 'tempel');
 
     expect($uji->html())
         ->toContain('Tempel daftar peserta')
         ->not->toContain('Tambah baris');
 
-    $uji->set('caraPeserta', 'berkas');
+    $uji->call('pilihCara', 'berkas');
 
     expect($uji->html())->toContain('Atau unggah berkas');
 });

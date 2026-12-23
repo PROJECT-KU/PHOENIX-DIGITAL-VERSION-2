@@ -86,8 +86,10 @@ test('paket tanpa daftar titik jemput tetap diketik seperti sebelumnya', functio
         ->set('paketId', '9')
         ->html();
 
+    // Contohnya mengikuti jenis paketnya — paket 9 private trip. Yang dijaga
+    // uji ini tetap sama: yang tergelar KOTAK KETIK, bukan pemilih.
     expect($isi)
-        ->toContain('placeholder="Halaman sekolah"')
+        ->toContain('placeholder="Titik jemput yang disepakati"')
         ->not->toContain('Dari daftar titik jemput paket ini');
 });
 
@@ -103,7 +105,10 @@ test('titik dadakan tetap bisa diketik lewat pintu keluarnya', function () {
     $uji->call('ketikJemputSendiri')
         ->assertSet('jemputKetik', true);
 
-    expect($uji->html())->toContain('placeholder="Halaman sekolah"');
+    // Paket 7 open trip: contohnya sengaja TIDAK menyerupai nama titik
+    // sungguhan, supaya kotak ini tidak menuntun admin mengetik varian yang
+    // berbeda satu kata dari titik yang sudah ada di daftar paketnya.
+    expect($uji->html())->toContain('placeholder="Titik di luar daftar paket"');
 });
 
 test('kembali ke daftar membuang ketikan yang tidak ada di daftarnya', function () {
@@ -154,7 +159,7 @@ test('ganti paket tidak menyembunyikan titik yang sudah diketik', function () {
         ->assertSet('jemputKetik', true)
         ->assertSet('titikJemput', 'Halaman sekolah');
 
-    expect($uji->html())->toContain('placeholder="Halaman sekolah"');
+    expect($uji->html())->toContain('placeholder="Titik di luar daftar paket"');
 });
 
 test('ganti ke paket yang memuat titik itu kembali memakai daftarnya', function () {
