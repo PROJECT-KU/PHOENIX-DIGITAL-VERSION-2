@@ -2894,3 +2894,38 @@ tidak punya pembanding RAB. Pertanyaannya sudah diajukan; kalau jawabannya
 lain, bukan menguap.
 
 Tujuh angka: 18× BERSIH. PNG 1470 dibuka.
+
+## Kartu 4 & 5: angkanya tinggal, kalimat yang menenangkan pergi (23 Des 2026)
+
+Permintaan keempat dengan kalimat yang sama persis. Yang terpotret kartu
+Peserta dan kartu Catatan.
+
+Dicabut:
+
+| Teks | Kenapa boleh pergi |
+|---|---|
+| `— sisanya boleh menyusul, kursinya sudah dihitung` | yang menahan admin menutup layar sambil menyangka semuanya terisi adalah ANGKANYA ("0 dari 6 nama terisi"), bukan kalimat yang menenangkannya |
+| `(opsional)` pada Peserta gratis / Guru pendamping gratis | tanpa bintang merah = tidak wajib, itu aturan rumah |
+| `(opsional)` pada Catatan | sama |
+| `(opsional — tidak dilihat pelanggan)` pada Catatan internal | kata "internal" di labelnya yang mengatakannya, dan contoh di dalam kotaknya ("Harga disetujui siapa, kenapa dinego") tidak mungkin terbaca sebagai catatan untuk pelanggan |
+
+### Pita cara mengisi: marginnya menumpuk di atas gutter row
+
+Pita "Ketik satu-satu / Tempel dari WhatsApp / Unggah berkas" duduk di dalam
+kolom milik `.row g-3`, dan g-3 sudah memberi 16px di bawahnya. `margin-bottom`
+bawaan `.dk-tab` menumpuk di atas gutter itu: **30px terukur**, pita yang
+terlihat terapung jauh dari daftar yang diaturnya. Sekarang `.dk-tab` yang
+menjadi satu-satunya anak sebuah kolom tidak lagi menambah marginnya sendiri —
+**16px**, jaraknya diurus row-nya.
+
+Pita jenis rombongan TIDAK terkena: ia berdiri di luar row, jadi marginnya
+sendiri yang mengatur jaraknya.
+
+Terukur pada pratinjau private trip: `ketDiLabel=0`, jarak label→kotak **5px**
+di 1470/1280/768/390 untuk keempat medan berlabel, `jarakPitaKeHitung` 30 → 16.
+Tujuh angka: 18× BERSIH. PNG 1470 dibuka.
+
+`OrchaRombonganLengkapTest` diperbarui: dulu menuntut "tidak dilihat pelanggan"
+ADA, kini menuntut medannya ada (label + `wire:model`) dan keterangannya tidak —
+yang dijaga tetap sama, bahwa catatan internal bisa diisi SAAT rombongannya
+dicatat, satu-satunya saat alasan negonya masih diingat.

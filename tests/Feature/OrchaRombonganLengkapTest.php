@@ -179,7 +179,18 @@ test('catatan internal ada dan ikut terkirim', function () {
     $uji = borangSiap(Livewire::actingAs(adminPeserta())->test(OrchaDaftarkanRombongan::class))
         ->set('catatanInternal', 'Harga disetujui Pak Dedi.');
 
-    expect($uji->html())->toContain('tidak dilihat pelanggan');
+    /*
+     | Keterangan "(opsional — tidak dilihat pelanggan)" dicabut 23 Des 2026
+     | ("untuk pita teks hilang kan saja supaya clean"). Yang dijaga tetap
+     | sama: medannya ADA di borang — kolomnya sudah lama ada di Orcha dan
+     | satu-satunya saat alasan nego masih diingat adalah saat ini juga.
+     | Kata "internal" di labelnya yang kini mengatakan ia tidak dibaca
+     | pelanggan.
+     */
+    expect($uji->html())
+        ->toContain('Catatan internal')
+        ->toContain('wire:model="catatanInternal"')
+        ->not->toContain('tidak dilihat pelanggan');
 
     $uji->call('simpan')->assertHasNoErrors();
 

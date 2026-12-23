@@ -452,6 +452,12 @@ Daftarkan Rombongan || lemon
             font-size: .82rem;
             color: var(--dsb-redup);
         }
+        /* Pita cara mengisi duduk di dalam kolom milik .row g-3, dan g-3 sudah
+           memberi 16px di bawahnya. margin-bottom bawaan .dk-tab menumpuk di
+           atas gutter itu jadi 30px — pita yang terlihat terapung jauh dari
+           daftar yang diaturnya. Pita jenis rombongan TIDAK terkena: ia berdiri
+           di luar row, jadi marginnya sendiri yang mengatur jaraknya. */
+        .dk-kartu .row > [class*="col-"] > .dk-tab:only-child { margin-bottom: 0; }
 
         /* ============ PENANDA LANGKAH DI KEPALA ============
 
@@ -2969,7 +2975,6 @@ Daftarkan Rombongan || lemon
                         <div class="col-12 col-lg-4">
                             <label class="dsb-label">
                                 {{ $this->jenisRombongan() === 'study_tour' ? 'Guru pendamping gratis' : 'Peserta gratis' }}
-                                <span class="dsb-label-ket">(opsional)</span>
                             </label>
                             <input type="number" min="0" wire:model.live="pendampingGratis"
                                 value="{{ $pendampingGratis }}"
@@ -3209,10 +3214,12 @@ Daftarkan Rombongan || lemon
                          menyangka semuanya sudah terisi. --}}
                     <div class="dk-isi-peserta mb-2">
                         <i class="bi bi-people"></i>
+                        {{-- Angkanya saja. Klausa "sisanya boleh menyusul, kursinya
+                             sudah dihitung" dicabut 23 Des 2026 ("untuk pita teks hilang
+                             kan saja supaya clean") — yang menahan admin menutup layar
+                             sambil menyangka semuanya terisi adalah ANGKANYA, bukan
+                             kalimat yang menenangkannya. --}}
                         {{ $pesertaTerisi }} dari {{ count($peserta) }} nama terisi
-                        @if ($pesertaTerisi < count($peserta))
-                            — sisanya boleh menyusul, kursinya sudah dihitung
-                        @endif
                     </div>
 
                     @if ($caraAktif === 'ketik')
@@ -3292,14 +3299,13 @@ Daftarkan Rombongan || lemon
 
                     <div class="row g-3 mt-1">
                         <div class="col-12 col-lg-6">
-                            <label class="dsb-label">Catatan <span class="dsb-label-ket">(opsional)</span></label>
+                            <label class="dsb-label">Catatan</label>
                             {{-- Isi textarea ditulis sebagai isi elemen, bukan atribut
                                  value — tetapi alasannya sama dengan isian lain:
                                  markup dari server tidak memuat nilai yang diikat
                                  wire:model. --}}
                             <textarea rows="2" wire:model="catatan" maxlength="2000"
                                 class="dsb-isian" placeholder="Kesepakatan harga, permintaan khusus, nomor kontak cadangan...">{{ $catatan }}</textarea>
-
                         </div>
 
                         {{-- Catatan yang TIDAK dibaca pelanggan.
@@ -3311,9 +3317,12 @@ Daftarkan Rombongan || lemon
                              tidak ada jalan mengisinya SAAT rombongannya dicatat,
                              yaitu satu-satunya saat semuanya masih diingat. --}}
                         <div class="col-12 col-lg-6" data-isian="catatanInternal">
-                            <label class="dsb-label">
-                                Catatan internal <span class="dsb-label-ket">(opsional — tidak dilihat pelanggan)</span>
-                            </label>
+                            {{-- "(opsional — tidak dilihat pelanggan)" dicabut 23 Des 2026.
+                                 Kata "internal" di labelnya sendiri yang mengatakannya, dan
+                                 contoh di dalam kotaknya — "Harga disetujui siapa, kenapa
+                                 dinego" — tidak mungkin terbaca sebagai catatan untuk
+                                 pelanggan. --}}
+                            <label class="dsb-label">Catatan internal</label>
                             <textarea rows="2" wire:model="catatanInternal" maxlength="2000"
                                 class="dsb-isian @error('catatanInternal') is-galat @enderror"
                                 placeholder="Harga disetujui siapa, kenapa dinego, hal yang perlu diingat tim...">{{ $catatanInternal }}</textarea>
