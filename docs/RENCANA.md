@@ -3013,3 +3013,86 @@ Terukur: `barisKode=1` dan `kodeMelewatiKartu=tidak` di 360/390/575/768/1470.
 
 Tujuh angka: 12× BERSIH (empat pratinjau hasil × 390/768/1280). PNG 1470 dan
 390 dibuka.
+
+## Lembar serah, putaran ketiga: lubangnya MENDATAR, bukan tegak (23 Des 2026)
+
+"tampilan nya masih kurang rapi, menarik dan clean." Dua putaran sebelumnya
+saya memburu ruang kosong TEGAK — tinggi kolom, jarak nilai ke tombol — dan
+dua-duanya memang diperbaiki. Yang tersisa mendatar, dan itu tidak pernah saya
+ukur: kartu selebar **503px** memuat kode selebar **259px** dan tombol selebar
+**131px**, keduanya menempel kiri. Separuh kanan tiap kartu kosong.
+
+Bentuk sekarang, per kartu:
+
+1. **Label jadi judul kartu**: kapital kecil berikon, hijau — bukan keterangan
+   abu-abu yang menggantung di atas angka.
+2. **Nilai dan tombol salin SEBARIS di dalam satu medan putih**: nilainya
+   mengisi kiri, tombolnya berjangkar di kanan. Lebar kartunya terpakai habis.
+3. **Kartunya setinggi baris** (`.dk-serah { grid-template-columns }` + tiap
+   kartu `grid-template-rows: auto 1fr`), dan yang menyerap selisih tingginya
+   MEDAN PUTIHNYA, bukan ruang di bawah tombol. Di dalam medan bergaris,
+   selisih itu terbaca sebagai tinggi medan; di luar, ia lubang.
+
+Terukur pada pratinjau hasil-siap:
+
+```
+1470px  tinggiKartu=114/114  bedaTinggiKartu=0  sisaKananTombol=1/1  tombolSebarisNilai=ya/ya
+1280px  tinggiKartu=129/129  bedaTinggiKartu=0  sisaKananTombol=1/1  tombolSebarisNilai=ya/ya
+ 768px  tinggiKartu=169/169  bedaTinggiKartu=0  sisaKananTombol=1/1  tombolSebarisNilai=ya/ya
+```
+
+Kartunya 147 → 114 di 1470. `sisaKananTombol=1` artinya tombolnya benar-benar
+berjangkar di tepi kanan medannya.
+
+Di ≤575px tombol berlabel tidak muat sebaris dengan kodenya (131 + 191 + jarak
+> 245px), jadi medannya dibuat dua baris: nilai di atas, tombol MELEBAR penuh
+di bawah — target sentuh lebih besar, dan tetap tidak ada sisi yang kosong.
+
+Tujuh angka: 12× BERSIH (empat pratinjau hasil × 390/768/1280). PNG 1470 dan
+390 dibuka.
+
+**Pelajaran yang sama bentuknya dengan pita tab jenis rombongan:** keluhan
+"ada space kosong" dijawab berkali-kali pada sumbu yang salah. Ukur KEDUA
+sumbu sejak awal — tinggi kolom DAN lebar yang terpakai.
+
+## Pita bertint: `max-width` benar untuk prosa, SALAH untuk kotak berlatar (23 Des 2026)
+
+"tampilan nya masih kurang rapi, menarik dan clean" — kali ini atas pita kuning
+"Rombongan ini tidak tertaut RAB".
+
+Aturan `max-width: 78ch` pada teks di dalam `.dk-kotak` lahir dari putaran
+keterbacaan baris, dan untuk PROSA ia benar: ruang sisanya cuma tepi paragraf,
+latarnya sama dengan kartunya, jadi tidak ada yang terlihat kosong. Untuk pita
+BERTINT ia salah, dan sebabnya tepat karena ada latarnya: kotaknya tetap
+selebar barisnya (**1020px** di 1470) sementara kalimatnya berhenti di 668px —
+**284px kuning kosong** di kanan, persis apa yang ditangkap pengguna.
+
+Tiga hal yang dikerjakan:
+
+1. **Kotaknya menyempit mengikuti kalimatnya**: `width: fit-content;
+   max-width: 100%`. Lebar 1020 → 737px di 1470. Tintnya berhenti di tempat
+   kalimatnya berhenti.
+2. **Ikonnya dapat petak bertint 28×28** (`color-mix(in srgb, currentColor 13%,
+   transparent)`), bukan glif telanjang sebesar huruf. Ikon seukuran teks
+   terbaca sebagai bagian kalimat; petaknya membuat pitanya punya titik awal.
+3. **Kalimat RAB dipendekkan** 158 → 112 huruf: "Tidak tertaut RAB — belum
+   masuk Rekap Pengeluaran, Tunggakan, dan Keuangan Trip. Tautkan dari halaman
+   detailnya." Dua baris di meja, bukan tiga.
+
+Terukur (`sisaKananKalimat` = jarak ujung kalimat ke tepi dalam kotaknya):
+
+```
+1470px  sisaKananKalimat 284 → 1   lebarKotak 1020 → 737  petakIkon=28x28
+1280px  sisaKananKalimat 284 → 1
+ 768px  sisaKananKalimat 284 → 1
+ 390px  sisaKananKalimat 284 → 1   barisKalimat=4
+```
+
+**`text-wrap: balance` DICOBA dan DIBUANG — jangan ditambahkan lagi.** Bersama
+`width: fit-content` ia justru memperburuk: lebar kotak dipilih dari batas 78ch
+SEBELUM barisnya diseimbangkan, jadi kotaknya tetap 737px sementara teksnya
+menyusut ke ±480px. Kuning kosong di kanan jadi LEBIH LEBAR, bukan hilang.
+Alasannya sudah ditulis sebagai komentar peringatan di CSS-nya supaya tidak
+dicoba ulang.
+
+Tujuh angka: 12× BERSIH (empat pratinjau hasil × 390/768/1280).

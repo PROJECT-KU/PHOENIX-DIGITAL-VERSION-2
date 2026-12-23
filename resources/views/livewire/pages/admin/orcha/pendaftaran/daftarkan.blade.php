@@ -35,12 +35,29 @@ Daftarkan Rombongan || lemon
            bersama untuknya; dua yang dipakai di sini bentuknya sama dengan
            .pb-kotak di layar Pembatalan. */
         .dk-kotak {
-            display: flex; align-items: flex-start; gap: 10px;
+            display: flex; align-items: flex-start; gap: 11px;
             border: 1px solid var(--dsb-tepi); border-radius: 13px;
             padding: 12px 14px; margin-bottom: 14px;
-            font-size: .85rem; line-height: 1.6; color: var(--dsb-tinta);
+            font-size: .85rem; line-height: 1.55; color: var(--dsb-tinta);
         }
-        .dk-kotak > i.bi { font-size: 1rem; line-height: 1.5; flex-shrink: 0; }
+        /* Ikonnya DIBERI petak bertint, tidak telanjang di tepi kalimat.
+
+           Dua sebabnya, keduanya sudah tercatat di layar ini. Pertama, bentuk
+           yang sama sudah dipakai .dk-rab-kosong dan kepala seksi — ikon
+           telanjang di sebelah kalimat bold membuat pita ini terbaca sebagai
+           bentuk lain, padahal perannya sama. Kedua, petaknya memberi kalimat
+           pangkal yang tetap: tanpa itu, baris kedua kalimat mulai di tempat
+           yang berbeda dari ikonnya dan pita dua baris terbaca miring.
+
+           currentColor: tiap ragam (awas/bahaya/aman) sudah membawa warnanya
+           sendiri, jadi tintnya ikut tanpa satu pun warna diketik ulang. */
+        .dk-kotak > i.bi {
+            flex: 0 0 auto;
+            display: flex; align-items: center; justify-content: center;
+            width: 28px; height: 28px; border-radius: 9px;
+            font-size: .95rem; line-height: 1;
+            background: color-mix(in srgb, currentColor 13%, transparent);
+        }
 
         /* Kotak yang berdiri sebagai KOLOM di dalam .row, bukan menumpuk di
            dalam kolom lain.
@@ -393,24 +410,51 @@ Daftarkan Rombongan || lemon
            minimum tetap, kode 1,6rem dan tautan 0,82rem menempati baris yang
            sama tingginya — kartunya jadi sama tinggi dengan sendirinya, dan
            tidak ada yang diregangkan. */
-        .dk-serah { display: grid; gap: 12px; align-items: start; }
+        .dk-serah { display: grid; gap: 12px; }
+        /* Kartu setinggi baris, dan medan nilainya yang menyerap selisihnya
+           (grid-template-rows: auto 1fr). Kalau kartunya yang disamakan tanpa
+           itu, kartu yang isinya lebih pendek menyisakan ruang menganga di
+           bawah tombolnya — cacat yang persis baru diperbaiki. Di sini
+           selisihnya jatuh ke DALAM medan bergaris, dan di sana ia terbaca
+           sebagai tinggi medan, bukan sebagai lubang. */
         .dk-serah-pos {
-            display: grid; gap: 6px; min-width: 0; align-content: start;
-            padding: 14px 16px; border-radius: 14px;
+            display: grid; grid-template-rows: auto 1fr; gap: 9px;
+            min-width: 0; padding: 14px 16px; border-radius: 16px;
             border: 1px solid #bbf7d0; background: #f0fdf4;
         }
-        .dk-serah-pos > * { justify-self: start; max-width: 100%; }
-        .dk-serah-label { font-size: .78rem; color: var(--dsb-redup); }
-        .dk-serah-nilai {
-            display: flex; align-items: center; min-height: 2.4rem;
-            min-width: 0; max-width: 100%;
+        /* Label jadi kapital kecil berikon: ia judul kartunya sekarang, bukan
+           keterangan yang menggantung di atas angka. */
+        .dk-serah-label {
+            display: flex; align-items: center; gap: 7px;
+            font-size: .72rem; font-weight: 800; letter-spacing: .06em;
+            text-transform: uppercase; color: #15803d;
         }
+        .dk-serah-label i { font-size: .95rem; line-height: 1; }
+        /* Nilai dan tombol salin SEBARIS di dalam satu medan putih: nilainya
+           mengisi kiri, tombolnya berjangkar di kanan. Sebelumnya tombol
+           ditaruh di baris sendiri dan keduanya menumpuk di kiri — kartu
+           selebar 503px dengan kode 259px menyisakan separuh kanannya kosong,
+           dan itu yang dikeluhkan "masih kurang rapi". */
+        .dk-serah-nilai {
+            display: flex; align-items: center; gap: 10px;
+            min-width: 0; padding: 6px 6px 6px 14px; border-radius: 12px;
+            border: 1px solid #bbf7d0; background: #fff;
+        }
+        .dk-serah-nilai > :first-child { flex: 1 1 auto; min-width: 0; }
+        .dk-serah-salin { flex: 0 0 auto; margin: 0; }
         .dk-serah-tautan {
             font-size: .82rem; line-height: 1.5; overflow-wrap: anywhere; min-width: 0;
         }
-        .dk-serah-salin { margin-top: 4px; }
         @media (min-width: 768px) {
             .dk-serah { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+        }
+        /* Di ponsel tombol berlabel tidak muat sebaris dengan kodenya
+           (131px + 191px + jarak > 245px): medannya dibuat dua baris, nilainya
+           di atas dan tombolnya di bawah MELEBAR penuh — target sentuh yang
+           lebih besar, dan tetap tidak ada sisi yang kosong. */
+        @media (max-width: 575.98px) {
+            .dk-serah-nilai { flex-wrap: wrap; padding: 10px; }
+            .dk-serah-salin { width: 100%; justify-content: center; }
         }
 
         /* Kode pemesanannya dibuat besar dan berjarak huruf: ia dibacakan lewat
@@ -769,6 +813,27 @@ Daftarkan Rombongan || lemon
         .dk-kotak > span { max-width: 78ch; }
         .dsb-hero-ket { max-width: 78ch; }
 
+        /* Pita BERTINT ikut menyempit bersama kalimatnya.
+
+           Alinea di atas benar untuk prosa: ruang di kanan baris yang dibatasi
+           78ch bukan lubang, ia tepi paragraf, dan latarnya sama dengan latar
+           kartunya. Di dalam pita bertint hal itu BERBEDA — kotaknya tetap
+           selebar barisnya sementara kalimatnya berhenti di 668px, jadi yang
+           tersisa 284px KUNING KOSONG. Tint yang kosong terbaca sebagai lubang,
+           bukan sebagai tepi paragraf. Terukur 23 Des 2026 di lembar serah
+           selebar 1020px, dan itu yang dikeluhkan "masih kurang rapi".
+
+           width: fit-content membuat tintnya berhenti di tempat kalimatnya
+           berhenti; sisa di kanannya kembali jadi latar kartu. max-width: 100%
+           menjaga ia tidak pernah melebihi wadahnya di layar sempit. */
+        .dk-kotak { width: fit-content; max-width: 100%; }
+        /* text-wrap: balance SUDAH DICOBA di sini dan DIBUANG — jangan
+           ditambahkan lagi. Ia memang menyeimbangkan kedua barisnya, tetapi
+           width: fit-content sudah memilih lebar kotaknya dari batas 78ch
+           SEBELUM barisnya diseimbangkan: kotaknya tetap 737px sementara
+           teksnya menyusut jadi ±480px, dan kuning kosong di kanannya kembali
+           — lebih lebar daripada sebelum diperbaiki. Terukur 23 Des 2026. */
+
         /* Isian TUNGGAL tidak ikut melebar sampai tepi kartunya.
 
            Pemilih selebar 1650px tidak membuat pilihannya lebih mudah dibaca;
@@ -1111,10 +1176,14 @@ Daftarkan Rombongan || lemon
                     @else
                         <div class="dk-kotak is-awas">
                             <i class="bi bi-exclamation-triangle"></i>
+                            {{-- Dipendekkan 23 Des 2026: "tampilan nya masih kurang rapi".
+                                 Kalimat lamanya 158 huruf dan pecah dua baris di lebar
+                                 mana pun. Yang dipangkas kata penyambungnya, bukan
+                                 isinya — ketiga tempat yang kehilangan rombongan ini
+                                 tetap disebut namanya, dan jalan keluarnya tetap ada. --}}
                             <span>
-                                <strong>Rombongan ini tidak tertaut RAB</strong> — tidak muncul di Rekap
-                                Pengeluaran, Tunggakan, maupun Keuangan Trip. Masih bisa ditautkan dari
-                                halaman detailnya.
+                                <strong>Tidak tertaut RAB</strong> — belum masuk Rekap Pengeluaran,
+                                Tunggakan, dan Keuangan Trip. Tautkan dari halaman detailnya.
                             </span>
                         </div>
                     @endif
@@ -1167,29 +1236,37 @@ Daftarkan Rombongan || lemon
                         <div class="dk-seksi-isi">
                     <div class="dk-serah mb-3">
                         <div class="dk-serah-pos">
-                            <span class="dk-serah-label">Kode pemesanan</span>
-                            <div class="dk-serah-nilai"><div class="orcha-kode-serah">{{ $kode }}</div></div>
-                            <button type="button" class="dsb-tombol is-lembut dk-serah-salin"
-                                x-data="{ oke: false }"
-                                x-on:click="navigator.clipboard.writeText($el.dataset.teks)
-                                    .then(() => { oke = true; setTimeout(() => oke = false, 1600) })"
-                                data-teks="{{ $kode }}">
-                                <i class="bi" x-bind:class="oke ? 'bi-check2' : 'bi-clipboard'"></i>
-                                <span>Salin kode</span>
-                            </button>
+                            <span class="dk-serah-label">
+                                <i class="bi bi-upc-scan"></i>Kode pemesanan
+                            </span>
+                            <div class="dk-serah-nilai">
+                                <div class="orcha-kode-serah">{{ $kode }}</div>
+                                <button type="button" class="dsb-tombol is-lembut dk-serah-salin"
+                                    x-data="{ oke: false }"
+                                    x-on:click="navigator.clipboard.writeText($el.dataset.teks)
+                                        .then(() => { oke = true; setTimeout(() => oke = false, 1600) })"
+                                    data-teks="{{ $kode }}">
+                                    <i class="bi" x-bind:class="oke ? 'bi-check2' : 'bi-clipboard'"></i>
+                                    <span>Salin kode</span>
+                                </button>
+                            </div>
                         </div>
 
                         <div class="dk-serah-pos">
-                            <span class="dk-serah-label">Tautan riwayat kesehatan</span>
-                            <div class="dk-serah-nilai"><a class="dk-serah-tautan" href="{{ $tautan }}" target="_blank" rel="noopener">{{ $tautan }}</a></div>
-                            <button type="button" class="dsb-tombol is-lembut dk-serah-salin"
-                                x-data="{ oke: false }"
-                                x-on:click="navigator.clipboard.writeText($el.dataset.teks)
-                                    .then(() => { oke = true; setTimeout(() => oke = false, 1600) })"
-                                data-teks="{{ $tautan }}">
-                                <i class="bi" x-bind:class="oke ? 'bi-check2' : 'bi-clipboard'"></i>
-                                <span>Salin tautan</span>
-                            </button>
+                            <span class="dk-serah-label">
+                                <i class="bi bi-link-45deg"></i>Tautan riwayat kesehatan
+                            </span>
+                            <div class="dk-serah-nilai">
+                                <a class="dk-serah-tautan" href="{{ $tautan }}" target="_blank" rel="noopener">{{ $tautan }}</a>
+                                <button type="button" class="dsb-tombol is-lembut dk-serah-salin"
+                                    x-data="{ oke: false }"
+                                    x-on:click="navigator.clipboard.writeText($el.dataset.teks)
+                                        .then(() => { oke = true; setTimeout(() => oke = false, 1600) })"
+                                    data-teks="{{ $tautan }}">
+                                    <i class="bi" x-bind:class="oke ? 'bi-check2' : 'bi-clipboard'"></i>
+                                    <span>Salin tautan</span>
+                                </button>
+                            </div>
                         </div>
                     </div>
 
