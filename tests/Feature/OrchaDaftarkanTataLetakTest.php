@@ -134,3 +134,82 @@ test('ikon kotak draf mengalir di dalam kalimatnya, bukan menempel di tepi atas 
         'ikon kotak draf kembali menempel di tepi atas kotak'
     );
 });
+
+test('pita yang membawa tombol: tombolnya berjangkar kanan, dan pitanya selebar pita tetangganya', function () {
+    /*
+     | Lahir dari cacat yang terpotret pemilik proyek 23 Des 2026, dan dari
+     | pengukuran — bukan dari selera.
+     |
+     | Tombol "Catat DP yang sudah masuk" tersimpan DI DALAM kalimat pitanya,
+     | jadi ia jatuh ke baris sendiri di bawah kalimat dan menempel kiri:
+     | terukur 418px kuning kosong di sebelah kanannya di 1470, 326px di 768.
+     | Pitanya 122px tinggi untuk dua kalimat.
+     |
+     | Dua hal yang memperbaikinya, dan keduanya harus tetap berdiri:
+     |
+     | 1. Tombolnya anak LANGSUNG pitanya dengan margin-left: auto. Di dalam
+     |    <span> kalimat, tidak ada jangkar kanan yang bisa dipakai.
+     | 2. Langit-langit lebar pindah dari KALIMAT ke KOTAK. Selama batas 78ch
+     |    dipegang kalimatnya, pita bertombol melebar jadi 78ch + tombol dan
+     |    berakhir 120px lebih kanan daripada pita di atasnya — tumpukan pita
+     |    yang lebarnya berbeda terbaca sebagai tangga. Dipegang kotaknya,
+     |    keduanya berakhir di garis yang sama (terukur bedaLebarPita=0 di
+     |    1470/1280/768/575/390) dan kalimat pita bertombol membungkus lebih
+     |    awal karena tombolnya memang memakan tempat.
+     |
+     | Sesudahnya: sisaKananTombol=1 di kelima lebar, dan tinggi pitanya
+     | 122 -> 70 di 1470.
+     */
+    $isi = berkasDaftarkanRombongan();
+
+    // 1. Langit-langitnya di KOTAK, bukan di kalimat.
+    expect($isi)->toMatch(
+        '/\.dk-kotak \{ width: fit-content; max-width: min\(100%, calc\(78ch \+ 69px\)\); \}/',
+        'langit-langit lebar pita tidak lagi dipegang kotaknya'
+    );
+    expect($isi)->not->toMatch(
+        '/\.dk-kotak \{ width: fit-content; max-width: 100%; \}/',
+        'langit-langit kotak kembali dilepas — pita bertombol akan melebar '
+        .'melewati pita tetangganya'
+    );
+
+    // 2. Tombolnya berjangkar kanan, dan kalimatnya menyerahkan tempat untuknya.
+    expect($isi)->toMatch(
+        '/\.dk-kotak\.is-beraksi > \.dsb-tombol \{[^}]*margin-left: auto/',
+        'tombol pita tidak lagi berjangkar di kanan'
+    );
+    expect($isi)->toMatch(
+        '/\.dk-kotak\.is-beraksi > span \{[^}]*max-width: none/',
+        'kalimat pita bertombol masih memegang batas 78ch-nya sendiri — '
+        .'ia akan mendorong tombolnya keluar'
+    );
+    expect($isi)->toMatch(
+        '/\.dk-kotak\.is-beraksi \{ align-items: center; \}/',
+        'ikon pita bertombol kembali menempel tepi atas'
+    );
+
+    // 3. Tombolnya anak LANGSUNG pitanya — bukan tersimpan di dalam kalimat.
+    expect($isi)->toMatch(
+        '/Begitu DP-nya dicatat, tautan ini langsung jalan\.\s*<\/span>'
+        .'(?:\s*\{\{--.*?--\}\})*\s*<a href="\{\{ route\(/s',
+        'tombol Catat DP tidak lagi bersebelahan dengan kalimatnya'
+    );
+    expect($isi)->toContain('<div class="dk-kotak is-awas is-beraksi">');
+
+    // Bentuk lamanya tidak boleh kembali: pembungkus yang menaruhnya di baris
+    // sendiri DI DALAM kalimat. Kelasnya ikut dicabut supaya tidak ada yang
+    // memakainya ulang tanpa membaca catatan ini.
+    expect($isi)->not->toContain('dk-tuntas-aksi');
+
+    // 4. Di ponsel tombolnya turun penuh, dan yang mengaturnya KISI.
+    //    flex-wrap memutus di tempat yang salah: ikonnya tinggal sendirian di
+    //    baris pertama dengan kalimat mulai di bawahnya (terpotret di 390px).
+    expect($isi)->toMatch(
+        '/@media \(max-width: 575\.98px\) \{\s*\.dk-kotak\.is-beraksi \{\s*display: grid;/',
+        'pita bertombol di ponsel tidak lagi memakai kisi'
+    );
+    expect($isi)->toMatch(
+        '/\.dk-kotak\.is-beraksi > \.dsb-tombol \{\s*grid-column: 1 \/ -1; width: 100%;/',
+        'tombol pita di ponsel tidak lagi melebar penuh di barisnya sendiri'
+    );
+});

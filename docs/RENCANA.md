@@ -3096,3 +3096,89 @@ Alasannya sudah ditulis sebagai komentar peringatan di CSS-nya supaya tidak
 dicoba ulang.
 
 Tujuh angka: 12× BERSIH (empat pratinjau hasil × 390/768/1280).
+
+## Pita bertombol: langit-langitnya pindah dari KALIMAT ke KOTAK (23 Des 2026)
+
+"tampilan nya masih kurang rapi, menarik dan clean", kali ini atas dua pita di
+lembar serah: merah "Jangan kirim tautan ini" dan kuning "Tautannya belum bisa
+dipakai sebelum pembayaran tercatat" yang membawa tombol **Catat DP**.
+
+Yang diukur lebih dulu, sebelum satu baris pun diubah:
+
+```
+pita merah  lebar=737 tinggi=68  sisaKananKalimat=1
+pita kuning lebar=737 tinggi=122 sisaKananTombol=418   <- lubangnya
+```
+
+Tombolnya tersimpan **di dalam** `<span>` kalimatnya, dibungkus
+`.dk-tuntas-aksi` yang menaruhnya di baris sendiri. Jadi ia menempel kiri, dan
+**418px kuning kosong** membentang di kanannya di 1470 (326px di 768). Sumbu
+mendatar lagi — pelajaran yang sama dengan dua putaran sebelumnya, dan kali ini
+saya mengukurnya dari awal.
+
+### Yang memperbaikinya, dan kenapa dua-duanya perlu
+
+1. **Tombolnya anak LANGSUNG pitanya**, dengan `margin-left: auto`. Di dalam
+   `<span>` tidak ada jangkar kanan yang bisa dipakai. `margin-left: auto`,
+   bukan `justify-content: space-between`: pitanya punya TIGA anak, dan
+   space-between melempar ikonnya menjauh dari kalimat yang ia tandai.
+2. **Langit-langit lebar pindah dari kalimat ke kotak**:
+   `.dk-kotak { max-width: min(100%, calc(78ch + 69px)) }`, dan
+   `.dk-kotak.is-beraksi > span { max-width: none }`.
+
+Butir 2 itu yang mudah dilewatkan. Selama 78ch dipegang kalimatnya, pita
+bertombol melebar jadi 78ch + tombol dan berakhir ±120px lebih kanan daripada
+pita merah di atasnya — dua pita bertumpuk yang lebarnya berbeda terbaca
+sebagai tangga, bukan daftar. Dipegang kotaknya, keduanya berakhir di garis
+yang sama dan kalimat pita bertombol membungkus lebih awal karena tombolnya
+memang memakan tempat. 69px bukan angka karangan: padding 14+14, ikon 28,
+jarak 11, garis 1+1.
+
+Kalimat keduanya juga dipendekkan 67 → 49 huruf ("Begitu DP-nya dicatat,
+tautan ini langsung jalan"), supaya lajur 474px yang tersisa memuatnya dalam
+dua baris seperti pita merah — bukan tiga.
+
+### Di ponsel: KISI, bukan `flex-wrap`
+
+Percobaan pertama memakai `flex-wrap: wrap` di ≤575px. Hasilnya salah dengan
+cara yang hanya terlihat di PNG: lebar dasar kalimatnya `max-content`, jadi ia
+tidak muat di sebelah ikon dan turun — **ikonnya tinggal sendirian di baris
+pertama** dengan kalimat mulai di bawahnya. Terpotret di 390px.
+
+`flex-basis: 0` memperbaiki itu tapi merusak yang lain: ikon 28 + kalimat 0 +
+tombol 194 muat dalam 247px, jadi tombolnya tidak pernah turun. Kisi
+menyatakan maunya langsung — ikon dan kalimat di baris satu, tombol
+membentang dua kolom di baris dua. Tingginya 206 → 164px.
+
+### Terukur sesudahnya
+
+```
+1470px  merah 737/68  kuning 737/70   bedaLebarPita=0  sisaKananTombol=1  ikonSebarisKalimat=ya
+1280px  merah 737/68  kuning 737/70   bedaLebarPita=0  sisaKananTombol=1  ikonSebarisKalimat=ya
+ 768px  merah 645/68  kuning 645/89   bedaLebarPita=0  sisaKananTombol=1  ikonSebarisKalimat=ya
+ 575px  merah 457/89  kuning 457/122  bedaLebarPita=0  sisaKananTombol=1  ikonSebarisKalimat=ya
+ 390px  merah 277/131 kuning 277/164  bedaLebarPita=0  sisaKananTombol=1  ikonSebarisKalimat=ya
+```
+
+### Satu pemindai yang LOLOS HAMPA, dan bagaimana ketahuannya
+
+Untuk membuktikan langit-langit baru tidak menyentuh pita lain, pemindai
+pertama membandingkan lebar tiap `.dk-kotak` dengan `parseFloat(maxWidth)`-nya.
+Ia melaporkan `kenaLangit=0` di lima pratinjau — dan itu bohong:
+`getComputedStyle` mengembalikan `min(100%, calc(78ch + 69px))` apa adanya,
+`parseFloat` atasnya `NaN`, dan tiap perbandingan dengan NaN bernilai false.
+Pemindainya tidak pernah bisa menemukan apa pun.
+
+Gantinya membandingkan SUNGGUHAN: ukur, lepas langit-langitnya lewat
+`style.maxWidth = '100%'`, ukur lagi, kembalikan, lalu pastikan ia memang
+kembali ke angka semula. Hasilnya tepat satu kotak berubah di tiap pratinjau
+hasil (1020 → 737, pita bertombol itu sendiri) dan **nol** di lima pratinjau
+lain — dan `daftarkan-formulir` melaporkan `kotakTampak=0` dengan suara keras
+alih-alih lulus diam-diam.
+
+Penjaganya `OrchaDaftarkanTataLetakTest` butir keempat. Dua mutasi dijalankan
+dan dua-duanya mati: `margin-left: auto` dicabut (merah, 5 asersi), dan tombol
+dikembalikan ke dalam `<span>` kalimatnya (merah, 8 asersi). Dipulihkan +
+`view:clear`, hijau lagi 4/4, 32 asersi.
+
+Tujuh angka: **30× BERSIH** (sepuluh pratinjau × 390/768/1280).
