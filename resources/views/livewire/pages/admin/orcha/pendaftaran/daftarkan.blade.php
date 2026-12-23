@@ -2653,28 +2653,37 @@ Daftarkan Rombongan || lemon
                                 <input type="text" inputmode="numeric" wire:model.blur="hargaJual"
                                     @readonly($terkunci)
                                     value="{{ $hargaJual }}"
+                                    @if (! $terkunci && $angkaOto['sumber'] === null) placeholder="Harga rundingannya" @endif
                                     class="dsb-isian @error('hargaJual') is-galat @enderror">
                             </div>
                             {{-- Paket private trip dan study tour sering belum berharga
                                  di sistem karena memang dihitung per rombongan. Tanpa
                                  jalan memasukkannya, pendaftarannya masuk dengan
                                  tagihan nol dan laporan keuntungan ikut salah. --}}
-                            {{-- Yang disebut SUMBERNYA, bukan lagi "kosong = ...".
+                            {{-- ASAL ANGKANYA tetap disebut; yang pindah cuma tuntunan
+                                 untuk kotak yang masih kosong.
 
-                                 Kalimat lama mengajarkan membiarkannya kosong, dan itu
-                                 benar selama kotaknya memang kosong. Sekarang kotaknya
-                                 terisi, jadi kalimat itu akan menyuruh menghapus angka
-                                 yang baru saja diambil dari RAB. --}}
-                            <div class="dsb-label-ket">
-                                @if ($terkunci)
-                                    Dari {{ $this->sumberAngkaLabel() }}.
-                                @elseif ($angkaOto['sumber'] !== null)
-                                    Diubah manual — {{ $this->sumberAngkaLabel() }} menyebut
-                                    {{ $rp($angkaOto['harga']) }}.
-                                @else
-                                    Paket ini belum berharga di sistem; isi harga rundingannya.
-                                @endif
-                            </div>
+                                 Pemilik proyek 23 Des 2026: "untuk pita teks hilang kan
+                                 saja supaya clean". Di kotak UANG itu tidak boleh berarti
+                                 membisu — jadi tuntunannya pindah ke DALAM kotaknya
+                                 (placeholder "Harga rundingannya"), yang tidak menambah
+                                 satu piksel pun tinggi dan hilang sendiri begitu diketik.
+
+                                 Asal angka BUKAN teks bantu dan TIDAK ikut dicabut: ia
+                                 memberi tahu bahwa yang tertulis di kotak uang ini datang
+                                 dari RAB. Tanpa itu, angka terkunci terbaca seperti angka
+                                 yang diketik seseorang. Barisnya cuma terbit kalau memang
+                                 ada yang disebut — wadah kosong juga cacat di sini. --}}
+                            @if ($terkunci || $angkaOto['sumber'] !== null)
+                                <div class="dsb-label-ket">
+                                    @if ($terkunci)
+                                        Dari {{ $this->sumberAngkaLabel() }}.
+                                    @else
+                                        Diubah manual — {{ $this->sumberAngkaLabel() }} menyebut
+                                        {{ $rp($angkaOto['harga']) }}.
+                                    @endif
+                                </div>
+                            @endif
                             @error('hargaJual')
                                 <div class="dsb-galat">{{ $message }}</div>
                             @enderror
@@ -2690,32 +2699,31 @@ Daftarkan Rombongan || lemon
                                  tiap kepala. Pada RAB-2612-3Z9P keduanya Rp 541.250 dan
                                  Rp 80.000, dan admin yang melihat dua angka bernama sama
                                  menyimpulkan salah satu layarnya rusak. --}}
-                            {{-- Keterangannya dipendekkan jadi "(opsional)".
-
-                                 Yang panjang — "yang bertambah tiap peserta" —
-                                 sudah ditulis utuh sebagai keterangan DI BAWAH
-                                 kotaknya ("Yang ikut bertambah tiap peserta: tiket,
-                                 makan, kamar"), jadi ia cuma diulang. Ulangannya
-                                 tidak gratis: labelnya patah dua baris, kotaknya
-                                 turun sendiri, dan ia tidak lagi sejajar dengan
-                                 "Harga per orang" di sebelahnya. --}}
-                            <label class="dsb-label">Modal per orang
-                                <span class="dsb-label-ket">(opsional)</span></label>
+                            {{-- Artinya pindah ke DALAM kotaknya. "Yang bertambah tiap
+                                 peserta: tiket, makan, kamar" dulu satu baris abu-abu di
+                                 bawah medan; sekarang contoh di dalam kotaknya. Arti itu
+                                 tidak boleh hilang — RAB memajang "modal per kepala" yang
+                                 SUDAH termasuk bagian carter bus, kotak ini meminta yang
+                                 lain, dan dua angka bernama sama membuat admin menyimpulkan
+                                 salah satu layarnya rusak. --}}
+                            <label class="dsb-label">Modal per orang</label>
                             <div class="orcha-rupiah">
                                 <input type="text" inputmode="numeric" wire:model.blur="hargaModal"
                                     @readonly($terkunci)
                                     value="{{ $hargaModal }}"
+                                    @unless ($terkunci) placeholder="Tiket, makan, kamar" @endunless
                                     class="dsb-isian @error('hargaModal') is-galat @enderror">
                             </div>
-                            <div class="dsb-label-ket">
-                                Yang bertambah tiap peserta: tiket, makan, kamar.
-                                @if ($terkunci)
-                                    Dari {{ $this->sumberAngkaLabel() }}.
-                                @elseif ($angkaOto['sumber'] !== null)
-                                    Diubah manual — {{ $this->sumberAngkaLabel() }} menyebut
-                                    {{ $rp($angkaOto['modal']) }}.
-                                @endif
-                            </div>
+                            @if ($terkunci || $angkaOto['sumber'] !== null)
+                                <div class="dsb-label-ket">
+                                    @if ($terkunci)
+                                        Dari {{ $this->sumberAngkaLabel() }}.
+                                    @else
+                                        Diubah manual — {{ $this->sumberAngkaLabel() }} menyebut
+                                        {{ $rp($angkaOto['modal']) }}.
+                                    @endif
+                                </div>
+                            @endif
                             @error('hargaModal')
                                 <div class="dsb-galat">{{ $message }}</div>
                             @enderror
@@ -2730,17 +2738,16 @@ Daftarkan Rombongan || lemon
                              bertiga lalu dilaporkan untung besar padahal satu carter
                              busnya saja lebih mahal daripada seluruh omzetnya. --}}
                         <div class="col-12 col-lg-6" data-isian="biayaTetap">
-                            <label class="dsb-label">
-                                Biaya tetap rombongan <span class="dsb-label-ket">(opsional)</span>
-                            </label>
+                            <label class="dsb-label">Biaya tetap rombongan</label>
                             <div class="orcha-rupiah">
                                 <input type="text" inputmode="numeric" wire:model.blur="biayaTetap"
                                     @readonly($terkunci)
                                     value="{{ $biayaTetap }}"
+                                    @unless ($terkunci) placeholder="Bus, guide, tol" @endunless
                                     class="dsb-isian @error('biayaTetap') is-galat @enderror">
                             </div>
+                            @if ($terkunci || $angkaOto['sumber'] !== null)
                             <div class="dsb-label-ket">
-                                Tidak bertambah walau pesertanya bertambah: bus, guide, tol.
                                 {{-- Kotak KOSONG yang TERKUNCI wajib dijelaskan.
 
                                      keRupiah() menampilkan nol sebagai kosong — benar
@@ -2764,11 +2771,12 @@ Daftarkan Rombongan || lemon
                                     punya biaya tetap.
                                 @elseif ($terkunci)
                                     Dari {{ $this->sumberAngkaLabel() }}.
-                                @elseif ($angkaOto['sumber'] !== null)
+                                @else
                                     Diubah manual — {{ $this->sumberAngkaLabel() }} menyebut
                                     {{ $rp($angkaOto['tetap']) }}.
                                 @endif
                             </div>
+                            @endif
                             @error('biayaTetap')
                                 <div class="dsb-galat">{{ $message }}</div>
                             @enderror
@@ -2784,9 +2792,7 @@ Daftarkan Rombongan || lemon
                              pemilik kode, dengan perhitungannya sendiri, karena kita
                              tidak punya catatan untuk membandingkannya. --}}
                         <div class="col-12 col-lg-6" data-isian="kodeRujukan">
-                            <label class="dsb-label">
-                                Kode rujukan <span class="dsb-label-ket">(opsional)</span>
-                            </label>
+                            <label class="dsb-label">Kode rujukan</label>
                             <input type="text" wire:model.blur="kodeRujukan" maxlength="32"
                                 value="{{ $kodeRujukan }}" style="text-transform: uppercase"
                                 class="dsb-isian @error('kodeRujukan') is-galat @enderror"

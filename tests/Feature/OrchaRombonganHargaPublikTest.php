@@ -216,8 +216,11 @@ test('paket yang belum berharga tetap meminta harga diketik', function () {
 
     expect($uji->instance()->angkaTerkunci())->toBeFalse();
 
+    // Tuntunannya pindah ke DALAM kotaknya 23 Des 2026; barisnya abu-abu di
+    // bawah medan dicabut atas permintaan pemilik proyek.
     expect($uji->html())
-        ->toContain('belum berharga di sistem')
+        ->toContain('placeholder="Harga rundingannya"')
+        ->not->toContain('belum berharga di sistem')
         ->not->toContain('Biarkan kosong — harganya sudah ada');
 });
 

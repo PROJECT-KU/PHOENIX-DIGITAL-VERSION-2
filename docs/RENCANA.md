@@ -2819,3 +2819,47 @@ menuntut tidak ada dan bintangnya yang menandai), `OrchaRombonganPerJenisTest`
 mode daftar pindah ke tombol "Titiknya tidak ada di daftar?"), dan
 `OrchaDaftarkanTataLetakTest` (cadangan dua baris kini dijaga dalam bentuk
 berpagar `:has()`, plus larangan mengembalikannya ke semua label).
+
+## Kartu 3 "Harga": tuntunannya masuk ke dalam kotaknya (23 Des 2026)
+
+Permintaan yang sama dengan kartu 2, kata demi kata: "untuk pita teks hilang
+kan saja supaya clean. jarak label dengan inputan jangan terlalu jauh."
+
+Bedanya kartu ini berisi UANG, dan tiga baris abu-abunya bukan basa-basi:
+
+| Baris | Yang diberitahukannya |
+|---|---|
+| `Paket ini belum berharga di sistem; isi harga rundingannya.` | kenapa kotaknya kosong |
+| `Yang bertambah tiap peserta: tiket, makan, kamar.` | modal MANA yang diminta |
+| `Tidak bertambah walau pesertanya bertambah: bus, guide, tol.` | beda biaya tetap dari modal |
+
+Dihapus begitu saja, kotak uang jadi membisu — dan "modal per orang" punya dua
+arti yang berbeda Rp 461.250 di layar sebelah (RAB memajang modal per kepala
+yang SUDAH termasuk bagian carter bus; kotak ini meminta yang bertambah tiap
+kepala saja).
+
+Jadi ketiganya tidak dihapus melainkan **pindah ke dalam kotaknya** sebagai
+placeholder: "Harga rundingannya", "Tiket, makan, kamar", "Bus, guide, tol".
+Tidak menambah satu piksel pun tinggi, hilang sendiri begitu diketik, dan
+barisnya rapi karena tidak ada lagi kalimat yang panjangnya berbeda-beda di
+bawah tiap kotak. Empat "(opsional)" di labelnya ikut dicabut — bintang
+merahnya yang menandai wajib, dan itu aturan rumah.
+
+**Yang TIDAK ikut dicabut:** baris asal angka ("Dari RAB-2612-4FXU.", "Diubah
+manual — RAB menyebut Rp 541.250.", "0 karena harga paket tidak menyimpan
+biaya tetap..."). Itu bukan teks bantu, itu provenans angka uang: tanpa
+kalimat itu, angka terkunci terbaca seperti angka yang diketik seseorang.
+Barisnya kini hanya dirender kalau memang ada yang disebut — wadah `dsb-label-ket`
+yang kosong adalah cacat `wadahKosong` di alat ukur, dan menyisakannya berarti
+menukar satu cacat dengan cacat lain.
+
+Terukur pada pratinjau private trip, open trip, study tour, dan rab-ada:
+`ketDiLabel=0`, `ketKosong=0`, `bedaBawahBiayaRujukan=0` di ≥lg (sudut kanan
+bawah kartu tidak lagi menggantung lebih pendek daripada kirinya), jarak
+label→kotak **5px** di 1470/1280/768/390 untuk keempat medan. Tujuh angka:
+18× BERSIH. PNG 1470 dibuka.
+
+Dua uji diperbarui: `OrchaRombonganAngkaSemiOtomatisTest` dan
+`OrchaRombonganHargaPublikTest` dulu menuntut kalimat "belum berharga di
+sistem" ADA; sekarang menuntut placeholder-nya ada DAN kalimatnya tidak —
+supaya kotak uang yang kosong tetap tidak boleh membisu.

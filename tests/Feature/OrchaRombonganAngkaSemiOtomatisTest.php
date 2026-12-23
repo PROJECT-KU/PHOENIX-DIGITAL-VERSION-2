@@ -265,7 +265,12 @@ test('paket yang memang belum berharga tetap meminta diisi, tanpa angka karangan
         ->test(OrchaDaftarkanRombongan::class)
         ->set('paketId', '9')
         ->assertSet('hargaJual', '')
-        ->assertSee('belum berharga di sistem');
+        // Tuntunannya pindah ke DALAM kotaknya 23 Des 2026 ("untuk pita teks
+        // hilang kan saja supaya clean"). Yang dijaga tetap sama: kotak uang
+        // yang kosong tidak boleh membisu — kalau placeholder ini ikut hilang,
+        // admin melihat kotak kosong tanpa satu pun petunjuk kenapa.
+        ->assertSee('placeholder="Harga rundingannya"', escape: false)
+        ->assertDontSee('belum berharga di sistem');
 });
 
 test('harga yang DIKETIK tangan tidak ditimpa saat paketnya diganti', function () {
