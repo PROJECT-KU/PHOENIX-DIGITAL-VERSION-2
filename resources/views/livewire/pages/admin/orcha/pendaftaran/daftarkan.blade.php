@@ -41,6 +41,23 @@ Daftarkan Rombongan || lemon
             font-size: .85rem; line-height: 1.6; color: var(--dsb-tinta);
         }
         .dk-kotak > i.bi { font-size: 1rem; line-height: 1.5; flex-shrink: 0; }
+
+        /* Kotak yang berdiri sebagai KOLOM di dalam .row, bukan menumpuk di
+           dalam kolom lain.
+
+           .dk-kotak membawa margin-bottom: 14px untuk tumpukan di dalam satu
+           kolom. Dipakai sebagai col-12 terakhir di dalam row g-3, margin itu
+           menumpuk di atas jarak kisinya dan menyisakan lajur kosong di dasar
+           kartu — lubang yang persis sama dengan yang hendak dihilangkan. */
+        .dk-kotak-baris > .dk-kotak,
+        .dk-kotak-baris > .dsb-label-ket { margin-bottom: 0; }
+
+        /* Nama paket yang lebih panjang daripada pemilihnya dipotong di tengah
+           huruf oleh <select> bawaan: "Open Trip Dieng Sunrise (UJI COBA) · 21 D".
+           Terpotret 23 Des 2026. Elipsis tidak memanjangkan tempatnya, tapi ia
+           MENGATAKAN bahwa ada yang terpotong — tanpa itu "21 D" terbaca sebagai
+           tanggal yang memang begitu bunyinya. */
+        .dk-kartu select.dsb-isian { text-overflow: ellipsis; }
         /* min-width: 0 pada kalimatnya.
 
            .dk-kotak adalah flex, dan anak flex memakai min-width: auto — jadi
@@ -1541,39 +1558,6 @@ Daftarkan Rombongan || lemon
                                  RAB sendiri: di situ angkanya sudah pasti punya
                                  asal, dan peringatan tentang paketnya cuma akan
                                  membuat admin mengira ada yang salah. --}}
-                            @if ($paketId !== '' && ! $rabTerpilih)
-                                @if ($rabPaket === [])
-                                    <div class="dk-kotak is-awas mt-2">
-                                        <i class="bi bi-diagram-3"></i>
-                                        <span>
-                                            <strong>Paket ini tidak lahir dari RAB.</strong>
-                                            Untung yang dilaporkan nanti hanya sebaik angka yang diketik
-                                            di bawah.
-                                        </span>
-                                    </div>
-                                @elseif (! ($rabPaket['disetujui'] ?? false))
-                                    <div class="dk-kotak is-awas mt-2">
-                                        <i class="bi bi-hourglass-split"></i>
-                                        <span>
-                                            Paket ini dirakit dari <strong>{{ $rabPaket['kode'] }}</strong>, dan
-                                            statusnya masih
-                                            {{-- Dibaca dengan ??, bukan langsung: kunci yang tidak
-                                                 ada mati dengan "Undefined array key" dan SELURUH
-                                                 layar jadi putih, bukan satu baris yang hilang.
-                                                 Jebakan yang sama sudah dua kali menggigit layar
-                                                 ini — pada hasilPemesan dan pada kategori paket. --}}
-                                            <strong>{{ $rabPaket['status_label'] ?? 'belum disetujui' }}</strong> —
-                                            angkanya masih boleh berubah.
-                                        </span>
-                                    </div>
-                                @else
-                                    <div class="dsb-label-ket">
-                                        <i class="bi bi-check2-circle text-success"></i>
-                                        Paket ini dirakit dari <strong>{{ $rabPaket['kode'] }}</strong>
-                                        ({{ $rabPaket['status_label'] ?? 'belum disetujui' }}).
-                                    </div>
-                                @endif
-                            @endif
                         </div>
 
                         {{-- Tanggal keberangkatan.
@@ -1617,6 +1601,55 @@ Daftarkan Rombongan || lemon
                                 @error('keberangkatanId')
                                     <div class="dsb-galat">{{ $message }}</div>
                                 @enderror
+                            </div>
+                        @endif
+
+                        {{-- Asal-usul paketnya: SELEBAR BARIS, bukan di dalam kolom paket.
+
+                             Terpotret 23 Des 2026. Di dalam kolom kiri yang cuma
+                             setengah lebar, kalimat satu baris ini pecah jadi tiga —
+                             dan karena kolom kanan (tanggal) berhenti di baris
+                             petunjuknya, dua pertiga lebar kartu di sebelahnya kosong.
+                             Lubang itu bukan selera: kotak kuning yang berdiri sendiri
+                             di separuh kiri terbaca seperti galat milik isian paket,
+                             padahal ia keterangan tentang paket yang sudah dipilih.
+
+                             Dipindah ke col-12 sesudah kedua kolom: kalimatnya kembali
+                             satu baris, lubangnya hilang, dan jaraknya diurus g-3 milik
+                             row — jadi mt-2 ikut dicabut, kalau tidak jaraknya dobel. --}}
+                        @if ($paketId !== '' && ! $rabTerpilih)
+                            <div class="col-12 dk-kotak-baris">
+                                @if ($rabPaket === [])
+                                    <div class="dk-kotak is-awas">
+                                        <i class="bi bi-diagram-3"></i>
+                                        <span>
+                                            <strong>Paket ini tidak lahir dari RAB.</strong>
+                                            Untung yang dilaporkan nanti hanya sebaik angka yang
+                                            diketik di bawah.
+                                        </span>
+                                    </div>
+                                @elseif (! ($rabPaket['disetujui'] ?? false))
+                                    <div class="dk-kotak is-awas">
+                                        <i class="bi bi-hourglass-split"></i>
+                                        <span>
+                                            Paket ini dirakit dari <strong>{{ $rabPaket['kode'] }}</strong>, dan
+                                            statusnya masih
+                                            {{-- Dibaca dengan ??, bukan langsung: kunci yang tidak
+                                                 ada mati dengan "Undefined array key" dan SELURUH
+                                                 layar jadi putih, bukan satu baris yang hilang.
+                                                 Jebakan yang sama sudah dua kali menggigit layar
+                                                 ini — pada hasilPemesan dan pada kategori paket. --}}
+                                            <strong>{{ $rabPaket['status_label'] ?? 'belum disetujui' }}</strong> —
+                                            angkanya masih boleh berubah.
+                                        </span>
+                                    </div>
+                                @else
+                                    <div class="dsb-label-ket">
+                                        <i class="bi bi-check2-circle text-success"></i>
+                                        Paket ini dirakit dari <strong>{{ $rabPaket['kode'] }}</strong>
+                                        ({{ $rabPaket['status_label'] ?? 'belum disetujui' }}).
+                                    </div>
+                                @endif
                             </div>
                         @endif
 

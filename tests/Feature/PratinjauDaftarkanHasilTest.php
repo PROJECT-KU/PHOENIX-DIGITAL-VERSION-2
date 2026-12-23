@@ -101,6 +101,36 @@ beforeEach(function () {
                         'status_label' => 'Disetujui', 'per_keberangkatan' => true]],
                 ['id' => 7, 'nama' => 'Private Trip Premium', 'kategori' => 'private_trip',
                     'tanggal_berangkat' => null],
+                /*
+                 | Keadaan yang terpotret 23 Des 2026, dan yang sebelum ini
+                 | tidak ditirukan satu pun pratinjau: paket BERTANGGAL BANYAK
+                 | (jadi kolom tanggal ikut tergelar) yang BELUM lahir dari RAB
+                 | (jadi kotak kuningnya ikut tergelar). Hanya di susunan itu
+                 | lubang di sebelah kotak kuning bisa terjadi — pratinjau lain
+                 | berkolom tunggal, dan di sana kotaknya memang selebar baris.
+                 |
+                 | Namanya sengaja sepanjang nama sungguhan: "Open Trip Dieng
+                 | Sunrise (UJI COBA)" itulah yang terpotong jadi "· 21 D" di
+                 | pemilihnya.
+                 */
+                ['id' => 10, 'nama' => 'Open Trip Dieng Sunrise (UJI COBA)', 'kategori' => 'open_trip',
+                    'tanggal_berangkat' => now()->addDays(21)->toDateString(),
+                    'titik_jemput' => ['Terminal Jombor Jogja'],
+                    'rab' => null,
+                    'keberangkatan' => [
+                        ['id' => 101, 'tanggal_berangkat' => now()->addDays(21)->toDateString(),
+                            'rentang_tanggal' => now()->addDays(21)->translatedFormat('j M').' – '.
+                                now()->addDays(23)->translatedFormat('j M Y'),
+                            'aktif' => true, 'penuh' => false, 'sisa_kursi' => 12],
+                        ['id' => 102, 'tanggal_berangkat' => now()->addDays(28)->toDateString(),
+                            'rentang_tanggal' => now()->addDays(28)->translatedFormat('j M').' – '.
+                                now()->addDays(30)->translatedFormat('j M Y'),
+                            'aktif' => true, 'penuh' => false, 'sisa_kursi' => 20],
+                        ['id' => 103, 'tanggal_berangkat' => now()->addDays(35)->toDateString(),
+                            'rentang_tanggal' => now()->addDays(35)->translatedFormat('j M').' – '.
+                                now()->addDays(37)->translatedFormat('j M Y'),
+                            'aktif' => true, 'penuh' => false, 'sisa_kursi' => 8],
+                    ]],
             ],
         ]]);
     });
@@ -270,4 +300,6 @@ test('tulis pratinjau formulir per jenis rombongan', function (string $nama, str
     'study tour' => ['study-tour', 'study_tour', '5'],
     'private trip' => ['private-trip', 'private_trip', '7'],
     'open trip' => ['open-trip', 'open_trip', '6'],
+    // Dua kolom + paket tanpa RAB: susunan yang melahirkan lubangnya.
+    'open trip bertanggal' => ['open-trip-tanggal', 'open_trip', '10'],
 ]);

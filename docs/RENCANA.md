@@ -2384,3 +2384,58 @@ SISA, belum dikerjakan:
 "Paket ini belum berharga di sistem; isi **harga rundingannya**". Open trip
 dijual per kursi, bukan dirundingkan. Hanya muncul kalau paketnya memang belum
 berharga, yang untuk open trip sungguhan seharusnya tidak terjadi.
+
+---
+
+## Kartu 2: keterangan asal-usul paket dipindah keluar dari kolom paket
+
+Tangkapan pemilik proyek, 23 Des 2026. Kotak kuning "Paket ini tidak lahir
+dari RAB" berdiri di dalam kolom paket yang cuma setengah lebar, jadi kalimat
+satu baris itu pecah jadi **tiga** — dan karena kolom tanggal di sebelahnya
+berhenti di baris petunjuknya, dua pertiga lebar kartu di sampingnya kosong.
+
+Lubang itu bukan sekadar selera: kotak kuning yang berdiri sendiri di separuh
+kiri terbaca seperti **galat milik isian paket**, padahal ia keterangan
+tentang paket yang sudah dipilih dengan benar.
+
+Dipindah ke `col-12` sesudah kedua kolom. `.dk-kotak` membawa
+`margin-bottom: 14px` untuk tumpukan di dalam satu kolom; dipakai sebagai
+kolom terakhir di dalam `row g-3`, margin itu menumpuk di atas jarak kisinya
+dan lubangnya cuma pindah ke dasar kartu — jadi ada kelas `.dk-kotak-baris`
+yang mencabutnya.
+
+Terukur, bukan dilihat (probe DOM di 1280):
+
+```
+kolomPaket=143  kolomTanggal=143  bedaTinggi=0
+kotakDiDalamKolomPaket=false  lebarKotak=830/846  barisTeksKotak=2
+```
+
+Sebelumnya kotaknya 3 baris di separuh lebar; sekarang 2 baris selebar baris,
+dan kedua kolom sama tinggi. Di <992px keduanya menumpuk, jadi tidak ada sisi
+yang bisa berlubang.
+
+**Pratinjau baru `daftarkan-open-trip-tanggal`**, karena tidak satu pun
+pratinjau lama menirukan keadaannya: dibutuhkan paket BERTANGGAL BANYAK (agar
+kolom tanggal tergelar) yang BELUM lahir dari RAB (agar kotak kuningnya
+tergelar). Tiga pratinjau lama berkolom tunggal — di sana kotaknya memang
+sudah selebar baris, jadi cacatnya tidak pernah muncul.
+
+12x BERSIH (390/768/1280 x empat pratinjau).
+
+### Nama paket terpotong di tengah huruf
+
+`<select>` bawaan memotong "Open Trip Dieng Sunrise (UJI COBA) · 21 Des 2026"
+jadi **"· 21 D"** — dan "21 D" terbaca seperti memang begitu bunyinya.
+Ditambahkan `text-overflow: ellipsis` pada `select.dsb-isian` di kartu ini
+(terbukti berlaku: `textOverflow=ellipsis overflow=clip lebarPemilih=407`).
+
+Elipsis TIDAK memanjangkan tempatnya — ia cuma mengatakan ada yang terpotong.
+Melebarkan kolom paket jadi `col-lg-7` sengaja TIDAK diambil: kolom tanggal
+memuat "21 Des – 23 Des 2026 — sisa 12 kursi", yang di `col-lg-5` justru ikut
+terpotong. Menukar satu potongan dengan potongan lain bukan perbaikan.
+
+Batas yang perlu diingat: nilai `wire:model` tidak tergambar di berkas
+pratinjau (Livewire menghidrasi ulang dari snapshot komponen kosong), jadi
+elipsisnya tidak bisa dibuktikan lewat PNG — yang dibuktikan aturan CSS-nya
+benar-benar berlaku pada elemennya.

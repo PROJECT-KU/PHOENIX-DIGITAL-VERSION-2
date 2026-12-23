@@ -548,6 +548,39 @@ test('open trip yang paketnya punya RAB menyebut kode RAB-nya', function () {
     test()->assertStringContainsString('per tanggal berangkat', $isi);
 });
 
+test('keterangan asal-usul paket berdiri SELEBAR BARIS, bukan di dalam kolom paket', function () {
+    /*
+     | Terpotret 23 Des 2026. Di dalam kolom paket yang cuma setengah lebar,
+     | kalimat satu baris "Paket ini tidak lahir dari RAB..." pecah jadi tiga,
+     | dan karena kolom tanggal di sebelahnya berhenti lebih dulu, dua pertiga
+     | lebar kartu di sampingnya kosong.
+     |
+     | Yang dijaga BUKAN jumlah barisnya — itu urusan lebar layar — melainkan
+     | letaknya di pohon: kotaknya harus anak langsung .row, sesudah kedua
+     | kolom, bukan anak kolom paket. Itu yang menentukan apakah lubangnya ada.
+     */
+    $isi = Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '8')
+        ->html();
+
+    test()->assertStringContainsString('Paket ini tidak lahir dari RAB', $isi);
+
+    // Kolomnya sendiri, dan pembawa kelas yang mencabut margin bawaan
+    // .dk-kotak — tanpa itu jaraknya menumpuk di atas g-3 dan lubangnya
+    // cuma pindah ke dasar kartu.
+    test()->assertStringContainsString('col-12 dk-kotak-baris', $isi);
+
+    // Dan TIDAK lagi di dalam kolom paket: data-isian="paketId" menandai
+    // kolom itu, dan kotaknya harus sudah berada di luar penutupnya.
+    $awalKolomPaket = strpos($isi, 'data-isian="paketId"');
+    $letakKotak = strpos($isi, 'Paket ini tidak lahir dari RAB');
+    $letakKolomBaris = strpos($isi, 'col-12 dk-kotak-baris');
+
+    expect($awalKolomPaket)->toBeLessThan($letakKolomBaris);
+    expect($letakKolomBaris)->toBeLessThan($letakKotak);
+});
+
 test('kepala kartu RAB tidak membantah isinya', function () {
     /*
      | Terpotret 23 Des 2026: kotak open trip berkata "RAB-nya sudah ditentukan
