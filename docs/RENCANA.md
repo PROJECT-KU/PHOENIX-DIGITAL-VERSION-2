@@ -2715,3 +2715,46 @@ Jalan yang bekerja: `pkill -f "remote-debugging-port=9333"` → nyalakan Chrome 
 satu `ukur.mjs` → ulangi. `timeout`/`gtimeout` TIDAK ada di macOS ini, jadi
 jangan dipakai sebagai pengaman — perintahnya gagal diam-diam dan hasilnya
 terbaca seperti pengukuran yang gagal.
+
+## Pita jenis, putaran keempat: saya salah membaca keluhannya tiga kali (23 Des 2026)
+
+Tiga kali berturut-turut pemilik proyek menyebut hal yang sama:
+
+```
+"di samping kanan tabs jadi ada space kosong"
+"di samping kanan tabs open trip jadi ada space kosong"
+"di samping kanan open trip masih ada space kosong"
+```
+
+Tiga kali menyebut **sisi kanan ruas terakhir**, dan tiga kali saya memperbaiki
+hal lain: mengecilkan bakinya, melebarkannya lagi, lalu membuang bakinya. Yang
+terakhir memang membuang kotaknya, tapi garis bawahnya tetap berjalan terus
+sesudah "Open Trip" — masih ada sesuatu yang kosong di kanan ruas terakhir.
+
+Akar salahnya bukan CSS: saya membaca keluhan pertama ("pastikan tidak ada
+space kosong", tanpa menyebut tempat) sebagai "ruasnya terlalu lebar", lalu
+dua keluhan berikutnya yang MENYEBUT tempatnya saya terjemahkan lagi ke teori
+itu, bukan dibaca apa adanya. Kalau keluhan menyebut tempat, tempat itulah
+yang diperbaiki — teori putaran sebelumnya tidak punya hak suara.
+
+Bentuk sekarang: ruasnya membagi lebar barisnya sampai habis (`flex: 1 1 0`),
+garis bawah tiap ruas bersambung jadi satu garis tanpa sisa, label di tengah
+ruasnya. Penanda ruas aktif tetap garis — bukan kotak putih bertepi, karena
+kotak itulah yang dulu membuat ruas lebar terbaca setengah kosong. Di ≤575px
+ruasnya ditumpuk satu per baris penuh: dibagi rata di situ tinggal 92px per
+ruas sementara "Private Trip" berikut angkanya butuh ±100px.
+
+Terukur pada pratinjau formulir:
+
+```
+360px  sisaKananRuasTerakhir=0 barisRuas=3 ruasTerpotong=0 lebarTiapRuas=248/248/248
+390px  sisaKananRuasTerakhir=0 barisRuas=3 ruasTerpotong=0 lebarTiapRuas=277/277/277
+575px  sisaKananRuasTerakhir=0 barisRuas=3 ruasTerpotong=0 lebarTiapRuas=457/457/457
+768px  sisaKananRuasTerakhir=0 barisRuas=1 ruasTerpotong=0 lebarTiapRuas=215/215/215
+1280px sisaKananRuasTerakhir=0 barisRuas=1 ruasTerpotong=0 lebarTiapRuas=277/277/277
+1470px sisaKananRuasTerakhir=0 barisRuas=1 ruasTerpotong=0 lebarTiapRuas=224/224/224
+```
+
+Tujuh angka: 18x BERSIH (enam pratinjau formulir x 390/768/1280). PNG 1470 dan
+390 dibuka. Satu mutasi dipasang dan MATI: `flex: 1 1 0` diganti `0 0 auto`
+mengembalikan sisa di kanan, dan penjaganya memerah.

@@ -561,58 +561,69 @@ Daftarkan Rombongan || lemon
             .dk-tab button { min-height: 44px; justify-content: flex-start; }
         }
 
-        /* ===== Pita jenis rombongan: baris tab bergaris, TANPA baki =====
+        /* ===== Pita jenis rombongan: tab bergaris yang MENGISI barisnya =====
 
-           Tiga keluhan pemilik proyek 23 Des 2026, berturut-turut. Dua bentuk
-           pertama hanya memindahkan lubangnya:
+           Empat putaran, dan tiga di antaranya salah karena saya salah membaca
+           keluhannya. Yang dikatakan pemilik proyek, tiga kali berturut-turut:
 
-             baki selebar baris, ruas dibagi rata -> kosong DI DALAM tiap ruas
-             baki seukuran isinya                 -> kosong di KANAN baki
-             baki selebar baris, ruas seukuran isi -> kosong di KANAN baki lagi
+             "di samping kanan tabs jadi ada space kosong"
+             "di samping kanan tabs open trip jadi ada space kosong"
+             "di samping kanan open trip masih ada space kosong"
 
-           Lubangnya selalu satu hal yang sama: sebuah KOTAK yang lebih lebar
-           daripada isinya. Selama kotak itu ada, lebar berapa pun salah —
-           dilebarkan, dalamnya menganga; disempitkan, luarnya menganga.
+           Tiga kali menyebut SISI KANAN RUAS TERAKHIR, dan tiga kali saya
+           memperbaiki hal lain: mengecilkan baki, lalu melebarkannya lagi,
+           lalu membuang bakinya. Yang terakhir memang menghilangkan kotaknya,
+           tapi garisnya tetap berjalan terus sesudah "Open Trip" — tetap ada
+           sesuatu yang kosong di kanan ruas terakhir.
 
-           Jadi kotaknya yang dibuang. Yang tersisa garis rambut selebar baris,
-           dan garis tidak bisa kosong. Ruasnya duduk di atas garis itu,
-           seukuran isinya, berkumpul di kiri; yang aktif ditandai garis tebal
-           di bawahnya — bukan kotak putih yang memamerkan ruang dalamnya.
+           Yang diminta cuma satu hal: ruasnya habis sampai tepi kanan. Jadi
+           ruasnya membagi lebar barisnya (flex: 1 1 0), dan garis bawah tiap
+           ruas bersambung jadi satu garis tanpa sisa. Label di tengah ruasnya.
+
+           Catatan untuk putaran berikutnya: ruas yang lebar di sini TIDAK sama
+           dengan "kotak setengah kosong" yang dulu saya kira dikeluhkan. Dulu
+           ruas aktifnya berupa kotak putih bertepi, dan kotak itulah yang
+           memamerkan ruang dalamnya. Sekarang penandanya garis — ruas lebar
+           tidak menggambar batas apa pun selain garis di bawahnya, jadi tidak
+           ada ruang yang terlihat menganga.
 
            Bentuk dasar .dk-tab TIDAK diubah: "Ketik satu-satu / Tempel dari
            WhatsApp / Unggah berkas" memang tiga label panjang yang mengisi
            bagiannya, dan pita itu tidak pernah dikeluhkan. */
         .dk-tab-jenis {
-            display: flex; flex-wrap: wrap; justify-content: flex-start;
-            gap: 2px; padding: 0 0 0 2px;
+            display: flex; flex-wrap: nowrap; justify-content: flex-start;
+            gap: 0; padding: 0;
             border: 0; border-bottom: 1px solid var(--dsb-tepi);
             border-radius: 0; background: transparent;
         }
-        /* flex: 0 0 auto — ruasnya TIDAK ikut melar. Menggantinya dengan 1 1 0
-           mengembalikan tiga ruas yang dua pertiganya kosong. */
+        /* flex: 1 1 0 — ruasnya MEMBAGI lebar barisnya sampai habis. Mengganti
+           ini dengan 0 0 auto mengembalikan sisa kosong di kanan ruas
+           terakhir, yang sudah dikeluhkan tiga kali. min-width: 0 supaya ruas
+           yang labelnya panjang tidak mendorong barisnya melebar. */
         .dk-tab-jenis button {
-            flex: 0 0 auto; padding: 0 16px; min-height: 42px;
+            flex: 1 1 0; min-width: 0; padding: 0 10px; min-height: 42px;
             border-radius: 10px 10px 0 0;
             box-shadow: inset 0 -2px 0 transparent;
         }
         .dk-tab-jenis button:hover { background: #f6f8fb; }
-        /* Penanda ruas aktif: garis di bawahnya, bukan kotak putih. Kotak
-           putih itulah yang memamerkan ruang kosong di bentuk sebelumnya. */
+        /* Penanda ruas aktif: garis di bawahnya, bukan kotak putih bertepi.
+           Kotak itulah yang dulu membuat ruas lebar terbaca setengah kosong. */
         .dk-tab-jenis button.is-aktif {
             background: transparent; color: var(--dsb-tinta);
             box-shadow: inset 0 -2px 0 #7c3aed;
         }
         @media (max-width: 575.98px) {
-            /* Aturan .dk-tab di atas menumpuknya jadi tiga baris penuh; pita
-               ini tidak ikut — ia membungkus, ruasnya tetap seukuran isinya.
-
-               TIDAK dua-dua (flex-basis 50%). Sudah dicoba dan diukur: di
-               360px ruas separuh baki memotong isinya sendiri
-               (ruasTerpotong=1), dan ruas ketiga yang melebar penuh menyisakan
-               147px kosong di dalamnya — dua lubang baru untuk menutup satu
-               baris yang ujungnya tidak rata. */
+            /* Tiga ruas dibagi 277px tinggal 92px masing-masing, dan "Private
+               Trip" + angkanya butuh ±100px — dibagi rata di ponsel berarti
+               namanya terpotong. Jadi di sini ditumpuk, satu ruas satu baris
+               PENUH: tetap tidak ada sisa di kanan, dan tidak ada yang
+               terpotong. Sama seperti yang sudah dilakukan .dk-tab di lebar
+               ini untuk pita Ketik/Tempel/Unggah. */
+            .dk-tab-jenis { flex-direction: column; }
             .dk-tab-jenis button {
-                min-height: 44px; justify-content: center; padding: 0 12px;
+                flex: 0 0 auto; min-height: 44px;
+                justify-content: flex-start; padding: 0 12px;
+                border-radius: 10px 10px 0 0;
             }
         }
 

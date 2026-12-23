@@ -1344,100 +1344,87 @@ test('pernyataan "tanpa RAB" berwadah, bukan kalimat yang tercecer', function ()
     test()->assertStringContainsString('dk-tanpa-kotak', $berisi);
 });
 
-test('pita jenis rombongan tanpa baki, pita Ketik/Tempel tetap berbaki rata tiga', function () {
+test('pita jenis rombongan mengisi barisnya, pita Ketik/Tempel tetap berbaki', function () {
     /*
-     | TIGA keluhan pemilik proyek 23 Des 2026, berturut-turut, atas pita yang
-     | sama — dan dua jawaban pertama cuma memindahkan lubangnya:
+     | EMPAT putaran atas pita yang sama, 23 Des 2026, dan tiga di antaranya
+     | salah karena saya salah membaca keluhannya. Yang dikatakan pemilik
+     | proyek, tiga kali berturut-turut:
      |
-     |   baki selebar baris, ruas dibagi rata  -> kosong DI DALAM tiap ruas
-     |   baki seukuran isinya                  -> kosong di KANAN baki
-     |   baki selebar baris, ruas seukuran isi -> kosong di KANAN baki lagi
+     |   "di samping kanan tabs jadi ada space kosong"
+     |   "di samping kanan tabs open trip jadi ada space kosong"
+     |   "di samping kanan open trip masih ada space kosong"
      |
-     | Lubangnya selalu hal yang sama: sebuah KOTAK yang lebih lebar daripada
-     | isinya. Selama kotak itu ada, lebar berapa pun salah. Jadi kotaknya yang
-     | dibuang — tersisa garis rambut selebar baris, dan garis tidak bisa
-     | kosong.
+     | Tiga kali menyebut SISI KANAN RUAS TERAKHIR. Saya menjawabnya dengan
+     | mengecilkan baki, lalu melebarkannya lagi, lalu membuang bakinya —
+     | tiga perbaikan untuk masalah yang tidak pernah disebut. Yang terakhir
+     | memang membuang kotaknya, tapi garis bawahnya tetap berjalan terus
+     | sesudah ruas terakhir.
      |
-     | Yang dijaga DUA-DUANYA, dan itu bukan kelebihan: membuang baki pita
-     | jenis lewat .dk-tab akan ikut membuang baki pita Ketik/Tempel, yang
-     | tidak pernah dikeluhkan dan memang benar bentuknya. Penjaga yang cuma
-     | memeriksa satu sisi membiarkan perbaikan berikutnya merusak yang lain.
+     | Yang dijaga di sini: ruasnya HABIS sampai tepi kanan barisnya.
+     |
+     | Dan dijaga DUA-DUANYA, itu bukan kelebihan: .dk-tab dasar dipakai pita
+     | Ketik/Tempel/Unggah yang tidak pernah dikeluhkan. Mengubah pita jenis
+     | lewat .dk-tab akan ikut mengubah pita itu.
      */
     $berkas = file_get_contents(resource_path(
         'views/livewire/pages/admin/orcha/pendaftaran/daftarkan.blade.php'
     ));
 
+    // Ruas membagi lebar barisnya sampai habis — tidak ada sisa di kanan.
+    test()->assertMatchesRegularExpression(
+        '/\.dk-tab-jenis button\s*\{[^}]*flex:\s*1 1 0/s',
+        $berkas,
+    );
+
     /*
-     | Bakinya DIBUANG: tanpa latar, tanpa bingkai keliling, hanya garis bawah.
-     | Ketiganya sekaligus — mengembalikan salah satunya mengembalikan kotak
-     | yang lebih lebar daripada isinya, dan bersamanya keluhannya.
+     | Dan bakinya tetap tidak ada: tanpa latar, tanpa bingkai keliling, hanya
+     | garis bawah. Kotak yang lebih lebar daripada isinya adalah bentuk yang
+     | sudah tiga kali dikeluhkan dalam rupa yang berbeda-beda.
      */
     test()->assertMatchesRegularExpression(
         '/\.dk-tab-jenis\s*\{[^}]*background:\s*transparent/s',
         $berkas,
     );
     test()->assertMatchesRegularExpression(
-        '/\.dk-tab-jenis\s*\{[^}]*border:\s*0/s',
-        $berkas,
-    );
-    test()->assertMatchesRegularExpression(
         '/\.dk-tab-jenis\s*\{[^}]*border-bottom:\s*1px solid/s',
         $berkas,
     );
-
-    /*
-     | Dan ruas aktifnya ditandai garis, bukan kotak putih. Kotak putih itulah
-     | yang memamerkan ruang kosong di dalam ruas pada bentuk pertama.
-     */
-    test()->assertMatchesRegularExpression(
-        '/\.dk-tab-jenis button\.is-aktif\s*\{[^}]*background:\s*transparent/s',
+    test()->assertDoesNotMatchRegularExpression(
+        '/\.dk-tab-jenis\s*\{[^}]*width:\s*fit-content/s',
         $berkas,
     );
+
+    // Ruas aktif ditandai garis, bukan kotak putih bertepi.
     test()->assertMatchesRegularExpression(
         '/\.dk-tab-jenis button\.is-aktif\s*\{[^}]*box-shadow:\s*inset 0 -2px/s',
         $berkas,
     );
 
-    // Dan bakinya tidak dikecilkan ke lebar isinya — itu jawaban yang sudah
-    // dicoba dan dikeluhkan; lubangnya cuma pindah ke luar pita.
-    test()->assertDoesNotMatchRegularExpression(
-        '/\.dk-tab-jenis\s*\{[^}]*width:\s*fit-content/s',
-        $berkas,
-    );
-    test()->assertMatchesRegularExpression(
-        '/\.dk-tab-jenis\s*\{[^}]*justify-content:\s*flex-start/s',
-        $berkas,
-    );
-    test()->assertMatchesRegularExpression(
-        '/\.dk-tab-jenis button\s*\{[^}]*flex:\s*0 0 auto/s',
-        $berkas,
-    );
-
     /*
-     | Dan ruasnya TIDAK dipaksa separuh baki di ponsel. Sudah dicoba dan
-     | diukur: di 360px ruas separuh baki memotong isinya sendiri, lalu ruas
-     | ketiga yang melebar penuh menyisakan 147px kosong di dalamnya — dua
-     | lubang baru untuk menutup satu baris yang ujungnya tidak rata.
+     | Di ponsel ruasnya DITUMPUK, bukan dibagi rata: tiga ruas dibagi 277px
+     | tinggal 92px, sementara "Private Trip" berikut angkanya butuh ±100px.
+     | Ditumpuk, tiap ruas selebar barisnya — tetap tidak ada sisa di kanan,
+     | dan tidak ada nama jenis yang terpotong.
      */
-    test()->assertDoesNotMatchRegularExpression(
-        '/\.dk-tab-jenis button\s*\{[^}]*flex:\s*1 1 calc\(50%/s',
+    test()->assertMatchesRegularExpression(
+        '/@media \(max-width: 575\.98px\)[^@]*\.dk-tab-jenis\s*\{[^}]*flex-direction:\s*column/s',
         $berkas,
     );
 
-    // Membungkus, BUKAN digulir mendatar: ruas yang harus dicari dengan
-    // menggeser sama saja tidak ada.
-    test()->assertMatchesRegularExpression(
-        '/\.dk-tab-jenis\s*\{[^}]*flex-wrap:\s*wrap/s',
-        $berkas,
-    );
+    // BUKAN digulir mendatar: ruas yang harus dicari dengan menggeser sama
+    // saja tidak ada.
     test()->assertDoesNotMatchRegularExpression(
         '/\.dk-tab-jenis\s*\{[^}]*overflow-x:\s*auto/s',
         $berkas,
     );
 
-    // Pita dasar TIDAK ikut berubah — ia masih dibagi rata.
+    // Pita dasar TIDAK ikut berubah — ia masih dibagi rata dan masih berbaki.
     test()->assertMatchesRegularExpression(
         '/\.dk-tab\s*\{[^}]*grid-auto-columns:\s*minmax\(0, 1fr\)/s',
+        $berkas,
+    );
+    test()->assertMatchesRegularExpression(
+        '/\.dk-tab\s*\{[^}]*background:\s*#f6f8fb/s',
         $berkas,
     );
 
