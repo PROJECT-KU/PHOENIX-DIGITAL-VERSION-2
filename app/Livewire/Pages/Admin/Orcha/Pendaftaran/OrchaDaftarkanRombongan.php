@@ -47,6 +47,19 @@ class OrchaDaftarkanRombongan extends Component
     public string $paketId = '';
 
     /**
+     * Jenis rombongan yang sedang dilihat di pemilih paket.
+     *
+     * Kosong berarti BELUM dipilih tangan, dan tab aktifnya diturunkan —
+     * lihat kategoriAktif(). Dibedakan dari "private_trip" yang dipilih
+     * sendiri, supaya tab tidak terkunci di kategori kosong hanya karena
+     * itulah yang pertama dalam daftar.
+     *
+     * Namanya TIDAK sama dengan metode mana pun di kelas ini; lihat
+     * PenjagaBentrokNamaLivewireTest.
+     */
+    public string $kategoriTab = '';
+
+    /**
      * Rombongan mana yang diikuti — bukan sekadar paketnya.
      *
      * Tanpa ini, Orcha menaruh rombongan di keberangkatan TERDEKAT milik
@@ -1437,6 +1450,142 @@ class OrchaDaftarkanRombongan extends Component
      * Pemilihnya TIDAK dimatikan: rombongan yang memang menumpang trip yang
      * sudah dijadwalkan tetap boleh ditaruh di paket itu.
      */
+    /**
+     * Urutan dan nama ketiga jenis rombongan, sekali tulis.
+     *
+     * Private trip dan study tour didahulukan: merekalah yang mengisi layar
+     * ini. Open trip tetap ada — sebagian pemesanannya pun datang lewat
+     * telepon, dan itulah justru alasan layar ini dibuat.
+     */
+    public function labelKategori(): array
+    {
+        return [
+            'private_trip' => 'Private Trip',
+            'study_tour' => 'Study Tour',
+            'open_trip' => 'Open Trip',
+        ];
+    }
+
+    /**
+     * Tab beserta JUMLAH paket di masing-masing.
+     *
+     * Angkanya bukan hiasan: ia yang membuat tab kosong terbaca SEBELUM
+     * diklik. Tanpa angka, admin menekan Study Tour, menemukannya kosong,
+     * lalu menyimpulkan study tour tidak didukung — kekeliruan yang sudah
+     * pernah terjadi di layar ini waktu grup kosong masih dilewati begitu
+     * saja. Ketiadaan yang diam terbaca sebagai ketidakmampuan.
+     */
+    public function tabKategori(): array
+    {
+        $terkelompok = collect($this->rujukan('paket_wisata'))
+            ->filter(fn ($p) => is_array($p))
+            ->groupBy('kategori');
+
+        $tab = [];
+
+        foreach ($this->labelKategori() as $kunci => $label) {
+            $tab[] = [
+                'kunci' => $kunci,
+                'label' => $label,
+                'jumlah' => count($terkelompok[$kunci] ?? []),
+            ];
+        }
+
+        return $tab;
+    }
+
+    /**
+     * Tab mana yang terbuka sekarang.
+     *
+     * Tiga tingkat, dan urutannya menentukan:
+     *  1. yang DIPILIH tangan selalu menang — kalau tidak, menekan tab kosong
+     *     akan terlihat seperti tombol yang rusak;
+     *  2. kalau belum ada yang dipilih tapi sudah ada PAKET terpilih (draf
+     *     dipulihkan, atau paket disetel dari jalur lain), ikuti kategori
+     *     paket itu — membuka layar pada tab yang tidak memuat pilihannya
+     *     membuat pilihan itu seolah hilang;
+     *  3. kalau belum ada keduanya, buka tab PERTAMA YANG BERISI. Membuka di
+     *     private_trip yang kebetulan kosong membuat layar terlihat tidak
+     *     punya paket sama sekali, padahal ada di tab sebelah.
+     */
+    public function kategoriAktif(): string
+    {
+        $sah = array_keys($this->labelKategori());
+
+        if (in_array($this->kategoriTab, $sah, true)) {
+            return $this->kategoriTab;
+        }
+
+        if ($this->paketId !== '') {
+            $paket = collect($this->rujukan('paket_wisata'))
+                ->firstWhere('id', (int) $this->paketId);
+
+            if (is_array($paket) && in_array($paket['kategori'] ?? null, $sah, true)) {
+                return $paket['kategori'];
+            }
+        }
+
+        foreach ($this->tabKategori() as $tab) {
+            if ($tab['jumlah'] > 0) {
+                return $tab['kunci'];
+            }
+        }
+
+        return $sah[0];
+    }
+
+    /**
+     * Pindah tab. Paket yang sudah dipilih TIDAK ikut dibuang.
+     *
+     * Admin yang mengintip tab sebelah untuk membandingkan harga lalu
+     * kehilangan pilihannya akan mengetik ulang seluruh rombongannya. Paket
+     * terpilih tetap ditawarkan di pemilihnya, di kelompoknya sendiri —
+     * lihat paketTerpilihDiLuarTab().
+     */
+    public function pilihKategori(string $kunci): void
+    {
+        if (array_key_exists($kunci, $this->labelKategori())) {
+            $this->kategoriTab = $kunci;
+        }
+    }
+
+    /** Paket pada tab yang sedang terbuka. */
+    public function paketTab(): array
+    {
+        $aktif = $this->kategoriAktif();
+
+        return collect($this->rujukan('paket_wisata'))
+            ->filter(fn ($p) => is_array($p) && ($p['kategori'] ?? null) === $aktif)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Paket yang sedang dipilih, kalau ia BUKAN milik tab yang terbuka.
+     *
+     * Ia tetap dimasukkan ke dalam <select> di kelompoknya sendiri. Tanpa itu
+     * pemilihnya akan menggambar "Pilih paket..." padahal paketId terisi —
+     * layar berbohong tentang keadaannya sendiri, dan admin memilih ulang
+     * paket yang sebenarnya tidak pernah lepas.
+     */
+    public function paketTerpilihDiLuarTab(): array
+    {
+        if ($this->paketId === '') {
+            return [];
+        }
+
+        foreach ($this->paketTab() as $paket) {
+            if ((string) $paket['id'] === $this->paketId) {
+                return [];
+            }
+        }
+
+        $paket = collect($this->rujukan('paket_wisata'))
+            ->firstWhere('id', (int) $this->paketId);
+
+        return is_array($paket) ? $paket : [];
+    }
+
     public function paketDibuatkan(): bool
     {
         return $this->rabTerpilih !== [] && empty($this->rabTerpilih['travel_package_id']);
@@ -1847,7 +1996,7 @@ class OrchaDaftarkanRombongan extends Component
         $this->reset(['paketId', 'keberangkatanId', 'nama', 'whatsapp', 'email', 'jumlahPeserta',
             'pendampingGratis', 'hargaJual', 'hargaModal', 'biayaTetap', 'titikJemput', 'jemputKetik', 'catatan',
             'catatanInternal', 'kodeRujukan', 'perkiraan', 'perkiraanUntuk', 'caraPeserta',
-            'pemesanCari', 'hasilPemesan', 'pemesanDicari', 'pemesanGagal',
+            'pemesanCari', 'hasilPemesan', 'pemesanDicari', 'pemesanGagal', 'kategoriTab',
             'berkasPeserta', 'hasil', 'rabId', 'rabTerpilih', 'tanpaRab',
             'kembaran', 'kembaranPesan']);
 

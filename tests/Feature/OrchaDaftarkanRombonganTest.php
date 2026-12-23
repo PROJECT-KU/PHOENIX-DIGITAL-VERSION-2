@@ -163,12 +163,105 @@ test('kategori yang belum punya paket TETAP ditulis', function () {
             'tanggal_berangkat' => now()->addDays(10)->toDateString()],
     ]);
 
-    Livewire::actingAs(adminRombongan())
-        ->test(OrchaDaftarkanRombongan::class)
-        ->assertSee('Study Tour')
-        ->assertSee('belum ada paket Study Tour')
-        // Jalan keluarnya disebut, bukan cuma keadaannya.
+    $k = Livewire::actingAs(adminRombongan())
+        ->test(OrchaDaftarkanRombongan::class);
+
+    /*
+     | Sejak 23 Des 2026 bentuknya TAB, bukan optgroup — jadi "tetap ditulis"
+     | kini berarti: tabnya ada, DAN angkanya 0 terbaca sebelum ditekan.
+     | Angka itulah yang menggantikan baris "— belum ada paket X —" yang dulu
+     | ada di dalam <select>: yang lama hanya terbaca sesudah pemilihnya
+     | dibuka, yang sekarang terbaca tanpa dibuka sama sekali.
+     */
+    expect($k->instance()->tabKategori())->toBe([
+        ['kunci' => 'private_trip', 'label' => 'Private Trip', 'jumlah' => 0],
+        ['kunci' => 'study_tour', 'label' => 'Study Tour', 'jumlah' => 0],
+        ['kunci' => 'open_trip', 'label' => 'Open Trip', 'jumlah' => 1],
+    ]);
+
+    $k->assertSee('Study Tour');
+
+    // Dan menekannya menyebut keadaannya BESERTA jalan keluarnya — keadaan
+    // tanpa jalan keluar meninggalkan admin di layar yang sama.
+    $k->call('pilihKategori', 'study_tour')
+        ->assertSee('Belum ada paket Study Tour')
         ->assertSee('Buat paketnya dulu');
+});
+
+test('tab terbuka pada jenis yang BERISI, bukan pada yang kebetulan pertama', function () {
+    /*
+     | Membuka layar di Private Trip yang kebetulan kosong membuatnya terlihat
+     | tidak punya paket sama sekali — padahal paketnya ada di tab sebelah.
+     | Admin lalu pergi membuat paket yang sudah ada.
+     */
+    config()->set('uji.paket_wisata', [
+        ['id' => 6, 'nama' => 'Open Trip Banyuwangi', 'kategori' => 'open_trip',
+            'tanggal_berangkat' => now()->addDays(10)->toDateString()],
+    ]);
+
+    $k = Livewire::actingAs(adminRombongan())->test(OrchaDaftarkanRombongan::class);
+
+    expect($k->instance()->kategoriAktif())->toBe('open_trip');
+    $k->assertSee('Open Trip Banyuwangi');
+});
+
+test('tab yang DIPILIH tangan menang, walau kosong', function () {
+    // Kalau tidak, menekan tab kosong terlihat persis seperti tombol rusak.
+    config()->set('uji.paket_wisata', [
+        ['id' => 6, 'nama' => 'Open Trip Banyuwangi', 'kategori' => 'open_trip',
+            'tanggal_berangkat' => now()->addDays(10)->toDateString()],
+    ]);
+
+    $k = Livewire::actingAs(adminRombongan())->test(OrchaDaftarkanRombongan::class)
+        ->call('pilihKategori', 'study_tour');
+
+    expect($k->instance()->kategoriAktif())->toBe('study_tour');
+    expect($k->instance()->paketTab())->toBe([]);
+});
+
+test('berpindah tab TIDAK membuang paket yang sudah dipilih', function () {
+    /*
+     | Admin yang mengintip tab sebelah untuk membandingkan harga lalu
+     | kehilangan pilihannya akan mengetik ulang seluruh rombongannya.
+     |
+     | Dan pemilihnya tetap MENGGAMBAR pilihan itu: <select> yang menampilkan
+     | "Pilih paket..." padahal paketId terisi membuat layar berbohong tentang
+     | keadaannya sendiri, dan admin memilih ulang paket yang tidak pernah
+     | lepas.
+     */
+    $k = Livewire::actingAs(adminRombongan())->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '5')                 // Study Tour SMA Uji
+        ->call('pilihKategori', 'open_trip');
+
+    expect($k->get('paketId'))->toBe('5');
+    expect($k->instance()->paketTerpilihDiLuarTab()['id'])->toBe(5);
+
+    $k->assertSee('Sudah dipilih')
+        ->assertSee('Study Tour SMA Uji');
+});
+
+test('tab hanya memuat paket jenisnya sendiri', function () {
+    // Tab yang tetap menampilkan semuanya bukan tab, cuma hiasan.
+    $k = Livewire::actingAs(adminRombongan())->test(OrchaDaftarkanRombongan::class)
+        ->call('pilihKategori', 'open_trip');
+
+    $nama = array_column($k->instance()->paketTab(), 'nama');
+
+    expect($nama)->toBe(['Open Trip Banyuwangi']);
+});
+
+test('jenis yang tidak dikenal tidak bisa dipaksa masuk lewat muatan Livewire', function () {
+    /*
+     | Dialog dan tab BUKAN pengaman — muatan Livewire bisa dikirim tanpa
+     | pernah melewati layar. Kalau kunci asing diterima, kategoriAktif()
+     | memulangkannya dan labelKategori()[...] mati dengan "Undefined array
+     | key" — layar putih, bukan penolakan.
+     */
+    $k = Livewire::actingAs(adminRombongan())->test(OrchaDaftarkanRombongan::class)
+        ->call('pilihKategori', 'trip_bulan');
+
+    expect($k->get('kategoriTab'))->toBe('');
+    expect($k->instance()->kategoriAktif())->toBe('private_trip');
 });
 
 test('saat semua kategori terisi, tidak ada peringatan yang mengganggu', function () {

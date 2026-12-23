@@ -463,9 +463,19 @@ test('ajakan membuat paket tetap ada saat rombongannya tanpa RAB', function () {
      | hijau — padahal admin yang mendaftarkan rombongan tanpa RAB ke kategori
      | yang belum punya paket memang tidak punya langkah berikutnya.
      */
+    /*
+     | Sejak 23 Des 2026 pemilih paketnya bertab, jadi ajakan ini mengikuti
+     | tab yang TERBUKA, bukan menyebut semua kategori kosong sekaligus.
+     |
+     | Yang dijaga tetap sama persis: paketDibuatkan() yang mati tidak boleh
+     | ikut menelan ajakan ini. Tabnya dibuka ke open_trip karena di tiruan
+     | berkas ini hanya kategori itu yang belum punya paket — di situlah admin
+     | memang tidak punya langkah berikutnya.
+     */
     Livewire::actingAs(adminRomb())
         ->test(OrchaDaftarkanRombongan::class)
         ->set('tanpaRab', true)
+        ->call('pilihKategori', 'open_trip')
         ->assertSee('Buat paketnya dulu')
         ->assertDontSee('Paketnya dibuatkan sendiri');
 });

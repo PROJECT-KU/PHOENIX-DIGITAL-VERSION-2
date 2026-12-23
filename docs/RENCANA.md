@@ -2051,3 +2051,62 @@ bentuknya sendiri: DP, lalu Pelunasan).
   pencariannya mati karena Orcha. Jalur servernya SEHAT — diuji terhadap Orcha
   lokal sungguhan lewat komponen penuh: 2 baris untuk "joko".
 ```
+
+```
+[SEDANG] Daftarkan Rombongan — tab jenis rombongan (23 Des 2026)
+  Permintaan pemilik proyek: "coba buatkan tabs untuk pendaftaran rombongan
+  private trip, open trip dan study tour supaya admin tidak bingung nantinya"
+  Sudah dikerjakan.
+
+  Kriteria terima yang dipegang, ditulis SEBELUM mulai:
+   - tiga tab berurutan Private Trip · Study Tour · Open Trip, masing-masing
+     menyebut JUMLAH paketnya;
+   - tab MENYARING pemilih paket, tidak menggantikannya;
+   - berpindah tab tidak pernah membuang paket yang sudah dipilih;
+   - saat paket dibuatkan dari RAB, pemilihnya tidak tampil — tab juga tidak.
+
+  Yang SENGAJA tidak dibangun: tab tidak menyimpan pilihannya antar kunjungan,
+  dan tidak masuk URL. Jenis rombongan sudah diketahui admin dari percakapan
+  WhatsApp-nya sebelum layar dibuka; menyimpannya hanya memindahkan kebingungan
+  ke kunjungan berikutnya, saat tab terbuka pada jenis yang salah.
+
+  Bentuknya MEMAKAI ULANG pengalih bersegmen yang sudah ada di layar ini
+  (Ketik / Tempel / Unggah), bukan gaya baru. Percobaan pertama memberinya
+  bentuk pil sendiri dan terpotret separuh jadi: kelas .dk-tab yang saya pakai
+  BERTABRAKAN dengan .dk-tab yang sudah ada di berkas yang sama, dan
+  ".dk-tab button" (0,1,1) menang atas ".dk-tab-pil" (0,1,0). Yang ditambahkan
+  tinggal satu aturan: lencana angka .dk-tab-angka.
+
+  ANGKA di tiap tab bukan hiasan. Ia yang membuat jenis kosong terbaca SEBELUM
+  ditekan — menggantikan baris "— belum ada paket X —" yang dulu hanya terbaca
+  sesudah <select> dibuka. Aturan lama "ketiadaan yang diam terbaca sebagai
+  ketidakmampuan" terjaga, bentuknya saja yang pindah.
+
+  Tab aktif diturunkan tiga tingkat, dan urutannya menentukan: dipilih tangan →
+  kategori paket yang sudah terpilih → tab PERTAMA YANG BERISI. Membuka di
+  Private Trip yang kebetulan kosong membuat layar terlihat tidak punya paket
+  sama sekali, lalu admin pergi membuat paket yang sudah ada.
+
+  Satu cacat nyata ditemukan uji LAIN, bukan uji layar ini:
+  [BERAT] daftarkan.blade.php — $diLuar['kategori'] dibaca langsung
+    Munculkan: OrchaSewaBaruTest "rombongan dipilihkan bila tanggal itu punya
+               tepat satu keberangkatan"
+    Terjadi:   ViewException "Undefined array key kategori" — SELURUH layar
+               putih, bukan satu baris yang hilang. Paket dari Orcha tidak
+               dijamin memuat 'kategori' maupun 'tanggal_berangkat', dan
+               $label[...] pada kunci yang tidak ada mati SEBELUM ?? sempat
+               berguna.
+    Seharusnya: kuncinya dibaca dengan ?? lebih dulu
+    Rugi:      alur macet total
+    Sudah diperbaiki. Jebakan yang sama persis dengan hasilPemesan.
+
+  Diukur 3x BERSIH (390/768/1280) + probe posisi: 1280 satu baris, tiga ruas
+  271x40; 390 tiga ruas bertumpuk 267x44 (target sentuh), tidak ada yang
+  terpotong. PNG dibuka — itu yang menemukan bentrok kelas .dk-tab, bukan
+  angkanya. Tiga penjaga dimutasi dan ketiganya mati.
+
+  SISA, belum dikerjakan:
+  [RINGAN] tab tidak menyebut jumlah paket yang TANGGALNYA sudah lewat secara
+  terpisah. Paket kedaluwarsa ikut terhitung di angkanya, jadi tab bisa
+  menjanjikan isi yang ternyata tidak terpakai.
+```

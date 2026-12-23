@@ -52,6 +52,7 @@ Daftarkan Rombongan || lemon
            Tidak tersentuh tujuh angka — menonjol keluar kotak induk bukan
            gulir mendatar dan bukan tumpang tindih. */
         .dk-kotak > span { min-width: 0; }
+
         /* Ikon yang ikut mengalir di dalam kalimat — lihat catatan di kotak draf. */
         .dk-kotak-ikon { margin-right: 6px; }
         .dk-kotak.is-awas { background: #fffbeb; border-color: #fde68a; color: #92400e; }
@@ -423,6 +424,25 @@ Daftarkan Rombongan || lemon
             box-shadow: 0 1px 2px rgba(15, 23, 42, .09), 0 0 0 1px var(--dsb-tepi);
         }
         .dk-tab button:focus-visible { outline: 2px solid #7c3aed; outline-offset: -2px; }
+        /* Lencana angka di dalam pengalih yang SUDAH ADA — bukan pengalih baru.
+
+           Layar ini sudah punya satu bentuk tab (Ketik / Tempel / Unggah), dan
+           tab jenis rombongan memakai bentuk yang sama persis. Percobaan
+           pertama 23 Des 2026 memberinya bentuk pil sendiri; selain melanggar
+           "satu layar satu bentuk", kelasnya .dk-tab bertabrakan dengan yang
+           sudah ada di berkas ini — .dk-tab button (0,1,1) menang atas
+           .dk-tab-pil (0,1,0), jadi pilnya tergambar separuh jadi.
+
+           Angkanya kontras di KEDUA keadaan. Angka yang diredam opacity hilang
+           justru di ruas aktif, padahal angka itulah isi utamanya: ia yang
+           memberi tahu jenis mana yang belum punya paket SEBELUM ditekan. */
+        .dk-tab-angka {
+            display: inline-flex; align-items: center; justify-content: center;
+            min-width: 21px; height: 21px; padding: 0 6px; border-radius: 999px;
+            background: #e7ebf1; color: #475569;
+            font-size: .74rem; font-weight: 800; font-variant-numeric: tabular-nums;
+        }
+        .dk-tab button.is-aktif .dk-tab-angka { background: #ede9fe; color: #4c1d95; }
         /* Ponsel: "Tempel dari WhatsApp" tidak muat di sepertiga 390px — tiga
            ruas bertumpuk, masing-masing setinggi target sentuh. */
         @media (max-width: 575.98px) {
@@ -1336,66 +1356,97 @@ Daftarkan Rombongan || lemon
                                 <label class="dsb-label">Paket <span class="dsb-wajib">*</span></label>
                             @endif
 
+                            {{-- Tab jenis rombongan, di ATAS pemilihnya.
+
+                                 Permintaan pemilik proyek 23 Des 2026: "buatkan tabs
+                                 untuk pendaftaran rombongan private trip, open trip
+                                 dan study tour supaya admin tidak bingung nantinya".
+
+                                 Sebelumnya ketiganya cuma optgroup di dalam <select>,
+                                 jadi jenis rombongan baru terbaca SESUDAH pemilihnya
+                                 dibuka — padahal jenis itulah yang admin sudah tahu
+                                 lebih dulu dari percakapan WhatsApp-nya.
+
+                                 ANGKANYA ikut, dan itu bukan hiasan: ia yang membuat
+                                 tab kosong terbaca sebelum diklik. Tab tanpa angka
+                                 memaksa admin menekannya untuk tahu, menemukannya
+                                 kosong, lalu menyimpulkan jenis itu tidak didukung —
+                                 persis kekeliruan yang dulu lahir waktu grup kosong
+                                 masih dilewati begitu saja. --}}
+                            <div class="dk-tab" role="tablist" aria-label="Jenis rombongan">
+                                @foreach ($this->tabKategori() as $tab)
+                                    <button type="button" role="tab"
+                                        wire:key="tab-{{ $tab['kunci'] }}"
+                                        wire:click="pilihKategori('{{ $tab['kunci'] }}')"
+                                        aria-selected="{{ $this->kategoriAktif() === $tab['kunci'] ? 'true' : 'false' }}"
+                                        class="{{ $this->kategoriAktif() === $tab['kunci'] ? 'is-aktif' : '' }}">
+                                        {{ $tab['label'] }}
+                                        <span class="dk-tab-angka">{{ $tab['jumlah'] }}</span>
+                                    </button>
+                                @endforeach
+                            </div>
+
+                            @php
+                                $paketTab = $this->paketTab();
+                                $diLuar = $this->paketTerpilihDiLuarTab();
+                                $labelAktif = $this->labelKategori()[$this->kategoriAktif()];
+                            @endphp
+
                             <select wire:model.live="paketId"
                                 class="dsb-isian @error('paketId') is-galat @enderror">
                                 <option value="" @selected((string) $this->paketId === '')>Pilih paket...</option>
 
-                                {{-- Dikelompokkan menurut kategori, dan private trip
-                                     serta study tour didahulukan: merekalah yang
-                                     mengisi layar ini. Open trip tetap ada — sebagian
-                                     pemesanannya pun datang lewat telepon.
-
-                                     KATEGORI YANG BELUM PUNYA PAKET TETAP DITULIS.
-
-                                     Sebelumnya grupnya dilewati begitu saja saat kosong,
-                                     dan itu membuat layarnya berbohong tentang dirinya
-                                     sendiri: admin yang mencari Study Tour tidak
-                                     menemukannya, lalu menyimpulkan study tour tidak
-                                     didukung — padahal yang kurang cuma paketnya belum
-                                     dibuat. Ketiadaan yang diam terbaca sebagai
-                                     ketidakmampuan. --}}
-                                @php
-                                    $labelKategori = [
-                                        'private_trip' => 'Private Trip',
-                                        'study_tour' => 'Study Tour',
-                                        'open_trip' => 'Open Trip',
-                                    ];
-                                    $terkelompok = collect($pilihanPaket)->groupBy('kategori');
-                                    $kategoriKosong = collect($labelKategori)
-                                        ->reject(fn ($label, $kunci) => $terkelompok->has($kunci));
-                                @endphp
-
-                                @foreach ($labelKategori as $kunci => $label)
-                                    <optgroup label="{{ $label }}">
-                                        @forelse ($terkelompok[$kunci] ?? [] as $paket)
-                                            <option value="{{ $paket['id'] }}"
-                                                @selected((string) $this->paketId === (string) $paket['id'])>
-                                                {{ $paket['nama'] }}@if ($paket['tanggal_berangkat'])
-                                                    · {{ \Carbon\Carbon::parse($paket['tanggal_berangkat'])->locale('id')->translatedFormat('d M Y') }}
-                                                @endif
-                                            </option>
-                                        @empty
-                                            <option value="" disabled @selected((string) $this->paketId === '')>
-                                                — belum ada paket {{ $label }} —
-                                            </option>
-                                        @endforelse
-                                    </optgroup>
+                                @foreach ($paketTab as $paket)
+                                    <option value="{{ $paket['id'] }}"
+                                        @selected((string) $this->paketId === (string) $paket['id'])>
+                                        {{ $paket['nama'] ?? 'Paket' }}@if (! empty($paket['tanggal_berangkat']))
+                                            · {{ \Carbon\Carbon::parse($paket['tanggal_berangkat'])->locale('id')->translatedFormat('d M Y') }}
+                                        @endif
+                                    </option>
                                 @endforeach
-                            </select>
-                            {{-- Jalan keluarnya disebutkan, bukan cuma keadaannya.
 
-                                 "Belum ada paket Study Tour" tanpa memberi tahu ke mana
-                                 harus pergi meninggalkan admin di layar yang sama tanpa
-                                 langkah berikutnya. --}}
-                            {{-- Tidak ditampilkan saat wadahnya akan dibuatkan: di situ
-                                 "Buat paketnya dulu" justru menyuruh admin mengerjakan
-                                 pekerjaan yang baru saja diambil alih sistem. --}}
-                            @if ($kategoriKosong->isNotEmpty() && ! $this->paketDibuatkan())
+                                {{-- Paket terpilih dari tab LAIN tetap ditawarkan.
+
+                                     Tanpa ini pemilihnya menggambar "Pilih paket..."
+                                     padahal paketId terisi — layar berbohong tentang
+                                     keadaannya sendiri, dan admin memilih ulang paket
+                                     yang sebenarnya tidak pernah lepas. --}}
+                                @if ($diLuar !== [])
+                                    {{-- Kuncinya dibaca dengan ?? , bukan langsung.
+
+                                         Paket dari Orcha TIDAK dijamin memuat 'kategori'
+                                         maupun 'tanggal_berangkat' — dan $this->label[...]
+                                         pada kunci yang tidak ada mati dengan "Undefined
+                                         array key" SEBELUM ?? sempat berguna. Seluruh
+                                         layar putih, bukan satu baris yang hilang.
+                                         Tertangkap 23 Des 2026 oleh OrchaSewaBaruTest,
+                                         bukan oleh uji layar ini sendiri. --}}
+                                    <optgroup label="Sudah dipilih — {{ $this->labelKategori()[$diLuar['kategori'] ?? ''] ?? 'lainnya' }}">
+                                        <option value="{{ $diLuar['id'] }}"
+                                            @selected((string) $this->paketId === (string) $diLuar['id'])>
+                                            {{ $diLuar['nama'] ?? 'Paket' }}@if (! empty($diLuar['tanggal_berangkat']))
+                                                · {{ \Carbon\Carbon::parse($diLuar['tanggal_berangkat'])->locale('id')->translatedFormat('d M Y') }}
+                                            @endif
+                                        </option>
+                                    </optgroup>
+                                @endif
+                            </select>
+
+                            {{-- Keadaan kosong menyebut JALAN KELUARNYA, bukan cuma
+                                 keadaannya. "Belum ada paket Study Tour" tanpa memberi
+                                 tahu ke mana harus pergi meninggalkan admin di layar
+                                 yang sama tanpa langkah berikutnya.
+
+                                 Tidak ditampilkan saat wadahnya akan dibuatkan dari
+                                 RAB: di situ "Buat paketnya dulu" justru menyuruh admin
+                                 mengerjakan pekerjaan yang baru saja diambil alih
+                                 sistem. --}}
+                            @if ($paketTab === [] && ! $this->paketDibuatkan())
                                 <div class="dsb-label-ket">
-                                    Belum ada paket {{ $kategoriKosong->values()->implode(' dan ') }}.
-                                    {{-- Tautannya ditulis rapat tanpa baris baru: Blade
-                                         meneruskan baris baru apa adanya, dan koma di
-                                         sebelahnya jadi terpisah spasi. --}}
+                                    Belum ada paket {{ $labelAktif }}.
+                                    {{-- Ditulis rapat tanpa baris baru: Blade meneruskan
+                                         baris baru apa adanya, dan koma di sebelahnya
+                                         jadi terpisah spasi. --}}
                                     <a href="{{ route('admin.orcha.paket.tambah') }}" wire:navigate>Buat paketnya dulu</a>,
                                     lalu kembali ke sini.
                                 </div>
