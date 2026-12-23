@@ -1635,10 +1635,161 @@ Daftarkan Rombongan || lemon
                                         </p>
                                     @endif
 
+                                    {{-- GAGAL BERTANYA bukan "tidak boleh", dan bedanya harus
+                                         terbaca. Tanpa kalimat ini pilihan "Cicilan" hilang tanpa
+                                         sebab, dan admin menyimpulkan rombongan ini memang tidak
+                                         bisa dicicil — padahal memuat ulang halamannya sudah
+                                         cukup. --}}
+                                    @if ($cicilan['gagal'] ?? false)
+                                        <p class="sw-ditagih-ket">
+                                            Pilihan cicilan belum bisa ditampilkan — Orcha tidak
+                                            menjawab saat halaman ini dibuka. Muat ulang halamannya
+                                            untuk mencoba lagi; pendaftarannya sendiri sudah tersimpan.
+                                        </p>
+                                    @elseif (! ($cicilan['boleh_diangsur'] ?? false) && ($cicilan['alasan'] ?? null))
+                                        {{-- Alasannya APA ADANYA dari Orcha. Admin yang harus
+                                             menjelaskannya ke pemesan butuh kalimatnya, bukan
+                                             "tidak memenuhi syarat". --}}
+                                        <p class="sw-ditagih-ket">Belum bisa dicicil — {{ $cicilan['alasan'] }}</p>
+                                    @endif
+
                                     @if ($bantuJenis === 'sebagian')
                                         <p class="sw-ditagih-ket">Kode unik tetap ditambahkan Orcha di atas angka ini.</p>
                                     @endif
                                 </div>
+
+                                {{-- ===== Rencana cicilan =====
+
+                                     Permintaan pemilik proyek 23 Des 2026: "sekarang buatkan
+                                     cicilan, buatkan aturan nya seperti sewa kendaraan".
+                                     Bentuknya memang disamakan dengan Catat Sewa — gayanya pun
+                                     berkas yang sama (partials/bayar-gaya, .sw-cicilan*), bukan
+                                     disalin.
+
+                                     TERBIT SENDIRI begitu Orcha mengizinkan; kotak "Yang ditagih
+                                     sekarang" tidak perlu dipindah dulu. Sebabnya ada di telepon
+                                     yang masih tersambung saat kartu ini muncul: pemesan yang
+                                     baru mendengar totalnya langsung bertanya "bisa dicicil
+                                     tidak", dan admin yang harus membuka kotak pilih dulu untuk
+                                     tahu jawabannya menjawab "sebentar ya" pada pertanyaan yang
+                                     layarnya sudah tahu.
+
+                                     Satu pun ambangnya TIDAK ditulis di sini: boleh_diangsur
+                                     sudah memuat ambang harga SEKALIGUS ruang kalendernya (trip
+                                     dilunasi H-5 sebelum berangkat). Menuliskan "di atas sejuta"
+                                     di lemon berarti dua tempat yang harus diubah bersamaan, dan
+                                     yang satu akan ketinggalan. --}}
+                                @if ($bantuJenis === 'cicilan' || $this->bolehDicicil() || $this->rencanaCicilan())
+                                    <div class="sw-cicilan">
+                                        {{-- TANPA blok php sebaris berkurung, dan itu BUKAN gaya.
+
+                                             Bentuk berkurung di berkas INI merusak seluruh halaman:
+                                             Blade memasangkan tiap pembuka dengan penutup berikutnya
+                                             sebelum apa pun dikompilasi, dan berkas ini punya lima
+                                             belas penutup di bawah sini. Yang berkurung tidak punya
+                                             penutupnya sendiri, jadi ia mencuri pasangan milik blok
+                                             lain, lalu ratusan baris di antaranya ditelan jadi satu
+                                             blok PHP mentah. Terjadi 23 Des 2026; galatnya muncul di
+                                             penutup perulangan pemilih RAB, 400 baris DI ATAS
+                                             sebabnya. Di layar sewa bentuk yang sama aman cuma
+                                             karena di sana penutupnya tinggal satu dan letaknya di
+                                             atas. BladePhpSebarisTest sudah menjaganya, dan ia juga
+                                             menolak nama direktifnya ditulis mentah di komentar —
+                                             penyisip penanda morph membaca sumber mentah, komentar
+                                             ikut terbaca.
+                                             Rencananya dibaca dari $cicilan, yang memang sudah
+                                             dikirim render() dan dibaca sekali per daur. --}}
+                                        @if ($cicilan['rencana'] ?? null)
+                                            {{-- CICILANNYA yang disebut, bukan terminnya. Uang muka
+                                                 termin pertama dan BUKAN cicilan — begitu pemilik
+                                                 proyek menghitungnya, dan begitu pula yang dibacakan
+                                                 admin lewat telepon. Angkanya dari Orcha. --}}
+                                            <div class="sw-cicilan-kepala">
+                                                <strong>Dicicil {{ $cicilan['rencana']['jumlah_cicilan'] ?? max(0, (int) $cicilan['rencana']['jumlah_termin'] - 1) }}× — rencananya sudah dibuat.</strong>
+                                                <span>Yang ditagih sekarang uang mukanya.</span>
+                                            </div>
+                                            <ol class="sw-cicilan-jadwal">
+                                                @foreach ($cicilan['rencana']['termin'] as $termin)
+                                                    <li>
+                                                        <span>{{ $termin['urutan'] === 1 ? 'Uang muka' : 'Cicilan ke-'.($termin['urutan'] - 1) }}</span>
+                                                        <b>{{ $termin['nominal_teks'] }}</b>
+                                                        <small>{{ $this->tanggalSaja($termin['jatuh_tempo']) }}</small>
+                                                    </li>
+                                                @endforeach
+                                            </ol>
+                                        @else
+                                            {{-- Kepalanya MENAWARKAN, bukan menyuruh. Sejak panel ini
+                                                 terbit tanpa diminta, "Pilih berapa kali" terbaca
+                                                 seperti langkah wajib — dan admin yang sebenarnya cuma
+                                                 mau menagih uang muka berhenti mencari cara
+                                                 melewatinya. --}}
+                                            {{-- Angkanya dari komponen (maksCicilan()), bukan dari
+                                                 blok php sebaris — sebabnya di catatan panjang di
+                                                 atas: blok php sebaris di berkas ini mencuri
+                                                 pasangan penutup milik blok lain. --}}
+                                            <div class="sw-cicilan-kepala">
+                                                <strong>{{ $this->maksCicilan() > 0 ? 'Boleh dicicil sampai '.$this->maksCicilan().'×.' : 'Boleh dicicil.' }}</strong>
+                                                {{-- Jadwalnya diperlihatkan SEBELUM disepakati:
+                                                     menjanjikan "boleh 3×" tanpa menyebut nominalnya
+                                                     adalah janji yang tidak bisa dinilai orang yang
+                                                     sedang menghitung kemampuannya. --}}
+                                                <span>
+                                                    {{ ($cicilan['total_teks'] ?? null) ? 'Totalnya '.$cicilan['total_teks'].'.' : '' }}
+                                                    Uang muka dulu, sisanya dibagi sebanyak yang dipilih
+                                                    pemesan — belum ada yang ditagih sampai rencananya dibuat.
+                                                </span>
+                                            </div>
+
+                                            <div class="sw-cicilan-pilih">
+                                                @foreach ($cicilan['pilihan'] ?? [] as $pilih)
+                                                    <button type="button"
+                                                        wire:click="pilihTermin({{ $pilih['jumlah_termin'] }})"
+                                                        class="sw-cicilan-opsi @if ($cicilanTermin === $pilih['jumlah_termin']) is-pilih @endif">
+                                                        <b>{{ $pilih['jumlah_cicilan'] ?? max(0, (int) $pilih['jumlah_termin'] - 1) }}×</b>
+                                                        {{-- Nominal termin KEDUA, bukan pertama: termin
+                                                             pertama selalu uang muka dan nominalnya sama
+                                                             di semua pilihan, jadi menyebutnya membuat 2×
+                                                             dan 3× terbaca persis sama. Yang benar-benar
+                                                             berbeda cicilan sesudahnya. --}}
+                                                        <small>
+                                                            @if (isset($pilih['termin'][1]['nominal_teks']))
+                                                                {{ $pilih['termin'][1]['nominal_teks'] }} tiap kali
+                                                            @else
+                                                                mulai {{ $pilih['termin'][0]['nominal_teks'] }}
+                                                            @endif
+                                                        </small>
+                                                    </button>
+                                                @endforeach
+                                            </div>
+
+                                            @foreach ($cicilan['pilihan'] ?? [] as $pilih)
+                                                @if ($cicilanTermin === $pilih['jumlah_termin'])
+                                                    <ol class="sw-cicilan-jadwal">
+                                                        @foreach ($pilih['termin'] as $termin)
+                                                            <li>
+                                                                <span>{{ $termin['urutan'] === 1 ? 'Uang muka' : 'Cicilan ke-'.($termin['urutan'] - 1) }}</span>
+                                                                <b>{{ $termin['nominal_teks'] }}</b>
+                                                                <small>{{ $this->tanggalSaja($termin['jatuh_tempo']) }}</small>
+                                                            </li>
+                                                        @endforeach
+                                                    </ol>
+                                                @endif
+                                            @endforeach
+
+                                            <div class="sw-bantu-aksi">
+                                                <button type="button" class="dsb-tombol is-lembut sw-cicilan-buat"
+                                                    style="--ikon: #0284c7"
+                                                    wire:click="buatRencanaCicilan" wire:target="buatRencanaCicilan"
+                                                    wire:loading.attr="disabled">
+                                                    <span wire:loading.remove wire:target="buatRencanaCicilan" class="sw-lipat">
+                                                        <i class="bi bi-calendar2-check"></i><span>Buat rencananya</span>
+                                                    </span>
+                                                    <span wire:loading wire:target="buatRencanaCicilan">Menyimpan…</span>
+                                                </button>
+                                            </div>
+                                        @endif
+                                    </div>
+                                @endif
 
                                 <div class="sw-bantu-pil">
                                     @if ($rekening)

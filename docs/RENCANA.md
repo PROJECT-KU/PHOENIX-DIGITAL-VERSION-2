@@ -3260,3 +3260,130 @@ max-width: none` dicabut → merah, 5 asersi). Dipulihkan + `view:clear`, hijau
 5/5, 44 asersi.
 
 Tujuh angka: **30× BERSIH** (sepuluh pratinjau × 390/768/1280).
+
+## Cicilan di Daftarkan Rombongan — bentuknya disamakan dengan sewa (23 Des 2026)
+
+Permintaannya: "buatkan cicilan, buatkan aturannya seperti sewa kendaraan".
+
+### Setengahnya sudah ada, dan cuma belum tersambung
+
+Pola yang sudah berulang di repo ini. Yang ternyata sudah berdiri sebelum satu
+baris pun ditulis:
+
+- `RencanaAngsuran::susun()` di Orcha **sudah** menerima `PendaftaranOpenTrip`,
+  bukan cuma `PenyewaanKendaraan`.
+- `AngsuranController::show/store/destroy` untuk pendaftaran **sudah** ada, dan
+  rutenya sudah terdaftar (`routes/api.php` baris 317–319).
+- `OrchaPendaftaranDetail` **sudah** punya layarnya.
+- Seluruh gaya `.sw-cicilan*` **sudah** ikut terbawa — `daftarkan.blade.php`
+  meng-`@include` `penyewaan/partials/bayar-gaya` sejak panel DOKU.
+
+Yang benar-benar dibangun: kabel di komponen + markup di layar Daftarkan.
+Mencari dulu menghemat hampir seluruh pekerjaannya.
+
+### "Seperti sewa kendaraan" = BENTUKNYA, bukan ANGKANYA
+
+Yang disamakan: panel terbit sendiri tanpa diminta, pilih berapa kali, jadwal
+penuh tampil SEBELUM disepakati, uang muka dihitung sebagai termin pertama dan
+BUKAN cicilan, dan `'cicilan'` di lemon dipetakan ke `'angsuran'` milik Orcha.
+
+Yang **sengaja tidak** disamakan: angkanya. Ambangnya hidup di
+`config/orcha.php` sisi Orcha dan berbeda untuk trip, dengan alasan yang
+tertulis di sana — trip dilunasi H-5 sebelum berangkat, jadi ruang kalendernya
+lebih sempit. Lemon tidak menyalin satu pun ambang itu; `boleh_diangsur` dan
+`maks_cicilan` datang dari jawaban Orcha. Dijaga uji yang menolak angka ambang
+muncul di sisi lemon (`not->toMatch('/1_000_000|1000000/')`, `jarak_hari`,
+`pelunasan_hari_sebelum`).
+
+**Dua beda yang TERLIHAT di layar, dan belum diputuskan pemilik proyek:**
+
+```
+[RINGAN] config/orcha.php (Orcha) — aturan cicilan trip ≠ aturan sewa, dan bedanya tampak
+  Munculkan: buka panel cicilan di Daftarkan Rombongan, bandingkan dengan Catat Sewa
+  Terjadi:   trip ikut menawarkan "1×" (min_termin trip = 2, uang muka + 1 cicilan),
+             sewa melarangnya lewat min_termin_sewa = 3; trip berhenti di 3 termin
+             (5 di atas 10 juta), sewa boleh sampai 6
+  Seharusnya: belum tentu salah — angkanya memang beda sengaja. Yang perlu
+             diputuskan: apakah "1×" layak ditawarkan sama sekali
+  Rugi:      cuma kerapian aturan. Tidak ada uang yang salah hitung
+```
+
+Menyelaraskannya menyentuh config/kode Orcha yang **juga dipakai alur pelanggan
+publik**, jadi tidak dikerjakan tanpa diminta.
+
+### Yang tetap tidak dibangun di sini
+
+MEMBATALKAN rencana cicilan. Tempatnya `OrchaPendaftaranDetail::batalkanAngsuran()`
+dan sudah ada di sana. Layar Daftarkan hanya MEMBUAT; membatalkan di layar yang
+rombongannya baru saja lahir tidak punya pemanggil yang masuk akal.
+
+### Jebakan yang menggigit: blok php sebaris berkurung MERUSAK SELURUH HALAMAN
+
+Bentuk berkurung dipakai dua kali untuk menghitung `$rencana` dan `$maksCicilan`.
+Halamannya pecah seluruhnya.
+
+Sebabnya: Blade memasangkan tiap pembuka dengan penutup berikutnya **sebelum apa
+pun dikompilasi**. Berkas ini punya lima belas penutup di bawah titik sisipan.
+Yang berkurung tidak membawa penutupnya sendiri, jadi ia mencuri pasangan milik
+blok lain, dan ratusan baris di antaranya ditelan jadi satu blok PHP mentah.
+
+Yang membuatnya mahal: **galatnya muncul 400 baris DI ATAS sebabnya** —
+"unexpected endforeach … line 2001", di pemilih RAB yang tidak disentuh sama
+sekali. Ketemu dengan membandingkan keluaran kompilasi HEAD dengan pohon kerja
+lalu mencari sisa `{{--` PERTAMA: 32 tersisa di pohon kerja, 0 di HEAD. Sisa
+komentar yang tidak terkompilasi itu penunjuk yang jauh lebih jujur daripada
+nomor barisnya.
+
+`sewa-baru.blade.php` memakai bentuk yang sama dan aman — cuma karena di sana
+penutupnya tinggal **satu** dan letaknya di ATAS titik sisipan. Jadi "di layar
+sewa bentuk ini jalan" bukan izin.
+
+Perbaikannya: kedua bentuk berkurung dicabut. `$rencana` dibaca dari `$cicilan`
+yang memang sudah dikirim `render()`; `$maksCicilan` jadi metode komponen.
+
+**Dan penjaganya sudah ada sejak dulu** — `BladePhpSebarisTest`. Ia menangkap
+hal kedua yang saya langgar sendiri: komentar yang menjelaskan jebakan ini
+menulis nama direktifnya MENTAH-MENTAH, persis yang dilarang pesan ujinya.
+Penyisip penanda morph membaca sumber mentah, komentar ikut terbaca, dan
+penutup palsu di dalamnya ikut diberi penanda — `PenandaMorphAdminTest` ikut
+merah. Komentarnya ditulis ulang jadi prosa ("pembuka", "penutup"), keduanya
+hijau. Bentuk LENGKAP sebaris (`@php $x = …; @endphp`) tetap sah dan dipakai di
+berkas ini; yang dilarang cuma yang berkurung.
+
+### Mutasi keempat SELAMAT, dan barisnya dibuang
+
+Empat mutasi dijalankan, tiga mati:
+
+| Mutasi | Hasil |
+|---|---|
+| Nominal cicilan jadi `$tagihan['sisa']` | merah, 1 gagal |
+| Penjagaan "rencananya belum ada" dicabut | merah, 1 gagal |
+| `'cicilan'` tidak dipetakan ke `'angsuran'` | merah, 2 gagal |
+| `$this->cicilanTersimpan = null;` di `lagi()` dicabut | **SELAMAT** |
+
+Yang keempat terbukti **kode mati**: properti privat tidak dibawa Livewire
+antar-permintaan, dan `lagi()` berjalan sebelum `render()`. Barisnya DIBUANG dan
+diganti komentar yang menyebutkan temuan itu. Ujinya tidak ikut dibuang —
+diperkuat jadi benar-benar mendaftarkan rombongan KEDUA, dan tetap berdiri
+sebagai penjaga kalau properti itu suatu hari dijadikan publik. Kalau mutasinya
+tidak dijalankan, baris itu akan duduk di sana selamanya sambil terbaca seperti
+pengaman.
+
+### Terukur
+
+```
+1470  panel lebar=1020 tinggi=339
+      opsi=3  tinggiOpsi=61/61/61  bedaTinggiOpsi=0  barisOpsi=1  sisaKananOpsi=0
+      barisJadwal=3  nominal tidak terpotong
+      tombolBuat lebar=990  sisaKanan=1
+ 390  barisOpsi=3  tombolBuat lebar=247
+```
+
+Varian rencana-sudah-dibuat: `opsi=0`, `barisJadwal=3` — pilihan terminnya
+hilang begitu rencananya ada, jadwalnya tetap penuh.
+
+Tujuh angka: **12× BERSIH** (empat pratinjau × 390/768/1280). PNG 1470 dibuka
+untuk kedua keadaan.
+
+Penjaganya `OrchaRombonganCicilanTest` (11 uji / 34 asersi) dan dua pratinjau
+baru: `daftarkan-hasil-cicilan`, `daftarkan-hasil-cicilan-jadi`.

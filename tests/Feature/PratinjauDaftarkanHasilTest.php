@@ -78,6 +78,31 @@ beforeEach(function () {
          | dulu. Ditaruh di bawah, keduanya tidak pernah terpakai dan panel
          | bantu bayar terpotret tanpa angka.
          */
+        /*
+         | Cabang /angsuran DI ATAS cabang /pendaftaran mana pun: alamatnya
+         | memuat "/pendaftaran/12/angsuran", dan Http::fake memulangkan yang
+         | cocok lebih dulu. Ditaruh di bawah, panel cicilan terpotret tanpa
+         | satu pun pilihan — tangkapan yang melaporkan tujuh angka nol untuk
+         | sesuatu yang tidak pernah tergambar.
+         |
+         | Isinya dari config('uji.angsuran'): pratinjau lain TIDAK boleh
+         | ikut menumbuhkan panelnya, karena keadaan bawaan rombongan ini
+         | (berangkat 30 hari lagi, tenggat H-5, jarak termin 14 hari) memang
+         | cuma memuat dua termin — dan itu pun keadaan yang berbeda.
+         */
+        if (str_contains($permintaan->url(), '/angsuran')) {
+            if ($permintaan->method() === 'POST') {
+                return Http::response(['pesan' => 'Rencana cicilan dibuat.', 'data' => []]);
+            }
+
+            return Http::response(['data' => config('uji.angsuran', [
+                'boleh_diangsur' => false,
+                'alasan' => 'rombongan ini berangkat 30 hari lagi; cicilan butuh jarak 14 hari antar termin.',
+                'pilihan' => [],
+                'rencana' => null,
+            ])]);
+        }
+
         if (str_contains($permintaan->url(), '/bayar-doku')) {
             return Http::response(['data' => [
                 'url' => 'https://sandbox.doku.com/bayar/OT2312WRZXE8',
@@ -136,8 +161,18 @@ beforeEach(function () {
                 ],
             ],
             'paket_wisata' => [
+                /*
+                 | Hari berangkatnya bisa digeser pratinjau cicilan.
+                 |
+                 | Bukan kenyamanan: berapa termin yang MUAT ditentukan jarak
+                 | sampai tenggat pelunasan (H-5), jadi rombongan yang
+                 | berangkat 30 hari lagi cuma memuat dua termin. Tangkapan
+                 | yang memperlihatkan tiga pilihan sambil menyebut tanggal
+                 | berangkat 30 hari lagi adalah tangkapan yang berbohong
+                 | tentang aturannya sendiri.
+                 */
                 ['id' => 5, 'nama' => 'Study Tour SMA 3 — Bali 4H3M', 'kategori' => 'study_tour',
-                    'tanggal_berangkat' => now()->addDays(30)->toDateString()],
+                    'tanggal_berangkat' => now()->addDays((int) config('uji.berangkat_hari', 30))->toDateString()],
                 ['id' => 6, 'nama' => 'Open Trip Banyuwangi', 'kategori' => 'open_trip',
                     'tanggal_berangkat' => now()->addDays(10)->toDateString(),
                     // Open trip MENJUAL titik jemputnya; tanpa daftar ini
@@ -188,9 +223,78 @@ beforeEach(function () {
     });
 });
 
-test('tulis pratinjau lembar serah Rombongan terdaftar', function (string $nama, bool $lokal, string $jalur = '') {
+/**
+ * Jawaban /angsuran untuk rombongan 31,5 juta yang berangkat 120 hari lagi.
+ *
+ * Angkanya DIHITUNG seperti RencanaAngsuran menghitungnya, tidak dikarang:
+ * uang muka 25% = 7.875.000 (study tour), sisanya 23.625.000 dibagi rata ke
+ * bawah per seribu, dan pembulatannya diserap termin terakhir supaya
+ * jumlahnya pas. Jadwal pratinjau yang tidak pernah berjumlah total adalah
+ * jadwal yang tidak bisa dipakai memeriksa lebar kolom angkanya.
+ */
+function jadwalPratinjauCicilan(int $termin): array
+{
+    $dp = 7_875_000;
+    $sisa = 31_500_000 - $dp;
+    $banyak = $termin - 1;
+    $per = (int) (floor($sisa / $banyak / 1000) * 1000);
+
+    // Tenggat pelunasan H-5, termin pertama besok, yang terakhir mendarat
+    // tepat di tenggat — sama dengan RencanaAngsuran::susun().
+    $mulai = now()->addDay()->startOfDay();
+    $rentang = $mulai->diffInDays(now()->addDays(120 - 5)->startOfDay(), false);
+
+    $baris = [[
+        'urutan' => 1, 'label' => 'Uang muka 25%', 'nominal' => $dp,
+        'nominal_teks' => 'Rp '.number_format($dp, 0, ',', '.'),
+        'jatuh_tempo' => $mulai->toDateString(),
+    ]];
+
+    for ($i = 1; $i <= $banyak; $i++) {
+        $nominal = $i === $banyak ? $sisa - ($per * ($banyak - 1)) : $per;
+
+        $baris[] = [
+            'urutan' => $i + 1, 'label' => 'Angsuran ke-'.$i, 'nominal' => $nominal,
+            'nominal_teks' => 'Rp '.number_format($nominal, 0, ',', '.'),
+            'jatuh_tempo' => $mulai->copy()->addDays((int) round($rentang * $i / $banyak))->toDateString(),
+        ];
+    }
+
+    return $baris;
+}
+
+test('tulis pratinjau lembar serah Rombongan terdaftar', function (string $nama, bool $lokal, string $jalur = '', string $cicilan = '') {
     if (! env('PRATINJAU')) {
         $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    /*
+     | Dua keadaan panel cicilan, dan tata letaknya berbeda sama sekali:
+     |  - 'pilih' : rencananya BELUM dibuat — deretan tombol pilihan plus
+     |              jadwal yang diperlihatkan sebelum disepakati;
+     |  - 'jadi'  : rencananya SUDAH ada — cuma jadwalnya, tanpa tombol.
+     */
+    if ($cicilan !== '') {
+        config()->set('uji.berangkat_hari', 120);
+
+        $pilihan = collect([2, 3, 4])->map(fn (int $t) => [
+            'jumlah_termin' => $t,
+            'jumlah_cicilan' => $t - 1,
+            'termin' => jadwalPratinjauCicilan($t),
+        ])->all();
+
+        config()->set('uji.angsuran', [
+            'maks_termin' => 4, 'min_termin' => 2,
+            'maks_cicilan' => 3, 'min_cicilan' => 1,
+            'boleh_diangsur' => true, 'lunas' => false,
+            'total' => 31_500_000, 'total_teks' => 'Rp 31.500.000',
+            'sisa_teks' => 'Rp 31.500.000', 'alasan' => null,
+            'pilihan' => $pilihan,
+            'rencana' => $cicilan === 'jadi'
+                ? ['jumlah_termin' => 3, 'jumlah_cicilan' => 2, 'total' => 31_500_000,
+                    'termin' => jadwalPratinjauCicilan(3)]
+                : null,
+        ]);
     }
 
     /*
@@ -244,7 +348,31 @@ test('tulis pratinjau lembar serah Rombongan terdaftar', function (string $nama,
         $terbuka->call('buatkanTagihan');
     }
 
+    // Satu pilihan DITEKAN: jadwalnya baru tergelar sesudah itu, dan jadwal
+    // itulah bagian terpanjang dari panel ini. Tanpa tekanan ini yang
+    // terpotret cuma deretan tombolnya.
+    if ($cicilan === 'pilih') {
+        $terbuka->call('pilihTermin', 3);
+    }
+
     $terbuka = $terbuka->html();
+
+    // Panelnya BENAR-BENAR terbentuk — jarumnya markup, bukan judul yang
+    // tergambar walau Orcha tidak mengizinkan satu pun cicilan.
+    if ($cicilan !== '') {
+        expect($terbuka)->toContain('class="sw-cicilan"')
+            ->toContain('class="sw-cicilan-jadwal"');
+    }
+
+    if ($cicilan === 'pilih') {
+        expect($terbuka)->toContain('class="sw-cicilan-pilih"')
+            ->toContain('Boleh dicicil sampai 3×.');
+    }
+
+    if ($cicilan === 'jadi') {
+        expect($terbuka)->toContain('Dicicil 2× — rencananya sudah dibuat.')
+            ->not->toContain('class="sw-cicilan-pilih"');
+    }
 
     // Jarum MARKUP, bukan kalimat yang juga ada di komentar CSS.
     expect($terbuka)->toContain('>Salin tautan<');
@@ -285,6 +413,8 @@ test('tulis pratinjau lembar serah Rombongan terdaftar', function (string $nama,
     'tautan mesin lokal' => ['lokal', true, ''],
     'jalur transfer terbuka' => ['transfer', false, 'transfer'],
     'jalur doku terbuka' => ['doku', false, 'doku'],
+    'cicilan belum dibuat' => ['cicilan', false, '', 'pilih'],
+    'cicilan sudah dibuat' => ['cicilan-jadi', false, '', 'jadi'],
 ]);
 
 test('tulis pratinjau formulir Daftarkan Rombongan apa adanya', function () {

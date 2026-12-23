@@ -2439,11 +2439,30 @@ class OrchaDaftarkanRombongan extends Component
      | yang lain: tagihan DOKU yang dibuatkan tidak membatalkan transfer yang
      | terlanjur dikirim.
      |
-     | Yang SENGAJA tidak dibangun di sini: rencana cicilan. Endpoint-nya ada
-     | (/pendaftaran/{id}/angsuran), tetapi ia punya buat dan batal sendiri —
-     | sebuah keputusan yang mengikat jadwal pembayaran rombongan, bukan
-     | jawaban atas "bayarnya ke mana". Tempatnya halaman rincian, yang sudah
-     | memilikinya. Dicatat di docs/RENCANA.md.
+     | TIGA jalur sejak 23 Des 2026: cicilan ikut masuk atas permintaan
+     | pemilik proyek ("sekarang buatkan cicilan, buatkan aturan nya seperti
+     | sewa kendaraan"), dan bentuknya memang disamakan dengan Catat Sewa.
+     |
+     | Alasan lamanya ditulis di sini supaya tidak dihidupkan kembali tanpa
+     | sengaja: dulu cicilan dikeluarkan karena ia "keputusan yang mengikat
+     | jadwal, bukan jawaban atas bayarnya ke mana". Yang membatalkannya
+     | bukan pendapat melainkan urutan percakapannya — pemesan yang baru
+     | mendengar totalnya bertanya "bisa dicicil tidak" di telepon yang
+     | SAMA, dan admin yang harus membuka halaman lain untuk menjawabnya
+     | kehilangan kode serta tautan riwayat kesehatan yang belum sempat ia
+     | kirim. Persis sebab yang membawa transfer dan DOKU ke sini.
+     |
+     | Yang TETAP tidak dibangun di sini: MEMBATALKAN rencana cicilan.
+     | Membatalkan jadwal yang sudah disepakati bukan bagian dari mencatat
+     | rombongan baru, dan halaman rincian sudah memilikinya
+     | (OrchaPendaftaranDetail::batalkanAngsuran()).
+     |
+     | Dan satu lagi yang sengaja TIDAK disamakan: ANGKA aturannya. Trip
+     | berhenti di 3 termin (5 di atas sepuluh juta) dengan jarak 14 hari,
+     | sewa boleh 6 termin tanpa jarak minimal — bedanya tertulis alasannya
+     | di config Orcha, dan yang diminta "seperti sewa kendaraan" adalah
+     | BENTUK layarnya, bukan ambangnya. Lemon tidak menyalin satu pun angka
+     | itu: semuanya datang dari /pendaftaran/{id}/angsuran.
      */
 
     /** '' belum memilih, 'transfer', atau 'doku'. */
@@ -2458,6 +2477,19 @@ class OrchaDaftarkanRombongan extends Component
 
     /** @var array<string, mixed> Tagihan DOKU yang baru dibuatkan. */
     public array $tagihanBantu = [];
+
+    /**
+     * Berapa termin cicilan yang sedang dipilih admin. 0 = belum memilih.
+     *
+     * Admin MEMILIH dari yang diizinkan Orcha, tidak pernah mengetik
+     * angkanya. Batasnya ditentukan dua hal sekaligus — total tagihan dan
+     * jarak sampai tenggat pelunasan (H-5 sebelum berangkat) — dan keduanya
+     * hidup di Orcha.
+     */
+    public int $cicilanTermin = 0;
+
+    /** @var array<string, mixed>|null Jawaban /angsuran, dibaca sekali per daur. */
+    private ?array $cicilanTersimpan = null;
 
     /**
      * Posisi tagihan rombongan yang baru tercatat, APA ADANYA dari Orcha.
@@ -2518,6 +2550,149 @@ class OrchaDaftarkanRombongan extends Component
         return $this->tagihanHasil;
     }
 
+    /**
+     * Keadaan cicilan rombongan ini menurut Orcha: boleh atau tidak, berapa
+     * kali, berapa nominal tiap terminnya, dan alasannya bila tidak boleh.
+     *
+     * Syaratnya TIDAK diketik di lemon. Ambang sejuta hidup di
+     * orcha.pembayaran.angsuran.tangga dan tenggatnya di pelunasan_hari_
+     * sebelum; ambang kedua yang disalin ke sini akan ketinggalan diubah —
+     * yang membacanya lalu menjanjikan cicilan untuk rombongan yang ditolak
+     * servernya sendiri semenit kemudian.
+     *
+     * @return array<string, mixed>
+     */
+    public function cicilan(): array
+    {
+        if (empty($this->hasil['id'])) {
+            return [];
+        }
+
+        if ($this->cicilanTersimpan !== null) {
+            return $this->cicilanTersimpan;
+        }
+
+        /*
+         | ambil() langsung, BUKAN muat().
+         |
+         | muat() menuliskan kegagalannya ke $this->galat — pita merah besar
+         | di kepala layar ini, yang artinya "rombongannya gagal disimpan".
+         | Rombongannya justru sudah tersimpan; yang gagal cuma pertanyaan
+         | tambahan tentang cicilan. Pita yang berbohong tentang hal sebesar
+         | itu membuat admin mendaftarkan ulang rombongan yang sudah ada.
+         | Alasan yang sama sudah ditulis di muatTagihanHasil().
+         */
+        try {
+            return $this->cicilanTersimpan = (array) ($this->orcha()->ambil(
+                "/pendaftaran/{$this->hasil['id']}/angsuran"
+            )['data'] ?? []);
+        } catch (OrchaTidakTerjangkau) {
+            /*
+             | GAGAL BERTANYA bukan "tidak boleh", dan bedanya harus terbaca.
+             |
+             | Array kosong sama persis dengan jawaban yang belum pernah
+             | diminta: pilihan "Cicilan" hilang DAN kalimat alasannya ikut
+             | hilang, jadi yang terlihat admin cuma pilihan yang lenyap tanpa
+             | sebab — lalu ia menyimpulkan cicilan tidak mungkin untuk
+             | rombongan itu. Sudah pernah dilaporkan di layar sewa
+             | ("ketika memilih transfer termin nya juga tidak muncul"), pada
+             | pesanan yang ternyata BOLEH diangsur.
+             */
+            return $this->cicilanTersimpan = ['gagal' => true];
+        }
+    }
+
+    /** Rencana cicilan yang sedang berlaku untuk rombongan ini, kalau ada. */
+    public function rencanaCicilan(): ?array
+    {
+        return $this->cicilan()['rencana'] ?? null;
+    }
+
+    public function bolehDicicil(): bool
+    {
+        return (bool) ($this->cicilan()['boleh_diangsur'] ?? false);
+    }
+
+    /**
+     * Paling banyak berapa CICILAN yang boleh dipilih — bukan termin.
+     *
+     * Uang muka termin pertama dan BUKAN cicilan: rencana "3 termin" dibaca
+     * admin sebagai "dicicil 2×", dan itu pula yang dibacakannya lewat
+     * telepon. Orcha sudah mengirim maks_cicilan jadi tidak dihitung ulang
+     * di sini; pengurangan satu hanya cadangan untuk jawaban lama.
+     *
+     * Di komponen, BUKAN di Blade. Menghitungnya di Blade butuh variabel
+     * sementara, dan satu-satunya cara menulisnya di sana adalah blok php
+     * sebaris — yang di berkas ini adalah jebakan, lihat catatan di
+     * daftarkan.blade.php dan docs/RENCANA.md.
+     */
+    public function maksCicilan(): int
+    {
+        $cicilan = $this->cicilan();
+
+        return (int) ($cicilan['maks_cicilan'] ?? max(0, (int) ($cicilan['maks_termin'] ?? 0) - 1));
+    }
+
+    /**
+     * Admin memilih berapa termin — dan itu SEKALIGUS memilih cicilan.
+     *
+     * Panel terminnya terbit begitu Orcha mengizinkan, tanpa menunggu
+     * "Cicilan" dipilih di kotak "Yang ditagih sekarang". Karena kotak itu
+     * tidak lagi tersentuh lebih dulu, menekan terminnya harus ikut
+     * memindahkannya — tanpa baris itu layarnya menawarkan jadwal 3x sambil
+     * tetap menulis "Nominalnya: uang muka", dua jawaban berbeda untuk satu
+     * pertanyaan di layar yang sama. Sebabnya ditulis panjang di
+     * OrchaSewaBaru::pilihTermin() dan berlaku sama di sini.
+     */
+    public function pilihTermin(int $termin): void
+    {
+        $this->cicilanTermin = $termin;
+        $this->bantuJenis = 'cicilan';
+    }
+
+    /**
+     * Terbitkan rencana cicilannya di Orcha.
+     *
+     * Jumlah terminnya tetap diperiksa Orcha, bukan hanya di sini: batasnya
+     * bergantung pada tanggal berangkat, dan tanggal itu bisa berubah antara
+     * layar dibuka dan tombol ditekan.
+     */
+    public function buatRencanaCicilan(): void
+    {
+        if (empty($this->hasil['id'])) {
+            return;
+        }
+
+        if ($this->cicilanTermin < 2) {
+            $this->dispatch('toast-error', message: 'Pilih dulu berapa kali cicilannya.');
+
+            return;
+        }
+
+        try {
+            $jawaban = $this->orcha()->kirim(
+                "/pendaftaran/{$this->hasil['id']}/angsuran",
+                ['jumlah_termin' => $this->cicilanTermin],
+            );
+        } catch (OrchaTidakTerjangkau $e) {
+            $this->dispatch('toast-error', message: $e->getMessage());
+
+            return;
+        }
+
+        // Dibaca ulang dari Orcha, bukan ditambal dari jawaban POST: yang
+        // dipakai layar ini bukan cuma rencananya melainkan posisi tiap
+        // termin terhadap uang yang sudah masuk, dan itu dihitung di sana.
+        $this->cicilanTersimpan = null;
+
+        // Rencananya jadi; yang ditagih sekarang termin pertamanya. Tombol
+        // ini bisa ditekan tanpa kotak pilihnya pernah disentuh, jadi
+        // pemindahannya di sini juga — bukan cuma di pilihTermin().
+        $this->bantuJenis = 'cicilan';
+
+        $this->dispatch('order-updated', message: $jawaban['pesan'] ?? 'Rencana cicilan dibuat.');
+    }
+
     /*
      | pilihBantuCara, BUKAN pilihCara.
      |
@@ -2548,6 +2723,7 @@ class OrchaDaftarkanRombongan extends Component
     public function pilihanJenis(): array
     {
         $tagihan = $this->tagihan();
+        $cicilan = $this->cicilan();
 
         $rupiah = fn (int $n): string => 'Rp '.number_format($n, 0, ',', '.');
 
@@ -2571,8 +2747,16 @@ class OrchaDaftarkanRombongan extends Component
                 'judul' => 'Pelunasan',
                 'ket' => isset($tagihan['sisa']) ? $rupiah((int) $tagihan['sisa']) : 'seluruhnya',
             ],
-            ['nilai' => 'sebagian', 'judul' => 'Sebagian', 'ket' => 'saya sebutkan'],
         ];
+
+        // Cicilan hanya kalau Orcha mengizinkan. Pilihan yang ditawarkan lalu
+        // ditolak servernya sendiri membuat admin menjanjikan sesuatu di
+        // telepon yang tidak bisa ia tepati semenit kemudian.
+        if ($cicilan['boleh_diangsur'] ?? false) {
+            $pilihan[] = ['nilai' => 'cicilan', 'judul' => 'Cicilan', 'ket' => 'dibayar bertahap'];
+        }
+
+        $pilihan[] = ['nilai' => 'sebagian', 'judul' => 'Sebagian', 'ket' => 'saya sebutkan'];
 
         // aria-label memuat kalimat UTUHNYA: judul dan keterangannya terpisah
         // dua baris supaya terbaca sekilas, dan pembaca layar yang mengeja
@@ -2598,6 +2782,13 @@ class OrchaDaftarkanRombongan extends Component
         return match ($this->bantuJenis) {
             'dp' => isset($tagihan['dp']) ? (int) $tagihan['dp'] : null,
             'pelunasan' => isset($tagihan['sisa']) ? (int) $tagihan['sisa'] : null,
+            // Termin PERTAMA rencana yang berlaku — uang mukanya. Selama
+            // rencananya belum dibuat angkanya belum ada, dan tanda pisah
+            // jauh lebih murah daripada angka yang dikarang: yang ini
+            // dibacakan lewat telepon dan jadi janji.
+            'cicilan' => isset($this->rencanaCicilan()['termin'][0]['nominal'])
+                ? (int) $this->rencanaCicilan()['termin'][0]['nominal']
+                : null,
             // Di bawah seribu dianggap belum selesai mengetik, bukan angka.
             'sebagian' => ($n = $this->angkaDari($this->bantuNominal)) >= 1000 ? $n : null,
             default => null,
@@ -2683,6 +2874,7 @@ class OrchaDaftarkanRombongan extends Component
                 'dp' => 'Uang mukanya '.($tagihan['dp_persen'] ?? 30).'% = '
                     .$this->nominalDitagihTeks().'.',
                 'pelunasan' => 'Yang ditransfer '.$this->nominalDitagihTeks().' — seluruh sisanya.',
+                'cicilan' => 'Cicilan pertamanya '.$this->nominalDitagihTeks().'.',
                 default => 'Yang ditransfer '.$this->nominalDitagihTeks().'.',
             };
         }
@@ -2712,12 +2904,36 @@ class OrchaDaftarkanRombongan extends Component
         }
 
         $this->validate([
-            'bantuJenis' => 'required|string|in:dp,pelunasan,sebagian',
+            'bantuJenis' => 'required|string|in:dp,pelunasan,cicilan,sebagian',
             'bantuMetode' => 'nullable|string',
         ], [], [
             'bantuJenis' => 'yang ditagih',
             'bantuMetode' => 'cara bayar',
         ]);
+
+        /*
+         | 'cicilan' di layar, 'angsuran' di Orcha.
+         |
+         | Kata layarnya sengaja berbeda: yang dibaca admin dan dibacakannya
+         | lewat telepon adalah kata yang dipakai pemesan, dan tidak ada
+         | pemesan yang bertanya "boleh diangsur?". Nama jenis di API tidak
+         | ikut diganti — itu nama yang sama dengan jalur sewa, dan
+         | menggantinya berarti migrasi tanpa menambah satu pun kejelasan.
+         */
+        $jenis = $this->bantuJenis === 'cicilan' ? 'angsuran' : $this->bantuJenis;
+
+        /*
+         | Tanpa rencana, tidak ada termin yang bisa ditagih — Orcha menjawab
+         | "Tidak ada tagihan yang bisa dibayar untuk pilihan itu", kalimat
+         | yang tidak memberi tahu admin apa yang harus ia lakukan. Yang di
+         | sini menyebut langkahnya.
+         */
+        if ($jenis === 'angsuran' && ! $this->rencanaCicilan()) {
+            $this->dispatch('toast-error',
+                message: 'Buat dulu rencana cicilannya — tagihan per termin baru ada setelah itu.');
+
+            return;
+        }
 
         $nominal = null;
 
@@ -2756,7 +2972,7 @@ class OrchaDaftarkanRombongan extends Component
             // nominalnya dihitung Orcha berarti admin menentukan sendiri
             // besar uang mukanya.
             $isi = [
-                'jenis' => $this->bantuJenis,
+                'jenis' => $jenis,
                 'metode' => $this->bantuMetode ?: null,
             ];
 
@@ -2792,7 +3008,26 @@ class OrchaDaftarkanRombongan extends Component
             // sebelumnya yang tertinggal di layar adalah tautan hidup milik
             // orang lain, dan yang mengirimkannya tidak punya cara tahu.
             'bantuCara', 'bantuJenis', 'bantuNominal', 'bantuMetode',
-            'tagihanBantu', 'tagihanHasil']);
+            'tagihanBantu', 'tagihanHasil', 'cicilanTermin']);
+
+        /*
+         | Jawaban /angsuran TIDAK perlu dikosongkan di sini, dan baris yang
+         | mengosongkannya sempat ditulis sebelum uji mutasi membuktikannya
+         | kode mati.
+         |
+         | $cicilanTersimpan privat, jadi Livewire tidak membawanya antar
+         | permintaan — tiap permintaan memulainya null. Dan di dalam satu
+         | permintaan pun tidak ada bocor: lagi() berjalan SEBELUM render,
+         | dan cicilan() baru dipanggil dari render. Mencabut barisnya tidak
+         | memerahkan satu pun uji, sementara komentar yang menjanjikan ia
+         | mencegah sesuatu membuat orang berikutnya menyalinnya ke tempat
+         | yang benar-benar butuh — lalu mengira sudah aman.
+         |
+         | Yang menjaganya tetap ada: uji "keadaan cicilan rombongan
+         | sebelumnya tidak bocor" mendaftarkan rombongan KEDUA dan menuntut
+         | jawabannya ditanyakan ulang. Ia akan merah kalau properti ini
+         | suatu hari dijadikan publik.
+         */
 
         /*
          | Daftar RAB-nya dibuang dari cache, bukan dipakai ulang.
@@ -2828,6 +3063,10 @@ class OrchaDaftarkanRombongan extends Component
             'dokuHidup' => $this->dokuHidup(),
             'metodeDoku' => $this->metodeDoku(),
             'tagihan' => $this->tagihan(),
+            // Dipanggil SEKALI di sini, bukan di Blade: panel cicilan
+            // menyebutnya empat kali, dan pemanggilan dari Blade berarti
+            // satu perjalanan ke Orcha untuk tiap sebutan.
+            'cicilan' => $this->cicilan(),
         ])->layout('livewire.layout.templateindex');
     }
 }
