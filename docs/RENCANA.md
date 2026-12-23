@@ -3470,3 +3470,108 @@ Mutasi: `jarak_hari` dikembalikan ke 14 → **3 uji merah**. Dipulihkan, 70 hija
 Suite penuh Orcha **2555 lulus, 0 merah**; `pint` passed.
 Sisi lemon tidak disentuh sama sekali — ia memang tidak menyalin satu pun
 ambang, dan uji yang menolak angka ambang bocor ke lemon membuktikannya di sini.
+
+## "Penuh padahal kuotanya 100" — kursi dibaca dari salinan sepuluh menit (24 Des 2026)
+
+Dilaporkan pemilik proyek dengan tiga tangkapan berdampingan: layar Paket
+Wisata menulis `11 – 12 Januari 2027 · 100 kursi · kuota sendiri · sisa 98`,
+layar Daftarkan Rombongan menulis `11 – 12 Januari 2027 — penuh` berikut
+`Sisa kursi tanggal ini 0 kursi`.
+
+### Dibuktikan dulu, bukan diduga
+
+Orcha ditanya langsung ke basis datanya, hanya angka:
+
+```
+kb id=12 kuota_kolom=100 kuota_dipakai=100 paket_id=79 kuota_paket=20
+kursi_terpakai=2 sisa=98 penuh=false
+pendaftaran di kb ini: dp => 2
+```
+
+Jadi Orcha benar. Yang salah salinannya di lemon.
+
+### Sebabnya: `rujukan()` menyimpan data yang BERUBAH
+
+`MemanggilOrcha::rujukan()` menyimpan **seluruh** jawaban `/rujukan` selama
+sepuluh menit. Di dalamnya ikut `sisa_kursi`, `penuh`, dan `aktif` — tiga medan
+yang berubah tiap ada pendaftar, pembatalan, kuota diubah, atau tanggal
+ditutup. Cache itu dibangun untuk wilayah, provinsi, dan titik jemput; kursi
+ikut terbawa karena ia kebetulan ada di muatan yang sama.
+
+### Arah yang berbahaya bukan yang dilaporkan
+
+"Penuh padahal kosong" menghalangi pekerjaan, jadi ia langsung dikeluhkan dan
+memperbaiki dirinya sendiri. **"Kosong padahal penuh"** meloloskan rombongan ke
+bus yang kursinya sudah habis, tidak menimbulkan satu pun galat, dan baru
+ketahuan di hari keberangkatan — saat orangnya sudah berdiri di titik jemput.
+Itu yang jadi alasan ini diperbaiki sekarang, bukan dicatat.
+
+### Perbaikannya: timpa TIGA medan itu saja
+
+`MemanggilOrcha::kursiTerkini()` menanyakan `/paket-wisata/{id}` dan
+menimpakan `sisa_kursi`, `penuh`, `aktif` ke salinan yang sudah ada.
+
+Yang **tidak** dilakukan, dan sebabnya penting: mengganti seluruh entri
+tanggalnya dengan jawaban segar. `/rujukan` menyebut harganya `harga`,
+`/paket-wisata/{id}` menyebutnya `harga_dipakai` — penggantian menyeluruh akan
+menghapus kunci yang dibaca `hargaPublik()`, dan harganya jatuh ke nol tanpa
+satu pun galat. Harga yang hilang diam-diam jauh lebih mahal daripada kursi
+yang basi. Ada ujinya, dan jawaban palsunya sengaja membawa `harga_dipakai`
+berisi angka yang berbeda.
+
+Orcha tak terjangkau memakai salinan lama, bukan mengosongkan pemilihnya —
+pilihan yang sama dengan yang sudah diambil `rujukan()` sendiri.
+
+Diingat **sepermintaan** lewat properti privat: `keberangkatanSemua()`
+dipanggil belasan kali dalam satu gambar ulang. Privat karena Livewire tidak
+membawanya antar-permintaan — yang di sini justru yang dibutuhkan.
+
+### Ternyata ada di LIMA tempat, dan yang kelima ditemukan pemindainya
+
+Dicari dengan mata: empat. Ditemukan pemindai sumber: lima.
+
+| Berkas | Dipakai untuk | Tindakan |
+|---|---|---|
+| `OrchaDaftarkanRombongan` | memilih tanggal pendaftaran baru | ditimpa |
+| `OrchaPendaftaranDetail::pilihanRombongan()` | **memindahkan** rombongan | ditimpa |
+| `OrchaPendaftaranDetail::pilihanKeberangkatanTujuan()` | **memindahkan** antar paket | ditimpa |
+| `OrchaDaftarTungguList::rombonganPaket()` | **menawarkan kursi** ke yang mengantre | ditimpa |
+| `OrchaPendaftaranList::keberangkatanPaket()` | label saringan saja | ditandai, tidak ditimpa |
+
+Tiga di antaranya memakai kursi untuk MEMINDAHKAN orang — lebih mahal daripada
+yang dilaporkan, karena rombongannya sudah ada dan kursinya sudah dijanjikan.
+Daftar Tunggu paling tajam: ia ada justru karena kursinya habis.
+
+Yang kelima sah tanpa penimpaan — ia cuma membaca `rentang_tanggal`.
+Memaksanya memanggil Orcha berarti satu permintaan tambahan tiap kali admin
+menyaring, demi angka yang tidak pernah digambar. Penandanya
+(`kursi-tidak-dipakai`) ditulis DI BERKASNYA berikut alasannya, bukan disimpan
+sebagai pengecualian di dalam uji — keputusan harus terbaca di tempat kejadian
+oleh orang yang sedang mengubah layarnya.
+
+### Penjaganya pemindai, bukan daftar nama
+
+Memperbaiki lima tempat lalu menuliskan lima nama di catatan berarti layar
+KEENAM mengulanginya. `OrchaKursiTerkiniTest` memindai `app/`: berkas yang
+mengambil daftar tanggal dari `rujukan('paket_wisata')` wajib melewatkannya ke
+`denganKursiTerkini()`, atau membawa penanda beralasan. Jalurnya diturunkan
+dari pemindaian direktori, dan pemindainya menegaskan ia menemukan sesuatu
+(`not->toBeEmpty()` + minimal 3) supaya tidak lulus hampa.
+
+### Satu penjaga yang LOLOS HAMPA, ketahuan dari mutasi
+
+Uji jumlah panggilan semula hanya `toBeLessThanOrEqual(2)`. **Nol panggilan pun
+memenuhinya** — jadi ia tetap hijau justru ketika kursinya kembali dibaca dari
+salinan basi. Ketahuan karena ia satu-satunya yang tidak ikut memerah saat
+penimpaannya dicabut. Diberi batas bawah juga.
+
+### Terukur
+
+| Mutasi | Hasil |
+|---|---|
+| Penimpaan dicabut dari Daftarkan | merah, 4 uji |
+| Ingatan sepermintaan dicabut | merah, tepat uji jumlah panggilan |
+| Penimpaan dicabut dari Daftar Tunggu | merah, pemindainya menyebut nama berkasnya |
+
+`OrchaKursiTerkiniTest` 7 uji / 19 asersi. Suite penuh **4229 lulus, 7 merah**
+(patokan `Auth\*`); `pint` 1041 PASS. Sisi Orcha tidak disentuh — ia sudah benar.

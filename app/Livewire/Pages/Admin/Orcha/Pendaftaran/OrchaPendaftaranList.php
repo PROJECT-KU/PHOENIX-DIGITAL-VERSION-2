@@ -64,6 +64,19 @@ class OrchaPendaftaranList extends Component
         $paket = collect($this->rujukan('paket_wisata'))
             ->firstWhere('id', (int) $this->filterPaket);
 
+        /*
+         | kursi-tidak-dipakai: daftar ini cuma LABEL saringan.
+         |
+         | Yang dibaca pemakainya hanya rentang_tanggal — tidak ada sisa_kursi,
+         | penuh, maupun aktif yang sampai ke layar, dan tidak ada keputusan
+         | yang diambil darinya. Menimpanya dengan kursi terkini berarti satu
+         | permintaan HTTP tambahan tiap kali admin menyaring daftar, demi
+         | angka yang tidak pernah digambar.
+         |
+         | Penanda ini dibaca OrchaKursiTerkiniTest. Kalau suatu saat layar ini
+         | mulai menyebut kursinya, cabut penandanya — ujinya akan menuntut
+         | penimpaan itu, dan itu memang yang benar.
+         */
         return $paket['keberangkatan'] ?? [];
     }
 

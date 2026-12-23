@@ -1459,7 +1459,11 @@ class OrchaPendaftaranDetail extends Component
 
         $paket = collect($this->rujukan('paket_wisata'))->firstWhere('id', $paketId);
 
-        return collect($paket['keberangkatan'] ?? [])->values()->all();
+        // Kursinya ditanyakan ulang: daftar ini dipakai untuk MEMINDAHKAN
+        // rombongan, dan salinan sepuluh menit bisa menawarkan tanggal yang
+        // kursinya sudah habis. Lihat MemanggilOrcha::kursiTerkini().
+        return collect($this->denganKursiTerkini($paket['keberangkatan'] ?? [], $paketId))
+            ->values()->all();
     }
 
     public function pindahRombongan(bool $paksa = false): void
@@ -1683,7 +1687,10 @@ class OrchaPendaftaranDetail extends Component
         $paket = collect($this->rujukan('paket_wisata'))
             ->firstWhere('id', (int) $this->paketTujuan);
 
-        return collect($paket['keberangkatan'] ?? [])->values()->all();
+        // Sama seperti pilihanRombongan(): ini tujuan PERPINDAHAN, jadi
+        // kursinya harus yang sekarang, bukan yang sepuluh menit lalu.
+        return collect($this->denganKursiTerkini($paket['keberangkatan'] ?? [], $this->paketTujuan))
+            ->values()->all();
     }
 
     /**

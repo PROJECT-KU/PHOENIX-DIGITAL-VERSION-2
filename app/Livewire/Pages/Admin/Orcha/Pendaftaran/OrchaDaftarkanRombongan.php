@@ -2028,7 +2028,18 @@ class OrchaDaftarkanRombongan extends Component
         $paket = collect($this->rujukan('paket_wisata'))
             ->firstWhere('id', (int) $this->paketId);
 
-        return $paket['keberangkatan'] ?? [];
+        /*
+         | Kursinya DITANYAKAN ulang, tidak dibaca dari salinan sepuluh menit.
+         |
+         | rujukan() menyimpan seluruh jawaban /rujukan selama sepuluh menit,
+         | dan sisa_kursi/penuh/aktif ikut tersimpan di dalamnya — padahal
+         | ketiganya berubah tiap ada pendaftar, pembatalan, atau kuota yang
+         | diubah. Layar ini yang paling dirugikan: ia satu-satunya tempat
+         | kursi dipakai untuk MEMUTUSKAN, bukan cuma ditampilkan.
+         |
+         | Lihat MemanggilOrcha::kursiTerkini() untuk sebab dan batasannya.
+         */
+        return $this->denganKursiTerkini($paket['keberangkatan'] ?? [], $this->paketId);
     }
 
     /**

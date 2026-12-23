@@ -17,6 +17,16 @@ trait MemanggilOrcha
     /** Pesan gagal yang layak dibaca admin; kosong berarti aman. */
     public string $galat = '';
 
+    /**
+     * Kursi terkini yang sudah diambil dalam permintaan INI, per paket.
+     *
+     * Privat supaya Livewire tidak membawanya ke permintaan berikutnya —
+     * lihat kursiTerkini().
+     *
+     * @var array<int, array<int, array{sisa_kursi: ?int, penuh: bool, aktif: bool}>>
+     */
+    private array $kursiTerkiniIngatan = [];
+
     public string $cari = '';
 
     /*
@@ -214,6 +224,107 @@ trait MemanggilOrcha
         }
 
         return $semua[$kunci] ?? [];
+    }
+
+    /**
+     * Kursi dan buka/tutup tiap tanggal paket ini, DIAMBIL SEKARANG.
+     *
+     * Kenapa ada: rujukan() menyimpan seluruh jawaban /rujukan sepuluh menit,
+     * dan di dalamnya ikut sisa_kursi, penuh, serta aktif — tiga angka yang
+     * berubah tiap kali ada yang mendaftar, membatalkan, atau mengubah kuota.
+     * Jadi layar yang memilih tanggal bisa menyebut "penuh" untuk tanggal yang
+     * kursinya masih 98, dan sebaliknya.
+     *
+     * Dilaporkan pemilik proyek 24 Des 2026: kuota 11-12 Januari 2027 baru
+     * dinaikkan ke 100 di layar Paket Wisata, dan Daftarkan Rombongan masih
+     * menulis "— penuh" berikut "Sisa kursi tanggal ini 0". Orcha sendiri
+     * sudah menjawab sisa 98; yang basi cuma salinan di lemon.
+     *
+     * Arahnya yang berbahaya BUKAN yang terlihat itu. "Penuh padahal kosong"
+     * menghalangi pekerjaan dan langsung dikeluhkan; "kosong padahal penuh"
+     * meloloskan rombongan ke bus yang kursinya sudah habis, dan baru ketahuan
+     * di hari keberangkatan.
+     *
+     * Yang diambil CUMA tiga medan itu, lalu ditimpakan ke salinan yang sudah
+     * ada. Mengganti seluruh entrinya akan menukar bentuk datanya juga:
+     * /rujukan menyebut harganya 'harga', /paket-wisata/{id} menyebutnya
+     * 'harga_dipakai', dan harga yang hilang diam-diam jauh lebih mahal
+     * daripada kursi yang basi.
+     *
+     * Gagal menghubungi Orcha menjawab array kosong, bukan melempar: yang
+     * tersisa salinan lama — basi, tetapi layarnya tetap bisa dipakai, dan
+     * itulah pilihan yang sama dengan yang sudah diambil rujukan() sendiri.
+     *
+     * @return array<int, array{sisa_kursi: ?int, penuh: bool, aktif: bool}>
+     */
+    protected function kursiTerkini(int|string $paketId): array
+    {
+        $paketId = (int) $paketId;
+
+        if ($paketId <= 0) {
+            return [];
+        }
+
+        /*
+         | Diingat SELAMA SATU PERMINTAAN saja, dan itu disengaja.
+         |
+         | Properti privat tidak ikut dibawa Livewire antar permintaan, jadi
+         | tiap interaksi admin memulainya kosong lagi — persis yang
+         | dibutuhkan angka yang harus segar. Yang dihemat cuma pemanggilan
+         | berulang di dalam satu gambar ulang: keberangkatanSemua() dipanggil
+         | belasan kali per render lewat pemilih, kartu ringkasan, dan
+         | validasinya.
+         */
+        if (isset($this->kursiTerkiniIngatan[$paketId])) {
+            return $this->kursiTerkiniIngatan[$paketId];
+        }
+
+        try {
+            $daftar = $this->orcha()->ambil('/paket-wisata/'.$paketId)['data']['keberangkatan'] ?? [];
+        } catch (OrchaTidakTerjangkau) {
+            return [];
+        }
+
+        $peta = [];
+
+        foreach ($daftar as $k) {
+            if (! isset($k['id'])) {
+                continue;
+            }
+
+            $peta[(int) $k['id']] = [
+                'sisa_kursi' => $k['sisa_kursi'] ?? null,
+                'penuh' => (bool) ($k['penuh'] ?? false),
+                'aktif' => (bool) ($k['aktif'] ?? true),
+            ];
+        }
+
+        return $this->kursiTerkiniIngatan[$paketId] = $peta;
+    }
+
+    /**
+     * Menimpakan kursi terkini ke daftar tanggal yang datang dari rujukan().
+     *
+     * Entri yang tidak ada di jawaban segar DIBIARKAN apa adanya, bukan
+     * dibuang: Orcha versi lama yang belum mengirim medannya akan mengosongkan
+     * seluruh pemilih tanggal kalau ketiadaan dianggap jawaban.
+     *
+     * @param  array<int, array<string, mixed>>  $daftar
+     * @return array<int, array<string, mixed>>
+     */
+    protected function denganKursiTerkini(array $daftar, int|string $paketId): array
+    {
+        $terkini = $this->kursiTerkini($paketId);
+
+        if ($terkini === []) {
+            return $daftar;
+        }
+
+        return array_map(function (array $k) use ($terkini) {
+            $segar = $terkini[(int) ($k['id'] ?? 0)] ?? null;
+
+            return $segar === null ? $k : array_replace($k, $segar);
+        }, $daftar);
     }
 
     /**

@@ -133,7 +133,10 @@ class OrchaDaftarTungguList extends Component
     {
         $paket = collect($this->rujukan('paket_wisata'))->firstWhere('id', $paketId);
 
-        return collect($paket['keberangkatan'] ?? [])
+        // Kursi DAN buka/tutup ditanyakan ulang. Daftar tunggu ada justru
+        // karena kursinya habis; menawarkan tanggal dari salinan sepuluh
+        // menit berarti memindahkan orang ke bus yang baru saja penuh.
+        return collect($this->denganKursiTerkini($paket['keberangkatan'] ?? [], $paketId))
             ->filter(fn ($kb) => ($kb['aktif'] ?? false)
                 && ! empty($kb['tanggal_berangkat'])
                 && $kb['tanggal_berangkat'] >= now()->toDateString())
