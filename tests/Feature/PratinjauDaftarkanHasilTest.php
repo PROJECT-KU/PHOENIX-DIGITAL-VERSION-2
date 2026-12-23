@@ -63,7 +63,9 @@ beforeEach(function () {
 
     Http::fake(function ($permintaan) {
         if (str_contains($permintaan->url(), '/rab/siap-pendaftaran')) {
-            return Http::response(['data' => []]);
+            // Bawaannya KOSONG — itu keadaan yang terpotret 23 Des 2026, dan
+            // pratinjau yang selalu punya RAB tidak pernah memperlihatkannya.
+            return Http::response(['data' => config('uji.rab_siap', [])]);
         }
 
         if (str_contains($permintaan->url(), '/pelanggan')) {
@@ -314,6 +316,69 @@ test('tulis pratinjau formulir Daftarkan Rombongan apa adanya', function () {
     ));
 
     expect(filesize($dir.'/daftarkan-formulir.html'))->toBeGreaterThan(20000);
+});
+
+test('tulis pratinjau kartu RAB saat daftarnya BERISI', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    /*
+     | Pasangan dari daftarkan-formulir, yang daftarnya kosong.
+     |
+     | Kedua keadaan kartu 1 harus diukur, dan keduanya bentuknya berbeda:
+     | yang kosong tidak punya pemilih sama sekali, yang berisi punya pemilih
+     | PLUS panel angka RAB terpilih. Mengukur satu saja berarti separuh kartu
+     | itu tidak pernah dilihat alat ukur mana pun.
+     |
+     | RAB-nya sekalian DIPILIH: panel angkanya — lima sel berderet — hanya
+     | terbit sesudah ada yang terpilih, dan di situlah sel yang menyempit
+     | paling mungkin memotong angkanya.
+     */
+    config()->set('uji.rab_siap', [[
+        'id' => 77, 'kode' => 'RAB-2612-4FXU', 'judul' => 'Study Tour SMA 3 Yogyakarta — Bali 4H3M',
+        'jenis' => 'private', 'jenis_label' => 'Private Trip',
+        'nama_pelanggan' => 'Panitia SMA 3 Yogyakarta',
+        'jumlah_peserta' => 42, 'tanggal_teks' => '12 Jan 2027',
+        'harga_jual' => 750000, 'harga_modal' => 500000, 'biaya_tetap' => 0,
+        'modal_total' => 21000000, 'untung' => 10500000,
+        'punya_paket' => false, 'terpakai' => null, 'peserta_cocok' => true,
+    ]]);
+
+    $penuh = $this->actingAs(adminPratinjauRombongan())
+        ->get('/admin/orcha/pendaftaran/daftarkan')->assertOk()->getContent();
+
+    expect($penuh)->toContain('livewire.js');
+
+    $tertutup = Livewire::actingAs(adminPratinjauRombongan())
+        ->test(OrchaDaftarkanRombongan::class)->html();
+
+    $terisi = Livewire::actingAs(adminPratinjauRombongan())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('rabId', '77')
+        ->html();
+
+    // Jarum MARKUP — kalimat biasa ikut terbaca di komentar CSS yang dirender.
+    expect($terisi)->toContain('wire:model.live="rabId"')
+        ->toContain('wire:click="lepasRab"');
+
+    $isi = fn (string $html) => substr(trim($html), strpos(trim($html), '>') + 1, -strlen('</div>'));
+
+    $sebelum = $isi($tertutup);
+    expect(substr_count($penuh, $sebelum))->toBe(1);
+
+    $halaman = str_replace($sebelum, $isi($terisi), $penuh);
+
+    $dir = public_path('pratinjau');
+    is_dir($dir) || mkdir($dir, 0775, true);
+
+    file_put_contents($dir.'/daftarkan-rab-ada.html', str_replace(
+        'http://localhost/',
+        rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
+        $halaman
+    ));
+
+    expect(filesize($dir.'/daftarkan-rab-ada.html'))->toBeGreaterThan(20000);
 });
 
 test('tulis pratinjau formulir per jenis rombongan', function (string $nama, string $jenis, string $paketId) {

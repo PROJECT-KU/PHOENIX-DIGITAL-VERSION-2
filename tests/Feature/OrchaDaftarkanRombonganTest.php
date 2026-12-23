@@ -1187,6 +1187,67 @@ test('tagihan yang gagal diambil TIDAK dilaporkan sebagai pendaftaran gagal', fu
         ->toContain('sudah tersimpan');
 });
 
+test('tanpa RAB yang bisa dipakai, pemilihnya TIDAK dirender sama sekali', function () {
+    /*
+     | Keluhan pemilik proyek 23 Des 2026: "pastikan tidak ada space kosong
+     | seperti [Catat Sewa] yang clean".
+     |
+     | Yang terpotret bukan jarak yang kurang rapi melainkan kontrol yang tidak
+     | punya isi: pemilih RAB selebar lajurnya — ±700px di layar 1470 — berisi
+     | satu baris ajakan memilih dan NOL pilihan di baliknya, lalu di bawahnya
+     | pita kuning yang mengatakan persis itu sekali lagi. Dua blok untuk satu
+     | kabar, dan yang paling menonjol di antaranya yang paling kosong.
+     |
+     | Mengecilkan pemilihnya bukan jawabannya: pemilih kecil yang tetap tidak
+     | bisa dipilih hanya memindahkan lubangnya ke kanan.
+     |
+     | Yang dijaga: kontrolnya hilang, kabarnya tetap ada, DAN tindakan yang
+     | memang tersedia ikut hadir — tanpa yang terakhir, blok ini cuma
+     | peringatan yang menyuruh orang mencari sendiri jalan keluarnya.
+     */
+    $html = Livewire::actingAs(adminRombongan())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->html();
+
+    // Kontrolnya tidak ada — jarumnya MARKUP, bukan kalimat yang juga bisa
+    // hidup di komentar CSS yang ikut terender.
+    expect($html)->not->toContain('wire:model.live="rabId"');
+
+    // Kabarnya tetap, sebabnya disebut, dan jalan keluarnya satu klik.
+    test()->assertStringContainsString('Belum ada RAB yang bisa dipakai', $html);
+    test()->assertStringContainsString('Buka daftar RAB', $html);
+    test()->assertStringContainsString('class="dk-rab-kosong"', $html);
+
+    // Pita kuning lama yang mengulang kabar yang sama sudah tidak ikut.
+    expect(substr_count($html, 'Belum ada RAB yang bisa dipakai'))->toBe(1);
+});
+
+test('begitu ada RAB, pemilihnya kembali — blok kosongnya yang pergi', function () {
+    /*
+     | Penjaga pasangan, dan ia yang menahan "perbaikan" tadi jadi penghapusan.
+     | Tanpa uji ini, mencabut pemilihnya selamanya juga lulus uji di atas.
+     */
+    config()->set('uji.rab_siap', [[
+        'id' => 77, 'kode' => 'RAB-2612-4FXU', 'judul' => 'Study Tour SMA 3 — Bali 4H3M',
+        'jumlah_peserta' => 42, 'tanggal_teks' => '12 Jan 2027',
+        'harga_jual' => 750000, 'harga_modal' => 500000, 'biaya_tetap' => 0,
+        'modal_total' => 21000000, 'untung' => 10500000,
+        'punya_paket' => false, 'terpakai' => null, 'peserta_cocok' => true,
+    ]]);
+
+    $html = Livewire::actingAs(adminRombongan())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->html();
+
+    expect($html)->toContain('wire:model.live="rabId"')
+        ->toContain('RAB-2612-4FXU')
+        ->not->toContain('class="dk-rab-kosong"');
+
+    // Keterangannya menyebut JUMLAHNYA — pemilih yang tidak mengatakan berapa
+    // isinya menuntut admin membukanya dulu untuk tahu ada apa di dalamnya.
+    test()->assertStringContainsString('1 RAB siap dipakai', $html);
+});
+
 test('kartu hasil berseksi, dan kakinya rata tengah seperti Catat Sewa', function () {
     /*
      | Keluhan pemilik proyek 23 Des 2026, dua tangkapan: "tampilan nya masih

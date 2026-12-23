@@ -2566,3 +2566,52 @@ PNG 1280 jalur transfer dan jalur DOKU dibuka dan dibaca.
   ada (`/pendaftaran/{id}/angsuran`), tetapi ia punya buat dan batal sendiri —
   keputusan yang mengikat jadwal pembayaran rombongan, bukan jawaban atas
   "bayarnya ke mana". Tempatnya halaman rincian, yang sudah memilikinya.
+
+## Kartu 1 "RAB rombongan ini": kontrol yang tidak punya isi dicabut
+
+Keluhan pemilik proyek 23 Des 2026, kartu 1 disandingkan dengan borang Catat
+Sewa: "perbaiki tampilan nya supaya lebih rapi, menarik dan clean. pastikan
+tidak ada space kosong seperti gambar 1 di sewa kendaraan yang clean."
+
+Yang terpotret bukan jarak yang kurang rapi melainkan KONTROL YANG TIDAK PUNYA
+ISI. Saat belum ada RAB yang bisa dipakai, kartu itu tetap merender pemilih
+RAB selebar lajurnya — sekitar 700px di layar 1470 milik pemilik proyek —
+berisi satu baris ajakan memilih dan NOL pilihan di baliknya, lalu di bawahnya
+pita kuning yang mengatakan persis hal yang sama sekali lagi. Dua blok untuk
+satu kabar, dan yang paling menonjol di antaranya justru yang paling kosong.
+
+Mengecilkan pemilihnya bukan jawabannya: pemilih kecil yang tetap tidak bisa
+dipilih hanya memindahkan lubangnya ke kanan. Yang benar tidak merendernya, dan
+menaruh di tempatnya satu blok — kabarnya, sebabnya, dan satu-satunya tindakan
+yang memang tersedia ("Buka daftar RAB"). Tiga blok jadi satu; tinggi blok itu
+74px di 1280.
+
+Pemilihnya kembali utuh begitu daftarnya berisi, dan itu dijaga uji
+PASANGAN — tanpa uji kedua, mencabut pemilihnya selamanya juga lulus.
+
+### Dua cacat yang ditemukan PNG, bukan tujuh angka
+
+1. Di 390px ikon peringatannya terdampar SENDIRIAN di satu baris, teksnya
+   turun ke bawahnya — terbaca sebagai butir yang kehilangan isinya. Sebabnya
+   `flex-basis: 16rem` (256px) lebih lebar daripada sisa ruang (234px).
+   Dihitung ulang jadi 10rem; di 320px pun masih muat (164px tersisa).
+2. Ikonnya tergambar di TENGAH teks empat baris, bukan sejajar baris pertama
+   judulnya — menyimpang dari `.dk-seksi-kepala` dan `.sw-bantu-kepala`.
+   Ikon dan teks dikelompokkan, kelompoknya yang ditengahkan terhadap tombol.
+
+Sesudahnya `bedaPusatIkonJudul` 4px (390) dan 7px (1280). TIDAK dikejar ke nol,
+dan itu keputusan: `.dsb-kartu-kepala-kiri` di halaman yang sama meleset 20px
+(390) dan 10px (1280), jadi nol di sini justru membuat satu blok menyimpang
+dari setiap kepala lain di layarnya.
+
+18x BERSIH (390/768/1280 x enam pratinjau formulir, termasuk pratinjau BARU
+`daftarkan-rab-ada` untuk keadaan daftarnya berisi — tanpa itu separuh kartu 1
+tidak pernah dilihat alat ukur mana pun).
+
+### Komentar CSS, sekali lagi
+
+Komentar penjelas blok baru ini mengutip kalimat di dalam pemilihnya, dan
+`OrchaRombonganRabTest > open trip TIDAK menuntut RAB` langsung merah:
+`assertDontSee` membaca komentar CSS yang memang ikut terender. Kalimatnya
+dicabut dari komentar. Jebakan yang sudah tercatat di CLAUDE.md dan tetap
+menggigit.

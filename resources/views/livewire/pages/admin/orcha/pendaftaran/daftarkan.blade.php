@@ -189,6 +189,80 @@ Daftarkan Rombongan || lemon
 
         /* Centang "tanpa RAB": seluruh barisnya bisa diklik, bukan cuma
            kotak 13 piksel di ujung kiri. */
+
+        /* ===== Keadaan "belum ada RAB" — SATU blok, bukan tiga =====
+
+           Keluhan pemilik proyek 23 Des 2026: "pastikan tidak ada space kosong
+           seperti [Catat Sewa] yang clean".
+
+           Yang terpotret bukan jarak yang kurang rapi melainkan KONTROL YANG
+           TIDAK PUNYA ISI: pemilih RAB selebar lajurnya (±700px di layar 1470)
+           berisi satu baris ajakan memilih dan tidak satu pun pilihan di
+           baliknya — lalu di bawahnya pita kuning yang mengatakan persis itu
+           sekali lagi. Dua blok untuk satu kabar, dan yang paling menonjol di
+           antaranya justru yang paling kosong.
+
+           Kalimat ajakannya sengaja TIDAK dikutip di komentar ini: komentar CSS
+           ikut terender ke dalam HTML, dan penjaga assertDontSee atas kalimat
+           itu memerah karena komentar — bukan karena pemilihnya terbit. Sudah
+           terjadi saat blok ini ditulis.
+
+           Mengecilkan pemilihnya bukan jawabannya: pemilih kecil yang tetap
+           tidak bisa dipilih hanya memindahkan lubangnya ke kanan. Yang benar
+           TIDAK MERENDERNYA — dan menaruh di tempatnya satu-satunya tindakan
+           yang memang tersedia.
+
+           Bertint dan bergaris, bukan teks telanjang: kotak tanpa latar dan
+           tanpa garis terhitung wadahKosong oleh periksa-rapi.js, catatan yang
+           sudah menggigit dua kali di layar ini. */
+        .dk-rab-kosong {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px;
+            padding: 14px 16px; border-radius: 12px;
+            background: #fffbeb; border: 1px solid #fde68a; color: #92400e;
+        }
+        /* Ikon + teks satu kelompok, dan kelompok ITU yang ditengahkan
+           terhadap tombolnya. Ikonnya sendiri rata ATAS di dalam kelompok —
+           sejajar baris pertama judulnya, sama dengan .dk-seksi-kepala dan
+           .sw-bantu-kepala.
+
+           Tanpa pengelompokan ini ikon jadi anak flex sejajar tombol, dan
+           align-items: center menaruhnya di TENGAH teks empat baris — di 390px
+           ia tergambar melayang di sebelah baris ketiga. Pola yang sama sudah
+           ditulis di .sw-bantu-cara i. */
+        .dk-rab-kosong-pokok {
+            display: flex; align-items: flex-start; gap: 12px;
+            flex: 1 1 10rem; min-width: 0;
+        }
+        .dk-rab-kosong-ikon {
+            display: inline-flex; align-items: center; justify-content: center;
+            flex: 0 0 auto; width: 36px; height: 36px; border-radius: 10px;
+            background: #fef3c7; color: #b45309; font-size: 1rem; line-height: 1;
+        }
+        /* 10rem, dan angkanya DIHITUNG bukan dikira.
+
+           min-width: 0 menahan teksnya memakai min-content — tanpa itu
+           tombolnya terdorong ke baris sendiri jauh sebelum lebarnya habis.
+           Basisnya menahan hal yang berlawanan: basis yang lebih lebar
+           daripada sisa ruang membuat teksnya turun ke baris berikutnya dan
+           meninggalkan IKON SENDIRIAN di baris atas — terbaca sebagai butir
+           yang kehilangan isinya. Terpotret di 390px pada basis 16rem, dan
+           cacat yang sama persis sudah tercatat di .sw-tenggat layar sewa.
+
+           Di 390px sisa untuk teksnya 234px: kartu 318 - padding blok 32 -
+           ikon 36 - gap 16. 10rem = 160px, jadi ia masih muat bahkan di 320px
+           (164px tersisa). Tujuh angka periksa-rapi.js TIDAK menyentuh ini:
+           tidak ada yang tertimpa, tidak ada yang kosong, tidak ada gulir. */
+        .dk-rab-kosong-teks { flex: 1 1 auto; min-width: 0; }
+        .dk-rab-kosong-judul { display: block; font-weight: 800; font-size: .9rem; }
+        .dk-rab-kosong-ket { display: block; margin-top: 2px; font-size: .82rem; line-height: 1.55; }
+        /* Tombolnya ikut mengisi lebar saat sudah turun sendiri: tombol selebar
+           isinya yang berdiri sendiri di satu baris meninggalkan lubang yang
+           baru saja ditutup di lebar lain. */
+        .dk-rab-kosong .dsb-tombol { flex: 0 0 auto; }
+        @media (max-width: 575.98px) {
+            .dk-rab-kosong .dsb-tombol { flex: 1 1 100%; justify-content: center; }
+        }
+
         .dk-tanpa {
             display: flex; align-items: flex-start; gap: 9px;
             font-size: .85rem; line-height: 1.6; color: var(--dsb-tinta);
@@ -1562,6 +1636,45 @@ Daftarkan Rombongan || lemon
                              bila tiap sisi masih dapat 380px, dan menumpuk tanpa
                              sisa bila tidak. Tidak ada titik ubah yang perlu
                              dijaga sendiri. --}}
+                        {{-- Pemilihnya TIDAK dirender saat tidak ada yang bisa
+                             dipilih — lihat .dk-rab-kosong di blok gaya. Yang
+                             berdiri di tempatnya satu blok: kabarnya, sebabnya,
+                             dan satu-satunya tindakan yang memang tersedia. --}}
+                        @if ($pilihanRab === [])
+                            <div class="col-12">
+                                <div class="dk-rab-kosong">
+                                    <span class="dk-rab-kosong-pokok">
+                                    <span class="dk-rab-kosong-ikon"><i class="bi bi-exclamation-triangle"></i></span>
+                                    <span class="dk-rab-kosong-teks">
+                                        <strong class="dk-rab-kosong-judul">Belum ada RAB yang bisa dipakai</strong>
+                                        {{-- Dua sebabnya DISEBUT, dan nasihatnya memang
+                                             berbeda: belum ada yang disetujui, atau semuanya
+                                             sudah terpakai rombongan lain. Kabar tanpa sebab
+                                             terbaca sebagai layar rusak, dan yang membacanya
+                                             mencentang "tanpa RAB" — jalan keluar yang paling
+                                             mahal di layar ini. --}}
+                                        <span class="dk-rab-kosong-ket">
+                                            Yang muncul di sini hanya RAB berstatus <em>Disetujui</em> dan
+                                            belum dipakai rombongan lain.
+                                        </span>
+                                    </span>
+                                    </span>
+                                    <a href="{{ route('admin.orcha.rab') }}" wire:navigate
+                                        class="dsb-tombol is-lembut">
+                                        <i class="bi bi-box-arrow-up-right"></i><span>Buka daftar RAB</span>
+                                    </a>
+                                </div>
+
+                                {{-- Galatnya tetap punya rumah di sini: menyimpan tanpa RAB
+                                     dan tanpa mencentang kotak di bawah ditolak validasi, dan
+                                     pesan yang tidak tergambar membuat tombol Simpan terbaca
+                                     seperti mati. --}}
+                                @error('rabId')
+                                    <div class="dsb-galat">{{ $message }}</div>
+                                @enderror
+                            </div>
+                        @else
+
                         <div class="col-12 dk-rab-baris">
                             <div>
                             <label class="dsb-label">
@@ -1621,23 +1734,14 @@ Daftarkan Rombongan || lemon
                                  lubang baru. Kotak keterangan yang mulai sejajar
                                  dengan labelnya terbaca wajar; lubang tidak. --}}
                             <div>
-                            @if ($pilihanRab === [])
-                                <div class="dk-kotak is-awas mb-0">
-                                    <i class="bi bi-exclamation-triangle"></i>
-                                    <span>
-                                        <strong>Belum ada RAB yang bisa dipakai</strong> — hanya yang
-                                        berstatus <em>Disetujui</em> dan belum dipakai rombongan lain.
-                                        <a href="{{ route('admin.orcha.rab') }}" wire:navigate>Buka daftar RAB</a>.
-                                    </span>
-                                </div>
-                            @else
                                 <div class="dsb-label-ket">
                                     {{ count($pilihanRab) }} RAB siap dipakai. Memilihnya mengisi sendiri
                                     jumlah peserta dan ketiga angka uangnya.
                                 </div>
-                            @endif
                             </div>
                         </div>
+
+                        @endif
 
                         {{-- Angka RAB-nya ditampilkan, bukan cuma dipakai.
 
