@@ -1043,9 +1043,25 @@ Daftarkan Rombongan || lemon
                         <div class="dsb-kartu-kepala-kiri">
                             <span class="dsb-ikon is-kecil" style="--c: #0284c7"><span class="dk-nomor">1</span></span>
                             <div>
-                                <h2 class="dsb-kartu-judul">RAB rombongan ini</h2>
-                                <span class="dsb-kartu-sub">Yang sudah <strong>disetujui</strong> dan
-                                belum dipakai rombongan lain.</span>
+                                {{-- Kepalanya ikut jenisnya, karena kalau tidak ia
+                                     MEMBANTAH kotak di bawahnya.
+
+                                     Terpotret 23 Des 2026 pada open trip: kotaknya berkata
+                                     "RAB-nya sudah ditentukan paket ini", sementara dua baris
+                                     di atasnya kepala kartu masih menjanjikan daftar RAB
+                                     "yang belum dipakai rombongan lain" — persis lawan dari
+                                     yang benar, karena RAB open trip memang dipakai bersama
+                                     seluruh keberangkatan. Tujuh angka kerapian tidak
+                                     menyentuh hal seperti ini; yang menemukannya PNG-nya. --}}
+                                @if ($this->rabDitanya())
+                                    <h2 class="dsb-kartu-judul">RAB rombongan ini</h2>
+                                    <span class="dsb-kartu-sub">Yang sudah <strong>disetujui</strong> dan
+                                    belum dipakai rombongan lain.</span>
+                                @else
+                                    <h2 class="dsb-kartu-judul">RAB yang mengaturnya</h2>
+                                    <span class="dsb-kartu-sub">Ditentukan paketnya,
+                                    bukan dipilih di sini.</span>
+                                @endif
                             </div>
                         </div>
                     </div>
@@ -1066,8 +1082,14 @@ Daftarkan Rombongan || lemon
                          atas nama mereka, dan RAB-nya hilang dari daftar untuk
                          pendaftar berikutnya.
 
+                         Yang TIDAK boleh ikut tersirat: bahwa open trip tidak
+                         punya RAB. Ia punya, satu untuk seluruh tanggal
+                         keberangkatan paketnya, dan itinerary serta angkanya
+                         tidak berganti dari tanggal ke tanggal. Yang tidak ada
+                         cuma tautan satu-lawan-satu ke satu pendaftaran.
+
                          Jadi yang ditampilkan di sini bukan pemilih, melainkan
-                         keterangan bahwa memang tidak ada yang perlu dipilih. --}}
+                         keterangan tentang RAB mana yang sudah mengaturnya. --}}
                     {{-- Ditanyakan atau tidak, diputuskan SEBELUM paket dipilih juga.
 
                          Dulu syaratnya paketPerKeberangkatan(), yang membaca RAB di
@@ -1083,19 +1105,42 @@ Daftarkan Rombongan || lemon
                         <div class="dk-kotak is-aman">
                             <i class="bi bi-check2-circle"></i>
                             <span>
-                                {{-- Teks terperinci hanya kalau paketnya MEMANG punya RAB.
-                                     Dipakai pada paket yang belum lahir dari RAB, kalimat
-                                     "RAB-nya menghitung seluruh keberangkatannya" bercerita
-                                     tentang RAB yang tidak ada — dan admin lalu mencarinya
-                                     di Keuangan Trip. --}}
-                                @if ($paketId !== '' && $rabPaket !== [])
-                                    <strong>Paket ini open trip — tidak ada RAB yang perlu dipilih.</strong>
-                                    <strong>{{ $rabPaket['kode'] ?? 'RAB-nya' }}</strong> menghitung seluruh
-                                    keberangkatannya; rombongan ini ikut terhitung lewat paket dan tanggalnya.
+                                {{-- TIGA keadaan, bukan dua — dan pemisahannya diminta pemilik
+                                     proyek setelah membaca kalimat yang lama.
+
+                                     Yang lama berbunyi "Open trip tidak menautkan RAB ke satu
+                                     rombongan", dan itu terbaca sebagai "open trip tidak punya
+                                     RAB". Keduanya hal yang berbeda: RAB-nya ADA, ia mengatur
+                                     seluruh tanggal keberangkatan paket itu, dan itinerary serta
+                                     angkanya tidak pernah berganti per rombongan. Yang tidak ada
+                                     cuma tautan satu-lawan-satu ke satu pendaftaran.
+
+                                     Terbukti di Orcha, bukan diduga: KeuanganTrip::pendaftaran()
+                                     menarik pendaftar lewat travel_package_id RAB-nya, lalu
+                                     menyaringnya ke tanggal_berangkat yang sama dengan tanggal
+                                     RAB — tidak ada rab_id di kueri itu sama sekali.
+
+                                     Admin yang membaca "tidak punya RAB" akan membuatkan RAB baru
+                                     untuk satu rombongan open trip; dan RAB itulah yang kemudian
+                                     terhitung sebagai bus kedua yang tidak pernah jalan. --}}
+                                @if ($paketId === '')
+                                    <strong>RAB-nya mengikuti paketnya.</strong>
+                                    Open trip memakai satu RAB untuk seluruh tanggal keberangkatannya —
+                                    pilih paketnya dulu, RAB-nya ikut sendiri.
+                                @elseif ($rabPaket !== [])
+                                    <strong>RAB-nya sudah ditentukan paket ini:
+                                    {{ $rabPaket['kode'] ?? 'RAB-nya' }}.</strong>
+                                    {{-- Pemenggalan barisnya BUKAN selera: assertSee membaca teks
+                                         terender apa adanya, baris barunya ikut. "dikelompokkan per /
+                                         tanggal berangkat" membuat jarum tiga katanya merah padahal
+                                         kalimatnya benar. Sudah dua kali menggigit layar ini. --}}
+                                    Satu RAB untuk seluruh tanggal keberangkatannya — itinerary dan
+                                    angkanya tidak berganti, dan rekap keuangannya dikelompokkan
+                                    per tanggal berangkat.
                                 @else
-                                    <strong>Open trip tidak menautkan RAB ke satu rombongan.</strong>
-                                    RAB-nya menghitung seluruh keberangkatan; rombongan ini ikut terhitung
-                                    lewat paket dan tanggalnya.
+                                    <strong>Open trip memakai RAB paketnya, bukan RAB per rombongan.</strong>
+                                    Paket yang dipilih belum punya RAB, jadi tidak ada yang bisa
+                                    ditautkan di sini.
                                 @endif
                             </span>
                         </div>

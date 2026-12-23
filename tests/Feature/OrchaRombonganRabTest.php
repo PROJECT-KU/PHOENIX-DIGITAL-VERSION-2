@@ -336,7 +336,7 @@ test('open trip TIDAK menuntut RAB, dan mengatakan sebabnya', function () {
     Livewire::actingAs(adminRomb())
         ->test(OrchaDaftarkanRombongan::class)
         ->set('paketId', '5')
-        ->assertSee('tidak ada RAB yang perlu dipilih')
+        ->assertSee('RAB-nya sudah ditentukan paket ini')
         ->assertSee('RAB-2611-OPEN')
         // Pemilihnya memang tidak ada — bukan disembunyikan diam-diam.
         ->assertDontSee('Pilih RAB...');

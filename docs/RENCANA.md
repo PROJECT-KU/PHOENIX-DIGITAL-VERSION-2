@@ -2321,3 +2321,66 @@ ia menyisakan nama lama. Jarang, karena mengosongkan nama pemesan berarti
 borangnya memang ditinggalkan.
 [RINGAN] jenis kelamin pemesan tidak ikut, karena layar ini memang tidak
 menanyakannya di kartu 2.
+
+---
+
+## Open trip TETAP punya RAB — kalimatnya yang salah, bukan mekanismenya
+
+Koreksi pemilik proyek, 23 Des 2026, atas kalimat yang tergelar di kartu 1:
+
+> "Open trip tidak menautkan RAB ke satu rombongan."
+
+Terbaca sebagai **"open trip tidak punya RAB"**, dan itu keliru. Contoh yang
+diberikan pemilik: `RAB-2612-4FXU` · *Open Trip Banyuwangi (Kawah Ijen Start
+Jakarta) 4D3N* jalan tiap akhir pekan sampai Maret dengan harga yang sama tiap
+tanggalnya; rekap keuangannya dikelompokkan per tanggal keberangkatan, dan RAB
+serta itinerary-nya tidak pernah berganti.
+
+**Mekanismenya sudah benar dan tidak diubah** — dibuktikan di Orcha, bukan
+diduga: `KeuanganTrip::pendaftaran()` menarik pendaftar lewat
+`travel_package_id` RAB-nya (`app/Support/Rab/KeuanganTrip.php:145`) lalu
+menyaringnya ke `tanggal_berangkat` yang sama dengan tanggal RAB (baris 154).
+Tidak ada `rab_id` sama sekali di kueri itu. Jadi yang memang tidak ada cuma
+tautan satu-lawan-satu; RAB-nya ada dan mengatur seluruh keberangkatan.
+
+Ruginya kalau kalimatnya dibiarkan: admin membaca "tidak punya RAB", lalu
+membuatkan RAB BARU untuk satu rombongan open trip — dan RAB itu terhitung
+sebagai bus kedua yang tidak pernah jalan.
+
+Kartu 1 sekarang punya **tiga kalimat, bukan satu**, karena tindakannya berbeda:
+
+| Keadaan | Yang dikatakan |
+|---|---|
+| paket belum dipilih | "RAB-nya mengikuti paketnya" — pilih paketnya dulu |
+| paket punya RAB | "RAB-nya sudah ditentukan paket ini: **RAB-2612-4FXU**" + satu RAB untuk seluruh tanggal, rekap per tanggal berangkat |
+| paket belum punya RAB | "Paket yang dipilih belum punya RAB" — bukan digeneralisasi jadi "open trip tidak punya RAB" |
+
+Kodenya DISEBUT: itu yang dicari admin saat hendak membuka itinerary atau
+Keuangan Trip-nya, dan tanpa kode ia akan mengira harus bikin baru.
+
+### Satu cacat yang ditemukan PNG, bukan tujuh angka
+
+[DIPERBAIKI] Kepala kartu 1 **membantah isinya**. Kotaknya berkata "RAB-nya
+sudah ditentukan paket ini", sementara dua baris di atasnya kepala kartu masih
+berbunyi "Yang sudah disetujui dan **belum dipakai rombongan lain**" — janji
+tentang pemilih yang tidak tergelar, DAN kebalikan dari yang benar, karena RAB
+open trip justru dipakai bersama seluruh keberangkatan. Tujuh angka kerapian
+melaporkan BERSIH. Sekarang kepalanya ikut jenisnya: "RAB yang mengaturnya /
+Ditentukan paketnya, bukan dipilih di sini", dijaga uji "kepala kartu RAB tidak
+membantah isinya".
+
+Dua mutasi dijalankan pada syarat percabangannya (`@elseif ($rabPaket !== [])`
+→ `true`, `@if ($paketId === '')` → `false`), keduanya mati (2 uji merah
+masing-masing). Putaran pertama mutasinya SELAMAT palsu — `perl -pi -e` di
+dalam tanda kutip ganda menginterpolasi `$rabPaket` jadi kosong, jadi polanya
+tidak pernah cocok dan berkasnya tidak pernah berubah. Mutasi yang "selamat"
+wajib dibuktikan benar-benar terpasang sebelum dipercaya.
+
+Pratinjau open trip diberi RAB (`'rab' => ['kode' => 'RAB-2612-4FXU', …]`),
+karena tanpa itu yang terukur justru cabang terpendek.
+
+SISA, belum dikerjakan:
+[RINGAN] kartu 3 open trip masih memakai kata private trip saat harganya nol:
+"Paket ini belum berharga di sistem; isi **harga rundingannya**". Open trip
+dijual per kursi, bukan dirundingkan. Hanya muncul kalau paketnya memang belum
+berharga, yang untuk open trip sungguhan seharusnya tidak terjadi.

@@ -90,7 +90,15 @@ beforeEach(function () {
                     'tanggal_berangkat' => now()->addDays(10)->toDateString(),
                     // Open trip MENJUAL titik jemputnya; tanpa daftar ini
                     // pratinjaunya tidak memuat pemilih yang hendak diukur.
-                    'titik_jemput' => ['Terminal Jombor Jogja', 'Masjid Agung Klaten']],
+                    'titik_jemput' => ['Terminal Jombor Jogja', 'Masjid Agung Klaten'],
+                    /*
+                     | Open trip yang PUNYA RAB — keadaan sebenarnya di lapangan,
+                     | dan kalimat kartu 1 yang paling panjang (ia menyebut kode
+                     | RAB-nya). Tanpa blok ini pratinjaunya mengukur cabang
+                     | "paketnya belum punya RAB", yang justru paling pendek.
+                     */
+                    'rab' => ['kode' => 'RAB-2612-4FXU', 'disetujui' => true,
+                        'status_label' => 'Disetujui', 'per_keberangkatan' => true]],
                 ['id' => 7, 'nama' => 'Private Trip Premium', 'kategori' => 'private_trip',
                     'tanggal_berangkat' => null],
             ],

@@ -196,7 +196,10 @@ test('tab Open Trip tidak lagi menggelar pemilih RAB, walau paketnya belum dipil
 
     $isi = $uji->html();
 
-    test()->assertStringContainsString('Open trip tidak menautkan RAB ke satu rombongan', $isi);
+    // Paketnya belum dipilih, jadi yang bisa dikatakan baru asal-usulnya:
+    // RAB-nya mengikuti paket. Yang TIDAK boleh dikatakan — dan dulu dikatakan
+    // — adalah bahwa open trip tidak punya RAB.
+    test()->assertStringContainsString('RAB-nya mengikuti paketnya', $isi);
     test()->assertStringNotContainsString('RAB-2612-ABCD', $isi);
 });
 
@@ -497,11 +500,117 @@ test('paket open trip yang BELUM lahir dari RAB pun tidak menggelar pemilih RAB'
 
     $isi = $uji->html();
 
-    // Keterangan UMUM yang dipakai: paket ini memang belum punya RAB, jadi
-    // kalimat "RAB-nya menghitung seluruh keberangkatannya" akan bercerita
-    // tentang RAB yang tidak ada — dan admin lalu mencarinya di Keuangan Trip.
-    test()->assertStringContainsString('Open trip tidak menautkan RAB ke satu rombongan', $isi);
+    // Paket ini memang belum punya RAB, dan itu yang disebut — bukan
+    // digeneralisasi jadi "open trip tidak punya RAB".
+    test()->assertStringContainsString('Paket yang dipilih belum punya RAB', $isi);
     test()->assertStringNotContainsString('RAB-2612-ABCD', $isi);
+});
+
+/*
+|--------------------------------------------------------------------------
+| Open trip PUNYA RAB — tiga keadaan, tiga kalimat yang berbeda
+|--------------------------------------------------------------------------
+|
+| Koreksi pemilik proyek, 23 Des 2026, atas kalimat yang dulu tergelar:
+| "Open trip tidak menautkan RAB ke satu rombongan". Ia terbaca sebagai
+| "open trip tidak punya RAB", dan itu keliru:
+|
+|   RAB-2612-4FXU · Open Trip Banyuwangi (Kawah Ijen Start Jakarta) 4D3N
+|   jalan tiap akhir pekan sampai Maret dengan harga yang sama tiap
+|   tanggalnya; rekap keuangannya dikelompokkan per tanggal keberangkatan,
+|   dan RAB serta itinerary-nya tidak pernah berganti.
+|
+| Terbukti di Orcha, bukan diduga — KeuanganTrip::pendaftaran() menarik
+| pendaftar lewat travel_package_id RAB-nya lalu menyaringnya ke
+| tanggal_berangkat yang sama dengan tanggal RAB. Tidak ada rab_id sama
+| sekali di kueri itu.
+|
+| Ruginya kalau kalimatnya dibiarkan: admin membuatkan RAB BARU untuk satu
+| rombongan open trip, dan RAB itu terhitung sebagai bus kedua yang tidak
+| pernah jalan.
+*/
+
+test('open trip yang paketnya punya RAB menyebut kode RAB-nya', function () {
+    $uji = Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '7');
+
+    expect($uji->instance()->rabDitanya())->toBeFalse();
+
+    $isi = $uji->html();
+
+    // Kodenya DISEBUT: itu yang dicari admin saat ia mau membuka itinerary
+    // atau Keuangan Trip-nya, dan tanpa kode ia akan mengira harus bikin baru.
+    test()->assertStringContainsString('RAB-OPEN', $isi);
+    test()->assertStringContainsString('RAB-nya sudah ditentukan paket ini', $isi);
+    // Dua hal yang membuat kalimat ini menjawab, bukan sekadar memberi tahu.
+    test()->assertStringContainsString('seluruh tanggal keberangkatannya', $isi);
+    test()->assertStringContainsString('per tanggal berangkat', $isi);
+});
+
+test('kepala kartu RAB tidak membantah isinya', function () {
+    /*
+     | Terpotret 23 Des 2026: kotak open trip berkata "RAB-nya sudah ditentukan
+     | paket ini", sementara dua baris di atasnya kepala kartu masih berbunyi
+     | "Yang sudah disetujui dan belum dipakai rombongan lain" — janji tentang
+     | pemilih yang tidak tergelar, DAN kebalikan dari yang benar: RAB open trip
+     | justru dipakai bersama seluruh keberangkatan.
+     |
+     | Tujuh angka kerapian melaporkan BERSIH. Yang menemukannya PNG-nya.
+     */
+    $terbuka = Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '7')
+        ->html();
+
+    test()->assertStringContainsString('RAB yang mengaturnya', $terbuka);
+    test()->assertStringNotContainsString('belum dipakai rombongan lain', $terbuka);
+
+    // Dan kebalikannya tetap utuh: di mana pemilihnya MEMANG tergelar,
+    // kepalanya tetap menerangkan daftar apa yang ada di dalamnya.
+    $memilih = Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '9')
+        ->html();
+
+    test()->assertStringContainsString('belum dipakai rombongan lain', $memilih);
+    test()->assertStringNotContainsString('RAB yang mengaturnya', $memilih);
+});
+
+test('tiga keadaan open trip mengatakan tiga hal yang BERBEDA', function () {
+    /*
+     | Penjaga terhadap penyederhanaan yang menggoda: mengembalikan ketiganya
+     | jadi satu kalimat umum. Kalimat umum itulah cacat yang dikoreksi —
+     | "paket ini belum punya RAB" dan "RAB-nya ada, ini kodenya" adalah dua
+     | keadaan yang tindakannya berlawanan.
+     */
+    $keadaan = [
+        // [cara menyiapkan, kalimat yang HARUS ada]
+        ['tanpa-paket', 'RAB-nya mengikuti paketnya'],
+        ['7', 'RAB-nya sudah ditentukan paket ini'],
+        ['8', 'Paket yang dipilih belum punya RAB'],
+    ];
+
+    foreach ($keadaan as [$siap, $punya]) {
+        $uji = Livewire::actingAs(adminJenis())->test(OrchaDaftarkanRombongan::class);
+
+        $siap === 'tanpa-paket'
+            ? $uji->call('pilihKategori', 'open_trip')
+            : $uji->set('paketId', $siap);
+
+        $isi = $uji->html();
+
+        test()->assertStringContainsString($punya, $isi, "keadaan {$siap} kehilangan kalimatnya");
+
+        // Dan TIDAK memakai kalimat milik keadaan yang lain.
+        foreach ($keadaan as [$lain, $bukan]) {
+            if ($lain !== $siap) {
+                test()->assertStringNotContainsString(
+                    $bukan, $isi, "keadaan {$siap} memakai kalimat milik {$lain}"
+                );
+            }
+        }
+    }
 });
 
 test('paket PRIVATE yang belum lahir dari RAB tetap menanyakan RAB', function () {
