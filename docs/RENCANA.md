@@ -2929,3 +2929,44 @@ Tujuh angka: 18× BERSIH. PNG 1470 dibuka.
 ADA, kini menuntut medannya ada (label + `wire:model`) dan keterangannya tidak —
 yang dijaga tetap sama, bahwa catatan internal bisa diisi SAAT rombongannya
 dicatat, satu-satunya saat alasan negonya masih diingat.
+
+## Lembar serah: tombolnya berjajar karena satu baris kisi, bukan karena kolomnya diregangkan (23 Des 2026)
+
+Kotak hijau "Yang dikirim ke pemesan" memakai `align-content: space-between` di
+tiap kolom supaya tombol "Salin kode" dan "Salin tautan" berjajar di dasar yang
+sama. Tombolnya memang berjajar — tapi caranya salah: kolom yang isinya lebih
+pendek DIREGANGKAN. Kode pemesanan setinggi 1,6rem, tautannya satu baris 18px,
+jadi di bawah tautan menganga ±60px sebelum tombolnya.
+
+Sekarang ketiga barisnya milik kisi LUAR: `display: contents` pada
+`.dk-serah-pos` menaikkan anak tiap kolom jadi anak kisi luar, dan
+`grid-auto-flow: column` dengan tiga baris eksplisit mengisinya kolom demi
+kolom. Label sebaris label, nilai sebaris nilai, tombol sebaris tombol.
+Nilainya `align-self: center` supaya tautan pendek tidak menggantung di atas
+baris setinggi kodenya.
+
+Terukur pada pratinjau hasil-siap:
+
+```
+          bedaAtasLabel  bedaAtasTombol  jarakTautanKeTombol  tinggiSerah
+1470px          0              0                 19               167  (dari 278)
+1280px          0              0                 10               168  (dari 297)
+ 768px          0              0                 10               152  (dari 281)
+```
+
+Kotaknya 111px lebih pendek di 1470 — itu persis lubang yang dikeluhkan. Di
+390px tetap bertumpuk, dan di situ memang tidak ada sisi yang kosong.
+
+### Jebakan yang menggigit di tengah jalan: urutan aturan, bukan selektornya
+
+`display: contents` (dalam media query) dan `display: grid` (di `.dk-serah-pos`)
+sama kuat — 0,1,0. Media query ditaruh DI ATAS aturan dasarnya, jadi yang
+terbaca terakhir `display: grid` dan dua kolomnya tidak pernah terbentuk.
+Lembarnya tetap bertumpuk, dan tidak ada galat apa pun.
+
+Yang menangkapnya angka, bukan mata: `bedaAtasLabel` terukur **-123** alih-alih
+0 — label kedua 123px di bawah label pertama. Media query dipindah ke bawah
+aturan dasarnya, dan alasannya ditulis di komentar supaya tidak ada yang
+"merapikannya" kembali ke atas.
+
+Tujuh angka: 12× BERSIH (empat pratinjau hasil × 390/768/1280). PNG 1470 dibuka.

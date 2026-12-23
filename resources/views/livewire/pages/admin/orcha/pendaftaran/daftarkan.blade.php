@@ -372,22 +372,49 @@ Daftarkan Rombongan || lemon
            meja — kode pemesanan cuma 13 huruf. Yang mengisinya pekerjaan yang
            memang dilakukan di sini: keduanya disalin.
 
-           align-content: space-between — tombol salin kedua kolom berjajar di
-           dasar yang sama walau tautannya membungkus dua baris sementara
-           kodenya satu. */
+           Percobaan pertama menyejajarkan tombolnya dengan align-content:
+           space-between di tiap kolom. Tombolnya memang berjajar, tapi caranya
+           salah: kolom yang isinya lebih pendek DIREGANGKAN, jadi di bawah
+           tautan satu baris menganga ±60px sebelum tombolnya. Terpotret
+           pemilik proyek 23 Des 2026, "pastikan tidak ada space kosong".
+
+           Sekarang ketiga barisnya milik kisi LUAR: label sebaris label, nilai
+           sebaris nilai, tombol sebaris tombol. display: contents menaikkan
+           anak tiap kolom jadi anak kisi luar, dan grid-auto-flow: column
+           mengisinya kolom demi kolom. Tombolnya berjajar karena memang satu
+           baris kisi — bukan karena kolomnya diregangkan. Nilainya dipusatkan
+           di barisnya supaya tautan setinggi 18px tidak menggantung di atas
+           baris setinggi kode 1,6rem. */
         .dk-serah { display: grid; gap: 14px; }
-        @media (min-width: 768px) {
-            .dk-serah { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
-        }
         .dk-serah-pos {
-            display: grid; gap: 6px; align-content: space-between;
-            justify-items: start; min-width: 0;
+            display: grid; gap: 6px; min-width: 0;
         }
         .dk-serah-label { font-size: .78rem; color: var(--dsb-redup); }
         .dk-serah-tautan {
             font-size: .82rem; line-height: 1.5; overflow-wrap: anywhere; min-width: 0;
         }
+        /* justify-self di ANAKNYA, bukan justify-items di wadahnya: begitu
+           .dk-serah-pos jadi display: contents ia tidak lagi membentuk kisi,
+           dan justify-items miliknya berhenti berlaku — ketiganya akan melar
+           selebar kolom dan tombol salin jadi selebar separuh kartu. */
+        .dk-serah > *, .dk-serah-pos > * { justify-self: start; }
         .dk-serah-salin { margin-top: 4px; }
+
+        /* Media query ini WAJIB di bawah aturan dasarnya. display: contents di
+           sini dan display: grid di .dk-serah-pos sama kuat (0,1,0); yang
+           menang yang terakhir dibaca. Ditaruh di atas, dua kolomnya tidak
+           pernah terbentuk dan lembarnya tetap bertumpuk — sudah terjadi, dan
+           ketahuan karena bedaAtasLabel terukur -123 alih-alih 0. */
+        @media (min-width: 768px) {
+            .dk-serah {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                grid-template-rows: auto auto auto;
+                grid-auto-flow: column;
+                column-gap: 18px; row-gap: 6px;
+            }
+            .dk-serah-pos { display: contents; }
+            .orcha-kode-serah, .dk-serah-tautan { align-self: center; }
+        }
 
         /* Kode pemesanannya dibuat besar dan berjarak huruf: ia dibacakan lewat
            telepon dan disalin dengan mata, bukan diklik. */
