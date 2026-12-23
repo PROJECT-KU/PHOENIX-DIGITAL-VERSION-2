@@ -3575,3 +3575,91 @@ penimpaannya dicabut. Diberi batas bawah juga.
 
 `OrchaKursiTerkiniTest` 7 uji / 19 asersi. Suite penuh **4229 lulus, 7 merah**
 (patokan `Auth\*`); `pint` 1041 PASS. Sisi Orcha tidak disentuh — ia sudah benar.
+
+## "Kenapa cicilan cuma 2×, seharusnya 5×" — tangga trip disamakan dengan sewa (24 Des 2026)
+
+Rombongan Rp 6.075.000 ditawari **"Boleh dicicil sampai 2×"**. Yang menolak di
+situ **tangga harganya, bukan kalendernya** — kalendernya baru saja dilonggarkan
+sejam sebelumnya, dan gampang menyangka ia penyebabnya lagi.
+
+Bentuk lamanya dua jenjang: 5 termin di atas sepuluh juta, 3 termin di atas
+sejuta. Enam juta jatuh di jenjang bawah → 3 termin = **2 cicilan**.
+
+### Alasan jenjangnya dicabut pemilik proyek sendiri
+
+Tertulis di config sejak 22 Des: *"trip dibayar lewat rombongan yang satu orang
+menalangi dulu, dan lima termin di sana berarti lima kali penagihan ke orang
+yang sama untuk satu keberangkatan."*
+
+Yang tidak diperhitungkan: **orang yang menalangi itu justru yang paling butuh
+dicicil**, dan jenjang sepuluh juta membuat keringanannya hanya sampai ke
+rombongan besar — yang paling tidak membutuhkannya.
+
+Sekarang satu jenjang, sama persis dengan sewa: lewat sejuta → enam termin
+alias lima cicilan. Yang membatasi tinggal kalendernya, dan itu batas yang
+jujur: enam termin menuntut enam tanggal berbeda sampai tenggat H-5.
+
+### Penjaga pemisahan kunci harus GANTI BENTUK, bukan cuma angkanya
+
+Ini butir yang paling mudah dilewatkan. `tangga` dan `tangga_sewa` kini berisi
+hal yang sama, dan penjaganya membandingkan **NILAI**:
+
+```php
+expect(collect($sewa)->max('maks_termin'))->toBe(6)
+    ->and(collect($trip)->min('min_total'))->toBe(1_000_000);
+```
+
+Nilai yang kebetulan sama **tidak bisa membuktikan kunci mana yang dibaca**.
+Menggabungkan kedua kunci akan lolos tanpa satu uji merah, dan sejak itu
+mengubah salah satunya diam-diam mengubah yang lain — padahal yang membatasi
+keduanya dihitung dari tanggal yang berbeda (trip H-5 sebelum berangkat, sewa
+hari unit diserahkan).
+
+Jadi yang diperiksa sekarang **perilakunya**: kunci trip digeser di tempat
+(`config([… => [['min_total' => 5jt, 'maks_termin' => 2]]])`) dan sewa harus
+tidak ikut bergeser. Pemeriksaan jatuh-kembali (tangga_sewa kosong) ikut
+memakai tangga yang sudah digeser, jadi jatuhnya benar-benar terlihat: kalau
+ia diam-diam memakai kuncinya sendiri, jawabannya 6 dan bukan 2.
+
+**Polanya kedua kalinya hari ini.** Hal yang sama terjadi pada `jarak_hari`
+beberapa jam sebelumnya. Aturannya pantas ditulis: *begitu dua kunci berisi
+nilai yang sama, penjaga berbasis nilai berhenti menjaga — gantilah dengan
+penjaga yang menggeser salah satunya.*
+
+### Satu uji berubah arah, bukan dihapus
+
+`tangga harga menentukan batas atasnya` dulu menjaga jenjang kedua. Jenjangnya
+sudah tidak ada, jadi ia dibalik: rombongan 2,8 juta dan rombongan 12 juta
+harus mendapat angka yang **sama**. Tangga dua jenjang yang diam-diam kembali
+akan terlihat persis di situ.
+
+Lima uji perbatasan lain dihitung ulang (`maks_termin` 3→6, jumlah pilihan
+2→5, "5× tidak boleh diselundupkan" → 7×, pesan "maksimal 3 termin" →
+"maksimal 6 termin").
+
+### Yang SENGAJA tidak ikut, dan kenapa
+
+```
+[RINGAN] config/orcha.php — min_termin trip 2, sewa 3; trip masih menawarkan "1×"
+  Munculkan: buka panel cicilan di Daftarkan Rombongan pada rombongan > Rp 1 juta
+  Terjadi:   pilihan "1×" (uang muka + satu cicilan) ikut ditawarkan
+  Seharusnya: belum tentu salah — "1×" sudah punya bentuknya sendiri (DP, lalu
+             Pelunasan), dan itu alasan sewa melarangnya
+  Rugi:      dua jalan untuk satu hal. Tidak ada uang yang salah hitung
+```
+
+Tidak dikerjakan karena menaikkannya **mengetatkan** — arah yang berlawanan
+dengan dua permintaan terakhir pemilik proyek — dan akan menolak cicilan untuk
+trip yang berangkatnya dekat: dua cicilan menuntut tiga tanggal. Sudah
+ditanyakan tiga kali, belum dijawab.
+
+### Terukur
+
+| Mutasi | Hasil |
+|---|---|
+| Tangga dua jenjang dikembalikan | merah, 6 uji |
+| Kunci sewa disatukan dengan trip | merah, tepat uji pemisahan |
+
+Suite penuh Orcha **2555 lulus, 0 merah**; `pint` passed. Sisi lemon tidak
+disentuh satu baris pun — ia memang tidak menyalin satu pun ambang, dan 18 uji
+cicilan/kursi/pratinjau tetap hijau tanpa perubahan.
