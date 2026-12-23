@@ -1344,6 +1344,112 @@ test('pernyataan "tanpa RAB" berwadah, bukan kalimat yang tercecer', function ()
     test()->assertStringContainsString('dk-tanpa-kotak', $berisi);
 });
 
+test('pita jenis rombongan tanpa baki, pita Ketik/Tempel tetap berbaki rata tiga', function () {
+    /*
+     | TIGA keluhan pemilik proyek 23 Des 2026, berturut-turut, atas pita yang
+     | sama — dan dua jawaban pertama cuma memindahkan lubangnya:
+     |
+     |   baki selebar baris, ruas dibagi rata  -> kosong DI DALAM tiap ruas
+     |   baki seukuran isinya                  -> kosong di KANAN baki
+     |   baki selebar baris, ruas seukuran isi -> kosong di KANAN baki lagi
+     |
+     | Lubangnya selalu hal yang sama: sebuah KOTAK yang lebih lebar daripada
+     | isinya. Selama kotak itu ada, lebar berapa pun salah. Jadi kotaknya yang
+     | dibuang — tersisa garis rambut selebar baris, dan garis tidak bisa
+     | kosong.
+     |
+     | Yang dijaga DUA-DUANYA, dan itu bukan kelebihan: membuang baki pita
+     | jenis lewat .dk-tab akan ikut membuang baki pita Ketik/Tempel, yang
+     | tidak pernah dikeluhkan dan memang benar bentuknya. Penjaga yang cuma
+     | memeriksa satu sisi membiarkan perbaikan berikutnya merusak yang lain.
+     */
+    $berkas = file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/pendaftaran/daftarkan.blade.php'
+    ));
+
+    /*
+     | Bakinya DIBUANG: tanpa latar, tanpa bingkai keliling, hanya garis bawah.
+     | Ketiganya sekaligus — mengembalikan salah satunya mengembalikan kotak
+     | yang lebih lebar daripada isinya, dan bersamanya keluhannya.
+     */
+    test()->assertMatchesRegularExpression(
+        '/\.dk-tab-jenis\s*\{[^}]*background:\s*transparent/s',
+        $berkas,
+    );
+    test()->assertMatchesRegularExpression(
+        '/\.dk-tab-jenis\s*\{[^}]*border:\s*0/s',
+        $berkas,
+    );
+    test()->assertMatchesRegularExpression(
+        '/\.dk-tab-jenis\s*\{[^}]*border-bottom:\s*1px solid/s',
+        $berkas,
+    );
+
+    /*
+     | Dan ruas aktifnya ditandai garis, bukan kotak putih. Kotak putih itulah
+     | yang memamerkan ruang kosong di dalam ruas pada bentuk pertama.
+     */
+    test()->assertMatchesRegularExpression(
+        '/\.dk-tab-jenis button\.is-aktif\s*\{[^}]*background:\s*transparent/s',
+        $berkas,
+    );
+    test()->assertMatchesRegularExpression(
+        '/\.dk-tab-jenis button\.is-aktif\s*\{[^}]*box-shadow:\s*inset 0 -2px/s',
+        $berkas,
+    );
+
+    // Dan bakinya tidak dikecilkan ke lebar isinya — itu jawaban yang sudah
+    // dicoba dan dikeluhkan; lubangnya cuma pindah ke luar pita.
+    test()->assertDoesNotMatchRegularExpression(
+        '/\.dk-tab-jenis\s*\{[^}]*width:\s*fit-content/s',
+        $berkas,
+    );
+    test()->assertMatchesRegularExpression(
+        '/\.dk-tab-jenis\s*\{[^}]*justify-content:\s*flex-start/s',
+        $berkas,
+    );
+    test()->assertMatchesRegularExpression(
+        '/\.dk-tab-jenis button\s*\{[^}]*flex:\s*0 0 auto/s',
+        $berkas,
+    );
+
+    /*
+     | Dan ruasnya TIDAK dipaksa separuh baki di ponsel. Sudah dicoba dan
+     | diukur: di 360px ruas separuh baki memotong isinya sendiri, lalu ruas
+     | ketiga yang melebar penuh menyisakan 147px kosong di dalamnya — dua
+     | lubang baru untuk menutup satu baris yang ujungnya tidak rata.
+     */
+    test()->assertDoesNotMatchRegularExpression(
+        '/\.dk-tab-jenis button\s*\{[^}]*flex:\s*1 1 calc\(50%/s',
+        $berkas,
+    );
+
+    // Membungkus, BUKAN digulir mendatar: ruas yang harus dicari dengan
+    // menggeser sama saja tidak ada.
+    test()->assertMatchesRegularExpression(
+        '/\.dk-tab-jenis\s*\{[^}]*flex-wrap:\s*wrap/s',
+        $berkas,
+    );
+    test()->assertDoesNotMatchRegularExpression(
+        '/\.dk-tab-jenis\s*\{[^}]*overflow-x:\s*auto/s',
+        $berkas,
+    );
+
+    // Pita dasar TIDAK ikut berubah — ia masih dibagi rata.
+    test()->assertMatchesRegularExpression(
+        '/\.dk-tab\s*\{[^}]*grid-auto-columns:\s*minmax\(0, 1fr\)/s',
+        $berkas,
+    );
+
+    // Dan keduanya memang terbit di layarnya, dengan kelas yang dijaga di atas.
+    $html = Livewire::actingAs(adminRombongan())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->html();
+
+    test()->assertStringContainsString('class="dk-tab dk-tab-jenis"', $html);
+    test()->assertStringContainsString('Tempel dari WhatsApp', $html);
+});
+
 test('kartu hasil berseksi, dan kakinya rata tengah seperti Catat Sewa', function () {
     /*
      | Keluhan pemilik proyek 23 Des 2026, dua tangkapan: "tampilan nya masih

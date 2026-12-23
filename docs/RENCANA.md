@@ -2657,3 +2657,61 @@ Putaran pertama diukur di 390/768/1280 dan sembilan-sembilannya BERSIH. Cacat
 yang dilaporkan hidup di ±673px — lebar lajur kiri pada layar 1470 milik
 pemilik proyek, yang tidak sama dengan lebar layar mana pun yang saya ukur.
 1470 kini ikut diprobe untuk kartu ini.
+
+## Pita jenis rombongan: bakinya yang dibuang, bukan lebarnya yang dicari (23 Des 2026)
+
+Tiga keluhan berturut-turut atas pita yang sama, dan dua jawaban pertama cuma
+memindahkan lubangnya:
+
+| Bentuk | Yang terjadi | Keluhan |
+|---|---|---|
+| baki selebar baris, ruas dibagi rata (`.dk-tab` apa adanya) | tiap ruas ±460px untuk label 140px | "pastikan tidak ada space kosong" |
+| baki seukuran isinya (`width: fit-content`) | pita 419px di lajur 723px | "di samping kanan tabs jadi ada space kosong" |
+| baki selebar baris, ruas seukuran isinya | ruas berkumpul di kiri, sisa baki menganga | "di samping kanan tabs open trip jadi ada space kosong" |
+
+Pelajarannya bukan soal lebar. Lubangnya selalu satu hal yang sama: sebuah
+KOTAK yang lebih lebar daripada isinya. Selama kotak itu ada, lebar berapa pun
+salah — dilebarkan, dalamnya menganga; disempitkan, luarnya menganga. Saya
+menghabiskan dua putaran mencari lebar yang benar untuk kotak yang seharusnya
+tidak ada.
+
+Bentuk sekarang: **tidak ada baki.** Garis rambut selebar baris
+(`border-bottom`), ruas duduk di atasnya seukuran isinya, dan ruas aktif
+ditandai garis tebal di bawahnya (`box-shadow: inset 0 -2px`) — bukan kotak
+putih yang memamerkan ruang dalamnya. Garis tidak bisa kosong.
+
+Pita Ketik/Tempel/Unggah TIDAK ikut berubah: tiga label panjang yang memang
+mengisi bagiannya, dan pita itu tidak pernah dikeluhkan. `.dk-tab` dasar utuh;
+seluruh perubahan di `.dk-tab-jenis`. Penjaganya memeriksa KEDUANYA — menjaga
+satu sisi saja membiarkan perbaikan berikutnya merusak yang lain.
+
+Terukur sesudahnya, pada pratinjau formulir:
+
+```
+360px  barisRuas=2 ruasTerpotong=0 tinggiBeda=0 sisaKosongTiapRuas=24/24/24
+390px  barisRuas=2 ruasTerpotong=0 tinggiBeda=0 sisaKosongTiapRuas=24/24/24
+575px  barisRuas=1 ruasTerpotong=0 tinggiBeda=0 sisaKosongTiapRuas=24/24/24
+768px  barisRuas=1 ruasTerpotong=0 tinggiBeda=0 sisaKosongTiapRuas=32/32/32
+1280px barisRuas=1 ruasTerpotong=0 tinggiBeda=0 sisaKosongTiapRuas=32/32/32
+1470px barisRuas=1 ruasTerpotong=0 tinggiBeda=0 sisaKosongTiapRuas=32/32/32
+```
+
+`sisaKosongTiapRuas` itu padding ruasnya sendiri (16+16 di meja, 12+12 di
+ponsel), bukan ruang yang menganga. Tujuh angka: 18× BERSIH (enam pratinjau
+formulir × 390/768/1280). PNG 1470 dan 390 dibuka.
+
+Yang SENGAJA dibiarkan: di ≤575px pitanya membungkus jadi dua baris ("Private
+Trip / Study Tour" lalu "Open Trip"), sehingga garis tebal ruas aktif tidak
+menempel pada garis rambut di bawah baris kedua. Ketiganya tidak muat sebaris
+di 277px tanpa dipotong, dan memotong nama jenis lebih merugikan daripada
+penanda yang melayang satu baris.
+
+### Alat ukur: satu Chrome satu pengukuran (23 Des 2026)
+
+`ukur.mjs` menggantung pada pemanggilan KEDUA terhadap instance Chrome yang
+sama — pemanggilan pertama selalu berhasil. Gejalanya diam: tidak ada galat,
+prosesnya cuma tidak pernah selesai, dan tiga putaran habis untuk itu.
+Jalan yang bekerja: `pkill -f "remote-debugging-port=9333"` → nyalakan Chrome →
+satu `ukur.mjs` → ulangi. `timeout`/`gtimeout` TIDAK ada di macOS ini, jadi
+jangan dipakai sebagai pengaman — perintahnya gagal diam-diam dan hasilnya
+terbaca seperti pengukuran yang gagal.

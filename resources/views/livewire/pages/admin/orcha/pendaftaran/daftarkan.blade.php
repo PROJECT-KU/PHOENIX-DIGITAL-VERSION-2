@@ -561,6 +561,61 @@ Daftarkan Rombongan || lemon
             .dk-tab button { min-height: 44px; justify-content: flex-start; }
         }
 
+        /* ===== Pita jenis rombongan: baris tab bergaris, TANPA baki =====
+
+           Tiga keluhan pemilik proyek 23 Des 2026, berturut-turut. Dua bentuk
+           pertama hanya memindahkan lubangnya:
+
+             baki selebar baris, ruas dibagi rata -> kosong DI DALAM tiap ruas
+             baki seukuran isinya                 -> kosong di KANAN baki
+             baki selebar baris, ruas seukuran isi -> kosong di KANAN baki lagi
+
+           Lubangnya selalu satu hal yang sama: sebuah KOTAK yang lebih lebar
+           daripada isinya. Selama kotak itu ada, lebar berapa pun salah —
+           dilebarkan, dalamnya menganga; disempitkan, luarnya menganga.
+
+           Jadi kotaknya yang dibuang. Yang tersisa garis rambut selebar baris,
+           dan garis tidak bisa kosong. Ruasnya duduk di atas garis itu,
+           seukuran isinya, berkumpul di kiri; yang aktif ditandai garis tebal
+           di bawahnya — bukan kotak putih yang memamerkan ruang dalamnya.
+
+           Bentuk dasar .dk-tab TIDAK diubah: "Ketik satu-satu / Tempel dari
+           WhatsApp / Unggah berkas" memang tiga label panjang yang mengisi
+           bagiannya, dan pita itu tidak pernah dikeluhkan. */
+        .dk-tab-jenis {
+            display: flex; flex-wrap: wrap; justify-content: flex-start;
+            gap: 2px; padding: 0 0 0 2px;
+            border: 0; border-bottom: 1px solid var(--dsb-tepi);
+            border-radius: 0; background: transparent;
+        }
+        /* flex: 0 0 auto — ruasnya TIDAK ikut melar. Menggantinya dengan 1 1 0
+           mengembalikan tiga ruas yang dua pertiganya kosong. */
+        .dk-tab-jenis button {
+            flex: 0 0 auto; padding: 0 16px; min-height: 42px;
+            border-radius: 10px 10px 0 0;
+            box-shadow: inset 0 -2px 0 transparent;
+        }
+        .dk-tab-jenis button:hover { background: #f6f8fb; }
+        /* Penanda ruas aktif: garis di bawahnya, bukan kotak putih. Kotak
+           putih itulah yang memamerkan ruang kosong di bentuk sebelumnya. */
+        .dk-tab-jenis button.is-aktif {
+            background: transparent; color: var(--dsb-tinta);
+            box-shadow: inset 0 -2px 0 #7c3aed;
+        }
+        @media (max-width: 575.98px) {
+            /* Aturan .dk-tab di atas menumpuknya jadi tiga baris penuh; pita
+               ini tidak ikut — ia membungkus, ruasnya tetap seukuran isinya.
+
+               TIDAK dua-dua (flex-basis 50%). Sudah dicoba dan diukur: di
+               360px ruas separuh baki memotong isinya sendiri
+               (ruasTerpotong=1), dan ruas ketiga yang melebar penuh menyisakan
+               147px kosong di dalamnya — dua lubang baru untuk menutup satu
+               baris yang ujungnya tidak rata. */
+            .dk-tab-jenis button {
+                min-height: 44px; justify-content: center; padding: 0 12px;
+            }
+        }
+
         /* Kotak unggah bawaan peramban: tombolnya disewarnakan tombol lembut
            dasbor. Yang bawaan abu-abu kotak, dan di antara isian berbingkai
            lembut ia terbaca seperti potongan halaman lain. */
