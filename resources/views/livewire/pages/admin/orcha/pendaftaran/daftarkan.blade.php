@@ -830,10 +830,9 @@ Daftarkan Rombongan || lemon
                         <div class="dk-kotak is-awas">
                             <i class="bi bi-exclamation-triangle"></i>
                             <span>
-                                <strong>Rombongan ini tidak tertaut RAB.</strong>
-                                Ia tidak akan muncul di Rekap Pengeluaran, Tunggakan, maupun Keuangan Trip.
-                                Masih bisa ditautkan belakangan dari halaman detailnya lewat
-                                <em>Ubah &rsaquo; Pindah paket</em>.
+                                <strong>Rombongan ini tidak tertaut RAB</strong> — tidak muncul di Rekap
+                                Pengeluaran, Tunggakan, maupun Keuangan Trip. Masih bisa ditautkan dari
+                                halaman detailnya.
                             </span>
                         </div>
                     @endif
@@ -848,8 +847,8 @@ Daftarkan Rombongan || lemon
                         <div class="dsb-label-ket mb-2">
                             <i class="bi bi-magic"></i>
                             Paket <strong>{{ $hasil['paket_baru']['nama'] }}</strong> dibuatkan sendiri dari
-                            RAB-nya sebagai <strong>draf</strong> — tidak tayang untuk umum, dan kuotanya
-                            sudah dipatok sejumlah rombongan ini.
+                            RAB-nya sebagai <strong>draf</strong> — tidak tayang untuk umum,
+                            kuotanya sudah dipatok.
                         </div>
                     @endif
 
@@ -918,10 +917,9 @@ Daftarkan Rombongan || lemon
                         <div class="dk-kotak is-bahaya">
                             <i class="bi bi-exclamation-octagon"></i>
                             <span>
-                                <strong>Jangan kirim tautan ini.</strong>
-                                Alamatnya menunjuk mesin lokal, bukan alamat publik Orcha —
-                                tidak akan bisa dibuka siapa pun. Betulkan <code>APP_URL</code>
-                                di server Orcha lebih dulu, lalu buka ulang halaman ini.
+                                <strong>Jangan kirim tautan ini</strong> — alamatnya menunjuk mesin
+                                lokal, tidak bisa dibuka siapa pun. Betulkan <code>APP_URL</code>
+                                di server Orcha.
                             </span>
                         </div>
                     @endif
@@ -938,9 +936,7 @@ Daftarkan Rombongan || lemon
                         <i class="bi bi-exclamation-triangle"></i>
                         <span>
                             <strong>Tautannya belum bisa dipakai sebelum pembayaran tercatat.</strong>
-                            Formulir riwayat kesehatan menolak kode yang statusnya masih
-                            <em>Baru</em>. Begitu DP-nya masuk, catat di sini — statusnya
-                            maju sendiri dan tautan ini langsung jalan.
+                            Begitu DP-nya masuk dan dicatat di sini, tautan ini langsung jalan.
 
                             {{-- Tombol, bukan cuma keterangan.
 
@@ -1048,9 +1044,8 @@ Daftarkan Rombongan || lemon
                             <span class="dsb-ikon is-kecil" style="--c: #0284c7"><span class="dk-nomor">1</span></span>
                             <div>
                                 <h2 class="dsb-kartu-judul">RAB rombongan ini</h2>
-                                <span class="dsb-kartu-sub">Yang sudah <strong>disetujui</strong> dan belum dipakai rombongan lain.
-                                Harga, modal, dan biaya tetapnya menyusul dari sini — satu sumber angka,
-                                bukan dua.</span>
+                                <span class="dsb-kartu-sub">Yang sudah <strong>disetujui</strong> dan
+                                belum dipakai rombongan lain.</span>
                             </div>
                         </div>
                     </div>
@@ -1096,16 +1091,11 @@ Daftarkan Rombongan || lemon
                                 @if ($paketId !== '' && $rabPaket !== [])
                                     <strong>Paket ini open trip — tidak ada RAB yang perlu dipilih.</strong>
                                     <strong>{{ $rabPaket['kode'] ?? 'RAB-nya' }}</strong> menghitung seluruh
-                                    keberangkatannya, bukan satu rombongan. Rombongan ini otomatis ikut
-                                    terhitung di Keuangan Trip lewat paket dan tanggal berangkatnya.
-                                    Ketiga angka uang di kartu 3 diambil dari RAB itu; boleh diambil alih
-                                    kalau rombongan ini memang disepakati berbeda.
+                                    keberangkatannya; rombongan ini ikut terhitung lewat paket dan tanggalnya.
                                 @else
                                     <strong>Open trip tidak menautkan RAB ke satu rombongan.</strong>
-                                    RAB open trip menghitung SELURUH keberangkatan — satu bus, satu hotel,
-                                    satu tour leader — sementara pendaftarnya banyak dan tidak saling kenal.
-                                    Rombongan ini tetap terhitung di Keuangan Trip lewat paket dan tanggal
-                                    berangkatnya, jadi lanjut saja ke kartu 2.
+                                    RAB-nya menghitung seluruh keberangkatan; rombongan ini ikut terhitung
+                                    lewat paket dan tanggalnya.
                                 @endif
                             </span>
                         </div>
@@ -1124,11 +1114,8 @@ Daftarkan Rombongan || lemon
                                 <span>
                                     <strong>Masih ada RAB tertaut:
                                     {{ $rabTerpilih['kode'] ?? 'RAB-nya' }}.</strong>
-                                    Ia dipilih sebelum jenisnya berpindah ke open trip. Ikut tersimpan,
-                                    RAB itu terhitung terpakai rombongan ini — hilang dari daftar RAB
-                                    siap pakai, dengan modal rombongan lain menempel di pendaftaran ini.
-                                    Lepas dulu, atau kembalikan paketnya kalau justru paketnya yang
-                                    keliru.
+                                    Ikut tersimpan, RAB itu terhitung terpakai rombongan ini dan hilang
+                                    dari daftar RAB siap pakai.
                                     <button type="button" wire:click="lepasRabNyasar" class="dk-tautan">
                                         Lepas RAB sekarang
                                     </button>
@@ -1219,18 +1206,15 @@ Daftarkan Rombongan || lemon
                                 <div class="dk-kotak is-awas mb-0">
                                     <i class="bi bi-exclamation-triangle"></i>
                                     <span>
-                                        <strong>Belum ada RAB yang bisa dipakai.</strong>
-                                        Yang ditawarkan di sini hanya RAB berstatus <em>Disetujui</em> yang
-                                        belum dipakai rombongan lain.
-                                        <a href="{{ route('admin.orcha.rab') }}" wire:navigate>Buka daftar RAB</a>
-                                        untuk menyetujui atau membuatnya dulu.
+                                        <strong>Belum ada RAB yang bisa dipakai</strong> — hanya yang
+                                        berstatus <em>Disetujui</em> dan belum dipakai rombongan lain.
+                                        <a href="{{ route('admin.orcha.rab') }}" wire:navigate>Buka daftar RAB</a>.
                                     </span>
                                 </div>
                             @else
                                 <div class="dsb-label-ket">
-                                    {{ count($pilihanRab) }} RAB siap dipakai. Memilihnya mengisi sendiri jumlah
-                                    peserta, harga, modal, dan biaya tetap — dan menautkan rombongan ini ke
-                                    Rekap Pengeluaran serta Keuangan Trip.
+                                    {{ count($pilihanRab) }} RAB siap dipakai. Memilihnya mengisi sendiri
+                                    jumlah peserta dan ketiga angka uangnya.
                                 </div>
                             @endif
                             </div>
@@ -1334,10 +1318,8 @@ Daftarkan Rombongan || lemon
                                     <i class="bi bi-exclamation-octagon"></i>
                                     <span>
                                         <strong>Tanpa RAB, rombongan ini tidak akan muncul di layar keuangan
-                                        mana pun</strong> — bukan di Rekap Pengeluaran, bukan di Tunggakan,
-                                        bukan di Keuangan Trip. Tripnya tetap jalan dan uang vendornya tetap
-                                        keluar; yang tidak ada cuma jejaknya di laporan. Pilihan ini dicatat
-                                        di jejak audit atas nama Anda.
+                                        mana pun</strong> — Rekap Pengeluaran, Tunggakan, maupun Keuangan
+                                        Trip. Dicatat di jejak audit atas nama Anda.
                                     </span>
                                 </div>
                             @endif
@@ -1391,11 +1373,9 @@ Daftarkan Rombongan || lemon
                                         @if ($rabTerpilih['tanggal_teks'])
                                             ({{ $rabTerpilih['tanggal_teks'] }}),
                                         @endif
-                                        harga, dan modalnya diambil dari RAB — dan kuotanya dipatok
-                                        {{ $rabTerpilih['jumlah_peserta'] }} orang supaya tanggalnya tidak
-                                        bisa didaftari orang lain. Paketnya lahir sebagai draf, tidak tayang
-                                        untuk umum. Pilih paket di bawah hanya kalau rombongan ini menumpang
-                                        trip yang sudah dijadwalkan.
+                                        harga, dan modalnya dari sana; kuota
+                                        {{ $rabTerpilih['jumlah_peserta'] }} orang.
+                                        Paketnya lahir sebagai draf, tidak tayang untuk umum.
                                     </span>
                                 </div>
                             @else
@@ -1522,8 +1502,7 @@ Daftarkan Rombongan || lemon
                                         <i class="bi bi-diagram-3"></i>
                                         <span>
                                             <strong>Paket ini tidak lahir dari RAB.</strong>
-                                            Angka modalnya tidak bisa ditelusuri ke rencana anggaran mana pun,
-                                            jadi untung yang dilaporkan nanti hanya sebaik angka yang diketik
+                                            Untung yang dilaporkan nanti hanya sebaik angka yang diketik
                                             di bawah.
                                         </span>
                                     </div>
@@ -1532,14 +1511,14 @@ Daftarkan Rombongan || lemon
                                         <i class="bi bi-hourglass-split"></i>
                                         <span>
                                             Paket ini dirakit dari <strong>{{ $rabPaket['kode'] }}</strong>, dan
-                                            RAB itu statusnya masih
+                                            statusnya masih
                                             {{-- Dibaca dengan ??, bukan langsung: kunci yang tidak
                                                  ada mati dengan "Undefined array key" dan SELURUH
                                                  layar jadi putih, bukan satu baris yang hilang.
                                                  Jebakan yang sama sudah dua kali menggigit layar
                                                  ini — pada hasilPemesan dan pada kategori paket. --}}
-                                            <strong>{{ $rabPaket['status_label'] ?? 'belum disetujui' }}</strong> — belum disepakati
-                                            siapa pun. Angkanya masih boleh berubah.
+                                            <strong>{{ $rabPaket['status_label'] ?? 'belum disetujui' }}</strong> —
+                                            angkanya masih boleh berubah.
                                         </span>
                                     </div>
                                 @else
@@ -1587,9 +1566,8 @@ Daftarkan Rombongan || lemon
                                     @endforeach
                                 </select>
                                 <div class="dsb-label-ket">
-                                    Paket ini punya {{ count($pilihanKb) }} rombongan yang belum berangkat.
-                                    Pilih yang memang disepakati — tanggal inilah yang dipakai kuota,
-                                    batas pelunasan, dan surat konfirmasinya.
+                                    {{ count($pilihanKb) }} rombongan belum berangkat. Tanggal ini yang
+                                    dipakai kuota dan batas pelunasan.
                                 </div>
                                 @error('keberangkatanId')
                                     <div class="dsb-galat">{{ $message }}</div>
@@ -1610,8 +1588,7 @@ Daftarkan Rombongan || lemon
                                     <i class="bi bi-calendar-x"></i>
                                     <span>
                                         <strong>Semua tanggal paket ini sudah lewat.</strong>
-                                        Rombongan baru tidak bisa ikut perjalanan yang sudah pulang.
-                                        Tambahkan tanggal keberangkatan baru di
+                                        Tambahkan tanggal baru di
                                         <a href="{{ route('admin.orcha.paket') }}" wire:navigate>Paket Wisata</a>,
                                         lalu kembali ke sini.
                                     </span>
@@ -1736,10 +1713,15 @@ Daftarkan Rombongan || lemon
                                 class="dsb-isian @error('nama') is-galat @enderror"
                                 placeholder="{{ $this->contohPemesan() }}">
                             @if ($this->jenisRombongan() === 'study_tour')
+                                {{-- Satu baris, bukan tiga.
+
+                                     Alasannya — nama guru taruh di catatan internal supaya
+                                     tagihannya tidak atas nama perorangan — benar, tetapi
+                                     tempatnya di sini, bukan di layar. Pemilik proyek 23 Des
+                                     2026: teks bantu yang menumpuk membuat layarnya justru
+                                     lebih sulit dipahami, bukan lebih mudah. --}}
                                 <div class="dsb-label-ket">
-                                    Tulis nama sekolah atau yayasannya — itu yang tercetak di surat
-                                    konfirmasi dan tagihan. Nama guru yang dihubungi taruh di catatan
-                                    internal, supaya tagihannya tidak atas nama perorangan.
+                                    Tulis nama sekolah atau yayasannya — itu yang tercetak di tagihan.
                                 </div>
                             @endif
                             @error('nama')
@@ -1780,20 +1762,20 @@ Daftarkan Rombongan || lemon
 
                                  inputmode="email" dipertahankan: ia cuma memilih papan
                                  ketik di tablet, bukan petunjuk bagi AutoFill. --}}
-                            <label class="dsb-label" for="dk-surel">Email <span class="dsb-label-ket">(opsional)</span></label>
+                            {{-- Akibat kosongnya ditaruh DI KURUNG LABELNYA, bukan di
+                                 baris sendiri di bawah kotaknya.
+
+                                 "(opsional)" saja terbaca "tidak penting", dan faktur
+                                 pembayaran HANYA dikirim kalau alamatnya ada — pelanggan
+                                 yang tidak menerimanya menagih ke admin, yang juga tidak
+                                 tahu kenapa. Keterangannya tetap ada; yang hilang cuma
+                                 satu baris abu-abu lagi di bawah medan. --}}
+                            <label class="dsb-label" for="dk-surel">Email
+                                <span class="dsb-label-ket">(opsional — untuk faktur pembayaran)</span></label>
                             <input type="text" inputmode="email" id="dk-surel" name="pemesan_surel" autocomplete="off"
                                 wire:model="email" maxlength="150" value="{{ $email }}"
                                 class="dsb-isian @error('email') is-galat @enderror"
                                 placeholder="panitia@sekolah.sch.id">
-                            {{-- "(opsional)" terbaca "tidak penting", dan akibat
-                                 kosongnya tidak pernah muncul di layar mana pun:
-                                 faktur pembayaran HANYA dikirim kalau alamatnya ada.
-                                 Pelanggan yang tidak menerimanya menagih ke admin,
-                                 yang juga tidak tahu kenapa. --}}
-                            <div class="dsb-label-ket">
-                                Dikosongkan, faktur pembayarannya tidak terkirim —
-                                yang sampai cuma tautan lewat WhatsApp.
-                            </div>
                             @error('email')
                                 <div class="dsb-galat">{{ $message }}</div>
                             @enderror
@@ -1839,14 +1821,13 @@ Daftarkan Rombongan || lemon
                                 <input type="text" wire:model="titikJemput" maxlength="191" value="{{ $titikJemput }}"
                                     @if ($titikPaket !== []) list="dk-titik-jemput" @endif
                                     class="dsb-isian" placeholder="{{ $this->contohJemput() }}">
-                                <div class="dsb-label-ket">
-                                    Dipakai sebagai titik bawaan tiap peserta.
-                                    @if ($titikPaket !== [])
+                                @if ($titikPaket !== [])
+                                    <div class="dsb-label-ket">
                                         <button type="button" wire:click="pakaiDaftarJemput" class="dk-tautan">
                                             Kembali ke daftar paket
                                         </button>
-                                    @endif
-                                </div>
+                                    </div>
+                                @endif
                             @endif
                         </div>
 
@@ -1885,11 +1866,9 @@ Daftarkan Rombongan || lemon
                                 @if ($this->angkaTerkunci())
                                     <span class="dsb-kartu-sub">Terisi dari
                                     <strong>{{ $this->sumberAngkaLabel() }}</strong>. Per orang, bukan per
-                                    rombongan. Boleh diambil alih kalau rombongan ini memang disepakati
-                                    dengan harga lain.</span>
+                                    rombongan.</span>
                                 @else
-                                    <span class="dsb-kartu-sub">Per orang, bukan per rombongan — seluruh sistem menghitung tagihan
-                                    sebagai satuan dikali peserta.</span>
+                                    <span class="dsb-kartu-sub">Per orang, bukan per rombongan.</span>
                                 @endif
                             </div>
                         </div>
@@ -1925,14 +1904,11 @@ Daftarkan Rombongan || lemon
                                         <i class="bi bi-{{ $terkunci ? 'lock-fill' : 'pencil-fill' }}"></i>
                                         <span>
                                             @if ($terkunci)
-                                                <strong>Terisi dari {{ $this->sumberAngkaLabel() }}.</strong>
-                                                Ketiga angka di bawah sama dengan yang di sana, jadi tidak
-                                                bisa berbeda tanpa disengaja. Yang salah dibetulkan di
-                                                RAB-nya, bukan di sini.
+                                                <strong>Terisi dari {{ $this->sumberAngkaLabel() }}</strong>
+                                                — yang salah dibetulkan di sana, bukan di sini.
                                             @else
-                                                <strong>Diubah manual.</strong>
-                                                Ketiga angka di bawah sekarang milik rombongan ini saja dan
-                                                tidak lagi mengikuti
+                                                <strong>Diubah manual</strong> — ketiga angka di bawah tidak
+                                                lagi mengikuti
                                                 {{ $angkaOto['sumber'] !== null ? $this->sumberAngkaLabel() : 'RAB mana pun' }}.
                                             @endif
                                             {{-- Angkanya DIPERIKSA ke sumbernya, bukan dikira:
@@ -1945,9 +1921,8 @@ Daftarkan Rombongan || lemon
                                                  belakangnya. Admin yang membaca kalimat lama lalu
                                                  melihat tagihan Rp 2.501.213 akan mengira harganya
                                                  yang salah. --}}
-                                            Saat membayar, nominalnya bertambah
-                                            <strong>Rp 500 – Rp 1.500</strong> sebagai penanda supaya
-                                            transfernya bisa dicocokkan di mutasi — penanda, bukan biaya.
+                                            Saat membayar nominalnya bertambah
+                                            <strong>Rp 500 – Rp 1.500</strong> sebagai penanda, bukan biaya.
                                         </span>
                                     </div>
 
@@ -1981,12 +1956,10 @@ Daftarkan Rombongan || lemon
                                     <i class="bi bi-exclamation-triangle"></i>
                                     <span>
                                         <strong>Harga paket dan harga RAB berbeda.</strong>
-                                        Website membaca <strong>{{ $rp($hargaPublik) }}</strong>,
-                                        {{ $angkaOto['kode'] ?: 'RAB paket ini' }} menyebut
+                                        Website <strong>{{ $rp($hargaPublik) }}</strong>,
+                                        {{ $angkaOto['kode'] ?: 'RAB paket ini' }}
                                         <strong>{{ $rp($angkaOto['harga']) }}</strong>. Kotak di bawah memakai
-                                        angka RAB. Kalau yang benar harga website, ubah manual untuk
-                                        rombongan ini — lalu perbarui salah satunya supaya rombongan
-                                        berikutnya tidak mengulang ini.
+                                        angka RAB — ubah manual kalau yang benar harga website.
                                     </span>
                                 </div>
                             </div>
@@ -2069,7 +2042,7 @@ Daftarkan Rombongan || lemon
                                     class="dsb-isian @error('hargaModal') is-galat @enderror">
                             </div>
                             <div class="dsb-label-ket">
-                                Yang ikut bertambah tiap peserta: tiket, makan, kamar.
+                                Yang bertambah tiap peserta: tiket, makan, kamar.
                                 @if ($terkunci)
                                     Dari {{ $this->sumberAngkaLabel() }}.
                                 @elseif ($angkaOto['sumber'] !== null)
@@ -2101,8 +2074,7 @@ Daftarkan Rombongan || lemon
                                     class="dsb-isian @error('biayaTetap') is-galat @enderror">
                             </div>
                             <div class="dsb-label-ket">
-                                Yang <strong>tidak</strong> bertambah walau pesertanya bertambah:
-                                carter bus, guide, sopir, tol.
+                                Tidak bertambah walau pesertanya bertambah: bus, guide, tol.
                                 {{-- Kotak KOSONG yang TERKUNCI wajib dijelaskan.
 
                                      keRupiah() menampilkan nol sebagai kosong — benar
@@ -2119,8 +2091,8 @@ Daftarkan Rombongan || lemon
                                      punya. Menyamakan keduanya berarti separuhnya
                                      dibaca salah. --}}
                                 @if ($terkunci && $angkaOto['sumber'] === 'paket')
-                                    0 karena harga paket tidak menyimpan biaya tetap — hanya RAB yang
-                                    punya. Ubah manual kalau rombongan ini memang menanggungnya.
+                                    0 karena harga paket tidak menyimpan biaya tetap — ubah manual
+                                    kalau rombongan ini memang menanggungnya.
                                 @elseif ($terkunci && $angkaOto['tetap'] === 0)
                                     {{ $this->sumberAngkaLabel() }} menyebut Rp 0 — rombongan ini tidak
                                     punya biaya tetap.
@@ -2173,11 +2145,6 @@ Daftarkan Rombongan || lemon
                                      lalu menyerah — dan yang menyerah di sini adalah
                                      komisi orang lain. --}}
                                 <div class="dsb-galat">{{ $perkiraan['rujukan_sebab'] }}</div>
-                            @else
-                                <div class="dsb-label-ket">
-                                    Kalau rombongan ini datang lewat kode seseorang.
-                                    Diperiksa begitu nomor pemesannya terisi.
-                                </div>
                             @endif
 
                             @error('kodeRujukan')
@@ -2228,9 +2195,8 @@ Daftarkan Rombongan || lemon
                             <span class="dsb-ikon is-kecil" style="--c: #b45309"><span class="dk-nomor">4</span></span>
                             <div>
                                 <h2 class="dsb-kartu-judul">Peserta</h2>
-                                <span class="dsb-kartu-sub">Namanya yang masuk manifes panggil-nama dan yang dicocokkan saat
-                                riwayat kesehatan diisi. Boleh menyusul, tetapi jumlahnya harus benar
-                                sekarang — angka itulah yang mengalikan harga jadi tagihan.</span>
+                                <span class="dsb-kartu-sub">Namanya boleh menyusul, jumlahnya tidak —
+                                angka itulah yang mengalikan harga jadi tagihan.</span>
                             </div>
                         </div>
                     </div>
@@ -2348,11 +2314,6 @@ Daftarkan Rombongan || lemon
                                     <i class="bi bi-arrow-return-right"></i>
                                     {{ $jumlahPeserta }} berangkat, {{ (int) $jumlahPeserta - (int) $pendampingGratis }} ditagih
                                 </div>
-                            @else
-                                <div class="dsb-label-ket">
-                                    {{ $this->jenisRombongan() === 'study_tour' ? 'Guru pendamping' : 'Yang gratis' }}
-                                    tetap dapat kursi dan masuk manifes.
-                                </div>
                             @endif
 
                             @error('pendampingGratis')
@@ -2446,8 +2407,7 @@ Daftarkan Rombongan || lemon
                                 <div class="dsb-label-ket mt-1">
                                     <i class="bi bi-wallet2"></i>
                                     DP {{ $this->dpPersen() }}% —
-                                    <strong>Rp {{ number_format($this->dpNominal(), 0, ',', '.') }}</strong>,
-                                    sisanya saat pelunasan.
+                                    <strong>Rp {{ number_format($this->dpNominal(), 0, ',', '.') }}</strong>
                                 </div>
                             @endif
                         </div>
@@ -2521,9 +2481,8 @@ Daftarkan Rombongan || lemon
                                  pekerjaan yang sama tetap dikerjakan tangan, hanya
                                  pindah tempat. --}}
                             <div class="dsb-label-ket">
-                                Boleh sekalian titik jemputnya: <em>Nama, Titik jemput</em> —
-                                dipisah koma, titik koma, atau tab. Nomor urut di depan dibuang
-                                sendiri, dan jumlah pesertanya ikut menyesuaikan.
+                                Boleh sekalian titik jemputnya: <em>Nama, Titik jemput</em>.
+                                Nomor urut di depan dibuang sendiri.
                             </div>
                         </div>
                         @endif
@@ -2661,7 +2620,7 @@ Daftarkan Rombongan || lemon
                                  wire:model. --}}
                             <textarea rows="2" wire:model="catatan" maxlength="2000"
                                 class="dsb-isian" placeholder="Kesepakatan harga, permintaan khusus, nomor kontak cadangan...">{{ $catatan }}</textarea>
-                            <div class="dsb-label-ket">Ikut terbaca di halaman detail dan lembar manifes.</div>
+
                         </div>
 
                         {{-- Catatan yang TIDAK dibaca pelanggan.

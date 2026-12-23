@@ -936,7 +936,7 @@ test('kotak "Jangan kirim tautan ini" tidak pecah jadi empat kolom', function ()
     expect($berkas)->toContain('<div class="dk-kotak is-bahaya">
                             <i class="bi bi-exclamation-octagon"></i>
                             <span>
-                                <strong>Jangan kirim tautan ini.</strong>');
+                                <strong>Jangan kirim tautan ini</strong>');
 });
 
 test('lembar serah menawarkan bantuan pembayaran, bukan cuma catat DP', function () {

@@ -2204,3 +2204,56 @@ dapat kursi dan masuk manifes".
 trip yang harganya sudah tayang masih menawarkan "Ubah manual" sejajar dengan
 private trip, padahal akibatnya berbeda: di open trip ia membuat satu
 pendaftaran berharga lain dari yang dibaca pelanggan di website.
+
+## Teks bantu dipangkas, dan tidak lagi di SETIAP medan (23 Des 2026)
+
+Pemilik proyek, menyusul perubahan di atas: *"terlalu banyak teks pita seperti
+contoh 'Tulis nama sekolah atau yayasannya — itu yang tercetak di surat
+konfirmasi dan tagihan…' yang membuat kelihatan susah dipahami"*, lalu
+*"teks pita diberikan ke beberapa inputan saja, jangan semua"*.
+
+Keluhannya benar dan sebagiannya saya sendiri yang menambah. Dua aturan yang
+dipakai, dan keduanya menjawab dua kalimat itu:
+
+1. **Kalimat pertama menyebut keadaan atau tindakan; alasannya pindah ke
+   komentar kode.** Alasannya tidak dibuang — ia justru tempatnya di sana,
+   karena yang perlu tahu "kenapa begitu" adalah yang akan mengubahnya, bukan
+   admin yang sedang mendaftarkan rombongan.
+2. **Keterangan di bawah medan hanya untuk medan yang benar-benar
+   membutuhkannya.** Keterangan di bawah SETIAP medan membuat tidak ada satu
+   pun yang menonjol: yang benar-benar menentukan — nomor WhatsApp, sumber
+   angka uang, sisa kursi — tenggelam di antara kalimat yang cuma mengulang
+   labelnya.
+
+Yang keterangannya DIBUANG seluruhnya: kode rujukan, catatan, catatan
+internal, dan pendamping gratis (hitungan hidupnya "N berangkat, M ditagih"
+tetap ada — itu angka, bukan penjelasan). Email keterangannya **pindah ke
+kurung labelnya** jadi "(opsional — untuk faktur pembayaran)": akibat
+kosongnya tetap terbaca di tempat yang sama, yang hilang cuma satu baris abu
+lagi di bawah kotak.
+
+Yang TETAP punya keterangan, dan alasannya: nomor WhatsApp (ke sanalah kode
+dan tautannya dikirim), ketiga kotak uang (menyebut SUMBER angkanya — itu
+keadaan, bukan penjelasan), jumlah peserta (sisa kursi), total tagihan
+(rincian + DP), titik jemput (membawa tautan pintu keluarnya), dan nama
+pemesan hanya pada study tour.
+
+Sub-judul keempat kartu dan bilah sumber angka ikut dipangkas — keduanya
+terlewat dari pindaian pertama saya karena bukan `.dsb-label-ket` maupun
+`.dk-kotak`.
+
+Terukur, bukan dikira — tinggi halaman pratinjau:
+
+| | 390px | 1280px |
+|---|---|---|
+| study tour | 5595 → **4994** (−11%) | 3537 → **3296** (−7%) |
+| open trip | 5579 → **5123** (−8%) | 3593 → **3305** (−8%) |
+
+12x BERSIH (tiga jenis + lembar serah × 390/768/1280), PNG dibuka.
+
+Tiga jarum uji ikut disesuaikan, dan ketiganya DISENGAJA, bukan dilonggarkan:
+`'faktur pembayarannya tidak terkirim'` → `'untuk faktur pembayaran'` (kalimatnya
+pindah ke label, faktanya tetap di layar); penjaga "Jangan kirim tautan ini"
+mengikuti tanda bacanya yang berubah; dan "lahir sebagai draf" sempat merah
+karena pemenggalan barisnya — `assertSee` membaca teks terender apa adanya,
+termasuk baris barunya, jadi jarum tiga kata tidak boleh terpotong newline.

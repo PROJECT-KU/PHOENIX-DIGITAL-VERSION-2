@@ -197,7 +197,10 @@ test('akibat email yang dikosongkan disebutkan', function () {
         ->test(OrchaDaftarkanRombongan::class)
         ->html();
 
-    expect($isi)->toContain('faktur pembayarannya tidak terkirim');
+    // Keterangannya pindah ke KURUNG LABELNYA, bukan hilang. Pemilik proyek
+    // 23 Des 2026 minta teks bantu hanya di beberapa medan, bukan di semua —
+    // dan akibat kosongnya tetap harus terbaca di tempat yang sama.
+    expect($isi)->toContain('untuk faktur pembayaran');
 });
 
 /*
