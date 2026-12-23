@@ -51,7 +51,7 @@ test('ketiga medan kontak punya id dan name sendiri, dan autocomplete dimatikan'
          | diputar untuk tiga berkas; tanpa itu yang merah tidak menyebut
          | berkas mana.
          */
-        foreach (['nama', 'whatsapp', 'email'] as $medan) {
+        foreach (['nama', 'whatsapp', 'surel'] as $medan) {
             test()->assertStringContainsString(
                 'id="'.$awalanId.$medan.'"', $isi, $berkas.' — id '.$medan
             );
@@ -74,6 +74,68 @@ test('ketiga medan kontak punya id dan name sendiri, dan autocomplete dimatikan'
     }
 });
 
+test('medan surel tidak memakai type="email" — jangkar AutoFill Safari', function () {
+    /*
+     | Putaran KEDUA, 23 Des 2026: "masih sama saja di safari, ganti type
+     | email nya". Putaran pertama memasang id, name, for, dan
+     | autocomplete="off" di ketiga medan — dan pelapor masih melihat
+     | ketiganya saling terisi.
+     |
+     | AutoFill kartu kontak Safari terbentuk dari JANGKAR yang dikenalinya,
+     | dan type="email" adalah jangkar terkuatnya: begitu satu medan dikenali
+     | sebagai alamat surel, medan teks di sekitarnya ikut diisi sebagai nama
+     | dan nomor. Kata "email" di name dan id adalah jangkar kedua, karena
+     | heuristiknya membaca keduanya — itu sebabnya medannya kini bernama
+     | "surel", bukan sekadar berganti type.
+     |
+     | Yang hilang cuma gelembung validasi peramban. Aturan nullable|email
+     | tetap berjalan di server di KETIGA layar — dijaga uji di bawah, supaya
+     | penggantian ini tidak diam-diam melepas satu-satunya pemeriksaan yang
+     | tersisa.
+     */
+    foreach (medanKontakUji() as [$berkas, $awalanId, $awalanName]) {
+        $isi = file_get_contents(resource_path('views/'.$berkas));
+
+        /*
+         | Dicari di dalam TAG, bukan di seluruh berkas: komentar Blade
+         | menjelaskan kenapa type="email" dicabut, dan komentar itu tidak
+         | pernah sampai ke peramban. Jarum polos membuat uji ini merah oleh
+         | kalimat yang menerangkan perbaikannya sendiri — terjadi saat uji
+         | ini ditulis.
+         */
+        test()->assertDoesNotMatchRegularExpression(
+            '/<input[^>]*type="email"/', $isi,
+            $berkas.' — type="email" adalah jangkar AutoFill'
+        );
+        test()->assertStringNotContainsString(
+            'name="'.$awalanName.'email"', $isi, $berkas.' — kata "email" di name'
+        );
+        test()->assertStringContainsString(
+            'inputmode="email"', $isi, $berkas.' — papan ketik surel di tablet'
+        );
+    }
+});
+
+test('alamat surel yang salah tetap ditolak server sesudah type-nya diganti', function () {
+    /*
+     | Pasangan uji di atas, dan alasan ia ada: mengganti type="email" jadi
+     | type="text" melepas validasi PERAMBAN. Kalau server pun tidak memeriksa,
+     | yang terjadi bukan autofill yang berhenti melainkan alamat rusak yang
+     | lolos — dan faktur pembayarannya tidak pernah sampai ke mana pun.
+     */
+    $sumber = [
+        'app/Livewire/Pages/Admin/Orcha/Pendaftaran/OrchaDaftarkanRombongan.php' => "'email' => 'nullable|email|max:150'",
+        'app/Livewire/Pages/Admin/Orcha/Penyewaan/OrchaSewaBaru.php' => "'email' => 'nullable|email|max:150'",
+        'app/Livewire/Pages/Admin/Orcha/Pendaftaran/OrchaPendaftaranDetail.php' => "'ubah.email' => 'nullable|email|max:191'",
+    ];
+
+    foreach ($sumber as $berkas => $aturan) {
+        test()->assertStringContainsString(
+            $aturan, file_get_contents(base_path($berkas)), $berkas.' — aturan email'
+        );
+    }
+});
+
 test('labelnya menunjuk medannya, bukan berdiri sendiri', function () {
     /*
      | Sepasang dengan uji di atas, dan bukan sekadar aksesibilitas: label
@@ -86,7 +148,7 @@ test('labelnya menunjuk medannya, bukan berdiri sendiri', function () {
     foreach (medanKontakUji() as [$berkas, $awalanId, $awalanName]) {
         $isi = file_get_contents(resource_path('views/'.$berkas));
 
-        foreach (['nama', 'whatsapp', 'email'] as $medan) {
+        foreach (['nama', 'whatsapp', 'surel'] as $medan) {
             test()->assertStringContainsString(
                 'for="'.$awalanId.$medan.'"', $isi, $berkas.' — for '.$medan
             );

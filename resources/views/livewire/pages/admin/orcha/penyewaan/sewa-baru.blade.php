@@ -1182,15 +1182,19 @@ Catat Sewa Kendaraan || lemon
                                         </div>
 
                                         <div class="col-12">
-                                            <label class="dsb-label" for="sw-email">
+                                            {{-- type="text", bukan type="email": jangkar terkuat AutoFill
+                                                 kartu kontak Safari. Keterangan lengkapnya di
+                                                 daftarkan.blade.php, putaran kedua 23 Des 2026 —
+                                                 id/name/for/autocomplete saja tidak cukup. --}}
+                                            <label class="dsb-label" for="sw-surel">
                                                 Email <span class="text-muted fw-normal">(opsional)</span>
                                             </label>
                                             {{-- Opsional di sini, wajib di borang publik: penyewa
                                                  yang menelepon kerap tidak punya surel, dan menolak
                                                  pesanannya karena itu berarti kehilangan pesanan
                                                  yang sudah disepakati. --}}
-                                            <input type="email" id="sw-email" name="penyewa_email" autocomplete="off"
-                                                class="dsb-isian" wire:model="email" value="{{ $email }}">
+                                            <input type="text" inputmode="email" id="sw-surel" name="penyewa_surel"
+                                                autocomplete="off" class="dsb-isian" wire:model="email" value="{{ $email }}">
                                             @error('email')<div class="dsb-galat">{{ $message }}</div>@enderror
                                         </div>
 

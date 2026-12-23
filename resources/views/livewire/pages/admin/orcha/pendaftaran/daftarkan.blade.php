@@ -1420,8 +1420,28 @@ Daftarkan Rombongan || lemon
                         </div>
 
                         <div class="col-12 col-lg-6" data-isian="email">
-                            <label class="dsb-label" for="dk-email">Email <span class="dsb-label-ket">(opsional)</span></label>
-                            <input type="email" id="dk-email" name="pemesan_email" autocomplete="off"
+                            {{-- type="text" + inputmode="email", BUKAN type="email", dan namanya
+                                 "surel" bukan "email".
+
+                                 Putaran kedua, 23 Des 2026: "masih sama saja di safari,
+                                 ganti type email nya". Putaran pertama memasang id, name,
+                                 for, dan autocomplete="off" — tidak cukup. AutoFill kartu
+                                 kontak Safari terbentuk dari JANGKAR yang dikenalinya, dan
+                                 type="email" adalah jangkar terkuatnya; begitu satu medan
+                                 dikenali sebagai email, medan teks di sekitarnya ikut
+                                 diisi sebagai nama dan nomor. Kata "email" di name dan id
+                                 adalah jangkar kedua — heuristiknya membaca keduanya.
+
+                                 Yang hilang cuma gelembung validasi peramban. Aturan
+                                 nullable|email tetap berjalan di server, jadi alamat yang
+                                 salah tetap ditolak — dan ditolaknya di tempat yang sama
+                                 dengan semua galat lain, bukan di gelembung yang tidak
+                                 bisa dibaca pembaca layar.
+
+                                 inputmode="email" dipertahankan: ia cuma memilih papan
+                                 ketik di tablet, bukan petunjuk bagi AutoFill. --}}
+                            <label class="dsb-label" for="dk-surel">Email <span class="dsb-label-ket">(opsional)</span></label>
+                            <input type="text" inputmode="email" id="dk-surel" name="pemesan_surel" autocomplete="off"
                                 wire:model="email" maxlength="150" value="{{ $email }}"
                                 class="dsb-isian @error('email') is-galat @enderror"
                                 placeholder="panitia@sekolah.sch.id">

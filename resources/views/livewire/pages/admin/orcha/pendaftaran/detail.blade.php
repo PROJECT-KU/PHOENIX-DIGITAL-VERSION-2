@@ -1702,9 +1702,12 @@ Detail Pendaftaran || lemon
                             </div>
 
                             <div class="col-12 col-lg-4">
-                                <label class="dsb-label" for="pd-ubah-email">Email</label>
-                                <input type="email" id="pd-ubah-email" name="pemesan_ubah_email" autocomplete="off"
-                                    wire:model="ubah.email"
+                                {{-- type="text", bukan type="email": jangkar terkuat AutoFill
+                                     kartu kontak Safari. Keterangan lengkapnya di
+                                     daftarkan.blade.php, putaran kedua 23 Des 2026. --}}
+                                <label class="dsb-label" for="pd-ubah-surel">Email</label>
+                                <input type="text" inputmode="email" id="pd-ubah-surel" name="pemesan_ubah_surel"
+                                    autocomplete="off" wire:model="ubah.email"
                                     class="dsb-isian @error('ubah.email') is-galat @enderror">
                                 @error('ubah.email')<div class="dsb-galat">{{ $message }}</div>@enderror
                             </div>

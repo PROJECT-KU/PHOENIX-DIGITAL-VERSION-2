@@ -674,11 +674,17 @@ test('atribut pemisah medan kontak benar-benar sampai ke HTML yang dirender', fu
      */
     $html = Livewire::actingAs(adminRombongan())->test(OrchaDaftarkanRombongan::class)->html();
 
-    foreach (['nama', 'whatsapp', 'email'] as $medan) {
+    foreach (['nama', 'whatsapp', 'surel'] as $medan) {
         expect($html)->toContain('id="dk-'.$medan.'"')
             ->toContain('name="pemesan_'.$medan.'"')
             ->toContain('for="dk-'.$medan.'"');
     }
 
     expect(substr_count($html, 'autocomplete="off"'))->toBeGreaterThanOrEqual(3);
+
+    /*
+     | Putaran kedua: type="email" dicabut juga, karena id/name/for/autocomplete
+     | saja tidak menghentikan AutoFill Safari.
+     */
+    expect($html)->not->toContain('type="email"');
 });

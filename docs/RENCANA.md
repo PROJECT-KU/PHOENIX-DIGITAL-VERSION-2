@@ -1798,13 +1798,29 @@ bentuknya sendiri: DP, lalu Pelunasan).
   dapat for. "off", bukan "name"/"tel"/"email": yang diketik data PELANGGAN,
   diisi oleh ADMIN — kartu kontak admin yang tersalin ke sini jadi nomor orang
   lain di pesanan orang lain.
-  BELUM DIVERIFIKASI DI SAFARI. Yang terbukti: tidak ada penyalinan di server,
-  dan atributnya benar-benar sampai ke HTML yang dirender (bukan cuma ada di
-  sumber Blade — penjaganya memeriksa keduanya, karena yang berbasis berkas
-  saja akan lolos hampa kalau medannya ada di cabang @if yang tidak menyala).
-  Kalau masih terjadi, langkah berikutnya mengganti type="email" jadi
-  type="text" + inputmode="email": AutoFill Safari paling kuat pada type itu.
-  Mutasi (melepas atribut medan WhatsApp) membunuh kedua penjaganya.
+  PUTARAN KEDUA (23 Des 2026): "masih sama saja di safari, ganti type email
+  nya". id/name/for/autocomplete saja TIDAK cukup. AutoFill kartu kontak Safari
+  terbentuk dari JANGKAR yang dikenalinya, dan type="email" adalah jangkar
+  terkuatnya — begitu satu medan dikenali sebagai alamat surel, medan teks di
+  sekitarnya ikut diisi sebagai nama dan nomor. Kata "email" di name dan id
+  jangkar kedua, karena heuristiknya membaca keduanya.
+  Jadi di ketiga layar: type="email" → type="text" + inputmode="email", dan
+  medannya berganti nama jadi "surel" (dk-surel/pemesan_surel, sw-surel/
+  penyewa_surel, pd-ubah-surel/pemesan_ubah_surel).
+  Yang hilang cuma gelembung validasi peramban; aturan nullable|email tetap
+  berjalan di server di ketiga layar, dan ada penjaganya sendiri supaya
+  penggantian ini tidak diam-diam melepas satu-satunya pemeriksaan yang
+  tersisa.
+  MASIH BELUM DIVERIFIKASI DI SAFARI — tidak ada cara menjalankannya dari
+  sini. Yang terbukti: tidak ada penyalinan di server, dan atributnya
+  benar-benar sampai ke HTML yang dirender (bukan cuma ada di sumber Blade —
+  penjaganya memeriksa keduanya, karena yang berbasis berkas saja akan lolos
+  hampa kalau medannya ada di cabang @if yang tidak menyala).
+  Kalau MASIH terjadi sesudah ini, yang tersisa dicoba: buang inputmode sama
+  sekali, dan/atau beri tiap medan name acak per render. Keduanya mengorbankan
+  sesuatu, jadi jangan dipakai sebelum terbukti perlu.
+  Tiga mutasi mati: melepas atribut medan WhatsApp, mengembalikan type="email",
+  mencabut aturan nullable|email dari server.
 ```
 
 ```
