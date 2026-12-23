@@ -408,7 +408,13 @@ test('lembar serah terima menawarkan pencatatan DP langsung', function () {
         ->set('whatsapp', '081234567890')
         ->set('hargaJual', '750.000')
         ->call('simpan')
-        ->assertSee('Catat DP yang sudah masuk')
+        /*
+         | Teks tombolnya dipecah <span> sejak 23 Des 2026: di ponsel ia
+         | berbunyi "Catat DP masuk", karena bentuk panjangnya menembus tepi
+         | kotak kuningnya di 390px (terukur: kanan=348, kotak=334). Yang
+         | dijaga di sini tetap sama — tombolnya ADA dan menuju ?bayar=1.
+         */
+        ->assertSee('Catat DP<span class="d-none d-sm-inline"> yang sudah</span> masuk', false)
         ->assertSee('/admin/orcha/pendaftaran/414?bayar=1', false);
 });
 

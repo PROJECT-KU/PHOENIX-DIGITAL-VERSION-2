@@ -1943,3 +1943,57 @@ bentuknya sendiri: DP, lalu Pelunasan).
   Diukur 9× bersih (390/768/1280 × sewa-tuntas-doku, -kosong, sewa-bantu-doku),
   PNG-nya dibuka, mutasinya mati.
 ```
+
+```
+[SEDANG] daftarkan.blade.php — lembar serah "Rombongan terdaftar" (23 Des 2026)
+  Permintaan pemilik proyek: "perbaiki tampilan nya supaya lebih rapi, menarik,
+  dan clean. pastikan tidak ada space kosong. buat seperti sewa kendaraan supaya
+  seragam dan bantuan pembayaran"
+  Sudah dikerjakan. Kepalanya kini seragam dengan "Penyewaan tercatat": ikon
+  lingkaran 56px bertint, judul, ket, dan dua kartu angka BERIKON sebaris
+  (Peserta, Total tagihan). Kartu serah jadi dua kolom — kode di kiri, tautan di
+  kanan, masing-masing dengan tombol salinnya; separuh kanan yang dulu putih
+  terisi oleh pekerjaan yang memang dilakukan di sini. Bantuan pembayaran
+  ditambahkan sebagai TAUTAN ?bantu=1 ke halaman detail, bukan panel kedua:
+  mesin bantu bayar trip sudah lengkap di sana (transfer, DOKU, cicilan), dan
+  salinan keduanya akan menyimpang suatu hari. OrchaPendaftaranDetail menerima
+  ?bantu=1 di render(), bukan mount() — bukaBantuBayar() membaca
+  tagihan.jenis_disarankan dari $this->data, yang belum ada saat mount.
+
+  EMPAT cacat ditemukan dengan MENGUKUR, dan tak satu pun tersentuh tujuh angka
+  periksa-rapi.js (keenam pengukuran melaporkan BERSIH sepanjang waktu):
+   1. "Rp 31.500.000" pecah dua baris di 768 dan 1280. Yang membacanya menduga
+      digit yang hilang, dan angkanya adalah seluruh tagihan satu rombongan.
+      → nowrap + basis kartu 12,5rem. Diperbaiki juga di sewa-baru: kartunya
+      berbentuk sama persis dan cuma belum pernah memuat angka sepanjang itu.
+   2. Tombol "Catat DP yang sudah masuk" menonjol 14px keluar kotak kuningnya
+      di 390 (kanan=348, kotak=334). .dk-kotak flex, anak flex min-width:auto.
+      → .dk-kotak > span { min-width: 0 } + bentuk pendek "Catat DP masuk".
+   3. Sesudah (1), kedua kartu angka BERTUMPUK di 1280 — lebih kosong, bukan
+      kurang. Sebabnya .dk-tuntas anak flex: ia menyusut ke lebar isinya
+      (terukur 394px), bukan ke 544px yang dijanjikan max-width.
+      → width: 100% dinyatakan.
+   4. Tombol terbaca "Catat DP  yang sudah  masuk" — .dsb-tombol punya gap, dan
+      tiap potongan teks di antara dua elemen jadi item flex tersendiri.
+      → seluruh teks dibungkus satu <span>.
+
+  Alat ukurnya sendiri sempat SALAH-LULUS, dan itu yang paling mahal:
+  PratinjauDaftarkanHasilTest mula-mula mengambil beforeEach milik
+  OrchaDaftarkanRombonganTest lewat require_once. Fungsi biasa ikut terbawa,
+  tetapi beforeEach Pest TERIKAT pada berkas yang memanggilnya — jadi Http::fake
+  tidak pernah terpasang, simpan gagal TANPA galat validasi (assertHasNoErrors
+  tetap hijau), dan tangkapannya berisi FORMULIR. Penegasan
+  toContain('Rombongan terdaftar') tetap lolos karena kalimat itu ada di
+  komentar CSS yang ikut terender. Jarumnya kini '>Salin tautan<' — markup,
+  bukan komentar — dan tiruannya disalin ke berkasnya sendiri.
+
+  Diukur 12× bersih (390/768/1280 × dua keadaan tautan × tujuh angka + probe),
+  PNG-nya dibuka tiap putaran — itu yang menemukan keempat cacat, bukan
+  angkanya. Dua penjaga baru dimutasi: keduanya merah saat CSS-nya dicabut,
+  hijau lagi sesudah view:clear.
+
+  SISA, belum dikerjakan:
+  [RINGAN] tiga tombol kaki ("Daftarkan rombongan lain", "Lihat di daftar",
+  "Kirim lewat WhatsApp") berjenjang di 390 — flex-wrap dengan rata kanan.
+  Bukan bawaan pekerjaan ini; sudah begitu sebelumnya.
+```

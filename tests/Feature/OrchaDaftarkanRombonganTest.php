@@ -790,3 +790,152 @@ test('baris yang bentuknya lain disaring, layarnya tidak mati', function () {
 
     $k->assertSee('Bu Sari');
 });
+
+test('lembar serah seragam dengan Catat Sewa: ikon bertint, dua kartu angka', function () {
+    /*
+     | Permintaan pemilik proyek 23 Des 2026: "buat seperti sewa kendaraan
+     | supaya seragam". Kedua layar menjawab pertanyaan yang sama — pesanannya
+     | jadi, inilah kodenya, inilah angkanya — jadi bentuk yang berbeda
+     | memaksa admin membaca ulang tata letak yang sebenarnya sudah ia kenal.
+     |
+     | Ikonnya BERTINT dan kartunya BERIKON, keduanya karena sebab yang sama
+     | seperti di layar sewa: kotak yang cuma memuat ikon font terhitung
+     | wadahKosong oleh periksa-rapi.js, karena ::before tidak terlihat
+     | olehnya — dan label terpanjangnya jauh lebih pendek daripada kartunya,
+     | jadi tanpa ikon separuh kanannya putih.
+     */
+    $html = isiRombongan(Livewire::actingAs(adminRombongan())->test(OrchaDaftarkanRombongan::class))
+        ->call('simpan')
+        ->html();
+
+    expect($html)->toContain('dk-tuntas-ikon')
+        ->toContain('<span class="dk-tuntas-pos-ikon"><i class="bi bi-people"></i></span>')
+        ->toContain('Peserta');
+
+    // Dan gayanya memang ada — kelas tanpa aturan adalah markup yang menipu.
+    $berkas = file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/pendaftaran/daftarkan.blade.php'
+    ));
+
+    // width: 100% DINYATAKAN: induknya flex, jadi tanpa itu kotak ini
+    // menyusut ke lebar isinya (terukur 394px di 1280, bukan 544px yang
+    // dijanjikan max-width) dan dua kartu angkanya bertumpuk.
+    expect($berkas)->toContain('.dk-tuntas { width: 100%; max-width: 34rem; margin: 0 auto 4px; text-align: center; }')
+        ->toContain('width: 56px; height: 56px; border-radius: 50%;')
+        ->toContain('.dk-tuntas-pos-teks { display: grid; min-width: 0; }');
+});
+
+test('kotak "Jangan kirim tautan ini" tidak pecah jadi empat kolom', function () {
+    /*
+     | .dk-kotak adalah flex, dan TIAP elemen di dalamnya jadi item
+     | tersendiri — termasuk potongan teks di antara dua elemen, yang jadi
+     | item anonim. Ditulis tanpa pembungkus, kalimat ini pecah jadi empat
+     | kolom di layar: ikon | "...Betulkan" | APP_URL | "di server Orcha...".
+     | Terpotret 23 Des 2026.
+     |
+     | Yang dijaga: seluruh kalimatnya berada DI DALAM satu <span>, sama
+     | seperti kotak is-awas di bawahnya yang memakainya sejak awal.
+     */
+    $berkas = file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/pendaftaran/daftarkan.blade.php'
+    ));
+
+    expect($berkas)->toContain('<div class="dk-kotak is-bahaya">
+                            <i class="bi bi-exclamation-octagon"></i>
+                            <span>
+                                <strong>Jangan kirim tautan ini.</strong>');
+});
+
+test('lembar serah menawarkan bantuan pembayaran, bukan cuma catat DP', function () {
+    /*
+     | Permintaan pemilik proyek 23 Des 2026: "dan bantuan pembayaran".
+     |
+     | Dua pertanyaan datang di telepon yang SAMA dengan yang mendaftarkan
+     | rombongannya: "sudah saya transfer" (catat DP) dan "bayarnya ke mana"
+     | (bantu bayar). Layar sewa sudah punya kedua jalannya; layar ini baru
+     | punya yang pertama.
+     |
+     | TAUTAN ke halaman rinciannya, bukan panel kedua yang dibangun di sini:
+     | mesin bantu bayar trip sudah lengkap di sana — transfer, DOKU, cicilan
+     | — dan salinan keduanya akan menyimpang suatu hari.
+     */
+    $html = isiRombongan(Livewire::actingAs(adminRombongan())->test(OrchaDaftarkanRombongan::class))
+        ->call('simpan')
+        ->html();
+
+    expect($html)->toContain('?bantu=1')
+        ->toContain('Bantu bayar')
+        // Yang lama tidak dicabut: keduanya dibutuhkan.
+        ->toContain('?bayar=1')
+        // Teksnya dipecah <span> sejak 23 Des 2026 — di ponsel ia berbunyi
+        // "Catat DP masuk", karena bentuk panjangnya menembus tepi kotaknya
+        // di 390px (terukur: kanan=348, kotak=334).
+        // Teksnya SATU item flex: .dsb-tombol punya gap, dan potongan teks di
+        // antara dua elemen jadi item tersendiri — tanpa pembungkus tombolnya
+        // terbaca "Catat DP  yang sudah  masuk".
+        ->toContain('<span>Catat DP<span class="d-none d-sm-inline"> yang sudah</span> masuk</span>');
+});
+
+test('angka uang di kepala lembar serah tidak pecah dua baris', function () {
+    /*
+     | Terukur 23 Des 2026 di 768 dan 1280: "Rp 31.500.000" tergambar sebagai
+     | "Rp" di baris satu dan angkanya di baris dua.
+     |
+     | Yang membacanya menduga digit yang hilang, dan di layar ini angkanya
+     | adalah seluruh tagihan satu rombongan — 42 anak, puluhan juta.
+     |
+     | TUJUH ANGKA periksa-rapi.js TIDAK menyentuh cacat ini: tidak ada yang
+     | tertimpa, tidak ada kotak kosong, tidak ada gulir mendatar. Yang
+     | menangkapnya probe tinggi baris. Karena itu penjaganya memeriksa
+     | SUMBERNYA — nowrap, dan basis kartu yang cukup lebar supaya nowrap itu
+     | tidak pernah perlu memotong.
+     */
+    $berkas = file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/pendaftaran/daftarkan.blade.php'
+    ));
+
+    test()->assertStringContainsString(
+        'font-variant-numeric: tabular-nums; white-space: nowrap;',
+        $berkas,
+        'Nilai di kartu angka harus nowrap — tanpa itu "Rp" dan angkanya terpisah baris.'
+    );
+
+    test()->assertStringContainsString(
+        'flex: 1 1 12.5rem; min-width: 0;',
+        $berkas,
+        'Basis kartunya harus cukup lebar; nowrap pada kartu sempit memotong, bukan merapikan.'
+    );
+});
+
+test('tombol di dalam kotak peringatan tidak menonjol keluar kotaknya', function () {
+    /*
+     | Terukur 23 Des 2026 di 390px: tombol "Catat DP yang sudah masuk"
+     | menonjol 14px melewati tepi kanan kotak kuningnya (kanan=348,
+     | kotak=334).
+     |
+     | Sebabnya .dk-kotak adalah flex dan anak flex memakai min-width: auto,
+     | jadi ia tidak bisa menyusut di bawah lebar isi terlebarnya — begitu
+     | sebuah tombol ditaruh di dalam kalimat, tombol itulah yang jadi lantai
+     | lebarnya.
+     |
+     | Juga tidak tersentuh tujuh angka: menonjol keluar kotak induk bukan
+     | gulir mendatar (halamannya tidak melebar) dan bukan tumpang tindih.
+     */
+    $berkas = file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/pendaftaran/daftarkan.blade.php'
+    ));
+
+    test()->assertStringContainsString(
+        '.dk-kotak > span { min-width: 0; }',
+        $berkas,
+        'Kalimat di dalam .dk-kotak harus boleh menyusut, kalau tidak tombolnya menembus tepi.'
+    );
+
+    // Dan bentuk pendeknya ada: memotong dengan ellipsis membuat tombol
+    // terbaca "Catat DP yang suda…", yang justru menahan tangan.
+    test()->assertStringContainsString(
+        '<span>Catat DP<span class="d-none d-sm-inline"> yang sudah</span> masuk</span>',
+        $berkas,
+        'Tombol terpanjang butuh bentuk pendek di ponsel, dan teksnya satu item flex.'
+    );
+});

@@ -1,0 +1,164 @@
+<?php
+
+/*
+ | ALAT UKUR, bukan penjaga: ia menulis tangkapan HTML lembar serah terima
+ | "Rombongan terdaftar" ke public/pratinjau supaya bisa dipotret dan DIUKUR.
+ | Tanpa PRATINJAU=1 ia dilewati.
+ |
+ |   npm run build                                        # DULU, baru tangkapannya
+ |   PRATINJAU=1 php artisan test --filter=PratinjauDaftarkanHasil
+ |   tests/browser/ukur-pratinjau.sh daftarkan-hasil-siap daftarkan-hasil-lokal
+ |
+ | Lembar serahnya hanya muncul SESUDAH sebuah perbuatan (simpan), jadi tidak
+ | ada URL yang merendernya — isinya ditukar ke dalam halaman penuh dengan
+ | pola yang sama seperti PratinjauSewaBayarTest. Batasnya juga sama: karena
+ | tag akar beserta wire:snapshot-nya milik keadaan SEBELUM simpan, berkas
+ | ini sah untuk mengukur TATA LETAK dan tidak sah untuk menjawab "apakah
+ | medan ini tergambar terisi".
+ |
+ | TIRUAN HTTP-nya DISALIN ke sini, tidak diambil lewat require_once dari
+ | OrchaDaftarkanRombonganTest. Itu sudah dicoba dan gagal diam-diam: fungsi
+ | biasa (adminRombongan, isiRombongan) memang ikut terbawa, tetapi beforeEach
+ | Pest TERIKAT pada berkas yang memanggilnya — jadi Http::fake dan
+ | config('orcha.url') tidak pernah terpasang di berkas ini. Akibatnya simpan
+ | gagal TANPA galat validasi (assertHasNoErrors tetap hijau), $hasil tetap
+ | kosong, dan tangkapannya berisi FORMULIR — sementara penegasan
+ | toContain('Rombongan terdaftar') tetap lolos karena kalimat itu juga ada
+ | di komentar CSS yang ikut terender. Salah-lulus, persis jenis yang paling
+ | mahal. Karena itu jarumnya kini '>Salin tautan<': markup, bukan komentar.
+ */
+
+use App\Livewire\Pages\Admin\Orcha\Pendaftaran\OrchaDaftarkanRombongan;
+use App\Models\EmployeeDetail;
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\User;
+use Illuminate\Support\Facades\Http;
+use Livewire\Livewire;
+
+function adminPratinjauRombongan(): User
+{
+    $role = Role::create(['name' => 'uji-pratinjau-romb-'.uniqid(), 'description' => 'Peran uji pratinjau']);
+
+    $role->permissions()->attach(Permission::firstOrCreate(
+        ['name' => 'akses_orcha'],
+        ['display_name' => 'akses_orcha', 'group' => 'orcha', 'description' => 'uji']
+    )->id);
+
+    $user = User::factory()->create(['role_id' => $role->id]);
+
+    EmployeeDetail::create([
+        'user_id' => $user->id, 'jabatan' => 'Admin Uji', 'nomor_rekening' => '1234567890',
+        'tanggal_lahir' => '1995-01-01', 'phone' => '081234567890', 'alamat' => 'Yogyakarta',
+    ]);
+
+    return $user->fresh();
+}
+
+beforeEach(function () {
+    config()->set('orcha.url', 'https://orcha.test/api/v1');
+    config()->set('orcha.kunci', 'kunci-uji');
+    cache()->forget('orcha.rujukan');
+    cache()->forget('orcha.rab.siap-pendaftaran');
+
+    Http::fake(function ($permintaan) {
+        if (str_contains($permintaan->url(), '/rab/siap-pendaftaran')) {
+            return Http::response(['data' => []]);
+        }
+
+        if (str_contains($permintaan->url(), '/pelanggan')) {
+            return Http::response(['data' => [], 'meta' => []]);
+        }
+
+        if (str_contains($permintaan->url(), '/pendaftaran') && $permintaan->method() === 'POST') {
+            return Http::response(['data' => [
+                'id' => 12, 'kode' => 'OT-2312-WRZXE8', 'nama' => 'Panitia SMA 3 Yogyakarta',
+                'whatsapp' => '081234567890', 'jumlah_peserta' => 42,
+                'paket' => ['id' => 5, 'nama' => 'Study Tour SMA 3 — Bali 4H3M', 'titik_jemput' => []],
+                'keuntungan' => ['omzet' => 31500000],
+                'tautan_kesehatan' => config('uji.tautan_kesehatan',
+                    'https://orchajourney.com/riwayat-kesehatan?kode=OT-2312-WRZXE8'),
+            ]], 201);
+        }
+
+        return Http::response(['data' => [
+            'status_pendaftaran' => ['baru' => 'Baru'],
+            'paket_wisata' => [
+                ['id' => 5, 'nama' => 'Study Tour SMA 3 — Bali 4H3M', 'kategori' => 'study_tour',
+                    'tanggal_berangkat' => now()->addDays(30)->toDateString()],
+                ['id' => 6, 'nama' => 'Open Trip Banyuwangi', 'kategori' => 'open_trip',
+                    'tanggal_berangkat' => now()->addDays(10)->toDateString()],
+                ['id' => 7, 'nama' => 'Private Trip Premium', 'kategori' => 'private_trip',
+                    'tanggal_berangkat' => null],
+            ],
+        ]]);
+    });
+});
+
+test('tulis pratinjau lembar serah Rombongan terdaftar', function (string $nama, bool $lokal) {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    /*
+     | Dua keadaan, dan keduanya perlu diukur:
+     |  - 'siap'  : tautannya alamat publik, pita merah tidak terbit;
+     |  - 'lokal' : tautannya menunjuk 127.0.0.1, pita merah TERBIT — pita
+     |              itulah yang 23 Des 2026 terpotret pecah jadi empat kolom.
+     */
+    config()->set('uji.tautan_kesehatan', $lokal
+        ? 'http://127.0.0.1:8001/riwayat-kesehatan?kode=OT-2312-WRZXE8'
+        : 'https://orchajourney.com/riwayat-kesehatan?kode=OT-2312-WRZXE8');
+
+    $penuh = $this->actingAs(adminPratinjauRombongan())
+        ->get('/admin/orcha/pendaftaran/daftarkan')->assertOk()->getContent();
+
+    // Tanpa ini Alpine tidak jalan di peramban dan seluruh x-cloak tetap
+    // tersembunyi — halamannya melaporkan tujuh angka yang kelihatan sah.
+    expect($penuh)->toContain('livewire.js');
+
+    $tertutup = Livewire::actingAs(adminPratinjauRombongan())
+        ->test(OrchaDaftarkanRombongan::class)->html();
+
+    $terbuka = Livewire::actingAs(adminPratinjauRombongan())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('tanpaRab', true)
+        ->set('paketId', '5')
+        ->set('nama', 'Panitia SMA 3 Yogyakarta')
+        ->set('whatsapp', '081234567890')
+        ->set('jumlahPeserta', 3)
+        ->set('peserta', [
+            ['nama' => 'Budi', 'titik_jemput' => 'Sekolah'],
+            ['nama' => 'Sari', 'titik_jemput' => 'Sekolah'],
+            ['nama' => 'Rian', 'titik_jemput' => 'Sekolah'],
+        ])
+        ->call('simpan')
+        ->html();
+
+    // Jarum MARKUP, bukan kalimat yang juga ada di komentar CSS.
+    expect($terbuka)->toContain('>Salin tautan<');
+
+    $isi = fn (string $html) => substr(trim($html), strpos(trim($html), '>') + 1, -strlen('</div>'));
+
+    $sebelum = $isi($tertutup);
+    expect(substr_count($penuh, $sebelum))->toBe(1);
+
+    $halaman = str_replace($sebelum, $isi($terbuka), $penuh);
+    expect($halaman)->toContain('>Salin tautan<');
+
+    $dir = public_path('pratinjau');
+    is_dir($dir) || mkdir($dir, 0775, true);
+
+    $berkas = $dir.'/daftarkan-hasil-'.$nama.'.html';
+
+    file_put_contents($berkas, str_replace(
+        'http://localhost/',
+        rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
+        $halaman
+    ));
+
+    expect(filesize($berkas))->toBeGreaterThan(20000);
+})->with([
+    'tautan publik' => ['siap', false],
+    'tautan mesin lokal' => ['lokal', true],
+]);

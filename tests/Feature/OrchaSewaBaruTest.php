@@ -2652,7 +2652,7 @@ test('dua kartu angka di kepala "Penyewaan tercatat" tidak separuh kosong', func
     ));
 
     expect($berkas)->toContain('.sw-baru .sw-tuntas-pos {
-            flex: 1 1 11rem; min-width: 0;
+            flex: 1 1 12.5rem; min-width: 0;
             display: flex; align-items: center; gap: 10px;')
         ->toContain('.sw-baru .sw-tuntas-pos-ikon {
             display: inline-flex; align-items: center; justify-content: center;

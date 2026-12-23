@@ -146,7 +146,7 @@ Catat Sewa Kendaraan || lemon
          | .sw-tuntas-ikon, dan sudah pernah menggigit di situ.
          */
         .sw-baru .sw-tuntas-pos {
-            flex: 1 1 11rem; min-width: 0;
+            flex: 1 1 12.5rem; min-width: 0;
             display: flex; align-items: center; gap: 10px;
             padding: 10px 14px; border: 1px solid var(--dsb-tepi); border-radius: 12px;
             background: #fcfdff; text-align: left;
@@ -163,9 +163,19 @@ Catat Sewa Kendaraan || lemon
             display: block; font-size: .7rem; font-weight: 800;
             letter-spacing: .06em; text-transform: uppercase; color: var(--dsb-redup);
         }
+        /* nowrap, dan basis kartunya dinaikkan supaya nowrap itu tidak pernah
+           perlu memotong apa pun.
+
+           Lahir di layar Daftarkan Rombongan 23 Des 2026 — kartu berbentuk
+           sama persis dengan yang ini, dan di sana "Rp 31.500.000" terpotret
+           pecah jadi "Rp" di baris satu dan angkanya di baris dua. Di layar
+           ini contoh ujinya kebetulan pendek (Rp 500.000), jadi cacatnya belum
+           pernah terlihat — tapi sewa bulanan dan rombongan besar memakai
+           kartu yang sama. Diperbaiki di kedua layar sekaligus supaya yang
+           satu tidak menyimpang dari yang lain. */
         .sw-baru .sw-tuntas-pos-nilai {
             display: block; margin-top: 2px; font-size: .98rem; font-weight: 800;
-            font-variant-numeric: tabular-nums;
+            font-variant-numeric: tabular-nums; white-space: nowrap;
         }
 
         /* ===== Panel perkiraan biaya =====

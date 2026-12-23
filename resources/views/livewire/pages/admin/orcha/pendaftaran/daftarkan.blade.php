@@ -41,6 +41,17 @@ Daftarkan Rombongan || lemon
             font-size: .85rem; line-height: 1.6; color: var(--dsb-tinta);
         }
         .dk-kotak > i.bi { font-size: 1rem; line-height: 1.5; flex-shrink: 0; }
+        /* min-width: 0 pada kalimatnya.
+
+           .dk-kotak adalah flex, dan anak flex memakai min-width: auto — jadi
+           ia TIDAK bisa menyusut di bawah lebar isi terlebarnya. Begitu sebuah
+           tombol ditaruh di dalam kalimat, tombol itulah yang menjadi lantai
+           lebarnya: terukur 23 Des 2026 di 390px, tombol "Catat DP yang sudah
+           masuk" menonjol 14px melewati tepi kotak kuningnya.
+
+           Tidak tersentuh tujuh angka — menonjol keluar kotak induk bukan
+           gulir mendatar dan bukan tumpang tindih. */
+        .dk-kotak > span { min-width: 0; }
         /* Ikon yang ikut mengalir di dalam kalimat — lihat catatan di kotak draf. */
         .dk-kotak-ikon { margin-right: 6px; }
         .dk-kotak.is-awas { background: #fffbeb; border-color: #fde68a; color: #92400e; }
@@ -172,6 +183,99 @@ Daftarkan Rombongan || lemon
             border: 1px solid #bbf7d0;
             border-radius: 1rem;
         }
+
+        /* ===== Kepala "Rombongan terdaftar" — seragam dengan Catat Sewa =====
+
+           Pola yang sama persis dengan .sw-tuntas di layar sewa: satu kolom di
+           tengah, lebarnya dibatasi supaya kalimatnya tidak terbentang selebar
+           layar 1920. Permintaan pemilik proyek 23 Des 2026, dan sebabnya
+           terbaca sekali pakai: kedua layar menjawab pertanyaan yang sama —
+           pesanannya jadi, inilah kodenya, inilah angkanya. */
+        /* width: 100% DINYATAKAN, tidak dibiarkan ke bawaan.
+
+           Induknya (.dk-kartu) adalah flex, jadi anak flex ini menyusut ke
+           lebar ISINYA — terukur 394px di layar 1280, bukan 544px yang
+           dijanjikan max-width. Akibatnya dua kartu angka tidak muat
+           bersebelahan dan bertumpuk, masing-masing selebar penuh dengan
+           separuh kanan putih. Terukur 23 Des 2026. */
+        .dk-tuntas { width: 100%; max-width: 34rem; margin: 0 auto 4px; text-align: center; }
+        /* Diameter tetap, dan bertint. Tanpa latar, kotaknya tidak memuat teks,
+           gambar, latar, maupun garis menurut periksa-rapi.js — ikon font
+           digambar lewat ::before, yang tidak terlihat oleh alat ukur mana pun —
+           jadi ia terhitung wadahKosong. Sudah menggigit di layar sewa. */
+        .dk-tuntas-ikon {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 56px; height: 56px; border-radius: 50%;
+            background: #dcfce7; color: #15803d; font-size: 1.75rem; line-height: 1;
+        }
+        .dk-tuntas-judul { margin: 12px 0 4px; font-size: 1.05rem; font-weight: 800; }
+        .dk-tuntas-ket { margin: 0; font-size: .88rem; color: var(--dsb-redup); }
+        .dk-tuntas-angka {
+            display: flex; flex-wrap: wrap; justify-content: center; gap: 10px;
+            margin-top: 16px;
+        }
+        /* Ikon SEBARIS dengan teksnya, bukan ditumpuk: label terpanjangnya
+           ("Total tagihan") jauh lebih pendek daripada kartunya, dan tanpa ikon
+           separuh kanan tiap kartu putih. */
+        .dk-tuntas-pos {
+            flex: 1 1 12.5rem; min-width: 0;
+            display: flex; align-items: center; gap: 10px;
+            padding: 10px 14px; border: 1px solid var(--dsb-tepi); border-radius: 12px;
+            background: #fcfdff; text-align: left;
+        }
+        .dk-tuntas-pos-ikon {
+            display: inline-flex; align-items: center; justify-content: center;
+            flex: 0 0 auto; width: 36px; height: 36px; border-radius: 10px;
+            background: #eff6ff; color: #1d4ed8; font-size: 1rem; line-height: 1;
+        }
+        /* min-width: 0 — tanpa ini anak flex memakai min-content dan angka
+           terpanjang mendorong kartunya melewati tepi barisnya. */
+        .dk-tuntas-pos-teks { display: grid; min-width: 0; }
+        .dk-tuntas-pos-label {
+            font-size: .7rem; font-weight: 800; letter-spacing: .06em;
+            text-transform: uppercase; color: var(--dsb-redup);
+        }
+        /* nowrap, dan basis kartunya dinaikkan supaya nowrap itu tidak pernah
+           perlu memotong apa pun.
+
+           Terukur 23 Des 2026 di 768 dan 1280: "Rp 31.500.000" pecah jadi "Rp"
+           di baris satu dan angkanya di baris dua. Yang membacanya menduga
+           digit yang hilang lalu memakainya untuk memutuskan — dan di layar
+           ini angkanya adalah seluruh tagihan satu rombongan.
+
+           Tujuh angka periksa-rapi.js TIDAK menyentuh ini: tidak ada yang
+           tertimpa, tidak ada yang kosong, tidak ada gulir. Yang
+           menangkapnya probe tinggi baris. */
+        .dk-tuntas-pos-nilai {
+            margin-top: 2px; font-size: .98rem; font-weight: 800;
+            font-variant-numeric: tabular-nums; white-space: nowrap;
+        }
+        /* Dua tombol sebaris, membungkus di ponsel. Tanpa flex keduanya
+           bertumpuk sebagai elemen sebaris dan jaraknya hilang. */
+        .dk-tuntas-aksi { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+
+        /* ===== Lembar serah: kode di kiri, tautan di kanan =====
+
+           Sebelumnya bertumpuk satu kolom, dan separuh kanan kartunya kosong di
+           meja — kode pemesanan cuma 13 huruf. Yang mengisinya pekerjaan yang
+           memang dilakukan di sini: keduanya disalin.
+
+           align-content: space-between — tombol salin kedua kolom berjajar di
+           dasar yang sama walau tautannya membungkus dua baris sementara
+           kodenya satu. */
+        .dk-serah { display: grid; gap: 14px; }
+        @media (min-width: 768px) {
+            .dk-serah { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+        }
+        .dk-serah-pos {
+            display: grid; gap: 6px; align-content: space-between;
+            justify-items: start; min-width: 0;
+        }
+        .dk-serah-label { font-size: .78rem; color: var(--dsb-redup); }
+        .dk-serah-tautan {
+            font-size: .82rem; line-height: 1.5; overflow-wrap: anywhere; min-width: 0;
+        }
+        .dk-serah-salin { margin-top: 4px; }
 
         /* Kode pemesanannya dibuat besar dan berjarak huruf: ia dibacakan lewat
            telepon dan disalin dengan mata, bukan diklik. */
@@ -642,14 +746,48 @@ Daftarkan Rombongan || lemon
 
             <div class="dsb-rak dsb-bagian">
                 <div class="dsb-kartu k-12 dk-kartu">
-                    <div class="dsb-kartu-kepala dk-kepala">
-                        <div class="dsb-kartu-kepala-kiri">
-                            <span class="dsb-ikon is-kecil" style="--c: #16a34a"><i class="bi bi-check2-circle"></i></span>
-                            <div>
-                                <h2 class="dsb-kartu-judul">Rombongan terdaftar</h2>
-                                <span class="dsb-kartu-sub">{{ $hasil['nama'] ?? '' }} · {{ $hasil['jumlah_peserta'] ?? 0 }} peserta ·
-                                {{ $hasil['paket']['nama'] ?? '—' }}</span>
+                    {{-- Kepalanya SERAGAM dengan "Penyewaan tercatat" di Catat Sewa.
+
+                         Permintaan pemilik proyek 23 Des 2026: "buat seperti sewa
+                         kendaraan supaya seragam". Keduanya menjawab pertanyaan yang
+                         sama — pesanannya jadi, inilah kodenya, dan inilah angkanya —
+                         jadi bentuk yang berbeda memaksa admin membaca ulang tata
+                         letak yang sebenarnya sudah ia kenal.
+
+                         Dua kartu angka BERIKON, dan ikonnya sebaris: label
+                         terpanjangnya jauh lebih pendek daripada kartunya, dan tanpa
+                         ikon separuh kanan tiap kartu putih. Bertint, bukan ikon
+                         telanjang — kotak yang cuma memuat ikon font terhitung
+                         wadahKosong oleh periksa-rapi.js karena ::before tidak
+                         terlihat olehnya. --}}
+                    @php
+                        $totalTagihan = $hasil['keuntungan']['omzet'] ?? null;
+                    @endphp
+                    <div class="dk-tuntas">
+                        <div class="dk-tuntas-ikon"><i class="bi bi-check2-circle"></i></div>
+                        <h2 class="dk-tuntas-judul">Rombongan terdaftar</h2>
+                        <p class="dk-tuntas-ket">
+                            {{ $hasil['nama'] ?? '' }} — {{ $hasil['paket']['nama'] ?? 'paket belum disebut' }}.
+                        </p>
+
+                        <div class="dk-tuntas-angka">
+                            <div class="dk-tuntas-pos">
+                                <span class="dk-tuntas-pos-ikon"><i class="bi bi-people"></i></span>
+                                <span class="dk-tuntas-pos-teks">
+                                    <span class="dk-tuntas-pos-label">Peserta</span>
+                                    <span class="dk-tuntas-pos-nilai">{{ (int) ($hasil['jumlah_peserta'] ?? 0) }} orang</span>
+                                </span>
                             </div>
+
+                            @if ($totalTagihan)
+                                <div class="dk-tuntas-pos">
+                                    <span class="dk-tuntas-pos-ikon"><i class="bi bi-cash-stack"></i></span>
+                                    <span class="dk-tuntas-pos-teks">
+                                        <span class="dk-tuntas-pos-label">Total tagihan</span>
+                                        <span class="dk-tuntas-pos-nilai">Rp {{ number_format((float) $totalTagihan, 0, ',', '.') }}</span>
+                                    </span>
+                                </div>
+                            @endif
                         </div>
                     </div>
 
@@ -695,13 +833,45 @@ Daftarkan Rombongan || lemon
                         </div>
                     @endif
 
-                    <div class="orcha-serah p-3 p-lg-4 mb-3">
-                        <div class="text-muted small mb-1">Kode pemesanan</div>
-                        <div class="orcha-kode-serah mb-3">{{ $kode }}</div>
+                    {{-- Dua kolom, dan masing-masing punya tombol salinnya.
 
-                        <div class="text-muted small mb-1">Tautan riwayat kesehatan</div>
-                        <div class="small text-break">
-                            <a href="{{ $tautan }}" target="_blank" rel="noopener">{{ $tautan }}</a>
+                         Sebelumnya kode dan tautan bertumpuk di satu kolom, dan
+                         separuh kanan kartunya kosong di meja — kode pemesanan
+                         cuma 13 huruf. Yang mengisi ruang itu BUKAN pelebaran
+                         hurufnya melainkan pekerjaan yang memang dilakukan di
+                         sini: keduanya disalin, satu ke WhatsApp dan satu ke
+                         percakapan panitia.
+
+                         Teks tombolnya TETAP saat ditekan, cuma ikonnya yang
+                         berubah jadi centang. Teks yang berganti jadi "Tersalin"
+                         mengubah lebar tombolnya dan mendorong isinya — persis
+                         yang dilaporkan di layar sewa ("tulisan salin nya kenapa
+                         jadi turun ke bawah?"). --}}
+                    <div class="orcha-serah dk-serah p-3 p-lg-4 mb-3">
+                        <div class="dk-serah-pos">
+                            <span class="dk-serah-label">Kode pemesanan</span>
+                            <div class="orcha-kode-serah">{{ $kode }}</div>
+                            <button type="button" class="dsb-tombol is-lembut dk-serah-salin"
+                                x-data="{ oke: false }"
+                                x-on:click="navigator.clipboard.writeText($el.dataset.teks)
+                                    .then(() => { oke = true; setTimeout(() => oke = false, 1600) })"
+                                data-teks="{{ $kode }}">
+                                <i class="bi" x-bind:class="oke ? 'bi-check2' : 'bi-clipboard'"></i>
+                                <span>Salin kode</span>
+                            </button>
+                        </div>
+
+                        <div class="dk-serah-pos">
+                            <span class="dk-serah-label">Tautan riwayat kesehatan</span>
+                            <a class="dk-serah-tautan" href="{{ $tautan }}" target="_blank" rel="noopener">{{ $tautan }}</a>
+                            <button type="button" class="dsb-tombol is-lembut dk-serah-salin"
+                                x-data="{ oke: false }"
+                                x-on:click="navigator.clipboard.writeText($el.dataset.teks)
+                                    .then(() => { oke = true; setTimeout(() => oke = false, 1600) })"
+                                data-teks="{{ $tautan }}">
+                                <i class="bi" x-bind:class="oke ? 'bi-check2' : 'bi-clipboard'"></i>
+                                <span>Salin tautan</span>
+                            </button>
                         </div>
                     </div>
 
@@ -716,12 +886,23 @@ Daftarkan Rombongan || lemon
                          Kegagalannya baru ketahuan lewat keluhan, dan yang
                          menanggung malunya panitia yang menyebarkannya. --}}
                     @if (\Illuminate\Support\Str::contains($tautan, ['localhost', '127.0.0.1', '://0.0.0.0']))
+                        {{-- Seluruh kalimatnya DI DALAM satu <span>.
+
+                             .dk-kotak adalah flex, dan tiap elemen di dalamnya jadi
+                             item tersendiri — termasuk potongan teks di antara dua
+                             elemen, yang jadi item anonim. Ditulis tanpa pembungkus,
+                             kalimat ini pecah jadi empat kolom: ikon | "...Betulkan"
+                             | APP_URL | "di server Orcha...". Terpotret 23 Des 2026.
+                             Kotak is-awas di bawah sudah memakai <span> sejak awal;
+                             yang ini terlewat. --}}
                         <div class="dk-kotak is-bahaya">
                             <i class="bi bi-exclamation-octagon"></i>
-                            <strong>Jangan kirim tautan ini.</strong>
-                            Alamatnya menunjuk mesin lokal, bukan alamat publik Orcha —
-                            tidak akan bisa dibuka siapa pun. Betulkan <code>APP_URL</code>
-                            di server Orcha lebih dulu, lalu buka ulang halaman ini.
+                            <span>
+                                <strong>Jangan kirim tautan ini.</strong>
+                                Alamatnya menunjuk mesin lokal, bukan alamat publik Orcha —
+                                tidak akan bisa dibuka siapa pun. Betulkan <code>APP_URL</code>
+                                di server Orcha lebih dulu, lalu buka ulang halaman ini.
+                            </span>
                         </div>
                     @endif
 
@@ -752,11 +933,42 @@ Daftarkan Rombongan || lemon
 
                                  ?bayar=1 membuka formulirnya sekalian, dengan
                                  jenis dan nominalnya terisi dari tagihan. --}}
-                            <span class="d-block mt-2">
+                            {{-- DUA jalan, dan keduanya dibutuhkan di telepon yang sama.
+
+                                 "Catat DP" untuk uang yang SUDAH masuk — study tour
+                                 kerap mentransfer sebelum admin menutup layar ini.
+                                 "Bantu bayar" untuk yang BELUM: ia menjawab "bayarnya
+                                 ke mana", dan itu pertanyaan berikutnya yang pasti
+                                 datang. Permintaan pemilik proyek 23 Des 2026 — layar
+                                 sewa sudah punya jalannya, layar ini belum.
+
+                                 Keduanya TAUTAN ke halaman rinciannya, bukan panel
+                                 kedua yang dibangun di sini: mesin bantu bayar trip
+                                 sudah lengkap di sana (transfer, DOKU, cicilan), dan
+                                 salinan keduanya akan menyimpang suatu hari. --}}
+                            <span class="dk-tuntas-aksi">
                                 <a href="{{ route('admin.orcha.pendaftaran.detail', $hasil['id'] ?? '') }}?bayar=1"
                                     class="dsb-tombol is-awas">
                                     <i class="bi bi-cash-coin"></i>
-                                    Catat DP yang sudah masuk
+                                    {{-- Bentuk pendek di ponsel. Memotongnya dengan
+                                         ellipsis membuat tombol terbaca "Catat DP yang
+                                         suda…", yang justru menahan tangan. --}}
+                                    {{-- SATU item, bukan tiga.
+
+                                         .dsb-tombol adalah flex dengan gap, dan tiap
+                                         potongan teks di antara dua elemen jadi item
+                                         tersendiri — jadi gap-nya ikut disisipkan di
+                                         kedua sisi <span>, dan tombolnya terbaca
+                                         "Catat DP  yang sudah  masuk". Terpotret
+                                         23 Des 2026. Sama sebabnya dengan kotak
+                                         "Jangan kirim tautan ini" di atas. --}}
+                                    <span>Catat DP<span class="d-none d-sm-inline"> yang sudah</span> masuk</span>
+                                </a>
+
+                                <a href="{{ route('admin.orcha.pendaftaran.detail', $hasil['id'] ?? '') }}?bantu=1"
+                                    class="dsb-tombol is-lembut">
+                                    <i class="bi bi-wallet2"></i>
+                                    <span>Bantu bayar</span>
                                 </a>
                             </span>
                         </span>

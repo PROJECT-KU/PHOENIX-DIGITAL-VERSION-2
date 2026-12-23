@@ -155,11 +155,28 @@ class OrchaPendaftaranDetail extends Component
      */
     private bool $mintaTagihanDoku = false;
 
+    /**
+     * Panel bantu bayar diminta terbuka lewat ?bantu=1.
+     *
+     * Dipakai lembar serah terima di Daftarkan Rombongan, sepadan dengan
+     * tombol "Bantu bayar" di layar sewa: pertanyaan "bayarnya ke mana"
+     * datang di telepon yang SAMA dengan yang mendaftarkan rombongannya, dan
+     * sebelum ini menjawabnya berarti mencari pendaftaran yang baru saja
+     * dibuat di daftar, membukanya, membuka tab Uang, lalu menekan satu
+     * tombol lagi.
+     *
+     * Sengaja TIDAK publik, alasannya sama dengan $mintaFormulirBayar:
+     * dijadikan properti Livewire ia bertahan, dan panelnya terbuka sendiri
+     * lagi tiap kali admin menutupnya.
+     */
+    private bool $mintaBantuBayar = false;
+
     public function mount(int $pendaftaran): void
     {
         $this->pendaftaranId = $pendaftaran;
         $this->kosongkanBayar();
         $this->mintaFormulirBayar = request()->boolean('bayar');
+        $this->mintaBantuBayar = request()->boolean('bantu');
         $this->mintaTagihanDoku = true;
     }
 
@@ -1839,6 +1856,17 @@ class OrchaPendaftaranDetail extends Component
         if ($this->mintaFormulirBayar) {
             $this->mintaFormulirBayar = false;
             $this->bukaFormulirBayar();
+        }
+
+        /*
+         | Juga DI SINI dan bukan di mount(), karena bukaBantuBayar() membaca
+         | tagihan.jenis_disarankan dari $this->data. Dipanggil di mount, ia
+         | selalu jatuh ke 'dp' — termasuk untuk rombongan yang DP-nya sudah
+         | masuk, yang seharusnya ditagih pelunasan.
+         */
+        if ($this->mintaBantuBayar) {
+            $this->mintaBantuBayar = false;
+            $this->bukaBantuBayar();
         }
 
         /*
