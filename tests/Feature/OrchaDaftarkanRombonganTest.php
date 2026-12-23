@@ -971,10 +971,19 @@ test('kotak "Jangan kirim tautan ini" tidak pecah jadi empat kolom', function ()
         'views/livewire/pages/admin/orcha/pendaftaran/daftarkan.blade.php'
     ));
 
-    expect($berkas)->toContain('<div class="dk-kotak is-bahaya">
-                            <i class="bi bi-exclamation-octagon"></i>
-                            <span>
-                                <strong>Jangan kirim tautan ini</strong>');
+    // Dicocokkan TANPA mengunci indentasinya: uji yang merah cuma karena
+    // berkasnya digeser empat spasi mengajari orang untuk tidak merapikan
+    // struktur. Sudah terjadi 23 Des 2026, saat kotak ini masuk .dk-pita-rak.
+    // Yang dijaga tetap sama: ikon, lalu <span>, lalu kalimatnya — tanpa satu
+    // pun elemen atau potongan teks lain di antaranya.
+    expect($berkas)->toMatch(
+        '/<div class="dk-kotak is-bahaya">\s*'
+        .'<i class="bi bi-exclamation-octagon"><\/i>\s*'
+        .'<span>\s*'
+        .'<strong>Jangan kirim tautan ini<\/strong>/',
+        'kalimat "Jangan kirim tautan ini" tidak lagi utuh di dalam satu <span> — '
+        .'tiap potongan teks di antara dua elemen jadi kolom flex tersendiri'
+    );
 });
 
 /**

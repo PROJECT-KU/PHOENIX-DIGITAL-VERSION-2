@@ -3182,3 +3182,81 @@ dikembalikan ke dalam `<span>` kalimatnya (merah, 8 asersi). Dipulihkan +
 `view:clear`, hijau lagi 4/4, 32 asersi.
 
 Tujuh angka: **30× BERSIH** (sepuluh pratinjau × 390/768/1280).
+
+## Dua peringatan BERSEBELAHAN — dan lubang yang pindah tempat tetap lubang (23 Des 2026)
+
+"masih belum rapi masih ada space kosong mungkin bisa di buat bersebelahan
+jika ada 2 alert."
+
+Putaran sebelumnya membuat tiap pita menyempit mengikuti kalimatnya
+(`width: fit-content`). Itu memang menutup kuning kosong **di dalam** pitanya
+— dan memindahkan lubangnya keluar: pita 737px di dalam lajur 1020px
+menyisakan **283px putih** di kanannya, dua kali untuk dua pita bertumpuk.
+Pemilik proyek melihatnya dalam satu putaran. Pelajarannya tiga kata: lubang
+yang pindah tempat tetap lubang, dan yang mengisinya bukan pelebaran pitanya
+melainkan **isi kedua**.
+
+### `.dk-pita-rak`
+
+`repeat(auto-fit, minmax(min(340px, 100%), 1fr))`. auto-fit yang memutuskan,
+bukan jumlah yang diketik: satu pita → satu lajur penuh, dua pita → dua lajur
+sejajar, dan di bawah 340px per lajur keduanya kembali bertumpuk tanpa satu
+pun media query. `min(340px, 100%)`, bukan `340px` telanjang — lantai mutlak
+meluber keluar kartu 277px di ponsel; sebab yang sama sudah tercatat di
+`.dk-rab-baris`.
+
+Di dalam rak, pitanya melepas `fit-content` dan langit-langit 78ch-nya: yang
+membatasi lebar bacanya sekarang lajur itu sendiri. Tingginya disamakan
+(`height: 100%`) supaya dua pita bersebelahan berakhir di garis yang sama
+walau barisnya tidak sama banyak — bentuk yang sama dengan dua kartu serah
+hijau tepat di atasnya.
+
+### Bentuk tombol ditentukan lebar LAJUR, bukan lebar jendela
+
+Percobaan pertama memakai `:not(:only-child)` telanjang: "kalau pitanya
+berbagi rak, tumpuk tombolnya". Salah di 1280 — raknya 830px, kedua pitanya
+belum muat bersebelahan jadi bertumpuk **selebar penuh**, tapi tombolnya tetap
+dipaksa turun seolah lajurnya sempit.
+
+Yang menentukan lebar lajur cuma dua hal, dan keduanya milik rak:
+
+```
+satu pita -> lajur = lebar rak
+dua pita  -> lajur = (lebar rak - 12) / 2, terbentuk sejak rak 692px
+```
+
+Jadi raknya dijadikan `container-type: inline-size` dan ambangnya dinyatakan
+sebagai kueri wadah: `@container (max-width: 575.98px)` untuk lajur sempit apa
+pun sebabnya, dan `@container (min-width: 692px) and (max-width: 1163.98px)`
+untuk dua pita yang berbagi lajur separuh. Media query jendela 390px tetap
+berdiri sebagai jaring pengaman untuk pita bertombol di LUAR rak.
+
+### Pita RAB: tuntunannya jadi tombol
+
+"Tautkan dari halaman detailnya" diganti tombol **Tautkan ke RAB** yang
+membawanya ke sana. Dua hal sekaligus: ia mengisi sisi kanan pita yang
+sebelumnya kosong, dan kalimat yang menyuruh orang pergi ke suatu tempat tanpa
+memberi jalannya adalah pekerjaan yang ditinggalkan setengah — admin harus
+mengingat nama rombongannya, kembali ke daftar, dan mencarinya. Bukan tombol
+mati: pemilih "Ambil dari RAB" memang berdiri di halaman rincian itu.
+
+### Terukur
+
+```
+1470  rak1 1020 (satu pita, tombol sebaris)   rak2 504+504 bersebelahan bedaTinggi=0 sisaKananRak=0
+1280  rak1  830                               rak2 409+409 bersebelahan bedaTinggi=0 sisaKananRak=0
+1024  rak1  881                               rak2 435+435 bersebelahan bedaTinggi=0 sisaKananRak=0
+ 768  rak1  645                               rak2 645 bertumpuk, tombol TETAP sebaris
+ 575  rak1  457 (tombol turun penuh)          rak2 457 bertumpuk
+ 390  rak1  277 (tombol turun penuh)          rak2 277 bertumpuk
+```
+
+`sisaKananTombol=1` dan `ikonSebarisKalimat=ya` di keenam lebar.
+
+Penjaganya `OrchaDaftarkanTataLetakTest` butir kelima. Dua mutasi dijalankan
+dan dua-duanya mati: lantai lajur dijadikan mutlak (`minmax(340px, 1fr)` →
+merah, 3 asersi) dan pita di dalam rak dibiarkan menyempit lagi (`width: auto;
+max-width: none` dicabut → merah, 5 asersi). Dipulihkan + `view:clear`, hijau
+5/5, 44 asersi.
+
+Tujuh angka: **30× BERSIH** (sepuluh pratinjau × 390/768/1280).

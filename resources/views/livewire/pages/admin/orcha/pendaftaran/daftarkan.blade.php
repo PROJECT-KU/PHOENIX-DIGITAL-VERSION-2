@@ -832,6 +832,44 @@ Daftarkan Rombongan || lemon
            membungkus lebih awal, dan tumpukannya tetap rata. Pita bertumpuk
            yang lebarnya berbeda-beda terbaca sebagai tangga, bukan daftar. */
         .dk-kotak { width: fit-content; max-width: min(100%, calc(78ch + 69px)); }
+        /* ===== Rak pita: DUA peringatan bersebelahan, SATU peringatan penuh =====
+
+           Permintaan pemilik proyek 23 Des 2026: "masih ada space kosong
+           mungkin bisa di buat bersebelahan jika ada 2 alert".
+
+           Sebelum ini tiap pita menyempit mengikuti kalimatnya (width:
+           fit-content), dan itu memang menutup kuning kosong DI DALAM pitanya
+           — tapi memindahkan lubangnya keluar: pita 737px di dalam lajur
+           1020px menyisakan 283px putih di kanannya, dan dua pita bertumpuk
+           menyisakannya dua kali. Lubang yang pindah tempat tetap lubang;
+           sudah dua kali begitu di layar ini.
+
+           Yang mengisinya bukan pelebaran pitanya melainkan pita KEDUA, dan
+           kalau cuma ada satu ia memakai lajurnya sendiri. auto-fit yang
+           memutuskan, bukan jumlah yang diketik: satu pita -> satu lajur
+           penuh, dua pita -> dua lajur sejajar, dan di bawah 420px per lajur
+           keduanya kembali bertumpuk tanpa satu pun media query.
+
+           min(420px, 100%), bukan 420px telanjang: lantai mutlak meluber
+           keluar kartu di ponsel 390px. Sebab yang sama sudah tercatat di
+           .dk-rab-baris. */
+        .dk-pita-rak {
+            display: grid; gap: 12px; margin-bottom: 14px;
+            grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+            align-items: stretch;
+            /* Raknya jadi WADAH TERUKUR, supaya bentuk pita di dalamnya
+               ditentukan lebar LAJURNYA — bukan lebar jendela. Lihat blok
+               @container di bawah; tanpa ini kueri itu tidak punya acuan. */
+            container-type: inline-size;
+        }
+        /* Di dalam rak, pitanya MENGISI lajurnya: fit-content dan langit-langit
+           78ch-nya dilepas, karena yang membatasi lebar bacanya sekarang lajur
+           itu sendiri. Tingginya disamakan supaya dua pita bersebelahan
+           berakhir di garis yang sama walau barisnya tidak sama banyak. */
+        .dk-pita-rak > .dk-kotak {
+            width: auto; max-width: none; margin-bottom: 0; height: 100%;
+        }
+
         /* ===== Pita yang MEMBAWA TOMBOL =====
 
            Tombolnya anak langsung pitanya dan berjangkar di kanan, sebaris
@@ -857,10 +895,48 @@ Daftarkan Rombongan || lemon
         .dk-kotak.is-beraksi > span { max-width: none; flex: 1 1 auto; }
         .dk-kotak.is-beraksi > .dsb-tombol { flex: 0 0 auto; margin-left: auto; }
 
+        /* Tombolnya menumpuk saat LAJURNYA sempit — bukan saat jendelanya
+           sempit. Percobaan pertama memakai :not(:only-child) telanjang, dan
+           itu salah di 1280: raknya 830px, dua pitanya belum muat
+           bersebelahan jadi bertumpuk selebar penuh, tapi tombolnya tetap
+           dipaksa turun seolah lajurnya sempit. Terukur 23 Des 2026.
+
+           Yang menentukan lebar lajur cuma dua hal, dan keduanya milik rak:
+             satu pita -> lajur = lebar rak
+             dua pita  -> lajur = (lebar rak - 12) / 2, terbentuk sejak rak
+                          692px (2 x lantai 340 + jarak 12)
+           Ambangnya 576px: di bawah itu tombol 251px menyisakan kurang dari
+           260px untuk kalimatnya — tujuh kata per baris.
+
+           Deklarasinya sengaja sama persis dengan blok jendela sempit di
+           bawah; kalau salah satu diubah, ubah dua-duanya. */
+        @container (max-width: 575.98px) {
+            .dk-kotak.is-beraksi {
+                display: grid; grid-template-columns: auto minmax(0, 1fr);
+                align-items: start; row-gap: 10px;
+            }
+            .dk-kotak.is-beraksi > .dsb-tombol {
+                grid-column: 1 / -1; width: 100%; margin-left: 0; justify-content: center;
+            }
+        }
+        @container (min-width: 692px) and (max-width: 1163.98px) {
+            .dk-kotak.is-beraksi:not(:only-child) {
+                display: grid; grid-template-columns: auto minmax(0, 1fr);
+                align-items: start; row-gap: 10px;
+            }
+            .dk-kotak.is-beraksi:not(:only-child) > .dsb-tombol {
+                grid-column: 1 / -1; width: 100%; margin-left: 0; justify-content: center;
+            }
+        }
+
         /* Di ponsel tombol berlabel tidak muat di sebelah kalimatnya — pitanya
            cuma 277px di 390. Ia turun ke barisnya sendiri dan MELEBAR penuh:
            target sentuhnya lebih besar, dan sisi kanannya tetap tidak kosong.
            Bentuk yang sama dipakai medan salin di lembar serah.
+
+           Blok ini jaring pengaman untuk pita bertombol yang berdiri di LUAR
+           rak — di dalam rak, kueri wadah di atas yang memutuskan, dan di
+           jendela 390px kedua-duanya memberi bentuk yang sama.
 
            KISI, bukan flex-wrap. flex-wrap memutus barisnya di tempat yang
            salah: lebar dasar kalimatnya max-content, jadi ia tidak muat di
@@ -1227,17 +1303,38 @@ Daftarkan Rombongan || lemon
                             Tertaut ke RAB — rombongan ini sudah masuk Rekap Pengeluaran dan Keuangan Trip.
                         </div>
                     @else
-                        <div class="dk-kotak is-awas">
-                            <i class="bi bi-exclamation-triangle"></i>
-                            {{-- Dipendekkan 23 Des 2026: "tampilan nya masih kurang rapi".
-                                 Kalimat lamanya 158 huruf dan pecah dua baris di lebar
-                                 mana pun. Yang dipangkas kata penyambungnya, bukan
-                                 isinya — ketiga tempat yang kehilangan rombongan ini
-                                 tetap disebut namanya, dan jalan keluarnya tetap ada. --}}
-                            <span>
-                                <strong>Tidak tertaut RAB</strong> — belum masuk Rekap Pengeluaran,
-                                Tunggakan, dan Keuangan Trip. Tautkan dari halaman detailnya.
-                            </span>
+                        <div class="dk-pita-rak">
+                            <div class="dk-kotak is-awas is-beraksi">
+                                <i class="bi bi-exclamation-triangle"></i>
+                                {{-- Dipendekkan 23 Des 2026: "tampilan nya masih kurang rapi".
+                                     Kalimat lamanya 158 huruf dan pecah dua baris di lebar
+                                     mana pun. Yang dipangkas kata penyambungnya, bukan
+                                     isinya — ketiga tempat yang kehilangan rombongan ini
+                                     tetap disebut namanya, dan jalan keluarnya tetap ada. --}}
+                                <span>
+                                    <strong>Tidak tertaut RAB</strong> — belum masuk Rekap Pengeluaran,
+                                    Tunggakan, dan Keuangan Trip.
+                                </span>
+
+                                {{-- Kalimat "Tautkan dari halaman detailnya" diganti TOMBOL
+                                     yang membawanya ke sana.
+
+                                     Dua hal sekaligus, dan keduanya diminta. Pertama, ia
+                                     mengisi sisi kanan pita yang sebelumnya kosong —
+                                     keluhan 23 Des 2026. Kedua, kalimat yang menyuruh
+                                     orang pergi ke suatu tempat tanpa memberi jalannya
+                                     adalah pekerjaan yang ditinggalkan setengah: admin
+                                     harus mengingat nama rombongannya, kembali ke daftar,
+                                     dan mencarinya.
+
+                                     Bukan tombol mati: pemilih "Ambil dari RAB" memang
+                                     berdiri di halaman rincian itu. --}}
+                                <a href="{{ route('admin.orcha.pendaftaran.detail', $hasil['id'] ?? '') }}"
+                                    class="dsb-tombol is-awas">
+                                    <i class="bi bi-link-45deg"></i>
+                                    <span>Tautkan ke RAB</span>
+                                </a>
+                            </div>
                         </div>
                     @endif
 
@@ -1333,98 +1430,104 @@ Daftarkan Rombongan || lemon
 
                          Kegagalannya baru ketahuan lewat keluhan, dan yang
                          menanggung malunya panitia yang menyebarkannya. --}}
-                    @if (\Illuminate\Support\Str::contains($tautan, ['localhost', '127.0.0.1', '://0.0.0.0']))
-                        {{-- Seluruh kalimatnya DI DALAM satu <span>.
+                    {{-- SATU rak untuk keduanya: bersebelahan kalau dua-duanya
+                         muncul, dan pita kuningnya memakai lajur penuh kalau
+                         ia sendirian — yang justru keadaan di server, karena
+                         pita merah cuma menyala saat APP_URL masih localhost. --}}
+                    <div class="dk-pita-rak">
+                        @if (\Illuminate\Support\Str::contains($tautan, ['localhost', '127.0.0.1', '://0.0.0.0']))
+                            {{-- Seluruh kalimatnya DI DALAM satu <span>.
 
-                             .dk-kotak adalah flex, dan tiap elemen di dalamnya jadi
-                             item tersendiri — termasuk potongan teks di antara dua
-                             elemen, yang jadi item anonim. Ditulis tanpa pembungkus,
-                             kalimat ini pecah jadi empat kolom: ikon | "...Betulkan"
-                             | APP_URL | "di server Orcha...". Terpotret 23 Des 2026.
-                             Kotak is-awas di bawah sudah memakai <span> sejak awal;
-                             yang ini terlewat. --}}
-                        <div class="dk-kotak is-bahaya">
-                            <i class="bi bi-exclamation-octagon"></i>
+                                 .dk-kotak adalah flex, dan tiap elemen di dalamnya jadi
+                                 item tersendiri — termasuk potongan teks di antara dua
+                                 elemen, yang jadi item anonim. Ditulis tanpa pembungkus,
+                                 kalimat ini pecah jadi empat kolom: ikon | "...Betulkan"
+                                 | APP_URL | "di server Orcha...". Terpotret 23 Des 2026.
+                                 Kotak is-awas di bawah sudah memakai <span> sejak awal;
+                                 yang ini terlewat. --}}
+                            <div class="dk-kotak is-bahaya">
+                                <i class="bi bi-exclamation-octagon"></i>
+                                <span>
+                                    <strong>Jangan kirim tautan ini</strong> — alamatnya menunjuk mesin
+                                    lokal, tidak bisa dibuka siapa pun. Betulkan <code>APP_URL</code>
+                                    di server Orcha.
+                                </span>
+                            </div>
+                        @endif
+
+                        {{-- Peringatan yang menentukan, dan yang paling mudah terlewat.
+
+                             Formulir riwayat kesehatan menolak kode yang pesanannya
+                             belum membayar — penjagaan yang memang diminta, supaya
+                             kode yang bocor tidak jadi jalan menumpang. Akibatnya
+                             tautan ini belum berguna sampai statusnya dimajukan, dan
+                             yang menemukan penolakannya bukan admin melainkan
+                             panitia yang sudah menyebarkannya ke empat puluh siswa. --}}
+                        {{-- Tombolnya anak LANGSUNG pitanya, bukan disimpan di
+                             dalam kalimatnya.
+
+                             Sebagai baris sendiri di bawah kalimat, ia duduk 418px
+                             dari tepi kanan pitanya di 1470 — kuning kosong selebar
+                             dua pertiga pita, dan itu yang dikeluhkan "masih kurang
+                             rapi". Terukur 23 Des 2026. Sebagai anak langsung, ia
+                             berjangkar di kanan dan ruang itu terpakai habis; yang
+                             mengaturnya .dk-kotak.is-beraksi, lihat catatannya. --}}
+                        <div class="dk-kotak is-awas is-beraksi">
+                            <i class="bi bi-exclamation-triangle"></i>
                             <span>
-                                <strong>Jangan kirim tautan ini</strong> — alamatnya menunjuk mesin
-                                lokal, tidak bisa dibuka siapa pun. Betulkan <code>APP_URL</code>
-                                di server Orcha.
+                                <strong>Tautannya belum bisa dipakai sebelum pembayaran tercatat.</strong>
+                                {{-- Kalimat keduanya dipendekkan 67 -> 49 huruf. Bukan
+                                     perapian: lajur teksnya tinggal 474px sesudah
+                                     tombolnya mengambil tempat di kanan, dan kalimat
+                                     yang lama membungkus jadi TIGA baris sementara
+                                     pita merah di atasnya dua — tumpukannya terbaca
+                                     sebagai tangga. "di sini" yang dilepas sudah
+                                     dikatakan tombol di sebelahnya. --}}
+                                Begitu DP-nya dicatat, tautan ini langsung jalan.
                             </span>
+
+                            {{-- Tombol, bukan cuma keterangan.
+
+                                 DP study tour biasanya ditransfer di hari yang
+                                 sama — sering sebelum admin menutup layar ini.
+                                 Sebelum ada tombol ini, mencatatnya berarti
+                                 mencari pendaftaran yang baru saja dibuat di
+                                 daftar, membukanya, menekan "Catat pembayaran",
+                                 lalu mengetik nominal yang sudah dihitung Orcha.
+
+                                 ?bayar=1 membuka formulirnya sekalian, dengan
+                                 jenis dan nominalnya terisi dari tagihan. --}}
+                            {{-- SATU tautan sekarang, bukan dua.
+
+                                 "Catat DP" untuk uang yang SUDAH masuk — study tour
+                                 kerap mentransfer sebelum admin menutup layar ini, dan
+                                 mencatatnya memang pekerjaan halaman rincian.
+
+                                 Tautan "Bantu bayar" yang dulu berdiri di sebelahnya
+                                 DICABUT: jawabannya sekarang ada di seksi berikutnya,
+                                 di layar yang sama. Dibiarkan tinggal, ia mengirim
+                                 admin ke halaman lain untuk hal yang sudah terbentang
+                                 setengah layar di bawah jarinya — dan yang menempuhnya
+                                 kehilangan kode serta tautan riwayat kesehatan yang
+                                 belum sempat ia kirim. --}}
+                            <a href="{{ route('admin.orcha.pendaftaran.detail', $hasil['id'] ?? '') }}?bayar=1"
+                                class="dsb-tombol is-awas">
+                                <i class="bi bi-cash-coin"></i>
+                                {{-- Bentuk pendek di ponsel. Memotongnya dengan
+                                     ellipsis membuat tombol terbaca "Catat DP yang
+                                     suda…", yang justru menahan tangan. --}}
+                                {{-- SATU item, bukan tiga.
+
+                                     .dsb-tombol adalah flex dengan gap, dan tiap
+                                     potongan teks di antara dua elemen jadi item
+                                     tersendiri — jadi gap-nya ikut disisipkan di
+                                     kedua sisi <span>, dan tombolnya terbaca
+                                     "Catat DP  yang sudah  masuk". Terpotret
+                                     23 Des 2026. Sama sebabnya dengan kotak
+                                     "Jangan kirim tautan ini" di atas. --}}
+                                <span>Catat DP<span class="d-none d-sm-inline"> yang sudah</span> masuk</span>
+                            </a>
                         </div>
-                    @endif
-
-                    {{-- Peringatan yang menentukan, dan yang paling mudah terlewat.
-
-                         Formulir riwayat kesehatan menolak kode yang pesanannya
-                         belum membayar — penjagaan yang memang diminta, supaya
-                         kode yang bocor tidak jadi jalan menumpang. Akibatnya
-                         tautan ini belum berguna sampai statusnya dimajukan, dan
-                         yang menemukan penolakannya bukan admin melainkan
-                         panitia yang sudah menyebarkannya ke empat puluh siswa. --}}
-                    {{-- Tombolnya anak LANGSUNG pitanya, bukan disimpan di
-                         dalam kalimatnya.
-
-                         Sebagai baris sendiri di bawah kalimat, ia duduk 418px
-                         dari tepi kanan pitanya di 1470 — kuning kosong selebar
-                         dua pertiga pita, dan itu yang dikeluhkan "masih kurang
-                         rapi". Terukur 23 Des 2026. Sebagai anak langsung, ia
-                         berjangkar di kanan dan ruang itu terpakai habis; yang
-                         mengaturnya .dk-kotak.is-beraksi, lihat catatannya. --}}
-                    <div class="dk-kotak is-awas is-beraksi">
-                        <i class="bi bi-exclamation-triangle"></i>
-                        <span>
-                            <strong>Tautannya belum bisa dipakai sebelum pembayaran tercatat.</strong>
-                            {{-- Kalimat keduanya dipendekkan 67 -> 49 huruf. Bukan
-                                 perapian: lajur teksnya tinggal 474px sesudah
-                                 tombolnya mengambil tempat di kanan, dan kalimat
-                                 yang lama membungkus jadi TIGA baris sementara
-                                 pita merah di atasnya dua — tumpukannya terbaca
-                                 sebagai tangga. "di sini" yang dilepas sudah
-                                 dikatakan tombol di sebelahnya. --}}
-                            Begitu DP-nya dicatat, tautan ini langsung jalan.
-                        </span>
-
-                        {{-- Tombol, bukan cuma keterangan.
-
-                             DP study tour biasanya ditransfer di hari yang
-                             sama — sering sebelum admin menutup layar ini.
-                             Sebelum ada tombol ini, mencatatnya berarti
-                             mencari pendaftaran yang baru saja dibuat di
-                             daftar, membukanya, menekan "Catat pembayaran",
-                             lalu mengetik nominal yang sudah dihitung Orcha.
-
-                             ?bayar=1 membuka formulirnya sekalian, dengan
-                             jenis dan nominalnya terisi dari tagihan. --}}
-                        {{-- SATU tautan sekarang, bukan dua.
-
-                             "Catat DP" untuk uang yang SUDAH masuk — study tour
-                             kerap mentransfer sebelum admin menutup layar ini, dan
-                             mencatatnya memang pekerjaan halaman rincian.
-
-                             Tautan "Bantu bayar" yang dulu berdiri di sebelahnya
-                             DICABUT: jawabannya sekarang ada di seksi berikutnya,
-                             di layar yang sama. Dibiarkan tinggal, ia mengirim
-                             admin ke halaman lain untuk hal yang sudah terbentang
-                             setengah layar di bawah jarinya — dan yang menempuhnya
-                             kehilangan kode serta tautan riwayat kesehatan yang
-                             belum sempat ia kirim. --}}
-                        <a href="{{ route('admin.orcha.pendaftaran.detail', $hasil['id'] ?? '') }}?bayar=1"
-                            class="dsb-tombol is-awas">
-                            <i class="bi bi-cash-coin"></i>
-                            {{-- Bentuk pendek di ponsel. Memotongnya dengan
-                                 ellipsis membuat tombol terbaca "Catat DP yang
-                                 suda…", yang justru menahan tangan. --}}
-                            {{-- SATU item, bukan tiga.
-
-                                 .dsb-tombol adalah flex dengan gap, dan tiap
-                                 potongan teks di antara dua elemen jadi item
-                                 tersendiri — jadi gap-nya ikut disisipkan di
-                                 kedua sisi <span>, dan tombolnya terbaca
-                                 "Catat DP  yang sudah  masuk". Terpotret
-                                 23 Des 2026. Sama sebabnya dengan kotak
-                                 "Jangan kirim tautan ini" di atas. --}}
-                            <span>Catat DP<span class="d-none d-sm-inline"> yang sudah</span> masuk</span>
-                        </a>
                     </div>
                         </div>
                     </div>

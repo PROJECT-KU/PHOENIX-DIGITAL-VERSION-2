@@ -213,3 +213,83 @@ test('pita yang membawa tombol: tombolnya berjangkar kanan, dan pitanya selebar 
         'tombol pita di ponsel tidak lagi melebar penuh di barisnya sendiri'
     );
 });
+
+test('dua peringatan berdiri bersebelahan, satu peringatan memakai lajur penuh', function () {
+    /*
+     | Permintaan pemilik proyek 23 Des 2026: "masih ada space kosong mungkin
+     | bisa di buat bersebelahan jika ada 2 alert".
+     |
+     | Putaran sebelumnya membuat tiap pita menyempit mengikuti kalimatnya
+     | (width: fit-content). Itu menutup kuning kosong DI DALAM pitanya —
+     | dan memindahkan lubangnya keluar: pita 737px di lajur 1020px
+     | menyisakan 283px putih di kanannya, dua kali untuk dua pita. Lubang
+     | yang pindah tempat tetap lubang.
+     |
+     | Yang mengisinya pita KEDUA, bukan pelebaran pitanya. auto-fit yang
+     | memutuskan, bukan jumlah yang diketik: satu pita -> satu lajur penuh,
+     | dua pita -> dua lajur sejajar.
+     |
+     | Terukur sesudahnya, pada pratinjau hasil-lokal (dua pita):
+     |   1470  504 + 504  bersebelahan  bedaTinggi=0  sisaKananRak=0
+     |   1280  409 + 409  bersebelahan  bedaTinggi=0  sisaKananRak=0
+     |   1024  435 + 435  bersebelahan  bedaTinggi=0  sisaKananRak=0
+     |    768  645 bertumpuk (lajurnya belum muat dua)
+     */
+    $isi = berkasDaftarkanRombongan();
+
+    // 1. Raknya membelah sendiri dari lebar yang tersedia.
+    expect($isi)->toMatch(
+        '/\.dk-pita-rak \{[^}]*repeat\(auto-fit, minmax\(min\(340px, 100%\), 1fr\)\)/',
+        'rak pita tidak lagi membelah dari lebar yang tersedia'
+    );
+    // minmax(340px, …) telanjang BUKAN penggantinya: lantainya mutlak, dan di
+    // kartu 277px (ponsel 390px) lajurnya meluber keluar kartu. Sebab yang
+    // sama sudah tercatat di .dk-rab-baris.
+    expect($isi)->not->toMatch(
+        '/\.dk-pita-rak \{[^}]*minmax\(340px,/',
+        'lantai lajur rak pita jadi mutlak — ia akan meluber keluar kartu di ponsel'
+    );
+
+    // 2. Pitanya MENGISI lajurnya: fit-content dan langit-langit 78ch dilepas.
+    expect($isi)->toMatch(
+        '/\.dk-pita-rak > \.dk-kotak \{\s*width: auto; max-width: none;/',
+        'pita di dalam rak kembali menyempit mengikuti kalimatnya — '
+        .'putih kosong di kanannya yang kembali'
+    );
+
+    // 3. Bentuk tombolnya ditentukan lebar LAJUR, bukan lebar jendela.
+    //    :not(:only-child) telanjang salah di 1280: raknya 830px, pitanya
+    //    bertumpuk selebar penuh, tapi tombolnya tetap dipaksa turun.
+    expect($isi)->toContain('container-type: inline-size;');
+    expect($isi)->toMatch(
+        '/@container \(max-width: 575\.98px\) \{/',
+        'kueri wadah untuk lajur sempit hilang'
+    );
+    expect($isi)->toMatch(
+        '/@container \(min-width: 692px\) and \(max-width: 1163\.98px\) \{\s*'
+        .'\.dk-kotak\.is-beraksi:not\(:only-child\)/',
+        'kueri wadah untuk dua pita bersebelahan hilang — tombolnya akan '
+        .'berdesakan di lajur 409px'
+    );
+
+    // 4. Kedua pita lembar serah berbagi SATU rak.
+    expect($isi)->toMatch(
+        '/<div class="dk-pita-rak">\s*@if \(\\\\Illuminate\\\\Support\\\\Str::contains\(\$tautan/',
+        'pita "Jangan kirim tautan ini" tidak lagi sekamar dengan pita di bawahnya'
+    );
+
+    // 5. Pita RAB: tuntunannya jadi tombol, dan tombol itu mengisi sisi kanan
+    //    yang sebelumnya kosong. Bukan tombol mati — pemilih "Ambil dari RAB"
+    //    memang berdiri di halaman rincian.
+    expect($isi)->toContain('<div class="dk-kotak is-awas is-beraksi">');
+    expect($isi)->toContain('<span>Tautkan ke RAB</span>');
+    // Kalimatnya berhenti di "Keuangan Trip." — tuntunan "Tautkan dari
+    // halaman detailnya" sudah pindah ke tombol. (Frasanya masih ada di
+    // komentar Blade yang menerangkan kepindahan itu, jadi yang diperiksa
+    // ujung kalimat yang dirender, bukan keberadaan frasanya di berkas.)
+    expect($isi)->toMatch(
+        '/Tunggakan, dan Keuangan Trip\.\s*<\/span>/',
+        'kalimat pita RAB tidak lagi berhenti di "Keuangan Trip." — '
+        .'tuntunannya kembali jadi teks dan tombolnya jadi pengulangan'
+    );
+});
