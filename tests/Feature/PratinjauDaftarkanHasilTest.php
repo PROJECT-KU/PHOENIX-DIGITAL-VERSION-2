@@ -162,3 +162,34 @@ test('tulis pratinjau lembar serah Rombongan terdaftar', function (string $nama,
     'tautan publik' => ['siap', false],
     'tautan mesin lokal' => ['lokal', true],
 ]);
+
+test('tulis pratinjau formulir Daftarkan Rombongan apa adanya', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    /*
+     | Halaman penuh TANPA penukaran isi apa pun — snapshot Livewire-nya asli,
+     | jadi $wire hidup sepenuhnya di peramban.
+     |
+     | Dipakai untuk membuktikan hal yang tidak bisa dijawab uji PHP mana pun:
+     | apakah wire:click="namaAksi" benar-benar MEMANGGIL sesuatu. Uji PHP
+     | memanggil metodenya langsung lewat ->call(), jadi ia melewati sisi JS
+     | seluruhnya dan tetap hijau walau tombolnya mati di layar.
+     */
+    $penuh = $this->actingAs(adminPratinjauRombongan())
+        ->get('/admin/orcha/pendaftaran/daftarkan')->assertOk()->getContent();
+
+    expect($penuh)->toContain('livewire.js')->toContain('wire:snapshot');
+
+    $dir = public_path('pratinjau');
+    is_dir($dir) || mkdir($dir, 0775, true);
+
+    file_put_contents($dir.'/daftarkan-formulir.html', str_replace(
+        'http://localhost/',
+        rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
+        $penuh
+    ));
+
+    expect(filesize($dir.'/daftarkan-formulir.html'))->toBeGreaterThan(20000);
+});

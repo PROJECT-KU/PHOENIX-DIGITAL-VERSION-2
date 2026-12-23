@@ -723,7 +723,7 @@ test('pencarian pemesan memanggil Orcha dan menggambar hasilnya', function () {
     ]);
 
     $k = Livewire::actingAs(adminRombongan())->test(OrchaDaftarkanRombongan::class)
-        ->set('cariPemesan', 'Jombor')
+        ->set('pemesanCari', 'Jombor')
         ->call('cariPemesan');
 
     expect($k->get('pemesanDicari'))->toBeTrue()
@@ -755,7 +755,7 @@ test('Orcha yang tidak menjawab TIDAK dilaporkan sebagai "tidak ada yang cocok"'
     config()->set('orcha.url', '');
 
     $k = Livewire::actingAs(adminRombongan())->test(OrchaDaftarkanRombongan::class)
-        ->set('cariPemesan', 'Jombor')
+        ->set('pemesanCari', 'Jombor')
         ->call('cariPemesan');
 
     expect($k->get('pemesanGagal'))->toBeTrue()
@@ -783,7 +783,7 @@ test('baris yang bentuknya lain disaring, layarnya tidak mati', function () {
     ]);
 
     $k = Livewire::actingAs(adminRombongan())->test(OrchaDaftarkanRombongan::class)
-        ->set('cariPemesan', 'Sari')
+        ->set('pemesanCari', 'Sari')
         ->call('cariPemesan');
 
     expect($k->get('hasilPemesan'))->toHaveCount(1);

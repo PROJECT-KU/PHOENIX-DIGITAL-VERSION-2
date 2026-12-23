@@ -199,7 +199,33 @@ class OrchaDaftarkanRombongan extends Component
     public string $caraPeserta = 'ketik';
 
     /** Kotak pencarian pemesan yang sudah pernah memesan. */
-    public string $cariPemesan = '';
+    /*
+     | NAMANYA sengaja tidak sama dengan metode cariPemesan().
+     |
+     | Dilaporkan 23 Des 2026: "saat di klik cari tidak jalan". Tombolnya mati
+     | TANPA galat apa pun — tidak di konsol, tidak di log Laravel — dan uji PHP
+     | tetap hijau, karena ->call('cariPemesan') memanggil metodenya langsung
+     | dan melewati sisi JS seluruhnya.
+     |
+     | Sebabnya ada di Livewire 3 (dibaca di vendor, bukan diduga):
+     |   wire-wildcard.js  → Alpine.evaluate(el, "$wire." + ekspresi)
+     |   $wire.js          → get(): ... else if (property in state)
+     |                                  return state[property];
+     |                              else return getFallback(component)(property)
+     |
+     | Jadi wire:click="cariPemesan" dievaluasi sebagai EKSPRESI $wire.cariPemesan,
+     | dan proxy $wire memeriksa state — data properti publik — SEBELUM jatuh ke
+     | fallback yang memanggil metode di server. Begitu ada properti publik
+     | bernama sama, ekspresinya menghasilkan STRING, bukan fungsi; Alpine hanya
+     | memanggil hasil yang berupa fungsi, jadi tidak terjadi apa-apa.
+     |
+     | Dengan argumen akibatnya lebih keras lagi: $wire.nilai(3) memanggil nilai
+     | properti sebagai fungsi dan melempar TypeError. Itu yang terjadi di
+     | LacakTiket, ditemukan oleh pemindai yang lahir dari cacat ini.
+     |
+     | PenjagaBentrokNamaLivewireTest yang menjaganya untuk seluruh repo.
+     */
+    public string $pemesanCari = '';
 
     /** @var array<int, array<string, mixed>> */
     public array $hasilPemesan = [];
@@ -379,7 +405,7 @@ class OrchaDaftarkanRombongan extends Component
      */
     public function cariPemesan(): void
     {
-        $cari = trim($this->cariPemesan);
+        $cari = trim($this->pemesanCari);
 
         $this->pemesanDicari = true;
         $this->pemesanGagal = false;
@@ -446,7 +472,7 @@ class OrchaDaftarkanRombongan extends Component
         }
 
         $this->hasilPemesan = [];
-        $this->cariPemesan = '';
+        $this->pemesanCari = '';
         $this->pemesanDicari = false;
         $this->pemesanGagal = false;
 
@@ -456,7 +482,7 @@ class OrchaDaftarkanRombongan extends Component
     public function tutupCariPemesan(): void
     {
         $this->hasilPemesan = [];
-        $this->cariPemesan = '';
+        $this->pemesanCari = '';
         $this->pemesanDicari = false;
         $this->pemesanGagal = false;
     }
@@ -1821,7 +1847,7 @@ class OrchaDaftarkanRombongan extends Component
         $this->reset(['paketId', 'keberangkatanId', 'nama', 'whatsapp', 'email', 'jumlahPeserta',
             'pendampingGratis', 'hargaJual', 'hargaModal', 'biayaTetap', 'titikJemput', 'jemputKetik', 'catatan',
             'catatanInternal', 'kodeRujukan', 'perkiraan', 'perkiraanUntuk', 'caraPeserta',
-            'cariPemesan', 'hasilPemesan', 'pemesanDicari', 'pemesanGagal',
+            'pemesanCari', 'hasilPemesan', 'pemesanDicari', 'pemesanGagal',
             'berkasPeserta', 'hasil', 'rabId', 'rabTerpilih', 'tanpaRab',
             'kembaran', 'kembaranPesan']);
 

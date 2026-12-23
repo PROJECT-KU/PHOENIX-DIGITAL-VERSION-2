@@ -39,7 +39,20 @@ class LacakTiket extends Component
     public $berkasTambahan = [];
 
     /** Penilaian kepuasan: 1 kecewa, 2 biasa saja, 3 puas. */
-    public ?int $nilai = null;
+    /*
+     | Dulu bernama $nilai, sama dengan metode nilai() di bawah — dan itu
+     | mematikan ketiga tombol penilaiannya.
+     |
+     | wire:click="nilai(3)" dievaluasi Livewire 3 sebagai ekspresi
+     | $wire.nilai(3), dan proxy $wire memulangkan DATA properti sebelum jatuh
+     | ke fallback yang memanggil metode di server. Jadi yang dipanggil adalah
+     | null(3) → TypeError, dan penilaian tiket tidak pernah tersimpan.
+     |
+     | Ditemukan 23 Des 2026 oleh pemindai yang lahir dari cacat kembarannya di
+     | layar Daftarkan Rombongan, bukan dari keluhan — tombol yang melempar di
+     | konsol terlihat persis seperti tombol yang "belum diklik".
+     */
+    public ?int $nilaiDipilih = null;
 
     public string $nilaiKomentar = '';
 
@@ -135,7 +148,7 @@ class LacakTiket extends Component
             return;
         }
 
-        $this->nilai = $angka;
+        $this->nilaiDipilih = $angka;
         $this->pesan->update(['kepuasan' => $angka, 'kepuasan_at' => now()]);
         $this->pesan->refresh();
     }

@@ -284,7 +284,7 @@ test('pemesan lama bisa dicari dan dipakai', function () {
 
     $uji = Livewire::actingAs(adminPeserta())
         ->test(OrchaDaftarkanRombongan::class)
-        ->set('cariPemesan', 'SMA 1')
+        ->set('pemesanCari', 'SMA 1')
         ->call('cariPemesan');
 
     expect($uji->html())->toContain('SMA 1 Jogja')->toContain('3 trip');
@@ -300,7 +300,7 @@ test('pencarian kurang dari tiga huruf dikatakan, bukan didiamkan', function () 
 
     $isi = Livewire::actingAs(adminPeserta())
         ->test(OrchaDaftarkanRombongan::class)
-        ->set('cariPemesan', 'SM')
+        ->set('pemesanCari', 'SM')
         ->call('cariPemesan')
         ->html();
 
@@ -313,7 +313,7 @@ test('tidak ada yang cocok pun dikatakan', function () {
 
     $isi = Livewire::actingAs(adminPeserta())
         ->test(OrchaDaftarkanRombongan::class)
-        ->set('cariPemesan', 'Tidak Ada')
+        ->set('pemesanCari', 'Tidak Ada')
         ->call('cariPemesan')
         ->html();
 
@@ -330,7 +330,7 @@ test('surel yang sudah diketik tidak ditimpa kosong oleh pelanggan lama', functi
     Livewire::actingAs(adminPeserta())
         ->test(OrchaDaftarkanRombongan::class)
         ->set('email', 'baru@sekolah.sch.id')
-        ->set('cariPemesan', 'SMA 1')
+        ->set('pemesanCari', 'SMA 1')
         ->call('cariPemesan')
         ->call('pakaiPemesan', 0)
         ->assertSet('email', 'baru@sekolah.sch.id');

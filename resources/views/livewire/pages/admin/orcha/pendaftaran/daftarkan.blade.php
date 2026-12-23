@@ -1539,8 +1539,8 @@ Daftarkan Rombongan || lemon
                             </label>
 
                             <div class="d-flex gap-2 flex-wrap">
-                                <input type="text" wire:model="cariPemesan" wire:keydown.enter.prevent="cariPemesan"
-                                    maxlength="60" value="{{ $cariPemesan }}"
+                                <input type="text" wire:model="pemesanCari" wire:keydown.enter.prevent="cariPemesan"
+                                    maxlength="60" value="{{ $pemesanCari }}"
                                     class="dsb-isian" style="flex: 1 1 240px"
                                     placeholder="Nama sekolah, nama panitia, atau nomornya">
 
@@ -1591,10 +1591,10 @@ Daftarkan Rombongan || lemon
                                         Pencariannya belum bisa dijalankan — Orcha tidak menjawab.
                                         Coba tekan Cari sekali lagi; kalau tetap begini, nomornya
                                         masih boleh diketik langsung di bawah.
-                                    @elseif (mb_strlen(trim($cariPemesan)) < 3)
+                                    @elseif (mb_strlen(trim($pemesanCari)) < 3)
                                         Ketik minimal tiga huruf dulu.
                                     @else
-                                        Tidak ada yang cocok dengan "{{ $cariPemesan }}" — berarti pemesan baru,
+                                        Tidak ada yang cocok dengan "{{ $pemesanCari }}" — berarti pemesan baru,
                                         tinggal diketik di bawah.
                                     @endif
                                 </div>

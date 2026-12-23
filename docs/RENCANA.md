@@ -1997,3 +1997,57 @@ bentuknya sendiri: DP, lalu Pelunasan).
   "Kirim lewat WhatsApp") berjenjang di 390 — flex-wrap dengan rata kanan.
   Bukan bawaan pekerjaan ini; sudah begitu sebelumnya.
 ```
+
+```
+[BERAT] Bentrok nama properti vs aksi Livewire — tombol mati TANPA jejak (23 Des 2026)
+  Dilaporkan: "saat di klik cari tidak jalan padahal sebelumnya ada
+              pendaftaran joko juga di pendaftaran trip"
+  Munculkan: klik "Cari" di Daftarkan Rombongan, atau tombol Puas/Biasa
+             saja/Kecewa di /lacak-tiket
+  Terjadi:   tidak terjadi apa-apa. Tidak ada galat di konsol, tidak ada baris
+             di log Laravel, dan SELURUH uji PHP tetap hijau — ->call('nama')
+             memanggil metodenya langsung dan melewati sisi JS seluruhnya
+  Seharusnya: metodenya dipanggil
+  Rugi:      alur macet. Di Lacak Tiket: penilaian pelanggan TIDAK PERNAH
+             tersimpan, dan tidak ada yang tahu
+
+  Sebabnya dibaca di vendor, bukan diduga:
+    wire-wildcard.js    → Alpine.evaluate(el, "$wire." + directive.expression)
+    generateWireObject  → get(): ... else if (property in state)
+                                     return state[property];
+                                 else return getFallback(component)(property)
+  wire:click="namaAksi" BUKAN pemanggilan metode: ia EKSPRESI $wire.namaAksi,
+  dan proxy $wire memeriksa state — data properti publik — SEBELUM fallback
+  yang memanggil metode di server. Alpine hanya memanggil hasil yang berupa
+  fungsi, jadi:
+    tanpa argumen  → tombol mati diam-diam      (cariPemesan)
+    dengan argumen → nilai properti dipanggil sebagai fungsi → TypeError
+                     (nilai(3) di LacakTiket)
+
+  Dibuktikan di peramban, A/B pada tangkapan pratinjau yang Livewire-nya hidup:
+    sebelum: cariPemesan=NILAI ""   simpan=DIPANGGIL  nama=NILAI ""
+    sesudah: cariPemesan=DIPANGGIL  simpan=DIPANGGIL  nama=NILAI ""
+  Probe-nya disimpan: tests/browser/periksa-aksi-wire.js
+
+  Diperbaiki dengan mengganti nama PROPERTINYA, bukan metodenya — Blade-nya
+  yang memanggil aksi, jadi nama kata kerja itu yang harus menang:
+    OrchaDaftarkanRombongan  $cariPemesan → $pemesanCari
+    LacakTiket               $nilai       → $nilaiDipilih
+
+  LacakTiket TIDAK dilaporkan siapa pun: ia ditemukan oleh pemindai yang lahir
+  dari cacat pertama. Tombol yang melempar di konsol terlihat persis seperti
+  tombol yang belum diklik.
+
+  PenjagaBentrokNamaLivewireTest memindai 212 komponen + seluruh Blade, dan
+  hanya melarang kesamaan yang NAMANYA DIPAKAI SEBAGAI AKSI — kesamaan yang
+  tidak pernah dipakai begitu tidak merugikan siapa pun, dan melarangnya akan
+  memaksa penggantian nama di layar produk yang tidak boleh disentuh
+  (PemesananrscForm::total tersisa sengaja, dan aman). Pemindainya menegaskan
+  ia menemukan sesuatu — ≥100 komponen dan >100 KB Blade — supaya tidak lolos
+  hampa. Dimutasi dua arah: merah untuk masing-masing nama lama, hijau sesudah
+  dipulihkan.
+
+  Yang TIDAK terbukti, dan sempat saya duga dua kali sebelum membaca vendor:
+  pencariannya mati karena Orcha. Jalur servernya SEHAT — diuji terhadap Orcha
+  lokal sungguhan lewat komponen penuh: 2 baris untuk "joko".
+```
