@@ -3387,3 +3387,86 @@ untuk kedua keadaan.
 
 Penjaganya `OrchaRombonganCicilanTest` (11 uji / 34 asersi) dan dua pratinjau
 baru: `daftarkan-hasil-cicilan`, `daftarkan-hasil-cicilan-jadi`.
+
+## Jarak minimal cicilan dicabut untuk open trip juga (24 Des 2026)
+
+Lanjutan langsung dari putaran cicilan sehari sebelumnya, dan dari pertanyaan
+pemilik proyek "kenapa belum tampil di sini?" pada dua layar berturut-turut.
+
+**Tangkapan pertama** — total Rp 285.000: panelnya memang tidak boleh terbit,
+dan kalimatnya sudah benar ("di bawah ambang angsuran Rp 1.000.000"). Bukan
+cacat; itu keadaan yang baru bisa dibaca sejak kemarin.
+
+**Tangkapan kedua** — total Rp 1.710.000, lolos tangga harganya, tetap ditolak:
+
+```
+Belum bisa dicicil — Waktunya tidak cukup untuk satu cicilan pun.
+Cicilan butuh jarak minimal 14 hari antar pembayaran.
+```
+
+Yang menolak di situ **aturan, bukan kalender**. Trip yang berangkat tiga
+minggu lagi tenggatnya H-5, jadi ruangnya ±15 hari — tepat satu jarak empat
+belas, dan satu jarak berarti 1 cicilan, di bawah lantainya.
+
+### Alasan lama yang gugur
+
+Empat belas hari dipilih karena sejalan dengan gajian dua mingguan, dengan
+alasan "jarak lebih rapat membuat lebih banyak pesanan memenuhi syarat tetapi
+tidak benar-benar meringankan — pelanggan menghadapi tagihan baru tiap minggu".
+
+Yang tidak diperhitungkan: **trip tidak selalu dipesan berbulan-bulan di muka**,
+dan yang dipesan mepet justru yang paling butuh dicicil. "Tagihan baru tiap
+minggu" untuk rencana yang habis dalam dua minggu bukan beban yang dihindari
+aturan itu — ia cuma bentuk pembayarannya.
+
+Sewa sudah melewati persis putaran ini 22 Des, dengan sebab yang sama.
+
+### Yang hilang cuma penghalangnya
+
+`jarak_hari` **tidak pernah** dipakai untuk menaruh tanggal. `susun()` selalu
+membagi rentang besok..tenggat rata sebanyak cicilannya, jadi yang terakhir
+mendarat tepat di tenggat. Angka itu hanya dibaca `maksMenurutKalender()` untuk
+memutuskan berapa yang MUAT. Satu berarti sebanyak hari yang tersisa.
+
+Kalimat jaraknya ikut hilang sendiri — pesan penolakannya sudah membuangnya
+saat nilainya 1 (dibangun untuk sewa). Satu perubahan config, bukan dua.
+
+Yang tersisa sebagai penolak: trip yang berangkat dalam enam hari atau kurang.
+Itu kalender, bukan aturan.
+
+### Kunci config TIDAK digabung, walaupun nilainya kini sama
+
+Godaan yang jelas: `jarak_hari` dan `jarak_hari_sewa` dua-duanya 1, kenapa tidak
+satu kunci saja. Karena tenggat kedua jenis pesanan dihitung dari tanggal yang
+berbeda — trip H-5 sebelum berangkat, sewa hari unit diserahkan — jadi
+menaikkan salah satunya kelak akan diam-diam menaikkan yang lain.
+
+Ujinya ikut berubah bentuk, bukan dihapus. Selama kedua nilainya sama, cabang
+yang keliru **tidak terlihat dari nilainya**. Jadi ujinya sekarang menggeser
+kunci trip di tempat (`config([… => 9])`) dan menuntut sewa tidak ikut bergeser.
+
+### Empat uji perbatasan dihitung ulang
+
+Semuanya memakai jarak 14 sebagai penolaknya, jadi semuanya jadi hijau-palsu
+atau merah begitu angkanya dicabut. Yang dijaga tidak diubah — cuma
+perbatasannya pindah ke rentang tempat kalender benar-benar menolak:
+
+| Uji | Dulu | Sekarang |
+|---|---|---|
+| `kalender berhak menolak tangga harga` | berangkat 12 hari | 6 hari |
+| `yang berlaku selalu yang lebih kecil…` | 40 hari → 3 | 8 hari → 3 |
+| `penolakan menyebutkan alasannya` | 12 hari | 6 hari |
+| `alasan penolakan … kata yang berbeda` | 10 hari | 6 hari |
+
+Yang keempat patut dicatat: ia memeriksa KATA-KATA kalimat penolakan, jadi
+begitu pesanannya diterima ia kehilangan kalimat yang diperiksanya — dan
+`toContain` atas `null` memerah dengan pesan yang tidak menyebut sebab
+sebenarnya ("Expected [iterable]"). Uji yang bergantung pada sesuatu DITOLAK
+rapuh terhadap aturan yang dilonggarkan.
+
+### Terukur
+
+Mutasi: `jarak_hari` dikembalikan ke 14 → **3 uji merah**. Dipulihkan, 70 hijau.
+Suite penuh Orcha **2555 lulus, 0 merah**; `pint` passed.
+Sisi lemon tidak disentuh sama sekali — ia memang tidak menyalin satu pun
+ambang, dan uji yang menolak angka ambang bocor ke lemon membuktikannya di sini.
