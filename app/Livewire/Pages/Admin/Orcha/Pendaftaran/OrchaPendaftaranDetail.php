@@ -60,58 +60,6 @@ class OrchaPendaftaranDetail extends Component
     public $buktiBayar;
 
     /**
-     * Membantu pelanggan membayar lewat gerbang, dari sisi admin.
-     *
-     * Pasangan dari $bukaBayar di atas, dan arahnya berlawanan. Yang itu
-     * MENCATAT uang yang sudah masuk lewat transfer manual; yang ini membuka
-     * jalan supaya uangnya masuk sendiri — tidak ada mutasi rekening yang
-     * perlu dicocokkan siapa pun belakangan.
-     *
-     * Yang sebenarnya terjadi hari ini: pelanggan bertanya lewat WhatsApp,
-     * admin menjawab "mau bayar lewat apa?", lalu menyuruhnya membuka situs
-     * dan menekan tombol bayar sendiri. Dua langkah terakhir itu yang paling
-     * sering berhenti di tengah — orang yang sudah siap membayar diminta
-     * mencari halaman, mengetik kode pesanan, lalu memilih ulang channel yang
-     * baru saja ia sebutkan.
-     */
-    public bool $bukaBantu = false;
-
-    public string $bantuJenis = 'dp';
-
-    /**
-     * Channel yang dikunci. Kosong = pelanggan memilih sendiri di halaman DOKU.
-     *
-     * Dibiarkan boleh kosong dengan sengaja: yang menjawab "terserah" atau
-     * belum memutuskan tetap harus bisa dibuatkan tagihan.
-     */
-    public string $bantuMetode = '';
-
-    /**
-     * Nominal untuk jenis 'sebagian' — bertitik, seperti isian uang lain.
-     *
-     * Dipakai saat panitia menyebut angkanya sendiri ("dua juta dulu, sisanya
-     * minggu depan"). dp, pelunasan, dan angsuran TIDAK memakainya: ketiga
-     * angka itu dihitung Orcha, dan mengizinkan admin mengetik ulang di
-     * sini berarti dua jawaban untuk satu pertanyaan — yang disebutkan ke
-     * pelanggan lewat WhatsApp belum tentu yang muncul di halaman bayarnya.
-     */
-    public string $bantuNominal = '';
-
-    /** Tagihan yang sedang dipegang layar: tautan, nominal, dan kapan matinya. */
-    public array $tagihanDoku = [];
-
-    /**
-     * Tagihannya sudah ada SEBELUM layar ini dibuka, bukan baru dibuat.
-     *
-     * Bedanya harus terbaca, dan bukan demi kerapian. Panel yang sama persis
-     * berarti dua hal yang berbeda: "ini yang baru saja saya buat, kirim
-     * sekarang" dan "ini yang tadi sudah dibuat dan mungkin sudah terkirim".
-     * Admin yang tidak bisa membedakannya akan mengirimkan tautan yang sama
-     * dua kali ke orang yang sama — dan orang itu bertanya mana yang benar.
-     */
-    public bool $tagihanDokuTersimpan = false;
-
-    /**
      * Jejak pendaftaran ini, dibuka atas permintaan.
      *
      * Pertanyaan "siapa yang mengubah ini, dan kapan" sampai sekarang dijawab
@@ -144,40 +92,11 @@ class OrchaPendaftaranDetail extends Component
      */
     private bool $mintaFormulirBayar = false;
 
-    /**
-     * Tagihan DOKU yang masih hidup diminta dipulihkan — sekali, saat dibuka.
-     *
-     * Sengaja TIDAK publik, dengan alasan yang sama seperti
-     * $mintaFormulirBayar di atas dan satu alasan tambahan yang lebih keras:
-     * dipulihkan pada SETIAP permintaan Livewire, panel ini terbuka sendiri
-     * lagi tiap kali admin menekan "Tutup". Yang dipulihkan cuma keadaan
-     * pemuatan halaman — sesudah itu layarnya milik admin.
-     */
-    private bool $mintaTagihanDoku = false;
-
-    /**
-     * Panel bantu bayar diminta terbuka lewat ?bantu=1.
-     *
-     * Dipakai lembar serah terima di Daftarkan Rombongan, sepadan dengan
-     * tombol "Bantu bayar" di layar sewa: pertanyaan "bayarnya ke mana"
-     * datang di telepon yang SAMA dengan yang mendaftarkan rombongannya, dan
-     * sebelum ini menjawabnya berarti mencari pendaftaran yang baru saja
-     * dibuat di daftar, membukanya, membuka tab Uang, lalu menekan satu
-     * tombol lagi.
-     *
-     * Sengaja TIDAK publik, alasannya sama dengan $mintaFormulirBayar:
-     * dijadikan properti Livewire ia bertahan, dan panelnya terbuka sendiri
-     * lagi tiap kali admin menutupnya.
-     */
-    private bool $mintaBantuBayar = false;
-
     public function mount(int $pendaftaran): void
     {
         $this->pendaftaranId = $pendaftaran;
         $this->kosongkanBayar();
         $this->mintaFormulirBayar = request()->boolean('bayar');
-        $this->mintaBantuBayar = request()->boolean('bantu');
-        $this->mintaTagihanDoku = true;
     }
 
     private function kosongkanBayar(): void
@@ -447,102 +366,6 @@ class OrchaPendaftaranDetail extends Component
         return $this->muat("/pendaftaran/{$this->pendaftaranId}/setoran")['data']['riwayat'] ?? [];
     }
 
-    public function bukaBantuBayar(): void
-    {
-        /*
-         | Jenisnya ditebak dari tagihan, bukan selalu "dp".
-         |
-         | Yang belum bayar sama sekali hampir selalu ditagih DP; yang sudah
-         | DP ditagih pelunasan. Orcha sudah menghitungnya di
-         | tagihan.jenis_disarankan — dipakai di sini supaya admin tidak
-         | perlu memutuskan ulang hal yang sudah diputuskan di tempat lain,
-         | dan supaya kedua aplikasi tidak pernah menagih jenis yang berbeda
-         | untuk pesanan yang sama.
-         */
-        $this->bantuJenis = (string) ($this->data['tagihan']['jenis_disarankan'] ?? 'dp');
-        $this->bantuMetode = '';
-        $this->bantuNominal = '';
-        $this->tagihanDoku = [];
-        $this->tagihanDokuTersimpan = false;
-        $this->bukaBantu = true;
-        $this->resetValidation();
-
-        /*
-         | Yang sudah ada ditampilkan, bukan dikosongkan.
-         |
-         | Admin yang menekan "Tutup" lalu membukanya lagi — karena pelanggan
-         | menanyakan nominalnya sekali lagi, misalnya — tidak boleh menemukan
-         | kartu kosong untuk tagihan yang masih hidup. Kartu kosong itu yang
-         | membuatnya menekan "Buatkan Tagihan" lagi.
-         */
-        $this->pulihkanTagihanDoku();
-    }
-
-    public function tutupBantuBayar(): void
-    {
-        $this->bukaBantu = false;
-        $this->tagihanDoku = [];
-        $this->tagihanDokuTersimpan = false;
-    }
-
-    /**
-     * Mengisi panel tagihan dari tagihan hidup yang dikirim Orcha.
-     *
-     * Yang diperbaiki: tautan Bantu Bayar dulu hanya ada di layar yang
-     * MEMBUATNYA. Ia tersimpan di properti Livewire, jadi menyegarkan halaman
-     * membuangnya — dan admin yang membukanya lagi tidak menemukan apa pun.
-     * Yang ia lakukan lalu menekan "Buatkan Tagihan" sekali lagi, menyangka
-     * yang tadi gagal, padahal tautannya hidup dan sudah terkirim.
-     *
-     * Orcha memakai ulang tagihan yang setara, jadi klik kedua itu biasanya
-     * memulangkan tautan yang sama dan tidak ada ruginya. "Biasanya" itu yang
-     * jadi soal: begitu jenis atau channel-nya berbeda dari yang tadi, yang
-     * lahir tagihan KEDUA yang juga hidup — dan dua tautan hidup untuk satu
-     * pesanan berarti keduanya bisa dibayar.
-     *
-     * Siapa pemilik tagihannya ditentukan ORCHA, dari kode pesanannya. Tidak
-     * ada penyaringan di sini yang bisa salah, dan itu disengaja: tagihan yang
-     * tampil di pendaftaran orang lain pernah benar-benar terjadi di layar ini.
-     */
-    private function pulihkanTagihanDoku(): void
-    {
-        $hidup = $this->data['tagihan_doku'] ?? null;
-
-        if (! is_array($hidup) || $hidup === [] || blank($hidup['url'] ?? null)) {
-            return;
-        }
-
-        $this->tagihanDoku = $hidup;
-        $this->tagihanDokuTersimpan = true;
-
-        /*
-         | Borangnya ikut disetel ke tagihan yang sedang tampil.
-         |
-         | Bukan kerapian: syarat pakai-ulang di Orcha adalah jenis, nominal,
-         | DAN channel yang sama. Borang yang menunjuk jenis lain daripada
-         | panel di bawahnya berarti "Buatkan Tagihan" melahirkan tagihan
-         | KEDUA yang juga bisa dibayar — tepat tombol yang paling mungkin
-         | ditekan admin yang ragu. Disetel begini, tombol itu memulangkan
-         | tautan yang sama persis dengan yang sudah tampil.
-         */
-        $jenis = (string) ($hidup['jenis'] ?? '');
-
-        if (in_array($jenis, ['dp', 'pelunasan', 'angsuran', 'sebagian'], true)) {
-            $this->bantuJenis = $jenis;
-        }
-
-        $this->bantuMetode = (string) ($hidup['metode'] ?? '');
-
-        // Hanya 'sebagian' yang nominalnya datang dari admin; tiga jenis lain
-        // dihitung Orcha, dan mengisi kotaknya di situ berarti menawarkan
-        // angka yang tidak dipakai siapa pun.
-        $this->bantuNominal = $this->bantuJenis === 'sebagian'
-            ? $this->keRupiah((int) ($hidup['nominal_pokok'] ?? 0))
-            : '';
-
-        $this->bukaBantu = true;
-    }
-
     public function togelRiwayat(): void
     {
         $this->bukaRiwayat = ! $this->bukaRiwayat;
@@ -588,176 +411,6 @@ class OrchaPendaftaranDetail extends Component
             // membuat admin menyangka data pendaftarannya sendiri bermasalah.
             return $this->riwayatMuat = [];
         }
-    }
-
-    /** Pilihan channel yang ditawarkan, apa kata Orcha. */
-    public function metodeDoku(): array
-    {
-        return $this->rujukan('doku')['metode'] ?? [];
-    }
-
-    /** Apakah gerbangnya memang hidup di server Orcha. */
-    public function dokuHidup(): bool
-    {
-        return (bool) ($this->rujukan('doku')['aktif'] ?? false);
-    }
-
-    /*
-     | Nominalnya diformat ulang saat isiannya ditinggalkan, sama seperti
-     | isian uang lain di layar ini: "2000000" memaksa admin menghitung nolnya
-     | dengan jari sambil menyebut angkanya lewat telepon.
-     */
-    public function updatedBantuNominal(): void
-    {
-        $this->bantuNominal = $this->keRupiah($this->angkaDari($this->bantuNominal));
-    }
-
-    public function buatkanTagihan(): void
-    {
-        $this->validate([
-            'bantuJenis' => 'required|string|in:dp,pelunasan,angsuran,sebagian',
-            'bantuMetode' => 'nullable|string',
-        ], [], [
-            'bantuJenis' => 'jenis pembayaran',
-            'bantuMetode' => 'cara bayar',
-        ]);
-
-        $nominal = null;
-
-        if ($this->bantuJenis === 'sebagian') {
-            $nominal = $this->angkaDari($this->bantuNominal);
-            $sisa = (int) ($this->data['tagihan']['sisa'] ?? 0);
-
-            /*
-             | Dijaga DI SINI juga, walau Orcha menolaknya sendiri.
-             |
-             | Bukan pengulangan yang sia-sia: penolakan Orcha datang sebagai
-             | toast setelah satu perjalanan jaringan, dan admin yang sedang
-             | berbicara di telepon membacanya sebagai "sistemnya bermasalah".
-             | Yang di sini menempel pada isiannya, menyebut angka yang
-             | berlaku, dan muncul sebelum ada yang menunggu.
-             |
-             | Yang berwenang tetap Orcha: ia yang tahu sisa tagihan
-             | sebenarnya, termasuk pembayaran yang baru masuk dari layar lain
-             | semenit lalu.
-             */
-            if ($nominal < 1000) {
-                $this->addError('bantuNominal', 'Sebutkan berapa yang mau ditagih, minimal Rp 1.000.');
-
-                return;
-            }
-
-            if ($sisa > 0 && $nominal > $sisa) {
-                $this->addError('bantuNominal',
-                    'Lebih besar daripada sisa tagihan ('.$this->keRupiah($sisa).'). '
-                    .'Kalau memang mau menagih seluruhnya, pilih pelunasan.');
-
-                return;
-            }
-        }
-
-        try {
-            /*
-             | 'metode' tetap dikirim walau null — itu penjagaan tersendiri,
-             | lihat uji "metode dikirim kosong, bukan tidak dikirim sama
-             | sekali". Yang bersyarat cuma 'nominal': mengirimkannya pada
-             | jenis yang nominalnya dihitung Orcha berarti admin menentukan
-             | sendiri besar uang mukanya.
-             */
-            $isi = [
-                'jenis' => $this->bantuJenis,
-                'metode' => $this->bantuMetode ?: null,
-            ];
-
-            if ($nominal !== null) {
-                $isi['nominal'] = $nominal;
-            }
-
-            $hasil = $this->orcha()->kirim("/pendaftaran/{$this->pendaftaranId}/bayar-doku", $isi);
-
-            $this->tagihanDoku = $hasil['data'] ?? [];
-
-            // Baru dibuat, jadi BUKAN tagihan tersimpan — walau Orcha mungkin
-            // memulangkan yang tadi karena memakainya ulang. Yang dibedakan
-            // di layar bukan umur tagihannya, melainkan apakah admin baru
-            // saja menekan tombolnya: yang baru menekan tahu itu miliknya.
-            $this->tagihanDokuTersimpan = false;
-
-            $this->dispatch('order-updated',
-                message: $hasil['pesan'] ?? 'Halaman pembayaran dibuatkan.');
-        } catch (OrchaTidakTerjangkau $e) {
-            $this->dispatch('toast-error', message: $e->getMessage());
-        }
-    }
-
-    /**
-     * Pesan WhatsApp siap kirim berisi tautan, nominal, dan batas waktunya.
-     *
-     * Batas waktunya DISEBUTKAN, bukan dibiarkan jadi kejutan. Tautan DOKU
-     * hanya hidup setengah jam, dan pelanggan yang membukanya tiga jam
-     * kemudian menemukan halaman mati — lalu bertanya lagi lewat WhatsApp,
-     * yang justru pekerjaan yang hendak dihemat layar ini.
-     */
-    public function pesanWaTagihan(): string
-    {
-        if ($this->tagihanDoku === []) {
-            return '';
-        }
-
-        $t = $this->tagihanDoku;
-        $nama = $this->data['nama'] ?? '';
-
-        /*
-         | Jenisnya dibaca dari jawaban Orcha, bukan diterjemahkan ulang di
-         | sini.
-         |
-         | Bentuk lama berupa rantai ternary dengan DP sebagai jatuhan
-         | terakhir: jenis yang belum dikenalnya — 'sebagian', misalnya —
-         | dikirim ke pelanggan sebagai "tautan pembayaran uang muka (DP)"
-         | untuk setoran yang sama sekali bukan uang muka. Salah tanpa galat,
-         | dan yang membacanya pelanggan.
-         */
-        $jenis = (string) ($t['jenis_label'] ?? 'pembayaran');
-
-        $baris = [
-            'Halo '.$nama.', berikut tautan pembayaran '.$jenis.' untuk '
-                .($this->data['nama_paket'] ?? $this->data['paket']['nama'] ?? 'trip Anda').'.',
-            '',
-            'Jumlah: '.($t['nominal_teks'] ?? ''),
-        ];
-
-        if (! empty($t['metode_label'])) {
-            $baris[] = 'Cara bayar: '.$t['metode_label'];
-        }
-
-        $baris[] = '';
-        $baris[] = (string) ($t['url'] ?? '');
-
-        if (! empty($t['kedaluwarsa_pada'])) {
-            $baris[] = '';
-            $baris[] = 'Tautan ini berlaku sampai pukul '
-                .\Carbon\Carbon::parse($t['kedaluwarsa_pada'])->locale('id')->translatedFormat('H:i')
-                .'. Kalau sudah lewat, kabari saya ya — nanti saya buatkan lagi.';
-        }
-
-        return implode("\n", $baris);
-    }
-
-    /**
-     * Lewat TautanWa, bukan wa.me rakitan sendiri.
-     *
-     * Penyalin bersama di partial salin-wa merakit ulang emoji pesannya di
-     * peramban, dan ia hanya mengenali tautan api.whatsapp.com. Tautan wa.me
-     * tetap terbuka, tetapi pesannya terkirim tanpa emoji — tanpa galat, dan
-     * tanpa apa pun yang menandainya.
-     */
-    public function tautanWaTagihan(): ?string
-    {
-        if ($this->tagihanDoku === [] || empty($this->data['whatsapp'])) {
-            return null;
-        }
-
-        return \App\Support\TautanWa::kirim($this->data['whatsapp'], $this->pesanWaTagihan());
     }
 
     public function catatBayar(): void
@@ -1865,31 +1518,6 @@ class OrchaPendaftaranDetail extends Component
             $this->bukaFormulirBayar();
         }
 
-        /*
-         | Juga DI SINI dan bukan di mount(), karena bukaBantuBayar() membaca
-         | tagihan.jenis_disarankan dari $this->data. Dipanggil di mount, ia
-         | selalu jatuh ke 'dp' — termasuk untuk rombongan yang DP-nya sudah
-         | masuk, yang seharusnya ditagih pelunasan.
-         */
-        if ($this->mintaBantuBayar) {
-            $this->mintaBantuBayar = false;
-            $this->bukaBantuBayar();
-        }
-
-        /*
-         | Juga DI SINI, bukan di mount(): tagihannya datang bersama
-         | $this->data, dan data itu baru ada setelah baris di atas.
-         |
-         | Dibuka sendiri kalau memang ada yang masih hidup. Kartunya duduk di
-         | dalam tab "Uang", jadi yang datang untuk urusan lain tidak melihat
-         | apa pun — sementara yang datang untuk menagih menemukan layarnya
-         | persis seperti yang ia tinggalkan.
-         */
-        if ($this->mintaTagihanDoku) {
-            $this->mintaTagihanDoku = false;
-            $this->pulihkanTagihanDoku();
-        }
-
         return view('livewire.pages.admin.orcha.pendaftaran.detail', [
             'pilihanPesan' => $this->pilihanPesan(),
             'pendaftaran' => $this->data,
@@ -1906,12 +1534,6 @@ class OrchaPendaftaranDetail extends Component
             'pilihanJenisBayar' => $this->rujukan('jenis_pembayaran'),
             'angsuran' => $this->angsuran(),
             'riwayatSetor' => $this->riwayatSetoran(),
-            // Pilihan channel DOKU datang dari Orcha, bukan ditulis ulang di
-            // sini: menawarkan channel yang tidak aktif di merchant tidak
-            // menghasilkan pesan galat, melainkan halaman DOKU kosong di
-            // tangan pelanggan.
-            'dokuHidup' => $this->dokuHidup(),
-            'metodeDoku' => $this->metodeDoku(),
         ])->layout('livewire.layout.templateindex');
     }
 

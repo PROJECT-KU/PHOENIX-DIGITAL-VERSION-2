@@ -1,0 +1,437 @@
+@section('title')
+Bantu Bayar Pendaftaran || lemon
+@stop
+
+<div class="page-heading">
+    <style>
+        /* Gaya borang, pil jenis, kartu jalur, dan panel hasilnya datang dari
+           partials/bayar-gaya — SATU salinan untuk tiga layar (Catat Sewa,
+           Bantu Bayar Sewa, dan halaman ini). Yang tinggal di sini cuma yang
+           memang hanya berlaku di halaman ini. */
+        .pb-bantu-halaman .sw-hasil-tautan { margin-top: 14px; }
+        .pb-bantu-halaman .sw-kaki-borang {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+            margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--dsb-tepi);
+        }
+        .pb-bantu-halaman .sw-kaki-ket {
+            flex: 1 1 16rem; min-width: 0; margin: 0;
+            font-size: .82rem; line-height: 1.55; color: var(--dsb-redup);
+        }
+        .pb-bantu-halaman .sw-kaki-aksi { display: flex; gap: 8px; margin-left: auto; }
+        .pb-bantu-halaman .sw-lipat { display: contents; }
+
+        /* Ringkasan pesanan: siapa, trip apa, dan berapa sisanya — tiga hal
+           yang ditanyakan admin sebelum menyebut angka lewat telepon. Tanpa
+           ini halaman ini berdiri tanpa menyebut pesanan siapa, dan admin
+           yang membuka dua tab tidak punya cara membedakannya. */
+        .pb-bantu-halaman .pb-ringkas { display: grid; gap: 10px 18px; margin-bottom: 4px; }
+        @media (min-width: 768px) {
+            .pb-bantu-halaman .pb-ringkas { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        }
+        .pb-bantu-halaman .pb-ringkas-sel {
+            display: grid; gap: 2px; min-width: 0;
+            padding: 12px 14px; border-radius: 12px;
+            border: 1px solid var(--dsb-tepi); background: #fff;
+        }
+        .pb-bantu-halaman .pb-ringkas-sel span {
+            font-size: .72rem; font-weight: 800; letter-spacing: .05em;
+            text-transform: uppercase; color: var(--dsb-redup);
+        }
+        .pb-bantu-halaman .pb-ringkas-sel b {
+            font-size: .95rem; font-weight: 800; font-variant-numeric: tabular-nums;
+            overflow-wrap: anywhere;
+        }
+        /* Pita "ini yang tadi, bukan yang baru". Kuning, karena ia menahan
+           satu perbuatan — menekan "Buatkan tautannya" sekali lagi — bukan
+           sekadar memberi tahu. */
+        .pb-bantu-halaman .pb-tagihan-lama {
+            display: flex; align-items: flex-start; gap: 9px;
+            margin: 14px 0 0; padding: 11px 14px;
+            border: 1px solid #fde68a; border-radius: 12px;
+            background: #fffbeb; color: #92400e;
+            font-size: .82rem; line-height: 1.55;
+        }
+        .pb-bantu-halaman .pb-tagihan-lama > i.bi { flex: 0 0 auto; margin-top: .1em; }
+        .pb-bantu-halaman .pb-tagihan-lama > span { min-width: 0; }
+
+        @media (max-width: 575.98px) {
+            .pb-bantu-halaman .sw-kaki-aksi { width: 100%; margin-left: 0; }
+            .pb-bantu-halaman .sw-kaki-aksi > .dsb-tombol { flex: 1 1 auto; justify-content: center; }
+        }
+    </style>
+
+    @include('livewire.pages.admin.partials.dasbor-gaya')
+    @include('livewire.pages.admin.orcha.partials.gaya')
+    @include('livewire.pages.admin.orcha.penyewaan.partials.bayar-gaya')
+
+    <div class="dsb pb-bantu-halaman">
+        @if ($galat)
+            @include('livewire.pages.admin.orcha.partials.galat-dsb', ['galat' => $galat])
+        @endif
+
+        <header class="dsb-hero">
+            <div class="dsb-hero-teks">
+                <h1 class="dsb-hero-judul">Bantu bayar</h1>
+                <p class="dsb-hero-ket">
+                    Jawab "bayarnya ke mana" untuk pendaftaran
+                    <strong>{{ $pendaftaran['kode'] ?? '—' }}</strong>, lalu kirim jawabannya
+                    lewat percakapan yang sedang berjalan.
+                </p>
+            </div>
+            <div class="dsb-hero-aksi">
+                <a href="{{ $this->tautanRincian() }}" wire:navigate class="dsb-tombol is-lembut"
+                    style="--ikon: #64748b">
+                    <i class="bi bi-arrow-left"></i><span>Buka rinciannya</span>
+                </a>
+            </div>
+        </header>
+
+        <div class="dsb-kartu">
+            <div class="dsb-kartu-isi">
+                <div class="pb-ringkas">
+                    <div class="pb-ringkas-sel">
+                        <span>Pemesan</span>
+                        <b>{{ $pendaftaran['nama'] ?? '—' }}</b>
+                    </div>
+                    <div class="pb-ringkas-sel">
+                        <span>Trip</span>
+                        <b>{{ $pendaftaran['nama_paket'] ?? data_get($pendaftaran, 'paket.nama', '—') }}</b>
+                    </div>
+                    <div class="pb-ringkas-sel">
+                        <span>Sisa tagihan</span>
+                        <b>{{ $pendaftaran['tagihan']['sisa_teks'] ?? '—' }}</b>
+                    </div>
+                </div>
+
+        @if (! $dokuHidup && ! $rekening)
+            {{-- Menolak membuka borangnya berarti halaman kosong tanpa
+                 penjelasan, jadi yang hilang DISEBUTKAN beserta apa yang
+                 masih bisa dikerjakan: uangnya tetap bisa diterima, yang
+                 hilang cuma cara memberitahukannya dari sini. --}}
+            <div class="dsb-kosong">
+                <span class="dsb-kosong-ikon"><i class="bi bi-wallet2"></i></span>
+                <p class="dsb-kosong-judul">Belum ada cara bayar yang aktif</p>
+                <p class="dsb-kosong-ket">
+                    Nomor rekening belum disetel di Orcha dan pembayaran lewat DOKU sedang
+                    dimatikan. Uang yang sudah diterima tetap bisa dicatat di halaman
+                    rinciannya — menerima uang tidak menunggu satu pun jalur bayar hidup.
+                </p>
+            </div>
+        @else
+        {{-- sw-bayar-blok: pembungkus yang dituju gaya bersamanya di
+             partials/bayar-gaya.blade.php — berkas yang sama dengan yang
+             dipakai Catat Sewa dan Bantu Bayar Sewa. Tiga layar yang menagih
+             hal yang sama dengan bentuk berbeda akan menyimpang diam-diam. --}}
+        <div class="sw-bayar-blok">
+            <div class="row g-3">
+                {{-- Pemilih dan ANGKANYA bersebelahan: admin membacakannya
+                     lewat telepon sambil mengganti pilihan, dan angka yang
+                     pindah tempat tiap kali membuatnya berhenti di tengah
+                     kalimat untuk mencarinya lagi. --}}
+                <div class="col-12">
+                  <div class="sw-ditagih">
+                    <div class="sw-ditagih-medan">
+                    <span class="dsb-label" id="pb-jenis-label">Yang ditagih <span class="dsb-wajib">*</span></span>
+                    <div class="sw-jenis" role="group" aria-labelledby="pb-jenis-label">
+                        @foreach ($this->pilihanJenis() as $pilih)
+                            <button type="button"
+                                data-jenis="{{ $pilih['nilai'] }}"
+                                class="sw-jenis-pil{{ $bantuJenis === $pilih['nilai'] ? ' is-pilih' : '' }}"
+                                aria-pressed="{{ $bantuJenis === $pilih['nilai'] ? 'true' : 'false' }}"
+                                aria-label="{{ $pilih['aria'] }}"
+                                wire:click="$set('bantuJenis', '{{ $pilih['nilai'] }}')">
+                                <b>{{ $pilih['judul'] }}</b>
+                                <small>{{ $pilih['ket'] }}</small>
+                            </button>
+                        @endforeach
+                    </div>
+                    </div>
+
+                    {{-- Kartu nominal: ia yang MENANYAKAN sekaligus MENJAWAB
+                         pada jenis "sebagian". --}}
+                    <div class="sw-ditagih-angka">
+                        <span class="sw-ditagih-label">
+                            Nominalnya
+                            @if ($bantuJenis === 'sebagian')<span class="dsb-wajib">*</span>@endif
+                        </span>
+                        @if ($bantuJenis === 'sebagian')
+                            <div class="orcha-rupiah">
+                                <label class="visually-hidden" for="pb-nominal">Berapa yang ditagih</label>
+                                <input id="pb-nominal" type="text" inputmode="numeric"
+                                    class="dsb-isian @error('bantuNominal') is-galat @enderror"
+                                    wire:model.blur="bantuNominal" value="{{ $bantuNominal }}"
+                                    placeholder="mis. 250.000">
+                            </div>
+                            @error('bantuNominal')<span class="dsb-galat">{{ $message }}</span>@enderror
+                            {{-- Batas atasnya disebut SEBELUM diketik, bukan sesudah
+                                 ditolak: admin yang sedang di telepon mengetik
+                                 angka yang baru saja disebut penelepon, dan
+                                 penolakan sesudahnya terbaca sebagai "sistemnya
+                                 bermasalah" di hadapan orang yang menunggu. --}}
+                            <small>Paling banyak sisa tagihannya, {{ $pendaftaran['tagihan']['sisa_teks'] ?? '—' }}</small>
+                        @else
+                            {{-- "—", bukan "Rp 0": nol yang tercetak sebagai uang
+                                 terbaca sebagai tagihan nol rupiah, dan admin yang
+                                 membacakannya lewat telepon menyebut angka itu. --}}
+                            <b>{{ $this->nominalDitagih() ?? '—' }}</b>
+                            @if ($bantuJenis === 'dp' && ($pendaftaran['tagihan']['total_teks'] ?? null))
+                                <small>dari {{ $pendaftaran['tagihan']['total_teks'] }}</small>
+                            @elseif ($bantuJenis === 'angsuran')
+                                <small>mengikuti rencana angsurannya</small>
+                            @endif
+                        @endif
+                    </div>
+
+                    {{-- Angkanya DIEJA sekali lagi sebagai kalimat utuh, dan di
+                         sinilah kode uniknya disebut.
+
+                         Bentuk lamanya mencetak nominal hanya di dalam pemilih
+                         <select>, dan di tangkapan layar pemilik proyek pilihan
+                         terpanjangnya terbaca "Pelunasan — seluruh sisanya Rp":
+                         angka uangnya terpotong habis, di layar yang justru
+                         dipakai untuk menagih. <select> tidak membungkus dan
+                         tidak memberi elipsis, jadi lebar saja bukan jaminan —
+                         baris inilah jaminannya, di tempat yang tidak ada
+                         pemotongnya.
+
+                         Kode unik ikut disebut di tempat yang sama: yang masuk
+                         rekening nanti BUKAN angka ini persis, dan admin yang
+                         menyebutkan nominalnya lewat WhatsApp perlu tahu itu
+                         SEBELUM menyebutkannya — sesudah tagihannya terbit,
+                         angkanya tidak bisa ditarik lagi. --}}
+                    @if ($this->nominalDitagih())
+                        <p class="sw-ditagih-ket">
+                            Yang akan ditagihkan <strong>{{ $this->nominalDitagih() }}</strong>,
+                            ditambah kode unik dari Orcha.
+                        </p>
+                    @elseif ($bantuJenis === 'sebagian')
+                        {{-- "—", bukan "Rp 0": nol yang tercetak sebagai uang
+                             terbaca sebagai tagihan nol rupiah sekaligus sebagai
+                             kegagalan hitung. Yang benar menyuruh mengisinya. --}}
+                        <p class="sw-ditagih-ket">Isi dulu berapa yang ditagih — angkanya muncul di sini.</p>
+                    @endif
+                  </div>
+                </div>
+
+                {{-- ===== Jalurnya: transfer atau DOKU =====
+
+                     DUA jalur, diminta pemilik proyek 24 Des 2026: "buatkan
+                     ada transfer dan doku juga sama seperti halaman bantu
+                     bayar pada daftar rombongan". Sampai halaman ini ada,
+                     layar pendaftaran hanya bisa menjawab DOKU — nomor
+                     rekening harus diketik dari ingatan. --}}
+                <div class="col-12">
+                    <div class="sw-bantu-pil">
+                        @if ($rekening)
+                            <button type="button" wire:click="pilihCara('transfer')"
+                                class="sw-bantu-cara @if ($caraBayar === 'transfer') is-pilih @endif">
+                                <i class="bi bi-bank2"></i>
+                                <span>
+                                    <b>Transfer bank</b>
+                                    <small>{{ $rekening['bank'] }} — nomornya dibacakan ke pemesan</small>
+                                </span>
+                            </button>
+                        @endif
+
+                        @if ($dokuHidup)
+                            <button type="button" wire:click="pilihCara('doku')"
+                                class="sw-bantu-cara @if ($caraBayar === 'doku') is-pilih @endif">
+                                <i class="bi bi-qr-code"></i>
+                                <span>
+                                    <b>Lewat DOKU</b>
+                                    <small>Virtual account atau QRIS, bayar saat itu juga</small>
+                                </span>
+                            </button>
+                        @endif
+                    </div>
+                </div>
+
+                {{-- ===== Jalur 1: transfer ===== --}}
+                @if ($caraBayar === 'transfer' && $rekening)
+                    <div class="col-12">
+                        <div class="sw-transfer"
+                            @include('livewire.pages.admin.orcha.penyewaan.partials.salin-alpine')>
+                            <div class="sw-rek">
+                                <div class="sw-rek-bank">
+                                    <i class="bi bi-bank2"></i>
+                                    <span>{{ $rekening['bank'] }}</span>
+                                </div>
+
+                                <div class="sw-rek-nomor-baris">
+                                    <span class="sw-rek-nomor">{{ $rekening['nomor'] }}</span>
+                                    <button type="button" class="sw-salin"
+                                        x-on:click="salin('{{ $rekening['nomor'] }}')">
+                                        <i class="bi" x-bind:class="tersalin ? 'bi-check-lg' : 'bi-clipboard'"></i>
+                                        {{-- Kata terpanjang ikut dirender, TAK TERLIHAT, menumpuk di
+                                             petak yang sama: ia yang menentukan lebar tombolnya, jadi
+                                             lebar itu tidak berubah saat "Salin" jadi "Tersalin". --}}
+                                        <span class="sw-salin-kata">
+                                            <span class="sw-salin-ukur" aria-hidden="true">Tersalin</span>
+                                            <span x-text="tersalin ? 'Tersalin' : 'Salin'">Salin</span>
+                                        </span>
+                                    </button>
+                                </div>
+
+                                <div class="sw-rek-nama">
+                                    Atas nama
+                                    <b>{{ $rekening['atas_nama'] }}</b>
+                                </div>
+                            </div>
+
+                            <div class="sw-transfer-samping">
+                                {{-- Disebut, bukan dianggap sudah diketahui: nama
+                                     penerima adalah satu-satunya hal yang bisa dicek
+                                     sendiri pemesan di aplikasi banknya sebelum
+                                     uangnya berpindah. --}}
+                                <p class="sw-bantu-ket">
+                                    Minta pemesan mencocokkan <strong>nama penerimanya</strong>
+                                    sebelum mengirim — nama selain itu bukan kami.
+                                    Pembayarannya masih harus dicatat sendiri di halaman
+                                    rinciannya setelah uangnya diterima.
+                                </p>
+
+                                @if ($pendaftaran['whatsapp'] ?? null)
+                                    <div class="sw-bantu-aksi">
+                                        <a href="{{ $this->tautanWa($this->pesanTransfer()) }}"
+                                            target="_blank" rel="noopener"
+                                            class="dsb-tombol is-aman">
+                                            <i class="bi bi-whatsapp"></i><span>Kirim lewat WhatsApp</span>
+                                        </a>
+                                    </div>
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+                @endif
+
+                {{-- ===== Jalur 2: DOKU ===== --}}
+                @if ($caraBayar === 'doku' && $dokuHidup)
+                    <div class="col-12">
+                        <div class="sw-bantu-panel">
+                            {{-- Daftarnya datang dari Orcha dan mengikuti yang
+                                 dinyalakan di dasbor DOKU — tidak disalin ke lemon.
+                                 Kosong BUKAN kelalaian: yang menjawab "terserah"
+                                 tetap harus bisa dibuatkan, dan ia menerima halaman
+                                 DOKU biasa berisi seluruh channel yang aktif. --}}
+                            <div class="sw-doku-medan">
+                                <label class="dsb-label" for="pb-metode">Mau bayar lewat apa</label>
+                                <select id="pb-metode" class="dsb-isian" wire:model="bantuMetode">
+                                    <option value="" @selected($bantuMetode === '')>Biar pemesan yang memilih</option>
+                                    @foreach ($metodeDoku as $satu)
+                                        <option value="{{ $satu['kode'] }}" @selected($bantuMetode === $satu['kode'])>
+                                            {{ $satu['label'] }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                <span class="sw-bantu-sub">Tanyakan dulu, lalu pilih — halamannya menampilkan yang itu saja.</span>
+                            </div>
+
+                            <div class="sw-doku-samping">
+                                <p class="sw-bantu-ket">
+                                    Tidak ada uang yang berpindah di sini — yang dibuat
+                                    halaman bayarnya. Pembayarannya tercatat sendiri begitu
+                                    pemesan menyelesaikannya, dan tautannya tinggal dikirim
+                                    lewat percakapan yang sedang berjalan.
+                                </p>
+
+                                <div class="sw-bantu-aksi">
+                                    <button type="button" class="dsb-tombol is-utama"
+                                        wire:click="buatkanTagihan" wire:target="buatkanTagihan"
+                                        wire:loading.attr="disabled">
+                                        <span wire:loading.remove wire:target="buatkanTagihan" class="sw-lipat">
+                                            <i class="bi bi-link-45deg"></i><span>Buatkan tautannya</span>
+                                        </span>
+                                        {{-- Tanpa kelas — lihat catatan .sw-lipat di gayanya. --}}
+                                        <span wire:loading wire:target="buatkanTagihan">Membuatkan…</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                @endif
+
+                {{-- Kaki kartu ini KALIMAT saja, tanpa tombol: jalan pulangnya
+                     sudah ada di kepala halaman, dan tombol kedua menuju tempat
+                     yang sama tidak menambah satu pilihan pun — yang
+                     ditambahkannya cuma pertanyaan "apa bedanya" tepat saat
+                     admin sedang membaca nomor rekening lewat telepon. --}}
+                <div class="col-12 sw-kaki-borang">
+                    <p class="sw-kaki-ket">
+                        @if ($caraBayar === '')
+                            Pilih dulu jalurnya — keduanya menagih angka yang sama.
+                        @else
+                            Sudah dikirim? Uang yang masuk dicatat di halaman rinciannya.
+                        @endif
+                    </p>
+
+                    <div class="sw-kaki-aksi">
+                        {{-- Jenis dan nominal yang sedang dipilih IKUT ke suratnya.
+
+                             Inilah yang membuat dua berkas tidak pernah menagih
+                             dua angka: tautan WhatsApp dan surat tagihan lahir
+                             dari pilihan yang sama di layar yang sama. Tanpa
+                             keduanya, admin yang baru memilih "sebagian
+                             Rp 2.000.000" tetap mengunduh surat bernominal uang
+                             muka — dan bendahara sekolah mengajukan pencairan
+                             sebesar angka yang tidak pernah dijanjikan.
+
+                             Tautan biasa, bukan wire:click: berkasnya diunduh,
+                             dan Livewire tidak mengunduh. --}}
+                        <a href="{{ route('admin.orcha.pendaftaran.tagihan', [
+                                $pendaftaranId,
+                                'jenis' => $bantuJenis,
+                                'nominal' => $bantuJenis === 'sebagian'
+                                    ? (int) preg_replace('/\D/', '', $bantuNominal)
+                                    : null,
+                            ]) }}"
+                            target="_blank" rel="noopener" class="dsb-tombol is-lembut"
+                            style="--ikon: #0f766e">
+                            <i class="bi bi-file-earmark-text"></i><span>Surat tagihan (PDF)</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- ===== Tautan yang sudah jadi =====
+
+             Bentuknya SATU partial dengan Catat Sewa dan Bantu Bayar Sewa.
+             Nama, objek, dan kodenya DIKIRIM ke partialnya: pesan yang
+             diketik di dalam partial membuat pelanggan trip menerima "ini
+             tautan untuk membayar sewanya". --}}
+        @if ($tagihanDoku)
+            {{-- Yang DIPULIHKAN dibedakan dari yang baru dibuat.
+
+                 Panel yang sama persis berarti dua hal yang berbeda: "ini yang
+                 baru saja saya buat, kirim sekarang" dan "ini yang tadi sudah
+                 dibuat dan mungkin sudah terkirim". Admin yang tidak bisa
+                 membedakannya mengirimkan tautan yang sama dua kali ke orang
+                 yang sama — lalu orang itu bertanya mana yang benar. --}}
+            @if ($tagihanDokuTersimpan)
+                <p class="pb-tagihan-lama">
+                    <i class="bi bi-clock-history"></i>
+                    <span>
+                        <strong>Tagihan yang sudah dibuat</strong> — bukan tagihan baru.
+                        Kalau tautannya sudah dikirim, tidak perlu dibuatkan lagi: tagihan
+                        kedua sama-sama bisa dibayar, dan yang membayar dua kali harus
+                        dikembalikan uangnya.
+                    </span>
+                </p>
+            @endif
+
+            @include('livewire.pages.admin.orcha.penyewaan.partials.hasil-tautan', [
+                'tagihan' => $tagihanDoku,
+                'sebutan' => 'pemesan',
+                'namaPenerima' => $pendaftaran['nama'] ?? null,
+                'objekBayar' => 'pendaftaran '
+                    .($pendaftaran['nama_paket'] ?? data_get($pendaftaran, 'paket.nama', 'trip')),
+                'kodePesanan' => $pendaftaran['kode'] ?? null,
+            ])
+        @endif
+        @endif
+            </div>
+        </div>
+    </div>
+
+    @include('livewire.pages.admin.orcha.partials.skrip')
+</div>

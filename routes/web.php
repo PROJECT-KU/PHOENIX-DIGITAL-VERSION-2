@@ -743,6 +743,16 @@ Route::middleware('permission:akses_orcha')->group(function () {
     Route::get('/admin/orcha/pendaftaran/{pendaftaran}', OrchaPendaftaranDetail::class)->name('admin.orcha.pendaftaran.detail');
     // Melengkapi nama peserta: halaman tersendiri, karena rombongan bisa berisi
     // puluhan orang dan daftar sepanjang itu sesak di dalam jendela kecil.
+    /*
+     | Bantu bayar: HALAMAN sendiri, bukan panel di dalam rincian.
+     |
+     | Diminta pemilik proyek 24 Des 2026, dan alasannya sama dengan yang
+     | sudah berlaku untuk sewa sejak 22 Des: rincian pendaftaran adalah
+     | halaman panjang, dan borang yang terbuka di tengahnya mendorong
+     | separuh isinya ke bawah layar tepat saat admin berbicara di telepon.
+     */
+    Route::get('/admin/orcha/pendaftaran/{pendaftaran}/bantu-bayar', \App\Livewire\Pages\Admin\Orcha\Pendaftaran\OrchaPendaftaranBantuBayar::class)
+        ->name('admin.orcha.pendaftaran.bantu-bayar');
     Route::get('/admin/orcha/pendaftaran/{pendaftaran}/peserta', OrchaPesertaForm::class)->name('admin.orcha.pendaftaran.peserta');
     Route::get('/admin/orcha/pendaftaran/{pendaftaran}/peserta/templat', [OrchaEksporController::class, 'templatPeserta'])->name('admin.orcha.pendaftaran.peserta.templat');
     // Riwayat kesehatan: halaman tersendiri karena isinya panjang, dan

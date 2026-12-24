@@ -1,0 +1,194 @@
+<?php
+
+/*
+ | ALAT UKUR, bukan penjaga: ia menulis tangkapan HTML halaman "Bantu bayar"
+ | pendaftaran ke public/pratinjau supaya bisa dipotret dan DIUKUR di peramban.
+ | Tanpa PRATINJAU=1 ia dilewati, jadi suite biasa tidak menyentuhnya.
+ |
+ |   PRATINJAU=1 php artisan test tests/Feature/PratinjauPendaftaranBantuBayarTest.php
+ |   tests/browser/ukur-pratinjau.sh pendaftaran-bb-transfer pendaftaran-bb-doku
+ |
+ | Dua hal yang sudah memakan waktu di berkas pratinjau yang lain dan akan
+ | memakannya lagi di sini:
+ |
+ | 1. Alamat aset ditulis ulang DI SINI, ke porta server. @vite dan Livewire
+ |    menulis URL absolut dari APP_URL (http://localhost, tanpa porta); tanpa
+ |    penulisan ulang, skripnya tidak termuat, Alpine mati, dan halamannya
+ |    tetap melaporkan tujuh angka nol — lolos sebagai "bersih" tanpa pernah
+ |    terukur.
+ |
+ | 2. Panel yang hanya terbit sesudah sebuah PERBUATAN tidak punya URL yang
+ |    merendernya, jadi isinya DITUKAR ke dalam halaman penuh. Tag akarnya
+ |    sengaja tidak ikut: html() dari Livewire::test() tidak membawa
+ |    wire:snapshot, dan tanpa snapshot Livewire MELEMPAR di peramban — alat
+ |    ukur menandainya TIDAK SAH.
+ */
+
+use App\Livewire\Pages\Admin\Orcha\Pendaftaran\OrchaPendaftaranBantuBayar;
+use App\Models\EmployeeDetail;
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\User;
+use Illuminate\Support\Facades\Http;
+use Livewire\Livewire;
+
+function adminPratinjauBb(): User
+{
+    $role = Role::create(['name' => 'uji-pbb-'.uniqid(), 'description' => 'Peran uji pratinjau bantu bayar']);
+
+    foreach (['akses_orcha', 'view_orcha_kesehatan'] as $nama) {
+        $izin = Permission::firstOrCreate(['name' => $nama],
+            ['display_name' => $nama, 'group' => 'orcha', 'description' => 'uji']);
+        $role->permissions()->attach($izin->id);
+    }
+
+    $user = User::factory()->create(['role_id' => $role->id]);
+
+    EmployeeDetail::create([
+        'user_id' => $user->id, 'jabatan' => 'Admin Uji', 'nomor_rekening' => '1234567890',
+        'tanggal_lahir' => '1995-01-01', 'phone' => '081234567890', 'alamat' => 'Yogyakarta',
+    ]);
+
+    return $user->fresh();
+}
+
+/** Pendaftaran yang sisanya masih banyak — halaman ini memang untuk yang begitu. */
+function pendaftaranPratinjauBb(array $ubah = []): array
+{
+    return array_merge([
+        'id' => 7, 'kode' => 'OT-0309-BANTU1', 'nama' => 'Bu Sri Wahyuni',
+        'whatsapp' => '081234567890', 'email' => null,
+        'jumlah_peserta' => 4, 'pendamping_gratis' => 0, 'peserta_dibayar' => 4,
+        'peserta' => [], 'jemput_per_titik' => [],
+        'bus_per_kelompok' => [], 'kamar_per_kelompok' => [],
+        'kesehatan_terisi' => 0, 'kesehatan_lengkap' => false, 'peserta_belum_isi' => [],
+        'paket' => ['id' => 5, 'nama' => 'Open Trip Bromo Sunrise 2H1M', 'titik_jemput' => []],
+        'nama_paket' => 'Open Trip Bromo Sunrise 2H1M',
+        'tanggal_berangkat' => '2027-01-11', 'hari_ke_berangkat' => 20,
+        'pengingat_pelunasan_pada' => null,
+        'titik_jemput' => 'Terminal Giwangan', 'catatan' => null, 'catatan_internal' => null,
+        'status' => 'baru', 'status_label' => 'Baru',
+        'riwayat_penggantian' => [], 'surat_penggantian' => null, 'surat_penggantian_pada' => null,
+        'tautan_kesehatan' => 'https://orchajourney.com/riwayat-kesehatan?kode=OT-0309-BANTU1',
+        'dibuat_pada' => '2026-12-20T09:00:00+07:00',
+        'tagihan' => [
+            'total' => 8000000, 'total_teks' => 'Rp 8.000.000',
+            'sudah' => 0, 'sudah_teks' => 'Rp 0',
+            'sisa' => 8000000, 'sisa_teks' => 'Rp 8.000.000',
+            'dp' => 2000000, 'dp_teks' => 'Rp 2.000.000', 'dp_persen' => 25,
+            'lunas' => false, 'jenis_disarankan' => 'dp',
+        ],
+        'pembayaran' => [], 'pembatalan' => null, 'tagihan_doku' => null,
+    ], $ubah);
+}
+
+/**
+ * Tukar ISI komponen di dalam halaman penuh — tag akarnya DIPERTAHANKAN.
+ *
+ * Salinan kedua dengan sengaja, bukan pemakaian ulang sdTukarKomponen():
+ * yang itu tinggal di dalam berkas uji lain, dan me-require berkas uji dari
+ * berkas uji mendaftarkan ulang seluruh ujinya di sini.
+ */
+function pbbTukarIsi(string $penuh, string $tutup, string $buka): string
+{
+    $isi = fn (string $html) => substr(trim($html), strpos(trim($html), '>') + 1, -strlen('</div>'));
+
+    $sebelum = $isi($tutup);
+
+    expect(substr_count($penuh, $sebelum))->toBe(1);
+
+    return str_replace($sebelum, $isi($buka), $penuh);
+}
+
+function pbbTulis(string $nama, string $html): void
+{
+    $dir = public_path('pratinjau');
+    is_dir($dir) || mkdir($dir, 0775, true);
+
+    file_put_contents($dir.'/'.$nama.'.html', str_replace(
+        'http://localhost/',
+        rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
+        $html,
+    ));
+}
+
+beforeEach(function () {
+    config()->set('orcha.url', 'https://orcha.test/api/v1');
+    config()->set('orcha.kunci', 'kunci-uji');
+    cache()->forget('orcha.rujukan');
+
+    Http::fake([
+        '*/bayar-doku' => Http::response(['pesan' => 'Halaman pembayaran dibuatkan.', 'data' => [
+            'invoice' => 'OT-0309-BANTU1-DP-01',
+            'url' => 'https://bayar.orchajourney.com/inv/OT-0309-BANTU1-DP-01',
+            'jenis' => 'dp', 'jenis_label' => 'Uang Muka (DP)',
+            // Tidak bulat, dan pokok + kode uniknya ikut: petak "Asalnya"
+            // hanya terbit kalau kode uniknya ada, dan petak yang hilang
+            // meninggalkan lubang di baris yang sama.
+            'nominal' => 2000257, 'nominal_teks' => 'Rp 2.000.257',
+            'nominal_pokok' => 2000000, 'kode_unik' => 257,
+            'metode' => 'QRIS', 'metode_label' => 'QRIS (semua e-wallet & m-banking)',
+            'kedaluwarsa_pada' => '2027-01-02T10:30:00+07:00',
+        ]]),
+        '*/pendaftaran/7*' => Http::response(['data' => pendaftaranPratinjauBb()]),
+        '*/rujukan*' => Http::response(['data' => [
+            'status_pendaftaran' => ['baru' => 'Baru'],
+            'jenis_pembayaran' => ['dp' => 'Uang Muka (DP)', 'pelunasan' => 'Pelunasan'],
+            // Nomor rekeningnya DISETEL: tanpa ini jalur transfer tidak pernah
+            // tergambar, dan separuh halaman yang diukur tidak ada.
+            'pembayaran' => [
+                'pelunasan_hari_sebelum' => 5,
+                'rekening_admin' => [
+                    'bank' => 'BCA', 'nomor' => '8610 2233 4455',
+                    'atas_nama' => 'PT Asthana Cipta Mandiri',
+                ],
+            ],
+            'paket_wisata' => [],
+            'doku' => ['aktif' => true, 'metode' => [
+                ['kode' => 'VIRTUAL_ACCOUNT_BCA', 'label' => 'Virtual Account BCA'],
+                ['kode' => 'QRIS', 'label' => 'QRIS (semua e-wallet & m-banking)'],
+            ]],
+        ]]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+});
+
+test('tulis pratinjau Bantu Bayar pendaftaran', function (string $nama, string $jenis, string $cara, bool $buatkan) {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    $komponen = fn () => Livewire::actingAs(adminPratinjauBb())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7]);
+
+    $tutup = $komponen();
+
+    $buka = $komponen()->set('bantuJenis', $jenis)->call('pilihCara', $cara);
+
+    if ($buatkan) {
+        $buka->call('buatkanTagihan');
+    }
+
+    $penuh = $this->actingAs(adminPratinjauBb())
+        ->get('/admin/orcha/pendaftaran/7/bantu-bayar')->assertOk()->getContent();
+
+    // Tanpa livewire.js halamannya mati dan ketujuh angkanya nol karena tidak
+    // ada apa pun untuk diukur — bukan karena rapi.
+    expect($penuh)->toContain('livewire.js');
+
+    pbbTulis($nama, pbbTukarIsi($penuh, $tutup->html(), $buka->html()));
+
+    // Isinya harus BENAR-BENAR ada: tangkapan yang kehilangan panelnya tetap
+    // terukur "bersih".
+    $tertulis = file_get_contents(public_path('pratinjau/'.$nama.'.html'));
+    expect($tertulis)->toContain('Bu Sri Wahyuni')->toContain('Yang ditagih');
+})->with([
+    // Jalur transfer: slip rekening + keterangannya, berdampingan.
+    ['pendaftaran-bb-transfer', 'pelunasan', 'transfer', false],
+    // Jalur DOKU, borangnya saja — kotak pilih channel dan tombolnya.
+    ['pendaftaran-bb-doku', 'dp', 'doku', false],
+    // Jalur DOKU sesudah tautannya terbit: petak berlabel + bilah tautan.
+    ['pendaftaran-bb-jadi', 'dp', 'doku', true],
+    // Jenis "Sebagian": satu-satunya keadaan yang memunculkan isian nominal.
+    ['pendaftaran-bb-sebagian', 'sebagian', 'doku', false],
+]);

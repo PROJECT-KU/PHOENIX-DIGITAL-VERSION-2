@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Pages\Admin\Orcha\Pendaftaran\OrchaPendaftaranBantuBayar;
 use App\Livewire\Pages\Admin\Orcha\Pendaftaran\OrchaPendaftaranDetail;
 use App\Models\EmployeeDetail;
 use App\Models\Permission;
@@ -161,14 +162,20 @@ beforeEach(function () {
     });
 });
 
-test('kartu Bantu Bayar ada selama belum lunas', function () {
+test('rincian menautkan ke halaman Bantu Bayar selama belum lunas', function () {
+    /*
+     | Borangnya pindah ke halaman sendiri 24 Des 2026; yang tinggal di
+     | rincian cuma ajakannya. Jarumnya ALAMAT, bukan kalimat: judul "Bantu
+     | Bayar" juga tertulis di komentar dan di kepala kartunya, jadi uji yang
+     | mencari kalimat tetap hijau walau tautannya hilang.
+     */
     Livewire::actingAs(adminBantu())
         ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
         ->assertSee('Bantu Bayar')
-        ->assertSee('Buatkan Pembayaran');
+        ->assertSee('/admin/orcha/pendaftaran/7/bantu-bayar', escape: false);
 });
 
-test('kartu Bantu Bayar hilang begitu lunas', function () {
+test('tautannya hilang begitu lunas', function () {
     config()->set('uji.bantu.lunas', true);
 
     /*
@@ -178,16 +185,28 @@ test('kartu Bantu Bayar hilang begitu lunas', function () {
      */
     Livewire::actingAs(adminBantu())
         ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
-        ->assertDontSee('Buatkan Pembayaran');
+        ->assertDontSee('/admin/orcha/pendaftaran/7/bantu-bayar', escape: false);
 });
 
-test('DOKU yang mati di Orcha menyembunyikan kartunya, bukan menawarkan tombol yang pasti gagal', function () {
+test('DOKU yang mati TIDAK lagi menyembunyikan tautannya — transfer tetap bisa dijawab', function () {
     config()->set('uji.bantu.aktif', false);
     cache()->forget('orcha.rujukan');
 
+    /*
+     | DIBALIK dari perilaku lama, dan pembalikannya disengaja.
+     |
+     | Selama Bantu Bayar cuma menawarkan DOKU, kartunya memang harus hilang
+     | saat gerbangnya mati: tombol yang pasti gagal lebih buruk daripada
+     | tombol yang tidak ada. Sejak halaman barunya juga menjawab TRANSFER,
+     | menyembunyikannya berarti menutup satu-satunya jalur yang masih hidup
+     | — tepat pada keadaan admin paling butuh jawabannya.
+     |
+     | Halamannya sendiri yang menyebutkan apa yang sedang mati; lihat uji
+     | "kedua jalur mati disebutkan".
+     */
     Livewire::actingAs(adminBantu())
         ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
-        ->assertDontSee('Buatkan Pembayaran');
+        ->assertSee('/admin/orcha/pendaftaran/7/bantu-bayar', escape: false);
 });
 
 test('channel yang dipilih admin benar-benar sampai ke Orcha', function () {
@@ -198,8 +217,7 @@ test('channel yang dipilih admin benar-benar sampai ke Orcha', function () {
      | dengan yakin. Tidak ada galat di mana pun.
      */
     Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
-        ->call('bukaBantuBayar')
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
         ->set('bantuMetode', 'VIRTUAL_ACCOUNT_BCA')
         ->call('buatkanTagihan');
 
@@ -208,8 +226,7 @@ test('channel yang dipilih admin benar-benar sampai ke Orcha', function () {
 
 test('tanpa memilih channel, metode dikirim kosong — bukan tidak dikirim sama sekali', function () {
     Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
-        ->call('bukaBantuBayar')
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
         ->call('buatkanTagihan');
 
     expect(kirimanBantu())->toBe(['jenis' => 'dp', 'metode' => null]);
@@ -226,15 +243,13 @@ test('jenis yang ditagih mengikuti saran Orcha, bukan selalu DP', function () {
     config()->set('uji.bantu.jenis', 'pelunasan');
 
     Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
-        ->call('bukaBantuBayar')
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
         ->assertSet('bantuJenis', 'pelunasan');
 });
 
 test('hasilnya menyebut tautan, nominal, dan batas waktunya', function () {
     $layar = Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
-        ->call('bukaBantuBayar')
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
         ->set('bantuMetode', 'VIRTUAL_ACCOUNT_BCA')
         ->call('buatkanTagihan');
 
@@ -258,13 +273,12 @@ test('hasilnya menyebut tautan, nominal, dan batas waktunya', function () {
     expect($html)->toContain('Rp 2.000.000');            // pokoknya
     expect($html)->toMatch('/\+\s*257/');                 // kode uniknya
     expect($html)->toContain('tagihan + kode unik');     // dari mana angkanya
-    expect($html)->toContain('Jangan dibulatkan');       // akibatnya kalau tidak
+    expect($html)->toContain('jangan dibulatkan');       // akibatnya kalau tidak
 });
 
 test('pesan WhatsApp-nya memuat tautan, jumlah, dan batas waktunya', function () {
     $layar = Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
-        ->call('bukaBantuBayar')
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
         ->set('bantuMetode', 'VIRTUAL_ACCOUNT_BCA')
         ->call('buatkanTagihan');
 
@@ -293,8 +307,7 @@ test('penolakan Orcha sampai ke admin sebagai kalimat, bukan layar diam', functi
     config()->set('uji.bantu.tolak', 'Pesanan ini sudah lunas — tidak ada yang perlu dibayar.');
 
     $layar = Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
-        ->call('bukaBantuBayar')
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
         ->call('buatkanTagihan');
 
     $layar->assertDispatched('toast-error');
@@ -318,14 +331,13 @@ test('penolakan Orcha sampai ke admin sebagai kalimat, bukan layar diam', functi
 
 test('pilihan Yang ditagih menyebut nominal dan persentasenya', function () {
     Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
-        ->call('bukaBantuBayar')
-        ->assertSee('Uang muka (DP) — Rp 2.000.000')
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->assertSee('Uang muka (DP)')
+        ->assertSee('Rp 2.000.000')
         // Persentasenya DAN dasarnya: "25%" sendirian tidak bisa diperiksa
         // siapa pun tanpa menggulung ke kartu tagihan di atas.
         ->assertSee('25% dari Rp 8.000.000')
-        ->assertSee('Pelunasan — seluruh sisanya Rp 8.000.000')
-        ->assertSee('dipatok 25% dari total oleh Orcha');
+        ->assertSee('seluruh sisanya Rp 8.000.000');
 });
 
 test('angkanya mengikuti Orcha, bukan ditulis mati di layar', function () {
@@ -338,9 +350,8 @@ test('angkanya mengikuti Orcha, bukan ditulis mati di layar', function () {
     config()->set('uji.bantu.persen', 30);
 
     Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
-        ->call('bukaBantuBayar')
-        ->assertSee('Uang muka (DP) — Rp 2.400.000')
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->assertSee('Rp 2.400.000')
         // Tanpa assertDontSee('25%'): angka itu juga muncul sebagai persen
         // pembayaran di kartu lain, jadi penjaganya akan merah oleh sebab
         // yang tidak ada hubungannya.
@@ -357,11 +368,9 @@ test('begitu ada uang masuk, uang muka berarti sisanya — bukan persentase lagi
     config()->set('uji.bantu.sudah', 3_000_000);
 
     Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
-        ->call('bukaBantuBayar')
-        ->assertSee('Uang muka (DP) — Rp 5.000.000')
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->assertSee('Rp 5.000.000')
         ->assertSee('sisa tagihannya')
-        ->assertSee('Sudah ada Rp 3.000.000 yang masuk')
         ->assertDontSee('25% dari Rp 8.000.000');
 });
 
@@ -381,23 +390,21 @@ test('isian nominal baru muncul setelah jenis "sebagian" dipilih', function () {
     // Isian yang selalu ada menuntut dibaca pada tiga jenis yang tidak
     // memakainya, dan angka yang terketik di situ tidak akan pernah terpakai.
     $layar = Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
-        ->call('bukaBantuBayar')
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
         // Dicari lewat id isiannya: kalimat "Berapa yang ditagih" juga dipakai
         // kepala kartu Ringkasan Uang, jadi memeriksanya akan hijau walau
         // isiannya tidak pernah terbentuk.
-        ->assertDontSee('pd-bantu-nominal');
+        ->assertDontSee('pb-nominal');
 
     $layar->set('bantuJenis', 'sebagian')
-        ->assertSee('pd-bantu-nominal')
+        ->assertSee('pb-nominal')
         // Batas atasnya disebut sebelum diketik, bukan sesudah ditolak.
         ->assertSee('Paling banyak sisa tagihannya');
 });
 
 test('nominalnya terkirim sebagai angka bulat, tanpa titik pemisah', function () {
     Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
-        ->call('bukaBantuBayar')
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
         ->set('bantuJenis', 'sebagian')
         ->set('bantuNominal', '2.000.000')
         ->call('buatkanTagihan')
@@ -417,8 +424,7 @@ test('nominal yang melebihi sisa tagihan ditahan di lemon, sebelum ada yang menu
     config()->set('uji.bantu.sudah', 6000000);   // sisa Rp 2.000.000
 
     Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
-        ->call('bukaBantuBayar')
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
         ->set('bantuJenis', 'sebagian')
         ->set('bantuNominal', '2.000.001')
         ->call('buatkanTagihan')
@@ -430,8 +436,7 @@ test('nominal yang melebihi sisa tagihan ditahan di lemon, sebelum ada yang menu
 
 test('nominal kosong ditolak, dan tidak ada tagihan yang terbuat', function () {
     Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
-        ->call('bukaBantuBayar')
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
         ->set('bantuJenis', 'sebagian')
         ->call('buatkanTagihan')
         ->assertHasErrors('bantuNominal');
@@ -447,8 +452,7 @@ test('nominal TIDAK ikut terkirim pada jenis yang nominalnya dihitung Orcha', fu
      | sengaja dipegang Orcha.
      */
     Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
-        ->call('bukaBantuBayar')
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
         ->set('bantuJenis', 'sebagian')
         ->set('bantuNominal', '1.500.000')
         ->set('bantuJenis', 'dp')
@@ -466,8 +470,7 @@ test('pesan WhatsApp-nya menyebut jenis yang sebenarnya, bukan "uang muka"', fun
      | Salah tanpa galat, dan yang membacanya pelanggan.
      */
     $layar = Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
-        ->call('bukaBantuBayar')
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
         ->set('bantuJenis', 'sebagian')
         ->set('bantuNominal', '2.000.000')
         ->call('buatkanTagihan');
@@ -482,8 +485,7 @@ test('nominalnya ditampilkan bertitik begitu isiannya ditinggalkan', function ()
     // "2000000" memaksa admin menghitung nolnya dengan jari sambil menyebut
     // angkanya lewat telepon.
     Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
-        ->call('bukaBantuBayar')
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
         ->set('bantuJenis', 'sebagian')
         ->set('bantuNominal', '2000000')
         ->assertSet('bantuNominal', '2.000.000');
@@ -512,8 +514,7 @@ test('angka yang akan ditagihkan tercetak DI LUAR dropdown, bukan hanya di dalam
      | tidak ada yang bisa memotongnya.
      */
     $html = Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
-        ->call('bukaBantuBayar')
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
         ->set('bantuJenis', 'pelunasan')
         ->html();
 
@@ -534,8 +535,7 @@ test('angkanya ikut berubah saat jenis tagihannya diganti', function () {
     // yang tertinggal di jenis sebelumnya persis cacat yang paling mahal di
     // sini — admin membacakan nominal yang bukan yang akan ditagihkan.
     $uji = Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
-        ->call('bukaBantuBayar');
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7]);
 
     // DP 25% dari Rp 8.000.000.
     $uji->set('bantuJenis', 'dp')->assertSee('<strong>Rp 2.000.000</strong>', false);
@@ -552,8 +552,7 @@ test('"Rp 0" tidak pernah tampil saat angkanya memang belum diisi', function () 
      | terbaca seperti kegagalan hitung. Yang benar menyuruh mengisinya.
      */
     $html = Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
-        ->call('bukaBantuBayar')
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
         ->set('bantuJenis', 'sebagian')
         ->set('bantuNominal', '')
         ->html();
@@ -562,25 +561,53 @@ test('"Rp 0" tidak pernah tampil saat angkanya memang belum diisi', function () 
     expect($html)->toContain('Isi dulu berapa yang ditagih');
 });
 
-test('medan dan tombol dipisah dua baris, supaya dropdown tidak digencet tombol', function () {
+test('kotak pilih DOKU tidak sebaris dengan tombolnya — ia yang digencet lebih dulu', function () {
+    /*
+     | Bentuk lama panel ini — yang dijaga uji ini sebelum Bantu Bayar punya
+     | halaman sendiri — menaruh dua medan DAN deret tombol dalam satu kisi
+     | `minmax(0, 1fr) minmax(0, 1fr) auto`. Kolom `auto` itu tiga tombol
+     | berdampingan yang menghabiskan separuh lebar kartu, dan dropdown "Yang
+     | ditagih" tinggal ±255px: `<select>` yang kesempitan TIDAK membungkus
+     | dan TIDAK memberi elipsis — ia memotong begitu saja.
+     |
+     | Kelas lamanya (.pd-bantu-medan, .pd-bantu-kaki) memang sudah tidak ada;
+     | yang dijaga di sini bukan namanya melainkan susunannya, dan susunan itu
+     | masih bisa rusak dengan cara yang sama persis. Di bentuk sekarang
+     | kotak pilihnya berkartu sendiri (.sw-doku-medan) dan tombolnya di kartu
+     | sebelahnya, DAN keduanya cuma bersebelahan mulai 992px — di bawah itu
+     | bertumpuk, karena di 768 kolom kanannya tinggal 231px sementara
+     | tombolnya butuh 244px (terukur).
+     */
+    /*
+     | Tanpa pilihCara: nomor rekening belum disetel di Orcha pada data uji
+     | ini, jadi DOKU satu-satunya jalur yang hidup dan halaman memilihkannya
+     | sendiri. Menekannya lagi justru MENUTUPNYA — jalur yang sama ditekan
+     | dua kali memang menutup panelnya, dan itu disengaja.
+     */
     $html = Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
-        ->call('bukaBantuBayar')
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->assertSet('caraBayar', 'doku')
         ->html();
 
-    expect($html)->toContain('class="pd-bantu-medan"');
-    expect($html)->toContain('class="pd-bantu-kaki"');
-
-    // Kisi tiga kolom lama — dua medan DITAMBAH tombol — tidak boleh hidup
-    // lagi: itu yang menggencet dropdown-nya sampai memotong angka.
-    expect($html)->not->toMatch('/\.pd-bantu\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) minmax\(0, 1fr\) auto/');
+    expect($html)->toContain('class="sw-doku-medan"');
+    expect($html)->toContain('id="pb-metode"');
 
     /*
-     | Medannya auto-fit, bukan dipatok dua kolom: jenis "Sebagian"
-     | memunculkan medan KETIGA, dan medan ketiga di kisi dua kolom
-     | membungkus sendirian dengan separuh baris kosong di sebelahnya.
+     | Bertumpuk sebagai BAWAAN: tidak ada grid-template-columns di aturan
+     | DASARNYA. Dipatok dua kolom di sana, tombolnya meluber di tablet.
+     |
+     | Yang diperiksa isi aturan pertamanya, bukan "ada di halaman": salinan
+     | kedua di dalam kueri 992px memuat kata yang sama, jadi larangan yang
+     | menyapu seluruh markah akan merah selamanya.
      */
-    expect($html)->toMatch('/\.pd-bantu-medan\s*\{[^}]*repeat\(auto-fit,\s*minmax\(min\(260px,\s*100%\),\s*1fr\)\)/');
+    preg_match('/\.sw-bayar-blok \.sw-bantu-panel \{([^}]*)\}/', $html, $dasar);
+    expect($dasar[1] ?? '')->toContain('display: grid');
+    expect($dasar[1] ?? '')->not->toContain('grid-template-columns');
+
+    // Dua kolomnya hanya di atas 992px, dan angka itu dihitung — bukan dipilih.
+    expect($html)->toMatch(
+        '/@media \(min-width: 992px\) \{\s*\.sw-bayar-blok \.sw-bantu-panel \{\s*grid-template-columns: minmax\(0, 23rem\) minmax\(0, 1fr\)/'
+    );
 });
 
 test('hasil tagihan jadi panel tersendiri dengan petak berlabel, bukan tumpukan baris', function () {
@@ -596,46 +623,52 @@ test('hasil tagihan jadi panel tersendiri dengan petak berlabel, bukan tumpukan 
      | di 768/1280/1470/1920.
      */
     $html = Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
-        ->call('bukaBantuBayar')
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
         ->set('bantuMetode', 'VIRTUAL_ACCOUNT_BCA')
         ->call('buatkanTagihan')
         ->html();
 
     // Keadaannya beda dari borang di atasnya — yang ini sudah terbit di DOKU
     // dan tidak bisa ditarik — jadi panelnya pun beda.
-    expect($html)->toMatch('/\.pd-tagihan\s*\{[^}]*background:\s*#f6fcf9/');
+    expect($html)->toMatch('/\.sw-hasil-tautan \{[^}]*background: #f0fdf4/');
 
-    foreach (['Yang ditransfer', 'Asalnya', 'Lewat'] as $label) {
+    // Label petaknya bentuk BERSAMA dengan halaman sewa (partials/hasil-tautan):
+    // satu tagihan DOKU adalah benda yang sama di kedua layar, dan dua bentuk
+    // untuk satu benda menyimpang diam-diam.
+    foreach (['Yang dibayar', 'Asalnya', 'Lewat'] as $label) {
         expect($html)->toContain('<span class="lbl">'.$label.'</span>');
     }
 
     // Raknya mengisi lebar sendiri dan menumpuk saat sempit, tanpa media
     // query. min() di dalamnya bukan hiasan: minmax(190px, …) lantai MUTLAK
     // dan melebihi panelnya di lebar ponsel.
-    expect($html)->toMatch('/\.pd-tagihan-rak\s*\{[^}]*repeat\(auto-fit,\s*minmax\(min\(190px,\s*100%\),\s*1fr\)\)/');
+    expect($html)->toMatch('/\.sw-hasil-rak \{[^}]*repeat\(auto-fit, minmax\(min\(190px, 100%\), 1fr\)\)/');
 });
 
-test('"Lihat Halamannya" mengisi kotak tautan, bukan berdiri di deret tombol', function () {
+test('tautannya dan perbuatan atasnya satu bilah, bukan kotak melar lalu deret tombol', function () {
     $html = Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
-        ->call('bukaBantuBayar')
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
         ->call('buatkanTagihan')
         ->html();
 
     /*
-     | Tautannya cuma mengisi separuh kotak. Tombol yang menuju alamat yang
-     | SAMA PERSIS itulah isi yang paling pantas menempati sisanya — dan
-     | deret tombol di bawah berkurang satu, jadi dua yang tersisa mengisi
-     | barisnya tanpa sisa.
+     | Tautannya cuma mengisi separuh bilah. Perbuatan atas alamat yang SAMA
+     | PERSIS itulah isi yang paling pantas menempati sisanya; dipisah ke
+     | barisnya sendiri, keduanya meninggalkan lubang — kotak tautan yang
+     | melar sendirian, lalu deret tombol yang berhenti di tengah.
      |
-     | Diperiksa pada urutannya di dalam kotak, bukan sekadar "ada di
-     | halaman": sebelum ini ia juga ada, cuma di tempat yang salah.
+     | Diperiksa pada URUTANNYA di dalam bilah, bukan sekadar "ada di
+     | halaman": sebelum ini keduanya juga ada, cuma di tempat yang salah.
+     |
+     | Tombol "Lihat Halamannya" sendiri sudah TIDAK ADA di bentuk bersama
+     | ini, dan itu disengaja: alamatnya tercetak utuh di <code> dan tombol
+     | Salin tepat di sebelahnya, jadi tombol ketiga menuju alamat yang sama
+     | cuma menambah pertanyaan "apa bedanya".
      */
-    expect($html)->toMatch('/pd-tagihan-tautan.*?<code>.*?<\/code>.*?Lihat Halamannya.*?<\/div>/s');
+    expect($html)->toMatch('/sw-hasil-bilah.*?<code>.*?<\/code>.*?Kirim lewat WhatsApp/s');
 
-    // Dan kotaknya memang baris, bukan tumpukan.
-    expect($html)->toMatch('/\.pd-tagihan-tautan\s*\{[^}]*display:\s*flex/');
+    // Dan bilahnya memang baris, bukan tumpukan.
+    expect($html)->toMatch('/\.sw-hasil-bilah \{[^}]*display: flex/');
 });
 
 test('tombol tidak pernah menyusut sampai labelnya meluber di layar sempit', function () {
@@ -653,23 +686,38 @@ test('tombol tidak pernah menyusut sampai labelnya meluber di layar sempit', fun
      | punya pilihan selain menyusut.
      */
     $html = Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
-        ->call('bukaBantuBayar')
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
         ->html();
 
-    expect($html)->toMatch('/\.pd-bantu-tombol\s*\{[^}]*flex-wrap:\s*wrap/');
+    /*
+     | Sebabnya DICABUT, bukan ditambal: ketiga tombol itu berdesakan karena
+     | mereka sebaris. Di halaman ini kakinya cuma memuat SATU tombol —
+     | "Tutup" tidak ada lagi (halaman ditinggalkan, bukan ditutup) dan
+     | "Buatkan tautannya" pindah ke kartu jalur DOKU, tempat ia selebar
+     | kolomnya sendiri. Maka tidak ada lagi yang dibagi 320px.
+     |
+     | Yang dijaga di sini: kakinya tetap SATU tombol, dan di bawah 576px
+     | tombol itu mengambil seluruh lebarnya alih-alih berhenti di tengah.
+     */
+    $kaki = (string) (preg_split('/class="sw-kaki-aksi"/', $html)[1] ?? '');
+    $kaki = substr($kaki, 0, (int) strpos($kaki, '</div>') + 6);
+    expect(substr_count($kaki, 'dsb-tombol'))->toBe(1, 'kaki Bantu Bayar kembali berisi lebih dari satu tombol: '.$kaki);
 
-    // Tindakan utamanya selebar penuh, dua sisanya berbagi baris berikutnya.
-    expect($html)->toMatch('/\.pd-bantu-tombol > \*\s*\{[^}]*flex:\s*1 1 calc\(50% - 5px\)/');
-    expect($html)->toMatch('/\.pd-bantu-tombol > \.is-utama\s*\{\s*flex-basis:\s*100%/');
+    expect($html)->toMatch(
+        '/@media \(max-width: 575\.98px\) \{[^@]*\.pb-bantu-halaman \.sw-kaki-aksi \{[^}]*width: 100%/'
+    );
+    expect($html)->toMatch(
+        '/\.pb-bantu-halaman \.sw-kaki-aksi > \.dsb-tombol \{[^}]*flex: 1 1 auto/'
+    );
 
     /*
-     | Bahkan dengan 50% pun "Surat tagihan (PDF)" tidak muat di 320px,
-     | jadi ia punya bentuk pendek — pola yang sama dengan bilah perbuatan
-     | di kepala halaman.
+     | Dan tombol di kartu jalurnya selebar kolom, bukan berhenti di tengah:
+     | satu tombol di baris flex menyisakan ratusan piksel menganggur di
+     | kanannya — terukur di 1280, dan itu lubang yang sama.
      */
-    expect($html)->toContain('<span class="pd-teks-panjang">Surat tagihan (PDF)</span>');
-    expect($html)->toContain('<span class="pd-teks-pendek">PDF</span>');
+    expect($html)->toMatch(
+        '/\.sw-bayar-blok \.sw-doku-samping \.sw-bantu-aksi \.dsb-tombol \{\s*width: 100%/'
+    );
 });
 
 test('kartu Bantu Bayar mulai KOSONG — tidak ada tagihan bawaan yang menempel di semua pendaftaran', function () {
@@ -701,23 +749,23 @@ test('kartu Bantu Bayar mulai KOSONG — tidak ada tagihan bawaan yang menempel 
      | penjaga ini tidak lulus dengan cara mematikan pemulihannya.
      */
     $layar = Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7]);
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7]);
 
-    $layar->assertSet('tagihanDoku', [])->assertSet('bukaBantu', false);
+    $layar->assertSet('tagihanDoku', [])->assertSet('tagihanDokuTersimpan', false);
 
     /*
      | Diperiksa juga pada HALAMANNYA, bukan cuma pada propertinya: panel
      | hasil yang tergambar dari sumber lain tetap menyesatkan dengan cara
      | yang sama persis.
      |
-     | Needle-nya MARKAH, bukan nama kelas telanjang: `.pd-tagihan-rak` juga
+     | Needle-nya MARKAH, bukan nama kelas telanjang: `.sw-hasil-rak` juga
      | tertulis di blok <style> halaman yang sama, jadi memeriksa namanya
      | saja membuat uji ini merah selamanya — dan kalau arah periksanya
      | dibalik, ia justru lolos hampa. Jebakan yang sama sudah tercatat di
      | OrchaSaldoTest.
      */
-    expect($layar->html())->not->toContain('class="pd-tagihan-rak"');
-    expect($layar->html())->not->toContain('Tautan siap dikirim');
+    expect($layar->html())->not->toContain('class="sw-hasil-rak"');
+    expect($layar->html())->not->toContain('Halaman bayarnya siap');
 });
 
 /*
@@ -755,10 +803,9 @@ test('tagihan yang masih hidup dipulihkan saat halaman dibuka — tanpa menekan 
     config()->set('uji.bantu.tagihan_doku', tagihanHidup());
 
     $layar = Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7]);
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7]);
 
-    $layar->assertSet('bukaBantu', true)
-        ->assertSet('tagihanDokuTersimpan', true)
+    $layar->assertSet('tagihanDokuTersimpan', true)
         ->assertSet('tagihanDoku.url', 'https://sandbox.doku.com/checkout/link/tersimpan');
 
     // Terlihat di HALAMANNYA, bukan cuma di propertinya: panel yang terisi
@@ -777,25 +824,23 @@ test('tagihan yang dipulihkan DIBEDAKAN dari yang baru dibuat', function () {
      | orang yang sama — lalu orang itu bertanya mana yang benar.
      */
     $html = Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
         ->html();
 
     expect($html)->toContain('Tagihan yang sudah dibuat');
     expect($html)->toContain('bukan tagihan baru');
-    expect($html)->not->toContain('Tautan siap dikirim');
 });
 
 test('yang baru dibuat TIDAK mengaku sebagai tagihan lama', function () {
     $layar = Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
-        ->call('bukaBantuBayar')
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
         ->call('buatkanTagihan');
 
     $layar->assertSet('tagihanDokuTersimpan', false);
 
     // Pembalikan dari uji di atas: tanpa ini, menandai SEMUA tagihan sebagai
-    // "sudah dibuat" juga lulus di sana, dan lencananya berhenti berarti.
-    expect($layar->html())->toContain('Tautan siap dikirim');
+    // "sudah dibuat" juga lulus di sana, dan pitanya berhenti berarti.
+    expect($layar->html())->toContain('Halaman bayarnya siap');
     expect($layar->html())->not->toContain('Tagihan yang sudah dibuat');
 });
 
@@ -811,7 +856,7 @@ test('borangnya disetel ke tagihan yang dipulihkan, supaya tombolnya tidak melah
      | tepat tombol yang paling mungkin ditekan admin yang ragu.
      */
     Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
         ->assertSet('bantuJenis', 'pelunasan')
         ->assertSet('bantuMetode', 'VIRTUAL_ACCOUNT_BCA');
 });
@@ -825,53 +870,64 @@ test('nominal setoran sebagian ikut dipulihkan; jenis lain tidak menawarkan angk
     // sebagai "2500000" memaksa admin menghitung nolnya dengan jari sambil
     // menyebut angkanya lewat telepon.
     Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
         ->assertSet('bantuJenis', 'sebagian')
         ->assertSet('bantuNominal', '2.500.000');
 
     config()->set('uji.bantu.tagihan_doku', tagihanHidup(['jenis' => 'dp']));
 
     Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
         ->assertSet('bantuNominal', '');
 });
 
-test('"Tutup" benar-benar menutup — panelnya tidak terbuka sendiri lagi', function () {
+test('pemulihannya SEKALI saat halaman dimuat — bukan pada setiap tekanan admin', function () {
     config()->set('uji.bantu.tagihan_doku', tagihanHidup());
 
     /*
-     | Yang dijaga: pemulihannya SEKALI, saat halaman dimuat. Dipulihkan pada
-     | setiap permintaan Livewire, panel ini terbuka sendiri lagi tiap kali
-     | admin menekan "Tutup" — dan tombol yang tidak mematuhi tekanannya lebih
-     | buruk daripada tombol yang tidak ada.
+     | Bentuk panel dulu punya tombol "Tutup", dan uji ini menjaga bahwa
+     | tekanannya dipatuhi: dipulihkan pada SETIAP permintaan Livewire,
+     | panelnya terbuka sendiri lagi tiap kali ditutup.
+     |
+     | Halaman tidak punya "Tutup" — ia ditinggalkan, bukan ditutup — tetapi
+     | cacat yang dijaga TETAP ADA, cuma pintunya berpindah: pemulihan yang
+     | berjalan di setiap permintaan akan menimpa pilihan admin. Tagihan yang
+     | dipulihkan berjenis 'dp'; admin yang menggantinya ke 'pelunasan' harus
+     | tetap di 'pelunasan' sesudah render berikutnya. Kalau tidak, pil yang
+     | ditekan memantul kembali ke jenis lama di depan matanya, dan nominal
+     | yang terbaca di sebelahnya bukan yang barusan ia pilih.
      */
     $layar = Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
-        ->assertSet('bukaBantu', true)
-        ->call('tutupBantuBayar')
-        ->assertSet('bukaBantu', false)
-        ->assertSet('tagihanDoku', [])
-        ->assertSet('tagihanDokuTersimpan', false);
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->assertSet('bantuJenis', 'dp');
 
-    // Satu permintaan lagi, supaya render() berjalan sekali lagi.
-    $layar->set('bantuJenis', 'pelunasan')->assertSet('bukaBantu', false);
+    $layar->set('bantuJenis', 'pelunasan')->assertSet('bantuJenis', 'pelunasan');
+
+    // Satu permintaan lagi, supaya render() benar-benar berjalan sekali lagi.
+    $layar->call('pilihCara', 'doku')->assertSet('bantuJenis', 'pelunasan');
+
+    // Dan tagihan yang dipulihkan tidak ikut hilang karenanya.
+    $layar->assertSet('tagihanDoku.url', 'https://sandbox.doku.com/checkout/link/tersimpan');
 });
 
-test('dibuka lagi sesudah ditutup, tagihan hidupnya kembali — bukan kartu kosong', function () {
+test('dibuka ulang dari tempat lain, tagihan hidupnya kembali — bukan kartu kosong', function () {
     config()->set('uji.bantu.tagihan_doku', tagihanHidup());
 
     /*
      | Kartu kosong untuk tagihan yang masih hidup itulah yang membuat admin
-     | menekan "Buatkan Tagihan" lagi. Pelanggan menanyakan nominalnya sekali
-     | lagi, admin membuka kartunya, dan yang ia lihat harus tagihan yang
-     | sedang ditunggu — bukan borang kosong.
+     | menekan "Buatkan tautannya" lagi. Pelanggan menanyakan nominalnya
+     | sekali lagi, admin membuka halaman ini dari daftar — atau dari komputer
+     | lain — dan yang ia lihat harus tagihan yang sedang ditunggu.
+     |
+     | Dua instance, bukan satu: itu yang membedakan "dipulihkan dari Orcha"
+     | dari "masih tersimpan di memori layar yang membuatnya".
      */
-    Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
-        ->call('tutupBantuBayar')
-        ->call('bukaBantuBayar')
-        ->assertSet('tagihanDokuTersimpan', true)
-        ->assertSet('tagihanDoku.url', 'https://sandbox.doku.com/checkout/link/tersimpan');
+    foreach ([1, 2] as $kaliKe) {
+        Livewire::actingAs(adminBantu())
+            ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+            ->assertSet('tagihanDokuTersimpan', true)
+            ->assertSet('tagihanDoku.url', 'https://sandbox.doku.com/checkout/link/tersimpan');
+    }
 });
 
 test('tagihan tanpa tautan tidak dipulihkan — sisa panggilan DOKU yang gagal di tengah', function () {
@@ -884,8 +940,8 @@ test('tagihan tanpa tautan tidak dipulihkan — sisa panggilan DOKU yang gagal d
      | tidak punya cara tahu bahwa yang salah bukan dia.
      */
     Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
-        ->assertSet('bukaBantu', false)
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->assertSet('tagihanDokuTersimpan', false)
         ->assertSet('tagihanDoku', []);
 });
 
@@ -915,43 +971,53 @@ test('Orcha yang belum mengirim kunci tagihan_doku tidak membuat layar ini pecah
     });
 
     Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
         ->assertSet('tagihanDoku', [])
-        ->assertSee('Buatkan Pembayaran');
+        ->assertSee('Buatkan tautannya');
 });
 
-test('wadah Bantu Bayar tidak memakai .pd-bantu — kelas itu milik keterangan kecil', function () {
+test('gaya khas halaman ini DILINGKUPI — ia ikut terkirim ke layar lain lewat partial bersamanya', function () {
     config()->set('uji.bantu.tagihan_doku', tagihanHidup());
 
     /*
-     | Tabrakan yang pernah terjadi, dan lolos dari tujuh angka.
+     | Tabrakan nama kelas sudah sekali terjadi di keluarga layar ini dan
+     | lolos dari tujuh angka kerapian: `.pd-bantu` dipakai sepuluh kali di
+     | rincian pendaftaran untuk KETERANGAN KECIL, lalu dipakai ulang sebagai
+     | wadah panel Bantu Bayar. Wadahnya mewarisi font-size .76rem dan warna
+     | redup milik keterangan, sementara sepuluh keterangan itu jadi
+     | display:flex bergap 16px. Tidak ada yang tertimpa, tidak ada yang
+     | menggulir — periksa-rapi.js melaporkan BERSIH, cuma ukuran hurufnya
+     | yang salah di tempat yang salah.
      |
-     | .pd-bantu sudah dipakai sepuluh kali di layar ini untuk KETERANGAN
-     | KECIL di bawah isian. Dipakai ulang sebagai wadah Bantu Bayar, ia
-     | menabrak dua arah: wadahnya mewarisi font-size .76rem dan warna redup
-     | milik keterangan, sementara sepuluh keterangan itu jadi display:flex
-     | bergap 16px. Tidak ada yang tertimpa dan tidak ada yang menggulir, jadi
-     | periksa-rapi.js melaporkan BERSIH — cuma ukuran hurufnya yang salah di
-     | tempat yang salah.
+     | Panel itu sudah tidak ada; halaman ini memakai awalan `pb-` sendiri.
+     | Yang menggantikan penjagaannya adalah pintu yang SAMA, satu lapis lebih
+     | awal: setiap aturan khas halaman ini wajib dilingkupi
+     | `.pb-bantu-halaman`. Blok <style> halaman ini berdampingan dengan tiga
+     | partial gaya bersama di markah yang sama, dan aturan `pb-` telanjang
+     | akan mengikutinya ke layar mana pun yang memuat partial itu.
      */
     $html = Livewire::actingAs(adminBantu())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
         ->html();
 
-    expect($html)->toContain('class="pd-bantu-bayar"');
-    expect($html)->toContain('.pd-bantu-bayar { display: flex');
+    expect($html)->toContain('class="dsb pb-bantu-halaman"');
 
     /*
-     | Dan tabrakannya benar-benar HILANG, bukan cuma berpindah nama.
-     |
-     | Yang diperiksa aturan CSS-nya, bukan markahnya: keterangan kecil
-     | `.pd-bantu` tersebar di borang-borang yang pada keadaan ini belum
-     | terbuka, jadi mencari markahnya di sini memeriksa keadaan halaman —
-     | bukan tabrakannya. Yang menabrak cuma satu baris, dan itu baris ini.
+     | Dibatasi pada blok <style> HALAMAN INI, yang berdiri paling depan di
+     | markahnya: `.pb-status` milik partial gaya Orcha juga berawalan sama,
+     | dan memeriksanya di seluruh markah menuntut partial orang lain
+     | mengikuti pelingkup halaman ini.
      */
-    expect($html)->not->toContain('.pd-bantu { display: flex');
+    $tutup = strpos($html, '</style>');
+    expect($tutup)->not->toBeFalse('blok <style> halaman ini tidak ditemukan');
+    $gayaHalaman = substr($html, 0, (int) $tutup);
 
-    // Keterangan kecilnya tetap punya aturannya sendiri. Tanpa ini,
-    // menghapus aturan itu sekalian juga lulus di atas.
-    expect($html)->toMatch('/\.pd-bantu \{[^}]*font-size: \.76rem/');
+    preg_match_all('/^\s*(\.pb-[\w-]+)/m', $gayaHalaman, $cocok);
+
+    // Penjaga yang tidak menemukan apa pun lolos hampa: kalau blok gayanya
+    // berpindah berkas, uji ini harus GAGAL, bukan diam-diam hijau.
+    expect($cocok[1])->not->toBeEmpty('tidak satu pun aturan .pb-* ditemukan — blok gaya halaman ini pindah?');
+
+    $telanjang = array_values(array_unique(array_diff($cocok[1], ['.pb-bantu-halaman'])));
+    expect($telanjang)->toBe([], 'aturan .pb-* tanpa pelingkup: '.implode(', ', $telanjang));
 });

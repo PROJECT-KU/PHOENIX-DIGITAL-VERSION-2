@@ -74,68 +74,6 @@ Detail Pendaftaran || lemon
     $tenggat = $berangkat && $hariPelunasan > 0 ? $berangkat->copy()->subDays($hariPelunasan) : null;
     $lunas = $tagihan['lunas'] ?? false;
     $tenggatLewat = $tenggat && ! $lunas && $tenggat->isPast();
-
-    /*
-     | Nominal tiap pilihan Bantu Bayar, dirakit DI SINI.
-     |
-     | Kartunya dulu cuma menyebut "Uang muka (DP)" tanpa satu angka pun, dan
-     | berapa rupiah yang benar-benar ditagihkan baru terlihat SESUDAH
-     | tautannya jadi — saat tagihannya sudah terbit di DOKU dan tidak bisa
-     | ditarik. Admin yang ingin memastikan uang mukanya memang 30% tidak
-     | punya apa pun untuk dibaca; ditanyakan 8 Des 2026.
-     |
-     | Yang MENGHITUNG tetap Orcha (TagihanPesanan::nominalUntukJenis);
-     | ini cuma membacakan angka yang sudah dikirimnya. Dua rumus sejajar
-     | untuk satu angka uang pasti berselisih suatu saat, dan yang terbaca
-     | admin di sini harus persis yang akan ditagihkan di sana.
-     |
-     | Begitu ada uang yang masuk, "uang muka" berarti SISANYA — bukan 30%
-     | lagi. Itu aturan Orcha, dan menyebutnya 30% di sini akan membuat admin
-     | menjanjikan angka yang tidak akan muncul di halaman bayarnya.
-     */
-    $bbRp = fn ($n) => 'Rp '.number_format((int) $n, 0, ',', '.');
-    $bbSudah = (int) ($tagihan['sudah'] ?? 0);
-    $bbAdaMasuk = 0 < $bbSudah;
-    $bbSisa = (int) ($tagihan['sisa'] ?? 0);
-    $bbPersenDp = (int) ($tagihan['dp_persen'] ?? 0);
-    $bbDp = $bbAdaMasuk ? $bbSisa : (int) ($tagihan['dp'] ?? 0);
-
-    $bbLabelDp = 'Uang muka (DP) — '.$bbRp($bbDp)
-        .($bbAdaMasuk
-            ? ' · sisa tagihannya'
-            : ' · '.$bbPersenDp.'% dari '.$bbRp($tagihan['total'] ?? 0));
-
-    $bbLabelLunas = 'Pelunasan — seluruh sisanya '.$bbRp($bbSisa);
-
-    $bbTermin = collect($angsuran['rencana']['termin'] ?? [])
-        ->first(fn ($t) => ($t['status'] ?? '') !== 'lunas');
-
-    $bbLabelAngsuran = 'Angsuran — termin berikutnya'
-        .($bbTermin ? ' '.$bbRp($bbTermin['kurang'] ?? 0) : '');
-
-    /*
-     | Angka yang akan ditagihkan untuk jenis yang SEDANG dipilih.
-     |
-     | Dibaca dari variabel yang sama dengan ketiga label di atas — BUKAN
-     | dihitung ulang. Dua rumus sejajar untuk satu angka uang pasti
-     | berselisih suatu saat, dan selisihnya baru ketahuan sesudah tagihannya
-     | terbit di DOKU dan tidak bisa ditarik.
-     |
-     | Perlu ada karena angkanya di dalam <select> BISA TERPOTONG: elemen itu
-     | tidak membungkus dan tidak memberi elipsis, ia memotong begitu saja.
-     | Sudah terjadi dan dilaporkan lewat tangkapan layar — yang terbaca
-     | "Pelunasan — seluruh sisanya Rp", angkanya hilang seluruhnya. Lebarnya
-     | sudah dibetulkan di bawah, tetapi lebar bukan jaminan: nama jenis yang
-     | lebih panjang atau layar yang lebih sempit mengembalikan cacat yang
-     | sama. Baris ini yang membuat angkanya selalu terbaca utuh.
-     */
-    $bbNominalTerpilih = match ($bantuJenis) {
-        'dp' => $bbDp,
-        'pelunasan' => $bbSisa,
-        'angsuran' => (int) ($bbTermin['kurang'] ?? 0),
-        'sebagian' => (int) preg_replace('/\D/', '', (string) $bantuNominal),
-        default => 0,
-    };
 @endphp
 <div>
     {{-- Kerangka mengikuti Pesanan Toko (bahasa rupa dsb-*): satu kisi 12
@@ -3549,26 +3487,27 @@ Detail Pendaftaran || lemon
             </div>
             @endif
 
-            {{-- ============ BANTU BAYAR (DOKU) ============
+            {{-- ============ BANTU BAYAR ============
 
-                 Kebalikan arah dari "Catat Uang Masuk" tepat di atasnya. Yang
-                 itu mencatat uang yang SUDAH masuk lewat transfer manual dan
-                 menuntut admin membuka mutasi rekening; yang ini membuka jalan
-                 supaya uangnya masuk sendiri lewat gerbang — tidak ada yang
-                 perlu dicocokkan siapa pun belakangan.
+                 Kartu AJAKAN, bukan borangnya. Borangnya pindah ke halaman
+                 sendiri atas permintaan pemilik proyek 24 Des 2026, dan
+                 alasannya sama dengan yang sudah berlaku untuk sewa sejak
+                 22 Des: halaman ini yang terpanjang di lemon, dan borang yang
+                 terbuka di tengahnya mendorong separuh isinya ke bawah layar
+                 tepat saat admin sedang berbicara di telepon.
 
-                 Yang terjadi sebelum ada layar ini: pelanggan bertanya lewat
-                 WhatsApp, admin menjawab "mau bayar lewat apa?", lalu
-                 menyuruhnya membuka situs dan menekan tombol bayar sendiri.
-                 Dua langkah terakhir itu yang paling sering berhenti di
-                 tengah — orang yang sudah siap membayar diminta mencari
-                 halaman, mengetik kode pesanan, lalu memilih ulang channel
-                 yang baru saja ia sebutkan di WhatsApp.
+                 Yang ikut didapat kepindahannya: jalur TRANSFER. Selama
+                 borangnya di sini ia cuma menawarkan DOKU, jadi nomor
+                 rekening harus diketik dari ingatan — pertanyaan pelanggan
+                 tidak berubah hanya karena ia memesan trip alih-alih menyewa
+                 kendaraan.
 
-                 Disembunyikan saat sudah lunas atau batal, dan saat DOKU
-                 memang belum hidup di server Orcha: tombol yang pasti gagal
-                 lebih buruk daripada tombol yang tidak ada. --}}
-            @if ($dokuHidup && ! $lunas && ($pendaftaran['status'] ?? '') !== 'batal')
+                 Kartunya TETAP TERGELAR walau DOKU mati, berbeda dengan
+                 borang lamanya: sejak ada jalur transfer, DOKU yang mati
+                 bukan lagi berarti tidak ada yang bisa dijawab. Yang
+                 disembunyikan cuma pada pesanan yang sudah lunas atau
+                 batal. --}}
+            @if (! $lunas && ($pendaftaran['status'] ?? '') !== 'batal')
                 <div class="dsb-rak dsb-bagian" x-show="tab === 'uang'" x-cloak>
                     <div class="dsb-kartu k-12" id="bg-bantu-bayar">
                         <div class="dsb-kartu-kepala">
@@ -3576,317 +3515,15 @@ Detail Pendaftaran || lemon
                                 <span class="dsb-ikon is-kecil" style="--c: #0284c7"><i class="bi bi-qr-code"></i></span>
                                 <div>
                                     <h2 class="dsb-kartu-judul">Bantu Bayar</h2>
-                                    <span class="dsb-kartu-sub">Buatkan nomor VA atau QRIS-nya, lalu kirim ke pelanggan.</span>
+                                    <span class="dsb-kartu-sub">Nomor rekening atau tautan DOKU-nya, siap dikirim ke pelanggan.</span>
                                 </div>
                             </div>
 
-                            @unless ($bukaBantu)
-                                <button type="button" wire:click="bukaBantuBayar" class="dsb-tombol is-lembut"
-                                    style="--ikon: #0284c7">
-                                    <i class="bi bi-credit-card-2-back"></i><span>Buatkan Pembayaran</span>
-                                </button>
-                            @endunless
+                            <a href="{{ route('admin.orcha.pendaftaran.bantu-bayar', $pendaftaranId) }}"
+                                wire:navigate class="dsb-tombol is-lembut" style="--ikon: #0284c7">
+                                <i class="bi bi-credit-card-2-back"></i><span>Buka Bantu Bayar</span>
+                            </a>
                         </div>
-
-                        @if ($bukaBantu)
-                            <div class="dsb-kartu-isi">
-                                <div class="pd-bantu-bayar">
-                                  <div class="pd-bantu-medan">
-                                    <div class="dsb-medan">
-                                        <label class="dsb-label" for="pd-bantu-jenis">Yang ditagih</label>
-                                        <select id="pd-bantu-jenis" wire:model="bantuJenis" class="dsb-isian">
-                                            <option value="dp" @selected($bantuJenis === 'dp')>{{ $bbLabelDp }}</option>
-                                            <option value="pelunasan" @selected($bantuJenis === 'pelunasan')>{{ $bbLabelLunas }}</option>
-                                            {{-- Hanya saat rencana angsurannya memang sudah
-                                                 ada: menagih "termin berikutnya" pada pesanan
-                                                 yang tidak punya jadwal ditolak Orcha, dan
-                                                 penolakannya sampai ke admin sebagai kalimat
-                                                 yang tidak menunjuk apa pun. --}}
-                                            @if (! empty($angsuran['rencana']))
-                                                <option value="angsuran" @selected($bantuJenis === 'angsuran')>{{ $bbLabelAngsuran }}</option>
-                                            @endif
-                                            {{-- Setoran yang angkanya disebut panitia sendiri.
-
-                                                 Tiga pilihan di atas nominalnya dihitung Orcha,
-                                                 dan memang harus begitu. Yang tidak punya tempat
-                                                 di antaranya: "dua juta dulu, sisanya minggu
-                                                 depan" di luar jadwal angsuran apa pun. Sebelum
-                                                 ada pilihan ini, jalan satu-satunya adalah
-                                                 transfer manual yang harus dicocokkan sendiri
-                                                 dengan mutasi rekening — yaitu pekerjaan yang
-                                                 justru hendak dihapus kartu ini.
-
-                                                 Diletakkan paling bawah: ia yang paling jarang,
-                                                 dan satu-satunya yang menuntut isian tambahan. --}}
-                                            <option value="sebagian" @selected($bantuJenis === 'sebagian')>
-                                                Sebagian — angkanya saya sebutkan sendiri
-                                            </option>
-                                        </select>
-                                        <span class="dsb-label-ket">
-                                            @if ($bbAdaMasuk)
-                                                Sudah ada {{ $bbRp($bbSudah) }} yang masuk, jadi "uang muka" di sini
-                                                berarti sisa tagihannya — bukan {{ $bbPersenDp }}% lagi.
-                                            @else
-                                                Uang muka dipatok {{ $bbPersenDp }}% dari total oleh Orcha, sama
-                                                seperti yang dibayar pelanggan sendiri lewat situs. Tidak bisa
-                                                diubah di sini.
-                                            @endif
-                                        </span>
-                                    </div>
-
-                                    @if ($bantuJenis === 'sebagian')
-                                        {{-- Isian uang, jadi bertitik — sama seperti isian uang
-                                             lain di layar ini. "2000000" memaksa admin menghitung
-                                             nolnya dengan jari sambil menyebut angkanya lewat
-                                             telepon, dan di situlah satu digit paling mudah
-                                             hilang. --}}
-                                        <div class="dsb-medan">
-                                            <label class="dsb-label" for="pd-bantu-nominal">
-                                                Berapa yang ditagih
-                                            </label>
-                                            {{-- .orcha-rupiah, bukan awalan bikinan sendiri:
-                                                 ia yang menaruh "Rp" di dalam kotak dan sudah
-                                                 menyediakan ruangnya untuk isian dsb-*. --}}
-                                            <div class="orcha-rupiah">
-                                                <input id="pd-bantu-nominal" type="text" inputmode="numeric"
-                                                    wire:model.blur="bantuNominal" value="{{ $bantuNominal }}"
-                                                    placeholder="{{ $bbSisa > 0 ? number_format($bbSisa, 0, ',', '.') : '2.000.000' }}"
-                                                    class="dsb-isian @error('bantuNominal') is-galat @enderror">
-                                            </div>
-                                            @error('bantuNominal')
-                                                <span class="dsb-galat">{{ $message }}</span>
-                                            @enderror
-                                            <span class="dsb-label-ket">
-                                                Paling banyak sisa tagihannya, {{ $bbRp($bbSisa) }} — lebih dari itu
-                                                menjadi kelebihan bayar yang harus dikembalikan atau disimpan jadi
-                                                saldo. Kode unik tetap ditambahkan Orcha di atas angka ini.
-                                            </span>
-                                        </div>
-                                    @endif
-
-                                    <div class="dsb-medan">
-                                        <label class="dsb-label" for="pd-bantu-metode">Mau bayar lewat apa</label>
-                                        <select id="pd-bantu-metode" wire:model="bantuMetode" class="dsb-isian">
-                                            {{-- Kosong BUKAN kelalaian: yang menjawab
-                                                 "terserah" tetap harus bisa dibuatkan. --}}
-                                            <option value="" @selected($bantuMetode === '')>Biar pelanggan yang memilih</option>
-                                            @foreach ($metodeDoku as $satu)
-                                                <option value="{{ $satu['kode'] }}" @selected($bantuMetode === $satu['kode'])>
-                                                    {{ $satu['label'] }}
-                                                </option>
-                                            @endforeach
-                                        </select>
-                                        <span class="dsb-label-ket">Tanyakan dulu ke pelanggan, lalu pilih di sini — halamannya langsung menampilkan yang itu saja.</span>
-                                    </div>
-                                  </div>
-
-                                  <div class="pd-bantu-kaki">
-                                    {{-- Angka yang akan ditagihkan, DI LUAR dropdown.
-
-                                         Di dalam <select> ia bisa terpotong tanpa sisa —
-                                         elemen itu tidak membungkus dan tidak memberi
-                                         elipsis. Yang terbaca di tangkapan layar pemilik
-                                         proyek "Pelunasan — seluruh sisanya Rp", angkanya
-                                         hilang. Lebar dropdown-nya sudah dibetulkan, tapi
-                                         lebar bukan jaminan; baris inilah jaminannya.
-
-                                         Kode unik disebut di sini juga: yang masuk rekening
-                                         nanti BUKAN angka ini persis, dan admin yang
-                                         menyebutkan nominalnya lewat WhatsApp perlu tahu itu
-                                         sebelum menyebutkannya, bukan sesudah. --}}
-                                    @if ($bbNominalTerpilih > 0)
-                                        <p class="pd-bantu-tegas">
-                                            Yang akan ditagihkan <strong>{{ $bbRp($bbNominalTerpilih) }}</strong>,
-                                            ditambah kode unik dari Orcha.
-                                        </p>
-                                    @elseif ($bantuJenis === 'sebagian')
-                                        <p class="pd-bantu-tegas">Isi dulu berapa yang ditagih — angkanya muncul di sini.</p>
-                                    @endif
-
-                                    <div class="pd-bantu-tombol">
-                                        <button type="button" wire:click="buatkanTagihan"
-                                            wire:target="buatkanTagihan" wire:loading.attr="disabled"
-                                            class="dsb-tombol is-utama">
-                                            <span wire:loading.remove wire:target="buatkanTagihan" class="orcha-ikon-teks">
-                                                <i class="bi bi-magic"></i> Buatkan Tagihan
-                                            </span>
-                                            <span wire:loading wire:target="buatkanTagihan" class="orcha-ikon-teks">
-                                                <span class="dsb-putar is-kecil" aria-hidden="true"></span> Menghubungi DOKU…
-                                            </span>
-                                        </button>
-                                        {{-- Jalan kedua untuk tagihan yang SAMA.
-
-                                             Panitia yang membayar dari ponselnya
-                                             memakai tautan di atas; bendahara yang
-                                             harus mengajukan pencairan butuh lembar
-                                             bertanda tangan lebih dulu. Keduanya
-                                             menagih angka yang sama — jenis dan
-                                             nominal yang sedang dipilih di atas ikut
-                                             ke suratnya, jadi tidak ada kemungkinan
-                                             dua angka beredar untuk satu kesepakatan.
-
-                                             Tautan biasa, bukan wire:click: berkasnya
-                                             diunduh, dan Livewire tidak mengunduh. --}}
-                                        <a class="dsb-tombol is-lembut" style="--ikon: #b45309"
-                                            href="{{ route('admin.orcha.pendaftaran.tagihan', [
-                                                $pendaftaranId,
-                                                'jenis' => $bantuJenis,
-                                                'nominal' => $bantuJenis === 'sebagian'
-                                                    ? (int) preg_replace('/\D/', '', $bantuNominal)
-                                                    : null,
-                                            ]) }}">
-                                            {{-- Bentuk pendek di bawah 576px: berbagi baris dengan
-                                                 "Tutup", slotnya cuma 119px di 390 dan 85px di 320,
-                                                 sementara labelnya butuh 138px. Pola yang sama
-                                                 dipakai bilah perbuatan di kepala halaman. --}}
-                                            <i class="bi bi-file-earmark-text"></i>
-                                            <span class="pd-teks-panjang">Surat tagihan (PDF)</span>
-                                            <span class="pd-teks-pendek">PDF</span>
-                                        </a>
-
-                                        <button type="button" wire:click="tutupBantuBayar" class="dsb-tombol is-lembut">
-                                            <i class="bi bi-x-lg"></i><span>Tutup</span>
-                                        </button>
-                                    </div>
-                                  </div>
-                                </div>
-
-                                @if ($tagihanDoku !== [])
-                                    @php
-                                        $mati = ! empty($tagihanDoku['kedaluwarsa_pada'])
-                                            ? \Carbon\Carbon::parse($tagihanDoku['kedaluwarsa_pada'])->locale('id')
-                                            : null;
-                                    @endphp
-
-                                    <div class="pd-tagihan">
-                                        {{-- Kepala panel berisi di KEDUA ujungnya: keadaannya
-                                             di kiri, tenggatnya di kanan. Dulu empat lencana
-                                             berjajar di kiri dan separuh barisnya kosong. --}}
-                                        <div class="pd-tagihan-atas">
-                                            {{-- Lencananya menyebut ASAL tagihannya, bukan cuma
-                                                 bahwa ia siap.
-
-                                                 Panel yang sama persis berarti dua hal yang
-                                                 berbeda. "Tautan siap dikirim" pada tagihan yang
-                                                 sudah dibuat setengah jam lalu — dan mungkin sudah
-                                                 terkirim — membuat admin mengirimkannya sekali
-                                                 lagi ke orang yang sama, lalu orang itu bertanya
-                                                 mana yang benar. --}}
-                                            @if ($tagihanDokuTersimpan)
-                                                <span class="dsb-lencana is-kuning">
-                                                    <i class="bi bi-clock-history"></i>Tagihan yang sudah dibuat
-                                                </span>
-                                            @else
-                                                <span class="dsb-lencana is-hijau">
-                                                    <i class="bi bi-check-circle-fill"></i>Tautan siap dikirim
-                                                </span>
-                                            @endif
-                                            @if ($mati)
-                                                <span class="dsb-lencana is-kuning pd-tagihan-tenggat">
-                                                    <i class="bi bi-hourglass-split"></i>Berlaku sampai {{ $mati->translatedFormat('H:i') }}
-                                                </span>
-                                            @endif
-                                        </div>
-
-                                        {{-- Fakta tagihannya jadi PETAK berlabel, bukan deretan
-                                             lencana ditambah satu kalimat.
-
-                                             Nominalnya diterangkan, tidak cuma disebut: kode unik
-                                             membuat angka yang ditagih tidak bulat, dan admin yang
-                                             membacakannya lewat telepon perlu tahu 1256-nya dari
-                                             mana — kalau tidak, yang ia lakukan adalah
-                                             membulatkannya, dan transfer yang dibulatkan tidak
-                                             dikenali sendiri oleh sistem. --}}
-                                        <div class="pd-tagihan-rak">
-                                            <div class="petak is-utama">
-                                                <span class="lbl">Yang ditransfer</span>
-                                                <strong class="nilai">{{ $tagihanDoku['nominal_teks'] ?? '—' }}</strong>
-                                                <span class="ket">angka ini persis</span>
-                                            </div>
-
-                                            @if (! empty($tagihanDoku['kode_unik']))
-                                                <div class="petak">
-                                                    <span class="lbl">Asalnya</span>
-                                                    <strong class="nilai">
-                                                        {{ 'Rp '.number_format((int) ($tagihanDoku['nominal_pokok'] ?? 0), 0, ',', '.') }}
-                                                        + {{ $tagihanDoku['kode_unik'] }}
-                                                    </strong>
-                                                    <span class="ket">tagihan + kode unik</span>
-                                                </div>
-                                            @endif
-
-                                            @if (! empty($tagihanDoku['metode_label']))
-                                                <div class="petak">
-                                                    <span class="lbl">Lewat</span>
-                                                    <strong class="nilai">{{ $tagihanDoku['metode_label'] }}</strong>
-                                                    <span class="ket">halamannya langsung ke sini</span>
-                                                </div>
-                                            @endif
-                                        </div>
-
-                                        {{-- "Lihat Halamannya" duduk DI DALAM kotak tautannya.
-
-                                             Tautannya cuma mengisi separuh kotak; tombol yang
-                                             menuju alamat yang sama persis itulah isi yang paling
-                                             pantas menempati sisanya. Deret tombol di bawah pun
-                                             berkurang satu, jadi dua yang tersisa mengisi
-                                             barisnya tanpa sisa. --}}
-                                        <div class="pd-tagihan-tautan">
-                                            <code>{{ $tagihanDoku['url'] ?? '' }}</code>
-                                            <a href="{{ $tagihanDoku['url'] ?? '#' }}" target="_blank" rel="noopener"
-                                                class="dsb-tombol is-lembut" style="--ikon: #64748b"
-                                                title="Buka halaman bayarnya sendiri untuk memastikan channel-nya sudah benar">
-                                                <i class="bi bi-box-arrow-up-right"></i><span>Lihat Halamannya</span>
-                                            </a>
-                                        </div>
-
-                                        <div class="pd-tagihan-tombol">
-                                            <button type="button" class="dsb-tombol is-lembut"
-                                                data-wa-pesan="{{ $this->pesanWaTagihan() }}"
-                                                title="Salin pesannya lengkap dengan tautan, nominal, dan batas waktunya">
-                                                <i class="bi bi-clipboard"></i><span>Salin Pesan</span>
-                                            </button>
-
-                                            @if ($this->tautanWaTagihan())
-                                                <a href="{{ $this->tautanWaTagihan() }}" target="_blank" rel="noopener"
-                                                    class="dsb-tombol pd-tombol-wa">
-                                                    <i class="bi bi-whatsapp"></i><span>Kirim ke Pelanggan</span>
-                                                </a>
-                                            @endif
-                                        </div>
-
-                                        {{-- Kalimat yang mencegah tagihan KEDUA.
-
-                                             Syarat pakai-ulang di Orcha adalah jenis, nominal,
-                                             dan channel yang sama. Borang di atas sudah disetel
-                                             ke tagihan ini supaya tombolnya memulangkan tautan
-                                             yang sama — tapi admin yang mengubah salah satu
-                                             pilihannya lalu menekan tombol itu melahirkan tautan
-                                             kedua yang juga bisa dibayar. Yang menahannya bukan
-                                             tombol yang dimatikan, melainkan admin yang tahu
-                                             tautannya sudah ada. --}}
-                                        @if ($tagihanDokuTersimpan)
-                                            <p class="pd-tagihan-ket">
-                                                Ini tagihan yang sudah dibuat sebelumnya dan masih berlaku —
-                                                bukan tagihan baru. Kalau tautannya sudah dikirim, tidak perlu
-                                                dibuatkan lagi: tagihan kedua sama-sama bisa dibayar, dan yang
-                                                membayar dua kali harus dikembalikan uangnya.
-                                            </p>
-                                        @endif
-
-                                        <div class="pd-tagihan-nota">
-                                            <i class="bi bi-info-circle-fill"></i>
-                                            <p>
-                                                Jangan dibulatkan — angka kode uniknya yang membuat transfer ini
-                                                dikenali sendiri oleh sistem. Uangnya pun tercatat sendiri begitu
-                                                pelanggan membayar, tidak perlu dicatat lagi lewat
-                                                <em>Catat Uang Masuk</em>.
-                                            </p>
-                                        </div>
-                                    </div>
-                                @endif
-                            </div>
-                        @endif
                     </div>
                 </div>
             @endif

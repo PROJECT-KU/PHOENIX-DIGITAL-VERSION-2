@@ -4812,3 +4812,74 @@ dijalankan.
 | tinta pil kembali redup | merah |
 | tint hijau pil dicabut | merah |
 | tint aksi dicabut | merah (sesudah penjaganya dibetulkan) |
+
+## Bantu Bayar pendaftaran jadi halaman sendiri, dengan DUA jalur
+
+Diminta pemilik proyek 24 Des 2026, dua kalimat berturut-turut: "untuk bantu
+bayar buatkan halaman sendiri", lalu "buatkan ada transfer dan doku juga sama
+seperti halaman bantu bayar pada daftar rombongan".
+
+Yang berubah: panel 341 baris di tab Uang rincian pendaftaran DICABUT, diganti
+kartu ajakan satu baris; isinya pindah ke `OrchaPendaftaranBantuBayar` +
+`pendaftaran/bantu-bayar.blade.php`, rute `admin.orcha.pendaftaran.bantu-bayar`.
+Bentuknya sengaja sama persis dengan halaman Bantu Bayar sewa — sampai ke
+berkas gayanya (`penyewaan/partials/bayar-gaya`) dan panel hasilnya
+(`penyewaan/partials/hasil-tautan`). Pertanyaan pelanggan tidak berubah hanya
+karena ia memesan trip alih-alih menyewa kendaraan.
+
+Sampai halaman ini ada, satu-satunya jawaban yang bisa diberikan layar
+pendaftaran adalah DOKU; nomor rekening harus diketik dari ingatan.
+
+### Syarat tampilnya BERUBAH, dan itu disengaja
+
+Kartu ajakan di rincian tidak lagi menunggu `$dokuHidup`. Sejak ada jalur
+transfer, DOKU yang mati bukan lagi berarti tidak ada yang bisa dijawab.
+Ujinya DIBALIK, dengan komentar yang menyebutkan pembalikannya.
+
+### Penjaga yang bentuk dijaganya sudah tidak ada
+
+Sembilan uji `OrchaBantuBayarTest` menjaga kelas panel lama (`.pd-bantu-medan`,
+`.pd-bantu-kaki`, `.pd-bantu-tombol`, `.pd-tagihan-rak`, `.pd-bantu-bayar`) dan
+properti `bukaBantu`/`tutupBantuBayar`. Yang dilakukan BUKAN membuangnya:
+tiap penjaga lahir dari cacat nyata, dan cacatnya masih bisa terulang lewat
+pintu yang berbeda. Masing-masing diterjemahkan ke bentuk sekarang, dan yang
+memang hilang disebutkan di komentarnya beserta alasannya:
+
+| Dijaga dulu | Dijaga sekarang |
+|---|---|
+| kisi 3 kolom menggencet `<select>` sampai angkanya terpotong | `.sw-bantu-panel` bertumpuk sebagai bawaan; dua kolom hanya ≥992px |
+| hasil tagihan jadi petak berlabel, bukan tumpukan baris | `.sw-hasil-rak` auto-fit + label `Yang dibayar / Asalnya / Lewat` |
+| "Lihat Halamannya" di dalam kotak tautan | `<code>` dan perbuatannya dalam satu `.sw-hasil-bilah` (tombolnya memang sudah dihapus di bentuk bersama) |
+| tiga tombol berdesakan di 390px | kakinya SATU tombol — sebabnya dicabut, bukan ditambal |
+| tabrakan nama kelas `.pd-bantu` | setiap aturan `.pb-*` wajib dilingkupi `.pb-bantu-halaman` |
+| "Tutup" tidak membuka sendiri lagi | pemulihan SEKALI per daur hidup: pilihan admin tidak ditimpa render berikutnya |
+
+### Yang hampir hilang diam-diam saat pindah
+
+`OrchaSuratTagihanTest` menangkapnya: tautan **Surat tagihan (PDF)** di halaman
+baru sempat ditulis tanpa `jenis` dan `nominal`. Akibatnya admin yang baru
+memilih "sebagian Rp 2.000.000" tetap mengunduh surat bernominal uang muka —
+dua berkas menagih dua angka untuk satu kesepakatan. Ini contoh terbaik sesi
+ini bahwa penjaga yang terlihat seperti formalitas memang bukan: tidak ada
+satu pun dari tujuh angka kerapian yang bisa melihatnya.
+
+Tiga kalimat yang juga ikut dibawa dan tidak ada di halaman sewa, karena
+keduanya khas Orcha pendaftaran: batas atas nominal disebut SEBELUM diketik,
+kode unik disebut di sebelah angkanya, dan "Isi dulu berapa yang ditagih"
+menggantikan "Rp 0".
+
+### Mutasi yang dijalankan
+
+| Mutasi | Hasil |
+|---|---|
+| kalimat "Yang akan ditagihkan …" dicabut | merah (2 uji) |
+| kode unik tidak disebut | merah |
+| "Isi dulu …" diganti "Rp 0" | merah |
+| batas atas tidak disebut sebelum diketik | merah |
+| surat tagihan kehilangan jenis & nominal | merah (2 uji) |
+
+### Terukur
+
+`OrchaBantuBayarTest` 37/37, `OrchaSuratTagihanTest` 9/9. Tujuh angka
+kerapian untuk empat pratinjau baru (`pendaftaran-bb-transfer`,
+`-doku`, `-jadi`, `-sebagian`) di 390/768/1280: **12 BERSIH, 0 TIDAK SAH**.

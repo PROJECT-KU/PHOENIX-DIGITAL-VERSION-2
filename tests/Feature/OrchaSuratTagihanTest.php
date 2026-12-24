@@ -13,6 +13,7 @@
  * beredar untuk satu kesepakatan yang sama.
  */
 
+use App\Livewire\Pages\Admin\Orcha\Pendaftaran\OrchaPendaftaranBantuBayar;
 use App\Livewire\Pages\Admin\Orcha\Pendaftaran\OrchaPendaftaranDetail;
 use App\Models\EmployeeDetail;
 use App\Models\Permission;
@@ -186,16 +187,20 @@ test('tautannya hilang untuk pendaftaran yang dibatalkan', function () {
         ->assertDontSee('Surat tagihan (yang masih harus dibayar)');
 });
 
-test('tombol di kartu Bantu Bayar membawa jenis dan nominal yang sedang dipilih', function () {
+test('tombol di halaman Bantu Bayar membawa jenis dan nominal yang sedang dipilih', function () {
     /*
      | Inilah yang membuat dua berkas tidak pernah menagih dua angka: tautan
      | WhatsApp dan surat tagihan dibuat dari pilihan yang sama di layar yang
      | sama. Tanpa ini, admin yang sudah memilih "sebagian Rp 2.000.000" tetap
      | mengunduh surat bernominal uang muka.
+     |
+     | Dipindah ke OrchaPendaftaranBantuBayar bersama panelnya (24 Des 2026),
+     | dan pemindahan itulah yang membuktikan penjaga ini bukan formalitas:
+     | halaman barunya sempat menautkan surat tagihan TANPA kedua parameter,
+     | dan uji inilah yang menangkapnya.
      */
     $html = Livewire::actingAs(adminSuratTagihan())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
-        ->call('bukaBantuBayar')
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
         ->set('bantuJenis', 'sebagian')
         ->set('bantuNominal', '2.000.000')
         ->html();
@@ -206,8 +211,7 @@ test('tombol di kartu Bantu Bayar membawa jenis dan nominal yang sedang dipilih'
 
 test('pada jenis yang nominalnya dihitung Orcha, tautannya tidak membawa nominal', function () {
     $html = Livewire::actingAs(adminSuratTagihan())
-        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
-        ->call('bukaBantuBayar')
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
         ->set('bantuJenis', 'sebagian')
         ->set('bantuNominal', '2.000.000')
         ->set('bantuJenis', 'dp')
