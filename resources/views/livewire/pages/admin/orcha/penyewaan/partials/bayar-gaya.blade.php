@@ -674,6 +674,33 @@
            "Batalkan rencananya" di bawah, yang memakai wadah yang sama. */
         .sw-cicilan-buat { width: 100%; justify-content: center; }
 
+        /* Jarak antar-kartu di halaman Bantu Bayar — dan kenapa ia di sini.
+
+           Kedua halaman Bantu Bayar menaruh kartu pencatatan uang masuk
+           sebagai SAUDARA kartu bayarnya, langsung di bawah pembungkus
+           halaman. Pembungkus itu bukan .dsb-rak, jadi tidak ada gap yang
+           memisahkan keduanya: terukur NOL piksel — bawah kartu pertama 1176,
+           atas kartu kedua 1176. Yang terlihat cuma dua garis tepi yang
+           berhimpit, dan dilaporkan pemilik proyek 24 Des 2026: "berikan
+           jarak antar card nya".
+
+           Ketujuh angka tidak menyentuhnya: dua kartu yang berhimpit tidak
+           menumpuk, tidak melebar, dan tidak meninggalkan wadah kosong.
+
+           Judul kartunya sengaja TIDAK dikutip di komentar ini: blok gaya
+           ikut terkirim ke peramban, jadi kalimat yang ditulis di sini
+           membuat uji yang mencari judul itu lolos atau gagal karena
+           komentarnya. Sudah menggigit sekali pagi ini.
+
+           Angkanya SAMA dengan jarak hero ke kartu pertama — clamp(18px,
+           2.6vw, 26px) milik .dsb-hero di dasbor-gaya — supaya halaman ini
+           punya satu irama, bukan dua. Dan ditulis untuk KEDUA halaman di
+           satu tempat: nilai yang disalin akan berbeda suatu saat. */
+        .pb-bantu-halaman > .dsb-kartu + .dsb-kartu,
+        .sw-bantu-halaman > .dsb-kartu + .dsb-kartu {
+            margin-top: clamp(18px, 2.6vw, 26px);
+        }
+
         /* "Batalkan rencananya" SELEBAR barisnya juga.
 
            Sampai 24 Des 2026 tombol ini sengaja dibiarkan selebar isinya,

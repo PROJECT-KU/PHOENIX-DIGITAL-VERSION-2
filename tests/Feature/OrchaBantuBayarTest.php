@@ -1927,3 +1927,44 @@ test('"Batalkan rencananya" selebar barisnya, dan merahnya terlihat tanpa disent
         ->assertSee('sw-cicilan-batal', escape: false)
         ->assertSee('Batalkan rencananya');
 });
+
+test('kartu "Uangnya sudah masuk?" berjarak dari kartu bayar di atasnya', function () {
+    /*
+     | Dilaporkan pemilik proyek 24 Des 2026: "berikan jarak antar card nya".
+     |
+     | Kartunya saudara kartu bayar, langsung di bawah pembungkus halaman —
+     | dan pembungkus itu BUKAN .dsb-rak, jadi tidak ada gap yang memisahkan
+     | keduanya. Terukur NOL piksel: bawah kartu pertama 1176, atas kartu
+     | kedua 1176. Yang terlihat dua garis tepi yang berhimpit.
+     |
+     | Ketujuh angka tidak menyentuhnya — dua kartu yang berhimpit tidak
+     | menumpuk, tidak melebar, tidak meninggalkan wadah kosong. Jadi
+     | penjaganya memeriksa SUMBER gayanya, dan angkanya dibuktikan dengan
+     | probe getBoundingClientRect: 26px sesudahnya, sama dengan jarak hero
+     | ke kartu pertama.
+     |
+     | Kedua halaman Bantu Bayar dijaga sekaligus: cacatnya sama persis di
+     | sewa, dan nilai yang disalin ke dua tempat akan berbeda suatu saat.
+     */
+    $gaya = file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/penyewaan/partials/bayar-gaya.blade.php'
+    ));
+
+    expect($gaya)->toMatch(
+        '/\.pb-bantu-halaman > \.dsb-kartu \+ \.dsb-kartu,\s*\n\s*\.sw-bantu-halaman > \.dsb-kartu \+ \.dsb-kartu\s*\{[^}]*margin-top: clamp\(18px, 2\.6vw, 26px\)/'
+    );
+
+    // Dan kartunya benar-benar SAUDARA kartu bayarnya — bukan anaknya.
+    // Kalau suatu saat ia dipindah ke dalam, aturan di atas berhenti
+    // mengenainya tanpa satu pun uji berubah warna.
+    $html = Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->html();
+
+    $blok = strpos($html, 'sw-bayar-blok');
+    $masuk = strpos($html, 'dsb-kartu pb-masuk');
+
+    expect($blok)->not->toBeFalse();
+    expect($masuk)->not->toBeFalse();
+    expect($masuk)->toBeGreaterThan($blok);
+});

@@ -5395,3 +5395,51 @@ lima mutasi semuanya merah. Pratinjau BARU `pendaftaran-bb-batal` — satu-satun
 keadaan yang menampilkan tombol ini — di 390/768/1280: **3 BERSIH, 0 TIDAK SAH**.
 Probe `getComputedStyle` sesudahnya: latar `rgba(220, 38, 38, 0.1)`, tinta
 `rgb(153, 27, 27)`, lebar 804px dari induk 804px.
+
+## Dua kartu Bantu Bayar yang berhimpit — nol piksel, terukur
+
+"berikan jarak antar card nya" (pemilik proyek, 24 Des 2026, atas tangkapan
+layar Bantu Bayar pendaftaran).
+
+Kartu pencatatan uang masuk adalah SAUDARA kartu bayarnya, langsung di bawah
+pembungkus halaman. Pembungkus itu bukan `.dsb-rak`, jadi tidak ada `gap` yang
+memisahkan keduanya, dan tidak satu pun dari keduanya punya margin. Terukur
+lewat `getBoundingClientRect`: **bawah kartu pertama 1176, atas kartu kedua
+1176 — nol piksel**. Yang terlihat di layar dua garis tepi yang berhimpit.
+
+Ketujuh angka tidak menyentuhnya: dua kartu yang berhimpit tidak menumpuk,
+tidak melebar, dan tidak meninggalkan wadah kosong.
+
+Jaraknya `clamp(18px, 2.6vw, 26px)` — **angka yang sama persis** dengan jarak
+hero ke kartu pertama (`.dsb-hero` di dasbor-gaya), supaya halaman ini punya
+satu irama, bukan dua. Sesudahnya: 26 dan 26.
+
+**Cacat yang sama ada di halaman Bantu Bayar SEWA** dan ikut diperbaiki —
+aturannya ditulis sekali untuk kedua pembungkus di gaya bersamanya, karena
+nilai yang disalin ke dua tempat akan berbeda suatu saat. Dibuktikan dengan
+probe pada pratinjau sewa: 26 dan 26 juga.
+
+### Komentar CSS yang mengutip judul kartunya — kejadian KEDUA
+
+Komentar penjelas aturan ini sempat mengutip "Uangnya sudah masuk?", dan blok
+gaya ikut terkirim ke peramban: penjaga `assertDontSee` untuk pendaftaran yang
+dibatalkan langsung merah, padahal kartunya memang hilang. Bentuk yang sama
+persis sudah menggigit beberapa jam sebelumnya di blok gaya halaman — kali ini
+dari partial BERSAMA, yang jangkauannya tiga layar. Komentarnya ditulis ulang
+tanpa mengutip judul, berikut catatan kenapa.
+
+### Mutasi yang dijalankan
+
+| Mutasi | Hasil |
+|---|---|
+| jarak antar-kartu dicabut | merah |
+| jarak cuma dipasang untuk halaman pendaftaran | merah |
+
+(Lima mutasi putaran sebelumnya ikut dijalankan ulang, semuanya tetap merah.)
+
+### Terukur
+
+`OrchaBantuBayarTest` + `OrchaSewaBaruTest` 156/156 · tujuh mutasi semuanya
+merah. SEPULUH pratinjau di 390/768/1280 — delapan Bantu Bayar pendaftaran
+ditambah dua Bantu Bayar sewa: **30 BERSIH, 0 TIDAK SAH**. Probe jarak
+sesudahnya: `[26, 26]` di kedua halaman.
