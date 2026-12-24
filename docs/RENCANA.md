@@ -3663,3 +3663,71 @@ ditanyakan tiga kali, belum dijawab.
 Suite penuh Orcha **2555 lulus, 0 merah**; `pint` passed. Sisi lemon tidak
 disentuh satu baris pun — ia memang tidak menyalin satu pun ambang, dan 18 uji
 cicilan/kursi/pratinjau tetap hijau tanpa perubahan.
+
+## Lantai termin trip naik ke 3 — "1×" hilang, dan aturannya selesai disamakan (24 Des 2026)
+
+Langkah terakhir dari tiga yang menyamakan cicilan trip dengan Catat Sewa.
+Ditanyakan tiga kali selama putaran ini; dijawab **"ya sama kan dengan sewa"**.
+
+| Aturan | Sebelum putaran ini | Sesudah |
+|---|---|---|
+| Jarak minimal antar termin | 14 hari | **1** (tidak ada) |
+| Tangga harga | 2 jenjang: 5× di atas 10jt, 3× di atas 1jt | **1 jenjang: 6× di atas 1jt** |
+| Lantai termin | 2 (uang muka + 1 cicilan) | **3 (uang muka + 2 cicilan)** |
+
+### Arahnya BERLAWANAN dengan dua yang sebelumnya, dan itu disengaja
+
+Dua perubahan sebelumnya hari ini **melonggarkan**. Yang ini **mengetatkan**:
+trip yang berangkat kurang dari delapan hari lagi kehilangan cicilan sama
+sekali, karena dua cicilan menuntut tiga tanggal berbeda sampai tenggat H-5.
+
+Itu akibat yang diterima, bukan diabaikan. Alasannya sama dengan yang sudah
+berlaku untuk sewa: "cicilan 1×" sudah punya bentuknya sendiri yang lebih
+sederhana — **DP, lalu Pelunasan** — dan menawarkannya lagi di bawah nama
+cicilan berarti dua jalan untuk satu hal, yang satu menyeret jadwal plus
+pengingat yang harus diurus. Yang menolak tetap disebutkan dengan angka
+("cuma cukup untuk 1 cicilan, sedangkan paling sedikit 2"), jadi pilihannya
+tidak hilang tanpa sebab.
+
+### Pola yang sama untuk KETIGA kalinya dalam satu hari
+
+`jarak_hari`, lalu `tangga`, sekarang `min_termin`. Tiap kali, kunci trip dan
+kunci sewa berakhir dengan nilai yang sama, dan tiap kali penjaganya berhenti
+menjaga karena ia membandingkan **nilai**. Nilai yang kebetulan sama tidak
+membuktikan kunci mana yang dibaca; menggabungkan kuncinya lolos tanpa satu
+uji merah, dan sejak itu mengubah salah satunya diam-diam mengubah yang lain.
+
+**Aturannya, sekarang ditulis sekali supaya tidak ditemukan ulang:**
+
+> Begitu dua kunci config berisi nilai yang sama, penjaga berbasis NILAI
+> berhenti menjaga. Gantilah dengan penjaga yang **menggeser salah satunya di
+> tempat** lalu menuntut yang lain tidak ikut bergerak.
+
+Ketiganya sekarang berbentuk begitu, dan mutasi "satukan kuncinya" membunuh
+ketiganya.
+
+### Satu uji diperbaiki ARAHNYA, bukan cuma angkanya
+
+`tombolnya pun tidak bisa dipaksa dari luar layar` memanggil `pilihAngsuran(2)`
+pada pesanan yang **sudah lunas**, dan menuntut tidak ada rencana yang lahir.
+Sejak lantainya 3, angka 2 ditolak **oleh lantainya** — ujinya tetap hijau
+sambil tidak pernah lagi menyentuh hal yang dijaganya. Dinaikkan ke 3.
+
+Jenis kerusakan yang sama juga mengenai `susun($trip, 2)` di uji tenggat dan
+`jumlah_termin => 2` di uji surat tagihan: keduanya memakai angka yang kini
+tidak sah untuk menguji hal yang sama sekali bukan tentang jumlah termin.
+Delapan uji dihitung ulang seluruhnya.
+
+### Terukur
+
+| Mutasi | Hasil |
+|---|---|
+| Lantai dikembalikan ke 2 | merah, 2 uji |
+| Kunci `min_termin` disatukan dengan sewa | merah, tepat uji pemisahan |
+
+Penjaga barunya ikut menuntut **lantai mutlak 2** berapa pun isi config —
+satu termin bukan angsuran, dan jadwal yang terbit di bawah itu cuma berisi
+uang muka tanpa sisanya.
+
+Suite penuh Orcha **2556 lulus, 0 merah**; `pint` passed. Sisi lemon tidak
+disentuh satu baris pun; 18 uji cicilan/kursi/pratinjau tetap hijau.
