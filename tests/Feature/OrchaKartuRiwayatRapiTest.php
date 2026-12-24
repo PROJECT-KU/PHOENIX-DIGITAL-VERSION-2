@@ -95,6 +95,7 @@ beforeEach(function () {
             return Http::response(['data' => [
                 'status_pendaftaran' => ['dp_masuk' => 'DP Masuk'],
                 'jenis_pembayaran' => ['dp' => 'Uang Muka (DP)'],
+                'kategori_paket' => ['open_trip' => 'Open Trip'],
                 'pembayaran' => ['pelunasan_hari_sebelum' => 5],
                 'paket_wisata' => [],
             ]]);
@@ -129,10 +130,13 @@ test('awalan ringkasan yang cuma mengulang lencananya dibuang', function () {
     $html = htmlKartuRiwayat();
 
     expect(substr_count($html, 'unduh surat tagihan pendaftaran'))->toBe(1)
-        // Angkanya ikut dirapikan — lihat "angka uang di keterangan ditulis
-        // sebagai uang" di bawah. Tes ini sempat merekam bentuk mentahnya,
-        // yang waktu itu memang yang terjadi.
-        ->and($html)->toContain('jenis: pelunasan, nominal: Rp 472.500');
+        // Ekornya kini medan berlabel, bukan kalimat "kunci: nilai" — lihat
+        // "nama kolom tidak pernah tergambar dengan garis bawahnya" di bawah.
+        // Uji ini sempat merekam bentuk kalimatnya, yang waktu itu memang
+        // yang terjadi.
+        ->and($html)->toContain('>Jenis</span>')
+        ->and($html)->toContain('>Pelunasan</span>')
+        ->and($html)->toContain('>Rp 472.500</span>');
 });
 
 test('jejak tanpa rincian tidak menyisakan baris kosong', function () {
@@ -144,8 +148,9 @@ test('jejak tanpa rincian tidak menyisakan baris kosong', function () {
     $html = htmlKartuRiwayat();
 
     expect(substr_count($html, 'membuka riwayat kesehatan'))->toBe(1)
-        // Tiga kejadian, tetapi hanya DUA yang punya rincian.
-        ->and(substr_count($html, 'class="pd-jejak-ringkas"'))->toBe(2)
+        // Tiga kejadian, tetapi hanya DUA yang punya rincian: "unduh surat
+        // tagihan" membawa dua medan, kalimat bebas membawa satu.
+        ->and(substr_count($html, 'pd-jejak-rinci" style'))->toBe(3)
         ->and(substr_count($html, 'class="pd-jejak-baris"'))->toBe(3);
 });
 
@@ -200,21 +205,46 @@ test('patokan ukur ada di PENAMPUNG, bukan di kisinya sendiri', function () {
         ->not->toMatch('/\.pd-jejak-kisi\s*\{[^}]*container-type/');
 });
 
-test('baris memakai display:contents supaya kolomnya sejajar antarbaris', function () {
+test('baris memakai display:contents supaya kolom jamnya sejajar antarbaris', function () {
     /*
-     | Tanpa ini tiap baris jadi kisinya sendiri: jam dan nama bergeser-geser
+     | Tanpa ini tiap baris jadi kisinya sendiri: jamnya bergeser-geser
      | mengikuti panjang lencana masing-masing, dan daftarnya berhenti
      | terbaca sebagai daftar.
+     */
+    expect(htmlKartuRiwayat())->toMatch('/\.pd-jejak-baris\s*\{\s*display:\s*contents/');
+});
+
+test('nama pengubah mengalir di baris yang sama, tidak ditambat ke tepi kanan', function () {
+    /*
+     | Pembalikan keputusan sebelumnya, dan sebabnya terukur.
      |
-     | Nama pengubahnya ditambat ke kanan (justify-content: flex-end) — itu
-     | yang membuat lebar kartu terpakai sampai ujung alih-alih berhenti di
-     | sepertiga kiri.
+     | Dulu namanya sel kisi KETIGA yang isinya didorong ke kanan, supaya
+     | lebar kartu terpakai sampai ujung alih-alih berhenti di sepertiga kiri.
+     | Yang terjadi: lebarnya memang terpakai, tetapi yang mengisi ujung ke
+     | ujung cuma dua benda kecil di dua tepi — dan di antaranya LUBANG.
+     | Terukur getBoundingClientRect pada kisi 834px: 518px kosong di baris
+     | tanpa rincian, 466px di baris bertermin, lalu 191px dan 122px. Lubang
+     | yang dipindah ke tengah justru lebih terlihat daripada ruang kosong di
+     | tepi, dan itu yang dilaporkan pemilik proyek sebagai "masih ada space
+     | kosong".
+     |
+     | Yang menjaga daftarnya tetap terbaca sebagai daftar bukan lagi kolom
+     | nama, melainkan kolom JAM yang masih sejajar — jadi kisinya tinggal dua
+     | kolom, dan namanya anak terakhir di dalam kolom teks.
      */
     $html = htmlKartuRiwayat();
 
     expect($html)
-        ->toMatch('/\.pd-jejak-baris\s*\{\s*display:\s*contents/')
-        ->toMatch('/\.pd-jejak-oleh\s*\{[^}]*justify-content:\s*flex-end/');
+        // Dua kolom, bukan tiga.
+        ->toMatch('/\.pd-jejak-kisi\s*\{[^}]*grid-template-columns:\s*auto minmax\(0, 1fr\);/')
+        // Tidak ada lagi yang ditambat ke kanan — di kisi maupun di lebar ponsel.
+        ->not->toMatch('/\.pd-jejak-oleh\s*\{[^}]*justify-content:\s*flex-end/')
+        ->not->toMatch('/\.pd-jejak-oleh\s*\{[^}]*margin-left:\s*auto/');
+
+    // Namanya benar-benar DI DALAM kolom teks, bukan sel tersendiri:
+    // gayanya saja tidak cukup, karena markah yang masih memisahkannya akan
+    // tetap meninggalkan sel ketiga yang kosong.
+    expect($html)->toMatch('/pd-jejak-oleh.*?<\/span>\s*<\/span>\s*<\/div>/s');
 });
 
 test('angka uang di keterangan ditulis sebagai uang, bukan angka mentah', function () {
@@ -240,8 +270,8 @@ test('angka uang di keterangan ditulis sebagai uang, bukan angka mentah', functi
 
     $html = htmlKartuRiwayat();
 
-    expect($html)->toContain('jenis: pelunasan, nominal: Rp 472.500')
-        ->not->toContain('nominal: 472500');
+    expect($html)->toContain('>Rp 472.500</span>')
+        ->not->toContain('472500');
 });
 
 test('angka yang BUKAN uang dibiarkan apa adanya', function () {
@@ -257,7 +287,156 @@ test('angka yang BUKAN uang dibiarkan apa adanya', function () {
 
     $html = htmlKartuRiwayat();
 
-    expect($html)->toContain('jumlah_peserta: 4')
-        ->toContain('nominal: Rp 150.000')
-        ->not->toContain('Rp 4,');
+    expect($html)->toContain('>Jumlah peserta</span>')
+        ->toContain('>4</span>')
+        ->toContain('>Rp 150.000</span>')
+        ->not->toContain('Rp 4<');
+});
+
+/*
+ | ---------------------------------------------------------------------------
+ | Nama kolom basis data, dan medan yang jawabannya kosong
+ |
+ | Dilaporkan pemilik proyek dari layar sungguhan, dengan tangkapan layar:
+ | "paket: Open Trip Dieng Sunrise (UJI COBA), kategori: open_trip,
+ | jumlah_peserta: 9, pendamping_gratis: 0, nama_terdata: 9,
+ | paket_dibuat_dari_rab: , rab: tanpa rab" — tergambar apa adanya di kartu.
+ |
+ | Dua cacat dalam satu baris, dan keduanya sudah lama TIDAK ada di daftar
+ | Jejak Audit: layar itu memecah keterangannya jadi medan berlabel sejak
+ | awal. Kartu ini menyusunnya sendiri, dan tertinggal — kejadian KEDUA dengan
+ | bentuk yang sama persis, di kartu yang sama (yang pertama: angka uang
+ | mentah, yang melahirkan OrchaUangJejak).
+ |
+ | Karena itu yang dipindah kali ini bukan satu aturannya, melainkan seluruh
+ | perakitnya: OrchaRincianJejak.
+ | ---------------------------------------------------------------------------
+ */
+
+test('nama kolom tidak pernah tergambar dengan garis bawahnya', function () {
+    /*
+     | Garis bawah itu bukan kerapian yang bisa ditawar: ia memberi tahu
+     | pembacanya bahwa yang ia lihat bukan kalimat yang ditulis untuknya,
+     | melainkan isi basis data yang tak sengaja ikut tercetak.
+     */
+    app()->instance('uji.riwayat-ubah', [[
+        'id' => 11, 'admin' => 'Asthana', 'aksi' => 'daftarkan rombongan dari admin',
+        'ringkasan' => 'daftarkan rombongan dari admin — paket: Open Trip Dieng Sunrise, '
+            .'kategori: open_trip, jumlah_peserta: 9, pendamping_gratis: 0, nama_terdata: 9',
+        'waktu' => '2026-12-24T00:31:00+07:00', 'waktu_teks' => '24 Desember 2026, 00:31',
+    ]]);
+
+    $html = htmlKartuRiwayat();
+
+    /*
+     | Yang diperiksa ISI KOTAKNYA, bukan seluruh halaman: "open_trip" juga
+     | hidup sebagai pemilih CSS lencana keperluan ([data-keperluan=…]), dan
+     | penjaga yang menjaring seluruh halaman akan merah karena pemilih itu —
+     | menunjuk hal yang sama sekali bukan cacatnya. Bentuk kekeliruan yang
+     | sudah berulang di repo ini: yang tercocok komentarnya/gayanya, bukan
+     | markahnya.
+     */
+    preg_match_all('/<span class="pd-jejak-rinci"[^>]*>(.*?)<\/span>\s*<\/span>/s', $html, $kotak);
+
+    expect($kotak[0])->not->toBeEmpty();
+
+    foreach ($kotak[0] as $satu) {
+        expect($satu)->not->toContain('_', "garis bawah tergambar: {$satu}");
+    }
+
+    expect($html)
+        ->toContain('>Jumlah peserta</span>')
+        ->toContain('>Pendamping gratis</span>')
+        ->toContain('>Nama terdata</span>')
+        // Nilai berkode ikut bernama: petanya dari rujukan Orcha.
+        ->toContain('>Open Trip</span>');
+});
+
+test('medan yang jawabannya kosong dibuang, bukan digambar sebagai kotak hampa', function () {
+    /*
+     | Orcha mengirim "paket_dibuat_dari_rab: " — titik dua tanpa apa pun
+     | sesudahnya — untuk paket yang memang tidak lahir dari RAB. Digambar apa
+     | adanya ia jadi kotak berisi nama medan dan ruang kosong, yang terbaca
+     | sebagai data yang GAGAL DIMUAT, bukan sebagai jawaban "tidak ada".
+     | Jawaban itu sudah disebut medan sebelahnya ("rab: tanpa rab").
+     |
+     | Ini juga butir `wadahKosong` pada tujuh angka: kotak tanpa isi.
+     */
+    app()->instance('uji.riwayat-ubah', [[
+        'id' => 12, 'admin' => 'Asthana', 'aksi' => 'daftarkan rombongan dari admin',
+        'ringkasan' => 'daftarkan rombongan dari admin — nama_terdata: 9, '
+            .'paket_dibuat_dari_rab: , rab: tanpa rab',
+        'waktu' => '2026-12-24T00:31:00+07:00', 'waktu_teks' => '24 Desember 2026, 00:31',
+    ]]);
+
+    $html = htmlKartuRiwayat();
+
+    // Dua medan tergambar, bukan tiga.
+    expect(substr_count($html, 'pd-jejak-rinci" style'))->toBe(2)
+        ->and($html)->not->toContain('Paket dibuat dari rab')
+        ->and($html)->toContain('>Nama terdata</span>')
+        ->and($html)->toContain('>Tanpa rab</span>');
+
+    // Dan tidak ada kotak yang nilainya hampa.
+    expect($html)->not->toContain('pd-jejak-nilai"></span>');
+});
+
+test('dua layar merakit rincian yang sama dengan satu perakit', function () {
+    /*
+     | Penjaga terhadap kejadian KETIGA.
+     |
+     | Dua kali kartu ini tertinggal dari daftar Jejak Audit karena masing-
+     | masing menyusun sendiri hal yang sama, dan dua-duanya tidak pernah
+     | melempar galat — ia hanya menampilkan hal yang salah, diam-diam. Yang
+     | diuji di sini bukan tampilannya, melainkan bahwa keduanya memanggil
+     | perakit yang SATU: hasilnya wajib identik untuk keterangan yang sama.
+     */
+    $keterangan = 'paket: Dieng, kategori: open_trip, jumlah_peserta: 9, nominal: 472500';
+    $peta = ['open_trip' => 'Open Trip'];
+
+    $bersama = \App\Support\OrchaRincianJejak::pecah($keterangan, $peta);
+
+    // Layar Jejak Audit menerusinya, tidak menyalinnya.
+    $sumberDaftar = file_get_contents(
+        (new ReflectionClass(\App\Livewire\Pages\Admin\Orcha\JejakAudit\OrchaJejakAuditList::class))->getFileName()
+    );
+    $sumberDetail = file_get_contents(
+        (new ReflectionClass(OrchaPendaftaranDetail::class))->getFileName()
+    );
+
+    expect($sumberDaftar)->toContain('OrchaRincianJejak::pecah(')
+        ->and($sumberDetail)->toContain('OrchaRincianJejak::pecah(')
+        // Perakitnya tidak boleh hidup lagi di salah satu layar.
+        ->and($sumberDaftar)->not->toContain('explode(\':\', $potong, 2)')
+        ->and($sumberDetail)->not->toContain('explode(\':\', $potong, 2)');
+
+    expect($bersama)->toHaveCount(4)
+        ->and($bersama[1])->toMatchArray(['label' => 'Kategori', 'nilai' => 'Open Trip'])
+        ->and($bersama[3])->toMatchArray(['label' => 'Nominal', 'nilai' => 'Rp 472.500']);
+});
+
+test('tiap medan punya warnanya sendiri sampai ke markah kartu', function () {
+    /*
+     | Satu warna untuk seluruh label membuat nama medan dan jawabannya
+     | mengalir jadi satu untaian; mata harus mengeja titik dua untuk tahu di
+     | mana satu medan berakhir. Warnanya dari nama medannya, jadi "Paket"
+     | berwarna sama di mana pun — termasuk sama dengan di layar Jejak Audit.
+     */
+    app()->instance('uji.riwayat-ubah', [[
+        'id' => 13, 'admin' => 'Asthana', 'aksi' => 'daftarkan rombongan dari admin',
+        'ringkasan' => 'daftarkan rombongan dari admin — paket: Dieng, kategori: open_trip, '
+            .'jumlah_peserta: 9',
+        'waktu' => '2026-12-24T00:31:00+07:00', 'waktu_teks' => '24 Desember 2026, 00:31',
+    ]]);
+
+    preg_match_all('/pd-jejak-rinci" style="--c: (#[0-9a-f]{6})"/', htmlKartuRiwayat(), $cocok);
+
+    expect($cocok[1])->toHaveCount(3)
+        ->and(array_unique($cocok[1]))->toHaveCount(3);
+
+    // Dari palet bersama, bukan dikarang per layar.
+    foreach ($cocok[1] as $warna) {
+        expect(in_array($warna, \App\Support\OrchaRincianJejak::WARNA, true))
+            ->toBeTrue("warna {$warna} di luar palet");
+    }
 });

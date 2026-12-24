@@ -3,7 +3,7 @@
 namespace App\Livewire\Pages\Admin\Orcha\JejakAudit;
 
 use App\Livewire\Pages\Admin\Orcha\Concerns\MemanggilOrcha;
-use App\Support\OrchaUangJejak;
+use App\Support\OrchaRincianJejak;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -102,9 +102,7 @@ class OrchaJejakAuditList extends Component
      * TIDAK memuat ungu kata penghubung (#7c3aed): dua peran yang berbeda
      * tidak boleh memakai warna yang sama di baris yang sama.
      */
-    public const WARNA_LABEL = [
-        '#0e7490', '#4338ca', '#b45309', '#047857', '#be185d', '#0369a1', '#7e22ce',
-    ];
+    public const WARNA_LABEL = OrchaRincianJejak::WARNA;
 
     /**
      * Panel saringan selebihnya: tanggal persis, jenis perubahan, alamat IP.
@@ -284,24 +282,7 @@ class OrchaJejakAuditList extends Component
      */
     private function petaNilai(): array
     {
-        $peta = [];
-
-        $grup = [
-            'status_pendaftaran', 'status_penyewaan', 'status_pembatalan', 'status_pembayaran',
-            'jenis_pembayaran', 'kategori_paket', 'jenis_kendaraan',
-        ];
-
-        foreach ($grup as $nama) {
-            foreach ($this->rujukan($nama) as $kunci => $label) {
-                // Sebagian rujukan isinya bersarang (katalog kendaraan);
-                // yang bukan pasangan teks-ke-teks dilewati, bukan dipaksakan.
-                if (is_string($kunci) && is_string($label) && $label !== '') {
-                    $peta[$kunci] = $label;
-                }
-            }
-        }
-
-        return $peta;
+        return OrchaRincianJejak::peta(fn (string $nama) => $this->rujukan($nama));
     }
 
     /**
@@ -337,133 +318,13 @@ class OrchaJejakAuditList extends Component
      */
     public function rincian(?string $keterangan): array
     {
-        $teks = trim((string) $keterangan);
-
-        if ($teks === '') {
-            return [];
-        }
-
-        $peta = $this->petaNilai();
-        $rincian = [];
-
-        foreach (explode(',', $teks) as $potong) {
-            $potong = trim($potong);
-
-            if ($potong === '') {
-                continue;
-            }
-
-            /*
-             | Koma yang ada DI DALAM nilai bukan pemisah rincian. Tanpa
-             | penanganan ini "paket: Jogja, Solo" pecah jadi dua rincian, yang
-             | kedua tanpa label — dan pembacanya tidak akan tahu bahwa yang
-             | dilihatnya potongan dari nilai sebelumnya.
-             */
-            if (! str_contains($potong, ':')) {
-                if ($rincian !== []) {
-                    $rincian[array_key_last($rincian)]['nilai'] .= ', '.$potong;
-
-                    continue;
-                }
-
-                $rincian[] = ['label' => '', 'nilai' => $potong];
-
-                continue;
-            }
-
-            [$kunci, $nilai] = array_map('trim', explode(':', $potong, 2));
-
-            $rincian[] = [
-                'label' => $this->terbaca($kunci),
-                'nilai' => $this->nilaiTerbaca($kunci, $nilai, $peta),
-            ];
-        }
-
-        return $this->berwarna($rincian);
-    }
-
-    /**
-     * Memberi tiap jenis medan warnanya sendiri.
-     *
-     * Satu warna untuk seluruh label membuat "Paket", "Kategori", "Jumlah
-     * peserta" dan isinya mengalir jadi satu untaian; mata harus mengeja
-     * untuk tahu di mana satu medan berakhir dan medan berikutnya mulai.
-     *
-     * Warnanya dari nama medannya — jadi "Paket" berwarna sama di seluruh
-     * daftar, dan matanya belajar.
-     *
-     * Awalannya ("ja:") BUKAN hiasan: ia dipilih karena dengannya seluruh
-     * nama medan yang benar-benar dipakai Orcha hari ini jatuh ke warna yang
-     * berbeda-beda di tiap baris. Tanpa itu "Paket" dan "Pendamping gratis"
-     * bersisa sama, yang belakangan tergeser, dan geseran itu merambat —
-     * sehingga "Nama terdata" berwarna lain di baris yang kebetulan memuat
-     * pendamping. Dua baris bersebelahan dengan medan sama berbeda warna
-     * justru menghapus gunanya.
-     *
-     * Geseran tetap ada sebagai jaring pengaman, untuk nama medan yang baru
-     * muncul nanti: di dalam satu baris, dapat dibedakan lebih penting
-     * daripada tetap sama antarbaris. (Pelajaran dari penyebar warna avatar,
-     * yang memakai crc32 % 6 dan membuat ketiga admin yang benar-benar ada
-     * bersisa sama — penandanya tidak menandai apa pun.)
-     *
-     * @param  array<int, array{label: string, nilai: string}>  $rincian
-     * @return array<int, array{label: string, nilai: string, warna: string}>
-     */
-    private function berwarna(array $rincian): array
-    {
-        $jumlah = count(self::WARNA_LABEL);
-        $dipakai = [];
-
-        foreach ($rincian as $i => $butir) {
-            $mulai = $butir['label'] === ''
-                ? 0
-                : intval(substr(md5('ja:'.$butir['label']), 0, 8), 16) % $jumlah;
-
-            $pilih = $mulai;
-
-            for ($geser = 0; $geser < $jumlah; $geser++) {
-                $calon = ($mulai + $geser) % $jumlah;
-
-                if (! in_array($calon, $dipakai, true)) {
-                    $pilih = $calon;
-                    break;
-                }
-            }
-
-            $dipakai[] = $pilih;
-            $rincian[$i]['warna'] = self::WARNA_LABEL[$pilih];
-        }
-
-        return $rincian;
+        return OrchaRincianJejak::pecah($keterangan, $this->petaNilai());
     }
 
     /** Nama kolom jadi kata: garis bawahnya spasi, huruf pertamanya besar. */
     private function terbaca(string $kata): string
     {
-        return Str::ucfirst(trim(str_replace('_', ' ', $kata)));
-    }
-
-    private function nilaiTerbaca(string $kunci, string $nilai, array $peta): string
-    {
-        if ($nilai === '') {
-            return '';
-        }
-
-        /*
-         | Uang ditulis sebagai uang. "nominal: 1716000" menuntut pembacanya
-         | menghitung sendiri ada berapa nol — dan satu nol terlewat pada
-         | catatan audit pembayaran bukan salah baca yang kecil.
-         |
-         | Aturannya pindah ke OrchaUangJejak, bukan tinggal di sini: kartu
-         | "Riwayat Pendaftaran Ini" di layar detail menggambar jejak yang
-         | sama dan dulu memajang angka mentahnya, karena aturan ini cuma ada
-         | di layar ini.
-         */
-        if (OrchaUangJejak::uang($kunci, $nilai)) {
-            return OrchaUangJejak::keRupiah($nilai);
-        }
-
-        return $peta[$nilai] ?? $this->terbaca($nilai);
+        return OrchaRincianJejak::terbaca($kata);
     }
 
     /**

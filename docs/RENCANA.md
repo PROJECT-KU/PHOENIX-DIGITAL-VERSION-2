@@ -5443,3 +5443,59 @@ tanpa mengutip judul, berikut catatan kenapa.
 merah. SEPULUH pratinjau di 390/768/1280 — delapan Bantu Bayar pendaftaran
 ditambah dua Bantu Bayar sewa: **30 BERSIH, 0 TIDAK SAH**. Probe jarak
 sesudahnya: `[26, 26]` di kedua halaman.
+
+## Kartu "Riwayat Pendaftaran Ini": nama kolom basis data, dan lubang di tengah baris (25 Desember 2026)
+
+Dilaporkan pemilik proyek dari layar sungguhan, satu tangkapan, dua keluhan:
+"tampilan nya masih kurang rapi… pastikan clean dan tidak ada space kosong"
+dan "masih ada _ nya juga".
+
+Yang tergambar waktu itu, apa adanya:
+`paket: Open Trip Dieng Sunrise (UJI COBA), kategori: open_trip, jumlah_peserta: 9,
+pendamping_gratis: 0, nama_terdata: 9, paket_dibuat_dari_rab: , rab: tanpa rab`
+
+Tiga cacat, dan dua di antaranya SUDAH lama tidak ada di layar Jejak Audit —
+layar itu memecah keterangannya jadi medan berlabel sejak awal. Kartu ini
+menyusunnya sendiri, dan tertinggal. Kejadian **kedua** dengan bentuk yang
+sama persis, di kartu yang sama (yang pertama: angka uang mentah, yang
+melahirkan `OrchaUangJejak`). Karena itu kali ini yang dipindah bukan satu
+aturannya, melainkan seluruh perakitnya → `App\Support\OrchaRincianJejak`.
+
+| Cacat | Yang terjadi | Yang sekarang |
+|---|---|---|
+| Nama kolom mentah | `jumlah_peserta`, `pendamping_gratis`, `nama_terdata`, `open_trip` | "Jumlah peserta", "Pendamping gratis", "Nama terdata", "Open Trip" (peta dari rujukan Orcha) |
+| Medan berjawaban kosong | `paket_dibuat_dari_rab: ` jadi kotak berisi nama medan dan ruang hampa — terbaca sebagai data yang gagal dimuat | dibuang; jawabannya sudah disebut medan sebelahnya (`rab: tanpa rab`) |
+| Lubang di tengah baris | nama pengubah ditambat ke tepi KANAN; terukur pada kisi 834px: **518 / 466 / 191 / 122 px** kosong di antara isi dan nama | namanya ikut mengalir di baris yang sama; sisa lebarnya jatuh di TEPI (513 / 461 / 186 / 23 / 25 px), tempat ruang kosong terbaca sebagai margin |
+
+Pembalikan keputusan yang ketiga itu disengaja dan dicatat di kodenya: dulu
+namanya didorong ke kanan supaya "lebar kartu terpakai sampai ujung alih-alih
+berhenti di sepertiga kiri". Lebarnya memang terpakai — tetapi yang mengisi
+ujung ke ujung cuma dua benda kecil di dua tepi, dan lubang yang dipindah ke
+tengah justru lebih terlihat daripada ruang kosong di tepi.
+
+Rinciannya kini kotak kecil berlabel, bentuk dan warnanya SAMA dengan rincian
+di layar Jejak Audit — dua layar yang menggambar jejak yang sama dengan dua
+bentuk berbeda membuat yang membandingkannya mengira isinya juga berbeda.
+
+### Jebakan alat yang kena lagi di putaran ini
+
+**Tangkapan pratinjau yang "BERSIH" untuk kartu yang ber-`display:none`.**
+Kartunya duduk di tab "Pemesan" (`x-show`), jadi tangkapan pertama melaporkan
+tiga kali BERSIH padahal probe `getBoundingClientRect` memulangkan NOL untuk
+kelima barisnya — tidak ada apa pun untuk diukur. Pratinjaunya sekarang ikut
+menukar `tab: 'uang'` jadi `tab: 'pemesan'`, dan uji penulisnya menegaskan
+penukaran itu terjadi. Ini jebakan yang SAMA dengan bundel basi, dari arah
+yang berbeda: alat ukurnya benar, yang diukurnya yang tidak ada.
+
+**Penjaga `not->toContain('open_trip')` yang merah karena pemilih CSS.**
+`[data-keperluan="open_trip"]` hidup di partial gaya lencana. Penjaganya
+sekarang menjaring ISI KOTAK rinciannya lewat regex, bukan seluruh halaman.
+
+### Terukur
+
+- `OrchaKartuRiwayatRapiTest` 14/14; `OrchaDashboardTest` 270/270.
+- Lima mutasi, semuanya MERAH: medan kosong tetap digambar, garis bawah tidak
+  diganti, kisi kembali tiga kolom, layar detail merakit sendiri, warna tidak
+  sampai ke markah.
+- `pendaftaran-riwayat` + `pendaftaran-lebih-bayar` × 390/768/1280 →
+  **6 BERSIH, 0 TIDAK SAH**, dan PNG-nya dilihat di 1280 dan 390.

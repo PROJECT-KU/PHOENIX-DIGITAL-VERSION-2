@@ -7,6 +7,7 @@ use App\Livewire\Pages\Admin\Orcha\Concerns\IsianRupiah;
 use App\Livewire\Pages\Admin\Orcha\Concerns\MemanggilOrcha;
 use App\Livewire\Pages\Admin\Orcha\Concerns\MencatatPembayaranPendaftaran;
 use App\Models\User;
+use App\Support\OrchaRincianJejak;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -22,6 +23,14 @@ use Livewire\WithFileUploads;
 class OrchaPendaftaranDetail extends Component
 {
     use IsianRupiah, MemanggilOrcha, MencatatPembayaranPendaftaran, WithFileUploads;
+
+    /**
+     * Penampung peta nilai jejak selama satu permintaan.
+     *
+     * `protected`, jadi Livewire tidak ikut mengirimnya ke peramban: isinya
+     * seluruh rujukan Orcha dan tidak satu pun dipakai di sisi klien.
+     */
+    protected ?array $petaNilaiJejak = null;
 
     public int $pendaftaranId;
 
@@ -377,6 +386,41 @@ class OrchaPendaftaranDetail extends Component
      * Dihitung dari `sudah`, yang TIDAK dijepit — itu jumlah sebenarnya
      * seluruh pembayaran yang tidak ditolak.
      */
+    /**
+     * Rincian satu baris jejak, berlabel — bukan ekor kalimat mentah.
+     *
+     * Kartu ini dulu menggambar "jumlah_peserta: 9, pendamping_gratis: 0,
+     * nama_terdata: 9" apa adanya, sementara daftar Jejak Audit sudah lama
+     * memecahnya jadi medan berlabel. Garis bawah dan huruf kecilnya bocoran
+     * nama kolom basis data: ia memberi tahu pembacanya bahwa yang ia lihat
+     * bukan kalimat yang ditulis untuknya.
+     *
+     * Perakitnya satu, di OrchaRincianJejak — bukan disalin ke sini. Dua layar
+     * yang menyusun sendiri hal yang sama sudah dua kali menghasilkan cacat
+     * yang persis ini, di kartu yang persis ini.
+     *
+     * @return array<int, array{label: string, nilai: string, warna: string}>
+     */
+    public function rincianJejak(?string $keterangan): array
+    {
+        return OrchaRincianJejak::pecah($keterangan, $this->petaNilaiJejak());
+    }
+
+    /**
+     * Peta nilai berkode → namanya, dirakit SEKALI per permintaan.
+     *
+     * rujukan() sudah ber-cache, tetapi petanya sendiri menyusun tujuh
+     * kelompok tiap kali dipanggil — dan kartu ini memanggilnya sekali per
+     * baris jejak. Pada riwayat empat puluh baris itu empat puluh perakitan
+     * yang hasilnya sama persis.
+     */
+    private function petaNilaiJejak(): array
+    {
+        return $this->petaNilaiJejak ??= OrchaRincianJejak::peta(
+            fn (string $nama) => $this->rujukan($nama),
+        );
+    }
+
     public function kelebihanBayar(): int
     {
         $tagihan = $this->data['tagihan'] ?? [];

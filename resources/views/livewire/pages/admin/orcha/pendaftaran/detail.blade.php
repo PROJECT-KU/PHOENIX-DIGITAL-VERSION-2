@@ -1154,7 +1154,7 @@ Detail Pendaftaran || lemon
 
     .pd-jejak-kisi {
         display: grid;
-        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-columns: auto minmax(0, 1fr);
         align-items: baseline;
         /* Jarak antarkolom dari PADDING sel, bukan column-gap: garis pemisah
            digambar di tiap sel, dan gap membuatnya putus-putus tepat di
@@ -1167,8 +1167,7 @@ Detail Pendaftaran || lemon
        jadi kisinya sendiri dan kolomnya tidak pernah sejajar. */
     .pd-jejak-baris { display: contents; }
     .pd-jejak-baris > * { padding: .4rem 0; border-top: 1px dashed #f1f5f9; }
-    .pd-jejak-baris > .pd-jejak-jam,
-    .pd-jejak-baris > .pd-jejak-teks { padding-right: .75rem; }
+    .pd-jejak-baris > .pd-jejak-jam { padding-right: .75rem; }
 
     .pd-jejak-hari {
         grid-column: 1 / -1;
@@ -1197,12 +1196,31 @@ Detail Pendaftaran || lemon
         min-width: 0;
     }
 
-    /* flex, bukan inline-flex: sebagai sel kisi ia melar selebar kolomnya,
-       dan isinya ditambat ke KANAN. Dengan inline-flex nama pendek berhenti
-       di tengah kolom, jadi tepi kanan daftarnya bergerigi. */
+    /* Nama pengubahnya MENGALIR di baris yang sama, tidak ditambat ke tepi
+       kanan — dan ini pembalikan keputusan sebelumnya, dengan sebab yang
+       terukur.
+
+       Dulu ia sel kisi ketiga yang isinya didorong ke kanan, supaya lebar
+       kartu terpakai sampai ujung alih-alih berhenti di sepertiga kiri. Yang
+       terjadi: lebarnya memang terpakai, tetapi yang mengisi ujung ke ujung
+       cuma dua benda kecil di dua tepi, dan di antaranya LUBANG. Terukur pada
+       kisi 834px: 518px kosong pada baris yang tidak punya rincian, 466px
+       pada baris bertermin, 191px dan 122px pada dua baris berikutnya. Itu
+       bukan lebar yang terpakai; itu lubang yang dipindah dari satu sisi ke
+       tengah, dan di tengah ia justru lebih terlihat.
+
+       Sekarang semuanya satu untaian — jam, lencana, medan, lalu siapa — jadi
+       sisa lebarnya jatuh di TEPI, tempat ruang kosong terbaca sebagai margin
+       alih-alih sebagai sesuatu yang hilang. Yang membuat daftarnya tetap
+       terbaca sebagai daftar bukan lagi kolom nama, melainkan kolom jam yang
+       masih sejajar dan garis putus pemisah tiap baris.
+
+       Yang kehilangan kolom nama adalah pemindaian "siapa mengubah apa" —
+       dan itu memang bukan pekerjaan kartu ini: tabel berkolom penuhnya ada
+       di layar Jejak Audit, yang tombolnya duduk tepat di bawah daftar ini. */
     .pd-jejak-oleh {
-        display: flex; align-items: center; justify-content: flex-end; gap: .3rem;
-        font-size: .76rem; color: #64748b; white-space: nowrap;
+        display: inline-flex; align-items: center; gap: .3rem;
+        font-size: .74rem; color: #94a3b8; white-space: nowrap;
     }
     .pd-jejak-oleh > i { color: #c4b5fd; }
     .pd-jejak-oleh .tanpa { color: #b6c0cc; font-style: italic; }
@@ -1218,7 +1236,6 @@ Detail Pendaftaran || lemon
             padding: .45rem 0; border-top: 1px dashed #f1f5f9;
         }
         .pd-jejak-baris > * { padding: 0; border-top: 0; }
-        .pd-jejak-oleh { margin-left: auto; }
     }
     /* Baris tanpa nama dibedakan dengan latar bergaris putus, bukan cuma
        tulisan abu: pada daftar empat puluh baris, warna tulisan saja tidak
@@ -1241,11 +1258,41 @@ Detail Pendaftaran || lemon
         color: #94a3b8 !important;
     }
 
-    .pd-jejak-ringkas {
-        font-size: .84rem;
-        color: #334155;
-        min-width: 0;
+    /* Rincian jejak: satu kotak tipis per medan, bukan satu untaian.
+
+       Yang digambar di sini ekor kalimat rakitan Orcha. Sebagai untaian
+       mengalir, "paket", namanya, "kategori", isinya dan seterusnya jadi satu
+       pita abu panjang: mata harus mengeja titik dua untuk tahu mana nama
+       medan dan mana jawabannya, dan pada baris sepanjang pendaftaran
+       rombongan ia terpaksa turun ke baris kedua selebar kartu — meninggalkan
+       lubang di sisi kanan baris pertama, tepat di sebelah lencananya.
+
+       Sebagai kotak-kotak kecil ia mengalir mengisi sisa baris lencananya
+       lebih dulu, dan lubang itu tidak pernah terbentuk.
+
+       Latarnya setipis mungkin dari warna labelnya sendiri: cukup untuk
+       memagari satu medan dari tetangganya, tidak cukup untuk menjadikan
+       barisnya deretan tombol. Bentuk dan warnanya SAMA dengan rincian di
+       daftar Jejak Audit — dua layar yang menggambar jejak yang sama dengan
+       dua bentuk berbeda membuat yang membandingkannya mengira isinya juga
+       berbeda. */
+    .pd-jejak-rinci {
+        display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 5px;
+        min-width: 0; max-width: 100%;
+        padding: 1px 7px 2px; border-radius: 7px;
+        font-size: .78rem;
+        background: color-mix(in srgb, var(--c, #0e7490) 7%, transparent);
         overflow-wrap: anywhere;
+    }
+
+    /* Yang diwarnai LABELnya, bukan isinya: isinya tetap tinta tegas supaya ia
+       yang terbaca lebih dulu — warnanya penanda jenis, bukan isi. */
+    .pd-jejak-label { color: var(--c, #0e7490); font-weight: 600; }
+    .pd-jejak-nilai {
+        color: var(--dsb-tinta, #1c1f26); font-weight: 700;
+        /* Angka selebar sama, supaya dua baris bersebelahan bisa dibandingkan
+           tanpa dieja. */
+        font-variant-numeric: tabular-nums;
     }
     </style>
 
@@ -4370,15 +4417,18 @@ Detail Pendaftaran || lemon
                                         'aksi' => $aksiJejak,
 
                                         /*
-                                         | "nominal: 472500" ditulis sebagai uang.
+                                         | Ekornya dipecah jadi medan berlabel, bukan
+                                         | ditulis apa adanya.
                                          |
-                                         | Aturannya satu dengan daftar Jejak Audit
-                                         | (OrchaUangJejak) — kartu ini sempat memajang
-                                         | angka mentahnya karena aturannya cuma ada di
-                                         | layar sebelah, dan itu tidak pernah terbaca
-                                         | sebagai kerusakan.
+                                         | Perakitnya satu dengan daftar Jejak Audit
+                                         | (OrchaRincianJejak). Kartu ini sudah DUA KALI
+                                         | tertinggal karena aturannya cuma ada di layar
+                                         | sebelah: pertama angka uang yang mentah, lalu
+                                         | nama kolom beserta garis bawahnya. Keduanya
+                                         | tidak pernah terbaca sebagai kerusakan — ia
+                                         | hanya menampilkan hal yang salah, diam-diam.
                                          */
-                                        'rincian' => \App\Support\OrchaUangJejak::rapikan($rincianJejak),
+                                        'rincian' => $this->rincianJejak($rincianJejak),
                                         'admin' => $satuJejak['admin'] ?? null,
                                     ];
                                 }
@@ -4405,17 +4455,25 @@ Detail Pendaftaran || lemon
                                             <span class="pd-jejak-teks">
                                                 <span class="dsb-lencana is-nila">{{ $jejak['aksi'] ?: '—' }}</span>
 
-                                                @if ($jejak['rincian'] !== '')
-                                                    <span class="pd-jejak-ringkas">{{ $jejak['rincian'] }}</span>
-                                                @endif
-                                            </span>
+                                                @foreach ($jejak['rincian'] as $butir)
+                                                    <span class="pd-jejak-rinci" style="--c: {{ $butir['warna'] }}">
+                                                        @if ($butir['label'] !== '')
+                                                            <span class="pd-jejak-label">{{ $butir['label'] }}</span>
+                                                        @endif
+                                                        <span class="pd-jejak-nilai">{{ $butir['nilai'] }}</span>
+                                                    </span>
+                                                @endforeach
 
-                                            <span class="pd-jejak-oleh">
-                                                @if (! empty($jejak['admin']))
-                                                    <i class="bi bi-person-circle"></i>{{ $jejak['admin'] }}
-                                                @else
-                                                    <span class="tanpa">tanpa nama</span>
-                                                @endif
+                                                {{-- Nama pengubahnya ikut MENGALIR di baris yang sama,
+                                                     bukan ditambat ke tepi kanan. Lihat alasannya di
+                                                     blok gaya .pd-jejak-oleh. --}}
+                                                <span class="pd-jejak-oleh">
+                                                    @if (! empty($jejak['admin']))
+                                                        <i class="bi bi-person-circle"></i>{{ $jejak['admin'] }}
+                                                    @else
+                                                        <span class="tanpa">tanpa nama</span>
+                                                    @endif
+                                                </span>
                                             </span>
                                         </div>
                                     @endforeach
