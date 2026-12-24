@@ -46,6 +46,20 @@ function berkasPenandaAdmin(): array
         // borangnya memikul pengelola tanggal keberangkatan — dua berkas yang
         // penuh @if bersarang, dan keduanya tidak tercakup pola mana pun di
         // atas sampai sekarang.
+        /*
+         | Bantu Bayar sewa dan partial-partialnya: bentuk bersama ketiga layar
+         | bayar lahir di sini dan DISALIN ke layar pendaftaran. Satu komentar
+         | yang menyebut nama direktif ikut tersalin, dan di layar pendaftaran
+         | ia membuat penanda morph timpang — di sini tidak terlihat, karena
+         | tidak ada pola yang memindainya. Berkas yang jadi CETAK BIRU wajib
+         | ikut dijaga, kalau tidak cacatnya baru ketahuan di salinannya.
+         |
+         | Sisa layar sewa (detail, index, serah-terima) BELUM masuk: sembilan
+         | penanda timpang yang sudah ada di sana sejak sebelum ini, tercatat
+         | di docs/RENCANA.md.
+         */
+        'orcha/penyewaan/bantu-bayar.blade.php',
+        'orcha/penyewaan/partials/*.blade.php',
         'orcha/paket-wisata/*.blade.php',
         // Borangnya dipecah jadi empat partial saat pindah ke bahasa rupa
         // dasbor; pola di atas TIDAK mencakup subfolder, dan di partial

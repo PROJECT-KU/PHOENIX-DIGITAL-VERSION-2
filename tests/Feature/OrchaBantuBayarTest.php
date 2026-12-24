@@ -104,6 +104,8 @@ beforeEach(function () {
     config()->set('uji.bantu.sudah', 0);
     config()->set('uji.bantu.persen', 25);
     config()->set('uji.bantu.tagihan_doku', null);
+    config()->set('uji.bantu.angsuran', null);
+    config()->set('uji.bantu.angsuran_mati', false);
     cache()->forget('orcha.rujukan');
 
     Http::fake(function ($permintaan) {
@@ -158,9 +160,61 @@ beforeEach(function () {
             ]], 201);
         }
 
+        /*
+         | Rencana cicilan. Dijawab SENDIRI, bukan jatuh ke cabang terakhir:
+         | cabang itu memulangkan baris pendaftaran, yang tidak punya satu
+         | pun kunci angsuran — jadi layar membacanya sebagai "tidak boleh
+         | dicicil" tanpa pernah ada yang mengatakannya.
+         */
+        if (str_contains($permintaan->url(), '/angsuran')) {
+            if (config('uji.bantu.angsuran_mati')) {
+                return Http::response(['pesan' => 'Orcha sedang tidak dapat dihubungi.'], 503);
+            }
+
+            if ($permintaan->method() !== 'GET') {
+                return Http::response(['pesan' => 'Rencana cicilan dibuat.', 'data' => []]);
+            }
+
+            return Http::response(['data' => config('uji.bantu.angsuran', [
+                'maks_termin' => 1, 'min_termin' => 2,
+                'maks_cicilan' => 0, 'min_cicilan' => 1,
+                'boleh_diangsur' => false, 'lunas' => false,
+                'alasan' => null, 'pilihan' => [], 'rencana' => null,
+            ])]);
+        }
+
         return Http::response(['data' => barisBantu()]);
     });
 });
+
+/** Jawaban /angsuran yang MENGIZINKAN cicilan, sebagaimana bentuk Orcha. */
+function angsuranBoleh(array $ubah = []): array
+{
+    return array_merge([
+        'maks_termin' => 3, 'min_termin' => 2,
+        'maks_cicilan' => 2, 'min_cicilan' => 1,
+        'boleh_diangsur' => true, 'lunas' => false,
+        'total' => 8000000, 'total_teks' => 'Rp 8.000.000', 'sisa_teks' => 'Rp 8.000.000',
+        'ingatkan_hari_sebelum' => 3, 'alasan' => null,
+        'pilihan' => [
+            ['jumlah_termin' => 2, 'jumlah_cicilan' => 1, 'termin' => [
+                ['urutan' => 1, 'label' => 'Uang muka', 'nominal' => 2000000,
+                    'nominal_teks' => 'Rp 2.000.000', 'jatuh_tempo' => '2027-01-01'],
+                ['urutan' => 2, 'label' => 'Cicilan 1', 'nominal' => 6000000,
+                    'nominal_teks' => 'Rp 6.000.000', 'jatuh_tempo' => '2027-01-05'],
+            ]],
+            ['jumlah_termin' => 3, 'jumlah_cicilan' => 2, 'termin' => [
+                ['urutan' => 1, 'label' => 'Uang muka', 'nominal' => 2000000,
+                    'nominal_teks' => 'Rp 2.000.000', 'jatuh_tempo' => '2027-01-01'],
+                ['urutan' => 2, 'label' => 'Cicilan 1', 'nominal' => 3000000,
+                    'nominal_teks' => 'Rp 3.000.000', 'jatuh_tempo' => '2027-01-05'],
+                ['urutan' => 3, 'label' => 'Cicilan 2', 'nominal' => 3000000,
+                    'nominal_teks' => 'Rp 3.000.000', 'jatuh_tempo' => '2027-01-08'],
+            ]],
+        ],
+        'rencana' => null,
+    ], $ubah);
+}
 
 test('rincian menautkan ke halaman Bantu Bayar selama belum lunas', function () {
     /*
@@ -1020,4 +1074,197 @@ test('gaya khas halaman ini DILINGKUPI — ia ikut terkirim ke layar lain lewat 
 
     $telanjang = array_values(array_unique(array_diff($cocok[1], ['.pb-bantu-halaman'])));
     expect($telanjang)->toBe([], 'aturan .pb-* tanpa pelingkup: '.implode(', ', $telanjang));
+});
+
+/*
+|--------------------------------------------------------------------------
+| Cicilan
+|--------------------------------------------------------------------------
+|
+| Dilaporkan pemilik proyek 24 Des 2026 atas tangkapan halaman ini: "untuk
+| cicilan nya kenapa tidak ada ?", pada pendaftaran yang ketika diperiksa
+| MEMANG boleh dicicil.
+|
+| Sebabnya: pil "Cicilan" hanya terbit kalau rencananya SUDAH ada, dan
+| rencananya cuma bisa dibuat dari layar lain. Praktis ia tidak pernah
+| terlihat di sini. Orcha memakai controller yang sama untuk trip dan sewa —
+| GET /pendaftaran/{id}/angsuran memulangkan izin, alasan penolakan, pilihan
+| termin, dan rencana yang berlaku, persis seperti untuk sewa — jadi yang
+| kurang memang layarnya, bukan servernya.
+*/
+
+test('pil Cicilan terbit dari IZIN Orcha, bukan menunggu rencananya ada', function () {
+    config()->set('uji.bantu.angsuran', angsuranBoleh());
+
+    $html = Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->html();
+
+    // Pilnya ada, dan katanya "Cicilan" — bukan "Angsuran". Yang membacanya
+    // admin yang sedang menirukan kata pemesan di telepon.
+    expect($html)->toContain('data-jenis="angsuran"');
+    expect($html)->toContain('>Cicilan</b>');
+
+    // Angkanya BELUM disebut: tanpa rencana tidak ada termin yang bisa
+    // ditunjuk, dan angka yang ditebak lemon berbeda dari yang ditagih Orcha.
+    expect($html)->toContain('termin berikutnya');
+
+    // Dan panel rencananya ikut terbit, dengan angka dari Orcha.
+    expect($html)->toContain('Boleh dicicil sampai 2×.');
+    expect($html)->toContain('Rp 3.000.000');
+});
+
+test('pilnya TIDAK terbit saat Orcha tidak mengizinkan, dan alasannya disebut', function () {
+    config()->set('uji.bantu.angsuran', [
+        'boleh_diangsur' => false, 'lunas' => false, 'pilihan' => [], 'rencana' => null,
+        'alasan' => 'keberangkatannya kurang dari 14 hari lagi',
+    ]);
+
+    /*
+     | Pilihan yang lenyap TANPA SEBAB itulah cacat aslinya: admin
+     | menyimpulkan pendaftarannya memang tidak bisa dicicil, lalu
+     | mengatakannya ke pemesan. Alasannya kalimat dari Orcha, bukan
+     | karangan lemon — ambangnya milik server.
+     */
+    $html = Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->html();
+
+    expect($html)->not->toContain('data-jenis="angsuran"');
+    expect($html)->toContain('Belum bisa dicicil — keberangkatannya kurang dari 14 hari lagi');
+});
+
+test('Orcha yang tidak menjawab dibedakan dari "tidak boleh"', function () {
+    config()->set('uji.bantu.angsuran_mati', true);
+
+    /*
+     | Dua keadaan yang di layar lama terlihat sama persis: pilihan hilang,
+     | tanpa kalimat apa pun. Yang satu "aturannya melarang", yang satu
+     | "pertanyaannya tidak sampai" — dan yang kedua cukup diperbaiki dengan
+     | memuat ulang halaman. Cacat yang sama sudah dilaporkan di layar sewa.
+     */
+    $html = Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->html();
+
+    expect($html)->not->toContain('data-jenis="angsuran"');
+    expect($html)->toContain('Pilihan cicilan belum bisa ditampilkan');
+
+    // Dan BUKAN kalimat penolakan: menyebut "belum bisa dicicil" untuk
+    // pesanan yang sebenarnya boleh adalah kalimat yang dibacakan ke pemesan.
+    expect($html)->not->toContain('Belum bisa dicicil');
+});
+
+test('memilih jumlah terminnya sekaligus memindahkan yang ditagih ke cicilan', function () {
+    config()->set('uji.bantu.angsuran', angsuranBoleh());
+
+    /*
+     | Kalau tidak, layar menjanjikan jadwal cicilan sambil tetap menagih uang
+     | muka: panel di bawah menunjukkan tiga termin, pil di atas masih "Uang
+     | muka (DP)", dan tagihan yang terbit mengikuti pil — bukan panelnya.
+     */
+    $layar = Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->assertSet('bantuJenis', 'dp')
+        ->call('pilihTermin', 3)
+        ->assertSet('cicilanTermin', 3)
+        ->assertSet('bantuJenis', 'angsuran');
+
+    // Jadwal pilihan yang ditekan ikut tergambar, supaya yang dibacakan ke
+    // pemesan angka yang sama dengan yang akan terbit.
+    expect($layar->html())->toContain('Cicilan ke-2');
+});
+
+test('rencananya terbit lewat Orcha, dengan jumlah termin yang dipilih', function () {
+    config()->set('uji.bantu.angsuran', angsuranBoleh());
+
+    Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->call('pilihTermin', 3)
+        ->call('buatRencanaCicilan')
+        ->assertHasNoErrors();
+
+    $kiriman = collect(Http::recorded())
+        ->map(fn ($pasang) => $pasang[0])
+        ->first(fn ($p) => str_contains($p->url(), '/angsuran') && $p->method() === 'POST');
+
+    expect($kiriman)->not->toBeNull('permintaan rencana cicilan tidak pernah terkirim ke Orcha');
+    expect($kiriman->data())->toBe(['jumlah_termin' => 3]);
+});
+
+test('menekan "Buat rencananya" tanpa memilih dulu tidak mengirim apa pun', function () {
+    config()->set('uji.bantu.angsuran', angsuranBoleh());
+
+    /*
+     | Orcha menolaknya juga (min 2), tetapi penolakan dari sana datang
+     | sesudah satu perjalanan jaringan dan terbaca sebagai "sistemnya
+     | bermasalah" oleh admin yang sedang berbicara di telepon.
+     */
+    Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->call('buatRencanaCicilan')
+        ->assertDispatched('toast-error');
+
+    $kiriman = collect(Http::recorded())
+        ->map(fn ($pasang) => $pasang[0])
+        ->first(fn ($p) => str_contains($p->url(), '/angsuran') && $p->method() === 'POST');
+
+    expect($kiriman)->toBeNull('rencana tanpa jumlah termin tetap terkirim ke Orcha');
+});
+
+test('rencana yang sudah berlaku tetap membuka pilnya, dan jadwalnya terbaca', function () {
+    config()->set('uji.bantu.angsuran', angsuranBoleh([
+        'boleh_diangsur' => false,
+        'alasan' => 'sudah punya rencana',
+        'rencana' => [
+            'jumlah_termin' => 3, 'jumlah_cicilan' => 2,
+            'termin' => [
+                ['urutan' => 1, 'nominal' => 2000000, 'nominal_teks' => 'Rp 2.000.000',
+                    'jatuh_tempo' => '2027-01-01', 'kurang' => 0, 'status' => 'lunas'],
+                ['urutan' => 2, 'nominal' => 3000000, 'nominal_teks' => 'Rp 3.000.000',
+                    'jatuh_tempo' => '2027-01-05', 'kurang' => 3000000, 'status' => 'menunggu'],
+                ['urutan' => 3, 'nominal' => 3000000, 'nominal_teks' => 'Rp 3.000.000',
+                    'jatuh_tempo' => '2027-01-08', 'kurang' => 3000000, 'status' => 'menunggu'],
+            ],
+        ],
+    ]));
+
+    /*
+     | boleh_diangsur SUDAH false di sini — Orcha berhenti mengizinkan rencana
+     | BARU begitu satu rencana berjalan. Terminnya tetap harus ditagih satu
+     | per satu, jadi pilnya tidak boleh ikut hilang.
+     */
+    $html = Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->html();
+
+    expect($html)->toContain('data-jenis="angsuran"');
+    expect($html)->toContain('Dicicil 2× — rencananya berlaku.');
+
+    // CICILANNYA yang disebut, bukan terminnya: uang muka bukan cicilan.
+    expect($html)->not->toContain('Dicicil 3×');
+
+    // Angka termin berikutnya ikut ke pilnya — yang lunas dilewati.
+    expect($html)->toContain('termin berikutnya Rp 3.000.000');
+});
+
+test('membatalkan rencananya mengembalikan yang ditagih ke saran Orcha', function () {
+    config()->set('uji.bantu.angsuran', angsuranBoleh([
+        'rencana' => ['jumlah_termin' => 2, 'jumlah_cicilan' => 1, 'termin' => [
+            ['urutan' => 1, 'nominal' => 2000000, 'nominal_teks' => 'Rp 2.000.000',
+                'jatuh_tempo' => '2027-01-01', 'kurang' => 2000000, 'status' => 'menunggu'],
+        ]],
+    ]));
+
+    /*
+     | Pil "Cicilan" yang tertinggal sesudah rencananya dibatalkan menagih
+     | termin yang tidak ada lagi, dan Orcha menolaknya dengan 422 — kalimat
+     | yang sampai ke admin tanpa menunjuk apa pun.
+     */
+    Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->set('bantuJenis', 'angsuran')
+        ->call('batalkanRencanaCicilan')
+        ->assertSet('cicilanTermin', 0)
+        ->assertSet('bantuJenis', 'dp');
 });

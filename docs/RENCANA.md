@@ -4883,3 +4883,71 @@ menggantikan "Rp 0".
 `OrchaBantuBayarTest` 37/37, `OrchaSuratTagihanTest` 9/9. Tujuh angka
 kerapian untuk empat pratinjau baru (`pendaftaran-bb-transfer`,
 `-doku`, `-jadi`, `-sebagian`) di 390/768/1280: **12 BERSIH, 0 TIDAK SAH**.
+
+## Cicilan di halaman Bantu Bayar pendaftaran
+
+"untuk cicilan nya kenapa tidak ada ?" (pemilik proyek, 24 Des 2026), atas
+tangkapan halaman Bantu Bayar pendaftaran OT-2412-UY334V.
+
+**Dibuktikan, bukan diduga.** Pendaftaran itu diperiksa langsung di Orcha:
+`RencanaAngsuran::maksTermin()` = 6, `minTermin()` = 3 → `boleh_diangsur`
+benar. Ia MEMANG boleh dicicil sampai 5×, dan pilnya tetap tidak ada.
+
+Sebabnya `pilihanJenis()` hanya menawarkan jenis itu kalau rencananya SUDAH
+terbit (`terminBerikutnya()` tidak null) — sementara rencananya cuma bisa
+dibuat dari layar lain. Praktis pil "Cicilan" tidak pernah terlihat di sini.
+Server tidak kurang apa pun: `AngsuranController` memakai badan yang sama
+untuk trip dan sewa, jadi `GET /pendaftaran/{id}/angsuran` sudah mengirim
+izin, alasan penolakan, pilihan termin, dan rencana yang berlaku.
+
+Yang dikerjakan: seluruh alur cicilan halaman Bantu Bayar sewa diturunkan ke
+halaman pendaftaran — pil terbit dari IZIN Orcha, panel rencana menawarkan
+jumlah terminnya berikut jadwalnya, `buatRencanaCicilan()` dan
+`batalkanRencanaCicilan()` memakai endpoint pendaftaran. Tiga keadaan yang
+sebelumnya terlihat sama persis sekarang dibedakan:
+
+| Keadaan | Yang terbaca admin |
+|---|---|
+| Orcha mengizinkan | pil "Cicilan" + panel rencana |
+| Orcha menolak | "Belum bisa dicicil — ⟨alasan dari Orcha⟩" |
+| Orcha tidak menjawab | "Pilihan cicilan belum bisa ditampilkan — … muat ulang" |
+
+Keadaan ketiga itu persis cacat yang sudah dilaporkan di layar sewa 22 Des:
+gagal bertanya memulangkan larik kosong, sama dengan "tidak boleh", jadi
+pilihannya lenyap tanpa sebab dan admin menyimpulkan pesanannya memang tidak
+bisa dicicil.
+
+Katanya **"Cicilan"**, bukan "Angsuran" — nilai propertinya tetap `angsuran`
+karena itu yang diterima Orcha. Yang diganti kata di layar, bukan kontraknya.
+
+### Komentar Blade yang menyebut nama direktif — lagi, dan kali ini tertangkap
+
+`PenandaMorphAdminTest` merah sesudah bloknya disalin. Sebabnya satu komentar
+yang menjelaskan jebakan `@`-di-tengah-kata dengan cara MENULIS nama
+direktifnya: komentar Blade dibuang SESUDAH direktif di dalamnya ikut terbaca,
+jadi penutup di dalam komentar itu nyata bagi penghitung penanda morph.
+
+Komentar aslinya hidup di `penyewaan/bantu-bayar.blade.php` dan tidak pernah
+merah di sana — berkas itu tidak terpindai. Jadi yang diperbaiki dua-duanya,
+dan berkas CETAK BIRU-nya (plus seluruh `penyewaan/partials/`) dimasukkan ke
+daftar pindai: cacat di berkas yang disalin akan terus lahir kembali di tiap
+salinannya selama sumbernya tidak dijaga.
+
+### Dicatat, BELUM dikerjakan
+
+```
+[RINGAN] resources/views/livewire/pages/admin/orcha/penyewaan/{detail,index,serah-terima}.blade.php
+         — sembilan penanda morph timpang, sudah ada sejak sebelum pekerjaan ini
+  Munculkan: tambahkan 'orcha/penyewaan/*.blade.php' ke berkasPenandaAdmin(),
+             lalu jalankan PenandaMorphAdminTest
+  Terjadi:   @if/@foreach dan penutupnya tidak sama-sama bertanda morph
+  Seharusnya: berpasangan, supaya Livewire tidak salah menambal DOM
+  Rugi:      tampilan — baris yang tidak ikut diperbarui sesudah satu aksi
+```
+
+### Terukur
+
+`OrchaBantuBayarTest` 45/45 (delapan uji cicilan baru), seluruh berkas uji
+Orcha 2443 passed. Tujuh angka kerapian untuk lima pratinjau di 390/768/1280:
+**15 BERSIH, 0 TIDAK SAH**, termasuk `pendaftaran-bb-cicilan` yang memuat
+panel rencana berikut jadwal empat terminnya.

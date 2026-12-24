@@ -259,9 +259,17 @@ Bantu Bayar Sewa || lemon
                                 {{-- Menawarkan, bukan menyuruh: panel ini terbit tanpa
                                      diminta, dan "Pilih berapa kali" di situ terbaca
                                      seperti langkah wajib. Angkanya dari Orcha. --}}
-                                {{-- Dirakit di @php: "dicicil@if" tidak pernah dikompilasi
-                                     (Blade menuntut batas bukan-kata sebelum @), sementara
-                                     @endif-nya ikut. Satu endif liar merusak seluruh berkas. --}}
+                                {{-- Kalimatnya dirakit lebih dulu, bukan dicabangkan di
+                                     tengah kata: Blade menuntut batas bukan-kata sebelum
+                                     tanda at, jadi pembukanya tidak pernah dikompilasi
+                                     sementara penutupnya ikut — dan satu penutup liar
+                                     merusak seluruh berkas.
+
+                                     Nama direktifnya sengaja TIDAK diketik di komentar ini:
+                                     komentar Blade dibuang SESUDAH direktif di dalamnya
+                                     ikut terbaca. Baris ini sempat menyebutnya, lalu
+                                     tersalin ke layar pendaftaran dan membuat penanda
+                                     morph di sana timpang. --}}
                                 @php($maksCicilan = (int) ($cicilan['maks_cicilan'] ?? max(0, (int) ($cicilan['maks_termin'] ?? 0) - 1)))
                                 <div class="sw-cicilan-kepala">
                                     <strong>{{ $maksCicilan > 0 ? 'Boleh dicicil sampai '.$maksCicilan.'×.' : 'Boleh dicicil.' }}</strong>

@@ -130,6 +130,38 @@ beforeEach(function () {
             'metode' => 'QRIS', 'metode_label' => 'QRIS (semua e-wallet & m-banking)',
             'kedaluwarsa_pada' => '2027-01-02T10:30:00+07:00',
         ]]),
+        // Rencana cicilan, DI ATAS cabang pendaftaran/7: tanpa cabang sendiri
+        // ia jatuh ke sana dan layar membaca baris pendaftaran sebagai
+        // "tidak boleh dicicil" — panelnya hilang dari tangkapan, dan yang
+        // terukur bukan halaman yang dipakai orang.
+        '*/pendaftaran/7/angsuran*' => Http::response(['data' => [
+            'maks_termin' => 4, 'min_termin' => 3,
+            'maks_cicilan' => 3, 'min_cicilan' => 2,
+            'boleh_diangsur' => true, 'lunas' => false,
+            'total' => 8000000, 'total_teks' => 'Rp 8.000.000',
+            'sisa_teks' => 'Rp 8.000.000', 'ingatkan_hari_sebelum' => 3, 'alasan' => null,
+            'pilihan' => [
+                ['jumlah_termin' => 3, 'jumlah_cicilan' => 2, 'termin' => [
+                    ['urutan' => 1, 'label' => 'Uang muka', 'nominal' => 2000000,
+                        'nominal_teks' => 'Rp 2.000.000', 'jatuh_tempo' => '2026-12-28'],
+                    ['urutan' => 2, 'label' => 'Cicilan 1', 'nominal' => 3000000,
+                        'nominal_teks' => 'Rp 3.000.000', 'jatuh_tempo' => '2027-01-02'],
+                    ['urutan' => 3, 'label' => 'Cicilan 2', 'nominal' => 3000000,
+                        'nominal_teks' => 'Rp 3.000.000', 'jatuh_tempo' => '2027-01-06'],
+                ]],
+                ['jumlah_termin' => 4, 'jumlah_cicilan' => 3, 'termin' => [
+                    ['urutan' => 1, 'label' => 'Uang muka', 'nominal' => 2000000,
+                        'nominal_teks' => 'Rp 2.000.000', 'jatuh_tempo' => '2026-12-28'],
+                    ['urutan' => 2, 'label' => 'Cicilan 1', 'nominal' => 2000000,
+                        'nominal_teks' => 'Rp 2.000.000', 'jatuh_tempo' => '2027-01-01'],
+                    ['urutan' => 3, 'label' => 'Cicilan 2', 'nominal' => 2000000,
+                        'nominal_teks' => 'Rp 2.000.000', 'jatuh_tempo' => '2027-01-04'],
+                    ['urutan' => 4, 'label' => 'Cicilan 3', 'nominal' => 2000000,
+                        'nominal_teks' => 'Rp 2.000.000', 'jatuh_tempo' => '2027-01-07'],
+                ]],
+            ],
+            'rencana' => null,
+        ]]),
         '*/pendaftaran/7*' => Http::response(['data' => pendaftaranPratinjauBb()]),
         '*/rujukan*' => Http::response(['data' => [
             'status_pendaftaran' => ['baru' => 'Baru'],
@@ -153,7 +185,7 @@ beforeEach(function () {
     ]);
 });
 
-test('tulis pratinjau Bantu Bayar pendaftaran', function (string $nama, string $jenis, string $cara, bool $buatkan) {
+test('tulis pratinjau Bantu Bayar pendaftaran', function (string $nama, string $jenis, string $cara, bool $buatkan, int $termin = 0) {
     if (! env('PRATINJAU')) {
         $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
     }
@@ -164,6 +196,10 @@ test('tulis pratinjau Bantu Bayar pendaftaran', function (string $nama, string $
     $tutup = $komponen();
 
     $buka = $komponen()->set('bantuJenis', $jenis)->call('pilihCara', $cara);
+
+    if ($termin > 0) {
+        $buka->call('pilihTermin', $termin);
+    }
 
     if ($buatkan) {
         $buka->call('buatkanTagihan');
@@ -191,4 +227,6 @@ test('tulis pratinjau Bantu Bayar pendaftaran', function (string $nama, string $
     ['pendaftaran-bb-jadi', 'dp', 'doku', true],
     // Jenis "Sebagian": satu-satunya keadaan yang memunculkan isian nominal.
     ['pendaftaran-bb-sebagian', 'sebagian', 'doku', false],
+    // Panel rencana cicilan, dengan jadwal pilihan yang sedang ditekan.
+    ['pendaftaran-bb-cicilan', 'dp', 'doku', false, 4],
 ]);
