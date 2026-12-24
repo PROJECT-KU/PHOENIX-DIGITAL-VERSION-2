@@ -831,7 +831,32 @@ Daftarkan Rombongan || lemon
            pita tetangganya — tombolnya memakan sebagian lebar itu, kalimatnya
            membungkus lebih awal, dan tumpukannya tetap rata. Pita bertumpuk
            yang lebarnya berbeda-beda terbaca sebagai tangga, bukan daftar. */
-        .dk-kotak { width: fit-content; max-width: min(100%, calc(78ch + 69px)); }
+        /* Pitanya MENGISI lajurnya. Berhenti menyempit mengikuti kalimatnya.
+
+           Putaran ketiga atas keluhan yang bunyinya sama: "masih ada space
+           kosong". Yang dua kali sebelumnya memindahkan lubangnya, bukan
+           menutupnya — 23 Des kotaknya dibuat fit-content supaya kuning kosong
+           DI DALAM pita hilang, dan lubang itu pindah ke LUAR: terukur 24 Des
+           2026, pita "Paket ini tidak lahir dari RAB" 564px di dalam lajur
+           830px menyisakan 267px putih di kanannya. Lima pita lain yang
+           berdiri sendiri bolong 65-267px dengan sebab yang sama.
+
+           Yang memutuskan arahnya UKURAN, bukan selera, dan angkanya
+           mengejutkan: pita yang sudah dipakai tiap hari di layar hasil —
+           yang tidak pernah dikeluhkan — justru punya kekosongan DALAM yang
+           lebih besar daripada yang dikeluhkan di sini (518px vs 303px di
+           1470). Jadi bukan kekosongan dalam yang terbaca sebagai lubang:
+           mata membaca tepi kanan prosa yang bergerigi sebagai hal biasa,
+           dan tint yang berhenti sebelum lajurnya sebagai hal yang salah.
+
+           Langit-langit 78ch TETAP, tapi pada KALIMATNYA saja (lihat
+           .dk-kotak > span di atas) — itu lebar baca, dan mencabutnya membuat
+           baris 951px di 1470. Hasilnya bentuk yang sama persis dengan pita
+           di dalam rak, yang memang sudah diterima.
+
+           width: auto, bukan 100%: anak flex/grid dengan width 100% mengabaikan
+           lajurnya sendiri saat ada gap. */
+        .dk-kotak { width: auto; max-width: 100%; }
         /* ===== Rak pita: DUA peringatan bersebelahan, SATU peringatan penuh =====
 
            Permintaan pemilik proyek 23 Des 2026: "masih ada space kosong

@@ -162,15 +162,29 @@ test('pita yang membawa tombol: tombolnya berjangkar kanan, dan pitanya selebar 
      */
     $isi = berkasDaftarkanRombongan();
 
-    // 1. Langit-langitnya di KOTAK, bukan di kalimat.
-    expect($isi)->toMatch(
-        '/\.dk-kotak \{ width: fit-content; max-width: min\(100%, calc\(78ch \+ 69px\)\); \}/',
-        'langit-langit lebar pita tidak lagi dipegang kotaknya'
-    );
+    /*
+     | 1. Pita bertumpuk berakhir di GARIS YANG SAMA.
+     |
+     | Yang dijaga tetap itu; mekanismenya yang berganti pada 24 Des 2026.
+     |
+     | Bentuk 23 Des memakai `width: fit-content` dengan langit-langit
+     | `calc(78ch + 69px)` di KOTAKNYA: selama batas 78ch dipegang kalimatnya,
+     | pita bertombol melebar jadi 78ch + tombol dan berakhir 120px lebih
+     | kanan daripada tetangganya — tumpukan yang lebarnya berbeda terbaca
+     | sebagai tangga.
+     |
+     | Sejak pitanya MENGISI lajurnya (lihat uji "pita bertint MENGISI
+     | lajurnya"), kesejajaran itu tidak lagi butuh langit-langit: semua pita
+     | selebar lajurnya, bertombol atau tidak. Terukur 24 Des 2026 — 673/673
+     | di 1470 dan 830/830 di 1280 pada tumpukan yang isinya berbeda.
+     |
+     | Jadi yang diperiksa di sini KEBALIKANNYA: langit-langit itu tidak boleh
+     | kembali ke kotaknya, karena ia yang membuat pita menyempit lagi.
+     */
     expect($isi)->not->toMatch(
-        '/\.dk-kotak \{ width: fit-content; max-width: 100%; \}/',
-        'langit-langit kotak kembali dilepas — pita bertombol akan melebar '
-        .'melewati pita tetangganya'
+        '/\.dk-kotak[^{\n]*\{[^}]*calc\(78ch \+ 69px\)/',
+        'langit-langit 78ch kembali ke KOTAK pita — pitanya menyempit lagi '
+        .'dan putih kosong di kanannya ikut kembali'
     );
 
     // 2. Tombolnya berjangkar kanan, dan kalimatnya menyerahkan tempat untuknya.
@@ -292,4 +306,52 @@ test('dua peringatan berdiri bersebelahan, satu peringatan memakai lajur penuh',
         'kalimat pita RAB tidak lagi berhenti di "Keuangan Trip." — '
         .'tuntunannya kembali jadi teks dan tombolnya jadi pengulangan'
     );
+});
+
+test('pita bertint MENGISI lajurnya — tidak lagi menyempit mengikuti kalimatnya', function () {
+    /*
+     | Putaran KETIGA atas keluhan yang bunyinya sama persis: "masih ada space
+     | kosong". Dua yang sebelumnya memindahkan lubangnya, bukan menutupnya:
+     |
+     |  23 Des — kotaknya dibuat `width: fit-content` supaya kuning kosong DI
+     |           DALAM pita hilang. Berhasil, dan lubangnya pindah ke LUAR.
+     |  24 Des — terukur: pita "Paket ini tidak lahir dari RAB" 564px di dalam
+     |           lajur 830px menyisakan 267px putih di kanannya. Lima pita lain
+     |           yang berdiri sendiri bolong 65-267px dengan sebab yang sama.
+     |           Yang di dalam rak: 0px, karena rak memang melepas fit-content.
+     |
+     | Yang memutuskan arahnya UKURAN, dan angkanya mengejutkan: pita yang
+     | sudah dipakai tiap hari di layar hasil — tidak pernah dikeluhkan —
+     | justru punya kekosongan DALAM yang lebih besar (518px di 1470) daripada
+     | yang dikeluhkan di sini (303px). Jadi bukan kekosongan dalam yang
+     | terbaca sebagai lubang: tepi kanan prosa yang bergerigi dibaca sebagai
+     | hal biasa, tint yang berhenti sebelum lajurnya dibaca sebagai salah.
+     |
+     | Sesudahnya: sisaLuar 0-2px di 390/768/1280/1470 (2px itu garis tepi).
+     */
+    $isi = berkasDaftarkanRombongan();
+
+    expect($isi)->toMatch(
+        '/\.dk-kotak \{ width: auto; max-width: 100%; \}/',
+        'pita bertint tidak lagi mengisi lajurnya'
+    );
+
+    /*
+     | Dan fit-content TIDAK boleh kembali ke .dk-kotak. Ditulis sebagai
+     | larangan terpisah, bukan disandarkan pada aturan di atas: menambahkan
+     | satu baris `.dk-kotak { width: fit-content }` di bawahnya akan menang
+     | tanpa menyentuh baris yang diperiksa tadi, dan lubangnya kembali tanpa
+     | satu uji merah.
+     */
+    expect($isi)->not->toMatch(
+        '/\.dk-kotak[^{\n]*\{[^}]*width:\s*fit-content/',
+        'fit-content kembali ke pita bertint — putih kosong di kanannya ikut kembali'
+    );
+
+    /*
+     | Langit-langit 78ch TETAP, tapi pada KALIMATNYA. Itu lebar baca;
+     | mencabutnya membuat baris 951px di 1470. Dicoba 24 Des 2026 dan
+     | dikembalikan — pelebaran kotaknya tidak menuntut pelebaran kalimatnya.
+     */
+    expect($isi)->toContain('.dk-kotak > span { max-width: 78ch; }');
 });

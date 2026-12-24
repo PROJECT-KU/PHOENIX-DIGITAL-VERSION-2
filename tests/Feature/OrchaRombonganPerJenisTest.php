@@ -581,9 +581,27 @@ test('keterangan asal-usul paket berdiri SELEBAR BARIS, bukan di dalam kolom pak
 
     // Dan TIDAK lagi di dalam kolom paket: data-isian="paketId" menandai
     // kolom itu, dan kotaknya harus sudah berada di luar penutupnya.
+    /*
+     | Yang dicari MARKAHNYA, bukan kalimatnya.
+     |
+     | $isi ini HTML yang sudah dirender, dan CSS layar ini ditulis inline di
+     | dalamnya — aturan keras: public/build di-gitignore. Komentar di dalam
+     | <style> IKUT terkirim, dan letaknya jauh di atas markah mana pun. Jadi
+     | mencari kalimatnya apa adanya menemukan komentar CSS yang menyebut
+     | kalimat itu, lalu urutan yang diperiksa di bawah terbalik — merah yang
+     | tidak menunjuk cacat apa pun.
+     |
+     | Sudah terjadi 24 Des 2026, saat sebuah komentar CSS mengutip kalimatnya
+     | untuk menerangkan kenapa pitanya mengisi lajur. Ini keluarga jebakan
+     | yang sama dengan BladePhpSebarisTest: pemindai yang tidak membedakan
+     | komentar dari isi.
+     */
     $awalKolomPaket = strpos($isi, 'data-isian="paketId"');
-    $letakKotak = strpos($isi, 'Paket ini tidak lahir dari RAB');
+    $letakKotak = strpos($isi, '<strong>Paket ini tidak lahir dari RAB.');
     $letakKolomBaris = strpos($isi, 'col-12 dk-kotak-baris');
+
+    expect($letakKotak)->toBeInt('markah pitanya tidak ditemukan — '
+        .'kalimatnya berubah, atau <strong>-nya dicabut');
 
     expect($awalKolomPaket)->toBeLessThan($letakKolomBaris);
     expect($letakKolomBaris)->toBeLessThan($letakKotak);

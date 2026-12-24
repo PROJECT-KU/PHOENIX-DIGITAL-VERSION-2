@@ -3731,3 +3731,95 @@ uang muka tanpa sisanya.
 
 Suite penuh Orcha **2556 lulus, 0 merah**; `pint` passed. Sisi lemon tidak
 disentuh satu baris pun; 18 uji cicilan/kursi/pratinjau tetap hijau.
+
+## Pita bertint MENGISI lajurnya — putaran ketiga, dan kali ini diputuskan angka (24 Des 2026)
+
+"masih ada space kosong", atas pita kuning "Paket ini tidak lahir dari RAB".
+Bunyinya sama persis dengan dua keluhan sebelumnya di layar ini.
+
+### Dua putaran sebelumnya memindahkan lubangnya, bukan menutupnya
+
+```
+23 Des  kotaknya dibuat width: fit-content supaya kuning kosong DI DALAM
+        pita hilang (284px). Berhasil — dan lubangnya pindah ke LUAR.
+23 Des  dua pita hasil ditaruh bersebelahan dalam .dk-pita-rak. Berhasil,
+        tapi hanya untuk pita yang PUNYA pasangan.
+24 Des  pita yang berdiri sendiri masih bolong.
+```
+
+### Diukur dulu, dan angkanya membalik dugaan
+
+Pemindai atas tiap `.dk-kotak` di delapan pratinjau, 1280px:
+
+```
+di dalam rak      sisaLuar 0
+berdiri sendiri   sisaLuar 95, 95, 267, 65, 93      <- lima pita
+```
+
+Dugaan yang wajar: lebarkan saja, tapi nanti kuning kosong di dalamnya
+kembali. **Angkanya bilang sebaliknya.** Kekosongan DALAM diukur juga, dengan
+probe yang sama pada kedua bentuk:
+
+```
+                                 sisaDalam @1470   sisaDalam @1280
+pita hasil DI DALAM RAK (diterima)      518/544          328/354
+pita formulir yang DIKELUHKAN            303              460  (sesudah dilebarkan)
+```
+
+Pita yang dipakai tiap hari di layar hasil — **tidak pernah dikeluhkan** —
+justru punya kekosongan dalam yang **lebih besar** daripada yang dikeluhkan di
+sini. Jadi bukan kekosongan dalam yang terbaca sebagai lubang: mata membaca
+tepi kanan prosa yang bergerigi sebagai hal biasa, dan **tint yang berhenti
+sebelum lajurnya** sebagai hal yang salah.
+
+Tanpa mengukur, saya hampir memilih arah yang salah untuk ketiga kalinya.
+
+### Yang dikerjakan
+
+`.dk-kotak { width: auto; max-width: 100%; }` — satu baris menggantikan
+`fit-content` berikut langit-langit `calc(78ch + 69px)`.
+
+Langit-langit 78ch **tetap, tapi pada KALIMATNYA** (`.dk-kotak > span`). Versi
+yang ikut mencabutnya dicoba dan dikembalikan: itu lebar baca, dan tanpa
+batas itu barisnya 951px di 1470 — pelebaran kotak tidak menuntut pelebaran
+kalimat. Hasilnya bentuk yang sama persis dengan pita di dalam rak.
+
+Terukur sesudahnya: `sisaLuar` **0–2px di 390/768/1280/1470** (2px itu garis
+tepinya). Tujuh angka **24× BERSIH** (delapan pratinjau × 390/768/1280), dan
+PNG 1280 dibuka untuk kedua pita — keduanya kini sejajar dengan medan isian di
+atasnya, yang memang patokan mata sesungguhnya.
+
+### Satu uji penjaga harus BERUBAH ARAH, bukan diperbaiki angkanya
+
+`pita yang membawa tombol` menjaga langit-langit 23 Des **sebagai
+mekanismenya**: ia menuntut `calc(78ch + 69px)` ada di kotaknya. Yang
+sebenarnya dijaga — pita bertumpuk berakhir di garis yang sama — sekarang
+dipenuhi mekanisme lain, dan lebih langsung: semua pita selebar lajurnya.
+Jadi asersinya dibalik menjadi larangan: langit-langit itu **tidak boleh
+kembali** ke kotaknya.
+
+Pelajarannya sama dengan yang sudah tiga kali muncul hari ini: penjaga yang
+mengunci CARA, bukan AKIBAT, menghalangi perbaikan berikutnya dan memerah
+tanpa menunjuk cacat.
+
+### Komentar CSS memerahkan uji yang membaca urutan markah
+
+`OrchaRombonganPerJenisTest` memastikan pita itu berada SESUDAH kolom paket,
+lewat `strpos` atas HTML terender. CSS layar ini ditulis inline (aturan keras:
+`public/build` di-gitignore), jadi **komentar di dalam `<style>` ikut
+terkirim** — dan komentar baru yang mengutip kalimat pitanya ditemukan lebih
+dulu, membalik urutan yang diperiksa.
+
+Merah yang tidak menunjuk cacat apa pun. Diperbaiki dengan mencari MARKAHNYA
+(`<strong>Paket ini tidak lahir dari RAB.`), bukan kalimatnya, plus asersi
+bahwa markahnya memang ketemu. Keluarga jebakan yang sama dengan
+`BladePhpSebarisTest`: pemindai yang tidak membedakan komentar dari isi.
+
+### Terukur
+
+| Mutasi | Hasil |
+|---|---|
+| `fit-content` dikembalikan ke `.dk-kotak` | merah, 2 penjaga |
+
+`OrchaDaftarkanTataLetakTest` 6 uji / 48 asersi. Suite penuh **4229 lulus, 7
+merah** (patokan `Auth\*`); `pint` 1041 PASS.
