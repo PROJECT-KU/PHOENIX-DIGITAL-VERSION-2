@@ -4039,3 +4039,103 @@ Komentarnya ditulis ulang tanpa kutipan, berikut catatan kenapa.
   tambahan).
 - Tujuh angka — **18× BERSIH** (enam pratinjau × 390/768/1280), nol baris
   `TIDAK SAH`; PNG 1470 dan 390 dibuka dan dilihat.
+
+## Pratinjau pesan jadi gelembung, dan ruang kanannya diisi tombol salin (24 Des 2026)
+
+Keluhan pemilik proyek atas blok "Pesan yang akan dikirim" di lembar serah:
+
+> tampilan nya masih kurang rapi, menarik dan clean
+
+### Yang terukur sebelum apa pun disentuh
+
+| | sebelum | sesudah |
+|---|---|---|
+| kotak di 1470 | 1020px | rak 1020, gelembung 645 |
+| baris terpanjang | 795px (±120 huruf) | 628px (78ch) |
+| ruang kanan | — | 360px, diisi tombol salin |
+| tinggi | 197px | 218px |
+
+Batas baca yang dipakai layar ini sendiri **78ch**, dan ini pesan percakapan —
+yang di tempat tujuannya tidak pernah selebar itu. Yang dilihat admin bukan
+bentuk pesan yang akan diterima pemesan, melainkan paragraf lebar yang kebetulan
+berisi teksnya.
+
+### Raknya yang mengisi lajur, gelembungnya yang tidak
+
+Pelajaran 24 Des 2026 berbunyi *"tint yang berhenti sebelum lajurnya dibaca
+sebagai salah"*, dan ia berlaku untuk pita yang perannya menerangkan keadaan. Di
+sini ruang di kanan gelembung bukan putih kartu yang menganggur — ia latar
+percakapan, bagian dari bentuknya. Sudut kiri-bawah 4px: satu sudut yang berbeda
+sudah cukup membuat kotak terbaca sebagai gelembung.
+
+**Rata kiri, walaupun pesan ini dikirim OLEH admin** dan gelembung keluar
+lazimnya rata kanan. Arah gelembung dipertukarkan dengan pangkal baca: blok ini
+dibaca untuk MEMERIKSA isi pesan sebelum tombol WhatsApp ditekan, dan gelembung
+rata kanan menaruh awal tiap barisnya di tengah layar 1470px. Yang menyatakan
+pesan ini milik kita bukan sisi gelembungnya, melainkan judul seksinya.
+
+### Ruang kanan diisi tindakan, bukan dilebarkan
+
+360px latar polos tersisa sesudah gelembungnya dibatasi. Keluhan "masih ada
+space kosong" sudah tiga kali muncul di layar ini, dan jawaban yang bertahan
+bukan melebarkan sesuatu — melainkan menaruh tindakan di ruang yang menganggur.
+Pola yang sama sudah dipakai pita bertint bertombol 23 Des 2026.
+
+**Tombol salin bukan hiasan.** Tombol WhatsApp di kaki membuka aplikasinya
+dengan pesan terisi, dan itu tidak menolong admin yang mengirim lewat WhatsApp
+Web yang sudah terbuka, lewat SMS, atau lewat surel. Memakai pola salin yang
+sudah ada di `bantu-bayar` berikut jalan cadangan `execCommand` — tablet yang
+membuka lemon lewat alamat LAN (http) tidak punya `navigator.clipboard` sama
+sekali. Lebar tombolnya dipatok kata terpanjang yang ikut dirender tapi tak
+terlihat, bukan `min-width` yang ditebak.
+
+Teksnya disalin dari DOM lewat `x-ref`, BUKAN disisipkan sebagai argumen Alpine:
+`$pesan` memuat baris baru dan tanda kutip, dan menaruhnya di dalam
+`x-on:click="salin('…')"` memutus atributnya di kutip pertama — yang rusak bukan
+tombolnya saja melainkan seluruh blok `x-data`.
+
+Keterangan seksinya ikut berubah menyebut kedua jalan. Kalimat lamanya menyebut
+satu-satunya jalan yang dulu memang satu-satunya; dibiarkan, ia jadi keterangan
+yang menyangkal tombol di sebelahnya.
+
+### Dugaan yang DIBUKTIKAN SALAH, dan karena itu tidak dikerjakan
+
+Dugaan: tautan panjang di dalam pesan melebarkan halaman di 390px, karena
+`overflow-wrap` -nya `normal`. Diuji dengan memasang tautan sepanjang yang ada di
+tangkapan lalu mengukur: `gulirMendatar` tetap **false**, `scrollWidth` kotaknya
+tetap sama dengan `clientWidth`. Peramban memutus URL setelah `/` dan `?`
+walaupun `overflow-wrap`-nya normal. Dugaan yang masuk akal, dan salah —
+`overflow-wrap: anywhere` tidak jadi ditambahkan.
+
+### Mutasi
+
+| Mutasi | Hasil |
+|---|---|
+| latar rak dicabut | merah |
+| lebar baca gelembung dicabut | merah |
+| sudut gelembung disamakan | merah |
+| pengukur lebar tombol salin dicabut | merah |
+| keterangan seksi dikembalikan ke kalimat lama | merah |
+| jalan cadangan salin dicabut | **SELAMAT** → penjaganya diperbaiki, lalu merah |
+
+### Penjaga yang LOLOS HAMPA, dan bagaimana ketahuan
+
+`expect($isi)->toContain("document.execCommand('copy')")` lolos walaupun jalan
+cadangan milik pesan dicabut: berkas ini punya **dua** tombol salin, dan yang
+satunya masih memuat kalimat itu. Hanya uji mutasi yang membedakannya dari
+kalimat yang terbaca meyakinkan.
+
+Diperbaiki jadi memeriksa DI DALAM blok `x-data` pesan. Percobaan pertama
+memotong 1200 huruf dari pangkalnya dan jatuh **291 huruf terlalu pendek** —
+komentar di dalam blok memakan ruangnya — jadi ujinya merah atas jalan cadangan
+yang sebenarnya ada. **Jendela potongnya sekarang diukur dari markah
+gelembungnya, bukan dari jumlah huruf yang ditebak**; jendela yang diukur dari
+markah tidak basi begitu komentarnya bertambah.
+
+### Yang diukur
+
+- `vendor/bin/pint` — 1041 PASS.
+- Suite lemon — **4235 lulus, 7 merah** (tujuh patokan `Auth\*`, tidak ada
+  tambahan).
+- Tujuh angka — **18× BERSIH** (enam pratinjau hasil × 390/768/1280), nol baris
+  `TIDAK SAH`; PNG 1470 dan 390 dibuka dan dilihat.

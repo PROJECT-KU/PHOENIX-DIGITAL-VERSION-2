@@ -457,15 +457,97 @@ Daftarkan Rombongan || lemon
             .orcha-kode-serah { font-size: 1.25rem; letter-spacing: .08em; }
         }
 
+        /* Pratinjau pesan digambar sebagai GELEMBUNG di atas latar percakapan,
+           bukan sebagai satu kotak abu selebar lajurnya.
+
+           Sebabnya terukur, bukan selera: di 1470 kotaknya 1020px dan baris
+           terpanjangnya 795px — sekitar 120 huruf per baris. Batas baca yang
+           dipakai layar ini sendiri 78ch, dan ini pesan percakapan, yang di
+           tempat tujuannya tidak pernah selebar itu. Yang dilihat admin bukan
+           bentuk pesan yang akan diterima pemesan, melainkan paragraf lebar
+           yang kebetulan berisi teksnya.
+
+           Latarnya yang MENGISI lajur, gelembungnya yang tidak. Itu yang
+           membedakannya dari pita bertint: pelajaran 24 Des 2026 berbunyi
+           "tint yang berhenti sebelum lajurnya dibaca sebagai salah", dan ia
+           berlaku untuk pita yang perannya menerangkan keadaan. Di sini
+           ruang di kanan gelembung bukan putih kartu yang menganggur — ia
+           latar percakapan, bagian dari bentuknya.
+
+           Sudut kiri-bawah 4px: satu sudut yang berbeda sudah cukup membuat
+           kotak terbaca sebagai gelembung. Tanpa itu ia cuma kotak putih di
+           atas kotak abu.
+
+           Rata KIRI, walaupun pesan ini dikirim OLEH admin dan gelembung
+           keluar lazimnya rata kanan. Arah gelembung dipertukarkan dengan
+           sesuatu yang lebih penting di layar ini: pangkal baca. Blok ini
+           dibaca untuk MEMERIKSA isi pesan sebelum tombol WhatsApp ditekan,
+           dan gelembung rata kanan menaruh awal tiap barisnya di tengah layar
+           1470px. Yang menyatakan pesan ini milik kita bukan sisi
+           gelembungnya, melainkan judul seksinya.
+
+           max-width 78ch, angka yang sama dengan batas baca pita bertint di
+           layar ini. Bukan 64ch: terukur 24 Des 2026, 64ch menyisakan 490px
+           latar polos di kanannya — lebih dari separuh lajur, dan keluhan
+           "masih ada space kosong" sudah tiga kali muncul di layar ini. */
+        .orcha-pesan-rak {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 14px;
+        }
+
+        /* Tombol salin MENGISI ruang di kanan gelembung, dan isinya berguna.
+           Terukur 24 Des 2026: 360px latar polos di 1470 sesudah gelembungnya
+           dibatasi 78ch. Keluhan "masih ada space kosong" sudah tiga kali
+           muncul di layar ini, dan jawaban yang bertahan bukan melebarkan
+           sesuatu — melainkan menaruh tindakan di ruang yang menganggur. Pola
+           yang sama sudah dipakai pita bertint bertombol.
+
+           Bukan tombol hiasan: tombol WhatsApp di kaki membuka aplikasinya
+           dengan pesan terisi, dan itu tidak menolong admin yang mengirim
+           lewat WhatsApp Web yang sudah terbuka, lewat SMS, atau lewat surel. */
+        .orcha-pesan-salin { flex: 0 0 auto; margin-left: auto; }
+
+        /* Lebar tombolnya TIDAK berubah saat labelnya berubah — kata
+           terpanjang ikut dirender tapi tak terlihat, menumpuk di petak yang
+           sama. Keterangan lengkapnya di catatan .sw-salin-kata di bayar-gaya;
+           ringkasnya: min-width yang ditebak basi begitu font atau kata
+           gantinya berubah, dan basinya baru kelihatan saat ada yang menekan
+           tombolnya. */
+        .orcha-pesan-salin-kata { display: grid; }
+        .orcha-pesan-salin-kata > * { grid-area: 1 / 1; }
+        .orcha-pesan-salin-ukur { visibility: hidden; }
+
         .orcha-pesan-siap {
             white-space: pre-wrap;
             font-size: .82rem;
             line-height: 1.6;
-            background: #f8fafc;
+            background: #fff;
             border: 1px solid #e2e8f0;
-            border-radius: .75rem;
+            border-radius: 14px 14px 14px 4px;
             padding: .85rem 1rem;
             color: #334155;
+            max-width: 78ch;
+            box-shadow: 0 8px 20px -16px rgba(15, 23, 42, .55);
+        }
+
+        @media (max-width: 575.98px) {
+            /* Di ponsel lajurnya sendiri sudah lebih sempit daripada 78ch, dan
+               latar yang mengapit gelembung di kiri-kanan tinggal 14px per
+               sisi. Padding raknya dikecilkan supaya gelembungnya tidak
+               kehilangan lebar baca demi bingkai yang tidak terbaca lagi.
+
+               Tombol salin turun ke bawah gelembung dan MELEBAR penuh: di
+               277px tidak ada ruang di kanan untuk ditempatinya, dan tombol
+               yang dipaksa ke sana akan menyisakan gelembung selebar tujuh
+               kata. Bentuk yang sama sudah dipakai tombol di pita bertint. */
+            .orcha-pesan-rak { padding: 10px; border-radius: 12px; flex-wrap: wrap; }
+            .orcha-pesan-siap { max-width: 100%; }
+            .orcha-pesan-salin { width: 100%; margin-left: 0; }
         }
 
         .orcha-baris-peserta {
@@ -2072,12 +2154,61 @@ Daftarkan Rombongan || lemon
                             <span class="dsb-ikon is-kecil" style="--c: #4f46e5"><i class="bi bi-chat-left-text"></i></span>
                             <div>
                                 <h3 class="dk-seksi-judul">Pesan yang akan dikirim</h3>
-                                <span class="dk-seksi-sub">Sudah tersusun — tombol WhatsApp di bawah membukanya apa adanya.</span>
+                                {{-- Keterangannya menyebut KEDUA jalan sejak tombol salin ada.
+                                     Kalimat lama ("tombol WhatsApp di bawah membukanya apa
+                                     adanya") menyebut satu-satunya jalan yang dulu memang
+                                     satu-satunya; dibiarkan, ia jadi keterangan yang
+                                     menyangkal tombol yang berdiri di sebelahnya. --}}
+                                <span class="dk-seksi-sub">Sudah tersusun — salin, atau buka apa adanya lewat tombol WhatsApp di bawah.</span>
                             </div>
                         </div>
 
                         <div class="dk-seksi-isi">
-                            <div class="orcha-pesan-siap">{{ $pesan }}</div>
+                            {{-- Teksnya disalin dari DOM lewat x-ref, BUKAN disisipkan
+                                 sebagai argumen Alpine. $pesan memuat baris baru dan tanda
+                                 kutip; menaruhnya di dalam x-on:click="salin('…')" membuat
+                                 atributnya putus di kutip pertama, dan yang rusak bukan
+                                 tombolnya saja melainkan seluruh blok x-data. --}}
+                            <div class="orcha-pesan-rak"
+                                x-data="{
+                                    tersalin: false,
+                                    salin() {
+                                        const teks = this.$refs.pesan.innerText;
+                                        const jadi = () => {
+                                            this.tersalin = true;
+                                            setTimeout(() => this.tersalin = false, 1600);
+                                        };
+                                        if (navigator.clipboard && window.isSecureContext) {
+                                            navigator.clipboard.writeText(teks).then(jadi);
+                                            return;
+                                        }
+                                        {{-- execCommand bukan peninggalan: clipboard API hanya
+                                             ada di konteks aman, dan tablet yang membuka lemon
+                                             lewat alamat LAN (http) tidak punya itu. Sebab yang
+                                             sama sudah tertulis di bantu-bayar. --}}
+                                        const kotak = document.createElement('textarea');
+                                        kotak.value = teks;
+                                        kotak.setAttribute('readonly', '');
+                                        kotak.style.position = 'fixed';
+                                        kotak.style.opacity = '0';
+                                        document.body.appendChild(kotak);
+                                        kotak.select();
+                                        document.execCommand('copy');
+                                        kotak.remove();
+                                        jadi();
+                                    },
+                                }">
+                                <div class="orcha-pesan-siap" x-ref="pesan">{{ $pesan }}</div>
+
+                                <button type="button" class="dsb-tombol is-lembut orcha-pesan-salin"
+                                    x-on:click="salin()">
+                                    <i class="bi" x-bind:class="tersalin ? 'bi-check-lg' : 'bi-clipboard'"></i>
+                                    <span class="orcha-pesan-salin-kata">
+                                        <span class="orcha-pesan-salin-ukur" aria-hidden="true">Salin pesan</span>
+                                        <span x-text="tersalin ? 'Tersalin' : 'Salin pesan'">Salin pesan</span>
+                                    </span>
+                                </button>
+                            </div>
                         </div>
                     </div>
 

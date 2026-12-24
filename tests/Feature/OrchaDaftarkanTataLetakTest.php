@@ -573,3 +573,114 @@ test('di bawah md, tombol buang baris naik ke baris namanya — tidak terlempar 
     expect(str_contains($isi, 'class="dsb-isian kolom-nama"'))
         ->toBeTrue('kolom nama tidak memakai kelas yang dirujuk aturan gridnya');
 });
+
+test('pratinjau pesan digambar sebagai gelembung berlebar baca, dengan tindakan di ruang kanannya', function () {
+    /*
+     | Dilaporkan pemilik proyek 24 Des 2026 atas blok "pesan yang akan
+     | dikirim": "tampilan nya masih kurang rapi, menarik dan clean".
+     |
+     | Terukur sebelum apa pun disentuh: kotaknya 1020px di 1470, baris
+     | terpanjangnya 795px — sekitar 120 huruf per baris. Batas baca yang
+     | dipakai layar ini sendiri 78ch. Yang dilihat admin bukan bentuk pesan
+     | yang akan diterima pemesan, melainkan paragraf lebar yang kebetulan
+     | berisi teksnya.
+     |
+     | Sesudahnya: rak selebar lajur (1020), gelembung 645 dengan baris
+     | terpanjang 628, dan tombol salin mengisi 360px yang tersisa di kanan.
+     |
+     | Yang TIDAK terbukti, dan karena itu tidak diperbaiki: dugaan bahwa
+     | tautan panjang di dalam pesan melebarkan halaman di 390px. Diuji dengan
+     | memasang tautan sepanjang yang ada di tangkapan lalu mengukur —
+     | gulirMendatar tetap false, karena peramban memutus URL setelah "/" dan
+     | "?" walaupun overflow-wrap-nya normal. Dugaan yang masuk akal, dan
+     | salah.
+     */
+    $isi = berkasDaftarkanRombongan();
+
+    expect(str_contains($isi, '<div class="orcha-pesan-siap" x-ref="pesan">'))
+        ->toBeTrue('pratinjau pesan tidak lagi digambar sebagai gelembung di dalam raknya');
+
+    /*
+     | Raknya yang MENGISI lajur, gelembungnya yang tidak. Itu yang
+     | membedakannya dari pita bertint, yang pelajarannya berbunyi "tint yang
+     | berhenti sebelum lajurnya dibaca sebagai salah": di sini ruang di kanan
+     | gelembung bukan putih kartu yang menganggur, ia latar percakapan.
+     | Mencabut latar raknya mengembalikan cacat itu dalam bentuk yang lebih
+     | buruk — gelembung putih mengambang di kartu putih.
+     */
+    expect($isi)->toMatch(
+        '/\.orcha-pesan-rak \{[^}]*background: #f1f5f9/s',
+        'rak percakapan kehilangan latarnya — gelembungnya jadi mengambang di kartu putih'
+    );
+    expect($isi)->toMatch(
+        '/\.orcha-pesan-siap \{[^}]*max-width: 78ch/s',
+        'gelembung pesan tidak lagi dibatasi lebar baca'
+    );
+
+    /*
+     | Sudut kiri-bawah yang berbeda: satu sudut sudah cukup membuat kotak
+     | terbaca sebagai gelembung. Tanpa itu ia cuma kotak putih di atas kotak
+     | abu, dan seluruh perubahan ini tinggal memindahkan warna.
+     */
+    expect($isi)->toMatch(
+        '/\.orcha-pesan-siap \{[^}]*border-radius: 14px 14px 14px 4px/s',
+        'gelembung kehilangan sudut yang membedakannya dari kotak biasa'
+    );
+
+    /*
+     | Tombol salin, dan lebarnya yang tidak berubah saat labelnya berubah.
+     | Pengukur tak terlihat, bukan min-width yang ditebak — pelajaran yang
+     | sudah dibayar 22 Des 2026 di tombol salin nomor rekening.
+     */
+    expect($isi)->toContain('.orcha-pesan-salin { flex: 0 0 auto; margin-left: auto; }');
+    expect($isi)->toContain('.orcha-pesan-salin-ukur { visibility: hidden; }');
+    expect(str_contains($isi, '<span class="orcha-pesan-salin-ukur" aria-hidden="true">Salin pesan</span>'))
+        ->toBeTrue('tombol salin kehilangan pengukur lebarnya — labelnya akan menggeser tata letak');
+
+    /*
+     | Teksnya disalin dari DOM lewat x-ref, BUKAN disisipkan sebagai argumen
+     | Alpine: $pesan memuat baris baru dan tanda kutip, dan menaruhnya di
+     | dalam x-on:click="salin('…')" memutus atributnya di kutip pertama —
+     | yang rusak bukan tombolnya saja melainkan seluruh blok x-data.
+     */
+    expect($isi)->toContain('const teks = this.$refs.pesan.innerText;');
+    expect($isi)->not->toMatch(
+        '/x-on:click="salin\(\x27\{\{ \$pesan/',
+        'isi pesan disisipkan sebagai argumen Alpine — atributnya putus di kutip pertama'
+    );
+
+    /*
+     | Dan jalan cadangan tanpa konteks aman tetap ada: tablet yang membuka
+     | lemon lewat alamat LAN (http) tidak punya navigator.clipboard sama
+     | sekali, dan tombol salin yang diam di situ terbaca sebagai layar rusak.
+     |
+     | Diperiksa DI DALAM blok x-data pesan, bukan di seluruh berkas. Bentuk
+     | pertamanya `expect($isi)->toContain("document.execCommand('copy')")`
+     | LOLOS HAMPA: berkas ini punya dua tombol salin, dan mencabut jalan
+     | cadangan milik pesan masih meninggalkan milik panel tautan. Ketahuan
+     | lewat uji mutasi — mutasinya SELAMAT, dan itu satu-satunya yang
+     | membedakan penjaga ini dari kalimat yang terbaca meyakinkan.
+     */
+    $awal = strpos($isi, 'const teks = this.$refs.pesan.innerText;');
+    expect($awal)->toBeInt('blok salin pesan tidak ditemukan');
+
+    /*
+     | Ujung jendelanya markah gelembungnya, bukan jumlah huruf yang ditebak.
+     | Percobaan pertama memakai 1200 huruf dan jatuh 291 huruf terlalu pendek
+     | — komentar di dalam blok x-data memakan ruangnya — jadi ujinya merah
+     | atas jalan cadangan yang sebenarnya ada. Jendela yang diukur dari markah
+     | tidak bisa basi begitu komentarnya bertambah.
+     */
+    $akhir = strpos($isi, '<div class="orcha-pesan-siap" x-ref="pesan">', $awal);
+    expect($akhir)->toBeInt('ujung blok salin pesan tidak ditemukan');
+    $blokSalin = substr($isi, $awal, $akhir - $awal);
+    expect(str_contains($blokSalin, "document.execCommand('copy')"))
+        ->toBeTrue('tombol salin pesan kehilangan jalan cadangannya di luar konteks aman');
+
+    /*
+     | Keterangan seksinya menyebut KEDUA jalan. Kalimat lamanya menyebut satu-
+     | satunya jalan yang dulu memang satu-satunya; dibiarkan, ia jadi
+     | keterangan yang menyangkal tombol di sebelahnya.
+     */
+    expect($isi)->toContain('Sudah tersusun — salin, atau buka apa adanya lewat tombol WhatsApp di bawah.');
+});
