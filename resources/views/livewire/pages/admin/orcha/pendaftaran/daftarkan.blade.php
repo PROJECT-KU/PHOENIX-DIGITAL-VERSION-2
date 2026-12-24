@@ -1370,6 +1370,49 @@ Daftarkan Rombongan || lemon
         .dk-ket > span { min-width: 0; max-width: 78ch; }
         .dk-ket > i.bi { flex: 0 0 auto; margin-top: .12em; }
 
+        /* ===== Keterangan itu PIL, bukan teks menggantung =====
+
+           Pemilik proyek 24 Des 2026, sesudah bentuk dua lajurnya terpasang:
+           "kenapa belum ada warna nya span nya". Yang dimintanya sejak awal
+           bukan elemen pembungkus — itu tafsiran saya yang meleset dua
+           putaran — melainkan BENTUK BERWARNA, seperti lencana.
+
+           Dan permintaannya menyelesaikan cacat yang nyata. Teks abu-abu yang
+           menggantung tepat di bawah kotak isian tidak punya batas: pada
+           kartu harga, keterangan "Dari harga paket tanggal 11 – 12 Januari
+           2027" berdiri sejajar dengan label "Biaya tetap rombongan" di
+           bawahnya, dengan ukuran huruf yang hampir sama, jadi mata tidak
+           punya tanda mana keterangan kotak di atasnya dan mana label kotak
+           berikutnya. Pil memberi tanda itu tanpa satu kata pun tambahan.
+
+           width: fit-content, bukan inline-flex. Keduanya membuat pil
+           mengecil mengikuti isinya, tetapi inline-flex menjadikannya elemen
+           sebaris — dan dua keterangan berturut-turut (sisa kursi, lalu
+           tautan di bawahnya) akan berjajar di SATU baris. */
+        .dsb-label-ket.dk-ket {
+            width: fit-content;
+            max-width: 100%;
+            padding: 5px 10px;
+            border-radius: 9px;
+            background: #f1f5f9;
+            color: #475569;
+        }
+
+        /* Tintanya #475569, bukan --dsb-redup.
+
+           Terukur, bukan dikira: #6b7280 di atas #f1f5f9 hanya 4,05:1 —
+           di bawah ambang 4,5:1, dan ini teks terkecil di layar. #475569
+           mencapai 6,3:1 tanpa mengubah kesan "ini keterangan, bukan isi". */
+        .dsb-label-ket.dk-ket.is-bagus {
+            background: #ecfdf5;
+            color: #065f46;
+            font-weight: 600;
+        }
+        .dsb-label-ket.dk-ket.is-aksi {
+            background: color-mix(in srgb, var(--dsb-utama) 9%, transparent);
+            color: var(--dsb-utama);
+        }
+
         /* Keterangan yang ISINYA tautan: ikonnya ikut berwarna tautan.
            Ikon abu-abu di sebelah kalimat indigo terbaca sebagai dua hal yang
            tidak sengaja bertetangga. */
@@ -1377,8 +1420,8 @@ Daftarkan Rombongan || lemon
 
         /* Hijau yang berarti "sudah benar", ditetapkan sekali juga. Dua tempat
            mengetiknya sendiri — satu lewat gaya baris, satu lewat kelas
-           kerangka — jadi maksud yang sama tampil dengan dua hijau berbeda. */
-        .dsb-label-ket.dk-ket.is-bagus { color: #065f46; font-weight: 600; }
+           kerangka — jadi maksud yang sama tampil dengan dua hijau berbeda.
+           Warnanya ada di blok pil di atas. */
 
         /* ===== Seksi di kartu hasil — SATU bentuk untuk ketiganya =====
 

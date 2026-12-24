@@ -997,3 +997,103 @@ test('tautan di dalam keterangan: garisnya tipis, keterjangkauannya tidak menung
         'ikon keterangan beraksi kembali abu-abu di sebelah kalimat indigo',
     );
 });
+
+test('keterangan di bawah isian berbentuk pil, dan tintanya lolos ambang kontras', function () {
+    /*
+     | Pemilik proyek 24 Des 2026, sesudah bentuk dua lajurnya terpasang:
+     | "kenapa belum ada warna nya span nya". Yang dimintanya sejak awal bukan
+     | elemen pembungkus — itu tafsiran saya yang meleset dua putaran —
+     | melainkan BENTUK BERWARNA.
+     |
+     | Dan permintaannya menyelesaikan cacat yang nyata. Teks abu-abu yang
+     | menggantung tepat di bawah kotak isian tidak punya batas: di kartu
+     | harga, keterangan "Dari harga paket tanggal …" berdiri sejajar dengan
+     | label "Biaya tetap rombongan" di bawahnya, dengan ukuran huruf yang
+     | hampir sama — jadi mata tidak punya tanda mana keterangan kotak di
+     | atasnya dan mana label kotak berikutnya.
+     */
+    $isi = berkasDaftarkanRombongan();
+
+    expect($isi)->toMatch('/\.dsb-label-ket\.dk-ket \{[^}]*background: #f1f5f9;/s', 'pil keterangan kehilangan tintnya');
+    expect($isi)->toMatch('/\.dsb-label-ket\.dk-ket \{[^}]*border-radius: 9px;/s', 'pil keterangan kehilangan lengkungnya');
+    expect($isi)->toMatch('/\.dsb-label-ket\.dk-ket \{[^}]*padding: 5px 10px;/s', 'tintnya menempel di hurufnya — itu blok warna, bukan pil');
+
+    /*
+     | width: fit-content, BUKAN inline-flex.
+     |
+     | Keduanya membuat pil mengecil mengikuti isinya, tetapi inline-flex
+     | menjadikannya elemen sebaris — dan dua keterangan berturut-turut (sisa
+     | kursi, lalu tautan "Ada peserta yang tidak ditagih?" di bawahnya) akan
+     | berjajar di SATU baris, yang membaca sebagai satu kalimat panjang.
+     */
+    expect($isi)->toMatch('/\.dsb-label-ket\.dk-ket \{[^}]*width: fit-content;/s', 'pil melebar sepenuh lajurnya lagi');
+    expect($isi)->toMatch('/\.dsb-label-ket\.dk-ket \{[^}]*max-width: 100%;/s', 'pil boleh melebihi lajurnya — gulir mendatar');
+    expect($isi)->not->toMatch('/\.dsb-label-ket\.dk-ket \{[^}]*display: inline-flex;/s', 'dua keterangan berturut-turut akan berjajar sebaris');
+
+    expect($isi)->toMatch('/\.dsb-label-ket\.dk-ket\.is-bagus \{[^}]*background: #ecfdf5;/s', 'varian hijau kehilangan tintnya');
+    /*
+     | TINT-nya yang dituntut, bukan sekadar token warnanya.
+     |
+     | Bentuk pertama asersi ini mencari var(--dsb-utama) di mana pun di
+     | dalam blok, dan mutasi yang mencabut background-nya LOLOS HIJAU:
+     | color: var(--dsb-utama) masih ada di baris berikutnya. Penjaga yang
+     | menguji syarat yang salah, bukan mutasi yang salah sasaran.
+     */
+    expect($isi)->toMatch(
+        '/\.dsb-label-ket\.dk-ket\.is-aksi \{[^}]*background: color-mix\(in srgb, var\(--dsb-utama\)/s',
+        'varian aksi kehilangan tintnya',
+    );
+
+    /*
+     | KONTRASNYA DIHITUNG, bukan dikira.
+     |
+     | Percobaan pertama memakai --dsb-redup (#6b7280) di atas #f1f5f9: 4,05:1,
+     | di bawah ambang 4,5:1 — dan ini teks TERKECIL di layar. Tint membuat
+     | latarnya lebih gelap daripada putih, jadi warna tinta yang dulu cukup
+     | di atas kartu putih belum tentu cukup di atas pilnya. Itu jenis
+     | kemunduran yang tidak terlihat mata dan tidak tersentuh tujuh angka.
+     */
+    $luminansi = function (string $hex): float {
+        $sal = fn (float $c) => $c <= 0.03928 ? $c / 12.92 : (($c + 0.055) / 1.055) ** 2.4;
+
+        [$r, $g, $b] = array_map(
+            fn (string $dua) => $sal(hexdec($dua) / 255),
+            str_split(ltrim($hex, '#'), 2),
+        );
+
+        return 0.2126 * $r + 0.7152 * $g + 0.0722 * $b;
+    };
+
+    $rasio = function (string $depan, string $belakang) use ($luminansi): float {
+        $a = $luminansi($depan);
+        $b = $luminansi($belakang);
+
+        return (max($a, $b) + 0.05) / (min($a, $b) + 0.05);
+    };
+
+    // Penjaganya sendiri harus benar: pasangan yang SUDAH diketahui gagal
+    // wajib gagal di sini juga, kalau tidak rumusnya yang salah dan setiap
+    // warna akan lolos.
+    expect($rasio('#6b7280', '#f1f5f9'))->toBeLessThan(4.5);
+
+    foreach ([['#475569', '#f1f5f9'], ['#065f46', '#ecfdf5']] as [$tinta, $latar]) {
+        expect($rasio($tinta, $latar))->toBeGreaterThanOrEqual(
+            4.5,
+            "tinta {$tinta} di atas {$latar} tidak lolos ambang 4,5:1",
+        );
+    }
+
+    /*
+     | …dan warna yang dihitung di atas benar-benar yang dipakai BLOK PILNYA.
+     |
+     | Bentuk pertama asersi ini mencari 'color: var(--dsb-redup);' di seluruh
+     | berkas dan merah seketika: warna itu memang dipakai aturan lain yang
+     | tidak ada hubungannya dengan pil. Jarum yang tidak menyasar bloknya
+     | menuduh kode yang benar, dan penjaga yang begitu akan dimatikan orang.
+     */
+    expect($isi)->toMatch('/\.dsb-label-ket\.dk-ket \{[^}]*color: #475569;/s', 'tinta pil bukan lagi yang dihitung di atas');
+    expect($isi)->not->toMatch(
+        '/\.dsb-label-ket\.dk-ket \{[^}]*color: var\(--dsb-redup\);/s',
+        'pil keterangan kembali memakai tinta redup yang tidak lolos kontras',
+    );
+});

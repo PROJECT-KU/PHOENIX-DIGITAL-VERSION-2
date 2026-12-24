@@ -4752,3 +4752,63 @@ sebelumnya. Dua cacat yang tersisa sesudah bentuk bersama `.dk-ket` dipasang:
 | penanda aksi dicabut dari satu tautan | merah |
 | ikon keterangan beraksi kembali abu-abu | merah |
 | spasi tak-putus rentang tanggal dicabut | merah |
+
+## "kenapa belum ada warna nya span nya" — tafsiran yang meleset dua putaran
+
+Pemilik proyek 24 Des 2026, sesudah bentuk dua lajurnya terpasang. Kalimatnya
+menyelesaikan apa yang dua putaran sebelumnya saya baca keliru: **"span" yang
+dimintanya bukan elemen pembungkus, melainkan bentuk berwarna** — pil, seperti
+lencana. Permintaan yang sama ("berikan span pada teks di bawah inputan")
+diulang dua kali dengan tangkapan yang berbeda, dan pengulangan itu sendiri
+sudah sinyal bahwa tafsirannya meleset; saya baru membacanya pada kalimat
+ketiga.
+
+Dan permintaannya menyelesaikan cacat yang nyata. Teks abu-abu yang
+menggantung tepat di bawah kotak isian tidak punya batas: di kartu harga,
+keterangan "Dari harga paket tanggal 11 – 12 Januari 2027" berdiri sejajar
+dengan label "Biaya tetap rombongan" di bawahnya, dengan ukuran huruf yang
+hampir sama — jadi mata tidak punya tanda mana keterangan kotak di atasnya dan
+mana label kotak berikutnya. Pil memberi tanda itu tanpa satu kata pun
+tambahan.
+
+Tiga varian, satu bentuk: netral (`#f1f5f9` / `#475569`), bagus
+(`#ecfdf5` / `#065f46`), aksi (tint `--dsb-utama` 9%).
+
+Dua keputusan yang masing-masing lahir dari percobaan yang gagal:
+
+- **`width: fit-content`, bukan `display: inline-flex`.** Keduanya membuat pil
+  mengecil mengikuti isinya, tetapi inline-flex menjadikannya elemen sebaris —
+  dan dua keterangan berturut-turut (sisa kursi, lalu tautan "Ada peserta yang
+  tidak ditagih?" di bawahnya) berjajar di SATU baris, membaca sebagai satu
+  kalimat panjang.
+- **Tintanya `#475569`, bukan `--dsb-redup`.** Terukur: `#6b7280` di atas
+  `#f1f5f9` hanya 4,05:1 — di bawah ambang, dan ini teks TERKECIL di layar.
+  Tint membuat latarnya lebih gelap daripada putih, jadi warna tinta yang
+  cukup di atas kartu putih belum tentu cukup di atas pilnya. Penjaganya
+  MENGHITUNG rasionya, dan lebih dulu menegaskan rumusnya benar dengan
+  memeriksa bahwa pasangan yang sudah diketahui gagal memang gagal.
+
+### Penjaga yang menguji syarat yang salah — lagi
+
+Mutasi "tint aksi dicabut" LOLOS HIJAU. Asersinya mencari `var(--dsb-utama)`
+di mana pun di dalam blok, dan `color: var(--dsb-utama)` masih ada di baris
+berikutnya. Bukan mutasi yang salah sasaran — penjaganya yang menuntut hal
+yang salah. Diperbaiki jadi menuntut `background: color-mix(…)` secara
+eksplisit.
+
+Ini kejadian kedua dalam satu sesi (yang pertama: penjaga span yang memeriksa
+blok pertama lima belas kali). Keduanya hanya ketahuan karena mutasinya
+dijalankan.
+
+### Mutasi yang dijalankan
+
+| Mutasi | Hasil |
+|---|---|
+| tint pil dicabut | merah |
+| lengkung pil dicabut | merah |
+| padding pil dicabut | merah |
+| pil melebar sepenuh lajur | merah |
+| pil dijadikan `inline-flex` | merah |
+| tinta pil kembali redup | merah |
+| tint hijau pil dicabut | merah |
+| tint aksi dicabut | merah (sesudah penjaganya dibetulkan) |
