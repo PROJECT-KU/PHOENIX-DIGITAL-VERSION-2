@@ -7,6 +7,7 @@ use App\Livewire\Pages\Admin\Orcha\Concerns\IsianRupiah;
 use App\Livewire\Pages\Admin\Orcha\Concerns\MemanggilOrcha;
 use App\Livewire\Pages\Admin\Orcha\Concerns\MembacaRekeningTransfer;
 use App\Livewire\Pages\Admin\Orcha\Concerns\MencatatPembayaranPendaftaran;
+use Illuminate\Support\Carbon;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -218,6 +219,64 @@ class OrchaPendaftaranBantuBayar extends Component
         $this->bantuNominal = $this->bantuJenis === 'sebagian'
             ? $this->keRupiah((int) ($hidup['nominal_pokok'] ?? 0))
             : '';
+    }
+
+    /**
+     * Masihkah ada tautan DOKU yang benar-benar bisa dibayar sekarang?
+     *
+     * Dipakai untuk memperingatkan admin yang pindah ke jalur transfer
+     * sesudah tagihan DOKU terlanjur dibuat — kejadian yang ditanyakan
+     * pemilik proyek 24 Des 2026: "cust minta awalnya qris dari doku, lalu
+     * minta ganti transfer".
+     *
+     * Tautan itu TIDAK bisa dibatalkan dari sini, dan bukan karena belum
+     * dikerjakan: DOKU tidak menyediakan pembatalan tautan. Menandai barisnya
+     * "kedaluwarsa" di sisi kita saja justru lebih berbahaya daripada diam —
+     * halamannya tetap menerima uang, dan admin yang membaca "sudah dibatalkan"
+     * berhenti waspada. Yang bisa dilakukan jujur menyebutkan bahwa ia masih
+     * hidup, dan sampai kapan.
+     */
+    public function adaTagihanDokuHidup(): bool
+    {
+        if (blank($this->tagihanDoku['url'] ?? null)) {
+            return false;
+        }
+
+        $waktu = $this->tagihanDoku['kedaluwarsa_pada'] ?? null;
+
+        // Tanpa keterangan waktu ia tetap dianggap HIDUP. Orcha sudah
+        // menyaring yang kedaluwarsa sebelum mengirimkannya; menganggap
+        // yang tak berjam sebagai mati berarti menyembunyikan tautan yang
+        // masih menerima uang.
+        if (blank($waktu)) {
+            return true;
+        }
+
+        try {
+            return Carbon::parse($waktu)->isFuture();
+        } catch (\Throwable) {
+            return true;
+        }
+    }
+
+    /** Pukul berapa tautan itu mati sendiri; null kalau tidak diketahui. */
+    public function dokuHidupSampai(): ?string
+    {
+        $waktu = $this->tagihanDoku['kedaluwarsa_pada'] ?? null;
+
+        if (blank($waktu)) {
+            return null;
+        }
+
+        try {
+            $saat = Carbon::parse($waktu)->timezone(config('app.timezone'));
+        } catch (\Throwable) {
+            return null;
+        }
+
+        // Jamnya dibacakan lewat telepon ("sampai jam setengah tiga"), jadi
+        // waktu setempat — bukan offset apa pun yang kebetulan dikirim Orcha.
+        return $saat->isFuture() ? $saat->format('H.i') : null;
     }
 
     /** Pilihan channel yang ditawarkan, apa kata Orcha. */

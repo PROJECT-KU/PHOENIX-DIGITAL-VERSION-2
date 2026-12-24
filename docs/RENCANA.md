@@ -5207,3 +5207,133 @@ bukan sekadar basi — orang mengikutinya.
 (patokan `Auth\*` yang sudah lama). Tujuh angka untuk ENAM pratinjau di
 390/768/1280 — ditambah `pendaftaran-bb-catat`, keadaan borang terbuka:
 **18 BERSIH, 0 TIDAK SAH**. Diperiksa mata di 1280 dan 390.
+
+## Pemesan berganti jalur bayar di tengah jalan — dan uang yang masuk dua kali
+
+"misal cust mintanya awalnya qris dari doku lalu admin membuatkan, setelah itu
+ternyata cust meminta ganti jadi transfer, bagaimana sistemnya dan bagaimana
+jadinya di bukti bayar?" (pemilik proyek, 24 Des 2026).
+
+### Yang ternyata sudah benar, dan dibuktikan dulu sebelum menyentuh kode
+
+- Tautan DOKU **tidak ikut mati** karena jalurnya dipindah. Umurnya 30 menit
+  (`config/doku.php` `batas_bayar_menit`), dan angka itu ikut dikirim ke DOKU
+  sebagai `payment_due_date` — jadi halamannya mati sendiri di sana juga.
+  Jendela risikonya terbatas setengah jam, bukan selamanya.
+- **Tidak ada endpoint pembatalan tautan di Orcha, dan itu bukan pekerjaan yang
+  tertinggal.** DOKU tidak menyediakannya. Menandai barisnya "batal" di sisi
+  kita saja justru LEBIH berbahaya daripada diam: halamannya tetap menerima
+  uang, sementara admin yang membaca "sudah dibatalkan" berhenti waspada.
+- Panel tautan yang sudah jadi memang TETAP tergambar sesudah jalurnya dipindah
+  ke transfer — blok itu di luar cabang `caraBayar`. Yang disembunyikan tidak
+  jadi tidak ada.
+- Di bukti pembayaran: satu baris "Transfer Manual" kalau QRIS-nya tidak jadi
+  dibayar. Tagihan DOKU yang menganggur tidak pernah muncul di daftar itu — ia
+  bukan pembayaran.
+
+### Dua celah yang nyata, dan keduanya ditutup
+
+**1. Admin tidak diingatkan bahwa tautannya masih hidup.** Pita kuning sekarang
+terbit di jalur transfer — tempat admin sedang membacakan nomor rekening lewat
+telepon — menyebut bahwa tautannya masih bisa dibayar, **sampai pukul berapa**,
+dan bahwa ia tidak bisa dibatalkan dari sini. Sengaja TIDAK muncul di panel
+DOKU: di sana tautan itu memang yang sedang dipakai, dan peringatan di tempat
+yang salah membuat peringatan yang sama berhenti dibaca di tempat yang benar.
+
+**2. Kelebihan bayar tidak tersebut di mana pun.** Orcha menjepit sisanya
+(`sisa = max(0, total - sudah)`), jadi pesanan yang kelebihan dua juta terbaca
+PERSIS SAMA dengan yang dibayar pas: "Belum dibayar Rp 0", "Sudah lunas",
+batang kemajuan penuh. Pita kuning di Ringkasan Uang sekarang menyebut
+selisihnya berikut kedua angka asalnya, dan menyebut apa yang harus terjadi —
+dikembalikan, atau disimpan jadi titipan saldo. Dihitung dari `sudah` yang
+TIDAK dijepit, bukan dari `sisa`.
+
+Yang TIDAK dikerjakan, dan alasannya: tombol "batalkan tagihan" (DOKU tidak
+punya pembatalan — tombolnya akan berbohong), dan penolakan otomatis notifikasi
+DOKU untuk pesanan yang sudah lunas (uang yang nyata-nyata masuk harus tetap
+tercatat; yang kurang kemarin bukan pencatatannya melainkan penandanya).
+
+### Dua kalimat yang jadi menyesatkan, ketahuan dari PNG
+
+Keduanya benar sampai borang pencatatan pindah ke halaman Bantu Bayar pagi ini:
+
+- kaki kartu bayar: "Uang yang masuk dicatat di halaman rinciannya"
+- di samping slip rekening: "Pembayarannya masih harus dicatat sendiri di
+  halaman rinciannya"
+
+Keduanya kini menunjuk kartu yang ada satu layar di bawahnya. Petunjuk yang
+salah arah tidak diabaikan orang — ia diikuti, dan yang dibuka halaman
+terpanjang di lemon untuk enam medan yang sudah ada di bawah matanya.
+
+### Penjaga yang lolos hampa — kejadian KELIMA
+
+Mutasi "jamnya tidak pernah disebut" **LOLOS hijau**. `assertSee($jam)` mencari
+"23.11" di seluruh halaman, dan jam yang sama sudah tertulis di pesan WhatsApp
+milik panel tautan ("Halaman ini berlaku sampai 24 Desember 2026, 23.11").
+Diganti `assertSeeInOrder(['masih bisa dibayar', 'sampai pukul', $jam])`.
+
+Sepupunya pada putaran yang sama: sesudah kalimat pitanya ditulis ulang, jarum
+`assertDontSee('jangan membuka tautan itu lagi')` menunjuk kalimat yang sudah
+tidak ada — hijau tanpa memeriksa apa pun. Dan `assertSee('catat di kartu')`
+untuk slip rekening bisa lulus dari kalimat KAKI kartunya; jarumnya dipindah ke
+kalimat milik slip sendiri.
+
+Satu jebakan alat yang baru: **`Http::fake()` MENAMBAH stub, dan yang pertama
+cocok yang menang.** Fake kedua di dalam sebuah uji tidak pernah terpakai untuk
+alamat yang sudah tercakup `beforeEach`. Stub pratinjau diubah jadi CLOSURE
+supaya keadaannya bisa disetel lewat config saat permintaannya datang.
+
+### Mutasi yang dijalankan
+
+| Mutasi | Hasil |
+|---|---|
+| pita tautan hidup dicabut | merah (2 uji) |
+| tautan kedaluwarsa tetap dianggap hidup | merah |
+| jamnya tidak pernah disebut | merah (sesudah penjaganya dibetulkan) |
+| pitanya ikut muncul di jalur DOKU | merah |
+| kelebihan boleh negatif | merah |
+| kelebihan dihitung dari `sisa` yang sudah dijepit | merah (3 uji) |
+| pita kelebihan dicabut | merah |
+
+### Skrip mutasi yang DIPIPA ke `head` meninggalkan mutasinya di pohon kerja
+
+Pelajaran alat yang mahal, dan baru ketahuan dari suite penuh. Skripnya memang
+memulihkan berkasnya di `finally` — aturan yang sudah ditulis di CLAUDE.md —
+tetapi `php mutasi.php | head -4` membuat PHP menerima SIGPIPE begitu `head`
+keluar. Prosesnya mati di antara "berkas ditulis bermutasi" dan "berkas
+dipulihkan", dan `finally` tidak pernah dijalankan.
+
+Yang tertinggal: `kelebihanBayar()` tanpa `max(0, ...)`. Ketahuan sebagai satu
+uji merah di suite penuh (`-19000000 is identical to 0`), bukan di mata siapa
+pun. Kalau mutasinya kebetulan yang tidak diuji, ia akan ikut terdorong ke
+`main`.
+
+Aturannya sekarang: **keluaran skrip mutasi jangan dipipa ke `head`/`tail`** —
+tulis ke berkas lalu baca berkasnya. Pemulihan di `finally` tidak menolong
+terhadap sinyal.
+
+(Pratinjau dan pengukuran yang terlanjur dibuat sewaktu mutasi itu masih
+terpasang tetap sah: pada data pratinjaunya `sudah` memang lebih besar daripada
+`total`, jadi angkanya sama persis dengan dan tanpa penjepitan. Yang berbeda
+cuma keadaan kurang bayar, yang tidak ikut dipotret.)
+
+### Cacat yang DITEMUKAN tapi tidak dikerjakan sekarang
+
+```
+[RINGAN] detail.blade.php (kartu angka Ringkasan Uang) — angka sebelas digit
+         pecah dua baris di 390px
+  Munculkan: pratinjau pendaftaran-lebih-bayar @390
+  Terjadi:   "Rp 10.000.000" tergambar "Rp" lalu "10.000.000" di baris kedua
+  Seharusnya: angka uang tidak pecah baris — pembacanya menduga digit yang hilang
+  Rugi:      cuma kurang rapi; angkanya utuh, tidak ada yang hilang
+```
+Sudah ada sebelum perubahan ini (kartunya tidak disentuh), dan baru terlihat
+karena pratinjau pertama halaman rincian lahir hari ini.
+
+### Terukur
+
+`OrchaBantuBayarTest` 63/63 · `OrchaBayarManualTest` 20/20 · tujuh mutasi
+semuanya merah. DELAPAN pratinjau di 390/768/1280 — termasuk
+`pendaftaran-bb-ingat` (peringatan tautan hidup) dan `pendaftaran-lebih-bayar`
+(pratinjau PERTAMA halaman rincian): **24 BERSIH, 0 TIDAK SAH**. Diperiksa mata
+di 1280 dan 390.

@@ -538,6 +538,35 @@ Bantu Bayar Pendaftaran || lemon
                 </div>
 
                 {{-- ===== Jalur 1: transfer ===== --}}
+                {{-- ===== Tautan DOKU yang tadi MASIH bisa dibayar =====
+
+                     Ditanyakan pemilik proyek 24 Des 2026: pemesan minta QRIS,
+                     admin membuatkannya, lalu pemesan berubah pikiran jadi
+                     transfer.
+
+                     Tautannya tidak ikut mati karena jalurnya dipindah — ia
+                     hidup setengah jam di DOKU, dan selama itu uang bisa masuk
+                     lewatnya. Kalau transfernya sudah dicatat DAN QRIS-nya
+                     terlanjur dibayar, yang lahir dua baris "diterima" untuk
+                     satu tagihan: kelebihan bayar yang harus dikembalikan.
+
+                     Diletakkan di jalur transfer, bukan di panel DOKU: di panel
+                     DOKU peringatannya tidak dibutuhkan — di sana tautan itu
+                     memang yang sedang dipakai. --}}
+                @if ($caraBayar === 'transfer' && $this->adaTagihanDokuHidup())
+                    <div class="col-12">
+                        <p class="sw-ditagih-ket pb-pita is-tahan">
+                            <i class="bi bi-exclamation-triangle"></i>
+                            <span class="pb-pita-utama">
+                                Tautan DOKU yang tadi <strong>masih bisa dibayar</strong>@if ($jam = $this->dokuHidupSampai()) sampai pukul <strong>{{ $jam }}</strong>@endif —
+                                minta pemesan membayar lewat rekening saja. Tautannya tidak bisa
+                                dibatalkan dari sini; ia mati sendiri, dan uang yang terlanjur masuk
+                                lewat sana harus dikembalikan.
+                            </span>
+                        </p>
+                    </div>
+                @endif
+
                 @if ($caraBayar === 'transfer' && $rekening)
                     <div class="col-12">
                         <div class="sw-transfer"
@@ -577,8 +606,8 @@ Bantu Bayar Pendaftaran || lemon
                                 <p class="sw-bantu-ket">
                                     Minta pemesan mencocokkan <strong>nama penerimanya</strong>
                                     sebelum mengirim — nama selain itu bukan kami.
-                                    Pembayarannya masih harus dicatat sendiri di halaman
-                                    rinciannya setelah uangnya diterima.
+                                    Begitu uangnya masuk, catat di kartu <strong>"Uangnya sudah
+                                    masuk?"</strong> di bawah — bukti transfernya ikut diunggah di situ.
                                 </p>
 
                                 @if ($pendaftaran['whatsapp'] ?? null)

@@ -115,6 +115,7 @@ function pbbTulis(string $nama, string $html): void
 beforeEach(function () {
     config()->set('orcha.url', 'https://orcha.test/api/v1');
     config()->set('orcha.kunci', 'kunci-uji');
+    config()->set('uji.pratinjau.tagihan_doku', null);
     cache()->forget('orcha.rujukan');
 
     Http::fake([
@@ -162,7 +163,18 @@ beforeEach(function () {
             ],
             'rencana' => null,
         ]]),
-        '*/pendaftaran/7*' => Http::response(['data' => pendaftaranPratinjauBb()]),
+        /*
+         | Nilainya CLOSURE, bukan jawaban yang sudah jadi.
+         |
+         | Http::fake() menambahkan stub, dan yang PERTAMA cocok yang menang —
+         | jadi fake kedua di dalam sebuah uji tidak pernah terpakai untuk
+         | alamat yang sudah tercakup di sini. Closure dinilai saat
+         | permintaannya datang, jadi uji bisa menyetel keadaannya lewat
+         | config tanpa harus mengambil alih seluruh daftar stub.
+         */
+        '*/pendaftaran/7*' => fn () => Http::response(['data' => pendaftaranPratinjauBb(
+            array_filter(['tagihan_doku' => config('uji.pratinjau.tagihan_doku')]),
+        )]),
         '*/rujukan*' => Http::response(['data' => [
             'status_pendaftaran' => ['baru' => 'Baru'],
             'jenis_pembayaran' => ['dp' => 'Uang Muka (DP)', 'pelunasan' => 'Pelunasan'],
@@ -261,4 +273,46 @@ test('tulis pratinjau borang catat pembayaran di halaman Bantu Bayar', function 
     // Borangnya benar-benar TERBUKA di tangkapannya: yang tertutup tetap
     // terukur "bersih" karena tidak ada medan untuk ditimpa satu pun.
     expect($tertulis)->toContain('Bank pengirim')->toContain('Bukti transfer');
+});
+
+test('tulis pratinjau peringatan tautan DOKU saat jalur transfer dipilih', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    /*
+     | Keadaan yang ditanyakan pemilik proyek: pemesan minta QRIS, lalu
+     | berubah pikiran jadi transfer. Pitanya duduk di antara deret kartu
+     | jalur dan slip rekening — tempat paling mudah membuat tata letak
+     | melompat, dan satu-satunya keadaan halaman ini yang menampilkan DUA
+     | pita bertumpuk (yang ditagih + peringatan).
+     */
+    config()->set('uji.pratinjau.tagihan_doku', [
+        'invoice' => 'OT-0309-BANTU1-DP-01',
+        'url' => 'https://bayar.orchajourney.com/inv/OT-0309-BANTU1-DP-01',
+        'jenis' => 'dp', 'jenis_label' => 'Uang Muka (DP)',
+        'nominal' => 2000257, 'nominal_teks' => 'Rp 2.000.257',
+        'nominal_pokok' => 2000000, 'kode_unik' => 257,
+        'metode' => 'QRIS', 'metode_label' => 'QRIS (semua e-wallet & m-banking)',
+        'kedaluwarsa_pada' => now()->addMinutes(22)->toIso8601String(),
+    ]);
+
+    $komponen = fn () => Livewire::actingAs(adminPratinjauBb())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7]);
+
+    $tutup = $komponen();
+    $buka = $komponen()->call('pilihCara', 'transfer');
+
+    $penuh = $this->actingAs(adminPratinjauBb())
+        ->get('/admin/orcha/pendaftaran/7/bantu-bayar')->assertOk()->getContent();
+
+    expect($penuh)->toContain('livewire.js');
+
+    pbbTulis('pendaftaran-bb-ingat', pbbTukarIsi($penuh, $tutup->html(), $buka->html()));
+
+    $tertulis = file_get_contents(public_path('pratinjau/pendaftaran-bb-ingat.html'));
+
+    // Pitanya BENAR-BENAR ada di tangkapannya: yang tidak tergambar tetap
+    // terukur "bersih" karena tidak ada apa pun untuk ditimpa.
+    expect($tertulis)->toContain('masih bisa dibayar')->toContain('8610 2233 4455');
 });

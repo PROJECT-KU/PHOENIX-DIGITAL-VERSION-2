@@ -903,6 +903,22 @@ Detail Pendaftaran || lemon
         .pd-setor-form-kaki > .dsb-tombol { flex: 1 1 0; justify-content: center; }
     }
 
+    /* ===== Uang yang masuk MELEBIHI tagihannya =====
+
+       Warna kuningnya sama dengan peringatan lain di halaman ini
+       (#fffbeb/#fde68a/#92400e), bukan merah: uangnya sudah masuk dan tidak
+       ada yang rusak — yang perlu terjadi cuma seseorang memutuskan mau
+       dikembalikan atau disimpan jadi titipan. Merah di sini akan membuat
+       peringatan merah berikutnya ikut berhenti dibaca. */
+    .pd-lebih {
+        display: flex; align-items: flex-start; gap: 10px;
+        margin-top: 14px; padding: 12px 14px; border-radius: 14px;
+        background: #fffbeb; border: 1px solid #fde68a; color: #92400e;
+        font-size: .82rem; line-height: 1.6;
+    }
+    .pd-lebih > i.bi { flex: 0 0 auto; margin-top: .1em; font-size: 1rem; color: #b45309; }
+    .pd-lebih strong { font-weight: 800; font-variant-numeric: tabular-nums; }
+
     /* ===== Setoran bernama di luar daftar peserta ===== */
     .pd-setor-luar {
         margin-top: 12px; padding: 13px 14px; border-radius: 15px;
@@ -2136,6 +2152,35 @@ Detail Pendaftaran || lemon
                                 </div>
                             @endforeach
                         </div>
+
+                        {{-- ===== Kelebihan bayar =====
+
+                             Keempat angka di atas TIDAK menyebutnya: Orcha
+                             menjepit sisanya di nol, jadi pesanan yang
+                             kelebihan dua juta terbaca persis sama dengan yang
+                             dibayar pas — "Belum dibayar Rp 0", "Sudah lunas".
+
+                             Jalan paling sering ke sini: admin membuatkan
+                             tautan DOKU, pemesan berubah pikiran dan transfer,
+                             transfernya dicatat — lalu tautan yang masih hidup
+                             setengah jam itu terlanjur dibayar juga. Uang yang
+                             sudah masuk tidak bisa ditarik kembali; yang bisa
+                             dikembalikan atau disimpan jadi titipan saldo, dan
+                             keduanya hanya terjadi kalau ada yang TAHU. --}}
+                        @if ($lebihBayar = $this->kelebihanBayarTeks())
+                            <p class="pd-lebih">
+                                <i class="bi bi-cash-stack"></i>
+                                <span>
+                                    Uang yang masuk <strong>{{ $lebihBayar }}</strong> lebih banyak
+                                    daripada tagihannya ({{ $tagihan['sudah_teks'] }} masuk,
+                                    {{ $tagihan['total_teks'] }} ditagih). Sering terjadi kalau tautan
+                                    DOKU terlanjur dibayar sesudah transfernya dicatat.
+                                    Kelebihannya dikembalikan ke pemesan, atau disimpan jadi titipan
+                                    saldo untuk trip berikutnya — "Belum dibayar Rp 0" di atas tidak
+                                    menyebutkannya.
+                                </span>
+                            </p>
+                        @endif
 
                         <div class="mt-3">
                             <div class="d-flex justify-content-between" style="font-size:.78rem">

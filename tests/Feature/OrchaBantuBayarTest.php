@@ -111,6 +111,7 @@ beforeEach(function () {
     config()->set('uji.bantu.angsuran', null);
     config()->set('uji.bantu.angsuran_mati', false);
     config()->set('uji.bantu.status', 'baru');
+    config()->set('uji.bantu.rekening', null);
     cache()->forget('orcha.rujukan');
 
     Http::fake(function ($permintaan) {
@@ -118,7 +119,13 @@ beforeEach(function () {
             return Http::response(['data' => [
                 'status_pendaftaran' => ['baru' => 'Baru', 'dp_masuk' => 'DP Masuk'],
                 'jenis_pembayaran' => ['dp' => 'Uang Muka (DP)', 'pelunasan' => 'Pelunasan'],
-                'pembayaran' => ['pelunasan_hari_sebelum' => 5],
+                'pembayaran' => [
+                    'pelunasan_hari_sebelum' => 5,
+                    // Bawaannya KOSONG: sebagian uji bersandar pada keadaan
+                    // "rekening belum disetel", yang membuat halaman
+                    // memilihkan DOKU sendiri.
+                    'rekening_admin' => config('uji.bantu.rekening'),
+                ],
                 'paket_wisata' => [],
                 'doku' => [
                     'aktif' => (bool) config('uji.bantu.aktif'),
@@ -1700,4 +1707,144 @@ test('kaki kartu bayar tidak lagi menyuruh pergi ke halaman lain', function () {
         ->assertSet('caraBayar', 'doku')
         ->assertDontSee('dicatat di halaman rinciannya')
         ->assertSee('catat di kartu di bawah ini');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Pemesan berganti pikiran: tadi QRIS, sekarang transfer
+|--------------------------------------------------------------------------
+|
+| Ditanyakan pemilik proyek 24 Des 2026. Tautan DOKU tidak ikut mati karena
+| jalurnya dipindah — ia hidup setengah jam di DOKU (config doku.batas_bayar_menit),
+| dan selama itu uang masih bisa masuk lewatnya. Orcha tidak menyediakan
+| pembatalan tautan, dan menandainya "batal" di sisi kita saja justru
+| berbahaya: halamannya tetap menerima uang sementara admin berhenti waspada.
+|
+| Yang bisa dikerjakan dengan jujur: menyebut bahwa ia masih hidup, dan sampai
+| kapan — di tempat admin sedang membacakan nomor rekening.
+*/
+
+/** Rekening yang sudah disetel, supaya jalur transfer bisa dipilih di uji. */
+function rekeningBantu(): array
+{
+    return ['bank' => 'BCA', 'nomor' => '8610 2233 4455', 'atas_nama' => 'PT Asthana Cipta Mandiri'];
+}
+
+/** Tagihan DOKU yang masih hidup sekian menit lagi. */
+function tagihanDokuHidup(int $menit = 22): array
+{
+    return [
+        'invoice' => 'OT-0309-BANTU1-DP-01',
+        'url' => 'https://sandbox.doku.com/checkout/link/abc123',
+        'jenis' => 'dp', 'jenis_label' => 'Uang Muka (DP)',
+        'nominal' => 2000257, 'nominal_teks' => 'Rp 2.000.257',
+        'nominal_pokok' => 2000000, 'kode_unik' => 257,
+        'metode' => 'QRIS', 'metode_label' => 'QRIS (semua e-wallet & m-banking)',
+        'kedaluwarsa_pada' => now()->addMinutes($menit)->toIso8601String(),
+    ];
+}
+
+test('pindah ke transfer sementara tautan DOKU masih hidup diperingatkan, berikut jamnya', function () {
+    config()->set('uji.bantu.rekening', rekeningBantu());
+    config()->set('uji.bantu.tagihan_doku', tagihanDokuHidup(22));
+
+    $jam = now()->addMinutes(22)->timezone(config('app.timezone'))->format('H.i');
+
+    Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        // Halaman memilihkan DOKU karena tagihannya ada; admin memindahkannya.
+        ->call('pilihCara', 'transfer')
+        ->assertSet('caraBayar', 'transfer')
+        /*
+         | Jamnya disebut, bukan "beberapa menit lagi": yang dibacakan lewat
+         | telepon jam, dan "setengah jam lagi" dari kapan tidak ada yang tahu.
+         |
+         | DIURUT bersama kalimatnya, bukan dicari sendirian. Jam yang sama
+         | sudah tertulis di pesan WhatsApp milik panel tautan ("Halaman ini
+         | berlaku sampai 24 Desember 2026, 23.11"), jadi assertSee($jam)
+         | saja tetap hijau walau pitanya berhenti menyebut jam sama sekali —
+         | terbukti: mutasi "jamnya tidak pernah disebut" LOLOS.
+         */
+        ->assertSeeInOrder(['masih bisa dibayar', 'sampai pukul', $jam]);
+});
+
+test('peringatan itu TIDAK muncul di jalur DOKU sendiri', function () {
+    config()->set('uji.bantu.rekening', rekeningBantu());
+    config()->set('uji.bantu.tagihan_doku', tagihanDokuHidup());
+
+    /*
+     | Di panel DOKU tautan itu memang yang sedang dipakai. Memperingatkannya
+     | di situ sama dengan memperingatkan admin tentang hal yang sedang ia
+     | kerjakan — dan peringatan yang muncul di tempat yang salah membuat
+     | peringatan yang sama berhenti dibaca di tempat yang benar.
+     */
+    Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->assertSet('caraBayar', 'doku')
+        ->assertDontSee('masih bisa dibayar');
+});
+
+test('tautan yang sudah lewat waktunya tidak diperingatkan lagi', function () {
+    config()->set('uji.bantu.rekening', rekeningBantu());
+    config()->set('uji.bantu.tagihan_doku', tagihanDokuHidup(-5));
+
+    /*
+     | Lewat tenggatnya, DOKU sendiri menolak pembayarannya — payment_due_date
+     | yang kita kirim itu juga yang berlaku di sana. Peringatan yang tetap
+     | berdiri untuk bahaya yang sudah lewat adalah cara tercepat membuat
+     | peringatan berikutnya diabaikan.
+     */
+    Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->call('pilihCara', 'transfer')
+        ->assertSet('caraBayar', 'transfer')
+        ->assertDontSee('masih bisa dibayar');
+});
+
+test('tanpa tagihan DOKU yang hidup, jalur transfer tidak memperingatkan apa pun', function () {
+    config()->set('uji.bantu.rekening', rekeningBantu());
+
+    // Keadaan BIASA: hampir setiap pembukaan halaman memang tidak menemukan
+    // tagihan hidup. Pita yang berdiri di keadaan biasa berhenti jadi pita.
+    Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->call('pilihCara', 'transfer')
+        ->assertSet('caraBayar', 'transfer')
+        ->assertDontSee('masih bisa dibayar');
+});
+
+test('tautan tanpa keterangan jam tetap dianggap hidup', function () {
+    config()->set('uji.bantu.rekening', rekeningBantu());
+
+    $tagihan = tagihanDokuHidup();
+    unset($tagihan['kedaluwarsa_pada']);
+    config()->set('uji.bantu.tagihan_doku', $tagihan);
+
+    /*
+     | Orcha sudah menyaring yang kedaluwarsa sebelum mengirimkannya
+     | (TagihanDokuHidup::untuk). Menganggap yang tak berjam sebagai MATI
+     | berarti menyembunyikan tautan yang masih menerima uang — kesalahan yang
+     | arahnya paling merugikan.
+     */
+    Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->call('pilihCara', 'transfer')
+        ->assertSee('masih bisa dibayar');
+});
+
+test('slip rekening menunjuk kartu pencatatan di halaman ini, bukan halaman lain', function () {
+    config()->set('uji.bantu.rekening', rekeningBantu());
+
+    /*
+     | Kalimatnya dulu: "Pembayarannya masih harus dicatat sendiri di halaman
+     | rinciannya" — benar sampai 24 Des 2026. Sejak borang pencatatan pindah
+     | ke halaman ini, ia menyuruh admin pergi ke halaman terpanjang di lemon
+     | untuk enam medan yang ada satu layar di bawah matanya. Dan petunjuk
+     | yang salah arah tidak diabaikan orang; ia diikuti.
+     */
+    Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->call('pilihCara', 'transfer')
+        ->assertDontSee('dicatat sendiri di halaman')
+        ->assertSee('bukti transfernya ikut diunggah di situ');
 });

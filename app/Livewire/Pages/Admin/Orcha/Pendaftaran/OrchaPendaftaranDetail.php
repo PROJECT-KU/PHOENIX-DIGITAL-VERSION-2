@@ -359,6 +359,40 @@ class OrchaPendaftaranDetail extends Component
     }
 
     /**
+     * Berapa rupiah uang yang masuk MELEBIHI tagihannya. Nol kalau tidak ada.
+     *
+     * Orcha menjepit sisanya: `sisa = max(0, total - sudah)`. Penjepitan itu
+     * benar untuk menagih — tidak ada yang perlu ditagih lagi — tetapi membuat
+     * kelebihan bayar TIDAK TERSEBUT DI MANA PUN. Yang terbaca di layar
+     * "Belum dibayar Rp 0" dan "Sudah lunas", sama persis dengan pesanan yang
+     * dibayar pas.
+     *
+     * Paling mungkin terjadi lewat jalur ini: admin membuatkan tautan DOKU,
+     * pemesan berubah pikiran dan transfer, transfernya dicatat — lalu
+     * tautannya yang masih hidup setengah jam itu terlanjur dibayar juga.
+     * Dua baris "diterima" untuk satu tagihan, dan uang yang sudah masuk tidak
+     * bisa ditarik kembali: ia harus dikembalikan atau disimpan jadi titipan
+     * saldo. Keduanya pekerjaan yang hanya terjadi kalau ada yang TAHU.
+     *
+     * Dihitung dari `sudah`, yang TIDAK dijepit — itu jumlah sebenarnya
+     * seluruh pembayaran yang tidak ditolak.
+     */
+    public function kelebihanBayar(): int
+    {
+        $tagihan = $this->data['tagihan'] ?? [];
+
+        return max(0, (int) ($tagihan['sudah'] ?? 0) - (int) ($tagihan['total'] ?? 0));
+    }
+
+    /** Kelebihannya dalam rupiah yang sudah bertitik; null kalau tidak ada. */
+    public function kelebihanBayarTeks(): ?string
+    {
+        $lebih = $this->kelebihanBayar();
+
+        return $lebih > 0 ? 'Rp '.number_format($lebih, 0, ',', '.') : null;
+    }
+
+    /**
      * Pilihan pesan WhatsApp yang pantas dikirim untuk keadaan pendaftaran ini.
      *
      * Tombol WhatsApp dulunya membuka percakapan kosong, dan admin mengetik

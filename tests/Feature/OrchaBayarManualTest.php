@@ -55,10 +55,18 @@ function pendaftaranPalsu(array $ubah = []): array
         'surat_penggantian_pada' => null,
         'tautan_kesehatan' => 'https://orchajourney.com/riwayat-kesehatan?kode=OT-0309-K7QMXV',
         'dibuat_pada' => now()->toIso8601String(),
+        /*
+         | 'sudah' bisa disetel per-uji, dan sengaja TIDAK dijepit ke total —
+         | Orcha pun tidak menjepitnya. Yang dijepit cuma sisanya, dan
+         | penjepitan itulah yang membuat kelebihan bayar tidak tersebut di
+         | mana pun.
+         */
         'tagihan' => [
             'total' => 20000000, 'total_teks' => 'Rp 20.000.000',
-            'sudah' => 0, 'sudah_teks' => 'Rp 0',
-            'sisa' => 20000000, 'sisa_teks' => 'Rp 20.000.000',
+            'sudah' => (int) config('uji.sudah', 0),
+            'sudah_teks' => 'Rp '.number_format((int) config('uji.sudah', 0), 0, ',', '.'),
+            'sisa' => max(0, 20000000 - (int) config('uji.sudah', 0)),
+            'sisa_teks' => 'Rp '.number_format(max(0, 20000000 - (int) config('uji.sudah', 0)), 0, ',', '.'),
             'dp' => 5000000, 'dp_teks' => 'Rp 5.000.000', 'dp_persen' => 25,
             'lunas' => config('uji.lunas', false), 'jenis_disarankan' => 'dp',
         ],
@@ -69,6 +77,7 @@ function pendaftaranPalsu(array $ubah = []): array
 beforeEach(function () {
     config()->set('orcha.url', 'https://orcha.test/api/v1');
     config()->set('orcha.kunci', 'kunci-uji');
+    config()->set('uji.sudah', 0);
     cache()->forget('orcha.rujukan');
 
     Http::fake(function ($permintaan) {
@@ -339,4 +348,83 @@ test('tombolnya ikut menggeser tab ke Uang, bukan cuma membuka borangnya', funct
         ->html();
 
     expect($html)->toMatch('/wire:click="bukaFormulirBayar"\s+x-on:click="tab = .uang."/');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Uang yang masuk MELEBIHI tagihannya
+|--------------------------------------------------------------------------
+|
+| Orcha menjepit sisanya: sisa = max(0, total - sudah). Benar untuk menagih —
+| tidak ada yang perlu ditagih lagi — tetapi akibatnya pesanan yang kelebihan
+| dua juta terbaca PERSIS SAMA dengan yang dibayar pas: "Belum dibayar Rp 0",
+| "Sudah lunas", batang kemajuan penuh.
+|
+| Jalan paling sering ke sini, dan yang ditanyakan pemilik proyek 24 Des 2026:
+| admin membuatkan tautan DOKU, pemesan berubah pikiran dan transfer,
+| transfernya dicatat — lalu tautan yang masih hidup setengah jam itu
+| terlanjur dibayar juga. Uang yang sudah masuk tidak bisa ditarik kembali; ia
+| dikembalikan atau disimpan jadi titipan saldo, dan keduanya hanya terjadi
+| kalau ada yang TAHU.
+*/
+
+test('kelebihan bayar disebut angkanya di ringkasan uang', function () {
+    config()->set('uji.sudah', 22000000);
+    config()->set('uji.lunas', true);
+
+    Livewire::actingAs(adminBayar())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->assertSee('lebih banyak')
+        // Selisihnya, bukan cuma "ada kelebihan": yang memutuskan mau
+        // dikembalikan atau disimpan perlu angkanya, dan menghitung sendiri
+        // 22 juta dikurangi 20 juta di kepala adalah tempat kekeliruan lahir.
+        ->assertSee('Rp 2.000.000')
+        // Kedua angka asalnya ikut disebut supaya klaimnya bisa diperiksa di
+        // layar yang sama.
+        ->assertSee('Rp 22.000.000')
+        ->assertSee('Rp 20.000.000');
+});
+
+test('pembayaran yang pas TIDAK memunculkan peringatan kelebihan', function () {
+    config()->set('uji.sudah', 20000000);
+    config()->set('uji.lunas', true);
+
+    // Lunas pas adalah keadaan yang paling sering terjadi. Pita yang berdiri
+    // di situ berhenti berarti apa-apa saat benar-benar ada kelebihan.
+    Livewire::actingAs(adminBayar())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->assertSee('Sudah lunas')
+        ->assertDontSee('lebih banyak');
+});
+
+test('kurang bayar juga tidak memunculkannya', function () {
+    config()->set('uji.sudah', 5000000);
+
+    Livewire::actingAs(adminBayar())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->assertDontSee('lebih banyak');
+});
+
+test('hitungannya dari sudah dikurangi total, dan tidak pernah negatif', function () {
+    /*
+     | Diperiksa pada METODENYA, bukan hanya pada kalimatnya: angka ini yang
+     | dibacakan ke pemesan saat uangnya dikembalikan. Dan negatif di sini
+     | berarti "kelebihan minus tiga juta" — kalimat yang tidak berarti apa
+     | pun, yang lahir kalau penjepitannya dilepas.
+     */
+    config()->set('uji.sudah', 23500000);
+
+    $layar = Livewire::actingAs(adminBayar())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7]);
+
+    expect($layar->instance()->kelebihanBayar())->toBe(3500000);
+    expect($layar->instance()->kelebihanBayarTeks())->toBe('Rp 3.500.000');
+
+    config()->set('uji.sudah', 1000000);
+
+    $kurang = Livewire::actingAs(adminBayar())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7]);
+
+    expect($kurang->instance()->kelebihanBayar())->toBe(0);
+    expect($kurang->instance()->kelebihanBayarTeks())->toBeNull();
 });
