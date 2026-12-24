@@ -641,6 +641,22 @@
         .sw-cicilan-jadwal li small {
             flex: 0 0 auto; font-size: .76rem; color: var(--dsb-redup);
         }
+        /* Baris aksinya berjarak dari apa pun yang ada di atasnya.
+
+           Dilaporkan pemilik proyek 24 Des 2026: "berikan jarak antara card
+           dengan button nya". Wadah ini tidak punya satu pun aturan jarak,
+           jadi tombolnya menempel pada deret kartu pilihan termin di atasnya —
+           dan karena tombolnya selebar panel sementara kartunya berderet,
+           keduanya terbaca seperti SATU blok bersambung: baris kelima dari
+           deret kartu, bukan tindakan yang menutup blok.
+
+           12px, angka yang sama dengan jarak .sw-cicilan-pilih dan
+           .sw-cicilan-jadwal dari apa pun di atasnya. Irama satu blok tidak
+           boleh ditentukan oleh anak mana yang kebetulan sedang tergambar:
+           tanpa jadwal yang terbuka, tombolnya mengikuti deret kartu; dengan
+           jadwal, ia mengikuti baris jadwal terakhir — jaraknya harus sama. */
+        .sw-cicilan-aksi { margin-top: 12px; }
+
         /* Tombol "Buat rencananya" SELEBAR baris aksinya.
 
            Sebelum ini ia berdiri sendiri di baris terakhir, selebar isinya,

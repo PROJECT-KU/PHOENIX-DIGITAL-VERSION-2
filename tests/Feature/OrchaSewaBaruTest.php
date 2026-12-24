@@ -2524,6 +2524,41 @@ test('tombol "Buat rencananya" selebar barisnya, dan tombol batal TIDAK', functi
     expect(sewaBaruBesar()->html())->toContain('sw-cicilan-buat');
 });
 
+test('baris aksi cicilan berjarak dari deret kartu di atasnya', function () {
+    /*
+     | Dilaporkan pemilik proyek 24 Des 2026 atas layar Bantu Bayar
+     | pendaftaran: "berikan jarak antara card dengan button nya".
+     |
+     | Wadah .sw-cicilan-aksi tidak punya satu pun aturan jarak, jadi
+     | tombolnya menempel pada deret kartu pilihan termin — dan karena
+     | tombolnya selebar panel sementara kartunya berderet, keduanya terbaca
+     | seperti SATU blok bersambung: baris berikutnya dari deret kartu, bukan
+     | tindakan yang menutup blok.
+     |
+     | Ketujuh angka kerapian tidak menyentuhnya, sama seperti cacat lebar di
+     | uji di atas: tidak ada yang menumpuk, tidak ada yang melebar, dan dua
+     | kotak yang bersentuhan tepi bukan dua kotak yang bertindihan. Jadi
+     | penjaganya memeriksa SUMBER gayanya.
+     */
+    $gaya = file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/penyewaan/partials/bayar-gaya.blade.php'
+    ));
+
+    expect($gaya)->toContain('.sw-cicilan-aksi { margin-top: 12px; }');
+
+    /*
+     | Angkanya SAMA dengan jarak kedua tetangganya dari apa pun di atasnya.
+     |
+     | Irama satu blok tidak boleh ditentukan oleh anak mana yang kebetulan
+     | sedang tergambar: tanpa jadwal yang terbuka tombolnya mengikuti deret
+     | kartu, dengan jadwal ia mengikuti baris jadwal terakhir — dan jarak
+     | yang berbeda di dua keadaan itu membuat bloknya seperti bergeser
+     | sendiri tiap kali admin menekan pilihan termin.
+     */
+    expect($gaya)->toMatch('/\.sw-cicilan-pilih \{[^}]*margin-top: 12px/');
+    expect($gaya)->toMatch('/\.sw-cicilan-jadwal \{[^}]*margin: 12px 0 0/');
+});
+
 test('kolom kanan jalur transfer punya permukaan dan setinggi slipnya', function () {
     /*
      | Dilaporkan pemilik proyek 23 Des 2026 atas panel transfer: "perbaiki

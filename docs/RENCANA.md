@@ -5007,3 +5007,44 @@ pasangan buktinya yang salah pilih.
 `OrchaBantuBayarTest` 48/48 (tiga uji pita baru). Tujuh angka kerapian untuk
 lima pratinjau di 390/768/1280: **15 BERSIH, 0 TIDAK SAH**, diukur dua kali —
 sebelum dan sesudah pitanya dibuat selebar isinya.
+
+## "berikan jarak antara card dengan button nya"
+
+Pemilik proyek, 24 Des 2026, atas deret kartu pilihan termin di panel rencana
+cicilan. `.sw-cicilan-aksi` tidak punya satu pun aturan jarak, jadi tombol
+"Buat rencananya" menempel pada kartu di atasnya — dan karena tombolnya
+selebar panel sementara kartunya berderet, keduanya terbaca seperti SATU blok
+bersambung: baris berikutnya dari deret kartu, bukan tindakan yang menutup
+blok.
+
+Ketujuh angka kerapian TIDAK menyentuhnya, sama seperti cacat lebar tombol
+yang sama (23 Des): tidak ada yang menumpuk, tidak ada yang melebar, dan dua
+kotak yang bersentuhan tepi bukan dua kotak yang bertindihan. Penjaganya
+karena itu memeriksa SUMBER gayanya, bukan tangkapannya.
+
+12px — angka yang sama dengan jarak `.sw-cicilan-pilih` dan
+`.sw-cicilan-jadwal` dari apa pun di atasnya, dan penjaganya menuntut
+ketiganya sekaligus. Irama satu blok tidak boleh ditentukan oleh anak mana
+yang kebetulan sedang tergambar: tanpa jadwal yang terbuka tombolnya mengikuti
+deret kartu, dengan jadwal ia mengikuti baris jadwal terakhir — jarak yang
+berbeda di dua keadaan itu membuat bloknya seperti bergeser sendiri tiap kali
+admin menekan pilihan termin.
+
+Diperbaiki di `partials/bayar-gaya`, berkas bersama: lubang yang sama ada di
+layar Catat Sewa dan Bantu Bayar sewa, dan menambalnya satu layar saja berarti
+tiga layar berjarak berbeda untuk blok yang sama.
+
+### Mutasi yang dijalankan
+
+| Mutasi | Hasil |
+|---|---|
+| jarak baris aksi dicabut | merah |
+| jaraknya dibuat beda dari tetangganya (4px) | merah |
+| irama deret kartunya diubah (20px) | merah |
+
+### Terukur
+
+`OrchaSewaBaruTest` + `OrchaSewaTest` + `OrchaBantuBayarTest` 305 passed.
+Tujuh angka untuk lima pratinjau di 390/768/1280: **15 BERSIH, 0 TIDAK SAH**.
+Diperiksa mata pada dua keadaan — dengan jadwal terbuka dan tanpa — dan
+jaraknya sama di keduanya.
