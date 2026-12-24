@@ -355,3 +355,105 @@ test('pita bertint MENGISI lajurnya — tidak lagi menyempit mengikuti kalimatny
      */
     expect($isi)->toContain('.dk-kotak > span { max-width: 78ch; }');
 });
+
+test('bilah sumber angka memakai bentuk pita bersama, bukan bentuknya sendiri', function () {
+    /*
+     | Dilaporkan pemilik proyek 24 Des 2026 atas tangkapan pita hijau "Terisi
+     | dari harga paket tanggal 11 - 12 Januari 2027" berikut tombol "Ubah
+     | manual": "tampilan nya masih kurang rapi, menarik dan clean".
+     |
+     | Yang kurang BUKAN lebarnya — itu sudah diukur lebih dulu dan bersih:
+     | sisaLuar 0 di 1470/1280/768/390. Yang kurang keseragamannya. Bilah ini
+     | punya gaya sendiri (.dk-sumber) yang mengulang peran .dk-kotak dengan
+     | angka yang sedikit berbeda:
+     |
+     |   .dk-sumber          .dk-kotak
+     |   ikon telanjang      ikon berpetak bertint 28x28
+     |   padding 11px 13px   padding 12px 14px
+     |   radius 12px         radius 13px
+     |   .82rem              .85rem
+     |   .dk-sumber-tombol   .dsb-tombol
+     |
+     | Perannya identik: kalimat bertint yang menerangkan keadaan, dengan satu
+     | tindakan di kanannya. Catatan di berkas itu sendiri sudah menyebut
+     | sebabnya saat ikon .dk-kotak diberi petak: "ikon telanjang di sebelah
+     | kalimat bold membuat pita ini terbaca sebagai bentuk lain, padahal
+     | perannya sama."
+     |
+     | Sesudah disatukan, terukur di daftarkan-rab-ada:
+     |   1470  kotak 673  tombol 150x44  ikon 28x28  selisih pusat ikon-tombol 0
+     |   1280  kotak 830  tombol 150x44  tinggi 70   sisa kanan tombol 1px
+     |    768  kotak 645  tombol 150x44  tinggi 89
+     |    390  kotak 277  tombol 247 melebar penuh di barisnya sendiri
+     | dan tujuh angka BERSIH di lima pratinjau x 390/768/1280.
+     */
+    $isi = berkasDaftarkanRombongan();
+
+    /*
+     | str_contains + toBeTrue, bukan toContain berpesan: toContain pada string
+     | menerima BANYAK jarum, jadi pesannya ikut dicari sebagai jarum kedua dan
+     | ujinya merah atas kalimat yang memang tidak ada di Blade. Terjadi saat
+     | penjaga ini ditulis, 24 Des 2026.
+     */
+    expect(str_contains($isi, "<div class=\"dk-kotak {{ \$terkunci ? 'is-aman' : 'is-awas' }} is-beraksi mb-0\">"))
+        ->toBeTrue('bilah sumber angka tidak memakai bentuk pita bersama');
+
+    /*
+     | Dan tombolnya ikut bentuk bersama. Diperiksa terpisah: markah pitanya
+     | bisa benar sementara tombolnya tetap memakai gaya lamanya, dan yang
+     | paling terbaca di tangkapan justru tombolnya.
+     */
+    expect(str_contains($isi, 'class="dsb-tombol is-aman"'))
+        ->toBeTrue('tombol buka kunci tidak memakai tombol bersama');
+    expect(str_contains($isi, 'class="dsb-tombol is-awas"'))
+        ->toBeTrue('tombol kembali-otomatis tidak memakai tombol bersama');
+
+    /*
+     | .dk-sumber TIDAK boleh kembali — markahnya maupun gayanya. Ditulis
+     | sebagai larangan tersendiri: menambahkan kembali satu aturan .dk-sumber
+     | di bawah tidak akan menyentuh asersi di atas.
+     */
+    expect(str_contains($isi, 'class="dk-sumber'))
+        ->toBeFalse('bentuk pita tersendiri kembali dipakai');
+    expect($isi)->not->toMatch('/^\s*\.dk-sumber[\s{,]/m', 'gaya .dk-sumber kembali ditulis');
+
+    /*
+     | mb-0: raknya row g-3. .dk-kotak membawa margin-bottom 14px untuk
+     | tumpukan di luar row; tanpa mb-0 ia menumpuk dengan gutter dan pita di
+     | bawahnya jatuh 30px, sementara pita tetangganya tetap 16px.
+     */
+    expect(str_contains($isi, 'is-beraksi mb-0'))
+        ->toBeTrue('margin bawahnya menumpuk dengan gutter row');
+});
+
+test('sumber angka disebut SEKALI — kepala seksi tidak mengulangi pitanya', function () {
+    /*
+     | Terpotret 24 Des 2026, di tangkapan yang sama. Kepala seksi 3 berbunyi
+     | "Terisi dari RAB-2612-4FXU. Per orang, bukan per rombongan.", dan pita
+     | hijau 28px di bawahnya membuka dengan "Terisi dari RAB-2612-4FXU".
+     | Kalimat yang sama persis, dua kali, bersebelahan.
+     |
+     | Yang dicabut yang di KEPALA, bukan yang di pita: pitanya membawa tombol
+     | pembuka kuncinya dan peringatan kode unik, jadi ia harus menyebut
+     | sumbernya sendiri. Keterangan kepala tidak membawa apa pun selain
+     | pengulangan itu.
+     |
+     | Tiga uji lain menuntut "Terisi dari" terbit di layar ini
+     | (OrchaRombonganAngkaSemiOtomatisTest, OrchaRombonganRabTest,
+     | OrchaRombonganHargaPublikTest) dan tetap hijau — ia terbit dari pitanya.
+     */
+    $isi = berkasDaftarkanRombongan();
+
+    expect($isi)->not->toMatch(
+        '/<span class="dsb-kartu-sub">Terisi dari/',
+        'kepala seksi mengulangi sumber angka yang sudah disebut pitanya'
+    );
+
+    /*
+     | Dan keterangannya kini SATU bentuk, tidak bercabang mengikuti terkunci
+     | atau tidak. Diperiksa dengan menghitung: dua kali berarti cabangnya
+     | kembali.
+     */
+    expect(substr_count($isi, '<span class="dsb-kartu-sub">Per orang, bukan per rombongan.</span>'))
+        ->toBe(1, 'keterangan "per orang" bercabang lagi mengikuti sumber angkanya');
+});

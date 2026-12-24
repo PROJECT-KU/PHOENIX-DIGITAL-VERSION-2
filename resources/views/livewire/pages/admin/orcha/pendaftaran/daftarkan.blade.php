@@ -97,36 +97,20 @@ Daftarkan Rombongan || lemon
            pemilih yang memang sengaja tidak ada. */
         .dk-kotak.is-aman { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
 
-        /* Bilah sumber angka uang.
+        /* Bilah sumber angka uang TIDAK punya gaya sendiri lagi.
          *
-         * Dua kolom di layar lebar, menumpuk di bawah 576px — dan tombolnya
-         * TIDAK menyusut: ia satu-satunya jalan membuka kuncinya, dan tombol
-         * yang terpotong di ponsel membuat angka RAB terbaca sebagai tidak
-         * bisa diubah sama sekali. */
-        .dk-sumber {
-            display: flex; flex-wrap: wrap; align-items: flex-start;
-            justify-content: space-between; gap: 10px 14px;
-            padding: 11px 13px; border: 1px solid #a7f3d0; border-radius: 12px;
-            background: #ecfdf5; color: #065f46; font-size: .82rem; line-height: 1.55;
-        }
-        .dk-sumber.is-manual { border-color: #fde68a; background: #fffbeb; color: #92400e; }
-        .dk-sumber-teks {
-            display: flex; align-items: flex-start; gap: 9px;
-            flex: 1 1 320px; min-width: 0;
-        }
-        .dk-sumber-teks > i.bi { font-size: .95rem; line-height: 1.55; flex-shrink: 0; }
-        .dk-sumber-teks > span { max-width: 78ch; }
-        .dk-sumber-aksi { flex: 0 0 auto; }
-        .dk-sumber-tombol {
-            display: inline-flex; align-items: center; gap: 6px;
-            min-height: 36px; padding: 0 13px;
-            border: 1px solid currentColor; border-radius: 9px;
-            background: #fff; color: inherit;
-            font-size: .8rem; font-weight: 700; white-space: nowrap; cursor: pointer;
-            transition: background-color .15s ease;
-        }
-        .dk-sumber-tombol:hover { background: rgba(255, 255, 255, .55); }
-        .dk-sumber-tombol:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+         * Ia memakai .dk-kotak.is-beraksi — bentuk yang sudah melewati
+         * belasan koreksi pemilik proyek: ikon berpetak bertint, tombol
+         * berjangkar kanan dan sebaris dengan kalimatnya, turun melebar penuh
+         * di bawah 576px. Yang dulu ditulis di sini mengulang semuanya dengan
+         * angka yang sedikit berbeda (padding 11/13 vs 12/14, radius 12 vs
+         * 13, huruf .82 vs .85rem, dan tombolnya sendiri), jadi satu peran
+         * tergambar dua rupa.
+         *
+         * Yang hilang bersama gaya lamanya, dan itu disengaja: aturan
+         * "tombolnya TIDAK menyusut". Tombol .dsb-tombol memang tidak
+         * menyusut, dan di bawah 576px ia turun ke barisnya sendiri melebar
+         * penuh — bentuk yang sudah dipakai pita lain dan terukur. */
 
         /* Kotak uang yang terkunci: terbaca terkunci, tetap terbaca ISINYA.
          *
@@ -2985,18 +2969,23 @@ Daftarkan Rombongan || lemon
                                      sudah dibaca pelanggan. "Rundingan" di atas harga yang
                                      sudah tayang mengundang admin mengubahnya. --}}
                                 <h2 class="dsb-kartu-judul">{{ $this->judulHarga() }}</h2>
-                                {{-- Keterangannya BERGANTI mengikuti sumber angkanya.
+                                {{-- Keterangannya TIDAK lagi berganti mengikuti sumber angkanya.
 
-                                     Isian yang mati tanpa penjelasan terbaca sebagai
-                                     layar yang rusak, dan yang membacanya menekannya
-                                     berulang kali sebelum menyerah. --}}
-                                @if ($this->angkaTerkunci())
-                                    <span class="dsb-kartu-sub">Terisi dari
-                                    <strong>{{ $this->sumberAngkaLabel() }}</strong>. Per orang, bukan per
-                                    rombongan.</span>
-                                @else
-                                    <span class="dsb-kartu-sub">Per orang, bukan per rombongan.</span>
-                                @endif
+                                     Dulu ia berbunyi "Terisi dari RAB-2612-4FXU. Per orang,
+                                     bukan per rombongan." — dan pita hijau tepat di bawahnya
+                                     membuka dengan kalimat yang sama persis, "Terisi dari
+                                     RAB-2612-4FXU". Dua baris sama bersebelahan, terpotret
+                                     24 Des 2026 saat pemilik proyek melaporkan "tampilan nya
+                                     masih kurang rapi, menarik dan clean".
+
+                                     Yang dicabut yang DI SINI, bukan yang di pita: pitanya
+                                     membawa tombol pembuka kuncinya dan peringatan kode unik,
+                                     jadi ia harus menyebut sumbernya sendiri. Keterangan ini
+                                     tidak membawa apa-apa selain pengulangan.
+
+                                     Yang dijaga ketiga uji yang menuntut "Terisi dari" tetap
+                                     terbit — ia memang masih terbit, dari pitanya. --}}
+                                <span class="dsb-kartu-sub">Per orang, bukan per rombongan.</span>
                             </div>
                         </div>
                     </div>
@@ -3026,45 +3015,66 @@ Daftarkan Rombongan || lemon
                              dan layar ini mengikutinya — bukan memintanya diketik ulang. --}}
                         @if ($angkaOto['sumber'] !== null || $angkaManual)
                             <div class="col-12">
-                                <div class="dk-sumber {{ $terkunci ? '' : 'is-manual' }}">
-                                    <div class="dk-sumber-teks">
-                                        <i class="bi bi-{{ $terkunci ? 'lock-fill' : 'pencil-fill' }}"></i>
-                                        <span>
-                                            @if ($terkunci)
-                                                <strong>Terisi dari {{ $this->sumberAngkaLabel() }}</strong>
-                                                — yang salah dibetulkan di sana, bukan di sini.
-                                            @else
-                                                <strong>Diubah manual</strong> — ketiga angka di bawah tidak
-                                                lagi mengikuti
-                                                {{ $angkaOto['sumber'] !== null ? $this->sumberAngkaLabel() : 'RAB mana pun' }}.
-                                            @endif
-                                            {{-- Angkanya DIPERIKSA ke sumbernya, bukan dikira:
-                                                 PembayaranDoku::kodeUnikAcak() mengembalikan
-                                                 random_int(500, 1500), dan MulaiPembayaranDoku
-                                                 menjumlahkannya ke pokok — $nominal = $pokok +
-                                                 $kodeUnik. Jadi "kode unik tiga angka di belakang
-                                                 nominalnya" salah dua kali: 1.500 empat angka, dan
-                                                 ia DITAMBAHKAN ke nominalnya, bukan ditempel di
-                                                 belakangnya. Admin yang membaca kalimat lama lalu
-                                                 melihat tagihan Rp 2.501.213 akan mengira harganya
-                                                 yang salah. --}}
-                                            Saat membayar nominalnya bertambah
-                                            <strong>Rp 500 – Rp 1.500</strong> sebagai penanda, bukan biaya.
-                                        </span>
-                                    </div>
+                                {{-- Bentuknya SAMA dengan pita bertint lain di layar ini,
+                                     dan itu bukan kerapian belaka.
 
-                                    <div class="dk-sumber-aksi">
+                                     Bilah ini dulu punya bentuknya sendiri: ikon telanjang di
+                                     tepi kalimat, padding 11/13, radius 12, huruf .82rem, dan
+                                     tombolnya sendiri (.dk-sumber-tombol). Pita bertint lain —
+                                     yang sudah melewati belasan koreksi pemilik proyek — memakai
+                                     ikon berpetak bertint, padding 12/14, radius 13, huruf
+                                     .85rem, dan .dsb-tombol. Perannya identik: kalimat bertint
+                                     yang menerangkan keadaan, dengan satu tindakan di kanannya.
+
+                                     Dua bentuk untuk satu peran membuat yang satu terbaca
+                                     sebagai komponen lain yang entah kenapa mirip — sebab yang
+                                     persis sama sudah tercatat saat ikon pita diberi petak.
+                                     Dilaporkan pemilik proyek 24 Des 2026: "tampilan nya masih
+                                     kurang rapi, menarik dan clean", dan ukurannya memang bersih
+                                     (sisaLuar 0) — yang kurang keseragamannya, bukan lebarnya. --}}
+                                {{-- mb-0: raknya row g-3, dan jarak antar-pitanya datang dari gutter itu.
+                                     .dk-kotak membawa margin-bottom: 14px untuk tumpukan di
+                                     luar row; dibiarkan di sini ia menumpuk dengan gutter dan
+                                     pita di bawahnya jatuh 30px — pita tetangganya sudah
+                                     memakai mb-0 dengan sebab yang sama. --}}
+                                <div class="dk-kotak {{ $terkunci ? 'is-aman' : 'is-awas' }} is-beraksi mb-0">
+                                    <i class="bi bi-{{ $terkunci ? 'lock-fill' : 'pencil-fill' }}"></i>
+                                    <span>
                                         @if ($terkunci)
-                                            <button type="button" wire:click="ubahAngkaManual" class="dk-sumber-tombol">
-                                                <i class="bi bi-pencil"></i> Ubah manual
-                                            </button>
-                                        @elseif ($angkaOto['sumber'] !== null)
-                                            <button type="button" wire:click="pakaiAngkaOtomatis" class="dk-sumber-tombol">
-                                                <i class="bi bi-arrow-counterclockwise"></i>
-                                                Ikuti {{ $angkaOto['kode'] ?: 'harga paket' }} lagi
-                                            </button>
+                                            <strong>Terisi dari {{ $this->sumberAngkaLabel() }}</strong>
+                                            — yang salah dibetulkan di sana, bukan di sini.
+                                        @else
+                                            <strong>Diubah manual</strong> — ketiga angka di bawah tidak
+                                            lagi mengikuti
+                                            {{ $angkaOto['sumber'] !== null ? $this->sumberAngkaLabel() : 'RAB mana pun' }}.
                                         @endif
-                                    </div>
+                                        {{-- Angkanya DIPERIKSA ke sumbernya, bukan dikira:
+                                             PembayaranDoku::kodeUnikAcak() mengembalikan
+                                             random_int(500, 1500), dan MulaiPembayaranDoku
+                                             menjumlahkannya ke pokok — $nominal = $pokok +
+                                             $kodeUnik. Jadi "kode unik tiga angka di belakang
+                                             nominalnya" salah dua kali: 1.500 empat angka, dan
+                                             ia DITAMBAHKAN ke nominalnya, bukan ditempel di
+                                             belakangnya. Admin yang membaca kalimat lama lalu
+                                             melihat tagihan Rp 2.501.213 akan mengira harganya
+                                             yang salah. --}}
+                                        Saat membayar nominalnya bertambah
+                                        <strong>Rp 500 – Rp 1.500</strong> sebagai penanda, bukan biaya.
+                                    </span>
+
+                                    @if ($terkunci)
+                                        <button type="button" wire:click="ubahAngkaManual"
+                                            class="dsb-tombol is-aman">
+                                            <i class="bi bi-pencil"></i>
+                                            <span>Ubah manual</span>
+                                        </button>
+                                    @elseif ($angkaOto['sumber'] !== null)
+                                        <button type="button" wire:click="pakaiAngkaOtomatis"
+                                            class="dsb-tombol is-awas">
+                                            <i class="bi bi-arrow-counterclockwise"></i>
+                                            <span>Ikuti {{ $angkaOto['kode'] ?: 'harga paket' }} lagi</span>
+                                        </button>
+                                    @endif
                                 </div>
                             </div>
                         @endif

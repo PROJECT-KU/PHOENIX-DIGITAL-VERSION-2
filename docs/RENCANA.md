@@ -3823,3 +3823,107 @@ bahwa markahnya memang ketemu. Keluarga jebakan yang sama dengan
 
 `OrchaDaftarkanTataLetakTest` 6 uji / 48 asersi. Suite penuh **4229 lulus, 7
 merah** (patokan `Auth\*`); `pint` 1041 PASS.
+
+## Bilah sumber angka ikut bentuk pita bersama — dan sumbernya berhenti disebut dua kali (24 Des 2026)
+
+Keluhan pemilik proyek atas tangkapan pita hijau "**Terisi dari harga paket
+tanggal 11 – 12 Januari 2027** — yang salah dibetulkan di sana, bukan di sini.
+Saat membayar nominalnya bertambah **Rp 500 – Rp 1.500** sebagai penanda, bukan
+biaya." berikut tombol **Ubah manual**:
+
+> tampilan nya masih kurang rapi, menarik dan clean
+
+**Yang kurang BUKAN lebarnya, dan itu diukur dulu sebelum apa pun disentuh.**
+Putaran sebelumnya baru saja membuat `.dk-kotak` mengisi lajurnya, dan bilah ini
+memang sudah bersih: `sisaLuar` 0 di 1470/1280/768/390. Kalau perbaikannya
+dimulai dari dugaan "masih ada ruang kosong", yang berubah lebarnya — dan
+keluhannya kembali putaran berikutnya.
+
+### Yang sebenarnya salah: satu peran, dua rupa
+
+Bilah ini punya gaya sendiri, `.dk-sumber`, yang mengulang peran `.dk-kotak`
+dengan angka yang sedikit berbeda di tiap barisnya:
+
+| | `.dk-sumber` (lama) | `.dk-kotak` (bersama) |
+|---|---|---|
+| ikon | telanjang di tepi kalimat | berpetak bertint 28×28 |
+| padding | 11px 13px | 12px 14px |
+| radius | 12px | 13px |
+| huruf | .82rem | .85rem |
+| tombol | `.dk-sumber-tombol` | `.dsb-tombol` |
+
+Perannya identik: kalimat bertint yang menerangkan keadaan, dengan satu tindakan
+di kanannya. Sebabnya bahkan sudah tertulis di berkas yang sama, saat ikon
+`.dk-kotak` diberi petak: *"ikon telanjang di sebelah kalimat bold membuat pita
+ini terbaca sebagai bentuk lain, padahal perannya sama."* Catatan itu ada, dan
+bilah ini tetap luput — karena ia gaya terpisah, jadi perbaikan pita tidak
+pernah menyentuhnya.
+
+Sembilan aturan `.dk-sumber*` dihapus; markahnya jadi
+`.dk-kotak is-aman|is-awas is-beraksi mb-0` dengan `.dsb-tombol is-aman|is-awas`.
+Yang hilang bersama gaya lamanya, dan itu disengaja: aturan "tombolnya TIDAK
+menyusut". `.dsb-tombol` memang tidak menyusut, dan di bawah 576px ia turun ke
+barisnya sendiri melebar penuh — bentuk yang sudah terukur di pita lain.
+
+**`mb-0` bukan hiasan.** Raknya `row g-3`, dan `.dk-kotak` membawa
+`margin-bottom: 14px` untuk tumpukan di luar row. Tanpa `mb-0` margin itu
+menumpuk dengan gutter dan pita di bawahnya jatuh 30px sementara tetangganya
+16px. Pita tetangga di kartu yang sama sudah memakai `mb-0` dengan sebab persis
+sama.
+
+Terukur sesudahnya, di `daftarkan-rab-ada`:
+
+| lebar | kotak | tombol | ikon | selisih pusat ikon–tombol | sisa kanan tombol |
+|---|---|---|---|---|---|
+| 1470 | 673 | 150×44 | 28×28 | 0 | 1px |
+| 1280 | 830 | 150×44 | 28×28 | 0 | 1px |
+| 768 | 645 | 150×44 | 28×28 | 0 | 1px |
+| 390 | 277 | 247 melebar penuh di barisnya sendiri | 28×28 | — | — |
+
+`sisaLuar` 8px di tiap lebar, dan itu BUKAN lubang: `lajurPadKiri`/`Kanan` juga
+8px — persis gutter `row g-3`, sama dengan tiap pita tetangganya. Probe yang
+melaporkan angka itu sengaja ikut mengembalikan padding lajurnya, supaya angka
+yang sah tidak terbaca sebagai cacat di putaran berikutnya.
+
+### Cacat kedua yang baru terlihat SESUDAH potretnya dibuka
+
+Tujuh angka BERSIH 15× (lima pratinjau × 390/768/1280) — dan potretnya tetap
+memperlihatkan sesuatu yang tidak tersentuh ketujuh angka itu. Kepala seksi 3
+berbunyi:
+
+> Terisi dari **RAB-2612-4FXU**. Per orang, bukan per rombongan.
+
+dan pita hijau 28px di bawahnya membuka dengan **Terisi dari RAB-2612-4FXU**.
+Kalimat yang sama persis, dua kali, bersebelahan.
+
+Yang dicabut yang di KEPALA, bukan yang di pita: pitanya membawa tombol pembuka
+kuncinya dan peringatan kode unik, jadi ia harus menyebut sumbernya sendiri.
+Keterangan kepala tidak membawa apa pun selain pengulangan. Tiga uji yang
+menuntut "Terisi dari" terbit di layar ini (`OrchaRombonganAngkaSemiOtomatisTest`,
+`OrchaRombonganRabTest`, `OrchaRombonganHargaPublikTest`) tetap hijau — ia
+memang masih terbit, dari pitanya.
+
+### Mutasi
+
+| Mutasi | Hasil |
+|---|---|
+| markah dikembalikan ke `.dk-sumber` | merah |
+| tombol dikembalikan ke `.dk-sumber-tombol` | merah |
+| `mb-0` dicabut | merah |
+| kepala seksi mengulang sumbernya lagi | merah |
+
+### Pelajaran alat: `toContain` pada string TIDAK menerima pesan
+
+Penjaga baru ini merah saat pertama ditulis, atas markah yang sebenarnya ada.
+Sebabnya `expect($isi)->toContain($jarum, 'pesan galat')` — pada string,
+`toContain` menerima BANYAK jarum, jadi pesannya ikut dicari sebagai jarum kedua.
+Ujinya merah atas kalimat yang memang tidak pernah ada di Blade, dan galatnya
+menunjuk baris yang benar dengan sebab yang salah. Bentuk yang benar kalau
+pesannya perlu: `expect(str_contains(…))->toBeTrue('pesan')`.
+
+### Yang diukur
+
+- `vendor/bin/pint` — 1041 PASS.
+- Suite lemon — **4232 lulus, 7 merah** (tujuh patokan `Auth\*`, tidak ada
+  tambahan; `KopPdfBerulangTest` hijau pada jalan ini).
+- Tujuh angka — **15× BERSIH**, dan PNG 1280 serta 390 dibuka dan dilihat.
