@@ -54,6 +54,74 @@ Bantu Bayar Pendaftaran || lemon
         .pb-bantu-halaman .pb-tagihan-lama > i.bi { flex: 0 0 auto; margin-top: .1em; }
         .pb-bantu-halaman .pb-tagihan-lama > span { min-width: 0; }
 
+        /* Kalimat di bawah kotak "Yang ditagih" jadi PITA berikon.
+
+           Diminta pemilik proyek 24 Des 2026 atas tangkapan barisnya:
+           "tampilkan alert nya yang menarik". Yang dibaca di situ jawaban
+           atas pertanyaan terpenting halaman ini — berapa yang akan
+           ditagihkan — dan sebelum ini ia abu-abu setipis keterangan isian,
+           sebaris penuh tanpa batas kiri, persis seperti catatan kaki yang
+           boleh dilewati. Admin yang membacakannya lewat telepon tidak punya
+           satu pun tanda di mana angkanya berada.
+
+           Tiga rupa, karena tiga keadaan yang berbeda — dan menyamakannya
+           membuat "belum bisa dicicil" terbaca sama tenangnya dengan angka
+           yang sudah pasti.
+
+           Disaring .sw-ditagih-ket.pb-pita (0,3,0), bukan .pb-pita saja:
+           aturan bersamanya di partials/bayar-gaya berspesifisitas 0,2,0 DAN
+           ditulis SESUDAH blok ini di markah, jadi yang sederajat kalah. */
+        .pb-bantu-halaman .sw-ditagih-ket.pb-pita {
+            display: flex; align-items: flex-start; gap: 9px;
+            /* Selebar ISINYA, bukan selebar kartu — bentuk yang sama dengan
+               pil keterangan di layar Daftarkan Rombongan (.dk-ket), yang
+               sudah melewati koreksi pemilik proyek. Pita selebar kartu untuk
+               kalimat sependek ini menyisakan ratusan piksel tint kosong di
+               kanannya, dan tint kosong terbaca sebagai lubang berwarna. */
+            width: fit-content; max-width: 100%;
+            padding: 10px 13px; border-radius: 12px;
+            border: 1px solid transparent;
+            font-size: .82rem; line-height: 1.55;
+        }
+        .pb-bantu-halaman .sw-ditagih-ket.pb-pita > i.bi {
+            flex: 0 0 auto; font-size: .95rem; margin-top: .06em;
+        }
+        .pb-bantu-halaman .sw-ditagih-ket.pb-pita > span { min-width: 0; }
+        /* Angka uang TIDAK boleh patah dua baris: yang membacanya menduga
+           digit yang berpindah baris, lalu menyebutkannya lewat telepon. */
+        .pb-bantu-halaman .sw-ditagih-ket.pb-pita strong {
+            font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap;
+        }
+
+        /* Jawabannya: angkanya sudah pasti. Biru, serumpun dengan kartu
+           nominal di sebelahnya — keduanya menyebut angka yang sama. */
+        .pb-bantu-halaman .sw-ditagih-ket.pb-pita.is-angka {
+            border-color: #bae6fd; background: #f0f9ff; color: #075985;
+        }
+        .pb-bantu-halaman .sw-ditagih-ket.pb-pita.is-angka > i.bi { color: #0284c7; }
+        .pb-bantu-halaman .sw-ditagih-ket.pb-pita.is-angka strong { color: #0c4a6e; }
+
+        /* Belum bisa dijawab karena admin belum mengisi — netral, bukan
+           peringatan: tidak ada yang salah, cuma belum diketik.
+
+           Tintanya #475569, bukan --dsb-redup. Redup di atas tint INI
+           sebenarnya lolos tipis (4,62:1 terukur), tetapi tint yang sedikit
+           lebih gelap sudah menjatuhkannya — #6b7280 di atas #f1f5f9 cuma
+           4,41:1 — dan ini teks terkecil di kartunya. 7,24:1 tidak
+           bergantung pada satu digit latar yang bisa berubah besok. */
+        .pb-bantu-halaman .sw-ditagih-ket.pb-pita.is-isi {
+            border-color: var(--dsb-tepi); background: #f8fafc; color: #475569;
+        }
+        .pb-bantu-halaman .sw-ditagih-ket.pb-pita.is-isi > i.bi { color: #64748b; }
+
+        /* Menahan: aturan Orcha, atau Orcha yang tidak menjawab. Kuning
+           sama dengan pita "tagihan yang sudah dibuat" di bawah — keduanya
+           menahan sebuah perbuatan, bukan sekadar memberi tahu. */
+        .pb-bantu-halaman .sw-ditagih-ket.pb-pita.is-tahan {
+            border-color: #fde68a; background: #fffbeb; color: #92400e;
+        }
+        .pb-bantu-halaman .sw-ditagih-ket.pb-pita.is-tahan > i.bi { color: #b45309; }
+
         @media (max-width: 575.98px) {
             .pb-bantu-halaman .sw-kaki-aksi { width: 100%; margin-left: 0; }
             .pb-bantu-halaman .sw-kaki-aksi > .dsb-tombol { flex: 1 1 auto; justify-content: center; }
@@ -200,15 +268,21 @@ Bantu Bayar Pendaftaran || lemon
                          SEBELUM menyebutkannya — sesudah tagihannya terbit,
                          angkanya tidak bisa ditarik lagi. --}}
                     @if ($this->nominalDitagih())
-                        <p class="sw-ditagih-ket">
-                            Yang akan ditagihkan <strong>{{ $this->nominalDitagih() }}</strong>,
-                            ditambah kode unik dari Orcha.
+                        <p class="sw-ditagih-ket pb-pita is-angka">
+                            <i class="bi bi-cash-stack"></i>
+                            <span>
+                                Yang akan ditagihkan <strong>{{ $this->nominalDitagih() }}</strong>,
+                                ditambah kode unik dari Orcha.
+                            </span>
                         </p>
                     @elseif ($bantuJenis === 'sebagian')
                         {{-- "—", bukan "Rp 0": nol yang tercetak sebagai uang
                              terbaca sebagai tagihan nol rupiah sekaligus sebagai
                              kegagalan hitung. Yang benar menyuruh mengisinya. --}}
-                        <p class="sw-ditagih-ket">Isi dulu berapa yang ditagih — angkanya muncul di sini.</p>
+                        <p class="sw-ditagih-ket pb-pita is-isi">
+                            <i class="bi bi-pencil-square"></i>
+                            <span>Isi dulu berapa yang ditagih — angkanya muncul di sini.</span>
+                        </p>
                     @endif
 
                     @if ($cicilan['gagal'] ?? false)
@@ -217,14 +291,20 @@ Bantu Bayar Pendaftaran || lemon
                              kalimat ini pilihan "Cicilan" lenyap tanpa sebab,
                              dan admin menyimpulkan pendaftarannya memang tidak
                              bisa dicicil. --}}
-                        <p class="sw-ditagih-ket">
-                            Pilihan cicilan belum bisa ditampilkan — Orcha tidak menjawab
-                            saat halaman ini dibuka. Muat ulang halamannya untuk mencoba lagi.
+                        <p class="sw-ditagih-ket pb-pita is-tahan">
+                            <i class="bi bi-wifi-off"></i>
+                            <span>
+                                Pilihan cicilan belum bisa ditampilkan — Orcha tidak menjawab
+                                saat halaman ini dibuka. Muat ulang halamannya untuk mencoba lagi.
+                            </span>
                         </p>
                     @elseif (! ($cicilan['boleh_diangsur'] ?? false) && ! ($cicilan['rencana'] ?? null) && ($cicilan['alasan'] ?? null))
                         {{-- Alasannya disebut, bukan disembunyikan: pemesan di
                              telepon baru saja menanyakannya. --}}
-                        <p class="sw-ditagih-ket">Belum bisa dicicil — {{ $cicilan['alasan'] }}</p>
+                        <p class="sw-ditagih-ket pb-pita is-tahan">
+                            <i class="bi bi-info-circle"></i>
+                            <span>Belum bisa dicicil — {{ $cicilan['alasan'] }}</span>
+                        </p>
                     @endif
                   </div>
                 </div>

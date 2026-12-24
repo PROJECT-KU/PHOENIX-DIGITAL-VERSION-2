@@ -4951,3 +4951,59 @@ salinannya selama sumbernya tidak dijaga.
 Orcha 2443 passed. Tujuh angka kerapian untuk lima pratinjau di 390/768/1280:
 **15 BERSIH, 0 TIDAK SAH**, termasuk `pendaftaran-bb-cicilan` yang memuat
 panel rencana berikut jadwal empat terminnya.
+
+## "tampilkan alert nya yang menarik" — kalimat jawabannya jadi pita
+
+Pemilik proyek, 24 Des 2026, atas tangkapan baris "Yang akan ditagihkan
+Rp 1.822.500, ditambah kode unik dari Orcha."
+
+Yang dibaca di baris itu jawaban atas pertanyaan terpenting halaman ini.
+Sebelum ini ia memakai gaya bersama `.sw-ditagih-ket`: abu-abu setipis
+keterangan isian, sebaris penuh tanpa batas kiri — persis rupa catatan kaki
+yang boleh dilewati. Admin yang membacakan angkanya lewat telepon tidak punya
+satu pun tanda di mana angkanya berada.
+
+Sekarang pita berikon, dan **tiga rupa untuk tiga keadaan** — menyamakannya
+membuat "belum bisa dicicil" terbaca setenang angka yang sudah pasti:
+
+| Keadaan | Rupa | Ikon |
+|---|---|---|
+| angkanya sudah pasti | biru `#f0f9ff` / `#075985` | `bi-cash-stack` |
+| admin belum mengisi | netral `#f8fafc` / `#475569` | `bi-pencil-square` |
+| Orcha menahan atau tidak menjawab | kuning `#fffbeb` / `#92400e` | `bi-info-circle`, `bi-wifi-off` |
+
+Tiga hal yang menentukan, semuanya lahir dari cacat yang sudah tercatat di
+berkas ini:
+
+1. **Disaring `.sw-ditagih-ket.pb-pita` (0,3,0), bukan `.pb-pita` saja.**
+   Aturan bersamanya di `partials/bayar-gaya` berspesifisitas 0,2,0 DAN
+   ditulis SESUDAH blok gaya halaman di markah — yang sederajat kalah, jadi
+   pitanya akan kembali abu-abu tanpa satu baris pun berubah di berkasnya.
+2. **`white-space: nowrap` pada angkanya.** Angka uang yang patah dua baris
+   dibaca sebagai dua angka oleh yang menyebutkannya lewat telepon.
+3. **`width: fit-content`.** Pita selebar kartu untuk kalimat sependek ini
+   menyisakan ratusan piksel tint kosong di kanannya, dan tint kosong terbaca
+   sebagai lubang BERWARNA. Bentuknya sama dengan `.dk-ket` di layar
+   Daftarkan Rombongan, yang sudah melewati koreksi.
+
+Kontrasnya DIHITUNG, bukan dikira: 7,09 / 7,24 / 6,84 : 1. Penjaganya lebih
+dulu menegaskan rumusnya benar dengan memeriksa pasangan yang sudah diketahui
+gagal (`#6b7280` di atas `#f1f5f9` = 4,41:1). Percobaan pertama memakai
+pasangan yang ternyata LOLOS (4,62:1) dan ujinya merah — rumusnya benar,
+pasangan buktinya yang salah pilih.
+
+### Mutasi yang dijalankan
+
+| Mutasi | Hasil |
+|---|---|
+| pita kembali jadi teks telanjang | merah (2 uji) |
+| pelingkupnya diturunkan, gaya bersamanya menang | merah |
+| angka uang boleh patah dua baris | merah |
+| keadaan "belum diisi" disamakan dengan yang sudah pasti | merah |
+| ikonnya dicabut | merah |
+
+### Terukur
+
+`OrchaBantuBayarTest` 48/48 (tiga uji pita baru). Tujuh angka kerapian untuk
+lima pratinjau di 390/768/1280: **15 BERSIH, 0 TIDAK SAH**, diukur dua kali —
+sebelum dan sesudah pitanya dibuat selebar isinya.

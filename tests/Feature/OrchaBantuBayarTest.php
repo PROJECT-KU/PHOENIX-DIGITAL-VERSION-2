@@ -1268,3 +1268,130 @@ test('membatalkan rencananya mengembalikan yang ditagih ke saran Orcha', functio
         ->assertSet('cicilanTermin', 0)
         ->assertSet('bantuJenis', 'dp');
 });
+
+/*
+|--------------------------------------------------------------------------
+| Kalimat di bawah kotak "Yang ditagih" — pita, bukan catatan kaki
+|--------------------------------------------------------------------------
+|
+| "tampilkan alert nya yang menarik" (pemilik proyek, 24 Des 2026), atas
+| tangkapan baris "Yang akan ditagihkan Rp 1.822.500, ditambah kode unik dari
+| Orcha."
+|
+| Yang dibaca di baris itu jawaban atas pertanyaan terpenting halaman ini, dan
+| sebelum ini ia abu-abu setipis keterangan isian, tanpa batas kiri — persis
+| rupa catatan kaki yang boleh dilewati.
+*/
+
+test('kalimat "Yang akan ditagihkan" berbentuk pita berikon, bukan teks telanjang', function () {
+    $html = Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->set('bantuJenis', 'pelunasan')
+        ->html();
+
+    expect($html)->toContain('class="sw-ditagih-ket pb-pita is-angka"');
+    expect($html)->toContain('bi-cash-stack');
+
+    /*
+     | Disaring .sw-ditagih-ket.pb-pita, bukan .pb-pita saja.
+     |
+     | Aturan bersamanya di partials/bayar-gaya berspesifisitas 0,2,0 DAN
+     | ditulis SESUDAH blok gaya halaman ini di markah — yang sederajat kalah,
+     | jadi pitanya akan kembali abu-abu tanpa ada satu pun yang berubah di
+     | berkas ini. Jebakan yang sama sudah tercatat: kueri media tidak
+     | menambah spesifisitas, letak bloknya yang menentukan.
+     */
+    expect($html)->toMatch('/\.pb-bantu-halaman \.sw-ditagih-ket\.pb-pita \{[^}]*display: flex/');
+
+    /*
+     | Selebar ISINYA. Pita selebar kartu untuk kalimat sependek ini
+     | menyisakan ratusan piksel tint kosong di kanannya, dan tint kosong
+     | terbaca sebagai lubang berwarna — persis keluhan yang berulang di repo
+     | ini ("pastikan tidak ada space kosong"). Bentuknya sama dengan .dk-ket
+     | di layar Daftarkan Rombongan, yang sudah melewati koreksi.
+     */
+    expect($html)->toMatch('/\.pb-bantu-halaman \.sw-ditagih-ket\.pb-pita \{[^}]*width: fit-content/');
+
+    // Angka uang tidak boleh patah dua baris: yang membacanya menduga digit
+    // yang berpindah baris, lalu menyebutkannya lewat telepon.
+    expect($html)->toMatch('/\.pb-bantu-halaman \.sw-ditagih-ket\.pb-pita strong \{[^}]*white-space: nowrap/');
+});
+
+test('tiga keadaannya berbeda rupa — yang menahan tidak setenang yang sudah pasti', function () {
+    /*
+     | Menyamakan ketiganya membuat "belum bisa dicicil" terbaca sama
+     | tenangnya dengan angka yang sudah pasti, dan admin melewatinya.
+     */
+    $angka = Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->set('bantuJenis', 'pelunasan')
+        ->html();
+
+    $isi = Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->set('bantuJenis', 'sebagian')
+        ->set('bantuNominal', '')
+        ->html();
+
+    config()->set('uji.bantu.angsuran', [
+        'boleh_diangsur' => false, 'lunas' => false, 'pilihan' => [], 'rencana' => null,
+        'alasan' => 'keberangkatannya kurang dari 14 hari lagi',
+    ]);
+
+    $tahan = Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->html();
+
+    expect($angka)->toContain('pb-pita is-angka')->not->toContain('pb-pita is-isi');
+    expect($isi)->toContain('pb-pita is-isi')->not->toContain('pb-pita is-angka');
+    expect($tahan)->toContain('pb-pita is-tahan');
+
+    // Dan ketiganya memang bertint berbeda, bukan cuma bernama berbeda.
+    foreach ([
+        ['is-angka', '#f0f9ff'],
+        ['is-isi', '#f8fafc'],
+        ['is-tahan', '#fffbeb'],
+    ] as [$rupa, $latar]) {
+        expect($angka)->toMatch(
+            '/\.pb-bantu-halaman \.sw-ditagih-ket\.pb-pita\.'.$rupa.' \{[^}]*background: '.$latar.'/'
+        );
+    }
+});
+
+test('tinta ketiga pita lolos ambang kontras di atas tintnya sendiri', function () {
+    /*
+     | Dihitung, bukan dikira. Tint membuat latarnya lebih gelap daripada
+     | putih, jadi warna tinta yang cukup di atas kartu putih belum tentu
+     | cukup di atas pitanya — dan ini teks TERKECIL di kartu itu.
+     */
+    $luminansi = function (string $hex): float {
+        $kanal = array_map(function (string $dua): float {
+            $v = hexdec($dua) / 255;
+
+            return $v <= 0.03928 ? $v / 12.92 : (($v + 0.055) / 1.055) ** 2.4;
+        }, str_split(ltrim($hex, '#'), 2));
+
+        return 0.2126 * $kanal[0] + 0.7152 * $kanal[1] + 0.0722 * $kanal[2];
+    };
+
+    $rasio = function (string $a, string $b) use ($luminansi): float {
+        $x = $luminansi($a);
+        $y = $luminansi($b);
+
+        return (max($x, $y) + 0.05) / (min($x, $y) + 0.05);
+    };
+
+    // Rumusnya dibuktikan DULU dengan pasangan yang sudah diketahui gagal;
+    // tanpa ini, rumus yang salah arah akan meluluskan semua pasangan.
+    // #6b7280 di atas #f1f5f9 = 4,41:1 — terukur, dan sudah tercatat.
+    expect($rasio('#6b7280', '#f1f5f9'))->toBeLessThan(4.5);
+
+    foreach ([
+        ['#075985', '#f0f9ff'],
+        ['#475569', '#f8fafc'],
+        ['#92400e', '#fffbeb'],
+    ] as [$tinta, $latar]) {
+        expect($rasio($tinta, $latar))->toBeGreaterThanOrEqual(4.5,
+            $tinta.' di atas '.$latar.' cuma '.round($rasio($tinta, $latar), 2).':1');
+    }
+});
