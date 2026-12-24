@@ -5116,3 +5116,94 @@ ikonnya. Ketujuh angka melaporkan BERSIH untuk kedua bentuk.
 390/768/1280: **15 BERSIH, 0 TIDAK SAH** — diukur dua kali, sebelum dan
 sesudah ikonnya dikembalikan sebaris. Diperiksa mata di 1280 (satu baris,
 fakta kedua rata kanan) dan di 390 (bertumpuk, ikon sebaris dengan kalimat).
+
+## Uang yang sudah masuk dicatat di halaman Bantu Bayar juga
+
+"sekarang untuk bantu bayar yang di bantu admin baik transfer maupun doku
+masuk ke bukti pembayaran" (pemilik proyek, 24 Des 2026).
+
+Yang diperiksa lebih dulu, bukan diduga: jalur **DOKU sudah tercatat sendiri**.
+Orcha menuliskan pembayarannya begitu pemesan menyelesaikannya, dengan
+`kanal = 'doku'`, dan barisnya memang sudah muncul di kartu Pembayaran halaman
+rincian. Yang kurang **cuma jalur transfer** — halaman Bantu Bayar berakhir di
+kalimat "Uang yang masuk dicatat di halaman rinciannya", dan halaman rincian
+itu halaman terpanjang di lemon. Yang terjadi berikutnya bukan admin berpindah
+halaman, melainkan pembayarannya tidak dicatat sama sekali.
+
+Permintaan yang sama persis sudah pernah datang untuk sewa (22 Des) dan
+dijawab dengan kartu "Uangnya sudah masuk?" + borang yang sama. Bentuknya
+disalin dari sana.
+
+### Satu sumber, dua layar — dan bukan demi menghemat baris
+
+Borangnya menanyakan **enam hal tentang UANG**. Dua salinan yang menyimpang
+satu medan saja berarti pembayaran tercatat berbeda tergantung dari layar mana
+admin membukanya, dan yang menemukannya bukan uji melainkan selisih di laporan
+keuangan berbulan-bulan kemudian. Jadi:
+
+- PHP → trait `MencatatPembayaranPendaftaran` (kembaran `MencatatPembayaranSewa`),
+  diekstraksi dari `OrchaPendaftaranDetail`; salinan lamanya benar-benar dicabut.
+- Blade → `pendaftaran/partials/catat-bayar.blade.php`, di-`@include` dua layar.
+- `WithFileUploads` sengaja TIDAK di-`use` dari dalam trait: trait yang diam-diam
+  membawa trait Livewire lain membuat daftar `use` di kepala komponen berhenti
+  menceritakan apa yang menempel padanya.
+
+Kartunya ditaruh **di luar cabang "ada jalur bayar"**: pada keadaan paling repot
+— rekening belum disetel DAN DOKU mati — mencatat uang yang sudah masuk justru
+satu-satunya hal yang masih bisa dikerjakan dari halaman ini.
+
+### Cacat yang ketahuan dari PNG, bukan dari tujuh angka
+
+Kartunya terpasang SESUDAH `</div>` yang menutup `.dsb pb-bantu-halaman`, jadi
+ia jadi saudara pembungkusnya, bukan anaknya. Yang hilang di luar sana bukan
+jarak melainkan **tetapan warnanya**: `--dsb-tepi` menempel pada `.dsb`, dan
+tanpa tetapan itu `border: 1px solid var(--dsb-tepi)` menjadi deklarasi yang
+tidak sah SELURUHNYA — hasilnya bukan garis abu-abu muda, melainkan `0px none`.
+Keenam isian borang uang kehilangan kotaknya; yang tersisa teks mengambang.
+
+Terukur lewat `getComputedStyle`, bukan dikira: `0px none rgb(96,112,128)`
+sebelum, `1px solid rgb(233,237,243)` sesudah. **Ketujuh angka melaporkan
+BERSIH untuk bentuk yang rusak itu** — tidak ada yang menggulir, tidak ada yang
+tertimpa, tidak ada yang kosong. Penjaganya sekarang menghitung `<div>` yang
+dibuka dan ditutup dari tag pembuka pembungkusnya sampai seimbang, lalu menuntut
+kartunya ada di dalam potongan itu.
+
+### Penjaga yang lolos hampa — kejadian KEEMPAT dalam sesi ini
+
+Penjaga letak itu versi pertamanya berjangkar `strpos($html, 'pb-bantu-halaman')`.
+Nama itu muncul lebih dulu **puluhan kali di dalam blok gaya halaman** — setiap
+aturan CSS-nya dilingkupi `.pb-bantu-halaman`. Hitungannya dimulai di tengah
+tumpukan, hasilnya selalu memuat seluruh halaman, dan ujinya lulus apa pun
+bentuknya. Ketahuan HANYA karena mutasinya dijalankan dan mutasinya LOLOS.
+Jangkarnya diganti jadi tag pembukanya: `<div class="dsb pb-bantu-halaman"`.
+
+Sepupunya, pada putaran yang sama: `assertDontSee('Uangnya sudah masuk?')`
+merah padahal kartunya memang hilang — kalimat itu ikut tertulis di sebuah
+**komentar CSS**, dan blok gaya ikut terkirim ke peramban. Komentarnya ditulis
+ulang tanpa mengutip judulnya. Bentuk yang sama dengan jebakan komentar Blade
+yang menyebut nama direktif.
+
+### Kalimat yang jadi menyesatkan
+
+"Sudah dikirim? Uang yang masuk dicatat di halaman rinciannya" benar sampai
+hari ini dan menyesatkan sesudahnya: pencatatannya ada di kartu tepat di
+bawahnya. Petunjuk yang menyuruh pergi dari tempat yang sudah menyediakannya
+bukan sekadar basi — orang mengikutinya.
+
+### Mutasi yang dijalankan
+
+| Mutasi | Hasil |
+|---|---|
+| kartu "Uangnya sudah masuk?" dicabut dari halaman | merah (2 uji) |
+| penjaga status batal dilepas | merah |
+| nominal dikirim bertitik ("2.000.000", bukan 2000000) | merah |
+| bukti transfer tidak ikut terkirim | merah |
+| saran nominal dari tagihan tidak diisikan | merah |
+| kartunya dipindah keluar pembungkus `.dsb` | merah (sesudah jangkarnya dibetulkan) |
+
+### Terukur
+
+`OrchaBantuBayarTest` 57/57 (198 asersi). Suite penuh 4285 lulus, 7 merah
+(patokan `Auth\*` yang sudah lama). Tujuh angka untuk ENAM pratinjau di
+390/768/1280 — ditambah `pendaftaran-bb-catat`, keadaan borang terbuka:
+**18 BERSIH, 0 TIDAK SAH**. Diperiksa mata di 1280 dan 390.

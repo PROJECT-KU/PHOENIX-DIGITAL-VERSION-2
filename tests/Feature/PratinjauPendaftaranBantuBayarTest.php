@@ -230,3 +230,35 @@ test('tulis pratinjau Bantu Bayar pendaftaran', function (string $nama, string $
     // Panel rencana cicilan, dengan jadwal pilihan yang sedang ditekan.
     ['pendaftaran-bb-cicilan', 'dp', 'doku', false, 4],
 ]);
+
+test('tulis pratinjau borang catat pembayaran di halaman Bantu Bayar', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    /*
+     | Keadaan keenam, dan satu-satunya yang membuka ENAM medan sekaligus di
+     | halaman yang sudah penuh: borang "catat pembayaran diterima". Diukur
+     | sendiri karena yang paling mungkin rusak di sini bukan panel bayarnya,
+     | melainkan baris medannya di 390px — dan borang yang tertutup tidak
+     | menyumbang satu pun angka tentang itu.
+     */
+    $komponen = fn () => Livewire::actingAs(adminPratinjauBb())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7]);
+
+    $tutup = $komponen();
+    $buka = $komponen()->call('bukaFormulirBayar');
+
+    $penuh = $this->actingAs(adminPratinjauBb())
+        ->get('/admin/orcha/pendaftaran/7/bantu-bayar')->assertOk()->getContent();
+
+    expect($penuh)->toContain('livewire.js');
+
+    pbbTulis('pendaftaran-bb-catat', pbbTukarIsi($penuh, $tutup->html(), $buka->html()));
+
+    $tertulis = file_get_contents(public_path('pratinjau/pendaftaran-bb-catat.html'));
+
+    // Borangnya benar-benar TERBUKA di tangkapannya: yang tertutup tetap
+    // terukur "bersih" karena tidak ada medan untuk ditimpa satu pun.
+    expect($tertulis)->toContain('Bank pengirim')->toContain('Bukti transfer');
+});

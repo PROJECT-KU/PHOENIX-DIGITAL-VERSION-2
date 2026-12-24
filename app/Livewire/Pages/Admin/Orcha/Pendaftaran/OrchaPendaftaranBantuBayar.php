@@ -6,7 +6,9 @@ use App\Exceptions\OrchaTidakTerjangkau;
 use App\Livewire\Pages\Admin\Orcha\Concerns\IsianRupiah;
 use App\Livewire\Pages\Admin\Orcha\Concerns\MemanggilOrcha;
 use App\Livewire\Pages\Admin\Orcha\Concerns\MembacaRekeningTransfer;
+use App\Livewire\Pages\Admin\Orcha\Concerns\MencatatPembayaranPendaftaran;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 /**
  * "Bantu bayar" untuk pendaftaran trip: satu halaman menjawab "bayarnya ke mana".
@@ -30,6 +32,25 @@ class OrchaPendaftaranBantuBayar extends Component
     use IsianRupiah;
     use MemanggilOrcha;
     use MembacaRekeningTransfer;
+
+    /*
+     | Borang "catat pembayaran diterima" — kode yang SAMA dengan halaman
+     | rincian, bukan salinannya.
+     |
+     | Diminta pemilik proyek 24 Des 2026: "untuk bantu bayar yang di bantu
+     | admin baik transfer maupun doku masuk ke bukti pembayaran". Jalur DOKU
+     | sudah tercatat sendiri — Orcha menuliskannya begitu pemesan
+     | menyelesaikan pembayarannya, kanal 'doku'. Jalur TRANSFER tidak: sampai
+     | ada borang ini, satu-satunya jawaban halaman ini adalah "catat sendiri
+     | di halaman rinciannya" — halaman terpanjang di lemon, dibuka ulang
+     | hanya untuk enam medan yang kodenya sudah ada.
+     |
+     | Permintaan yang sama persis sudah datang untuk sewa (22 Des: "jika
+     | memilih transfer lalu upload bukti pembayarannya bagaimana?"), dan
+     | jawabannya di sana bentuk yang sama.
+     */
+    use MencatatPembayaranPendaftaran;
+    use WithFileUploads;
 
     public int $pendaftaranId;
 
@@ -94,6 +115,7 @@ class OrchaPendaftaranBantuBayar extends Component
     public function mount(int $pendaftaran): void
     {
         $this->pendaftaranId = $pendaftaran;
+        $this->kosongkanBayar();
     }
 
     public function render()
@@ -109,6 +131,7 @@ class OrchaPendaftaranBantuBayar extends Component
             'dokuHidup' => $this->dokuHidup(),
             'metodeDoku' => $this->metodeDoku(),
             'cicilan' => $this->angsuran(),
+            'pilihanJenisBayar' => $this->pilihanJenisBayar(),
         ])->layout('livewire.layout.templateindex');
     }
 

@@ -147,6 +147,32 @@ Bantu Bayar Pendaftaran || lemon
            bukan dua — dan fakta kedua yang dipaksa tetap di ujung kanan
            menyisakan baris kiri yang separuh kosong, persis lubang yang baru
            saja ditutup. Bertumpuk, keduanya mengisi lebarnya masing-masing. */
+        /* Kepala kartu pencatatan uang masuk: kalimat di kiri, tombol di
+           kanan, sejajar — bentuk yang sama dengan kepala kartu Bantu Bayar
+           sewa. Tombol yang turun ke barisnya sendiri di lebar meja
+           meninggalkan separuh baris kosong di kanan kalimatnya.
+           Judulnya sengaja TIDAK dikutip di komentar ini: blok gaya ikut
+           terkirim ke peramban, jadi kalimat yang ditulis di sini membuat uji
+           yang mencari kalimat itu lolos atau gagal karena komentarnya,
+           bukan karena kartunya. */
+        .pb-bantu-halaman .pb-masuk-kepala {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+        }
+        .pb-bantu-halaman .pb-masuk-teks { flex: 1 1 18rem; min-width: 0; }
+        .pb-bantu-halaman .pb-masuk-judul {
+            margin: 0; font-size: .95rem; font-weight: 800; color: var(--dsb-tinta);
+        }
+        .pb-bantu-halaman .pb-masuk-ket {
+            margin: 3px 0 0; font-size: .82rem; line-height: 1.55; color: var(--dsb-redup);
+        }
+        .pb-bantu-halaman .pb-masuk-kepala > .dsb-tombol { flex: 0 0 auto; margin-left: auto; }
+
+        @media (max-width: 575.98px) {
+            .pb-bantu-halaman .pb-masuk-kepala > .dsb-tombol {
+                width: 100%; margin-left: 0; justify-content: center;
+            }
+        }
+
         @media (max-width: 767.98px) {
             .pb-bantu-halaman .sw-ditagih-ket.pb-pita { flex-wrap: wrap; }
             /* flex: 1 1 0, BUKAN basis mendekati 100%: basis sebesar itu tidak
@@ -625,7 +651,7 @@ Bantu Bayar Pendaftaran || lemon
                         @if ($caraBayar === '')
                             Pilih dulu jalurnya — keduanya menagih angka yang sama.
                         @else
-                            Sudah dikirim? Uang yang masuk dicatat di halaman rinciannya.
+                            Sudah dikirim? Begitu uangnya masuk, catat di kartu di bawah ini.
                         @endif
                     </p>
 
@@ -696,6 +722,69 @@ Bantu Bayar Pendaftaran || lemon
         @endif
             </div>
         </div>
+
+        {{-- ===== Uang yang sudah diterima =====
+
+             DI LUAR cabang "ada jalur bayar", dan itu disengaja: pada keadaan
+             paling repot — rekening belum disetel DAN DOKU mati — mencatat uang
+             yang sudah masuk justru satu-satunya hal yang masih bisa dikerjakan.
+             Menaruhnya di dalam cabang itu membuatnya ikut hilang.
+
+             Diminta pemilik proyek 24 Des 2026: "untuk bantu bayar yang di bantu
+             admin baik transfer maupun doku masuk ke bukti pembayaran". Jalur
+             DOKU sudah tercatat sendiri — Orcha menuliskannya begitu pemesan
+             menyelesaikan pembayarannya. Jalur TRANSFER sampai sekarang berakhir
+             di kalimat "catat sendiri di halaman rinciannya": halaman terpanjang
+             di lemon, dibuka ulang hanya untuk enam medan yang kodenya sudah ada
+             — dan yang terjadi berikutnya bukan admin berpindah halaman,
+             melainkan pembayarannya tidak dicatat sama sekali. --}}
+        @if (($pendaftaran['status'] ?? '') !== 'batal')
+            <div class="dsb-kartu pb-masuk">
+                <div class="dsb-kartu-isi">
+                    @if (! $bukaBayar)
+                        <div class="pb-masuk-kepala">
+                            <div class="pb-masuk-teks">
+                                <p class="pb-masuk-judul">Uangnya sudah masuk?</p>
+                                <p class="pb-masuk-ket">
+                                    @if ((int) ($pendaftaran['tagihan']['sisa'] ?? 0) > 0)
+                                        Sisa <strong>{{ $pendaftaran['tagihan']['sisa_teks'] ?? '—' }}</strong>.
+                                        Catat di sini begitu uangnya diterima — bukti transfernya
+                                        ikut diunggah di borang yang sama, dan boleh dilewati.
+                                    @else
+                                        Tagihannya sudah tertutup. Pembayaran tambahan tetap bisa dicatat.
+                                    @endif
+                                </p>
+                            </div>
+                            {{-- Berwarna penuh HANYA kalau tidak ada tindakan utama lain
+                                 di layar ini. Pada jalur DOKU "Buatkan tautannya" sudah
+                                 .is-utama, dan dua tombol ungu penuh di satu layar membuat
+                                 keduanya berhenti berarti. Saat kedua jalur mati tombol ini
+                                 satu-satunya yang bisa ditekan, dan di situ meredamnya
+                                 justru menyembunyikan satu-satunya jalan keluar. --}}
+                            <button type="button" wire:click="bukaFormulirBayar"
+                                class="dsb-tombol {{ $dokuHidup || $rekening ? 'is-lembut' : 'is-utama' }}"
+                                style="--ikon: #7c3aed">
+                                <i class="bi bi-cash-coin"></i><span>Catat pembayaran</span>
+                            </button>
+                        </div>
+                    @else
+                        <div class="pb-masuk-kepala">
+                            <div class="pb-masuk-teks">
+                                <p class="pb-masuk-judul">Catat pembayaran diterima</p>
+                                <p class="pb-masuk-ket">
+                                    Langsung terhitung sebagai diterima — yang dicatat di sini
+                                    hasil pemeriksaan Anda sendiri, bukan klaim pemesan yang masih
+                                    perlu dicek. Tercatat di jejak audit atas nama Anda, dan
+                                    angkanya boleh berbeda dari yang ditagih di atas.
+                                </p>
+                            </div>
+                        </div>
+
+                        @include('livewire.pages.admin.orcha.pendaftaran.partials.catat-bayar')
+                    @endif
+                </div>
+            </div>
+        @endif
     </div>
 
     @include('livewire.pages.admin.orcha.partials.skrip')

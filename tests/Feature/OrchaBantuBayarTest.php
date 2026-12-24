@@ -55,7 +55,11 @@ function barisBantu(array $ubah = []): array
         'tanggal_berangkat' => now()->addDays(20)->toDateString(),
         'hari_ke_berangkat' => 20, 'pengingat_pelunasan_pada' => null,
         'titik_jemput' => 'Terminal', 'catatan' => null, 'catatan_internal' => null,
-        'status' => 'baru', 'status_label' => 'Baru',
+        /*
+         | Statusnya bisa diatur per-uji: satu-satunya keadaan yang mengubah
+         | apa yang digambar halaman ini adalah 'batal'.
+         */
+        'status' => config('uji.bantu.status', 'baru'), 'status_label' => 'Baru',
         'riwayat_penggantian' => [], 'surat_penggantian' => null, 'surat_penggantian_pada' => null,
         'tautan_kesehatan' => 'https://orchajourney.com/riwayat-kesehatan?kode=OT-0309-BANTU1',
         'dibuat_pada' => now()->toIso8601String(),
@@ -106,6 +110,7 @@ beforeEach(function () {
     config()->set('uji.bantu.tagihan_doku', null);
     config()->set('uji.bantu.angsuran', null);
     config()->set('uji.bantu.angsuran_mati', false);
+    config()->set('uji.bantu.status', 'baru');
     cache()->forget('orcha.rujukan');
 
     Http::fake(function ($permintaan) {
@@ -1452,4 +1457,247 @@ test('tinta tiap pita lolos ambang kontras di atas tintnya sendiri', function ()
         expect($rasio($tinta, $latar))->toBeGreaterThanOrEqual(4.5,
             $pemilih.': '.$tinta.' di atas '.$latar.' cuma '.round($rasio($tinta, $latar), 2).':1');
     }
+});
+
+/*
+|--------------------------------------------------------------------------
+| Uang yang sudah diterima — dicatat di halaman ini juga
+|--------------------------------------------------------------------------
+|
+| "untuk bantu bayar yang di bantu admin baik transfer maupun doku masuk ke
+| bukti pembayaran" (pemilik proyek, 24 Des 2026).
+|
+| Jalur DOKU sudah tercatat sendiri: Orcha menuliskan pembayarannya begitu
+| pemesan menyelesaikannya, dengan kanal 'doku', dan barisnya muncul di kartu
+| Pembayaran halaman rincian. Jalur TRANSFER tidak — sampai sekarang halaman
+| ini berakhir pada kalimat "catat sendiri di halaman rinciannya": halaman
+| terpanjang di lemon, dibuka ulang hanya untuk enam medan yang kodenya sudah
+| ada. Yang terjadi berikutnya bukan admin berpindah halaman, melainkan
+| pembayarannya tidak dicatat sama sekali.
+*/
+
+test('halaman ini menawarkan pencatatan uang masuk, dan borangnya baru terbit saat diminta', function () {
+    $layar = Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7]);
+
+    $layar->assertSee('Uangnya sudah masuk?')
+        ->assertSee('Catat pembayaran')
+        ->assertSee('bukaFormulirBayar', escape: false)
+        // Enam medan yang selalu terbuka mendorong jalur bayarnya ke bawah
+        // layar, padahal itu yang dicari sembilan dari sepuluh kali.
+        ->assertDontSee('Bank pengirim')
+        ->assertSet('bukaBayar', false);
+
+    $layar->call('bukaFormulirBayar')
+        ->assertSet('bukaBayar', true)
+        ->assertSee('Bank pengirim')
+        ->assertSee('Bukti transfer');
+});
+
+test('borangnya terbuka sudah berisi saran dari tagihan, bukan kosong', function () {
+    /*
+     | Angka yang diketik di sini bukan angka bebas: admin sedang mencocokkan
+     | mutasi rekening dengan tagihan yang Orcha sudah hitung. Mengetiknya
+     | ulang berarti mengetik ulang angka yang sudah tertulis di layar yang
+     | sama — dan pada angka jutaan itulah satu digit paling mudah hilang.
+     */
+    Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->call('bukaFormulirBayar')
+        ->assertSet('bayar.jenis', 'dp')
+        // DP 25% dari Rp 8.000.000, bertitik seperti isian uang lain.
+        ->assertSet('bayar.nominal', '2.000.000')
+        // Atas nama pengirim hampir selalu si pemesan.
+        ->assertSet('bayar.atas_nama_pengirim', 'Bu Sri');
+});
+
+test('pembayaran transfer yang dicatat di sini benar-benar sampai ke Orcha', function () {
+    Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->call('bukaFormulirBayar')
+        ->set('bayar.nominal', '2.000.000')
+        ->set('bayar.bank_pengirim', 'BCA')
+        ->set('bayar.atas_nama_pengirim', 'Bu Sri')
+        ->call('catatBayar')
+        ->assertHasNoErrors()
+        // Borangnya tertutup lagi sesudahnya: borang yang tetap terisi
+        // mengundang tekanan kedua, dan yang lahir pembayaran kembar.
+        ->assertSet('bukaBayar', false);
+
+    $kiriman = collect(Http::recorded())
+        ->map(fn ($pasang) => $pasang[0])
+        ->first(fn ($p) => str_contains($p->url(), '/pendaftaran/7/pembayaran') && $p->method() === 'POST');
+
+    expect($kiriman)->not->toBeNull('pembayaran tidak pernah terkirim ke Orcha');
+
+    // Angkanya BULAT, tanpa titik: titik yang ikut terkirim membuat Orcha
+    // menolaknya, atau lebih buruk, membacanya jadi angka lain.
+    expect($kiriman->data()['nominal'])->toBe(2000000);
+    expect($kiriman->data()['bank_pengirim'])->toBe('BCA');
+});
+
+test('bukti transfernya ikut terkirim sebagai berkas, bukan hilang di jalan', function () {
+    /*
+     | Inilah yang membuat pembayaran berjalur transfer punya BUKTI di kartu
+     | Pembayaran — yang lewat DOKU dibuktikan nomor tagihannya sendiri,
+     | yang lewat transfer hanya oleh tangkapan mutasi ini.
+     */
+    Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->call('bukaFormulirBayar')
+        ->set('bayar.nominal', '2.000.000')
+        ->set('bayar.bank_pengirim', 'BCA')
+        ->set('bayar.atas_nama_pengirim', 'Bu Sri')
+        ->set('buktiBayar', \Illuminate\Http\UploadedFile::fake()->image('mutasi.jpg'))
+        ->call('catatBayar')
+        ->assertHasNoErrors();
+
+    Http::assertSent(fn ($p) => str_contains($p->url(), '/pendaftaran/7/pembayaran')
+        && $p->hasFile('bukti'));
+});
+
+test('borangnya tetap ada justru saat KEDUA jalur bayar mati', function () {
+    config()->set('uji.bantu.aktif', false);
+    cache()->forget('orcha.rujukan');
+
+    /*
+     | Keadaan paling repot: rekening belum disetel di Orcha DAN DOKU
+     | dimatikan. Di situ mencatat uang yang sudah diterima justru
+     | satu-satunya hal yang masih bisa dikerjakan dari halaman ini —
+     | menaruh kartunya di dalam cabang "ada jalur bayar" membuatnya ikut
+     | hilang tepat ketika ia paling dibutuhkan.
+     */
+    Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->assertSee('Belum ada cara bayar yang aktif')
+        ->assertSee('Uangnya sudah masuk?');
+});
+
+test('pendaftaran yang dibatalkan tidak menawarkan pencatatan uang masuk', function () {
+    config()->set('uji.bantu.status', 'batal');
+
+    /*
+     | Mencatat uang masuk pada pesanan yang dibatalkan hampir selalu salah
+     | orang, dan angkanya menggerakkan laporan keuangan ke arah yang tidak
+     | bisa ditarik kembali dengan satu tombol.
+     */
+    Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->assertDontSee('Uangnya sudah masuk?')
+        // Dan tombolnya benar-benar PERGI, bukan cuma judulnya: muatan
+        // Livewire bisa dikirim tanpa pernah melewati layarnya, jadi yang
+        // diperiksa di sini keberadaan pemicunya.
+        ->assertDontSee('bukaFormulirBayar', escape: false);
+});
+
+test('borangnya SATU SUMBER dengan halaman rincian — kode maupun markahnya', function () {
+    /*
+     | Enam medan tentang UANG. Dua salinan yang menyimpang satu medan saja
+     | berarti pembayaran tercatat berbeda tergantung dari layar mana admin
+     | membukanya — dan yang menemukannya bukan uji, melainkan selisih di
+     | laporan keuangan berbulan-bulan kemudian.
+     |
+     | Diperiksa pada SUMBERNYA, bukan pada hasil render: dua layar yang
+     | kebetulan menampilkan kalimat yang sama tetap lulus kalau markahnya
+     | disalin, dan menyalin markah persis itulah yang mau dicegah.
+     */
+    foreach ([
+        'app/Livewire/Pages/Admin/Orcha/Pendaftaran/OrchaPendaftaranDetail.php',
+        'app/Livewire/Pages/Admin/Orcha/Pendaftaran/OrchaPendaftaranBantuBayar.php',
+    ] as $kelas) {
+        /*
+         | Dicari pada baris `use` DI DALAM kelasnya (menjorok empat spasi),
+         | bukan sekadar namanya: baris impor di kepala berkas memuat nama
+         | yang sama, jadi penjaga yang mencari namanya saja tetap hijau untuk
+         | impor yang tidak dipakai satu pun.
+         */
+        expect(file_get_contents(base_path($kelas)))
+            ->toMatch('/^    use [^;]*MencatatPembayaranPendaftaran/m');
+    }
+
+    foreach (['detail', 'bantu-bayar'] as $layar) {
+        expect(file_get_contents(resource_path(
+            "views/livewire/pages/admin/orcha/pendaftaran/{$layar}.blade.php"
+        )))->toContain('pendaftaran.partials.catat-bayar');
+    }
+
+    // Dan salinan lamanya benar-benar PERGI dari komponen rincian, bukan
+    // cuma tertimpa traitnya — dua definisi catatBayar() adalah dua aturan
+    // validasi yang bisa menyimpang.
+    expect(file_get_contents(base_path(
+        'app/Livewire/Pages/Admin/Orcha/Pendaftaran/OrchaPendaftaranDetail.php'
+    )))->not->toContain('public function catatBayar(): void');
+});
+
+test('kartu pencatatan itu BERADA DI DALAM pembungkus .dsb halaman', function () {
+    /*
+     | Cacat yang sudah terjadi, dan tidak satu pun dari tujuh angka
+     | menyebutnya: kartunya dipasang SESUDAH </div> yang menutup
+     | ".dsb pb-bantu-halaman", jadi ia jadi saudara pembungkusnya, bukan
+     | anaknya.
+     |
+     | Yang hilang di luar sana bukan sekadar jarak: seluruh tetapan warna
+     | halaman ini (--dsb-tepi dan kawan-kawannya) menempel pada .dsb.
+     | Tanpa tetapan itu `border: 1px solid var(--dsb-tepi)` menjadi
+     | deklarasi yang tidak sah seluruhnya, dan hasilnya BUKAN garis abu-abu
+     | muda melainkan `0px none` — keenam isian borang uang kehilangan
+     | kotaknya, dan yang tersisa cuma teks mengambang.
+     |
+     | Terukur lewat getComputedStyle, bukan dikira: borderTopWidth "0px",
+     | borderTopStyle "none". Ketujuh angka melaporkan BERSIH untuk bentuk
+     | yang rusak itu — tidak ada yang menggulir, tidak ada yang tertimpa.
+     */
+    $html = Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->html();
+
+    /*
+     | Jangkarnya TAG PEMBUKANYA, bukan nama kelasnya.
+     |
+     | Nama itu muncul lebih dulu puluhan kali di dalam blok gaya halaman —
+     | setiap aturan CSS-nya dilingkupi .pb-bantu-halaman. Mulai dari sana,
+     | hitungannya dimulai di tengah tumpukan dan hasilnya selalu memuat
+     | seluruh halaman: penjaga yang lulus apa pun bentuknya. Ketahuan hanya
+     | karena mutasinya dijalankan, dan mutasinya LOLOS.
+     */
+    $mulai = strpos($html, '<div class="dsb pb-bantu-halaman"');
+    expect($mulai)->not->toBeFalse();
+
+    // Potong tepat sepanjang isi pembungkusnya: hitung <div> yang dibuka dan
+    // ditutup sampai seimbang kembali. Memotong "sampai </div> berikutnya"
+    // akan selalu lulus, karena kartunya memang ada di suatu tempat sesudahnya.
+    $dalam = 0;
+    $isi = '';
+    $sisa = substr($html, $mulai);
+
+    while (preg_match('/<div\b|<\/div>/', $sisa, $cocok, PREG_OFFSET_CAPTURE)) {
+        $potong = $cocok[0][1] + strlen($cocok[0][0]);
+        $isi .= substr($sisa, 0, $potong);
+        $sisa = substr($sisa, $potong);
+
+        $dalam += $cocok[0][0] === '</div>' ? -1 : 1;
+
+        if ($dalam === 0) {
+            break;
+        }
+    }
+
+    expect($dalam)->toBe(0);
+    expect($isi)->toContain('pb-masuk');
+});
+
+test('kaki kartu bayar tidak lagi menyuruh pergi ke halaman lain', function () {
+    /*
+     | Kalimatnya dulu: "Uang yang masuk dicatat di halaman rinciannya" —
+     | benar sampai 24 Des 2026, dan sejak itu menyesatkan: pencatatannya ada
+     | di kartu tepat di bawah kalimat itu. Petunjuk yang menyuruh pergi dari
+     | tempat yang sudah menyediakannya bukan sekadar basi; orang
+     | mengikutinya, lalu membuka halaman terpanjang di lemon untuk enam
+     | medan yang ada satu layar di bawah matanya.
+     */
+    Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->assertSet('caraBayar', 'doku')
+        ->assertDontSee('dicatat di halaman rinciannya')
+        ->assertSee('catat di kartu di bawah ini');
 });
