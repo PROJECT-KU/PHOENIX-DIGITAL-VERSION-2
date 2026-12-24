@@ -527,7 +527,17 @@ Bantu Bayar Sewa || lemon
          hijau, satu biru, susunannya berbeda — dan itu sudah menyimpang
          sekali diam-diam. --}}
     @if ($tagihanTautan)
-        @include('livewire.pages.admin.orcha.penyewaan.partials.hasil-tautan', ['tagihan' => $tagihanTautan])
+        {{-- Nama, objek, dan kodenya DIKIRIM ke partialnya; lihat catatan di
+             PesanTautanBayar. Sebutan unitnya diambil dengan urutan yang sama
+             dengan pesan transfer di komponen ini — sebutan dulu, nama
+             kendaraan kalau sebutannya kosong. --}}
+        @include('livewire.pages.admin.orcha.penyewaan.partials.hasil-tautan', [
+            'tagihan' => $tagihanTautan,
+            'namaPenerima' => $data['nama'] ?? null,
+            'objekBayar' => 'sewa '.(data_get($data, 'kendaraan.sebutan')
+                ?: data_get($data, 'kendaraan.nama', 'kendaraan')),
+            'kodePesanan' => $data['kode'] ?? null,
+        ])
     @endif
         @endif
             </div>

@@ -4139,3 +4139,83 @@ markah tidak basi begitu komentarnya bertambah.
   tambahan).
 - Tujuh angka — **18× BERSIH** (enam pratinjau hasil × 390/768/1280), nol baris
   `TIDAK SAH`; PNG 1470 dan 390 dibuka dan dilihat.
+
+## Pesan WhatsApp tautan bayar: satu kalimat datar jadi pesan yang bisa dipakai (24 Des 2026)
+
+Dilaporkan pemilik proyek atas tangkapan pesan yang benar-benar terkirim dari
+layar Daftarkan Rombongan:
+
+> saat di klik kirim lewat whatsapp pesan nya kurang profesional dan belum sesuai
+
+Isinya satu baris:
+
+```
+Halo, ini tautan untuk membayar sewanya: https://staging.doku.com/checkout-link-v2/…
+```
+
+Tiga hal salah sekaligus, dan **sebabnya struktural, bukan salah ketik**: pesannya
+diketik di `hasil-tautan.blade.php`, partial yang dipakai TIGA layar (Catat
+Sewa, Bantu Bayar, Daftarkan Rombongan). Kalimat yang benar di satu layar
+terpaksa dipakai dua layar lain.
+
+| Yang salah | Akibatnya |
+|---|---|
+| menyebut **sewa** kepada pelanggan trip | pesan yang jelas salah kirim; kepercayaan hilang sebelum halaman bayarnya dibuka |
+| tidak menyebut **nominal** | uang muka yang tidak pernah disebut angkanya bukan uang muka, cuma istilah |
+| tidak menyebut **kode unik** | nominal DOKU tidak pernah bulat; yang menerima angka ganjil tanpa penjelasan MEMBULATKANNYA, dan nominal yang dibulatkan tidak dikenali gerbangnya — uangnya masuk, pembayarannya tidak pernah tercatat |
+
+### Penyusunnya pindah ke satu tempat
+
+`App\Support\PesanTautanBayar::susun($tagihan, $nama, $objek, $kode)`. Yang
+berbeda per layar cuma dua kata, dan keduanya dikirim pemanggilnya:
+`pendaftaran rombongan <paket>` / `sewa <kendaraan>`.
+
+Yang dibawa pesannya sekarang, masing-masing dengan sebabnya: nominal persis,
+asal angka ganjilnya, metode yang dipilih, tautannya **di barisnya sendiri**
+(tanda baca yang menempel di ujung URL ikut termakan WhatsApp dan menghasilkan
+halaman yang tidak ditemukan), dan batas berlakunya — halaman DOKU kedaluwarsa,
+dan yang membuka tautan mati menyimpulkan tokonya yang rusak, bukan tautannya
+yang lewat.
+
+Yang SENGAJA tidak dibawa: nominal sisa, rincian paket, syarat pembatalan.
+Pesan yang panjang dibaca sepintas, dan yang hilang saat dibaca sepintas justru
+angka yang harus dibayar persis.
+
+### Dua cacat yang baru terlihat saat keluarannya DICETAK
+
+Ujinya hijau, dan keluarannya tetap salah di dua tempat — ketahuan karena
+pesannya dicetak dan dibaca, bukan hanya diasersi:
+
+1. **"25 December 2026"**. `translatedFormat` mewarisi locale aplikasi, dan
+   locale lemon `en`. Satu frasa Inggris di tengah pesan yang seluruh kalimat
+   lainnya bahasa Indonesia — dan yang membacanya pelanggan, bukan admin.
+   `->locale('id')` kini disebut tegas.
+2. **Dua kurung berdampingan**: `… Dieng Sunrise (UJI COBA) (kode OT-2412-…)`.
+   Nama paket sering sudah memuat kurung sendiri. Kodenya pindah ke barisnya
+   sendiri, `Kode pemesanan: …` — sekalian bisa disalin tanpa ikut membawa
+   tanda baca.
+
+### Mutasi
+
+| Mutasi | Hasil |
+|---|---|
+| `locale('id')` dicabut | merah |
+| peringatan pembulatan selalu terbit | merah |
+| nominal tidak disebut | merah (2 uji) |
+| tenggat rusak ditulis apa adanya | merah |
+| pesan tetap terbit tanpa tautan | merah |
+| partial mengetik pesannya sendiri lagi | merah |
+| satu layar berhenti mengirim nama/objek/kode | merah |
+
+Dua penjaga terakhir yang menahan cacat aslinya kembali. Yang kedua memakai
+**pemindai direktori**, bukan daftar berkas yang diketik: layar keempat yang
+memakai panel ini besok harus ikut ketahuan, dan ia menegaskan menemukan
+sedikitnya tiga pemakai supaya tidak lolos hampa saat jalurnya salah.
+
+### Yang diukur
+
+- `vendor/bin/pint` — 1043 files, bersih sesudah satu perbaikan gaya.
+- Suite lemon — **4246 lulus, 7 merah** (tujuh patokan `Auth\*`, tidak ada
+  tambahan).
+- Keluaran pesannya dicetak dan dibaca untuk dua bentuk: trip berkode unik
+  berikut metode, dan sewa tanpa kode unik tanpa metode.

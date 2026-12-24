@@ -919,7 +919,15 @@ Catat Sewa Kendaraan || lemon
                                                  yang membuka halaman di tab admin tidak menolong sama
                                                  sekali. --}}
                                             @if ($tagihanBantu)
-                                                @include('livewire.pages.admin.orcha.penyewaan.partials.hasil-tautan', ['tagihan' => $tagihanBantu])
+                                                {{-- Nama, objek, dan kodenya DIKIRIM ke partialnya; lihat
+                                                     catatan di PesanTautanBayar. --}}
+                                                @include('livewire.pages.admin.orcha.penyewaan.partials.hasil-tautan', [
+                                                    'tagihan' => $tagihanBantu,
+                                                    'namaPenerima' => $hasil['nama'] ?? null,
+                                                    'objekBayar' => 'sewa '
+                                                        .($hasil['nama_kendaraan'] ?? 'kendaraan'),
+                                                    'kodePesanan' => $hasil['kode'] ?? null,
+                                                ])
                                             @endif
                                         </div>
                                     @endif

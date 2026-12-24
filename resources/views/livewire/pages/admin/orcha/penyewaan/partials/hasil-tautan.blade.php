@@ -19,12 +19,35 @@
      dengan susunan berbeda untuk data yang sama. Itu sudah menyimpang sekali:
      gaya petaknya berlaku di satu layar dan tidak di layar lain.
 
-     @param array $tagihan  bentuk TagihanDokuHidup::ringkas() dari Orcha --}}
+     @param array  $tagihan      bentuk TagihanDokuHidup::ringkas() dari Orcha
+     @param string $sebutan      opsional: "penyewa" (bawaan) atau "pemesan"
+     @param string $namaPenerima opsional: nama yang disapa di pesan WhatsApp
+     @param string $objekBayar   opsional: apa yang dibayar, dalam frasa —
+                                 "pendaftaran rombongan Dieng Sunrise"
+     @param string $kodePesanan  opsional: kode pemesanan, disebut di pesannya --}}
 @php
     $hasilUrl = (string) ($tagihan['url'] ?? '');
     $hasilKode = (int) ($tagihan['kode_unik'] ?? 0);
     $hasilPokok = (int) ($tagihan['nominal_pokok'] ?? 0);
-    $hasilPesanWa = 'Halo, ini tautan untuk membayar sewanya: '.$hasilUrl;
+
+    /*
+     | Pesannya disusun di App\Support\PesanTautanBayar, bukan diketik di sini.
+     |
+     | Panel ini dipakai TIGA layar — Catat Sewa, Bantu Bayar, dan Daftarkan
+     | Rombongan — dan selama pesannya diketik di partial, ketiganya terpaksa
+     | memakai kalimat yang sama walaupun yang dibayar berbeda benda. Itu yang
+     | membuat pelanggan trip menerima "Halo, ini tautan untuk membayar
+     | sewanya"; dilaporkan pemilik proyek 24 Des 2026: "pesan nya kurang
+     | profesional dan belum sesuai".
+     |
+     | Yang berbeda per layar cuma dua kata, dan keduanya dikirim pemanggilnya.
+     */
+    $hasilPesanWa = \App\Support\PesanTautanBayar::susun(
+        $tagihan,
+        $namaPenerima ?? null,
+        $objekBayar ?? null,
+        $kodePesanan ?? null,
+    );
 @endphp
 
 <div class="sw-hasil-tautan"

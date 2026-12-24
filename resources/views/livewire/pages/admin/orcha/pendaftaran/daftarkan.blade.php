@@ -2140,6 +2140,15 @@ Daftarkan Rombongan || lemon
                                             @include('livewire.pages.admin.orcha.penyewaan.partials.hasil-tautan', [
                                                 'tagihan' => $tagihanBantu,
                                                 'sebutan' => 'pemesan',
+                                                {{-- Nama, objek, dan kodenya DIKIRIM: tanpa ketiganya
+                                                     pesan WhatsApp-nya menyapa tanpa nama dan menyebut
+                                                     "halaman pembayarannya" tanpa menyebut pembayaran
+                                                     APA — dan pemesan yang punya dua pesanan berjalan
+                                                     tidak punya cara tahu yang mana. --}}
+                                                'namaPenerima' => $hasil['nama'] ?? null,
+                                                'objekBayar' => 'pendaftaran rombongan '
+                                                    .($hasil['paket']['nama'] ?? 'trip ini'),
+                                                'kodePesanan' => $hasil['kode'] ?? null,
                                             ])
                                         @endif
                                     </div>
