@@ -5048,3 +5048,71 @@ tiga layar berjarak berbeda untuk blok yang sama.
 Tujuh angka untuk lima pratinjau di 390/768/1280: **15 BERSIH, 0 TIDAK SAH**.
 Diperiksa mata pada dua keadaan — dengan jadwal terbuka dan tanpa — dan
 jaraknya sama di keduanya.
+
+## "masih ada space kosong" — pita yang memeluk kalimatnya dibalik
+
+Pemilik proyek, 24 Des 2026, atas pita "Yang akan ditagihkan" yang baru saja
+dibuat `width: fit-content`.
+
+**Tafsiran pertama saya meleset.** Saya membaca "tint kosong di kanan pita"
+sebagai lubang, lalu mengecilkan pitanya sampai memeluk kalimatnya — meniru
+`.dk-ket` di layar Daftarkan Rombongan. Yang dibaca pemilik proyek sebagai
+lubang justru yang tersisa sesudah itu: **putih** di kanan pitanya. Ini
+pengulangan pola yang sudah tercatat di berkas ini — permintaan yang berulang
+dengan kalimat mirip adalah sinyal bahwa tafsirannya, bukan eksekusinya, yang
+salah.
+
+Yang menutup ruang itu **bukan melebarkan kotaknya melainkan MEMBAGINYA**:
+kalimatnya memang dua fakta — nominalnya, dan bahwa yang masuk rekening nanti
+bukan angka itu persis — jadi yang kedua pindah ke ujung kanan baris. Pola
+yang sama dengan `.sw-hasil-rak` di panel tautan, yang sudah melewati koreksi.
+"Jangan dibulatkan" kata yang sama dengan petak "Asalnya" di sana: transfer
+yang dibulatkan tidak dikenali gerbangnya, uangnya masuk, pembayarannya tidak
+pernah tercatat.
+
+Penjaganya menuntut **dua-duanya** — pitanya tidak lagi dipatok selebar isi,
+DAN fakta keduanya benar-benar ada di ujung kanan. Tanpa tuntutan kedua,
+melebarkan kotaknya saja juga lulus, dan yang lahir tint kosong: persis bentuk
+yang ditolak satu putaran sebelumnya.
+
+### Penjaga yang menguji aritmetikanya sendiri — kejadian KETIGA
+
+Mutasi "tinta fakta kedua diturunkan ke #0284c7 (3,84:1)" **lolos hijau**.
+Uji kontrasnya menuliskan keenam warnanya sebagai tetapan lalu menghitung
+rasio tetapan itu: ia menguji rumusnya sendiri, bukan halamannya. Mengganti
+warna di Blade tidak menyentuh satu pun angka di dalam ujinya.
+
+Diperbaiki jadi MEMBACA pasangan warnanya dari gaya yang benar-benar
+terender, dengan dua pengaman yang keduanya perlu:
+
+- `(?<!-)color:` — tanpa itu `border-color: #bae6fd` ikut tercocok sebagai
+  tinta, dan yang diperiksa jadi garis tepi, yang memang boleh muda.
+- `count($pasangan) >= 5` — penjaga yang tidak menemukan apa pun lolos hampa.
+
+Ini kejadian ketiga dalam satu sesi (sebelumnya: penjaga span yang memeriksa
+blok pertama lima belas kali, dan asersi yang mencari token di mana pun dalam
+blok). Ketiganya hanya ketahuan karena mutasinya dijalankan.
+
+### Satu cacat kecil yang ketahuan dari PNG, bukan dari angka
+
+Di 390px ikon pitanya berdiri sendirian di baris pertama, kalimatnya turun ke
+bawahnya. Sebabnya `flex-basis: calc(100% - 24px)` pada bagian kirinya: 24px
+tidak cukup untuk ikon 15px ditambah gap 14px, jadi ia tidak muat sebaris.
+Diganti `flex: 1 1 0` — mengambil sisa baris pertama, tepat di sebelah
+ikonnya. Ketujuh angka melaporkan BERSIH untuk kedua bentuk.
+
+### Mutasi yang dijalankan
+
+| Mutasi | Hasil |
+|---|---|
+| fakta kedua dikembalikan ke dalam satu kalimat | merah (2 uji) |
+| fakta kedua tidak lagi menempel ujung kanan | merah |
+| pitanya dipatok selebar isinya lagi | merah |
+| tinta fakta kedua diturunkan ke warna ikonnya | merah (sesudah penjaganya dibetulkan) |
+
+### Terukur
+
+`OrchaBantuBayarTest` 48/48 (165 asersi). Tujuh angka untuk lima pratinjau di
+390/768/1280: **15 BERSIH, 0 TIDAK SAH** — diukur dua kali, sebelum dan
+sesudah ikonnya dikembalikan sebaris. Diperiksa mata di 1280 (satu baris,
+fakta kedua rata kanan) dan di 390 (bertumpuk, ikon sebaris dengan kalimat).

@@ -1304,13 +1304,27 @@ test('kalimat "Yang akan ditagihkan" berbentuk pita berikon, bukan teks telanjan
     expect($html)->toMatch('/\.pb-bantu-halaman \.sw-ditagih-ket\.pb-pita \{[^}]*display: flex/');
 
     /*
-     | Selebar ISINYA. Pita selebar kartu untuk kalimat sependek ini
-     | menyisakan ratusan piksel tint kosong di kanannya, dan tint kosong
-     | terbaca sebagai lubang berwarna — persis keluhan yang berulang di repo
-     | ini ("pastikan tidak ada space kosong"). Bentuknya sama dengan .dk-ket
-     | di layar Daftarkan Rombongan, yang sudah melewati koreksi.
+     | Selebar BARISNYA, dan ini pembalikan dari uji yang sama sehari lebih
+     | awal di sesi yang sama.
+     |
+     | Bentuk pertamanya `width: fit-content` — pita yang memeluk kalimatnya.
+     | Alasannya: pita selebar kartu untuk kalimat sependek ini menyisakan
+     | tint kosong di kanannya. Pemilik proyek melihat hasilnya dan menjawab
+     | "masih ada space kosong": yang ia baca sebagai lubang bukan tint yang
+     | melar, melainkan PUTIH di kanan pitanya.
+     |
+     | Yang menutup ruang itu bukan melebarkan kotaknya melainkan MEMBAGINYA —
+     | kalimatnya memang dua fakta — jadi penjaganya menuntut keduanya:
+     | pitanya tidak lagi dipatok selebar isi, DAN fakta keduanya benar-benar
+     | ada di ujung kanan. Tanpa tuntutan kedua, melebarkan kotaknya saja
+     | juga lulus, dan yang lahir tint kosong — persis bentuk yang ditolak
+     | sebelumnya.
      */
-    expect($html)->toMatch('/\.pb-bantu-halaman \.sw-ditagih-ket\.pb-pita \{[^}]*width: fit-content/');
+    expect($html)->not->toMatch('/\.pb-bantu-halaman \.sw-ditagih-ket\.pb-pita \{[^}]*width: fit-content/');
+    expect($html)->toContain('<span class="pb-pita-sisi">ditambah kode unik dari Orcha — jangan dibulatkan</span>');
+    expect($html)->toMatch(
+        '/\.pb-bantu-halaman \.sw-ditagih-ket\.pb-pita \.pb-pita-sisi \{[^}]*margin-left: auto/'
+    );
 
     // Angka uang tidak boleh patah dua baris: yang membacanya menduga digit
     // yang berpindah baris, lalu menyebutkannya lewat telepon.
@@ -1358,12 +1372,29 @@ test('tiga keadaannya berbeda rupa — yang menahan tidak setenang yang sudah pa
     }
 });
 
-test('tinta ketiga pita lolos ambang kontras di atas tintnya sendiri', function () {
+test('tinta tiap pita lolos ambang kontras di atas tintnya sendiri', function () {
     /*
      | Dihitung, bukan dikira. Tint membuat latarnya lebih gelap daripada
      | putih, jadi warna tinta yang cukup di atas kartu putih belum tentu
      | cukup di atas pitanya — dan ini teks TERKECIL di kartu itu.
+     |
+     | Pasangannya DIBACA dari gayanya, tidak diketik di sini.
+     |
+     | Bentuk pertama uji ini menuliskan keenam warnanya sebagai tetapan lalu
+     | menghitung rasio tetapan itu — ia menguji aritmetikanya sendiri, bukan
+     | halamannya. Terbukti: mutasi yang menurunkan tinta fakta kedua ke
+     | #0284c7 (3,84:1) LOLOS HIJAU. Penjaga yang lolos hampa, untuk ketiga
+     | kalinya di repo ini, dan lagi-lagi hanya mutasi yang menemukannya.
      */
+    config()->set('uji.bantu.angsuran', [
+        'boleh_diangsur' => false, 'lunas' => false, 'pilihan' => [], 'rencana' => null,
+        'alasan' => 'keberangkatannya kurang dari 14 hari lagi',
+    ]);
+
+    $gaya = Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->html();
+
     $luminansi = function (string $hex): float {
         $kanal = array_map(function (string $dua): float {
             $v = hexdec($dua) / 255;
@@ -1386,12 +1417,39 @@ test('tinta ketiga pita lolos ambang kontras di atas tintnya sendiri', function 
     // #6b7280 di atas #f1f5f9 = 4,41:1 — terukur, dan sudah tercatat.
     expect($rasio('#6b7280', '#f1f5f9'))->toBeLessThan(4.5);
 
-    foreach ([
-        ['#075985', '#f0f9ff'],
-        ['#475569', '#f8fafc'],
-        ['#92400e', '#fffbeb'],
-    ] as [$tinta, $latar]) {
+    /*
+     | (?<!-) WAJIB: tanpa itu "border-color: #bae6fd" ikut tercocok sebagai
+     | warna tintanya, dan yang diperiksa jadi garis tepi — yang memang boleh
+     | muda, karena ia bentuk dan bukan huruf.
+     */
+    $ambil = function (string $pemilih, string $sifat) use ($gaya): ?string {
+        $pola = '/'.preg_quote($pemilih, '/').' \{[^}]*(?<!-)'.$sifat.': (#[0-9a-fA-F]{6})/';
+
+        return preg_match($pola, $gaya, $m) ? strtolower($m[1]) : null;
+    };
+
+    $pasangan = [];
+
+    foreach (['is-angka', 'is-isi', 'is-tahan'] as $rupa) {
+        $induk = '.pb-bantu-halaman .sw-ditagih-ket.pb-pita.'.$rupa;
+        $latar = $ambil($induk, 'background');
+
+        expect($latar)->not->toBeNull('tint '.$rupa.' tidak ditemukan di gayanya');
+
+        foreach ([$induk, $induk.' .pb-pita-sisi'] as $pemilih) {
+            if ($tinta = $ambil($pemilih, 'color')) {
+                $pasangan[] = [$pemilih, $tinta, $latar];
+            }
+        }
+    }
+
+    // Penjaga yang tidak menemukan apa pun lolos hampa: tiga rupa, dua di
+    // antaranya berfakta kedua, jadi minimal lima pasang.
+    expect(count($pasangan))->toBeGreaterThanOrEqual(5,
+        'cuma '.count($pasangan).' pasang warna terbaca dari gayanya');
+
+    foreach ($pasangan as [$pemilih, $tinta, $latar]) {
         expect($rasio($tinta, $latar))->toBeGreaterThanOrEqual(4.5,
-            $tinta.' di atas '.$latar.' cuma '.round($rasio($tinta, $latar), 2).':1');
+            $pemilih.': '.$tinta.' di atas '.$latar.' cuma '.round($rasio($tinta, $latar), 2).':1');
     }
 });

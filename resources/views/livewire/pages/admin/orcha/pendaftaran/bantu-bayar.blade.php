@@ -71,14 +71,21 @@ Bantu Bayar Pendaftaran || lemon
            Disaring .sw-ditagih-ket.pb-pita (0,3,0), bukan .pb-pita saja:
            aturan bersamanya di partials/bayar-gaya berspesifisitas 0,2,0 DAN
            ditulis SESUDAH blok ini di markah, jadi yang sederajat kalah. */
+        /* SELEBAR BARISNYA, dan ini PEMBALIKAN yang disengaja.
+
+           Bentuk sebelumnya `width: fit-content` — pita yang memeluk
+           kalimatnya, meniru pil keterangan di layar Daftarkan Rombongan.
+           Alasannya waktu itu: pita selebar kartu untuk kalimat sependek ini
+           menyisakan tint kosong di kanannya. Pemilik proyek melihat hasilnya
+           dan menjawab "masih ada space kosong" (24 Des 2026) — yang terbaca
+           lubang bukan tint yang melar, melainkan PUTIH di kanan pitanya.
+
+           Yang menutup ruang itu bukan melebarkan kotaknya melainkan
+           MEMBAGINYA: kalimatnya memang dua fakta, dan yang kedua pindah ke
+           ujung kanan baris. Pola yang sama dengan panel tautan
+           (.sw-hasil-rak) dan sudah melewati koreksi di sana. */
         .pb-bantu-halaman .sw-ditagih-ket.pb-pita {
-            display: flex; align-items: flex-start; gap: 9px;
-            /* Selebar ISINYA, bukan selebar kartu — bentuk yang sama dengan
-               pil keterangan di layar Daftarkan Rombongan (.dk-ket), yang
-               sudah melewati koreksi pemilik proyek. Pita selebar kartu untuk
-               kalimat sependek ini menyisakan ratusan piksel tint kosong di
-               kanannya, dan tint kosong terbaca sebagai lubang berwarna. */
-            width: fit-content; max-width: 100%;
+            display: flex; align-items: flex-start; gap: 4px 14px;
             padding: 10px 13px; border-radius: 12px;
             border: 1px solid transparent;
             font-size: .82rem; line-height: 1.55;
@@ -86,7 +93,15 @@ Bantu Bayar Pendaftaran || lemon
         .pb-bantu-halaman .sw-ditagih-ket.pb-pita > i.bi {
             flex: 0 0 auto; font-size: .95rem; margin-top: .06em;
         }
-        .pb-bantu-halaman .sw-ditagih-ket.pb-pita > span { min-width: 0; }
+        .pb-bantu-halaman .sw-ditagih-ket.pb-pita .pb-pita-utama {
+            flex: 1 1 auto; min-width: 0;
+        }
+        /* Fakta kedua menempel ujung kanan — itu yang mengisi ruangnya.
+           Tidak pernah menyusut lebih dulu (flex-shrink 0): yang mengalah
+           kalimat kirinya, karena ia yang punya tempat untuk membungkus. */
+        .pb-bantu-halaman .sw-ditagih-ket.pb-pita .pb-pita-sisi {
+            flex: 0 0 auto; margin-left: auto; font-size: .78rem;
+        }
         /* Angka uang TIDAK boleh patah dua baris: yang membacanya menduga
            digit yang berpindah baris, lalu menyebutkannya lewat telepon. */
         .pb-bantu-halaman .sw-ditagih-ket.pb-pita strong {
@@ -100,6 +115,9 @@ Bantu Bayar Pendaftaran || lemon
         }
         .pb-bantu-halaman .sw-ditagih-ket.pb-pita.is-angka > i.bi { color: #0284c7; }
         .pb-bantu-halaman .sw-ditagih-ket.pb-pita.is-angka strong { color: #0c4a6e; }
+        /* #0369a1 = 5,57:1 di atas tint ini. #0284c7 yang dipakai ikonnya
+           cuma 3,84:1 — cukup untuk bentuk, tidak untuk huruf sekecil ini. */
+        .pb-bantu-halaman .sw-ditagih-ket.pb-pita.is-angka .pb-pita-sisi { color: #0369a1; }
 
         /* Belum bisa dijawab karena admin belum mengisi — netral, bukan
            peringatan: tidak ada yang salah, cuma belum diketik.
@@ -113,6 +131,7 @@ Bantu Bayar Pendaftaran || lemon
             border-color: var(--dsb-tepi); background: #f8fafc; color: #475569;
         }
         .pb-bantu-halaman .sw-ditagih-ket.pb-pita.is-isi > i.bi { color: #64748b; }
+        .pb-bantu-halaman .sw-ditagih-ket.pb-pita.is-isi .pb-pita-sisi { color: #475569; }
 
         /* Menahan: aturan Orcha, atau Orcha yang tidak menjawab. Kuning
            sama dengan pita "tagihan yang sudah dibuat" di bawah — keduanya
@@ -121,6 +140,25 @@ Bantu Bayar Pendaftaran || lemon
             border-color: #fde68a; background: #fffbeb; color: #92400e;
         }
         .pb-bantu-halaman .sw-ditagih-ket.pb-pita.is-tahan > i.bi { color: #b45309; }
+
+        /* Di bawah 768 kedua bagiannya bertumpuk.
+
+           Di situ kotak "Yang ditagih" sendiri sudah bertumpuk — satu lajur,
+           bukan dua — dan fakta kedua yang dipaksa tetap di ujung kanan
+           menyisakan baris kiri yang separuh kosong, persis lubang yang baru
+           saja ditutup. Bertumpuk, keduanya mengisi lebarnya masing-masing. */
+        @media (max-width: 767.98px) {
+            .pb-bantu-halaman .sw-ditagih-ket.pb-pita { flex-wrap: wrap; }
+            /* flex: 1 1 0, BUKAN basis mendekati 100%: basis sebesar itu tidak
+               muat sebaris dengan ikonnya, jadi ikonnya terdorong ke barisnya
+               sendiri dan berdiri sendirian di atas kalimatnya — terpotret
+               begitu di 390px. Dengan basis nol ia mengambil sisa baris
+               pertama, tepat di sebelah ikonnya. */
+            .pb-bantu-halaman .sw-ditagih-ket.pb-pita .pb-pita-utama { flex: 1 1 0; }
+            .pb-bantu-halaman .sw-ditagih-ket.pb-pita .pb-pita-sisi {
+                flex-basis: 100%; margin-left: 0;
+            }
+        }
 
         @media (max-width: 575.98px) {
             .pb-bantu-halaman .sw-kaki-aksi { width: 100%; margin-left: 0; }
@@ -268,12 +306,22 @@ Bantu Bayar Pendaftaran || lemon
                          SEBELUM menyebutkannya — sesudah tagihannya terbit,
                          angkanya tidak bisa ditarik lagi. --}}
                     @if ($this->nominalDitagih())
+                        {{-- Dua bagian, dan keduanya MENGISI barisnya.
+
+                             Kalimatnya memang dua fakta yang berbeda —
+                             nominalnya, dan bahwa yang masuk rekening nanti
+                             bukan angka itu persis — jadi memisahnya bukan
+                             memanjang-manjangkan isi demi menutup ruang.
+                             "Jangan dibulatkan" kata yang sama dengan petak
+                             "Asalnya" di panel tautan: transfer yang
+                             dibulatkan tidak dikenali gerbangnya, uangnya
+                             masuk, pembayarannya tidak pernah tercatat. --}}
                         <p class="sw-ditagih-ket pb-pita is-angka">
                             <i class="bi bi-cash-stack"></i>
-                            <span>
-                                Yang akan ditagihkan <strong>{{ $this->nominalDitagih() }}</strong>,
-                                ditambah kode unik dari Orcha.
+                            <span class="pb-pita-utama">
+                                Yang akan ditagihkan <strong>{{ $this->nominalDitagih() }}</strong>
                             </span>
+                            <span class="pb-pita-sisi">ditambah kode unik dari Orcha — jangan dibulatkan</span>
                         </p>
                     @elseif ($bantuJenis === 'sebagian')
                         {{-- "—", bukan "Rp 0": nol yang tercetak sebagai uang
@@ -281,7 +329,8 @@ Bantu Bayar Pendaftaran || lemon
                              kegagalan hitung. Yang benar menyuruh mengisinya. --}}
                         <p class="sw-ditagih-ket pb-pita is-isi">
                             <i class="bi bi-pencil-square"></i>
-                            <span>Isi dulu berapa yang ditagih — angkanya muncul di sini.</span>
+                            <span class="pb-pita-utama">Isi dulu berapa yang ditagih</span>
+                            <span class="pb-pita-sisi">angkanya muncul di sini</span>
                         </p>
                     @endif
 
@@ -293,7 +342,7 @@ Bantu Bayar Pendaftaran || lemon
                              bisa dicicil. --}}
                         <p class="sw-ditagih-ket pb-pita is-tahan">
                             <i class="bi bi-wifi-off"></i>
-                            <span>
+                            <span class="pb-pita-utama">
                                 Pilihan cicilan belum bisa ditampilkan — Orcha tidak menjawab
                                 saat halaman ini dibuka. Muat ulang halamannya untuk mencoba lagi.
                             </span>
@@ -303,7 +352,7 @@ Bantu Bayar Pendaftaran || lemon
                              telepon baru saja menanyakannya. --}}
                         <p class="sw-ditagih-ket pb-pita is-tahan">
                             <i class="bi bi-info-circle"></i>
-                            <span>Belum bisa dicicil — {{ $cicilan['alasan'] }}</span>
+                            <span class="pb-pita-utama">Belum bisa dicicil — {{ $cicilan['alasan'] }}</span>
                         </p>
                     @endif
                   </div>
