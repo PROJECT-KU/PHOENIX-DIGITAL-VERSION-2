@@ -4706,3 +4706,49 @@ Dua pelajaran alat yang lain, keduanya dari putaran ini:
 | ikon boleh menyusut (`flex: 1 1 auto`) | merah |
 | ikon ditengahkan ke kalimat berbaris banyak | merah |
 | varian hijau bersama dihapus | merah |
+
+## Tautan di dalam keterangan, dan tanggal yang patah di tengah
+
+Putaran kedua atas kalimat yang sama (*"berikan span pada teks di bawah inputan
+atau teks pita nya yang rapi, menarik dan pastikan clean"*), kali ini dengan
+tangkapan kartu **Peserta** — bagian layar yang berbeda dari tangkapan
+sebelumnya. Dua cacat yang tersisa sesudah bentuk bersama `.dk-ket` dipasang:
+
+1. **Tautan paling mencolok di kartu.** "Ada peserta yang tidak ditagih?"
+   terbaca lebih kuat daripada angka sisa kursi yang justru isi kartunya.
+   Sebabnya garis bawah bawaan peramban: setebal hurufnya dan menempel di
+   dasarnya, jadi pada teks keterangan 0,76rem ia membaca sebagai blok pekat,
+   bukan sebagai garis. Ditipiskan ke 1px, diturunkan `.22em`, warna garisnya
+   45% dari warna tautannya, dan tautannya dapat ikon yang berdiri sebagai
+   saudara span — bukan di dalamnya, karena ikon di dalam span mengalir jadi
+   kata pertama kalimat.
+
+   **Menghapus garisnya dan memunculkannya saat hover TIDAK dipilih**, dan itu
+   bukan selera: layar ini dipakai di tablet, dan di sana hover tidak ada —
+   satu-satunya tanda bahwa kalimat itu bisa ditekan tidak akan pernah muncul.
+   Aturan yang sama sudah ditulis untuk tombol merusak. Ditambah cincin
+   `:focus-visible`, yang sebelumnya tidak ada sama sekali.
+
+2. **Rentang tanggal patah antara hari dan bulannya.** Keterangan di bawah
+   total tagihan membungkus jadi "… dari harga paket tanggal 11 – 12" lalu
+   "Januari 2027" sendirian di baris berikutnya. Hari yang terpisah dari
+   bulannya berhenti terbaca sebagai satu tanggal, dan yang membacanya mengira
+   ada dua keterangan — salah satunya tanpa angka.
+
+   Spasi tak-putusnya ditaruh di `sumberAngkaLabel()`, **bukan** di Blade.
+   Membungkus labelnya `white-space: nowrap` di layar membuat seluruh
+   kalimatnya ikut nowrap, dan lajur 277px di 390 akan melebarkan halaman —
+   gulir mendatar, angka pertama dari tujuh. Label itu juga dipakai di tiga
+   tempat, jadi memperbaikinya di sumbernya memperbaiki ketiganya.
+
+### Mutasi yang dijalankan
+
+| Mutasi | Hasil |
+|---|---|
+| garis bawah tautan pindah ke `:hover` | merah |
+| ketebalan garis dikembalikan ke bawaan | merah |
+| offset garis dicabut | merah |
+| cincin `:focus-visible` dicabut | merah |
+| penanda aksi dicabut dari satu tautan | merah |
+| ikon keterangan beraksi kembali abu-abu | merah |
+| spasi tak-putus rentang tanggal dicabut | merah |

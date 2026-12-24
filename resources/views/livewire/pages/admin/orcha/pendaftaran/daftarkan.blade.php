@@ -128,9 +128,35 @@ Daftarkan Rombongan || lemon
         .dk-tautan {
             background: none; border: 0; padding: 0;
             font: inherit; color: var(--dsb-utama);
-            text-decoration: underline; cursor: pointer;
+            font-weight: 600;
+            text-decoration: underline;
+            cursor: pointer;
         }
         .dk-tautan:hover { color: var(--dsb-tinta); }
+
+        /* Garis bawahnya DITIPISKAN dan diturunkan, bukan dihapus.
+
+           Terpotret pemilik proyek 24 Des 2026 di kartu Peserta: "Ada peserta
+           yang tidak ditagih?" jadi hal paling mencolok di kartu itu — lebih
+           mencolok daripada angka sisa kursi yang justru isinya. Sebabnya
+           garis bawah bawaan peramban: setebal hurufnya dan menempel di
+           dasarnya, jadi pada teks keterangan 0,76rem ia membaca sebagai blok
+           pekat, bukan sebagai garis.
+
+           Dihapus sama sekali bukan jalan keluarnya. Yang menandai sesuatu
+           bisa ditekan di layar sentuh hanya bentuknya — hover TIDAK ADA di
+           tablet, dan aturan yang sama sudah ditulis untuk tombol merusak. */
+        .dk-tautan {
+            text-decoration-thickness: 1px;
+            text-underline-offset: .22em;
+            text-decoration-color: color-mix(in srgb, var(--dsb-utama) 45%, transparent);
+        }
+        .dk-tautan:hover { text-decoration-color: currentColor; }
+        .dk-tautan:focus-visible {
+            outline: 2px solid color-mix(in srgb, var(--dsb-utama) 55%, transparent);
+            outline-offset: 3px;
+            border-radius: 4px;
+        }
 
         /* ===================== KARTU RAB =====================
 
@@ -1343,6 +1369,11 @@ Daftarkan Rombongan || lemon
         }
         .dk-ket > span { min-width: 0; max-width: 78ch; }
         .dk-ket > i.bi { flex: 0 0 auto; margin-top: .12em; }
+
+        /* Keterangan yang ISINYA tautan: ikonnya ikut berwarna tautan.
+           Ikon abu-abu di sebelah kalimat indigo terbaca sebagai dua hal yang
+           tidak sengaja bertetangga. */
+        .dk-ket.is-aksi > i.bi { color: var(--dsb-utama); }
 
         /* Hijau yang berarti "sudah benar", ditetapkan sekali juga. Dua tempat
            mengetiknya sendiri — satu lewat gaya baris, satu lewat kelas
@@ -3860,7 +3891,8 @@ Daftarkan Rombongan || lemon
                                  yang sama, dan tautan yang berdiri jauh dari angkanya
                                  tidak akan ditemukan oleh yang sedang mengisinya. --}}
                             @if (! $pendampingDitanya)
-                                <div class="dsb-label-ket dk-ket">
+                                <div class="dsb-label-ket dk-ket is-aksi">
+                                    <i class="bi bi-plus-circle"></i>
                                     <span>
                                         <button type="button" wire:click="bukaPendamping" class="dk-tautan">
                                             Ada peserta yang tidak ditagih?
@@ -3927,7 +3959,8 @@ Daftarkan Rombongan || lemon
                                  berisi tetap ikut terkirim. Lihat
                                  pendampingBolehDitutup(). --}}
                             @if ($this->pendampingBolehDitutup())
-                                <div class="dsb-label-ket dk-ket">
+                                <div class="dsb-label-ket dk-ket is-aksi">
+                                    <i class="bi bi-dash-circle"></i>
                                     <span>
                                         <button type="button" wire:click="tutupPendamping"
                                             class="dk-tautan">

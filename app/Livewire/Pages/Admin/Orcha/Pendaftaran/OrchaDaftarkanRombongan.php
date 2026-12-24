@@ -1356,6 +1356,22 @@ class OrchaDaftarkanRombongan extends Component
 
         $tanggal = $this->keberangkatanTerpilih()['rentang_tanggal'] ?? '';
 
+        /*
+         | Rentang tanggalnya tidak boleh PATAH di tengah.
+         |
+         | Terpotret pemilik proyek 24 Des 2026 di kartu Peserta: keterangan
+         | di bawah total tagihan membungkus jadi "… dari harga paket tanggal
+         | 11 – 12" lalu "Januari 2027" sendirian di baris berikutnya. Hari
+         | yang terpisah dari bulannya berhenti terbaca sebagai satu tanggal,
+         | dan yang membacanya mengira ada dua keterangan.
+         |
+         | Spasi tak-putusnya ditaruh DI SINI, bukan di Blade: kalau label ini
+         | dibungkus nowrap di layar, seluruh kalimatnya ikut nowrap dan lajur
+         | 277px di 390 melebarkan halaman — gulir mendatar, angka pertama
+         | dari tujuh.
+         */
+        $tanggal = str_replace(' ', "\u{00A0}", $tanggal);
+
         return $tanggal === '' ? 'harga paket' : 'harga paket tanggal '.$tanggal;
     }
 

@@ -939,3 +939,61 @@ test('keterangan di bawah isian: ikon dan kalimatnya dua lajur, jaraknya satu su
         'varian hijau bersama hilang, dan tiap tempat akan memilih hijaunya sendiri lagi',
     );
 });
+
+test('tautan di dalam keterangan: garisnya tipis, keterjangkauannya tidak menunggu hover', function () {
+    /*
+     | Terpotret pemilik proyek 24 Des 2026: "Ada peserta yang tidak ditagih?"
+     | jadi hal paling mencolok di kartu Peserta — lebih mencolok daripada
+     | angka sisa kursi yang justru isinya.
+     |
+     | Sebabnya garis bawah bawaan peramban: setebal hurufnya dan menempel di
+     | dasarnya. Pada teks keterangan 0,76rem itu membaca sebagai blok pekat,
+     | bukan sebagai garis.
+     |
+     | Yang TIDAK boleh jadi jalan keluarnya: menghapus garisnya dan
+     | memunculkannya saat hover. Layar ini dipakai di tablet, dan di sana
+     | hover TIDAK ADA — jadi satu-satunya tanda bahwa kalimat itu bisa
+     | ditekan tidak pernah muncul, persis alasan tombol merusak di repo ini
+     | dilarang menunggu hover.
+     */
+    $isi = berkasDaftarkanRombongan();
+
+    // Garis bawahnya ada di aturan DASAR, bukan cuma di :hover.
+    expect($isi)->toMatch(
+        '/\.dk-tautan \{[^}]*text-decoration: underline;/s',
+        'garis bawah tautan pindah ke hover — di tablet ia tidak pernah muncul',
+    );
+
+    expect($isi)->toMatch('/\.dk-tautan \{[^}]*text-decoration-thickness: 1px;/s', 'garis bawahnya kembali setebal bawaan');
+    expect($isi)->toMatch('/\.dk-tautan \{[^}]*text-underline-offset: \.22em;/s', 'garis bawahnya kembali menempel di dasar huruf');
+    expect($isi)->toMatch('/\.dk-tautan:focus-visible \{/s', 'tautan papan tik kehilangan cincin fokusnya');
+
+    /*
+     | Keterangan yang ISINYA tautan memakai penanda sendiri, dan ikonnya
+     | berdiri sebagai saudara span — bukan di dalamnya. Ikon di dalam span
+     | mengalir jadi kata pertama kalimat, dan itu cacat yang baru saja
+     | dirapikan di seluruh layar ini.
+     */
+    preg_match_all('/<div class="dsb-label-ket dk-ket is-aksi">\s*<i class="bi bi-[a-z-]+"><\/i>/', $isi, $aksi);
+
+    expect(count($aksi[0]))->toBeGreaterThanOrEqual(2);
+
+    foreach (['bukaPendamping', 'tutupPendamping'] as $aksiNama) {
+        $titik = strpos($isi, 'wire:click="'.$aksiNama.'"');
+
+        expect($titik)->not->toBeFalse("tautan {$aksiNama} tidak ditemukan lagi");
+
+        // Jendela diukur dari MARKAH: 400 karakter ke belakang memuat
+        // pembuka keterangannya beserta ikonnya, dan tidak lebih.
+        $sebelum = substr($isi, max(0, (int) $titik - 400), min(400, (int) $titik));
+
+        expect(str_contains($sebelum, 'dk-ket is-aksi'))->toBeTrue(
+            "keterangan yang memuat {$aksiNama} kehilangan penanda aksinya",
+        );
+    }
+
+    expect($isi)->toMatch(
+        '/\.dk-ket\.is-aksi > i\.bi \{ color: var\(--dsb-utama\); \}/s',
+        'ikon keterangan beraksi kembali abu-abu di sebelah kalimat indigo',
+    );
+});

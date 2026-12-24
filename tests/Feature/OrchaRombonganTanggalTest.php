@@ -512,3 +512,44 @@ test('tanpa tanggal sama sekali, layarnya menyebutkannya apa adanya', function (
 
     expect($isi)->toContain('tanggalnya belum ditentukan');
 });
+
+test('rentang tanggal di keterangan total tidak patah antara hari dan bulannya', function () {
+    /*
+     | Terpotret pemilik proyek 24 Des 2026 di kartu Peserta: keterangan di
+     | bawah total tagihan membungkus jadi "… dari harga paket tanggal
+     | 11 – 12" lalu "Januari 2027" sendirian di baris berikutnya. Hari yang
+     | terpisah dari bulannya berhenti terbaca sebagai satu tanggal, dan yang
+     | membacanya mengira ada dua keterangan — salah satunya tanpa angka.
+     |
+     | Diuji pada KELUARANNYA, bukan pada CSS layar: spasi tak-putusnya harus
+     | ikut ke mana pun label ini dipakai, dan ia dipakai di tiga tempat
+     | (kartu harga, kartu peserta, pita sumber angka).
+     */
+    palsukanRujukanPaket([
+        ['id' => 1, 'rentang_tanggal' => '11 – 12 Januari 2027',
+            'tanggal_berangkat' => '2027-01-11',
+            'aktif' => true, 'penuh' => false, 'sisa_kursi' => 88,
+            'harga' => 675000],
+    ]);
+
+    $uji = Livewire::actingAs(adminPeserta())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('tanpaRab', true)
+        ->set('paketId', '7')
+        ->set('keberangkatanId', '1');
+
+    $label = $uji->instance()->sumberAngkaLabel();
+
+    // Labelnya BENAR-BENAR menyebut tanggalnya — tanpa ini penjaganya lolos
+    // hampa atas string kosong, yang memang tidak punya spasi biasa.
+    expect($label)->toContain('Januari');
+    expect($label)->toContain('harga paket tanggal');
+
+    $tanggal = trim(str_replace('harga paket tanggal', '', $label));
+
+    expect(str_contains($tanggal, ' '))->toBeFalse(
+        'rentang tanggalnya masih memakai spasi biasa, jadi ia boleh patah: '.$tanggal,
+    );
+
+    expect($tanggal)->toBe("11\u{00A0}–\u{00A0}12\u{00A0}Januari\u{00A0}2027");
+});
