@@ -479,18 +479,108 @@ Daftarkan Rombongan || lemon
             align-items: center;
         }
 
+        /* Tombol buang baris: merahnya TETAP terlihat tanpa disentuh, yang
+           turun bobotnya.
+
+           Bentuk lamanya berlatar merah muda pekat dengan garis merah, dan
+           itu benar di tabel Orcha lain — satu-dua tombol per baris, di antara
+           aksi lain yang juga berwarna. Di sini ia berulang pada TIAP peserta:
+           empat puluh nama berarti empat puluh blok merah, dan di potret
+           24 Des 2026 unsur paling menonjol di seluruh daftar adalah kolom
+           buang — bukan nama, yang justru isi daftarnya. Tindakan paling
+           jarang mendapat bobot terbesar.
+
+           Yang dicabut latar dan garisnya, bukan merahnya: ikonnya tetap
+           merah sejak awal, jadi tidak ada tanda bahaya yang baru muncul saat
+           disentuh — di tablet dan HP hover tidak ada, tepat di tempat
+           salah-tekan paling mungkin. Latar merahnya kembali pada hover dan
+           pada fokus papan ketik.
+
+           align-self: stretch, bukan tinggi yang diketik: isiannya 40,64px
+           (bukan 41), dan angka yang diketik di sini akan meleset lagi begitu
+           padding .dsb-isian berubah. Terukur 24 Des 2026: tombolnya 42px di
+           sebelah isian 40,64px — tepi atas dan bawahnya melewati isian.
+
+           !important pada width dan padding, dan itu bukan kemalasan: tata
+           letak admin memasang padding 10px 20px pada .btn dengan !important,
+           dan padding itulah yang membuat tombolnya 42px di sebelah isian
+           40,64px dan 42px lebar di kolom 40px. Preseden yang sama sudah
+           dipakai .kg-btn-kecil dan .rb-biaya-aksi .btn, masing-masing dengan
+           catatannya sendiri.
+
+           Komentar ini SENGAJA di luar blok dan tanpa kurung kurawal: penjaga
+           di OrchaDaftarkanTataLetakTest mencocokkan isi blok dengan [^}]*,
+           dan satu kurung tutup di dalam komentar memutus cocokannya — ujinya
+           merah atas aturan yang sebenarnya ada. Terjadi saat penjaga ini
+           ditulis. */
+        .orcha-baris-peserta .orcha-aksi-hapus {
+            align-self: stretch;
+            height: auto;
+            width: 100% !important;
+            padding: 0 !important;
+            background: transparent;
+            border-color: transparent;
+            color: #c2323c;
+            box-shadow: none;
+        }
+
+        .orcha-baris-peserta .orcha-aksi-hapus:hover,
+        .orcha-baris-peserta .orcha-aksi-hapus:focus-visible {
+            background: #fdecee;
+            border-color: #f6c9cd;
+            color: #9b2530;
+        }
+
+        /* Tombol penambah baris seukuran isinya, tidak selebar lajurnya.
+
+           Labelnya SENGAJA tidak dikutip di komentar ini. CSS layar ini ditulis
+           inline, jadi komentarnya ikut terkirim ke HTML terender, dan
+           OrchaRombonganLengkapTest menuntut label itu TIDAK tergelar saat cara
+           mengisi yang dipilih bukan ketik manual. Mengutipnya membuat uji itu
+           merah atas tombol yang memang sudah tersembunyi — terjadi saat aturan
+           ini ditulis, dan sebab yang sama sudah pernah memerahkan
+           OrchaRombonganPerJenisTest.
+
+           Terukur 24 Des 2026: 673px dari lajur 673 — tombol sekunder dengan
+           lebar maksimum, berlatar putih bergaris dan berbayang, yang terbaca
+           sebagai kotak besar kosong di bawah daftar. Keluhan yang sama sudah
+           tiga kali muncul di layar ini dengan bentuk berbeda.
+
+           Dibungkus wadah flex, BUKAN diberi width/display sendiri: .dsb-tombol
+           di layar ini computed-nya display: flex (bukan inline-flex bawaannya),
+           jadi sebagai anak blok ia melebar penuh. Melawan itu dengan menebak
+           selector yang menimpanya adalah perang spesifisitas yang kalah diam-
+           diam begitu salah satunya berubah. Anak flex menyusut ke kontennya
+           apa pun nilai display-nya. */
+        .dk-tambah-baris { display: flex; }
+
+        @media (max-width: 575.98px) {
+            /* Di ponsel ia melebar penuh — target sentuhnya lebih besar dan
+               sisi kanannya tidak jadi kosong. Bentuk yang sama sudah dipakai
+               tombol di pita bertint. */
+            .dk-tambah-baris > .dsb-tombol { flex: 1 1 auto; }
+        }
+
         @media (max-width: 767.98px) {
             .orcha-baris-peserta {
                 grid-template-columns: 2.2rem 1fr 2.5rem;
             }
 
-            .orcha-baris-peserta .kolom-jemput {
-                grid-column: 2 / 4;
-            }
+            /* Letak tiap sel DISEBUT, tidak diserahkan ke penempatan otomatis.
+               Sebelumnya hanya jemput dan kelamin yang dipaksa ke kolom 2/4,
+               dan tombol buang — anak terakhir — jatuh ke tempat kosong
+               berikutnya: baris KEEMPAT, KOLOM PERTAMA, tepat di bawah angka
+               nomornya, dengan dua pertiga lajur kosong di kanannya.
 
-            .orcha-baris-peserta .kolom-kelamin {
-                grid-column: 2 / 4;
-            }
+               Terpotret 24 Des 2026 di 390px, dan ketujuh angka melaporkan
+               BERSIH: wadahKosong memeriksa elemen yang tidak berisi, bukan
+               ruang yang menganggur di sebelah elemen yang berisi. Mata yang
+               menemukannya, sesudah angkanya nol. */
+            .orcha-baris-peserta .kolom-nomor { grid-column: 1; grid-row: 1; }
+            .orcha-baris-peserta .kolom-nama { grid-column: 2; grid-row: 1; }
+            .orcha-baris-peserta .orcha-aksi-hapus { grid-column: 3; grid-row: 1; }
+            .orcha-baris-peserta .kolom-jemput { grid-column: 2 / 4; grid-row: 2; }
+            .orcha-baris-peserta .kolom-kelamin { grid-column: 2 / 4; grid-row: 3; }
         }
 
         .dk-kembar {
@@ -3706,7 +3796,7 @@ Daftarkan Rombongan || lemon
                     @foreach ($peserta as $nomor => $baris)
                         <div class="orcha-baris-peserta mb-2 {{ 0 < $nomor && $nomor % 5 === 0 ? 'is-pemisah' : '' }}"
                             wire:key="peserta-{{ $nomor }}">
-                            <div class="text-muted small">{{ $nomor + 1 }}</div>
+                            <div class="text-muted small kolom-nomor">{{ $nomor + 1 }}</div>
 
                             {{-- value= wajib di sini, bukan hiasan.
 
@@ -3724,7 +3814,7 @@ Daftarkan Rombongan || lemon
                             <input type="text" maxlength="120"
                                 wire:model="peserta.{{ $nomor }}.nama"
                                 value="{{ $baris['nama'] ?? '' }}"
-                                class="dsb-isian"
+                                class="dsb-isian kolom-nama"
                                 placeholder="{{ $nomor === 0 && $this->pemesanJadiPesertaPertama() ? 'Sama dengan pemesan' : 'Nama lengkap' }}">
 
                             {{-- list= menawarkan titik jemput paketnya sambil tetap
@@ -3757,10 +3847,12 @@ Daftarkan Rombongan || lemon
                         </div>
                     @endforeach
 
-                    <button type="button" wire:click="tambahBaris"
-                        class="dsb-tombol is-lembut orcha-btn-kecil mt-2">
-                        <i class="bi bi-plus-lg"></i> Tambah baris
-                    </button>
+                    <div class="dk-tambah-baris mt-2">
+                        <button type="button" wire:click="tambahBaris"
+                            class="dsb-tombol is-lembut orcha-btn-kecil">
+                            <i class="bi bi-plus-lg"></i> Tambah baris
+                        </button>
+                    </div>
                     @endif
 
                     <div class="row g-3 mt-1">

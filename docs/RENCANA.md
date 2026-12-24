@@ -3927,3 +3927,115 @@ pesannya perlu: `expect(str_contains(…))->toBeTrue('pesan')`.
 - Suite lemon — **4232 lulus, 7 merah** (tujuh patokan `Auth\*`, tidak ada
   tambahan; `KopPdfBerulangTest` hijau pada jalan ini).
 - Tujuh angka — **15× BERSIH**, dan PNG 1280 serta 390 dibuka dan dilihat.
+
+## Daftar peserta: bobot warna dibalik, dan lubang di ponsel yang lolos tujuh angka (24 Des 2026)
+
+Keluhan pemilik proyek atas tangkapan blok peserta (jumlah peserta, total
+tagihan, pita cara mengisi, tabel nama):
+
+> tampilan nya masih kurang rapi, menarik dan clean
+
+Tiga cacat terukur, dan **yang paling berat tidak ada di tangkapan itu**.
+
+### 1. Bobot warna terbalik — tindakan paling jarang, warna paling kuat
+
+Tombol buang baris berlatar merah muda pekat bergaris merah, berulang pada TIAP
+peserta. Empat puluh nama berarti empat puluh blok merah; di potret 1470px
+unsur paling menonjol di seluruh daftar adalah kolom buang — bukan nama, yang
+justru isi daftarnya.
+
+Bentuk itu BENAR di tabel Orcha lain: satu-dua tombol per baris, berdampingan
+dengan aksi lain yang juga berwarna, dan catatannya di `gaya.blade.php` sudah
+menyebut alasannya. Yang salah pemakaiannya di daftar yang barisnya puluhan.
+
+**Yang dicabut latar dan garisnya, BUKAN merahnya.** Ikonnya tetap merah sejak
+awal — di tablet dan HP hover tidak ada, jadi tanda bahaya yang baru muncul saat
+disorot tidak pernah muncul sama sekali, tepat di tempat salah-tekan paling
+mungkin. Latar merahnya kembali pada `:hover` dan pada `:focus-visible`; fokus
+disebut tersendiri karena yang menyusuri daftar dengan Tab tidak punya hover.
+`.orcha-aksi-hapus` di layar lain tidak disentuh.
+
+### 2. Tinggi dan lebar tidak seragam
+
+Terukur: tombol **42×42** di sebelah isian **40,64** tinggi, di kolom **40px**
+lebar. Tepi atas dan bawahnya melewati isian, dan lebarnya meluber 2px dari
+kolomnya. Sesudahnya **40×41** dengan isian 41 — lewat `align-self: stretch`,
+bukan angka yang diketik: angka yang diketik meleset lagi begitu padding
+`.dsb-isian` berubah.
+
+`width` dan `padding` memakai `!important`, dan itu bukan kemalasan: tata letak
+admin memasang padding 10px 20px pada `.btn` dengan `!important`, dan padding
+itulah yang membuat ukurannya meleset. Preseden yang sama sudah dipakai
+`.kg-btn-kecil` dan `.rb-biaya-aksi .btn`, masing-masing dengan catatannya.
+
+### 3. Tombol penambah baris selebar lajurnya
+
+Terukur **673px dari lajur 673** — tombol sekunder dengan lebar maksimum,
+berlatar putih bergaris dan berbayang, yang terbaca sebagai kotak besar kosong
+di bawah daftar. Sesudahnya **131px**, dan tetap melebar penuh di ≤575.98px.
+
+Dibungkus wadah flex, bukan diberi `width`/`display` sendiri: `.dsb-tombol` di
+layar ini computed-nya `display: flex` (bukan `inline-flex` bawaannya), jadi
+sebagai anak blok ia melebar penuh. Melawan itu dengan menebak selector yang
+menimpanya adalah perang spesifisitas yang kalah diam-diam begitu salah satunya
+berubah. Anak flex menyusut ke kontennya apa pun nilai `display`-nya.
+
+### 4. Yang paling berat: lubang di 390px yang lolos tujuh angka
+
+Di ≤767.98px grid barisnya `2.2rem 1fr 2.5rem`, dan hanya jemput serta kelamin
+yang dipaksa ke kolom 2/4. Tombol buang — anak terakhir — jatuh ke tempat kosong
+berikutnya menurut penempatan otomatis: **baris keempat, kolom pertama**, tepat
+di bawah angka nomornya, dengan dua pertiga lajur kosong di kanannya.
+
+Terukur: tombolnya di `x=66`, sama persis dengan kolom nomor; sesudah diperbaiki
+`x=284`, di tepi kanan barisnya. Letak tiap sel kini DISEBUT
+(`grid-column` + `grid-row` untuk kelima selnya), tidak diserahkan ke penempatan
+otomatis.
+
+**Ketujuh angka melaporkan BERSIH untuk tata letak itu.** `wadahKosong`
+memeriksa elemen yang tidak berisi, bukan ruang yang menganggur di sebelah
+elemen yang berisi. Mata yang menemukannya, sesudah angkanya nol — dan itu
+persis sebab aturan "angka nol tidak cukup, buka PNG-nya" ada.
+
+### Mutasi
+
+| Mutasi | Hasil |
+|---|---|
+| latar merah kembali ke tombol buang | merah |
+| merah ikonnya dicabut (abu, baru merah saat hover) | merah |
+| tinggi diketik sebagai angka, tidak ikut isian | merah |
+| letak sel ponsel dikembalikan ke penempatan otomatis | merah |
+| wadah tombol tambah dicabut | merah |
+| kelas `kolom-nama` dicabut dari markah | merah |
+
+### Pelajaran alat (yang KEDUA kalinya): komentar CSS inline ikut terkirim
+
+Suite merah di `OrchaRombonganLengkapTest > hanya satu cara mengisi peserta yang
+tergelar`, atas tombol yang memang sudah tersembunyi. Sebabnya komentar CSS baru
+yang MENGUTIP label tombolnya; CSS layar ini ditulis inline, jadi komentarnya
+ikut terkirim ke HTML terender dan `->not->toContain(…)` menemukannya.
+
+Sebab yang persis sama sudah memerahkan `OrchaRombonganPerJenisTest` 24 Des 2026
+pagi. **Aturannya: komentar di CSS inline tidak mengutip teks UI apa pun.**
+Komentarnya ditulis ulang tanpa kutipan, berikut catatan kenapa.
+
+### Sisa yang DICATAT, tidak dikerjakan sekarang
+
+```
+[RINGAN] daftarkan.blade.php:471 — kolom nama di ≤767.98px cuma 167px, lebih
+         sempit daripada titik jemput dan kelamin (215px), padahal nama yang
+         jadi isi utamanya.
+  Munculkan: ukur .orcha-baris-peserta di 390px — isiW=35,167,215,215,40
+  Terjadi:   placeholder "Sama dengan pemesan" terpotong jadi "Sama dengan
+             pemesa"; nama panjang ikut terpotong saat diketik
+  Seharusnya: kolom nama paling tidak selebar dua kolom lain di bawahnya
+  Rugi:      cuma kurang rapi — nilainya tetap utuh, isiannya bisa digulir
+```
+
+### Yang diukur
+
+- `vendor/bin/pint` — 1041 PASS.
+- Suite lemon — **4234 lulus, 7 merah** (tujuh patokan `Auth\*`, tidak ada
+  tambahan).
+- Tujuh angka — **18× BERSIH** (enam pratinjau × 390/768/1280), nol baris
+  `TIDAK SAH`; PNG 1470 dan 390 dibuka dan dilihat.

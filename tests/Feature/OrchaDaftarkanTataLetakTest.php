@@ -457,3 +457,119 @@ test('sumber angka disebut SEKALI — kepala seksi tidak mengulangi pitanya', fu
     expect(substr_count($isi, '<span class="dsb-kartu-sub">Per orang, bukan per rombongan.</span>'))
         ->toBe(1, 'keterangan "per orang" bercabang lagi mengikuti sumber angkanya');
 });
+
+test('daftar peserta: tombol buang tidak jadi unsur paling menonjol, dan tombol tambah seukuran isinya', function () {
+    /*
+     | Dilaporkan pemilik proyek 24 Des 2026 atas tangkapan blok peserta:
+     | "tampilan nya masih kurang rapi, menarik dan clean". Tiga cacat terukur
+     | di baliknya, dan yang paling berat TIDAK ada di tangkapan itu.
+     |
+     | 1. Tombol buang baris berlatar merah muda pekat bergaris merah, berulang
+     |    pada TIAP peserta. Empat puluh nama berarti empat puluh blok merah:
+     |    unsur paling menonjol di daftar yang isinya nama. Tindakan paling
+     |    jarang mendapat bobot terbesar. Yang dicabut latar dan garisnya,
+     |    BUKAN merahnya — ikonnya tetap merah sejak awal, karena di tablet dan
+     |    HP tidak ada hover yang bisa memunculkan tanda bahaya belakangan.
+     |
+     | 2. Tinggi tidak seragam: tombol 42px di sebelah isian 40,64px, dan
+     |    lebarnya 42px di kolom 40px. Sesudahnya 40x41 dengan isian 41 —
+     |    terukur, lewat align-self: stretch, bukan angka yang diketik.
+     |
+     | 3. Tombol "Tambah baris" 673px dari lajur 673 — selebar lajurnya,
+     |    berlatar putih bergaris dan berbayang, terbaca sebagai kotak besar
+     |    kosong di bawah daftar. Sesudahnya 131px, dan tetap melebar penuh di
+     |    <= 575.98px.
+     */
+    $isi = berkasDaftarkanRombongan();
+
+    expect($isi)->toMatch(
+        '/\.orcha-baris-peserta \.orcha-aksi-hapus \{[^}]*background: transparent/s',
+        'tombol buang baris masih berlatar penuh di tiap baris peserta'
+    );
+
+    /*
+     | Merahnya TETAP, dan diperiksa tersendiri: mencabut latarnya sambil ikut
+     | mencabut warna ikonnya akan lolos asersi di atas, dan menghasilkan
+     | tombol abu-abu yang baru merah saat disorot — persis cacat yang sudah
+     | tercatat di repo ini untuk layar yang dipakai di tablet.
+     */
+    expect($isi)->toMatch(
+        '/\.orcha-baris-peserta \.orcha-aksi-hapus \{[^}]*color: #c2323c/s',
+        'ikon buang baris kehilangan merahnya — tanda bahayanya jadi menunggu hover'
+    );
+
+    /*
+     | Dan latar merahnya kembali pada hover DAN pada fokus papan ketik. Fokus
+     | disebut tersendiri: tanpa itu, yang menyusuri daftar dengan Tab tidak
+     | pernah tahu tombol mana yang sedang dipegangnya.
+     */
+    expect($isi)->toContain('.orcha-baris-peserta .orcha-aksi-hapus:focus-visible');
+
+    /*
+     | Tingginya ikut isian, tidak diketik. align-self: stretch, bukan
+     | "height: 41px" — isiannya 40,64px, dan angka yang diketik di sini
+     | meleset lagi begitu padding .dsb-isian berubah.
+     */
+    expect($isi)->toMatch(
+        '/\.orcha-baris-peserta \.orcha-aksi-hapus \{[^}]*align-self: stretch/s',
+        'tinggi tombol buang tidak lagi mengikuti tinggi isian di barisnya'
+    );
+    expect($isi)->not->toMatch(
+        '/\.orcha-baris-peserta \.orcha-aksi-hapus \{[^}]*height: *4[0-9]px/s',
+        'tinggi tombol buang diketik sebagai angka — ia akan meleset saat isian berubah'
+    );
+
+    /*
+     | Tombol tambah dibungkus wadah flex, bukan diberi width/display sendiri:
+     | .dsb-tombol di layar ini computed-nya display: flex (bukan inline-flex
+     | bawaannya), jadi sebagai anak blok ia melebar penuh. Melawan itu dengan
+     | menebak selector yang menimpanya adalah perang spesifisitas yang kalah
+     | diam-diam begitu salah satunya berubah.
+     */
+    expect($isi)->toContain('.dk-tambah-baris { display: flex; }');
+    expect(str_contains($isi, '<div class="dk-tambah-baris mt-2">'))
+        ->toBeTrue('tombol "Tambah baris" tidak dibungkus wadah yang menahannya melebar');
+    expect($isi)->toMatch(
+        '/@media \(max-width: 575\.98px\) \{[^}]*\.dk-tambah-baris > \.dsb-tombol \{ flex: 1 1 auto; \}/s',
+        'tombol "Tambah baris" tidak lagi melebar penuh di ponsel'
+    );
+});
+
+test('di bawah md, tombol buang baris naik ke baris namanya — tidak terlempar ke kolom nomor', function () {
+    /*
+     | Terpotret 24 Des 2026 di 390px, dan ketujuh angka melaporkan BERSIH.
+     |
+     | Di <= 767.98px grid barisnya 2.2rem 1fr 2.5rem, dan hanya jemput serta
+     | kelamin yang dipaksa ke kolom 2/4. Tombol buang — anak terakhir — jatuh
+     | ke tempat kosong berikutnya menurut penempatan otomatis: baris KEEMPAT,
+     | KOLOM PERTAMA, tepat di bawah angka nomornya, dengan dua pertiga lajur
+     | kosong di kanannya. Terukur: tombolnya di x=66, sama persis dengan
+     | kolom nomor; sesudah diperbaiki x=284, di tepi kanan barisnya.
+     |
+     | wadahKosong tidak menangkapnya karena ia memeriksa elemen yang tidak
+     | berisi, bukan ruang yang menganggur di sebelah elemen yang berisi. Itu
+     | sebabnya PNG-nya dibuka, bukan hanya angkanya dibaca.
+     */
+    $isi = berkasDaftarkanRombongan();
+
+    foreach ([
+        '.orcha-baris-peserta .kolom-nomor { grid-column: 1; grid-row: 1; }',
+        '.orcha-baris-peserta .kolom-nama { grid-column: 2; grid-row: 1; }',
+        '.orcha-baris-peserta .orcha-aksi-hapus { grid-column: 3; grid-row: 1; }',
+        '.orcha-baris-peserta .kolom-jemput { grid-column: 2 / 4; grid-row: 2; }',
+        '.orcha-baris-peserta .kolom-kelamin { grid-column: 2 / 4; grid-row: 3; }',
+    ] as $aturan) {
+        expect(str_contains($isi, $aturan))
+            ->toBeTrue('letak sel baris peserta di ponsel tidak disebut: '.$aturan);
+    }
+
+    /*
+     | Dan kelas yang dirujuk aturan itu benar-benar terpasang di markahnya.
+     | Tanpa pemeriksaan ini penjaga di atas lolos hampa: aturan CSS untuk
+     | kelas yang tidak pernah dipakai tetap terbaca meyakinkan.
+     */
+    expect(str_contains($isi, 'class="text-muted small kolom-nomor"'))
+        ->toBeTrue('kolom nomor tidak memakai kelas yang dirujuk aturan gridnya');
+    expect(str_contains($isi, 'class="dsb-isian kolom-nama"'))
+        ->toBeTrue('kolom nama tidak memakai kelas yang dirujuk aturan gridnya');
+});
