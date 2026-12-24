@@ -1316,6 +1316,39 @@ Daftarkan Rombongan || lemon
             font-weight: 500; color: var(--dsb-redup);
         }
 
+        /* ===== Keterangan DI BAWAH isian — satu bentuk untuk kedua puluh satu
+
+           Sebelum ini kalimatnya text node telanjang di dalam kotaknya, jadi
+           ikon di depannya ikut mengalir sebagai kata pertama: baris kedua
+           menyelinap ke BAWAH ikon dan kalimatnya terbaca sebagai dua
+           potongan yang tidak berhubungan. Yang memperbaikinya pembungkus
+           teksnya, bukan jaraknya — lajur ikon dan lajur kalimat jadi dua
+           hal terpisah, dan setiap baris kalimat mulai di tempat yang sama.
+
+           Lebar bacanya dibatasi. Di lajur penuh 1280px kalimat terpanjang di
+           kartu harga melintasi 830px tanpa jeda; mata yang harus melompat
+           balik sekali berhenti membacanya sama sekali.
+
+           Jaraknya ditetapkan SEKALI di sini. Sebelumnya empat tempat memakai
+           kelas jarak Bootstrap dan tujuh belas tempat tidak punya jarak sama
+           sekali, jadi keterangannya menempel pada kotaknya di sebagian besar
+           kartu sementara di empat tempat tidak — dan ketidakseragaman itu
+           yang terbaca sebagai "kurang rapi", bukan kalimatnya. */
+        .dk-ket {
+            display: flex;
+            align-items: flex-start;
+            gap: 6px;
+            margin-top: 6px;
+            line-height: 1.5;
+        }
+        .dk-ket > span { min-width: 0; max-width: 78ch; }
+        .dk-ket > i.bi { flex: 0 0 auto; margin-top: .12em; }
+
+        /* Hijau yang berarti "sudah benar", ditetapkan sekali juga. Dua tempat
+           mengetiknya sendiri — satu lewat gaya baris, satu lewat kelas
+           kerangka — jadi maksud yang sama tampil dengan dua hijau berbeda. */
+        .dsb-label-ket.dk-ket.is-bagus { color: #065f46; font-weight: 600; }
+
         /* ===== Seksi di kartu hasil — SATU bentuk untuk ketiganya =====
 
            Lahir dari keluhan pemilik proyek 23 Des 2026: "tampilan nya masih
@@ -1612,11 +1645,13 @@ Daftarkan Rombongan || lemon
                          SEKARANG jauh lebih murah daripada mengetahuinya saat
                          rekap pengeluaran dibuka berbulan kemudian. --}}
                     @if (! empty($hasil['rab']['kode']))
-                        <div class="dsb-label-ket mb-2">
-                            <span class="dsb-lencana is-biru">
-                                <i class="bi bi-link-45deg"></i>{{ $hasil['rab']['kode'] }}
+                        <div class="dsb-label-ket dk-ket mb-2">
+                            <span>
+                                <span class="dsb-lencana is-biru">
+                                    <i class="bi bi-link-45deg"></i>{{ $hasil['rab']['kode'] }}
+                                </span>
+                                Tertaut ke RAB — rombongan ini sudah masuk Rekap Pengeluaran dan Keuangan Trip.
                             </span>
-                            Tertaut ke RAB — rombongan ini sudah masuk Rekap Pengeluaran dan Keuangan Trip.
                         </div>
                     @else
                         <div class="dk-pita-rak">
@@ -1661,11 +1696,13 @@ Daftarkan Rombongan || lemon
                          pun — dan admin yang tidak menemukannya di daftar paket
                          terbit akan membuat satu lagi dengan tangan. --}}
                     @if (! empty($hasil['paket_baru']['nama']))
-                        <div class="dsb-label-ket mb-2">
+                        <div class="dsb-label-ket dk-ket mb-2">
                             <i class="bi bi-magic"></i>
-                            Paket <strong>{{ $hasil['paket_baru']['nama'] }}</strong> dibuatkan sendiri dari
-                            RAB-nya sebagai <strong>draf</strong> — tidak tayang untuk umum,
-                            kuotanya sudah dipatok.
+                            <span>
+                                Paket <strong>{{ $hasil['paket_baru']['nama'] }}</strong> dibuatkan sendiri dari
+                                RAB-nya sebagai <strong>draf</strong> — tidak tayang untuk umum,
+                                kuotanya sudah dipatok.
+                            </span>
                         </div>
                     @endif
 
@@ -2665,9 +2702,11 @@ Daftarkan Rombongan || lemon
                                  lubang baru. Kotak keterangan yang mulai sejajar
                                  dengan labelnya terbaca wajar; lubang tidak. --}}
                             <div>
-                                <div class="dsb-label-ket">
-                                    {{ count($pilihanRab) }} RAB siap dipakai. Memilihnya mengisi sendiri
-                                    jumlah peserta dan ketiga angka uangnya.
+                                <div class="dsb-label-ket dk-ket">
+                                    <span>
+                                        {{ count($pilihanRab) }} RAB siap dipakai. Memilihnya mengisi sendiri
+                                        jumlah peserta dan ketiga angka uangnya.
+                                    </span>
                                 </div>
                             </div>
                         </div>
@@ -2938,13 +2977,15 @@ Daftarkan Rombongan || lemon
                                  mengerjakan pekerjaan yang baru saja diambil alih
                                  sistem. --}}
                             @if ($paketTab === [] && ! $this->paketDibuatkan())
-                                <div class="dsb-label-ket">
-                                    Belum ada paket {{ $labelAktif }}.
-                                    {{-- Ditulis rapat tanpa baris baru: Blade meneruskan
-                                         baris baru apa adanya, dan koma di sebelahnya
-                                         jadi terpisah spasi. --}}
-                                    <a href="{{ route('admin.orcha.paket.tambah') }}" wire:navigate>Buat paketnya dulu</a>,
-                                    lalu kembali ke sini.
+                                <div class="dsb-label-ket dk-ket">
+                                    <span>
+                                        Belum ada paket {{ $labelAktif }}.
+                                        {{-- Ditulis rapat tanpa baris baru: Blade meneruskan
+                                             baris baru apa adanya, dan koma di sebelahnya
+                                             jadi terpisah spasi. --}}
+                                        <a href="{{ route('admin.orcha.paket.tambah') }}" wire:navigate>Buat paketnya dulu</a>,
+                                        lalu kembali ke sini.
+                                    </span>
                                 </div>
                             @endif
 
@@ -3061,10 +3102,12 @@ Daftarkan Rombongan || lemon
                                         </span>
                                     </div>
                                 @else
-                                    <div class="dsb-label-ket">
+                                    <div class="dsb-label-ket dk-ket">
                                         <i class="bi bi-check2-circle text-success"></i>
-                                        Paket ini dirakit dari <strong>{{ $rabPaket['kode'] }}</strong>
-                                        ({{ $rabPaket['status_label'] ?? 'belum disetujui' }}).
+                                        <span>
+                                            Paket ini dirakit dari <strong>{{ $rabPaket['kode'] }}</strong>
+                                            ({{ $rabPaket['status_label'] ?? 'belum disetujui' }}).
+                                        </span>
                                     </div>
                                 @endif
                             </div>
@@ -3143,33 +3186,37 @@ Daftarkan Rombongan || lemon
                                         </button>
                                     @endforeach
                                 </div>
-                                <div class="dsb-label-ket mt-1">
-                                    <button type="button" wire:click="tutupCariPemesan" class="dk-tautan">Tutup daftar</button>
+                                <div class="dsb-label-ket dk-ket">
+                                    <span>
+                                        <button type="button" wire:click="tutupCariPemesan" class="dk-tautan">Tutup daftar</button>
+                                    </span>
                                 </div>
                             @elseif ($pemesanDicari)
                                 {{-- Hasil kosong DISEBUT. Daftar yang tidak muncul
                                      terbaca sebagai tombol yang tidak berfungsi, dan
                                      yang membacanya menekannya berulang kali. --}}
-                                <div class="dsb-label-ket mt-1">
-                                    @if ($pemesanGagal)
-                                        {{-- Keadaan KETIGA, dan ia yang paling menyesatkan
-                                             kalau disamarkan: Orcha tidak menjawab.
-                                             Dilaporkan 23 Des 2026 ("belum jalan untuk
-                                             pencarian nya"). Dengan kalimat "tidak ada yang
-                                             cocok", admin menyimpulkan sekolah langganannya
-                                             belum pernah memesan lalu mengetik ulang nomornya
-                                             dari ingatan — dan nomor yang meleset satu angka
-                                             memecah riwayatnya jadi dua pelanggan, persis yang
-                                             hendak dicegah kotak ini. --}}
-                                        Pencariannya belum bisa dijalankan — Orcha tidak menjawab.
-                                        Coba tekan Cari sekali lagi; kalau tetap begini, nomornya
-                                        masih boleh diketik langsung di bawah.
-                                    @elseif (mb_strlen(trim($pemesanCari)) < 3)
-                                        Ketik minimal tiga huruf dulu.
-                                    @else
-                                        Tidak ada yang cocok dengan "{{ $pemesanCari }}" — berarti pemesan baru,
-                                        tinggal diketik di bawah.
-                                    @endif
+                                <div class="dsb-label-ket dk-ket">
+                                    <span>
+                                        @if ($pemesanGagal)
+                                            {{-- Keadaan KETIGA, dan ia yang paling menyesatkan
+                                                 kalau disamarkan: Orcha tidak menjawab.
+                                                 Dilaporkan 23 Des 2026 ("belum jalan untuk
+                                                 pencarian nya"). Dengan kalimat "tidak ada yang
+                                                 cocok", admin menyimpulkan sekolah langganannya
+                                                 belum pernah memesan lalu mengetik ulang nomornya
+                                                 dari ingatan — dan nomor yang meleset satu angka
+                                                 memecah riwayatnya jadi dua pelanggan, persis yang
+                                                 hendak dicegah kotak ini. --}}
+                                            Pencariannya belum bisa dijalankan — Orcha tidak menjawab.
+                                            Coba tekan Cari sekali lagi; kalau tetap begini, nomornya
+                                            masih boleh diketik langsung di bawah.
+                                        @elseif (mb_strlen(trim($pemesanCari)) < 3)
+                                            Ketik minimal tiga huruf dulu.
+                                        @else
+                                            Tidak ada yang cocok dengan "{{ $pemesanCari }}" — berarti pemesan baru,
+                                            tinggal diketik di bawah.
+                                        @endif
+                                    </span>
                                 </div>
                             @endif
                         </div>
@@ -3309,20 +3356,24 @@ Daftarkan Rombongan || lemon
                                         <option value="{{ $titik }}" @selected($titikJemput === $titik)>{{ $titik }}</option>
                                     @endforeach
                                 </select>
-                                <div class="dsb-label-ket">
-                                    <button type="button" wire:click="ketikJemputSendiri" class="dk-tautan">
-                                        Titiknya tidak ada di daftar?
-                                    </button>
+                                <div class="dsb-label-ket dk-ket">
+                                    <span>
+                                        <button type="button" wire:click="ketikJemputSendiri" class="dk-tautan">
+                                            Titiknya tidak ada di daftar?
+                                        </button>
+                                    </span>
                                 </div>
                             @else
                                 <input type="text" wire:model.blur="titikJemput" maxlength="191" value="{{ $titikJemput }}"
                                     @if ($titikPaket !== []) list="dk-titik-jemput" @endif
                                     class="dsb-isian" placeholder="{{ $this->contohJemput() }}">
                                 @if ($titikPaket !== [])
-                                    <div class="dsb-label-ket">
-                                        <button type="button" wire:click="pakaiDaftarJemput" class="dk-tautan">
-                                            Kembali ke daftar paket
-                                        </button>
+                                    <div class="dsb-label-ket dk-ket">
+                                        <span>
+                                            <button type="button" wire:click="pakaiDaftarJemput" class="dk-tautan">
+                                                Kembali ke daftar paket
+                                            </button>
+                                        </span>
                                     </div>
                                 @endif
                             @endif
@@ -3532,13 +3583,15 @@ Daftarkan Rombongan || lemon
                                  yang diketik seseorang. Barisnya cuma terbit kalau memang
                                  ada yang disebut — wadah kosong juga cacat di sini. --}}
                             @if ($terkunci || $angkaOto['sumber'] !== null)
-                                <div class="dsb-label-ket">
-                                    @if ($terkunci)
-                                        Dari {{ $this->sumberAngkaLabel() }}.
-                                    @else
-                                        Diubah manual — {{ $this->sumberAngkaLabel() }} menyebut
-                                        {{ $rp($angkaOto['harga']) }}.
-                                    @endif
+                                <div class="dsb-label-ket dk-ket">
+                                    <span>
+                                        @if ($terkunci)
+                                            Dari {{ $this->sumberAngkaLabel() }}.
+                                        @else
+                                            Diubah manual — {{ $this->sumberAngkaLabel() }} menyebut
+                                            {{ $rp($angkaOto['harga']) }}.
+                                        @endif
+                                    </span>
                                 </div>
                             @endif
                             @error('hargaJual')
@@ -3572,13 +3625,15 @@ Daftarkan Rombongan || lemon
                                     class="dsb-isian @error('hargaModal') is-galat @enderror">
                             </div>
                             @if ($terkunci || $angkaOto['sumber'] !== null)
-                                <div class="dsb-label-ket">
-                                    @if ($terkunci)
-                                        Dari {{ $this->sumberAngkaLabel() }}.
-                                    @else
-                                        Diubah manual — {{ $this->sumberAngkaLabel() }} menyebut
-                                        {{ $rp($angkaOto['modal']) }}.
-                                    @endif
+                                <div class="dsb-label-ket dk-ket">
+                                    <span>
+                                        @if ($terkunci)
+                                            Dari {{ $this->sumberAngkaLabel() }}.
+                                        @else
+                                            Diubah manual — {{ $this->sumberAngkaLabel() }} menyebut
+                                            {{ $rp($angkaOto['modal']) }}.
+                                        @endif
+                                    </span>
                                 </div>
                             @endif
                             @error('hargaModal')
@@ -3604,34 +3659,36 @@ Daftarkan Rombongan || lemon
                                     class="dsb-isian @error('biayaTetap') is-galat @enderror">
                             </div>
                             @if ($terkunci || $angkaOto['sumber'] !== null)
-                            <div class="dsb-label-ket">
-                                {{-- Kotak KOSONG yang TERKUNCI wajib dijelaskan.
+                            <div class="dsb-label-ket dk-ket">
+                                <span>
+                                    {{-- Kotak KOSONG yang TERKUNCI wajib dijelaskan.
 
-                                     keRupiah() menampilkan nol sebagai kosong — benar
-                                     untuk isian opsional yang memang dibiarkan, tetapi di
-                                     sini kotaknya terkunci: kosong + tidak bisa diketik
-                                     terbaca sebagai layar yang rusak, dan yang
-                                     membacanya menekannya berulang kali sebelum
-                                     menyerah.
+                                         keRupiah() menampilkan nol sebagai kosong — benar
+                                         untuk isian opsional yang memang dibiarkan, tetapi di
+                                         sini kotaknya terkunci: kosong + tidak bisa diketik
+                                         terbaca sebagai layar yang rusak, dan yang
+                                         membacanya menekannya berulang kali sebelum
+                                         menyerah.
 
-                                     Dan nolnya DUA ARTI. Dari RAB, 0 berarti rombongan
-                                     ini memang tidak punya biaya tetap. Dari harga paket,
-                                     0 berarti sumbernya tidak punya kolomnya sama sekali
-                                     — paket tidak menyimpan biaya tetap, hanya RAB yang
-                                     punya. Menyamakan keduanya berarti separuhnya
-                                     dibaca salah. --}}
-                                @if ($terkunci && $angkaOto['sumber'] === 'paket')
-                                    0 karena harga paket tidak menyimpan biaya tetap — ubah manual
-                                    kalau rombongan ini memang menanggungnya.
-                                @elseif ($terkunci && $angkaOto['tetap'] === 0)
-                                    {{ $this->sumberAngkaLabel() }} menyebut Rp 0 — rombongan ini tidak
-                                    punya biaya tetap.
-                                @elseif ($terkunci)
-                                    Dari {{ $this->sumberAngkaLabel() }}.
-                                @else
-                                    Diubah manual — {{ $this->sumberAngkaLabel() }} menyebut
-                                    {{ $rp($angkaOto['tetap']) }}.
-                                @endif
+                                         Dan nolnya DUA ARTI. Dari RAB, 0 berarti rombongan
+                                         ini memang tidak punya biaya tetap. Dari harga paket,
+                                         0 berarti sumbernya tidak punya kolomnya sama sekali
+                                         — paket tidak menyimpan biaya tetap, hanya RAB yang
+                                         punya. Menyamakan keduanya berarti separuhnya
+                                         dibaca salah. --}}
+                                    @if ($terkunci && $angkaOto['sumber'] === 'paket')
+                                        0 karena harga paket tidak menyimpan biaya tetap — ubah manual
+                                        kalau rombongan ini memang menanggungnya.
+                                    @elseif ($terkunci && $angkaOto['tetap'] === 0)
+                                        {{ $this->sumberAngkaLabel() }} menyebut Rp 0 — rombongan ini tidak
+                                        punya biaya tetap.
+                                    @elseif ($terkunci)
+                                        Dari {{ $this->sumberAngkaLabel() }}.
+                                    @else
+                                        Diubah manual — {{ $this->sumberAngkaLabel() }} menyebut
+                                        {{ $rp($angkaOto['tetap']) }}.
+                                    @endif
+                                </span>
                             </div>
                             @endif
                             @error('biayaTetap')
@@ -3658,15 +3715,17 @@ Daftarkan Rombongan || lemon
                             @php $rujukanSah = $perkiraan['rujukan_sah'] ?? null; @endphp
 
                             @if ($kodeRujukan !== '' && $rujukanSah === true)
-                                <div class="dsb-label-ket" style="color:#065f46">
+                                <div class="dsb-label-ket dk-ket is-bagus">
                                     <i class="bi bi-check-circle-fill"></i>
-                                    Kode {{ $perkiraan['rujukan_kode'] }} — milik
-                                    <strong>{{ $perkiraan['rujukan_nama'] }}</strong>.
-                                    Pelanggan dapat potongan
-                                    Rp {{ number_format((int) ($perkiraan['rujukan_potongan'] ?? 0), 0, ',', '.') }},
-                                    komisinya
-                                    Rp {{ number_format((int) ($perkiraan['rujukan_imbalan'] ?? 0), 0, ',', '.') }}
-                                    (dibayar setelah lunas).
+                                    <span>
+                                        Kode {{ $perkiraan['rujukan_kode'] }} — milik
+                                        <strong>{{ $perkiraan['rujukan_nama'] }}</strong>.
+                                        Pelanggan dapat potongan
+                                        Rp {{ number_format((int) ($perkiraan['rujukan_potongan'] ?? 0), 0, ',', '.') }},
+                                        komisinya
+                                        Rp {{ number_format((int) ($perkiraan['rujukan_imbalan'] ?? 0), 0, ',', '.') }}
+                                        (dibayar setelah lunas).
+                                    </span>
                                 </div>
                             @elseif ($kodeRujukan !== '' && ! empty($perkiraan['rujukan_sebab']))
                                 {{-- Sebab penolakannya DISEBUT. Kode yang ditolak tanpa
@@ -3786,8 +3845,10 @@ Daftarkan Rombongan || lemon
                                         tambah kuota keberangkatannya dulu, atau kurangi jumlahnya.
                                     </div>
                                 @else
-                                    <div class="dsb-label-ket">
-                                        Sisa kursi keberangkatan ini: <strong>{{ $sisaKursi }}</strong>
+                                    <div class="dsb-label-ket dk-ket">
+                                        <span>
+                                            Sisa kursi keberangkatan ini: <strong>{{ $sisaKursi }}</strong>
+                                        </span>
                                     </div>
                                 @endif
                             @endif
@@ -3799,10 +3860,12 @@ Daftarkan Rombongan || lemon
                                  yang sama, dan tautan yang berdiri jauh dari angkanya
                                  tidak akan ditemukan oleh yang sedang mengisinya. --}}
                             @if (! $pendampingDitanya)
-                                <div class="dsb-label-ket">
-                                    <button type="button" wire:click="bukaPendamping" class="dk-tautan">
-                                        Ada peserta yang tidak ditagih?
-                                    </button>
+                                <div class="dsb-label-ket dk-ket">
+                                    <span>
+                                        <button type="button" wire:click="bukaPendamping" class="dk-tautan">
+                                            Ada peserta yang tidak ditagih?
+                                        </button>
+                                    </span>
                                 </div>
                             @endif
                         </div>
@@ -3838,9 +3901,11 @@ Daftarkan Rombongan || lemon
                                  "ditagih" — dan tanpa hitungannya terlihat, admin harus
                                  menyimpulkan sendiri bahwa gurunya tetap dapat kursi. --}}
                             @if ((int) $pendampingGratis > 0 && (int) $jumlahPeserta > (int) $pendampingGratis)
-                                <div class="dsb-label-ket text-success-emphasis fw-semibold">
+                                <div class="dsb-label-ket dk-ket is-bagus">
                                     <i class="bi bi-arrow-return-right"></i>
-                                    {{ $jumlahPeserta }} berangkat, {{ (int) $jumlahPeserta - (int) $pendampingGratis }} ditagih
+                                    <span>
+                                        {{ $jumlahPeserta }} berangkat, {{ (int) $jumlahPeserta - (int) $pendampingGratis }} ditagih
+                                    </span>
                                 </div>
                             @endif
 
@@ -3862,11 +3927,13 @@ Daftarkan Rombongan || lemon
                                  berisi tetap ikut terkirim. Lihat
                                  pendampingBolehDitutup(). --}}
                             @if ($this->pendampingBolehDitutup())
-                                <div class="dsb-label-ket">
-                                    <button type="button" wire:click="tutupPendamping"
-                                        class="dk-tautan">
-                                        Sembunyikan lagi
-                                    </button>
+                                <div class="dsb-label-ket dk-ket">
+                                    <span>
+                                        <button type="button" wire:click="tutupPendamping"
+                                            class="dk-tautan">
+                                            Sembunyikan lagi
+                                        </button>
+                                    </span>
                                 </div>
                             @endif
                         </div>
@@ -3893,26 +3960,28 @@ Daftarkan Rombongan || lemon
                                 {{ $total > 0 ? 'Rp '.number_format($total, 0, ',', '.') : 'menunggu harga & jumlah' }}
                             </div>
 
-                            <div class="dsb-label-ket">
-                                @if (0 < $total)
-                                    {{ $jumlahPeserta }} berangkat ·
-                                    {{ max(0, (int) $jumlahPeserta - (int) ($pendampingGratis ?: 0)) }} ditagih
-                                    {{-- Dari mana angkanya DISEBUT: tanpa itu, total yang
-                                         muncul sendiri terbaca seperti sisa isian
-                                         sebelumnya.
+                            <div class="dsb-label-ket dk-ket">
+                                <span>
+                                    @if (0 < $total)
+                                        {{ $jumlahPeserta }} berangkat ·
+                                        {{ max(0, (int) $jumlahPeserta - (int) ($pendampingGratis ?: 0)) }} ditagih
+                                        {{-- Dari mana angkanya DISEBUT: tanpa itu, total yang
+                                             muncul sendiri terbaca seperti sisa isian
+                                             sebelumnya.
 
-                                         Syarat lamanya `hargaJual === ''` — benar selama
-                                         kotak harganya memang dibiarkan kosong. Sejak
-                                         ketiganya TERISI dari RAB, syarat itu tidak pernah
-                                         benar lagi dan barisnya mati diam-diam. --}}
-                                    @if ($this->angkaTerkunci())
-                                        · dari {{ $this->sumberAngkaLabel() }}
-                                    @elseif ($angkaManual)
-                                        · angka manual
+                                             Syarat lamanya `hargaJual === ''` — benar selama
+                                             kotak harganya memang dibiarkan kosong. Sejak
+                                             ketiganya TERISI dari RAB, syarat itu tidak pernah
+                                             benar lagi dan barisnya mati diam-diam. --}}
+                                        @if ($this->angkaTerkunci())
+                                            · dari {{ $this->sumberAngkaLabel() }}
+                                        @elseif ($angkaManual)
+                                            · angka manual
+                                        @endif
+                                    @else
+                                        Terhitung dari harga per orang dikali yang ditagih.
                                     @endif
-                                @else
-                                    Terhitung dari harga per orang dikali yang ditagih.
-                                @endif
+                                </span>
                             </div>
 
                             {{-- Potongan yang dikurangkan Orcha, DISEBUT satu per satu.
@@ -3923,22 +3992,24 @@ Daftarkan Rombongan || lemon
                                  harus menjelaskan selisihnya admin yang sama, tanpa
                                  tahu dari mana selisihnya datang. --}}
                             @if ($this->adaPotongan())
-                                <div class="dsb-label-ket mt-1">
-                                    @if (0 < $this->potonganPromo())
-                                        <span class="d-block">
-                                            <i class="bi bi-gift"></i>
-                                            {{ $perkiraan['promo_label'] ?? 'Promo rombongan' }} —
-                                            Rp {{ number_format($this->potonganPromo(), 0, ',', '.') }}
-                                        </span>
-                                    @endif
-                                    @if (0 < $this->potonganRujukan())
-                                        <span class="d-block">
-                                            <i class="bi bi-person-check"></i>
-                                            Potongan rujukan —
-                                            Rp {{ number_format($this->potonganRujukan(), 0, ',', '.') }}
-                                        </span>
-                                    @endif
-                                    <span class="d-block">sudah ikut dikurangkan dari total di atas.</span>
+                                <div class="dsb-label-ket dk-ket">
+                                    <span>
+                                        @if (0 < $this->potonganPromo())
+                                            <span class="d-block">
+                                                <i class="bi bi-gift"></i>
+                                                {{ $perkiraan['promo_label'] ?? 'Promo rombongan' }} —
+                                                Rp {{ number_format($this->potonganPromo(), 0, ',', '.') }}
+                                            </span>
+                                        @endif
+                                        @if (0 < $this->potonganRujukan())
+                                            <span class="d-block">
+                                                <i class="bi bi-person-check"></i>
+                                                Potongan rujukan —
+                                                Rp {{ number_format($this->potonganRujukan(), 0, ',', '.') }}
+                                            </span>
+                                        @endif
+                                        <span class="d-block">sudah ikut dikurangkan dari total di atas.</span>
+                                    </span>
                                 </div>
                             @endif
 
@@ -3954,10 +4025,12 @@ Daftarkan Rombongan || lemon
                                  total di atas dengan kalkulator, lalu menyebut nominal
                                  yang lebih besar daripada yang ditagihkan sistem. --}}
                             @if ($this->dpPersen() !== null && 0 < $this->dpNominal())
-                                <div class="dsb-label-ket mt-1">
+                                <div class="dsb-label-ket dk-ket">
                                     <i class="bi bi-wallet2"></i>
-                                    DP {{ $this->dpPersen() }}% —
-                                    <strong>Rp {{ number_format($this->dpNominal(), 0, ',', '.') }}</strong>
+                                    <span>
+                                        DP {{ $this->dpPersen() }}% —
+                                        <strong>Rp {{ number_format($this->dpNominal(), 0, ',', '.') }}</strong>
+                                    </span>
                                 </div>
                             @endif
                         </div>
@@ -4030,9 +4103,11 @@ Daftarkan Rombongan || lemon
                                  diterima — memaksa admin merapikan dulu berarti
                                  pekerjaan yang sama tetap dikerjakan tangan, hanya
                                  pindah tempat. --}}
-                            <div class="dsb-label-ket">
-                                Boleh sekalian titik jemputnya: <em>Nama, Titik jemput</em>.
-                                Nomor urut di depan dibuang sendiri.
+                            <div class="dsb-label-ket dk-ket">
+                                <span>
+                                    Boleh sekalian titik jemputnya: <em>Nama, Titik jemput</em>.
+                                    Nomor urut di depan dibuang sendiri.
+                                </span>
                             </div>
                         </div>
                         @endif

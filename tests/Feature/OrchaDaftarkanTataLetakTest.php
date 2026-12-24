@@ -823,3 +823,119 @@ test('kotak kembaran: satu kuning dengan pita lain, dan tombolnya berkisi', func
         'shorthand border kembali, dan ia mereset warnanya ke currentColor',
     );
 });
+
+test('keterangan di bawah isian: ikon dan kalimatnya dua lajur, jaraknya satu sumber', function () {
+    /*
+     | Pemilik proyek 24 Des 2026, memotret kartu harga: "berikan span pada
+     | teks di bawah inputan atau teks pita nya yang rapi, menarik dan
+     | pastikan clean".
+     |
+     | Yang dipotretnya nyata dan bukan selera. Kalimat keterangan dulu
+     | berdiri sebagai text node telanjang di dalam kotaknya, jadi ikon di
+     | depannya ikut mengalir sebagai kata pertama: baris KEDUA kalimat
+     | menyelinap ke bawah ikon, dan kalimatnya terbaca sebagai dua potongan
+     | yang tidak berhubungan. Pembungkus teksnya yang memperbaikinya, bukan
+     | jaraknya — tanpa span, lajur ikon dan lajur kalimat tidak pernah jadi
+     | dua hal yang terpisah.
+     |
+     | Dan jaraknya dulu BERCABANG: empat tempat memakai kelas jarak
+     | kerangka, tujuh belas tempat tidak punya jarak sama sekali. Keterangan
+     | yang menempel kotaknya di sebagian besar kartu sementara di empat
+     | tempat tidak — ketidakseragaman itu yang terbaca "kurang rapi", bukan
+     | kalimatnya.
+     */
+    $isi = berkasDaftarkanRombongan();
+
+    // Komentar Blade dibuang dulu, panjangnya dipertahankan supaya nomor
+    // barisnya tetap bisa dipakai kalau penjaga ini memerahkan sesuatu.
+    $markah = preg_replace_callback(
+        '/\{\{--.*?--\}\}/s',
+        fn ($m) => preg_replace('/[^\n]/', ' ', $m[0]),
+        $isi,
+    );
+
+    // …dan blok <style>, supaya nama kelas di CSS tidak terhitung sebagai markah.
+    $awalGaya = strpos($markah, '<style>');
+    $akhirGaya = strpos($markah, '</style>', (int) $awalGaya);
+    $markah = substr($markah, 0, (int) $awalGaya).substr($markah, (int) $akhirGaya);
+
+    preg_match_all('/<div class="dsb-label-ket[^"]*"[^>]*>/', $markah, $ketemu);
+
+    expect($ketemu[0])->not->toBeEmpty('tidak satu pun keterangan isian ditemukan — penjaga ini lolos hampa');
+    expect(count($ketemu[0]))->toBeGreaterThanOrEqual(20);
+
+    foreach ($ketemu[0] as $tag) {
+        expect(str_contains($tag, ' dk-ket'))->toBeTrue(
+            'keterangan tanpa kelas bentuk bersama, jadi ikon dan kalimatnya mengalir jadi satu: '.$tag,
+        );
+
+        // Jarak dari satu sumber. mt-1 di sini berarti dua jarak yang berbeda
+        // untuk hal yang sama — persis cacat yang baru saja dirapikan.
+        expect(str_contains($tag, 'mt-1'))->toBeFalse(
+            'jarak keterangan diketik lagi per tempat: '.$tag,
+        );
+    }
+
+    /*
+     | Pembungkus teksnya harus BENAR-BENAR ada. Kelas bentuk bersama tanpa
+     | span cuma menjadikan kotaknya flex dengan satu anak teks anonim — dan
+     | anak anonim tidak bisa dibatasi lebar bacanya, jadi cacat aslinya
+     | kembali tanpa satu pun nama kelas berubah.
+     */
+    $tanpaSpan = [];
+    $berjalan = 0;
+
+    foreach ($ketemu[0] as $tag) {
+        /*
+         | Offsetnya BERJALAN, tidak dicari ulang dari awal berkas.
+         |
+         | Bentuk pertama penjaga ini memakai strpos($markah, $tag) — dan
+         | karena lima belas keterangan memakai tag yang sama persis, kelima
+         | belasnya memeriksa blok yang PERTAMA. Mutasi yang mencabut span
+         | dari kartu harga lolos hijau: penjaganya menghitung lima belas
+         | kali atas satu blok yang memang masih punya span. Lolos hampa
+         | yang hanya ketahuan karena mutasinya dijalankan.
+         */
+        $dari = strpos($markah, $tag, $berjalan);
+
+        expect($dari)->not->toBeFalse('tag keterangan tidak ditemukan lagi — pelacak offset meleset');
+
+        $berjalan = (int) $dari + strlen($tag);
+
+        $potong = substr($markah, $berjalan, 4000);
+        $tutup = strpos($potong, '</div>');
+
+        if (! str_contains(substr($potong, 0, (int) $tutup), '<span>')) {
+            $tanpaSpan[] = 1 + substr_count($markah, "\n", 0, (int) $dari);
+        }
+    }
+
+    expect($tanpaSpan)->toBe([], 'keterangan tanpa pembungkus teks di baris: '.implode(', ', $tanpaSpan));
+
+    /*
+     | Bentuk bersamanya: dua lajur, ikon tidak ikut mengecil, kalimatnya
+     | boleh menyusut (min-width:0) tapi tidak boleh melebar tanpa batas.
+     | 78ch adalah langit-langit baca yang sudah dipakai .dk-kotak di layar
+     | yang sama — bukan angka baru.
+     */
+    expect($isi)->toMatch('/\.dk-ket \{[^}]*display: flex;/s', 'keterangan berhenti berlajur dua');
+    expect($isi)->toMatch('/\.dk-ket \{[^}]*align-items: flex-start;/s', 'ikon ikut tertengahkan ke kalimat berbaris banyak');
+    expect($isi)->toMatch('/\.dk-ket \{[^}]*margin-top: 6px;/s', 'jarak atas keterangan hilang, jadi ia menempel kotaknya');
+    expect($isi)->toMatch('/\.dk-ket > span \{[^}]*min-width: 0;/s', 'kalimatnya tidak bisa menyusut — anak flex melebarkan halaman');
+    expect($isi)->toMatch('/\.dk-ket > span \{[^}]*max-width: 78ch;/s', 'lebar baca kalimatnya tidak lagi dibatasi');
+    expect($isi)->toMatch('/\.dk-ket > i\.bi \{[^}]*flex: 0 0 auto;/s', 'ikonnya ikut menyusut dan gambarnya gepeng');
+
+    /*
+     | Hijau "sudah benar" ditetapkan SEKALI. Dua tempat dulu mengetiknya
+     | sendiri — satu lewat gaya baris (#065f46), satu lewat kelas kerangka
+     | (text-success-emphasis) — jadi maksud yang sama tampil dengan dua
+     | hijau berbeda, dan tidak ada yang mengingatkan saat tempat ketiga
+     | memilih hijau ketiga.
+     */
+    expect(str_contains($markah, 'color:#065f46'))->toBeFalse('warna keterangan diketik lagi lewat gaya baris');
+    expect(str_contains($markah, 'text-success-emphasis'))->toBeFalse('hijau kerangka dipakai lagi untuk keterangan');
+    expect($isi)->toMatch(
+        '/\.dsb-label-ket\.dk-ket\.is-bagus \{[^}]*color: #065f46;/s',
+        'varian hijau bersama hilang, dan tiap tempat akan memilih hijaunya sendiri lagi',
+    );
+});

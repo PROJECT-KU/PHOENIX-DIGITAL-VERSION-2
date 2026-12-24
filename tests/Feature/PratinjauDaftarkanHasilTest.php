@@ -119,6 +119,27 @@ beforeEach(function () {
          |
          | 25%, bukan 30%: study tour memakai dp_persen_study_tour.
          */
+        /*
+         | Perkiraan yang MENERIMA kode rujukannya, dinyalakan per pratinjau.
+         |
+         | Keterangan berikon di bawah isian — centang hijau rujukan, panah
+         | "N berangkat, M ditagih" — tidak bisa ditumbuhkan dari isian saja:
+         | yang pertama butuh Orcha menyatakan kodenya sah. Tanpa cabang ini
+         | kelima keterangan berikon di layar ini tidak punya tangkapan sama
+         | sekali, dan justru di situlah ikonnya dulu mengalir sebagai kata
+         | pertama kalimat.
+         */
+        if (str_contains($permintaan->url(), '/pendaftaran/perkiraan') && config('uji.rujukan_sah')) {
+            return Http::response(['data' => [
+                'total' => 31_500_000,
+                'rujukan_sah' => true,
+                'rujukan_kode' => 'BUDI-K7QM',
+                'rujukan_nama' => 'Budi Santoso (Mitra Yogyakarta)',
+                'rujukan_potongan' => 250_000,
+                'rujukan_imbalan' => 150_000,
+            ]]);
+        }
+
         if (preg_match('#/pendaftaran/\d+$#', $permintaan->url()) && $permintaan->method() === 'GET') {
             return Http::response(['data' => ['tagihan' => [
                 'total' => 31_500_000, 'total_teks' => 'Rp 31.500.000',
@@ -654,4 +675,72 @@ test('tulis pratinjau kotak kembaran', function () {
     ));
 
     expect(filesize($dir.'/daftarkan-kembaran.html'))->toBeGreaterThan(20000);
+});
+
+test('tulis pratinjau keterangan berikon di bawah isian', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    /*
+     | Lima keterangan di layar ini punya ikon di depan kalimatnya, dan
+     | sebelum tangkapan ini tidak satu pun pratinjau memperlihatkannya:
+     | centang rujukan butuh Orcha menyatakan kodenya sah, panah "N
+     | berangkat, M ditagih" butuh peserta gratis yang sudah diisi. Jadi
+     | justru blok yang cacatnya terpotret pemilik proyek 24 Des 2026 —
+     | ikon yang mengalir sebagai kata pertama, baris kedua menyelinap ke
+     | bawahnya — adalah blok yang tujuh angkanya tidak pernah menyentuh.
+     */
+    config()->set('uji.rujukan_sah', true);
+
+    $penuh = $this->actingAs(adminPratinjauRombongan())
+        ->get('/admin/orcha/pendaftaran/daftarkan')->assertOk()->getContent();
+
+    expect($penuh)->toContain('livewire.js');
+
+    $tertutup = Livewire::actingAs(adminPratinjauRombongan())
+        ->test(OrchaDaftarkanRombongan::class)->html();
+
+    $terisi = Livewire::actingAs(adminPratinjauRombongan())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('tanpaRab', true)
+        ->set('paketId', '5')
+        ->set('nama', 'Panitia SMA 3 Yogyakarta')
+        ->set('whatsapp', '081234567890')
+        ->set('hargaJual', '1.250.000')
+        ->set('jumlahPeserta', 42)
+        ->call('bukaPendamping')
+        ->set('pendampingGratis', 2)
+        ->set('kodeRujukan', 'BUDI-K7QM')
+        ->html();
+
+    /*
+     | Keduanya BENAR-BENAR terbentuk, dan jarumnya markup. Kalimatnya hidup
+     | juga di komentar CSS blok ini — jarum berbasis kalimat sudah dua kali
+     | lolos hampa lewat situ di repo ini.
+     */
+    expect($terisi)
+        ->toContain('class="dsb-label-ket dk-ket is-bagus"')
+        ->toContain('bi-check-circle-fill')
+        ->toContain('bi-arrow-return-right');
+
+    $isi = fn (string $html) => substr(trim($html), strpos(trim($html), '>') + 1, -strlen('</div>'));
+
+    $sebelum = $isi($tertutup);
+    expect(substr_count($penuh, $sebelum))->toBe(1);
+
+    $halaman = str_replace($sebelum, $isi($terisi), $penuh);
+
+    $dir = public_path('pratinjau');
+    is_dir($dir) || mkdir($dir, 0775, true);
+
+    $berkas = $dir.'/daftarkan-ket-berikon.html';
+
+    file_put_contents($berkas, str_replace(
+        'http://localhost/',
+        rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
+        $halaman
+    ));
+
+    expect(filesize($berkas))->toBeGreaterThan(20000);
 });

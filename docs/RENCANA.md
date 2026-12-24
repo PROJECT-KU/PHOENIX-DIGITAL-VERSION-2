@@ -4632,3 +4632,77 @@ selamat, bukan sekadar mengulanginya.
 - Tujuh angka × **13 pratinjau** × 390/768/1280 — **39 BERSIH, 0 baris TIDAK SAH.**
 - Probe geometri untuk kotak kembaran (lubang per baris, luberan) dan tombol
   tambah (sisa kanan, tepi sama dengan baris tabel), bukan penilaian mata.
+
+## Keterangan di bawah isian: ikonnya mengalir jadi kata pertama
+
+Pemilik proyek 24 Des 2026, memotret kartu harga Daftarkan Rombongan: *"berikan
+span pada teks di bawah inputan atau teks pita nya yang rapi, menarik dan
+pastikan clean"*.
+
+Yang dipotretnya nyata, dan bukan satu cacat melainkan tiga yang menumpuk pada
+dua puluh satu tempat di satu layar:
+
+1. **Teksnya text node telanjang.** Lima keterangan punya ikon di depannya, dan
+   karena kalimatnya tidak dibungkus apa pun, ikon itu mengalir sebagai *kata
+   pertama*: baris KEDUA kalimat menyelinap ke bawah ikon, dan kalimatnya
+   terbaca sebagai dua potongan yang tidak berhubungan. Yang memperbaikinya
+   pembungkus teksnya, bukan jaraknya — tanpa span, lajur ikon dan lajur
+   kalimat tidak pernah jadi dua hal yang terpisah.
+2. **Jaraknya bercabang.** Empat tempat memakai kelas jarak kerangka (`mt-1`),
+   tujuh belas tempat tidak punya jarak sama sekali — jadi keterangannya
+   menempel pada kotaknya di sebagian besar kartu sementara di empat tempat
+   tidak. Ketidakseragaman itu yang terbaca "kurang rapi", bukan kalimatnya.
+   `.dsb-label-ket` bersama hanya menyetel warna, ukuran huruf, dan bobot; ia
+   tidak pernah menyetel jarak, jadi setiap layar mengarangnya sendiri.
+3. **Hijau "sudah benar" diketik dua kali dengan dua cara.** Satu tempat lewat
+   gaya baris (`style="color:#065f46"`), satu lewat kelas kerangka
+   (`text-success-emphasis fw-semibold`) — maksud yang sama, dua hijau berbeda,
+   dan tidak ada yang mengingatkan saat tempat ketiga memilih hijau ketiga.
+
+Yang dikerjakan: satu kelas penanda `dk-ket` pada kedua puluh satu keterangan,
+teksnya dibungkus `<span>`, dan bentuknya ditetapkan sekali — dua lajur
+(`display: flex` + `align-items: flex-start`), ikon tidak ikut menyusut
+(`flex: 0 0 auto`), kalimatnya boleh menyusut tapi tidak melebar tanpa batas
+(`min-width: 0` + langit-langit baca `78ch`, angka yang sudah dipakai `.dk-kotak`
+di layar yang sama), jarak atas 6px dari satu sumber, dan varian `is-bagus`
+untuk hijaunya.
+
+### Penjaga yang lolos hampa, dan hanya mutasi yang menemukannya
+
+Bentuk pertama penjaga span memakai `strpos($markah, $tag)` — dicari **dari awal
+berkas setiap kali**. Karena lima belas keterangan memakai tag yang sama persis,
+kelima belasnya memeriksa blok yang PERTAMA. Mutasi yang mencabut `<span>` dari
+kartu harga lolos **hijau**: penjaganya menghitung lima belas kali atas satu
+blok yang memang masih punya span.
+
+Itu ketahuan hanya karena mutasinya dijalankan, dan bentuk cacatnya sama dengan
+yang sudah tercatat di CLAUDE.md: *penjaga yang lolos hampa*. Perbaikannya
+offset berjalan (`strpos($markah, $tag, $berjalan)`), dan sebagai pembuktiannya
+mutasi dijalankan pada keterangan PERTAMA dan TERAKHIR — keduanya merah
+sekarang.
+
+Dua pelajaran alat yang lain, keduanya dari putaran ini:
+
+- **Skrip mutasi wajib memulihkan berkasnya di `finally`.** Putaran pertama
+  gagal pada `assert count == 1` (jarum `max-width: 78ch` ada empat di layar
+  ini) dan keluar **sambil meninggalkan mutasi M4 terpasang**. Uji berikutnya
+  merah atas mutasi, bukan atas kode. Pemulihan di jalur sukses saja tidak
+  cukup.
+- **Mutasi lewat indeks baris, bukan jarum teks, untuk markah yang berulang.**
+  Lima belas tag identik berarti tidak ada jarum unik; `assert` isi barisnya
+  persis sebelum mengubahnya adalah yang membuat sasarannya pasti.
+
+### Mutasi yang dijalankan
+
+| Mutasi | Hasil |
+|---|---|
+| kelas bentuk bersama dicabut dari satu keterangan | merah |
+| pembungkus teks dicabut dari keterangan kartu harga | merah (sesudah penjaganya dibetulkan) |
+| pembungkus teks dicabut dari keterangan TERAKHIR | merah |
+| jarak atas dinolkan | merah |
+| hijau diketik lagi lewat gaya baris | merah |
+| langit-langit lebar baca dicabut | merah |
+| lajur dua dibatalkan (`display: block`) | merah |
+| ikon boleh menyusut (`flex: 1 1 auto`) | merah |
+| ikon ditengahkan ke kalimat berbaris banyak | merah |
+| varian hijau bersama dihapus | merah |
