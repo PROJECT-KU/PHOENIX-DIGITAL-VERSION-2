@@ -89,7 +89,6 @@ Daftarkan Rombongan || lemon
 
         /* Ikon yang ikut mengalir di dalam kalimat — lihat catatan di kotak draf. */
         .dk-kotak-ikon { margin-right: 6px; }
-        .dk-kotak.is-awas { background: #fffbeb; border-color: #fde68a; color: #92400e; }
         .dk-kotak.is-bahaya { background: #fef2f2; border-color: #fecaca; color: #9b2530; }
         /* Hijau, bukan kuning: "tidak ada yang perlu dipilih di sini" adalah
            keadaan yang BENAR, bukan sesuatu yang kurang. Diberi warna awas, ia
@@ -457,60 +456,49 @@ Daftarkan Rombongan || lemon
             .orcha-kode-serah { font-size: 1.25rem; letter-spacing: .08em; }
         }
 
-        /* Pratinjau pesan digambar sebagai GELEMBUNG di atas latar percakapan,
-           bukan sebagai satu kotak abu selebar lajurnya.
+        /* Pratinjau pesan: SATU kotak yang mengisi lajurnya, dengan kalimat
+           yang dibatasi lebar baca di dalamnya.
 
-           Sebabnya terukur, bukan selera: di 1470 kotaknya 1020px dan baris
-           terpanjangnya 795px — sekitar 120 huruf per baris. Batas baca yang
-           dipakai layar ini sendiri 78ch, dan ini pesan percakapan, yang di
-           tempat tujuannya tidak pernah selebar itu. Yang dilihat admin bukan
-           bentuk pesan yang akan diterima pemesan, melainkan paragraf lebar
-           yang kebetulan berisi teksnya.
+           Bentuk gelembung-di-atas-rak dicoba 24 Des 2026 dan DIBUANG di
+           putaran berikutnya. Alasannya sudah tertulis di layar ini sebagai
+           pelajaran, dan saya melanggarnya sendiri: "bukan kekosongan dalam
+           yang terbaca sebagai lubang — tepi kanan prosa yang bergerigi
+           dibaca sebagai hal biasa, tint yang berhenti sebelum lajurnya
+           dibaca sebagai salah." Gelembung 645px di dalam rak 1020px persis
+           permukaan yang berhenti sebelum lajurnya, dan pemilik proyek
+           melaporkannya dengan kalimat yang sama seperti sebelumnya:
+           "pastikan clean dan tidak ada space kosong".
 
-           Latarnya yang MENGISI lajur, gelembungnya yang tidak. Itu yang
-           membedakannya dari pita bertint: pelajaran 24 Des 2026 berbunyi
-           "tint yang berhenti sebelum lajurnya dibaca sebagai salah", dan ia
-           berlaku untuk pita yang perannya menerangkan keadaan. Di sini
-           ruang di kanan gelembung bukan putih kartu yang menganggur — ia
-           latar percakapan, bagian dari bentuknya.
-
-           Sudut kiri-bawah 4px: satu sudut yang berbeda sudah cukup membuat
-           kotak terbaca sebagai gelembung. Tanpa itu ia cuma kotak putih di
-           atas kotak abu.
-
-           Rata KIRI, walaupun pesan ini dikirim OLEH admin dan gelembung
-           keluar lazimnya rata kanan. Arah gelembung dipertukarkan dengan
-           sesuatu yang lebih penting di layar ini: pangkal baca. Blok ini
-           dibaca untuk MEMERIKSA isi pesan sebelum tombol WhatsApp ditekan,
-           dan gelembung rata kanan menaruh awal tiap barisnya di tengah layar
-           1470px. Yang menyatakan pesan ini milik kita bukan sisi
-           gelembungnya, melainkan judul seksinya.
-
-           max-width 78ch, angka yang sama dengan batas baca pita bertint di
-           layar ini. Bukan 64ch: terukur 24 Des 2026, 64ch menyisakan 490px
-           latar polos di kanannya — lebih dari separuh lajur, dan keluhan
-           "masih ada space kosong" sudah tiga kali muncul di layar ini. */
-        .orcha-pesan-rak {
-            display: flex;
-            align-items: flex-start;
-            gap: 12px;
-            background: #f1f5f9;
+           Yang dipertahankan dari putaran itu batas bacanya, karena itu yang
+           memang terukur salah: baris 795px ≈ 120 huruf. Batas itu kini
+           dipegang KALIMATNYA, bukan kotaknya — pola yang sama persis dengan
+           .dk-kotak > span di layar ini, yang sudah melewati koreksi dan
+           bertahan. */
+        .orcha-pesan-siap {
+            font-size: .82rem;
+            line-height: 1.6;
+            background: #f8fafc;
             border: 1px solid #e2e8f0;
-            border-radius: 14px;
-            padding: 14px;
+            border-radius: 12px;
+            padding: .85rem 1rem;
+            color: #334155;
         }
 
-        /* Tombol salin MENGISI ruang di kanan gelembung, dan isinya berguna.
-           Terukur 24 Des 2026: 360px latar polos di 1470 sesudah gelembungnya
-           dibatasi 78ch. Keluhan "masih ada space kosong" sudah tiga kali
-           muncul di layar ini, dan jawaban yang bertahan bukan melebarkan
-           sesuatu — melainkan menaruh tindakan di ruang yang menganggur. Pola
-           yang sama sudah dipakai pita bertint bertombol.
+        .orcha-pesan-siap > span {
+            display: block;
+            white-space: pre-wrap;
+            max-width: 78ch;
+        }
 
-           Bukan tombol hiasan: tombol WhatsApp di kaki membuka aplikasinya
-           dengan pesan terisi, dan itu tidak menolong admin yang mengirim
-           lewat WhatsApp Web yang sudah terbuka, lewat SMS, atau lewat surel. */
-        .orcha-pesan-salin { flex: 0 0 auto; margin-left: auto; }
+        /* Tombol salin berdiri SEJAJAR JUDUL seksinya, bukan di sebelah
+           kotaknya.
+
+           Di sebelah kotaknya ia menuntut kotak itu menyempit, dan kotak yang
+           menyempit meninggalkan latar kosong — lingkaran yang baru saja
+           ditempuh. Di kepala seksi ia tidak menuntut apa-apa: judul di kiri,
+           aksi di kanan adalah bentuk yang sudah dipakai tiap kepala kartu di
+           aplikasi ini. */
+        .dk-seksi-kepala > .dsb-tombol { flex: 0 0 auto; margin-left: auto; }
 
         /* Lebar tombolnya TIDAK berubah saat labelnya berubah — kata
            terpanjang ikut dirender tapi tak terlihat, menumpuk di petak yang
@@ -521,34 +509,6 @@ Daftarkan Rombongan || lemon
         .orcha-pesan-salin-kata { display: grid; }
         .orcha-pesan-salin-kata > * { grid-area: 1 / 1; }
         .orcha-pesan-salin-ukur { visibility: hidden; }
-
-        .orcha-pesan-siap {
-            white-space: pre-wrap;
-            font-size: .82rem;
-            line-height: 1.6;
-            background: #fff;
-            border: 1px solid #e2e8f0;
-            border-radius: 14px 14px 14px 4px;
-            padding: .85rem 1rem;
-            color: #334155;
-            max-width: 78ch;
-            box-shadow: 0 8px 20px -16px rgba(15, 23, 42, .55);
-        }
-
-        @media (max-width: 575.98px) {
-            /* Di ponsel lajurnya sendiri sudah lebih sempit daripada 78ch, dan
-               latar yang mengapit gelembung di kiri-kanan tinggal 14px per
-               sisi. Padding raknya dikecilkan supaya gelembungnya tidak
-               kehilangan lebar baca demi bingkai yang tidak terbaca lagi.
-
-               Tombol salin turun ke bawah gelembung dan MELEBAR penuh: di
-               277px tidak ada ruang di kanan untuk ditempatinya, dan tombol
-               yang dipaksa ke sana akan menyisakan gelembung selebar tujuh
-               kata. Bentuk yang sama sudah dipakai tombol di pita bertint. */
-            .orcha-pesan-rak { padding: 10px; border-radius: 12px; flex-wrap: wrap; }
-            .orcha-pesan-siap { max-width: 100%; }
-            .orcha-pesan-salin { width: 100%; margin-left: 0; }
-        }
 
         .orcha-baris-peserta {
             display: grid;
@@ -634,13 +594,42 @@ Daftarkan Rombongan || lemon
            selector yang menimpanya adalah perang spesifisitas yang kalah diam-
            diam begitu salah satunya berubah. Anak flex menyusut ke kontennya
            apa pun nilai display-nya. */
+        /* Tombol penambah baris peserta MENGISI lajurnya, di semua lebar.
+
+           Labelnya sengaja TIDAK dikutip di komentar ini. CSS inline ikut
+           terkirim ke HTML terender, dan uji yang menuntut label itu tidak
+           muncul di tab lain (OrchaRombonganLengkapTest) jadi merah atas
+           komentar. Itu sudah terjadi EMPAT kali di repo ini dengan bentuk
+           yang sama; aturannya: komentar di CSS inline tidak mengutip teks
+           UI, dan tidak mengutip nilai yang dijaga sebuah uji.
+
+           Permintaan pemilik proyek 24 Des 2026: "di buat panjang saja
+           button nya", sesudah "samping button nya masih ada space kosong".
+
+           Putaran sebelumnya mengecilkannya dari selebar lajur (673px) jadi
+           seukuran isinya (131px), dan alasannya masih benar sejauh soal
+           bobot: tombol selebar lajur bisa terbaca sebagai tindakan utama.
+           Yang membuatnya tetap tidak begitu di sini bukan lebarnya
+           melainkan ragamnya — is-lembut berlatar putih, bukan solid
+           berwarna. Yang salah dari putaran itu akibatnya: 542px kosong di
+           kanan tombol, tepat di bawah baris-baris tabel yang mengisi lajur
+           penuh. Tepi yang berhenti separuh jalan persis di bawah tepi yang
+           tidak berhenti.
+
+           Komentar yang berdiri di sini sebelumnya sudah MENYEBUT sebabnya
+           — "sisi kanannya tidak jadi kosong" — lalu menyelesaikannya hanya
+           untuk ponsel. Lubang yang diketahui dan dibiarkan di satu
+           breakpoint tetap lubang.
+
+           Isinya di TENGAH: ikon dan label yang menempel kiri pada tombol
+           selebar 673px terbaca seperti tombol yang gagal menyusut. Bentuk
+           yang sama sudah dipakai .dk-seksi-kepala > .dsb-tombol saat ia
+           melebar penuh. */
         .dk-tambah-baris { display: flex; }
 
-        @media (max-width: 575.98px) {
-            /* Di ponsel ia melebar penuh — target sentuhnya lebih besar dan
-               sisi kanannya tidak jadi kosong. Bentuk yang sama sudah dipakai
-               tombol di pita bertint. */
-            .dk-tambah-baris > .dsb-tombol { flex: 1 1 auto; }
+        .dk-tambah-baris > .dsb-tombol {
+            flex: 1 1 auto;
+            justify-content: center;
         }
 
         @media (max-width: 767.98px) {
@@ -665,17 +654,112 @@ Daftarkan Rombongan || lemon
             .orcha-baris-peserta .kolom-kelamin { grid-column: 2 / 4; grid-row: 3; }
         }
 
+        /* Kotak kembaran: SATU kuning, SATU bentuk, dan tombolnya berkisi.
+
+           Tiga hal yang diperbaiki sekaligus, 24 Des 2026, atas keluhan
+           "pastikan clean dan tidak ada space kosong":
+
+           1. Kuningnya tadinya milik sendiri — garis #f59e0b dan tinta
+              #78350f, sementara enam pita peringatan di layar yang SAMA
+              memakai #fde68a dan #92400e. Dua kuning untuk satu peran
+              membuat "kuning = perlu keputusan" berhenti terbaca sebagai
+              aturan; warnanya kini satu deklarasi bersama .dk-kotak.is-awas,
+              jadi menyimpang lagi butuh mengetiknya dua kali.
+           2. Bentuknya tadinya judul-tebal-lalu-paragraf dengan ikon
+              telanjang di tepi judul. Pita lain memakai ikon BERPETAK, dan
+              sebabnya sudah tertulis di .dk-kotak > i.bi: petaknya memberi
+              kalimat pangkal yang tetap, sehingga baris kedua tidak mulai di
+              tempat yang berbeda dari ikonnya.
+           3. Tombolnya memakai d-flex flex-wrap, dan ITU yang dikeluhkan.
+              flex-wrap memberi tiap tombol lebar seukuran isinya lalu
+              menghentikan baris terakhir di mana pun isinya habis —
+              terpotret: dua tombol di baris satu, satu di baris dua dengan
+              lubang selebar separuh kotak di kanannya. Lubangnya bukan
+              kebetulan, melainkan persis yang diminta flex-wrap.
+
+           Pelajaran nomor 3 sudah tertulis DUA KALI di berkas ini sebelum
+           hari ini (.dk-kotak.is-beraksi, lalu .dk-seksi-kepala). Ini yang
+           ketiga. */
+        .dk-kotak.is-awas,
+        .dk-kembar { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+
         .dk-kembar {
-            border: 1px solid #f59e0b;
-            border-radius: 14px;
-            padding: 14px 16px;
-            background: #fffbeb;
-            color: #78350f;
+            display: grid;
+            grid-template-columns: 28px minmax(0, 1fr);
+            gap: 6px 11px;
+            align-items: start;
+            /* border-width/style, BUKAN shorthand "border: 1px solid".
+               Shorthand-nya mereset border-color ke currentColor, dan karena
+               blok ini ditulis SESUDAH deklarasi warna bersama di atas, ia
+               menang — garisnya jadi #92400e pekat, bukan #fde68a milik pita
+               peringatan lain. Terpotret 24 Des 2026, pada putaran yang
+               justru menyatukan warnanya. */
+            border-width: 1px;
+            border-style: solid;
+            border-radius: 13px;
+            padding: 12px 14px;
+            font-size: .85rem;
+            line-height: 1.55;
+        }
+
+        /* Petak ikon disalin apa adanya dari .dk-kotak > i.bi — currentColor,
+           jadi tintnya ikut warna kotaknya tanpa satu pun warna diketik
+           ulang. */
+        .dk-kembar > i.bi {
+            grid-column: 1; grid-row: 1;
+            display: flex; align-items: center; justify-content: center;
+            width: 28px; height: 28px; border-radius: 9px;
+            font-size: .95rem; line-height: 1;
+            background: color-mix(in srgb, currentColor 13%, transparent);
         }
 
         .dk-kembar-judul {
+            grid-column: 2; grid-row: 1;
+            align-self: center;
             font-weight: 600;
-            margin-bottom: .35rem;
+            margin: 0;
+        }
+
+        .dk-kembar-ket { grid-column: 2; grid-row: 2; margin: 0; }
+
+        /* KISI, bukan flex-wrap: tiap baris berakhir di tepi yang sama, jadi
+           tidak ada baris terakhir yang berhenti separuh jalan. Tombol
+           pertama membentang dua kolom karena teksnya yang terpanjang (37
+           huruf) — ditaruh di satu kolom, ia yang menentukan lebar kolom
+           dan tombol di sebelahnya jadi terlalu lebar untuk tiga katanya. */
+        .dk-kembar-aksi {
+            grid-column: 2; grid-row: 3;
+            display: grid; gap: 8px; margin-top: 8px;
+        }
+
+        /* .dsb-tombol memakai white-space: nowrap, dan di kolom 210px teks
+           37 huruf meluber keluar kotaknya TANPA tertangkap tujuh angka —
+           menonjol keluar induk bukan gulir mendatar dan bukan tumpang
+           tindih. Sebab yang sama sudah tercatat dua kali di gaya.blade.php.
+           Preseden bentuknya .orcha-tombol-lembar. */
+        .dk-kembar-aksi > .dsb-tombol {
+            width: 100%; min-width: 0;
+            justify-content: center; text-align: center;
+            white-space: normal;
+        }
+
+        /* Di ponsel keterangan dan tombolnya memakai lebar penuh: indentasi
+           39px di dalam kotak 249px menyisakan 210px untuk kalimat, dan
+           tombol yang membungkus jadi tiga baris. Ikon dan judul tetap
+           sebaris — itu yang membuat kotaknya terbaca sebagai peringatan
+           sejak pandangan pertama. */
+        @media (max-width: 575.98px) {
+            .dk-kembar-ket { grid-column: 1 / -1; }
+            .dk-kembar-aksi { grid-column: 1 / -1; }
+        }
+
+        /* Letaknya SESUDAH .dk-kembar-aksi di atas: kueri media tidak
+           menambah spesifisitas, dan blok yang ditulis lebih awal kalah dari
+           aturan dasar yang ditulis belakangan. Sudah menggigit sekali di
+           layar ini, pada .dk-seksi-kepala. */
+        @media (min-width: 576px) {
+            .dk-kembar-aksi { grid-template-columns: 1fr 1fr; }
+            .dk-kembar-aksi > :first-child { grid-column: 1 / -1; }
         }
 
         .dk-isi-peserta {
@@ -1257,6 +1341,38 @@ Daftarkan Rombongan || lemon
            sendiri berarti tiga jarak yang akan menyimpang. */
         .dk-seksi-isi { margin-top: 14px; }
 
+        /* Letak blok ini PENTING: ia harus berdiri SESUDAH .dk-seksi-kepala
+           di atas. Kueri media tidak menambah spesifisitas, jadi waktu blok
+           ini masih ditulis bersama gaya pesan — 800 baris lebih awal —
+           `display: flex` di sini menimpanya dan kisinya tidak pernah
+           menyala. Terpotret 24 Des 2026: judul "Pesan yang akan dikirim"
+           pecah satu kata per baris dengan tombol tetap bertahan di kanan. */
+        @media (max-width: 575.98px) {
+            /* Di ponsel kepala seksinya menumpuk: ikon dan judul di baris
+               pertama, tombol melebar penuh di bawahnya. Tombol 139px di
+               sebelah judul yang tinggal 100px membuat judulnya pecah tiga
+               baris — bentuk yang sudah terukur salah di kepala kartu lain.
+
+               KISI, bukan flex-wrap. Pelajaran ini sudah tertulis di layar
+               ini untuk .dk-kotak.is-beraksi, dan saya melanggarnya lagi di
+               sini: dengan flex-wrap, judul berikut keterangannya punya lebar
+               dasar max-content, jadi ia tidak muat di sebelah ikon dan turun
+               — ikonnya tinggal SENDIRIAN di baris pertama dengan lajur
+               kosong di kanannya, dan judulnya mulai di bawahnya. Terpotret
+               24 Des 2026 di 390px, pada putaran yang keluhannya justru
+               "pastikan clean dan tidak ada space kosong".
+
+               Kisi menyatakan maunya langsung: ikon dan judul di baris satu,
+               tombol membentang dua kolom di baris dua. */
+            .dk-seksi-kepala {
+                display: grid; grid-template-columns: auto minmax(0, 1fr);
+                align-items: start; row-gap: 10px;
+            }
+            .dk-seksi-kepala > .dsb-tombol {
+                grid-column: 1 / -1; width: 100%; margin-left: 0; justify-content: center;
+            }
+        }
+
         /* Kaki kartu hasil: rata TENGAH, sama dengan .sw-tuntas-aksi di Catat
            Sewa. Dulu rata kanan, dan itu satu-satunya blok di kartu ini yang
            rata kanan — jadi tiga tombol terakhir menggantung di sisi yang
@@ -1403,22 +1519,41 @@ Daftarkan Rombongan || lemon
 
                  Yang tergambar di sini cuma satu hal, karena cuma satu hal yang
                  perlu dikerjakan berikutnya: mengirimkan kodenya. --}}
+            {{-- Pesannya TIDAK diketik di sini lagi.
+
+                 PELAJARAN ALAT, dan mahal: direktif di dalam komentar Blade
+                 TETAP DIKOMPILASI. Blade menjalankan compileStatements SEBELUM
+                 compileComments, jadi kata "@" + "php" yang ditulis di sini
+                 sebagai penjelasan berubah jadi pembuka blok PHP sungguhan dan
+                 memutus blok di bawahnya — gejalanya "Undefined variable $kode"
+                 di baris 160 berikutnya, yang sama sekali tidak menyebut
+                 komentar. Delapan berkas uji merah sekaligus. Jadi: komentar
+                 Blade tidak menuliskan nama direktif apa pun.
+
+                 Yang tadinya berdiri di blok PHP di bawah ini mengirim "Halo Kak joko"
+                 — nama apa adanya dari isian admin — tanpa menyebut Orcha
+                 Journey sama sekali, tanpa menebalkan kodenya, dan tanpa
+                 menyebut satu pun isi pendaftarannya. Pelanggan yang sama
+                 menerima pesan kedua dari layar rincian dengan nada yang
+                 sama sekali berbeda.
+
+                 Penyusunnya sekarang App\Support\PesanPendaftaranRombongan,
+                 dan bentuk salam serta tanda tangannya milik App\Support\KabarWa
+                 bersama layar-layar lain. Pesan yang diketik di Blade tidak
+                 pernah ikut diuji dan tidak pernah ikut dibaca ulang. --}}
             @php
                 $kode = $hasil['kode'] ?? '';
                 $tautan = $hasil['tautan_kesehatan'] ?? '';
-                $panggil = trim(explode(' ', trim($hasil['nama'] ?? ''))[0] ?? '');
 
-                $pesan = "Halo Kak {$panggil}, pendaftaran rombongan untuk "
-                    . ($hasil['paket']['nama'] ?? 'trip') . " sudah kami catat.\n\n"
-                    . "Kode pemesanan: {$kode}\n\n"
-                    . "Tiap peserta mohon mengisi riwayat kesehatan lewat tautan ini:\n"
-                    . $tautan . "\n\n"
-                    . 'Datanya kami butuhkan sebelum berangkat — golongan darah, alergi, '
-                    . 'dan kontak darurat. Kalau ada yang kesulitan, kabari kami.';
+                $pesan = $this->pesanPendaftaran();
+                $pesanPolos = $this->pesanPendaftaranPolos();
 
-                $tautanWa = 'https://api.whatsapp.com/send?phone='
-                    . preg_replace('/^0/', '62', preg_replace('/\D/', '', $hasil['whatsapp'] ?? ''))
-                    . '&text=' . rawurlencode($pesan);
+                // href memuat versi POLOS; data-wa-pesan memuat yang berpenanda,
+                // dan skrip di partial salin-wa menyusun ulang href-nya dengan
+                // emoji yang dirakit di peramban. Bila skripnya tidak sempat
+                // jalan, yang terkirim kalimat lengkap tanpa emoji — jauh lebih
+                // baik daripada kalimat penuh tanda tanya.
+                $tautanWa = \App\Support\TautanWa::kirim($hasil['whatsapp'] ?? null, $pesanPolos);
             @endphp
 
             <div class="dsb-rak dsb-bagian">
@@ -2070,8 +2205,11 @@ Daftarkan Rombongan || lemon
                                                      "menghubungi" di seluruh lemon, dan tindakan utama
                                                      kartu ini bukan di sini. --}}
                                                 <div class="sw-bantu-aksi">
-                                                    <a href="{{ $this->tautanWa($this->pesanTransfer()) }}"
+                                                    {{-- href polos, data-wa-pesan berpenanda — sama
+                                                         dengan tombol WhatsApp di kartu hasil. --}}
+                                                    <a href="{{ $this->tautanWa($this->pesanTransferPolos()) }}"
                                                         target="_blank" rel="noopener"
+                                                        data-wa-pesan="{{ $this->pesanTransfer() }}"
                                                         class="dsb-tombol is-aman">
                                                         <i class="bi bi-whatsapp"></i><span>Kirim rekeningnya</span>
                                                     </a>
@@ -2158,7 +2296,43 @@ Daftarkan Rombongan || lemon
                     @endif
 
                     {{-- ===== Seksi 3: pesan siap kirim ===== --}}
-                    <div class="dk-seksi">
+                    {{-- x-data duduk di SEKSINYA, bukan di kotak pesannya: tombol
+                         salin berdiri di kepala seksi dan teks yang disalinnya di
+                         isi seksi, jadi keduanya harus berada dalam satu lingkup
+                         Alpine. Teksnya diambil lewat x-ref, BUKAN disisipkan
+                         sebagai argumen — $pesan memuat baris baru dan tanda kutip,
+                         dan menaruhnya di x-on:click="salin('…')" memutus atributnya
+                         di kutip pertama; yang rusak bukan tombolnya saja melainkan
+                         seluruh blok x-data. --}}
+                    <div class="dk-seksi"
+                        x-data="{
+                            tersalin: false,
+                            salin() {
+                                const teks = this.$refs.pesan.innerText;
+                                const jadi = () => {
+                                    this.tersalin = true;
+                                    setTimeout(() => this.tersalin = false, 1600);
+                                };
+                                if (navigator.clipboard && window.isSecureContext) {
+                                    navigator.clipboard.writeText(teks).then(jadi);
+                                    return;
+                                }
+                                {{-- execCommand bukan peninggalan: clipboard API hanya
+                                     ada di konteks aman, dan tablet yang membuka lemon
+                                     lewat alamat LAN (http) tidak punya itu. Sebab yang
+                                     sama sudah tertulis di bantu-bayar. --}}
+                                const kotak = document.createElement('textarea');
+                                kotak.value = teks;
+                                kotak.setAttribute('readonly', '');
+                                kotak.style.position = 'fixed';
+                                kotak.style.opacity = '0';
+                                document.body.appendChild(kotak);
+                                kotak.select();
+                                document.execCommand('copy');
+                                kotak.remove();
+                                jadi();
+                            },
+                        }">
                         <div class="dk-seksi-kepala">
                             <span class="dsb-ikon is-kecil" style="--c: #4f46e5"><i class="bi bi-chat-left-text"></i></span>
                             <div>
@@ -2170,53 +2344,28 @@ Daftarkan Rombongan || lemon
                                      menyangkal tombol yang berdiri di sebelahnya. --}}
                                 <span class="dk-seksi-sub">Sudah tersusun — salin, atau buka apa adanya lewat tombol WhatsApp di bawah.</span>
                             </div>
+
+                            <button type="button" class="dsb-tombol is-lembut"
+                                x-on:click="salin()">
+                                <i class="bi" x-bind:class="tersalin ? 'bi-check-lg' : 'bi-clipboard'"></i>
+                                <span class="orcha-pesan-salin-kata">
+                                    <span class="orcha-pesan-salin-ukur" aria-hidden="true">Salin pesan</span>
+                                    <span x-text="tersalin ? 'Tersalin' : 'Salin pesan'">Salin pesan</span>
+                                </span>
+                            </button>
                         </div>
 
                         <div class="dk-seksi-isi">
-                            {{-- Teksnya disalin dari DOM lewat x-ref, BUKAN disisipkan
-                                 sebagai argumen Alpine. $pesan memuat baris baru dan tanda
-                                 kutip; menaruhnya di dalam x-on:click="salin('…')" membuat
-                                 atributnya putus di kutip pertama, dan yang rusak bukan
-                                 tombolnya saja melainkan seluruh blok x-data. --}}
-                            <div class="orcha-pesan-rak"
-                                x-data="{
-                                    tersalin: false,
-                                    salin() {
-                                        const teks = this.$refs.pesan.innerText;
-                                        const jadi = () => {
-                                            this.tersalin = true;
-                                            setTimeout(() => this.tersalin = false, 1600);
-                                        };
-                                        if (navigator.clipboard && window.isSecureContext) {
-                                            navigator.clipboard.writeText(teks).then(jadi);
-                                            return;
-                                        }
-                                        {{-- execCommand bukan peninggalan: clipboard API hanya
-                                             ada di konteks aman, dan tablet yang membuka lemon
-                                             lewat alamat LAN (http) tidak punya itu. Sebab yang
-                                             sama sudah tertulis di bantu-bayar. --}}
-                                        const kotak = document.createElement('textarea');
-                                        kotak.value = teks;
-                                        kotak.setAttribute('readonly', '');
-                                        kotak.style.position = 'fixed';
-                                        kotak.style.opacity = '0';
-                                        document.body.appendChild(kotak);
-                                        kotak.select();
-                                        document.execCommand('copy');
-                                        kotak.remove();
-                                        jadi();
-                                    },
-                                }">
-                                <div class="orcha-pesan-siap" x-ref="pesan">{{ $pesan }}</div>
-
-                                <button type="button" class="dsb-tombol is-lembut orcha-pesan-salin"
-                                    x-on:click="salin()">
-                                    <i class="bi" x-bind:class="tersalin ? 'bi-check-lg' : 'bi-clipboard'"></i>
-                                    <span class="orcha-pesan-salin-kata">
-                                        <span class="orcha-pesan-salin-ukur" aria-hidden="true">Salin pesan</span>
-                                        <span x-text="tersalin ? 'Tersalin' : 'Salin pesan'">Salin pesan</span>
-                                    </span>
-                                </button>
+                            {{-- data-wa-pratayang: partial salin-wa menukar isinya
+                                 dengan versi beremoji begitu skripnya jalan, jadi
+                                 yang DILIHAT admin sama persis dengan yang akan
+                                 terkirim. Isi awalnya versi polos — pratayang yang
+                                 memperlihatkan "[[E:1F44B]]" lebih buruk daripada
+                                 pratayang tanpa emoji. Tombol salin membaca
+                                 innerText, jadi ia ikut menyalin yang sudah
+                                 dirakit. --}}
+                            <div class="orcha-pesan-siap">
+                                <span x-ref="pesan" data-wa-pratayang="{{ $pesan }}">{{ $pesanPolos }}</span>
                             </div>
                         </div>
                     </div>
@@ -2235,6 +2384,7 @@ Daftarkan Rombongan || lemon
                         </a>
 
                         <a href="{{ $tautanWa }}" target="_blank" rel="noopener"
+                            data-wa-pesan="{{ $pesan }}"
                             class="dsb-tombol is-utama">
                             <i class="bi bi-whatsapp"></i>
                             Kirim lewat WhatsApp
@@ -2842,11 +2992,17 @@ Daftarkan Rombongan || lemon
                                     @foreach ($pilihanKb as $kb)
                                         <option value="{{ $kb['id'] }}"
                                             @selected($this->keberangkatanId === (string) $kb['id'])>
-                                            {{ $kb['rentang_tanggal'] }}@if (! $kb['aktif'])
+                                            {{-- Keempat kunci dibaca dengan ?? — Orcha yang belum
+                                                 mengirim salah satunya membuat SELURUH layar ini
+                                                 melempar, bukan cuma kehilangan satu keterangan.
+                                                 Ketahuan saat menulis uji rantai tanggal berangkat:
+                                                 tiruan tanpa rentang_tanggal menjatuhkan halamannya
+                                                 dengan "Undefined array key". --}}
+                                            {{ $kb['rentang_tanggal'] ?? \Carbon\Carbon::parse($kb['tanggal_berangkat'])->locale('id')->translatedFormat('j M Y') }}@if (! ($kb['aktif'] ?? true))
                                                 — ditutup
-                                            @elseif ($kb['penuh'])
+                                            @elseif ($kb['penuh'] ?? false)
                                                 — penuh
-                                            @elseif ($kb['sisa_kursi'] !== null)
+                                            @elseif (($kb['sisa_kursi'] ?? null) !== null)
                                                 — sisa {{ $kb['sisa_kursi'] }} kursi
                                             @endif
                                         </option>
@@ -3691,6 +3847,28 @@ Daftarkan Rombongan || lemon
                             @error('pendampingGratis')
                                 <div class="dsb-galat">{{ $message }}</div>
                             @enderror
+
+                            {{-- Jalan PULANG dari tautan yang membukanya.
+
+                                 Sebelum ini pintunya satu arah: yang menekan
+                                 "Ada peserta yang tidak ditagih?" untuk melihat
+                                 isinya terjebak dengan kotak yang tidak ia
+                                 butuhkan sampai akhir pengisian, karena
+                                 satu-satunya yang menutupnya lagi adalah tombol
+                                 yang membuang seluruh isian.
+
+                                 Tombolnya hanya ada saat angkanya NOL, dan itu
+                                 syarat bukan kerapian: medan tersembunyi yang
+                                 berisi tetap ikut terkirim. Lihat
+                                 pendampingBolehDitutup(). --}}
+                            @if ($this->pendampingBolehDitutup())
+                                <div class="dsb-label-ket">
+                                    <button type="button" wire:click="tutupPendamping"
+                                        class="dk-tautan">
+                                        Sembunyikan lagi
+                                    </button>
+                                </div>
+                            @endif
                         </div>
                         @endif
 
@@ -4041,14 +4219,15 @@ Daftarkan Rombongan || lemon
                          itu di jejaknya. --}}
                     @if ($kembaran)
                         <div class="dk-kembar mt-4">
+                            <i class="bi bi-exclamation-triangle"></i>
+
                             <div class="dk-kembar-judul">
-                                <i class="bi bi-exclamation-triangle"></i>
                                 Nomor ini sudah pernah didaftarkan di trip yang sama
                             </div>
 
-                            <div class="small">{{ $kembaranPesan }}</div>
+                            <p class="dk-kembar-ket">{{ $kembaranPesan }}</p>
 
-                            <div class="d-flex flex-wrap gap-2 mt-3">
+                            <div class="dk-kembar-aksi">
                                 <button type="button" wire:click="simpan"
                                     wire:loading.attr="disabled" wire:target="simpan"
                                     class="dsb-tombol is-awas">
@@ -4261,6 +4440,11 @@ Daftarkan Rombongan || lemon
             </div>
         @endif
     </div>
+
+    {{-- Perakit emoji + penyalin papan tempel, DIPAKAI BERSAMA dengan empat
+         layar Orcha lain. Pesan WhatsApp layar ini memakai penanda [[E:…]],
+         dan tanpa partial ini penandanya terkirim apa adanya ke pelanggan. --}}
+    @include('livewire.pages.admin.orcha.partials.salin-wa')
 
     @include('livewire.pages.admin.orcha.partials.skrip')
 </div>

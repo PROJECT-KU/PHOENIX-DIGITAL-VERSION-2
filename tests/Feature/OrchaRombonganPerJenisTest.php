@@ -845,3 +845,80 @@ test('baris pertama menyebut dirinya lewat placeholder, bukan baris keterangan b
     $uji->call('pilihKategori', 'study_tour');
     test()->assertStringNotContainsString('placeholder="Sama dengan pemesan"', $uji->html());
 });
+
+test('kotak peserta gratis bisa ditutup lagi — pintunya tidak satu arah', function () {
+    /*
+     | Ditanyakan pemilik proyek 24 Des 2026: "cara menyembunyikan peserta
+     | gratis nya lagi gimana ?" — dan jawabannya waktu itu: tidak ada.
+     |
+     | bukaPendamping() hanya bisa menyetel penandanya jadi true, dan
+     | satu-satunya yang mengembalikannya adalah "Daftarkan rombongan lain",
+     | yang membuang seluruh isian lain juga. Admin yang menekan tautannya
+     | untuk melihat isinya terjebak sampai akhir pengisian.
+     */
+    $uji = Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '8');          // open trip — bukan study tour
+
+    expect($uji->instance()->pendampingDitanya())->toBeFalse();
+
+    $uji->call('bukaPendamping');
+    expect($uji->instance()->pendampingDitanya())->toBeTrue();
+    expect($uji->instance()->pendampingBolehDitutup())->toBeTrue();
+
+    $uji->call('tutupPendamping');
+    expect($uji->instance()->pendampingDitanya())->toBeFalse(
+        'kotaknya tidak bisa ditutup lagi — pintunya masih satu arah',
+    );
+});
+
+test('yang sudah berisi TIDAK bisa disembunyikan, dan study tour tidak pernah', function () {
+    /*
+     | Dua pagar, keduanya bukan selera.
+     |
+     | Angka di atas nol: medan tersembunyi yang berisi TETAP ikut terkirim,
+     | dan "2 orang tidak ditagih" yang tak pernah terlihat adalah tagihan
+     | salah tanpa sebab yang bisa ditunjuk admin. Alasan yang sama persis
+     | dengan yang membuat pendampingDitanya() menggelarnya saat terisi —
+     | tombol tutup yang mengabaikannya menciptakan cacat yang justru
+     | dicegah aturan itu.
+     |
+     | Study tour: di sana kotaknya memang selalu ditanyakan.
+     */
+    $uji = Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '8')
+        ->call('bukaPendamping')
+        ->set('pendampingGratis', 2);
+
+    expect($uji->instance()->pendampingBolehDitutup())->toBeFalse();
+
+    // Dan dipanggil langsung pun tidak menutup: muatan Livewire bisa dikirim
+    // tanpa pernah melewati tombol yang tergelar. Pemeriksaannya di SERVER,
+    // bukan hanya di Blade.
+    $uji->call('tutupPendamping');
+    expect($uji->instance()->pendampingDitanya())->toBeTrue()
+        ->and((int) $uji->instance()->pendampingGratis)->toBe(2);
+
+    /*
+     | bukaPendamping() DIPANGGIL dulu untuk study tour, dan itu bukan
+     | langkah berlebih — tanpa itu penjaga ini LOLOS HAMPA.
+     |
+     | Ketahuan lewat uji mutasi: mencabut syarat study_tour dari
+     | pendampingBolehDitutup() tidak memerahkan apa pun, karena
+     | pendampingTampil untuk study tour memang masih false dan syarat
+     | PERTAMA sudah menutupnya. Yang diuji ternyata syarat yang salah.
+     */
+    $studi = Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('paketId', '5')           // study tour
+        ->call('bukaPendamping');
+
+    expect($studi->instance()->pendampingDitanya())->toBeTrue()
+        ->and($studi->instance()->pendampingBolehDitutup())->toBeFalse();
+
+    $studi->call('tutupPendamping');
+    expect($studi->instance()->pendampingDitanya())->toBeTrue(
+        'kotak study tour ikut tertutup — di sana ia memang selalu ditanyakan',
+    );
+});

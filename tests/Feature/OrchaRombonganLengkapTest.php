@@ -550,9 +550,23 @@ test('hanya satu cara mengisi peserta yang tergelar', function () {
     // tanpa penanda "dipilih sendiri" memang sengaja diabaikan caraAktif().
     $uji->call('pilihCara', 'tempel');
 
+    /*
+     | Jarumnya MARKAH, bukan kalimat.
+     |
+     | Bentuk sebelumnya mencari label "Tambah baris" apa adanya, dan itu
+     | membuatnya merah dua kali atas KOMENTAR CSS yang kebetulan menyebut
+     | label yang sama — CSS inline ikut terkirim ke HTML terender. Penjaga
+     | yang bisa dimerahkan oleh sebuah komentar akan dimatikan orang, dan
+     | bersamanya hilang penjagaan atas hal yang sebenarnya dijaga: tab
+     | "tempel" tidak boleh ikut menggelar tabel ketik.
+     |
+     | wire:click adalah jarum yang benar karena ia yang menentukan: tombol
+     | tanpa pemanggil itu bukan tombol tambah baris, dan komentar tidak
+     | pernah memuatnya.
+     */
     expect($uji->html())
         ->toContain('Tempel daftar peserta')
-        ->not->toContain('Tambah baris');
+        ->not->toContain('wire:click="tambahBaris"');
 
     $uji->call('pilihCara', 'berkas');
 

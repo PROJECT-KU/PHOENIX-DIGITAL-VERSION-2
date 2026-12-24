@@ -264,3 +264,86 @@ test('kolom tabel tidak disembunyikan lewat nomor urutnya', function () {
 
     expect($nakal)->toBe([]);
 });
+
+test('kurawal CSS tiap layar Orcha berpasangan, dan tidak ada tutup yatim', function () {
+    /*
+     | Cacat nyata, 24 Des 2026 di daftarkan.blade.php: blok @media untuk
+     | kepala seksi DIPINDAH ke tempat lain, isinya ikut tapi "}" penutupnya
+     | TERTINGGAL — jadi ada satu "}" yatim di tengah berkas, dan di tempat
+     | barunya @media-nya tidak pernah ditutup. Akibatnya .dk-tuntas-kaki,
+     | satu-satunya aturan sesudahnya, ikut terkurung di dalam @media dan
+     | HILANG di atas 576px: tiga tombol terakhir kartu hasil kehilangan
+     | garis pemisah, jarak, dan rata tengahnya.
+     |
+     | Kenapa penjaga ini perlu padahal sudah ada tujuh angka dan mata:
+     | peramban MEMAAFKAN keduanya. "}" yatim di tingkat atas dibuang diam-
+     | diam, dan @media yang tidak ditutup dianggap tertutup di akhir
+     | stylesheet. Tidak ada galat, tidak ada yang 404, halamannya tetap 200.
+     | Yang hilang cuma beberapa aturan, dan hilangnya tidak menyebut
+     | sebabnya.
+     |
+     | Dan kenapa MENGHITUNG tidak cukup: saat cacat ini hidup, berkasnya
+     | punya 182 "{" dan 182 "}" — SEIMBANG. Dua cacat itu saling menutupi.
+     | Yang menangkapnya hanya melacak kedalaman: sebuah "}" yang datang saat
+     | kedalaman sudah 0 adalah yatim, apa pun jumlah totalnya.
+     */
+    $nakal = [];
+
+    // Mengosongkan komentar TANPA menggeser nomor baris: tiap huruf jadi
+    // spasi, baris barunya tetap.
+    $kosongkan = fn (string $teks, string $pola) => preg_replace_callback(
+        $pola,
+        fn ($m) => preg_replace('/[^\n]/', ' ', $m[0]),
+        $teks,
+    );
+
+    foreach (berkasOrchaBergaya() as $berkas) {
+        $jalur = str_replace(resource_path('views/'), '', $berkas->getPathname());
+
+        // Komentar BLADE dibuang sebelum <style> dicari, bukan sesudah.
+        // Penjaga ini sendiri yang mengajarkannya: enam layar Orcha punya
+        // komentar yang MENYEBUT "<style>" justru untuk menjelaskan kenapa
+        // gayanya ditulis telanjang, jadi pencocokan non-serakah mulai dari
+        // komentar itu dan "--}}" di ujungnya terbaca sebagai dua tutup
+        // yatim. Enam tuduhan palsu di putaran pertama.
+        $isi = $kosongkan((string) file_get_contents($berkas->getPathname()), '/\{\{--.*?--\}\}/s');
+
+        if (! preg_match_all('/<style>(.*?)<\/style>/s', $isi, $blok, PREG_OFFSET_CAPTURE)) {
+            continue;
+        }
+
+        foreach ($blok[1] as $n => $tangkap) {
+            [$gaya, $mulai] = $tangkap;
+
+            // Komentar CSS juga: beberapa komentar di layar ini mengutip
+            // potongan CSS lengkap berikut kurawalnya, dan penjaga yang
+            // menuduh komentar akan dimatikan orang.
+            $bersih = $kosongkan($gaya, '#/\*.*?\*/#s');
+
+            $dalam = 0;
+            // Nomor baris dihitung dari AWAL BERKAS, bukan dari awal blok:
+            // yang dilaporkan harus bisa langsung dibuka di editor.
+            $baris = substr_count(substr($isi, 0, $mulai), "\n") + 1;
+
+            foreach (str_split($bersih) as $c) {
+                if ($c === "\n") {
+                    $baris++;
+                } elseif ($c === '{') {
+                    $dalam++;
+                } elseif ($c === '}') {
+                    if ($dalam === 0) {
+                        $nakal[] = $jalur.':'.$baris.' — tutup yatim';
+                    } else {
+                        $dalam--;
+                    }
+                }
+            }
+
+            if ($dalam !== 0) {
+                $nakal[] = $jalur.' — '.$dalam.' blok belum ditutup di akhir <style> ke-'.($n + 1);
+            }
+        }
+    }
+
+    expect($nakal)->toBe([]);
+});

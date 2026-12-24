@@ -4219,3 +4219,416 @@ sedikitnya tiga pemakai supaya tidak lolos hampa saat jalurnya salah.
   tambahan).
 - Keluaran pesannya dicetak dan dibaca untuk dua bentuk: trip berkode unik
   berikut metode, dan sewa tanpa kode unik tanpa metode.
+
+---
+
+## Pesan yang akan dikirim: gelembungnya DIBUANG — 24 Des 2026
+
+Keluhannya diulang persis pada bentuk yang baru saja dibuat untuk menjawabnya:
+*"tampilan nya masih kurang rapi, menarik dan clean. pastikan clean dan tidak
+ada space kosong"*, kali ini atas gelembung-di-dalam-rak.
+
+Yang membuat putaran sebelumnya salah arah sudah tertulis di berkas ini, dan
+saya melanggarnya sendiri satu putaran kemudian:
+
+> bukan kekosongan dalam yang terbaca sebagai lubang — tepi kanan prosa yang
+> bergerigi dibaca sebagai hal biasa, tint yang berhenti sebelum lajurnya
+> dibaca sebagai salah
+
+Gelembung di dalam rak **persis** permukaan yang berhenti sebelum lajurnya.
+Angkanya sudah mengatakannya sejak putaran itu: `sisaLuar` gelembung **360px**
+di 1470. Saya membaca angka itu sebagai "ruang yang bisa diisi tombol", padahal
+ia menyebut lubangnya.
+
+### Bentuk sekarang
+
+Satu kotak yang mengisi lajurnya; yang dibatasi lebar bacanya **kalimatnya**,
+bukan kotaknya — `.orcha-pesan-siap > span { max-width: 78ch }`. Tombol salin
+naik ke kepala seksi, berjangkar kanan, sejajar judulnya seperti tiap kepala
+kartu lain di aplikasi ini.
+
+| Diukur | 1470 | 1280 | 390 |
+|---|---|---|---|
+| lebar kotak | 1020 | 830 | 277 |
+| `sisaLuar` (kotak vs lajur) | 0 | 0 | 0 |
+| baris terpanjang | 661 | 661 | — |
+| tombol salin | 139×44 | 139×44 | 277×44 (penuh) |
+| `sisaKanan` tombol | 0 | 0 | 0 |
+
+### Tiga pelajaran alat, semuanya dari cacat yang terpotret
+
+1. **Kueri media TIDAK menambah spesifisitas — letak bloknya penting.** Blok
+   `@media` untuk kepala seksi mula-mula ditulis bersama gaya pesan, 800 baris
+   **sebelum** `.dk-seksi-kepala { display: flex }`. Aturan dasarnya menang.
+   Terpotret di 390px: judul "Pesan yang akan dikirim" pecah satu kata per
+   baris dengan tombol tetap bertahan di kanan. Bloknya dipindah ke tepat
+   sesudah definisi dasarnya, berikut komentar kenapa letaknya mengikat.
+2. **KISI, bukan `flex-wrap`** — dilanggar untuk **kedua** kalinya, sesudah
+   pelajaran yang sama ditulis untuk `.dk-kotak.is-beraksi`. Dengan `flex-wrap`,
+   judul berikut keterangannya punya lebar dasar `max-content`, jadi ia tidak
+   muat di sebelah ikon dan turun — **ikonnya tinggal sendirian di baris
+   pertama dengan lajur kosong di kanannya**. Lubang baru, di putaran yang
+   keluhannya justru "tidak ada space kosong".
+3. **`ukur.mjs` memotong keluaran probe pada ~700 karakter.** Probe yang
+   mengembalikan objek bersarang pulang sebagai JSON terpotong. Probe menulis
+   string ringkas sekarang.
+
+### Dua cacat CSS yang SALING MENUTUPI — dan lolos dari tujuh angka
+
+Ditemukan bukan oleh mata dan bukan oleh tujuh angka, melainkan oleh
+`GayaOrchaSampaiTest` yang menuduh `.dk-seksi-kepala` bentrok `flex vs grid`.
+Tuduhannya benar, sebabnya bukan yang saya duga:
+
+```
+[BERAT] daftarkan.blade.php:514 + :1252 — "}" yatim di satu tempat dan @media
+        tak tertutup di tempat lain, saling menyeimbangkan hitungan
+  Munculkan: GayaOrchaSampaiTest > satu nama kelas tidak dipakai untuk dua hal
+             yang display-nya bentrok
+  Terjadi:   blok @media dipindah, isinya ikut tapi "}" penutupnya tertinggal.
+             Di tempat barunya @media tidak pernah ditutup, jadi
+             .dk-tuntas-kaki — satu-satunya aturan sesudahnya — ikut terkurung
+             dan HILANG di atas 576px
+  Seharusnya: tiap @media ditutup; tidak ada "}" yatim
+  Rugi:      tampilan — kaki kartu hasil kehilangan garis pemisah, jarak, dan
+             rata tengahnya di desktop
+```
+
+**Kenapa peramban tidak mengeluh:** `}` yatim di tingkat atas dibuang diam-diam,
+dan `@media` yang tidak ditutup dianggap tertutup di akhir stylesheet. Halaman
+tetap 200, tidak ada berkas yang 404, `cloakTersisa` nol — tidak ada satu pun
+dari tujuh angka yang menyentuh aturan CSS yang tidak pernah berlaku.
+
+**Kenapa MENGHITUNG kurawal tidak cukup:** saat cacat ini hidup, berkasnya punya
+**182 `{` dan 182 `}` — seimbang.** Dua cacatnya saling menutupi. Yang
+menangkapnya hanya melacak kedalaman: sebuah `}` yang datang saat kedalaman
+sudah 0 adalah yatim, apa pun jumlah totalnya.
+
+Penjaganya ditambahkan: `GayaOrchaSampaiTest > kurawal CSS tiap layar Orcha
+berpasangan, dan tidak ada tutup yatim`, melintasi SEMUA layar Orcha, bukan
+layar ini saja.
+
+**Dan penjaga itu langsung mengajari satu hal tentang dirinya sendiri:** putaran
+pertamanya menuduh enam layar. Keenamnya punya komentar Blade yang MENYEBUT
+`<style>` — justru untuk menjelaskan kenapa gayanya ditulis telanjang — jadi
+pencocokan non-serakah mulai dari komentar itu dan `--}}` di ujungnya terbaca
+sebagai dua tutup yatim. Komentar Blade kini dibuang **sebelum** `<style>`
+dicari, bukan sesudah; dan nomor barisnya dihitung dari awal berkas supaya yang
+dilaporkan bisa langsung dibuka.
+
+### Mutasi
+
+| Mutasi | Hasil |
+|---|---|
+| `max-width: 78ch` dicabut dari kalimatnya | merah |
+| `max-width` dipasang di kotaknya, bukan kalimatnya | merah |
+| `white-space: pre-wrap` dicabut | merah |
+| rak gelembung dibangun lagi | merah |
+| tombol salin lepas dari jangkar kanannya | merah |
+| kepala seksi kembali `flex-wrap: wrap` di ponsel | merah |
+| petak pengukur lebar tombol dibuang | merah |
+| jalan mundur `execCommand` dicabut | merah |
+| `}` yatim dipulihkan | merah |
+| `@media` kepala seksi tidak ditutup | merah |
+
+Dua mutasi **selamat** lebih dulu, dan keduanya karena jarumnya tidak unik:
+`grid-column: 1 / -1; width: 100%; …` ada **4×** di berkas ini (milik
+`.dk-kotak.is-beraksi` juga), dan blok 32 spasi di sekitar `execCommand` ada 2×
+(ada dua tombol salin di layar ini). Mutasi yang mengenai blok yang salah
+melaporkan penjaga yang sehat sebagai lemah. **Selalu `assert s.count(jarum) == 1`
+sebelum mengganti**, dan kalau tidak unik, targetkan lewat indeks dari penanda
+bloknya.
+
+---
+
+## Pesan WhatsApp pendaftaran rombongan: dari "Halo Kak joko" — 24 Des 2026
+
+Keluhannya: *"saat di klik kirim lewat whatsapp pesan nya kurang profesional
+dan belum sesuai"*, atas pesan yang berdiri di kartu hasil Daftarkan Rombongan.
+
+Yang terkirim sebelumnya, apa adanya:
+
+```
+Halo Kak joko, pendaftaran rombongan untuk Open Trip Dieng Sunrise (UJI COBA)
+sudah kami catat.
+
+Kode pemesanan: OT-2412-8KDTBM
+
+Tiap peserta mohon mengisi riwayat kesehatan lewat tautan ini:
+https://…
+
+Datanya kami butuhkan sebelum berangkat — golongan darah, alergi, dan kontak
+darurat. Kalau ada yang kesulitan, kabari kami.
+```
+
+### Lima hal yang salah, semuanya dibaca PELANGGAN
+
+| Cacat | Rugi |
+|---|---|
+| nama apa adanya dari isian admin — "Kak **joko**" | terbaca seperti tempelan basis data, bukan pesan dari orang |
+| tidak ada satu pun sebutan **Orcha Journey**, tidak ada tanda tangan | pesan dari nomor tak dikenal yang membawa tautan untuk dibuka = spam |
+| **isi pendaftarannya tidak disebut** sama sekali | pelanggan tidak bisa memeriksa apa yang tercatat atas namanya; jumlah peserta menentukan tagihan DAN kursi bus, dan ini satu-satunya kesempatan salah ketiknya tertangkap sebelum uang berpindah |
+| kode tidak ditebalkan | satu-satunya hal yang akan dikutip ulang pelanggan harus dicari dengan dibaca |
+| tidak memakai penanda emoji `[[E:…]]` yang sudah dipakai empat layar Orcha | bentuknya menyimpang dari pesan yang diterima pelanggan yang sama dari layar rincian |
+
+Kelimanya lahir dari sebab yang satu: **pesannya diketik di dalam blok PHP
+kartu hasilnya.** Pesan yang diketik di Blade tidak pernah ikut diuji, tidak
+pernah ikut dibaca ulang, dan menyimpang dari pesan layar lain tanpa ada yang
+memutuskannya. Sebab yang sama persis dengan `PesanTautanBayar`, satu putaran
+sebelumnya, di berkas yang sama.
+
+### Bentuk sekarang
+
+`App\Support\PesanPendaftaranRombongan::susun($hasil, $tanggalBerangkat)`,
+dengan salam dan tanda tangan di `App\Support\KabarWa` — dipakai bersama
+pesan transfer di layar yang sama, karena dua pesan dari nomor yang sama ke
+orang yang sama dalam menit yang sama, yang satu menyebut Orcha Journey dan
+yang lain tidak, membuat salah satunya terbaca seperti bukan dari travel yang
+sama.
+
+Tanggal berangkatnya **tidak ada** di jawaban `POST /pendaftaran`; ia diambil
+dari keberangkatan yang barusan dipilih dan masih utuh di komponen. Satu
+panggilan jaringan untuk satu tanggal yang sudah ada di tangan adalah
+panggilan yang bisa gagal.
+
+`KabarWa::panggilan()` menaikkan huruf awal **hanya bila kata itu seluruhnya
+huruf kecil**. `Str::title()` salah ke arah lain dan itu sudah diuji: pemesan
+rombongan sering lembaga, dan "SMA" akan jadi "Sma".
+
+**Yang SENGAJA tidak dibawa:** nominal dan cara membayar. Keduanya sudah punya
+pesannya sendiri di layar yang sama. Ditulis sebagai uji, bukan komentar —
+"sekalian sebut DP-nya" adalah penambahan yang kelihatan membantu, dan yang
+hilang saat pesan panjang dibaca sepintas justru angka yang harus dibayar
+persis.
+
+### Pelajaran alat yang mahal: direktif di dalam komentar Blade TETAP DIKOMPILASI
+
+Komentar yang saya tulis untuk menjelaskan kenapa pesannya tidak lagi diketik
+di sana menuliskan nama direktif `@`+`php` sebagai bagian kalimat. Blade
+menjalankan `compileStatements` **sebelum** `compileComments`, jadi kata itu
+membuka blok PHP sungguhan dan memutus blok di bawahnya.
+
+```
+[BERAT] daftarkan.blade.php:1401 — nama direktif di dalam {{-- --}} dikompilasi
+  Munculkan: php artisan test --filter="Orcha|Pratinjau"
+  Terjadi:   "Undefined variable $kode" di baris 1577, 160 baris SESUDAH
+             komentarnya; delapan berkas uji merah sekaligus
+  Seharusnya: komentar tidak memengaruhi apa pun
+  Rugi:      alur macet — layarnya tidak terender sama sekali
+```
+
+Yang membuatnya mahal bukan perbaikannya (satu kata), melainkan **galatnya
+tidak menyebut komentar sama sekali** — ia menunjuk variabel yang didefinisikan
+dengan benar, di blok yang terlihat utuh. **Aturan: komentar Blade tidak
+menuliskan nama direktif apa pun.** Sejajar dengan aturan yang sudah ada di
+berkas ini: komentar di CSS inline tidak mengutip teks UI.
+
+### Mutasi
+
+| Mutasi | Hasil |
+|---|---|
+| nama tidak dinaikkan huruf awalnya | merah |
+| `Str::title()` dipakai (singkatan dirusak) | merah |
+| sebutan Orcha Journey dicabut | merah |
+| tanda tangan dicabut | merah |
+| `locale('id')` dicabut | merah (3 uji) |
+| jumlah peserta tidak disebut | merah |
+| tautan tidak di barisnya sendiri | merah |
+| blok langkah terbit tanpa tautan | merah |
+| tidak diminta diperiksa | merah |
+| penanda emoji tidak dibuang dari versi polos | merah |
+| perakit emoji dilepas dari Blade | merah |
+| Blade mengetik pesannya lagi | merah |
+
+**Tiga mutasi selamat lebih dulu**, dan ketiganya salah sasaran, bukan penjaga
+yang lemah: mengganti cabang `return $kata` yang memang tidak menyentuh kasus
+ujinya, dan mengganti kalimat pembuka tanpa mencabut frasa yang sebenarnya
+dijaga. Pelajaran yang sama dengan putaran sebelumnya, sekarang dua kali:
+**mutasi harus mencabut hal yang DIUJI, bukan hal yang kebetulan ada di
+dekatnya.**
+
+### Cacat yang DITEMUKAN tapi tidak dikerjakan sekarang
+
+```
+[RINGAN] KabarWa::panggilan() — pemesan lembaga disapa "Halo Kak Panitia"
+  Munculkan: KabarWa::panggilan('Panitia SMA 3 Yogyakarta')
+  Terjadi:   "Panitia" — kata pertama diambil apa adanya
+  Seharusnya: lembaga tidak disapa "Kak", atau disebut nama penuhnya
+  Rugi:      tampilan — janggal, tapi tidak salah informasi
+```
+
+Tidak dikerjakan karena membedakan nama orang dari nama lembaga butuh penanda
+dari Orcha, bukan tebakan dari teksnya. Daftar kata ("Panitia", "PT", "CV",
+"SMA") akan salah pada nama orang yang kebetulan memuatnya, dan salah yang
+ditimbulkan tebakan lebih sulit dilacak daripada janggal yang konsisten.
+
+Layar rincian memakai nama PENUH di salamnya ("Halo Kak Panitia SMA 3
+Yogyakarta") — juga janggal, dan arahnya berbeda dari layar ini. Keduanya
+pantas diseragamkan saat penandanya ada.
+
+### Yang diukur
+
+- `vendor/bin/pint` — bersih.
+- Tujuh angka × 12 pratinjau × 390/768/1280 — **36 BERSIH, 0 baris TIDAK SAH.**
+- Keluaran pesannya **dicetak dan dibaca** untuk tiga bentuk: perorangan
+  lengkap, versi polos (href cadangan), dan lembaga tanpa tanggal tanpa tautan.
+  Satu cacat ketemu di situ dan hanya di situ: "Yang perlu dilengkapi golongan
+  darah" tanpa titik dua.
+
+### Satu cacat lagi, ketemu HANYA karena uji rantainya ditulis
+
+Sepuluh uji pertama memanggil penyusunnya langsung, dan tidak satu pun
+membuktikan bahwa tanggal berangkatnya benar-benar sampai ke sana — tanggalnya
+TIDAK ada di jawaban `POST /pendaftaran`, ia diambil dari keberangkatan yang
+dipilih. Kalau rantai itu putus, baris "Keberangkatan" menghilang tanpa satu
+pun uji berubah warna. Jadi uji kedua belas membangun komponennya, memilih
+tanggal, menyimpan, lalu membaca pesannya.
+
+Uji itu merah di percobaan pertama, dan bukan karena pesannya:
+
+```
+[SEDANG] daftarkan.blade.php:2872 — kunci keberangkatan dibaca tanpa ??
+  Munculkan: tiruan Orcha tanpa 'rentang_tanggal' pada satu keberangkatan
+  Terjadi:   "Undefined array key" — SELURUH layar melempar, bukan cuma
+             kehilangan satu keterangan
+  Seharusnya: keterangan yang tidak dikirim Orcha hilang; layarnya tetap jalan
+  Rugi:      alur macet — layar daftarkan tidak bisa dibuka sama sekali
+```
+
+Keempat kuncinya (`rentang_tanggal`, `aktif`, `penuh`, `sisa_kursi`) sekarang
+dibaca dengan `??`, dan rentangnya punya jalan mundur dari `tanggal_berangkat`.
+Sebab yang sama sudah tertulis di berkas ini untuk `belumBerangkat()`: jawaban
+Orcha versi lama yang belum mengirim sebuah kunci tidak boleh menjatuhkan
+layarnya.
+
+**Yang perlu dicatat tentang caranya ditemukan:** bukan oleh mata, bukan oleh
+tujuh angka, dan bukan oleh sepuluh uji unit yang semuanya hijau. Hanya oleh
+satu uji yang menjalankan rantainya dari ujung ke ujung dengan tiruan yang
+sengaja TIDAK lengkap.
+
+---
+
+## Kotak kembaran, tombol tambah baris, dan pintu satu arah — 24 Des 2026
+
+Tiga putaran berturut-turut di layar Daftarkan Rombongan, dan ketiganya lahir
+dari keluhan yang bunyinya hampir sama.
+
+### 1. Kotak kembaran: tiga cacat, satu di antaranya yang dikeluhkan
+
+> "tampilan nya masih kurang rapi, menarik dan clean. pastikan clean dan tidak
+> ada space kosong"
+
+| Cacat | Rugi |
+|---|---|
+| tiga tombol di dalam `d-flex flex-wrap` | dua di baris satu, satu di baris dua dengan lubang **selebar separuh kotak** di kanannya |
+| kuningnya milik sendiri (`#f59e0b` / `#78350f`) | enam pita peringatan di layar yang SAMA memakai `#fde68a` / `#92400e` — dua kuning untuk satu peran membuat "kuning = perlu keputusan" berhenti terbaca sebagai aturan |
+| ikon telanjang di tepi judul | pita lain memakai ikon berpetak; sebabnya sudah tertulis di `.dk-kotak > i.bi` |
+
+Lubangnya **bukan kebetulan** — ia persis yang diminta `flex-wrap`: tiap tombol
+selebar isinya, dan baris terakhir berhenti di mana pun isinya habis. Pelajaran
+"KISI, bukan flex-wrap" sudah tertulis DUA KALI di layar ini sebelum hari itu
+(`.dk-kotak.is-beraksi`, lalu `.dk-seksi-kepala`); ini yang ketiga.
+
+Terukur sesudah diperbaiki: lubang **0px di tiap baris** pada 1280/768/390,
+tombol tidak meluber keluar kotak, dan `getComputedStyle` menjawab **`sama=true`**
+untuk ketiga warnanya dibandingkan `.dk-kotak.is-awas`.
+
+**`border: 1px solid` mereset `border-color` ke `currentColor`.** Blok
+`.dk-kembar` ditulis sesudah deklarasi warna bersama, jadi shorthand-nya menang
+dan garisnya kembali cokelat pekat — pada putaran yang justru menyatukan
+warnanya. Mata membaca garis cokelat tipis sebagai "memang begitu"; yang
+membuktikannya hanya `getComputedStyle`. Kini `border-width` + `border-style`.
+
+**Kotak ini tidak pernah punya tangkapan.** Ia hanya terbit sesudah Orcha
+menolak dengan 422 berkunci `kembaran`, dan tidak ada keadaan layar yang bisa
+menumbuhkannya dari isian saja — jadi tujuh angka tidak pernah menyentuhnya.
+Pratinjau `daftarkan-kembaran` ditambahkan; tangkapannya kini 13, pengukurannya
+39 baris.
+
+### 2. Tombol "Tambah baris": lubang yang diketahui lalu dibiarkan
+
+> "samping button nya masih ada space kosong" → "di buat panjang saja button nya"
+
+Putaran sebelumnya mengecilkannya dari selebar lajur (673px) jadi seukuran
+isinya (131px). Alasannya masih benar sejauh soal bobot. Yang salah akibatnya:
+**542px kosong di kanannya**, tepat di bawah baris tabel yang mengisi lajur
+penuh.
+
+Dan komentar yang berdiri di situ **sudah menyebut sebabnya** — "sisi kanannya
+tidak jadi kosong" — lalu menyelesaikannya hanya untuk ponsel. Lubang yang
+diketahui dan dibiarkan di satu breakpoint tetap lubang.
+
+Terukur sesudah: tombol **830px** di 1280 (`sisaKanan=0`, tepi kanannya bertemu
+tepi baris tabel: `tepiSama=true`) dan 277px di 390. Yang menahannya tetap bukan
+tindakan utama bukan lebarnya melainkan ragamnya — `is-lembut` berlatar putih.
+
+Penjaganya **DIBALIK**: ia dulu menuntut "tombol tambah seukuran isinya".
+Satu asersi tambahan menolak aturan melebar dikurung kueri media lagi — justru
+begitulah lubangnya kembali di lebar meja.
+
+### 3. Peserta gratis: pintu satu arah
+
+> "cara menyembunyikan peserta gratis nya lagi gimana ?"
+
+Jawabannya waktu itu: **tidak ada.** `bukaPendamping()` hanya bisa menyetel
+penandanya jadi `true`, dan satu-satunya yang mengembalikannya adalah
+"Daftarkan rombongan lain" — yang membuang seluruh isian lain juga.
+
+`tutupPendamping()` + tautan "Sembunyikan lagi", dengan dua pagar yang bukan
+selera:
+
+- **angkanya harus nol.** Medan tersembunyi yang berisi TETAP ikut terkirim,
+  dan "2 orang tidak ditagih" yang tak pernah terlihat adalah tagihan salah
+  tanpa sebab yang bisa ditunjuk — alasan yang sama persis dengan yang membuat
+  `pendampingDitanya()` menggelarnya saat terisi. Tombol tutup yang
+  mengabaikannya menciptakan cacat yang justru dicegah aturan itu.
+- **study tour tidak pernah**, karena di sana kotaknya memang selalu ditanyakan.
+
+Keduanya diperiksa **di server**, bukan hanya di Blade: muatan Livewire bisa
+dikirim tanpa pernah melewati tombol yang tergelar.
+
+### Dua pelajaran alat, dan keduanya pengulangan
+
+**Komentar di CSS inline tidak mengutip teks UI — KEEMPAT kalinya.** Komentar
+baru untuk tombol tambah baris mengutip labelnya, dan CSS inline ikut terkirim
+ke HTML terender: `OrchaRombonganLengkapTest > hanya satu cara mengisi peserta
+yang tergelar` merah. Yang diperbaiki dua-duanya, dan yang kedua lebih penting:
+**ujinya kini mencari `wire:click="tambahBaris"`, bukan kalimatnya.** Penjaga
+yang bisa dimerahkan oleh sebuah komentar akan dimatikan orang, dan bersamanya
+hilang penjagaan atas hal yang sebenarnya dijaga. Hal yang sama dilakukan pada
+penjaga warna kotak kembaran: komentar dibuang lebih dulu sebelum `#f59e0b`
+dicari, karena komentar yang MENYEBUT warna itu justru menjelaskan kenapa ia
+dibuang.
+
+**Penjaga yang lolos hampa, ketahuan hanya lewat mutasi.** Mutasi "study tour
+boleh disembunyikan" SELAMAT: untuk study tour `pendampingTampil` memang masih
+`false`, jadi syarat PERTAMA sudah menutupnya dan pagar study tour tidak pernah
+diuji. Ujinya kini memanggil `bukaPendamping()` lebih dulu; mutasi yang sama
+merah. Ini kejadian kesekian bahwa **mutasi yang selamat lebih sering berarti
+penjaganya menguji syarat yang salah daripada mutasinya salah sasaran** —
+keduanya terjadi di sesi ini, dan membedakannya butuh membaca kenapa mutasinya
+selamat, bukan sekadar mengulanginya.
+
+### Mutasi
+
+| Mutasi | Hasil |
+|---|---|
+| flex-wrap dibangun lagi di kotak kembaran | merah |
+| deret tombol kembaran kembali flex | merah |
+| tombol panjang tidak membentang dua kolom | merah |
+| `white-space: nowrap` dibiarkan | merah |
+| shorthand `border` kembali | merah |
+| kuning kedua hidup lagi | merah |
+| tombol tambah kembali seukuran isinya | merah |
+| aturan melebar dikurung kueri media lagi | merah |
+| isi tombol tambah tidak di tengah | merah |
+| angka terisi boleh disembunyikan | merah |
+| study tour boleh disembunyikan | merah (sesudah penjaganya dibetulkan) |
+| pemeriksaan server pada tutupPendamping dicabut | merah |
+| penandanya tidak dikembalikan ke false | merah |
+
+### Yang diukur
+
+- `vendor/bin/pint` — bersih.
+- Tujuh angka × **13 pratinjau** × 390/768/1280 — **39 BERSIH, 0 baris TIDAK SAH.**
+- Probe geometri untuk kotak kembaran (lubang per baris, luberan) dan tombol
+  tambah (sisa kanan, tepi sama dengan baris tabel), bukan penilaian mata.

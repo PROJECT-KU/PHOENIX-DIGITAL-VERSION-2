@@ -130,6 +130,25 @@ beforeEach(function () {
         }
 
         if (str_contains($permintaan->url(), '/pendaftaran') && $permintaan->method() === 'POST') {
+            /*
+             | Penolakan KEMBARAN, dinyalakan per pratinjau.
+             |
+             | Kotaknya hanya tergambar sesudah Orcha menolak dengan 422 yang
+             | membawa kunci "kembaran" — tidak ada satu pun keadaan layar
+             | yang bisa menumbuhkannya dari isian saja. Tanpa cabang ini,
+             | kotak yang terpotret 24 Des 2026 dengan lubang di baris
+             | tombolnya tidak punya tangkapan sama sekali, dan tujuh
+             | angkanya tidak pernah menyentuhnya.
+             */
+            if (config('uji.kembaran')) {
+                return Http::response([
+                    'pesan' => 'Nomor ini sudah punya pendaftaran OT-2412-8KDTBM (joko, 1 orang) '
+                        .'di paket dan tanggal yang sama, dibuat 2 jam yang lalu. Kalau ini memang '
+                        .'rombongan kedua, kirim ulang dengan menyatakannya.',
+                    'kembaran' => ['id' => 44, 'kode' => 'OT-2412-8KDTBM'],
+                ], 422);
+            }
+
             return Http::response(['data' => [
                 'id' => 12, 'kode' => 'OT-2312-WRZXE8', 'nama' => 'Panitia SMA 3 Yogyakarta',
                 'whatsapp' => '081234567890', 'jumlah_peserta' => 42,
@@ -579,3 +598,60 @@ test('tulis pratinjau formulir per jenis rombongan', function (string $nama, str
     // Dua kolom + paket tanpa RAB: susunan yang melahirkan lubangnya.
     'open trip bertanggal' => ['open-trip-tanggal', 'open_trip', '10'],
 ]);
+
+test('tulis pratinjau kotak kembaran', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    /*
+     | Kotak "Nomor ini sudah pernah didaftarkan di trip yang sama" tidak bisa
+     | ditumbuhkan dari isian: ia hanya terbit sesudah Orcha menolak dengan
+     | 422 berkunci "kembaran". Jadi sebelum tangkapan ini ia satu-satunya
+     | blok di layar Daftarkan yang tidak pernah terukur — dan di situlah
+     | tiga tombolnya membungkus dengan flex-wrap, menyisakan lubang selebar
+     | separuh kotak di baris kedua. Terpotret 24 Des 2026.
+     */
+    config()->set('uji.kembaran', true);
+
+    $penuh = $this->actingAs(adminPratinjauRombongan())
+        ->get('/admin/orcha/pendaftaran/daftarkan')->assertOk()->getContent();
+
+    expect($penuh)->toContain('livewire.js');
+
+    $tertutup = Livewire::actingAs(adminPratinjauRombongan())
+        ->test(OrchaDaftarkanRombongan::class)->html();
+
+    $terbuka = Livewire::actingAs(adminPratinjauRombongan())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('tanpaRab', true)
+        ->set('paketId', '5')
+        ->set('nama', 'Panitia SMA 3 Yogyakarta')
+        ->set('whatsapp', '081234567890')
+        ->set('jumlahPeserta', 3)
+        ->call('simpan')
+        ->html();
+
+    // Kotaknya BENAR-BENAR terbentuk — jarumnya markup, bukan kalimat yang
+    // juga hidup di komentar CSS blok itu.
+    expect($terbuka)->toContain('class="dk-kembar mt-4"')
+        ->toContain('class="dk-kembar-aksi"');
+
+    $isi = fn (string $html) => substr(trim($html), strpos(trim($html), '>') + 1, -strlen('</div>'));
+
+    $sebelum = $isi($tertutup);
+    expect(substr_count($penuh, $sebelum))->toBe(1);
+
+    $halaman = str_replace($sebelum, $isi($terbuka), $penuh);
+
+    $dir = public_path('pratinjau');
+    is_dir($dir) || mkdir($dir, 0775, true);
+
+    file_put_contents($dir.'/daftarkan-kembaran.html', str_replace(
+        'http://localhost/',
+        rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
+        $halaman
+    ));
+
+    expect(filesize($dir.'/daftarkan-kembaran.html'))->toBeGreaterThan(20000);
+});

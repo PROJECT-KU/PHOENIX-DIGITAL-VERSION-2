@@ -7,6 +7,8 @@ use App\Livewire\Pages\Admin\Orcha\Concerns\IsianRupiah;
 use App\Livewire\Pages\Admin\Orcha\Concerns\MemanggilOrcha;
 use App\Livewire\Pages\Admin\Orcha\Concerns\MembacaDaftarPeserta;
 use App\Livewire\Pages\Admin\Orcha\Concerns\MembacaRekeningTransfer;
+use App\Support\KabarWa;
+use App\Support\PesanPendaftaranRombongan;
 use App\Support\TautanWa;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
@@ -1853,6 +1855,48 @@ class OrchaDaftarkanRombongan extends Component
     }
 
     /**
+     * Kotaknya boleh DITUTUP lagi?
+     *
+     * Pintunya sebelumnya satu arah: bukaPendamping() hanya bisa menyetel
+     * penandanya jadi true, dan satu-satunya yang mengembalikannya adalah
+     * "Daftarkan rombongan lain" — yang membuang seluruh isian lain juga.
+     * Admin yang menekan tautannya untuk melihat isinya terjebak dengan
+     * kotak yang tidak ia butuhkan sampai akhir pengisian. Ditanyakan
+     * pemilik proyek 24 Des 2026: "cara menyembunyikan peserta gratis nya
+     * lagi gimana ?" — dan jawabannya waktu itu: tidak ada.
+     *
+     * Dua keadaan yang TIDAK boleh ditutup, dan keduanya bukan selera:
+     *
+     * - study tour, karena di sana kotaknya memang selalu ditanyakan;
+     * - angkanya sudah di atas nol, karena medan tersembunyi yang berisi
+     *   TETAP ikut terkirim. "2 orang tidak ditagih" yang tak pernah
+     *   terlihat adalah tagihan salah tanpa sebab yang bisa ditunjuk —
+     *   alasan yang sama persis dengan yang membuat pendampingDitanya()
+     *   menggelarnya saat angkanya terisi.
+     *
+     * Jadi mengosongkan angkanya lebih dulu adalah SYARAT, bukan langkah
+     * tambahan: begitu ia nol, tidak ada apa pun yang hilang saat ditutup.
+     */
+    public function pendampingBolehDitutup(): bool
+    {
+        return $this->pendampingTampil
+            && (int) ($this->pendampingGratis ?: 0) === 0
+            && $this->jenisRombongan() !== 'study_tour';
+    }
+
+    public function tutupPendamping(): void
+    {
+        // Diperiksa ULANG di sini, bukan hanya di Blade: muatan Livewire bisa
+        // dikirim tanpa pernah melewati tombol yang tergelar.
+        if (! $this->pendampingBolehDitutup()) {
+            return;
+        }
+
+        $this->pendampingTampil = false;
+        $this->pendampingGratis = 0;
+    }
+
+    /**
      * Titik jemput ditanyakan sebagai daftar atau sebagai ketikan.
      *
      * Open trip MENJUAL titik jemputnya di halaman paket, dan nama titik itu
@@ -2856,14 +2900,24 @@ class OrchaDaftarkanRombongan extends Component
             return '';
         }
 
+        $paket = trim((string) ($this->hasil['paket']['nama'] ?? ''));
+        $kode = trim((string) ($this->hasil['kode'] ?? ''));
+
         $baris = [
-            'Halo '.($this->hasil['nama'] ?? '').', pendaftaran rombongan untuk '
-                .($this->hasil['paket']['nama'] ?? 'trip ini').' sudah kami catat'
-                .(($this->hasil['kode'] ?? null) ? ' dengan kode '.$this->hasil['kode'] : '').'.',
+            KabarWa::salam(
+                $this->hasil['nama'] ?? null,
+                'Terima kasih sudah mendaftar '.($paket !== '' ? '*'.$paket.'*' : 'perjalanan')
+                    .' bersama Orcha Journey.',
+                $kode !== '' ? 'Kode pendaftaran Anda: *'.$kode.'*' : null,
+            ),
             '',
-            'Pembayarannya bisa ditransfer ke:',
+            KabarWa::e('1F3E6').'*Pembayaran*',
+            'Silakan ditransfer ke:',
             $rekening['bank'],
-            $rekening['nomor'],
+            // Nomor rekening DITEBALKAN: itu satu-satunya baris yang disalin
+            // orang digit per digit, dan satu digit yang terlewat mengirim
+            // uang ke rekening yang bukan milik siapa-siapa di sini.
+            '*'.$rekening['nomor'].'*',
             'a.n. '.$rekening['atas_nama'],
         ];
 
@@ -2881,7 +2935,7 @@ class OrchaDaftarkanRombongan extends Component
             $tagihan = $this->tagihan();
 
             $baris[] = '';
-            $baris[] = match ($this->bantuJenis) {
+            $baris[] = KabarWa::e('1F4B0').match ($this->bantuJenis) {
                 'dp' => 'Uang mukanya '.($tagihan['dp_persen'] ?? 30).'% = '
                     .$this->nominalDitagihTeks().'.',
                 'pelunasan' => 'Yang ditransfer '.$this->nominalDitagihTeks().' — seluruh sisanya.',
@@ -2891,14 +2945,50 @@ class OrchaDaftarkanRombongan extends Component
         }
 
         $baris[] = '';
-        $baris[] = 'Setelah transfer, mohon kirimkan buktinya ke nomor ini ya. Terima kasih.';
+        $baris[] = 'Setelah transfer, mohon kirimkan buktinya ke nomor ini ya.';
 
-        return implode("\n", $baris);
+        return implode("\n", $baris).KabarWa::penutup();
     }
 
     public function tautanWa(string $pesan): string
     {
         return TautanWa::kirim($this->hasil['whatsapp'] ?? null, $pesan);
+    }
+
+    /**
+     * Kabar untuk rombongan yang baru tercatat, berikut tautan kesehatannya.
+     *
+     * Tanggal berangkatnya TIDAK ada di jawaban POST /pendaftaran — ia ada di
+     * keberangkatan yang barusan dipilih, dan pilihannya masih utuh di sini
+     * sampai admin menekan "Daftarkan rombongan lain". Diambil dari situ,
+     * bukan diminta ulang ke Orcha: satu panggilan jaringan untuk satu
+     * tanggal yang sudah ada di tangan adalah panggilan yang bisa gagal.
+     */
+    public function pesanPendaftaran(): string
+    {
+        return PesanPendaftaranRombongan::susun(
+            $this->hasil,
+            $this->keberangkatanTerpilih()['tanggal_berangkat'] ?? null,
+        );
+    }
+
+    /** Versi tanpa penanda emoji — untuk href cadangan dan pratayang awal. */
+    public function pesanPendaftaranPolos(): string
+    {
+        return KabarWa::polos($this->pesanPendaftaran());
+    }
+
+    /**
+     * Pratayang pesan transfer, tanpa penanda emoji.
+     *
+     * Pesan transfer ikut memakai salam dan tanda tangan yang sama: dua pesan
+     * dari nomor yang sama, ke orang yang sama, dalam menit yang sama — yang
+     * satu menyebut Orcha Journey dan yang lain tidak sama sekali membuat
+     * salah satunya terbaca seperti bukan dari travel yang sama.
+     */
+    public function pesanTransferPolos(): string
+    {
+        return KabarWa::polos($this->pesanTransfer());
     }
 
     /**

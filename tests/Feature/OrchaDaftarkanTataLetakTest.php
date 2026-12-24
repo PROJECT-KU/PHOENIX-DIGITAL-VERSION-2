@@ -458,7 +458,7 @@ test('sumber angka disebut SEKALI — kepala seksi tidak mengulangi pitanya', fu
         ->toBe(1, 'keterangan "per orang" bercabang lagi mengikuti sumber angkanya');
 });
 
-test('daftar peserta: tombol buang tidak jadi unsur paling menonjol, dan tombol tambah seukuran isinya', function () {
+test('daftar peserta: tombol buang tidak jadi unsur paling menonjol, dan tombol tambah mengisi lajurnya', function () {
     /*
      | Dilaporkan pemilik proyek 24 Des 2026 atas tangkapan blok peserta:
      | "tampilan nya masih kurang rapi, menarik dan clean". Tiga cacat terukur
@@ -520,18 +520,52 @@ test('daftar peserta: tombol buang tidak jadi unsur paling menonjol, dan tombol 
     );
 
     /*
-     | Tombol tambah dibungkus wadah flex, bukan diberi width/display sendiri:
-     | .dsb-tombol di layar ini computed-nya display: flex (bukan inline-flex
-     | bawaannya), jadi sebagai anak blok ia melebar penuh. Melawan itu dengan
-     | menebak selector yang menimpanya adalah perang spesifisitas yang kalah
-     | diam-diam begitu salah satunya berubah.
+     | Tombol tambah MENGISI lajurnya, di semua lebar.
+     |
+     | Penjaga ini DIBALIK 24 Des 2026. Bentuk sebelumnya menuntut yang
+     | sebaliknya — "tombol tambah seukuran isinya", melebar penuh hanya di
+     | bawah 576px — dan itu memang yang diminta satu putaran sebelumnya,
+     | untuk alasan bobot yang masih benar. Yang salah akibatnya: 542px
+     | kosong di kanan tombol 131px, tepat di bawah baris tabel yang mengisi
+     | lajur 673px penuh.
+     |
+     | Permintaan pemilik proyek: "di buat panjang saja button nya".
+     |
+     | Yang menahannya tetap bukan tindakan utama bukan lebarnya melainkan
+     | ragamnya — is-lembut berlatar putih, bukan solid berwarna.
+     |
+     | Wadah flex-nya TETAP, dan sebabnya tidak berubah: .dsb-tombol di layar
+     | ini computed-nya display: flex, jadi sebagai anak blok ia sudah
+     | melebar penuh tanpa bisa dikendalikan dari satu tempat. Menyatakannya
+     | lewat flex pada wadahnya membuat kedua keadaan (mengisi / seukuran
+     | isi) ditulis di satu selector, bukan ditebak lewat perang
+     | spesifisitas.
      */
     expect($isi)->toContain('.dk-tambah-baris { display: flex; }');
     expect(str_contains($isi, '<div class="dk-tambah-baris mt-2">'))
         ->toBeTrue('tombol "Tambah baris" tidak dibungkus wadah yang menahannya melebar');
+
     expect($isi)->toMatch(
-        '/@media \(max-width: 575\.98px\) \{[^}]*\.dk-tambah-baris > \.dsb-tombol \{ flex: 1 1 auto; \}/s',
-        'tombol "Tambah baris" tidak lagi melebar penuh di ponsel'
+        '/\.dk-tambah-baris > \.dsb-tombol \{\s*flex: 1 1 auto;/s',
+        'tombol "Tambah baris" tidak lagi mengisi lajurnya — ruang di kanannya kosong lagi'
+    );
+
+    /*
+     | Dan TIDAK di dalam kueri media: begitu ia dikurung lagi, lebar meja
+     | kembali meninggalkan lubangnya — keadaan persis yang dikeluhkan.
+     */
+    expect($isi)->not->toMatch(
+        '/@media[^{]*\{[^}]*\.dk-tambah-baris > \.dsb-tombol \{ flex: 1 1 auto; \}/s',
+        'aturan melebar dikurung kueri media lagi'
+    );
+
+    /*
+     | Isinya di tengah: ikon dan label yang menempel kiri pada tombol 673px
+     | terbaca seperti tombol yang gagal menyusut.
+     */
+    expect($isi)->toMatch(
+        '/\.dk-tambah-baris > \.dsb-tombol \{[^}]*justify-content: center/s',
+        'isi tombol "Tambah baris" tidak lagi di tengah'
     );
 });
 
@@ -574,75 +608,115 @@ test('di bawah md, tombol buang baris naik ke baris namanya — tidak terlempar 
         ->toBeTrue('kolom nama tidak memakai kelas yang dirujuk aturan gridnya');
 });
 
-test('pratinjau pesan digambar sebagai gelembung berlebar baca, dengan tindakan di ruang kanannya', function () {
+test('pratinjau pesan: kotaknya mengisi lajur, kalimatnya yang dibatasi lebar baca', function () {
     /*
-     | Dilaporkan pemilik proyek 24 Des 2026 atas blok "pesan yang akan
-     | dikirim": "tampilan nya masih kurang rapi, menarik dan clean".
+     | Dua putaran, satu pelajaran yang SAYA LANGGAR SENDIRI.
      |
-     | Terukur sebelum apa pun disentuh: kotaknya 1020px di 1470, baris
-     | terpanjangnya 795px — sekitar 120 huruf per baris. Batas baca yang
-     | dipakai layar ini sendiri 78ch. Yang dilihat admin bukan bentuk pesan
-     | yang akan diterima pemesan, melainkan paragraf lebar yang kebetulan
-     | berisi teksnya.
+     | Putaran pertama (24 Des 2026, pagi): kotaknya 1020px di 1470 dengan
+     | baris terpanjang 795px — sekitar 120 huruf per baris, sementara batas
+     | baca yang dipakai layar ini sendiri 78ch. Perbaikannya: gelembung 645px
+     | di atas rak 1020px, dengan tombol salin mengisi 360px di kanannya.
      |
-     | Sesudahnya: rak selebar lajur (1020), gelembung 645 dengan baris
-     | terpanjang 628, dan tombol salin mengisi 360px yang tersisa di kanan.
+     | Putaran kedua (hari yang sama): "tampilan nya masih kurang rapi,
+     | menarik dan clean. pastikan clean dan tidak ada space kosong."
      |
-     | Yang TIDAK terbukti, dan karena itu tidak diperbaiki: dugaan bahwa
-     | tautan panjang di dalam pesan melebarkan halaman di 390px. Diuji dengan
-     | memasang tautan sepanjang yang ada di tangkapan lalu mengukur —
-     | gulirMendatar tetap false, karena peramban memutus URL setelah "/" dan
-     | "?" walaupun overflow-wrap-nya normal. Dugaan yang masuk akal, dan
-     | salah.
+     | Pelajaran yang sudah tertulis di docs/RENCANA sejak putaran pita
+     | bertint berbunyi: "bukan kekosongan dalam yang terbaca sebagai lubang —
+     | tepi kanan prosa yang bergerigi dibaca sebagai hal biasa, tint yang
+     | berhenti sebelum lajurnya dibaca sebagai salah." Gelembung di dalam rak
+     | PERSIS permukaan yang berhenti sebelum lajurnya. Angkanya sudah
+     | mengatakannya sebelum pemilik proyek: sisaLuar gelembung 360px.
+     |
+     | Bentuk sekarang, terukur: kotak 1020/830/277 dengan sisaLuar 0 di
+     | 1470/1280/390, baris terpanjang 661px (78ch, turun dari 795), tombol
+     | salin 139x44 berjangkar kanan di kepala seksi dengan sisa kanan 0, dan
+     | melebar penuh 277px di 390.
      */
     $isi = berkasDaftarkanRombongan();
 
-    expect(str_contains($isi, '<div class="orcha-pesan-siap" x-ref="pesan">'))
-        ->toBeTrue('pratinjau pesan tidak lagi digambar sebagai gelembung di dalam raknya');
-
     /*
-     | Raknya yang MENGISI lajur, gelembungnya yang tidak. Itu yang
-     | membedakannya dari pita bertint, yang pelajarannya berbunyi "tint yang
-     | berhenti sebelum lajurnya dibaca sebagai salah": di sini ruang di kanan
-     | gelembung bukan putih kartu yang menganggur, ia latar percakapan.
-     | Mencabut latar raknya mengembalikan cacat itu dalam bentuk yang lebih
-     | buruk — gelembung putih mengambang di kartu putih.
+     | Kotaknya TIDAK boleh punya langit-langit sendiri. Yang dibatasi
+     | kalimatnya, lewat anak <span> — pola yang sama persis dengan
+     | .dk-kotak > span di layar ini, yang sudah melewati koreksi dan bertahan.
      */
     expect($isi)->toMatch(
-        '/\.orcha-pesan-rak \{[^}]*background: #f1f5f9/s',
-        'rak percakapan kehilangan latarnya — gelembungnya jadi mengambang di kartu putih'
+        '/\.orcha-pesan-siap > span \{[^}]*max-width: 78ch/s',
+        'lebar baca pesan tidak lagi dipegang kalimatnya'
     );
-    expect($isi)->toMatch(
-        '/\.orcha-pesan-siap \{[^}]*max-width: 78ch/s',
-        'gelembung pesan tidak lagi dibatasi lebar baca'
+    expect($isi)->not->toMatch(
+        '/\.orcha-pesan-siap \{[^}]*max-width/s',
+        'kotak pesan diberi langit-langit sendiri — ia akan berhenti sebelum lajurnya lagi'
     );
 
     /*
-     | Sudut kiri-bawah yang berbeda: satu sudut sudah cukup membuat kotak
-     | terbaca sebagai gelembung. Tanpa itu ia cuma kotak putih di atas kotak
-     | abu, dan seluruh perubahan ini tinggal memindahkan warna.
+     | Dan pre-wrap ikut pindah ke kalimatnya: dibiarkan di kotaknya, baris
+     | barunya tetap terbaca tapi batas 78ch pada anaknya tidak pernah
+     | mengikat teks yang pembungkusnya sudah mengatur spasi.
      */
     expect($isi)->toMatch(
-        '/\.orcha-pesan-siap \{[^}]*border-radius: 14px 14px 14px 4px/s',
-        'gelembung kehilangan sudut yang membedakannya dari kotak biasa'
+        '/\.orcha-pesan-siap > span \{[^}]*white-space: pre-wrap/s',
+        'baris baru pesan tidak lagi dipertahankan'
     );
 
     /*
-     | Tombol salin, dan lebarnya yang tidak berubah saat labelnya berubah.
-     | Pengukur tak terlihat, bukan min-width yang ditebak — pelajaran yang
-     | sudah dibayar 22 Des 2026 di tombol salin nomor rekening.
+     | Rak percakapan dan gelembungnya DIBUANG, dan tidak boleh kembali:
+     | menambahkannya lagi mengembalikan permukaan yang berhenti sebelum
+     | lajurnya, dengan tampilan yang meyakinkan di layar lebar.
      */
-    expect($isi)->toContain('.orcha-pesan-salin { flex: 0 0 auto; margin-left: auto; }');
+    expect(str_contains($isi, 'orcha-pesan-rak'))
+        ->toBeFalse('rak percakapan kembali — gelembungnya akan berhenti sebelum lajurnya lagi');
+
+    /*
+     | Tombol salin berdiri SEJAJAR JUDUL seksinya. Di sebelah kotaknya ia
+     | menuntut kotak itu menyempit, dan kotak yang menyempit meninggalkan
+     | latar kosong — lingkaran yang baru saja ditempuh.
+     */
+    expect($isi)->toContain('.dk-seksi-kepala > .dsb-tombol { flex: 0 0 auto; margin-left: auto; }');
+    /*
+     | KISI, bukan flex-wrap — dan diperiksa sebagai larangan juga, karena
+     | flex-wrap "bekerja" sampai dilihat: judul berikut keterangannya punya
+     | lebar dasar max-content, tidak muat di sebelah ikon, dan turun —
+     | ikonnya tinggal SENDIRIAN di baris pertama dengan lajur kosong di
+     | kanannya. Terpotret 24 Des 2026 di 390px, pada putaran yang keluhannya
+     | justru "pastikan clean dan tidak ada space kosong". Pelajaran yang
+     | sudah tertulis di layar ini untuk .dk-kotak.is-beraksi.
+     */
+    expect($isi)->toMatch(
+        '/\.dk-seksi-kepala \{\s*display: grid; grid-template-columns: auto minmax\(0, 1fr\);/s',
+        'kepala seksi tidak memakai kisi di ponsel — ikonnya akan tinggal sendirian di baris pertama'
+    );
+    expect($isi)->not->toMatch(
+        '/\.dk-seksi-kepala \{ flex-wrap: wrap; \}/',
+        'flex-wrap kembali ke kepala seksi — ikon sendirian di baris pertama ikut kembali'
+    );
+    expect($isi)->toContain('.dk-seksi-kepala > .dsb-tombol {
+                grid-column: 1 / -1; width: 100%; margin-left: 0; justify-content: center;
+            }');
+
+    /*
+     | Lebar tombolnya tidak berubah saat labelnya berubah; pengukur tak
+     | terlihat, bukan min-width yang ditebak. Pelajaran yang sudah dibayar
+     | 22 Des 2026 di tombol salin nomor rekening.
+     */
     expect($isi)->toContain('.orcha-pesan-salin-ukur { visibility: hidden; }');
     expect(str_contains($isi, '<span class="orcha-pesan-salin-ukur" aria-hidden="true">Salin pesan</span>'))
         ->toBeTrue('tombol salin kehilangan pengukur lebarnya — labelnya akan menggeser tata letak');
 
     /*
-     | Teksnya disalin dari DOM lewat x-ref, BUKAN disisipkan sebagai argumen
-     | Alpine: $pesan memuat baris baru dan tanda kutip, dan menaruhnya di
-     | dalam x-on:click="salin('…')" memutus atributnya di kutip pertama —
-     | yang rusak bukan tombolnya saja melainkan seluruh blok x-data.
+     | x-data duduk di SEKSINYA: tombolnya di kepala seksi dan teks yang
+     | disalinnya di isi seksi, jadi keduanya harus satu lingkup Alpine.
+     | Teksnya diambil lewat x-ref, BUKAN disisipkan sebagai argumen — $pesan
+     | memuat baris baru dan tanda kutip, dan menaruhnya di
+     | x-on:click="salin('…')" memutus atributnya di kutip pertama.
      */
+    /*
+     | data-wa-pratayang menyusul belakangan: partial salin-wa menukar isinya
+     | dengan versi beremoji, dan tombol salin membaca innerText — jadi ia
+     | ikut menyalin yang sudah dirakit. Isi awalnya versi POLOS; pratayang
+     | yang memperlihatkan "[[E:1F44B]]" lebih buruk daripada tanpa emoji.
+     */
+    expect(str_contains($isi, '<span x-ref="pesan" data-wa-pratayang="{{ $pesan }}">{{ $pesanPolos }}</span>'))
+        ->toBeTrue('teks pesan tidak lagi ditandai untuk disalin lewat x-ref');
     expect($isi)->toContain('const teks = this.$refs.pesan.innerText;');
     expect($isi)->not->toMatch(
         '/x-on:click="salin\(\x27\{\{ \$pesan/',
@@ -650,37 +724,102 @@ test('pratinjau pesan digambar sebagai gelembung berlebar baca, dengan tindakan 
     );
 
     /*
-     | Dan jalan cadangan tanpa konteks aman tetap ada: tablet yang membuka
-     | lemon lewat alamat LAN (http) tidak punya navigator.clipboard sama
-     | sekali, dan tombol salin yang diam di situ terbaca sebagai layar rusak.
+     | Jalan cadangan tanpa konteks aman tetap ada, DAN diperiksa di dalam
+     | blok x-data pesan: berkas ini punya dua tombol salin, dan bentuk
+     | pertama penjaga ini LOLOS HAMPA karena yang satunya masih memuat
+     | kalimat yang dicari. Ketahuan lewat uji mutasi — mutasinya selamat.
      |
-     | Diperiksa DI DALAM blok x-data pesan, bukan di seluruh berkas. Bentuk
-     | pertamanya `expect($isi)->toContain("document.execCommand('copy')")`
-     | LOLOS HAMPA: berkas ini punya dua tombol salin, dan mencabut jalan
-     | cadangan milik pesan masih meninggalkan milik panel tautan. Ketahuan
-     | lewat uji mutasi — mutasinya SELAMAT, dan itu satu-satunya yang
-     | membedakan penjaga ini dari kalimat yang terbaca meyakinkan.
+     | Ujung jendelanya markah kotaknya, bukan jumlah huruf yang ditebak:
+     | percobaan berikutnya memakai 1200 huruf dan jatuh 291 huruf terlalu
+     | pendek, karena komentar di dalam blok memakan ruangnya.
      */
     $awal = strpos($isi, 'const teks = this.$refs.pesan.innerText;');
     expect($awal)->toBeInt('blok salin pesan tidak ditemukan');
-
-    /*
-     | Ujung jendelanya markah gelembungnya, bukan jumlah huruf yang ditebak.
-     | Percobaan pertama memakai 1200 huruf dan jatuh 291 huruf terlalu pendek
-     | — komentar di dalam blok x-data memakan ruangnya — jadi ujinya merah
-     | atas jalan cadangan yang sebenarnya ada. Jendela yang diukur dari markah
-     | tidak bisa basi begitu komentarnya bertambah.
-     */
-    $akhir = strpos($isi, '<div class="orcha-pesan-siap" x-ref="pesan">', $awal);
+    $akhir = strpos($isi, '<span x-ref="pesan"', $awal);
     expect($akhir)->toBeInt('ujung blok salin pesan tidak ditemukan');
-    $blokSalin = substr($isi, $awal, $akhir - $awal);
-    expect(str_contains($blokSalin, "document.execCommand('copy')"))
+    expect(str_contains(substr($isi, $awal, $akhir - $awal), "document.execCommand('copy')"))
         ->toBeTrue('tombol salin pesan kehilangan jalan cadangannya di luar konteks aman');
 
-    /*
-     | Keterangan seksinya menyebut KEDUA jalan. Kalimat lamanya menyebut satu-
-     | satunya jalan yang dulu memang satu-satunya; dibiarkan, ia jadi
-     | keterangan yang menyangkal tombol di sebelahnya.
-     */
     expect($isi)->toContain('Sudah tersusun — salin, atau buka apa adanya lewat tombol WhatsApp di bawah.');
+});
+
+test('kotak kembaran: satu kuning dengan pita lain, dan tombolnya berkisi', function () {
+    /*
+     | Terpotret 24 Des 2026, keluhannya "pastikan clean dan tidak ada space
+     | kosong": tiga tombol di dalam d-flex flex-wrap jadi dua di baris satu
+     | dan satu di baris dua, dengan lubang selebar separuh kotak di kanan
+     | baris kedua.
+     |
+     | Lubangnya bukan kebetulan — ia persis yang diminta flex-wrap: tiap
+     | tombol selebar isinya, dan baris terakhir berhenti di mana pun isinya
+     | habis. Pelajaran yang sama sudah tertulis DUA KALI di layar ini
+     | (.dk-kotak.is-beraksi, lalu .dk-seksi-kepala); ini yang ketiga.
+     */
+    $isi = berkasDaftarkanRombongan();
+
+    expect(str_contains($isi, 'class="d-flex flex-wrap gap-2 mt-3"'))->toBeFalse(
+        'tombol kembaran kembali memakai flex-wrap — baris terakhirnya berlubang',
+    );
+
+    expect($isi)->toMatch(
+        '/\.dk-kembar-aksi \{[^}]*display: grid/s',
+        'deret tombol kembaran harus kisi, bukan flex',
+    );
+
+    /*
+     | Tombol pertama membentang dua kolom karena teksnya yang terpanjang
+     | (37 huruf). Ditaruh di satu kolom, ia yang menentukan lebar kolom dan
+     | tombol tiga-kata di sebelahnya ikut jadi selebar itu.
+     */
+    expect($isi)->toContain('.dk-kembar-aksi > :first-child { grid-column: 1 / -1; }');
+
+    /*
+     | .dsb-tombol memakai white-space: nowrap, dan di kolom 247px teks 37
+     | huruf meluber keluar kotaknya TANPA tertangkap tujuh angka — menonjol
+     | keluar induk bukan gulir mendatar dan bukan tumpang tindih.
+     */
+    expect($isi)->toMatch(
+        '/\.dk-kembar-aksi > \.dsb-tombol \{[^}]*white-space: normal/s',
+        'tombol kembaran tidak boleh nowrap — teks 37 huruf meluber di ponsel',
+    );
+
+    /*
+     | Kuningnya SATU deklarasi bersama pita peringatan lain. Sebelumnya
+     | kotak ini punya garis #f59e0b dan tinta #78350f sendiri, sementara
+     | enam pita di layar yang sama memakai #fde68a dan #92400e — dua kuning
+     | untuk satu peran membuat "kuning = perlu keputusan" berhenti terbaca
+     | sebagai aturan.
+     */
+    expect($isi)->toContain(".dk-kotak.is-awas,\n        .dk-kembar { background: #fffbeb; border-color: #fde68a; color: #92400e; }");
+
+    /*
+     | Warna dicari SESUDAH komentar dibuang, dan itu bukan kelonggaran.
+     | Bentuk pertama penjaga ini merah atas komentar yang baru saja
+     | ditulisnya sendiri — komentar yang MENYEBUT #f59e0b justru untuk
+     | menjelaskan kenapa warna itu dibuang. Penjaga yang menuduh
+     | penjelasannya sendiri akan dimatikan orang, dan bersamanya hilang
+     | penjagaan atas warnanya.
+     |
+     | Ini kejadian KETIGA dengan bentuk yang sama di repo ini: komentar
+     | mengutip teks UI (dua kali, memerahkan uji render), lalu komentar
+     | mengutip nilai yang dijaga. Aturannya satu: penjaga yang membaca
+     | berkas sumber membuang komentar lebih dulu.
+     */
+    $tanpaKomentar = preg_replace('#/\*.*?\*/#s', '', $isi);
+
+    expect(str_contains($tanpaKomentar, '#f59e0b'))->toBeFalse('kuning kedua hidup lagi di layar ini');
+    expect(str_contains($tanpaKomentar, '#78350f'))->toBeFalse('tinta cokelat kedua hidup lagi di layar ini');
+
+    /*
+     | border-width/style, BUKAN shorthand. "border: 1px solid" mereset
+     | border-color ke currentColor, dan blok .dk-kembar ditulis SESUDAH
+     | deklarasi warna bersama — jadi garisnya kembali #92400e pekat.
+     | Terpotret pada putaran yang justru menyatukan warnanya, dan terbukti
+     | hanya lewat getComputedStyle: mata membaca garis cokelat tipis
+     | sebagai "memang begitu".
+     */
+    expect($isi)->toMatch(
+        '/\.dk-kembar \{[^}]*border-width: 1px;\s*border-style: solid;/s',
+        'shorthand border kembali, dan ia mereset warnanya ke currentColor',
+    );
 });
