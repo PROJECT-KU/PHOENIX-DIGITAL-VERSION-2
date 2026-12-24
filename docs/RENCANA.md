@@ -5499,3 +5499,75 @@ sekarang menjaring ISI KOTAK rinciannya lewat regex, bukan seluruh halaman.
   sampai ke markah.
 - `pendaftaran-riwayat` + `pendaftaran-lebih-bayar` × 390/768/1280 →
   **6 BERSIH, 0 TIDAK SAH**, dan PNG-nya dilihat di 1280 dan 390.
+
+## Borang "Catat pembayaran diterima": keterangan jadi pil, dan kotak unggah punya rupa sendiri (25 Desember 2026)
+
+Dilaporkan pemilik proyek dari layar sungguhan: "tampilan nya masih kurang
+rapi… pastikan clean dan tidak ada space kosong. untuk teks di bawah inputan
+atau pita teks berikan span. untuk upload gambar nya juga tampilkan yang
+menarik."
+
+Tiga cacat yang bisa disebut, bukan tiga selera:
+
+| Cacat | Yang terjadi | Yang sekarang |
+|---|---|---|
+| Keterangan cuma di sebagian medan | Dua dari tujuh medan punya keterangan; karena keterangan menambah tinggi kolomnya, kolom tanpa keterangan meninggalkan ruang kosong tepat di sebelah yang punya | Tujuh dari tujuh. Terukur: tinggi kolom 117/117/117/117/117/116/116 px |
+| Keterangan teks menggantung | Abu, tanpa batas, berdiri sejajar dengan label medan berikutnya dengan ukuran huruf hampir sama — mata tidak punya tanda mana keterangan dan mana label | Pil `.ob-ket`, bentuk & warna sama dengan `.dk-ket` yang sudah disetujui di layar Daftarkan. Tinta #475569 (6,3:1 di atas #f1f5f9; #6b7280 hanya 4,05:1) |
+| `<input type="file">` apa adanya | "Choose File / no file selected" — satu-satunya kendali di borang ini yang rupanya ditentukan peramban, dan satu-satunya yang berbahasa Inggris | Kotak bertepi putus-putus, ikon + "Pilih gambar". Tingginya **40px**, sama dengan `.dsb-isian` (41px) — bentuk bertumpuk sempat 44 lawan 41 dan barisnya terbaca miring |
+| Kaki borang separuh kosong | Dua tombol berdempet di sudut kanan, separuh kiri baris kosong | Keterangan di kiri, tombol di kanan; di ≤575px tombolnya selebar baris (dua tombol sempit di 390px menyisakan target sentuh di bawah 44px) |
+
+Sesudah berkasnya dipilih: petak gambar + nama berkas + tombol buang.
+`buangBuktiBayar()` ditambahkan ke KEDUA trait — pada `<input type="file">`
+bawaan, "tidak jadi melampirkan apa pun" tidak bisa dilakukan sama sekali,
+dan satu-satunya jalan keluar membatalkan seluruh borang lalu mengetik ulang
+enam medan.
+
+Kedua borang (pendaftaran & sewa) kini benar-benar memakai satu berkas untuk
+keterangan dan kotak unggahnya: `orcha/partials/{borang-gaya, unggah-bukti}`.
+Niat "bentuknya sengaja kembar" sudah tertulis di kepala kedua berkasnya sejak
+awal, tetapi yang kembar baru susunan medannya — rupa kotak unggah dan
+keterangannya masih dua salinan. Ada penjaga yang membaca kedua berkas dan
+merah kalau salah satunya memakai `<input type="file">` lagi.
+
+### Cacat yang ditemukan sendiri sesudah selesai
+
+**Glif "gambar rusak" di dalam borang uang.** Petak pratinjau memakai
+`temporaryUrl()`, yang dilayani rute Livewire bersesi — terukur dengan curl,
+401 untuk tangkapan statis. Yang tergambar: glif gambar rusak bawaan peramban,
+yang terbaca seolah BUKTINYA yang rusak. Ketujuh angka melaporkan **BERSIH**
+untuk bentuk itu; yang menemukannya mata, pada PNG-nya.
+
+Perbaikannya ikon paperclip yang SELALU ada di markah dengan gambar ditumpuk
+di atasnya, dan `onerror="this.remove()"`. **`onerror`, bukan `x-on:error`**:
+gambar kecil sering gagal sebelum Alpine menyala, dan penangkap yang dipasang
+belakangan tidak pernah mendengar galat yang sudah lewat — bentuk Alpine-nya
+dicoba lebih dulu di sini dan tetap menggambar glif rusak.
+
+**Dan alamat pratinjaunya memang salah sumber.** Suite penuh menangkapnya:
+`PratinjauUnggahanTest` melarang alamat sementara bawaan Livewire di SELURUH
+tampilan admin, karena alamat itu berakhiran `.jpg` dan lapisan pengoptimal
+gambar di hosting membuang query string-nya — padahal izin aksesnya di situ.
+Gantinya `App\Support\PratinjauUnggahan::url()`, yang sudah ada sejak
+15 Sep 2026. Cacat yang tidak akan pernah terlihat di lokal.
+
+Penjaga itu mencocokkan TEKS BIASA, jadi menyebut nama metode terlarangnya di
+dalam komentar pun membuatnya merah — menunjuk komentar, bukan kode. Kejadian
+**ketiga** hari ini dengan bentuk yang sama (dua sebelumnya: komentar CSS yang
+mengutip judul kartu, lalu yang mengutip kalimat yang diuji).
+
+### Terukur
+
+- `OrchaBantuBayarTest` 71/71, `OrchaSewaBaruTest` + `OrchaBayarManualTest` ikut hijau (181 bersama).
+- Delapan mutasi, semuanya MERAH: pil kehilangan warnanya, satu medan kehilangan
+  keterangannya, kotak unggah kembali telanjang, tombol buang dicabut, penangkap
+  gambar rusak dicabut, kaki borang kembali dua tombol, borang sewa menyimpang,
+  `buangBuktiBayar` tidak mengosongkan apa pun.
+- `pendaftaran-bb-catat` + `pendaftaran-bb-bukti` × 390/768/1280 →
+  **6 BERSIH, 0 TIDAK SAH**, PNG-nya dilihat di 1280 dan 390.
+- Suite penuh menemukan DUA kemunduran yang uji berkasnya sendiri tidak lihat:
+  larangan alamat pratinjau di atas, dan `OrchaSewaTest` yang menjaring
+  `type="file"` di sumber borang sewa — medannya pindah ke partial bersama,
+  jadi penjaganya kini memeriksa KEDUANYA (borang menyertakan partialnya,
+  partialnya benar-benar menggambar isian berkas). @include ke partial yang
+  tidak menggambar apa-apa sama saja dengan medan yang tidak pernah ada, dan
+  itu persis cacat yang melahirkan uji itu.

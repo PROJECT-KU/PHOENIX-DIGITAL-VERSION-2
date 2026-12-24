@@ -369,3 +369,55 @@ test('tulis pratinjau rencana cicilan yang sudah berlaku', function () {
     // Tombolnya BENAR-BENAR tergambar; yang tidak ada tetap terukur "bersih".
     expect($tertulis)->toContain('Batalkan rencananya')->toContain('sw-cicilan-batal');
 });
+
+test('tulis pratinjau borang dengan bukti yang sudah terpilih', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    /*
+     | Keadaan ketujuh: kotak unggah yang SUDAH berisi.
+     |
+     | Diukur sendiri karena bentuknya berbeda sama sekali dari kotak kosong —
+     | petak gambar, nama berkas yang boleh panjang, dan tombol buang di
+     | ujung. Nama berkas panjang di kolom sepertiga lebar adalah cara paling
+     | mudah membuat barisnya melebar mendatar, dan itu tidak terlihat sama
+     | sekali pada tangkapan kotak kosong.
+     */
+    /*
+     | Petaknya TIDAK akan tergambar di tangkapan ini, dan itu disengaja.
+     |
+     | Alamat dari temporaryUrl() dilayani rute Livewire yang menuntut sesi
+     | login; tangkapan statis dibuka tanpa kuki apa pun, jadi ia membalas
+     | 401 — terukur dengan curl, bukan dikira. Tanpa penangkap galat di
+     | markahnya yang tergambar glif "gambar rusak" bawaan peramban di dalam
+     | borang uang, yang terbaca seolah BUKTINYA yang rusak.
+     |
+     | Jadi yang diukur di sini justru bentuk mundurnya — dan ketujuh angka
+     | tidak menyentuhnya sama sekali: mereka melaporkan BERSIH untuk glif
+     | rusak itu juga. Yang menemukannya mata, pada PNG-nya.
+     */
+    $komponen = fn () => Livewire::actingAs(adminPratinjauBb())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7]);
+
+    $tutup = $komponen();
+    $buka = $komponen()
+        ->call('bukaFormulirBayar')
+        ->set('buktiBayar', \Illuminate\Http\UploadedFile::fake()
+            ->image('mutasi-bca-25-desember-2026.jpg', 900, 600));
+
+    $penuh = $this->actingAs(adminPratinjauBb())
+        ->get('/admin/orcha/pendaftaran/7/bantu-bayar')->assertOk()->getContent();
+
+    expect($penuh)->toContain('livewire.js');
+
+    pbbTulis('pendaftaran-bb-bukti', pbbTukarIsi($penuh, $tutup->html(), $buka->html()));
+
+    $tertulis = file_get_contents(public_path('pratinjau/pendaftaran-bb-bukti.html'));
+
+    // Benar-benar dalam keadaan TERISI: kotak kosong yang tertangkap akan
+    // terukur bersih dan tidak menyebut apa pun tentang bentuk ini.
+    expect($tertulis)->toContain('mutasi-bca-25-desember-2026.jpg')
+        ->toContain('buangBuktiBayar')
+        ->not->toContain('Pilih gambar');
+});

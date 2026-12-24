@@ -107,6 +107,21 @@ trait MencatatPembayaranPendaftaran
         $this->resetValidation();
     }
 
+    /**
+     * Membuang bukti yang sudah terunggah, tanpa menutup borangnya.
+     *
+     * Ada karena kotak unggahnya menggantikan <input type="file"> bawaan:
+     * pada bentuk bawaan, memilih berkas lain adalah satu-satunya cara
+     * membatalkan pilihan, dan "tidak jadi melampirkan apa pun" TIDAK bisa
+     * dilakukan sama sekali — satu-satunya jalan keluar membatalkan seluruh
+     * borang dan mengetik ulang enam medan.
+     */
+    public function buangBuktiBayar(): void
+    {
+        $this->buktiBayar = null;
+        $this->resetValidation('buktiBayar');
+    }
+
     public function tutupFormulirBayar(): void
     {
         $this->bukaBayar = false;

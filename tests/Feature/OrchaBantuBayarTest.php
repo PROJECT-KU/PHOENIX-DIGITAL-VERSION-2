@@ -1968,3 +1968,180 @@ test('kartu "Uangnya sudah masuk?" berjarak dari kartu bayar di atasnya', functi
     expect($masuk)->not->toBeFalse();
     expect($masuk)->toBeGreaterThan($blok);
 });
+
+/*
+ | ---------------------------------------------------------------------------
+ | Borang catat pembayaran: keterangan berbentuk pil, dan kotak unggah
+ |
+ | Dilaporkan pemilik proyek dari layar sungguhan: "tampilan nya masih kurang
+ | rapi… pastikan clean dan tidak ada space kosong. untuk teks di bawah inputan
+ | atau pita teks berikan span. untuk upload gambar nya juga tampilkan yang
+ | menarik."
+ |
+ | Tiga hal, dan ketiganya cacat yang bisa disebut:
+ |
+ |  1. Hanya DUA dari tujuh medan punya keterangan. Karena keterangan menambah
+ |     tinggi kolomnya, kolom tanpa keterangan meninggalkan ruang kosong tepat
+ |     di sebelah yang punya — terbaca sebagai lubang, bukan sebagai medan yang
+ |     kebetulan tidak perlu dijelaskan.
+ |  2. Keterangannya teks abu menggantung tanpa batas, berdiri sejajar dengan
+ |     label medan berikutnya dengan ukuran huruf yang hampir sama.
+ |  3. <input type="file"> apa adanya: "Choose File / no file selected" —
+ |     satu-satunya kendali di borang ini yang rupanya ditentukan peramban dan
+ |     satu-satunya yang berbahasa Inggris.
+ | ---------------------------------------------------------------------------
+ */
+
+test('tiap medan borang punya keterangan berbentuk pil, bukan teks menggantung', function () {
+    $html = Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->call('bukaFormulirBayar')
+        ->html();
+
+    // Tujuh medan, tujuh pil — tidak ada kolom yang tingginya tertinggal dari
+    // tetangganya hanya karena keterangannya tidak ditulis.
+    expect(substr_count($html, 'class="ob-ket"'))->toBe(7);
+
+    // Dan pilnya BENAR-BENAR berbentuk pil: punya latar, tinta, dan jarak
+    // sendiri. Gaya yang hilang membuat markahnya tetap ada sementara yang
+    // terlihat kembali jadi teks menggantung.
+    expect($html)->toMatch('/\.ob-ket\s*\{[^}]*background:\s*#f1f5f9/')
+        ->toMatch('/\.ob-ket\s*\{[^}]*color:\s*#475569/')
+        ->toMatch('/\.ob-ket\s*\{[^}]*width:\s*fit-content/');
+
+    // Bentuk lamanya benar-benar pergi dari borang ini.
+    expect($html)->not->toContain('class="pd-bantu">Sesuai yang tertera');
+});
+
+test('kotak unggah bukti punya rupa sendiri, bukan tombol bawaan peramban', function () {
+    $html = Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->call('bukaFormulirBayar')
+        ->html();
+
+    expect($html)
+        ->toContain('class="ub-kotak')
+        ->toContain('Pilih gambar')
+        // Batasnya disebut SEBELUM berkasnya dipilih: 4 MB yang baru
+        // ketahuan sesudah unggahan gagal berarti menunggu dua kali.
+        ->toContain('maksimal 4 MB')
+        // Isiannya tersembunyi, tetapi TIDAK display:none — itu mencabutnya
+        // dari urutan tab, dan medan ini jadi tak terjangkau keyboard.
+        ->toContain('class="ub-berkas"')
+        ->toMatch('/\.ub-berkas\s*\{[^}]*clip:\s*rect\(0, 0, 0, 0\)/')
+        ->toMatch('/\.ub-kotak\s*\{[^}]*border:\s*1px dashed/')
+        ->toMatch('/\.ub-kotak:focus-within\s*\{[^}]*box-shadow/');
+
+    // Dan isian telanjangnya tidak dipakai lagi di borang ini.
+    expect($html)->not->toContain('type="file" accept="image/*" wire:model="buktiBayar"'."\n");
+});
+
+test('berkas yang sudah dipilih diperlihatkan, dan bisa dibuang tanpa menutup borang', function () {
+    /*
+     | Nama berkas saja tidak cukup: "IMG_20261225_0931.jpg" tidak memberi tahu
+     | apa pun tentang isinya, dan bukti yang salah unggah baru ketahuan
+     | sesudah tersimpan di Orcha.
+     |
+     | Tombol buangnya ADA karena kotak unggahnya menggantikan bentuk bawaan:
+     | pada <input type="file">, "tidak jadi melampirkan apa pun" tidak bisa
+     | dilakukan sama sekali — satu-satunya jalan keluar membatalkan seluruh
+     | borang dan mengetik ulang enam medan.
+     */
+    $layar = Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->call('bukaFormulirBayar')
+        ->set('buktiBayar', \Illuminate\Http\UploadedFile::fake()->image('mutasi-bca.jpg'));
+
+    $layar->assertSee('mutasi-bca.jpg')
+        ->assertSee('buangBuktiBayar', escape: false)
+        // Kotak "Pilih gambar" digantikan, bukan ditumpuk.
+        ->assertDontSee('Pilih gambar');
+
+    $layar->call('buangBuktiBayar')
+        ->assertSet('buktiBayar', null)
+        // Borangnya TETAP terbuka, dan medan lain tidak ikut terhapus.
+        ->assertSet('bukaBayar', true)
+        ->assertSee('Pilih gambar');
+});
+
+test('kaki borang tidak menyisakan separuh baris kosong di sebelah tombolnya', function () {
+    /*
+     | Tanpa keterangan di kiri, baris kaki cuma dua tombol yang berdempet di
+     | sudut kanan dan seluruh separuh kirinya kosong — lubang terakhir di
+     | borang yang baru saja dirapikan. Kalimatnya pun memang perlu: ia
+     | menjawab pertanyaan yang muncul tepat sebelum tombolnya ditekan.
+     */
+    $html = Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->call('bukaFormulirBayar')
+        ->html();
+
+    expect($html)
+        ->toContain('class="pb-kaki-ket"')
+        ->toContain('boleh dilewati')
+        ->toMatch('/\.pb-kaki-borang\s*\{[^}]*justify-content:\s*space-between/')
+        // Di ponsel tombolnya selebar barisnya: dua tombol sempit
+        // berdampingan di 390px menyisakan target sentuh di bawah 44px.
+        ->toMatch('/\.pb-kaki-aksi\s*\{\s*width:\s*100%/');
+});
+
+test('borang sewa memakai kotak unggah dan pil keterangan yang SAMA', function () {
+    /*
+     | Admin yang sama memakai kedua borang, berurutan. Dua borang yang
+     | menanyakan hal yang sama dengan rupa berbeda membuat yang satu terasa
+     | salah setiap kali ia pindah dari yang lain — dan itu sudah tertulis
+     | sebagai niat di kepala kedua berkasnya sejak awal.
+     |
+     | Yang diuji di sini bukan tampilannya melainkan bahwa keduanya menyebut
+     | partial yang SATU: salinan yang menyimpang tidak pernah melempar galat,
+     | ia cuma menua ke arah yang berbeda.
+     */
+    $pendaftaran = file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/pendaftaran/partials/catat-bayar.blade.php'
+    ));
+    $sewa = file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/penyewaan/partials/catat-bayar.blade.php'
+    ));
+
+    /*
+     | Argumen KEDUA toContain() pada string adalah jarum kedua, BUKAN pesan
+     | galat — jebakan yang sudah dua kali memerahkan uji di repo ini. Jadi
+     | nama borangnya disebut lewat kunci larik dalam pesan assert biasa.
+     */
+    foreach (['pendaftaran' => $pendaftaran, 'sewa' => $sewa] as $isi) {
+        expect($isi)->toContain('livewire.pages.admin.orcha.partials.unggah-bukti')
+            ->toContain('livewire.pages.admin.orcha.partials.borang-gaya')
+            ->toContain('class="ob-ket"')
+            // Isian telanjangnya tidak boleh hidup lagi di salah satunya.
+            ->not->toContain('<input type="file"');
+    }
+});
+
+test('petak bukti yang gagal dimuat berganti jadi ikon, bukan gambar rusak', function () {
+    /*
+     | temporaryUrl() memulangkan alamat bertanda tangan yang dilayani rute
+     | Livewire bersesi. Ia bisa gagal di luar dugaan — dan yang tergambar
+     | kalau dibiarkan adalah glif "gambar rusak" bawaan peramban DI DALAM
+     | borang uang, yang terbaca seolah BUKTINYA yang rusak, bukan
+     | pratinjaunya. Ketahuan dari tangkapan pratinjau, bukan dari uji:
+     | ketujuh angka melaporkan BERSIH untuk glif itu juga.
+     |
+     | onerror, BUKAN x-on:error. Gambar kecil sering gagal SEBELUM Alpine
+     | menyala, dan penangkap yang dipasang belakangan tidak pernah mendengar
+     | galat yang sudah lewat — bentuk Alpine-nya dicoba lebih dulu di sini
+     | dan tetap menggambar glif rusak.
+     */
+    $html = Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->call('bukaFormulirBayar')
+        ->set('buktiBayar', \Illuminate\Http\UploadedFile::fake()->image('mutasi.jpg'))
+        ->html();
+
+    expect($html)
+        ->toContain('onerror="this.remove()"')
+        // Ikonnya SELALU ada di markah, bukan disisipkan belakangan: yang
+        // disisipkan JS tidak pernah terbit kalau JS-nya tidak jalan.
+        ->toMatch('/<span class="ub-petak">\s*<i class="bi bi-paperclip">/')
+        // Dan ia benar-benar tertumpuk, bukan berdampingan.
+        ->toMatch('/\.ub-gambar\s*\{[^}]*position:\s*absolute/');
+});

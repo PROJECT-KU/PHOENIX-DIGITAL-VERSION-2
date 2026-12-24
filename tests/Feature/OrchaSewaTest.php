@@ -2031,13 +2031,33 @@ test('jalur unggah bukti transfer punya medannya di layar, bukan cuma di kompone
      */
     $iris = sdIris(sdSumberBorangBayar(), '<div class="sw-bayar-borang">', '<div class="sw-kaki-aksi">');
 
+    /*
+     | Medannya kini digambar partial bersama orcha/partials/unggah-bukti —
+     | satu berkas untuk borang sewa DAN borang pendaftaran, sejak kotak
+     | unggahnya punya rupa sendiri (25 Des 2026). Jadi yang diperiksa dua
+     | hal: borang ini benar-benar menyertakannya, dan partial itu benar-benar
+     | menggambar isian berkas yang terikat ke propertinya.
+     |
+     | Dua-duanya perlu: @include ke partial yang tidak menggambar apa-apa
+     | sama saja dengan medan yang tidak pernah ada, dan itu persis cacat yang
+     | melahirkan uji ini.
+     */
     expect($iris)
-        ->toContain('type="file"')
-        ->toContain('wire:model="buktiBayar"')
+        ->toContain('livewire.pages.admin.orcha.partials.unggah-bukti')
+        ->toContain("'medan' => 'buktiBayar'")
         // Opsional, dan dikatakan: diwajibkan, yang terjadi bukan admin
         // mengejar gambarnya melainkan pembayarannya tidak dicatat.
         ->toContain('(opsional)')
-        ->not->toContain('wire:model="buktiBayar" required');
+        ->not->toContain('required');
+
+    $unggah = file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/partials/unggah-bukti.blade.php'
+    ));
+
+    expect($unggah)
+        ->toContain('type="file"')
+        ->toContain('wire:model="{{ $medan }}"')
+        ->not->toContain('required');
 });
 
 test('riwayat pembayaran tidak menimpa isian borangnya', function () {

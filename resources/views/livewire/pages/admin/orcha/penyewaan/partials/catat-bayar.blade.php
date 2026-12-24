@@ -10,7 +10,15 @@
      Gayanya ikut di sini, BUKAN di gaya layarnya. Selektor yang menyebut nama
      layar (.sw-detail / .sw-bantu-halaman) tidak bisa dipakai layar lain, dan
      itu persis yang membuat gaya disalin alih-alih dipakai bersama — sudah
-     terjadi sekali pada blok "Bantu bayar". --}}
+     terjadi sekali pada blok "Bantu bayar".
+
+     Keterangan medan (.ob-ket) dan kotak unggah buktinya dipakai BERSAMA
+     dengan borang pendaftaran, dari orcha/partials/{borang-gaya,
+     unggah-bukti}. Dua borang yang menanyakan hal yang sama dengan rupa
+     berbeda membuat yang satu terasa salah setiap kali admin pindah dari
+     yang lain. --}}
+@include('livewire.pages.admin.orcha.partials.borang-gaya')
+
 <style>
     .sw-bayar-borang {
         margin-top: 12px; padding-top: 14px;
@@ -68,10 +76,16 @@
             <input type="text" wire:model="bayar.bank_pengirim" placeholder="BCA, atau Tunai"
                 value="{{ $bayar['bank_pengirim'] ?? '' }}"
                 class="dsb-isian @error('bayar.bank_pengirim') is-galat @enderror">
-            {{-- Disebut di sini supaya pembayaran tunai tidak
-                 tertahan hanya karena medannya bernama "bank". --}}
-            <div class="sw-bantu">Tulis <strong>Tunai</strong> kalau uangnya diterima langsung di loket.</div>
-            @error('bayar.bank_pengirim')<div class="dsb-galat">{{ $message }}</div>@enderror
+            @error('bayar.bank_pengirim')
+                <div class="ob-galat"><i class="bi bi-exclamation-circle"></i><span>{{ $message }}</span></div>
+            @else
+                {{-- Disebut di sini supaya pembayaran tunai tidak
+                     tertahan hanya karena medannya bernama "bank". --}}
+                <div class="ob-ket">
+                    <i class="bi bi-bank"></i>
+                    <span>Tulis <strong>Tunai</strong> kalau uangnya diterima langsung di loket.</span>
+                </div>
+            @enderror
         </div>
 
         <div class="col-12 col-lg-6">
@@ -79,7 +93,14 @@
             <input type="text" wire:model="bayar.atas_nama_pengirim"
                 value="{{ $bayar['atas_nama_pengirim'] ?? '' }}"
                 class="dsb-isian @error('bayar.atas_nama_pengirim') is-galat @enderror">
-            @error('bayar.atas_nama_pengirim')<div class="dsb-galat">{{ $message }}</div>@enderror
+            @error('bayar.atas_nama_pengirim')
+                <div class="ob-galat"><i class="bi bi-exclamation-circle"></i><span>{{ $message }}</span></div>
+            @else
+                <div class="ob-ket">
+                    <i class="bi bi-person-badge"></i>
+                    <span>Sesuai yang tertera di mutasi rekening.</span>
+                </div>
+            @enderror
         </div>
 
         {{-- Bukti transfer OPSIONAL, dan medannya memang ada.
@@ -95,19 +116,18 @@
                 Bukti transfer <span class="text-muted fw-normal">(opsional)</span>
             </label>
 
-            <input type="file" accept="image/*" wire:model="buktiBayar"
-                class="dsb-isian @error('buktiBayar') is-galat @enderror">
-
-            <div wire:loading wire:target="buktiBayar" class="sw-bantu">
-                <span class="spinner-border spinner-border-sm me-1" role="status"
-                    aria-hidden="true"></span>Mengunggah…
-            </div>
+            @include('livewire.pages.admin.orcha.partials.unggah-bukti', [
+                'medan' => 'buktiBayar',
+                'berkas' => $buktiBayar,
+                'buang' => 'buangBuktiBayar',
+            ])
 
             @error('buktiBayar')
-                <div class="dsb-galat">{{ $message }}</div>
+                <div class="ob-galat"><i class="bi bi-exclamation-circle"></i><span>{{ $message }}</span></div>
             @else
-                <div wire:loading.remove wire:target="buktiBayar" class="sw-bantu">
-                    Tangkapan layar mutasi rekening, bila ada.
+                <div class="ob-ket">
+                    <i class="bi bi-image"></i>
+                    <span>Tangkapan layar mutasi rekening — JPG atau PNG, maksimal 4 MB.</span>
                 </div>
             @enderror
         </div>
