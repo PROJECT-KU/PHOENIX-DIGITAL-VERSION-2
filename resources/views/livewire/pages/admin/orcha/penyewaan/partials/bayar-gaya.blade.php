@@ -670,9 +670,41 @@
            terbit di atasnya. Tombol di kepala seksi memaksa mata naik lagi
            melewati lima baris jadwal — jauh lebih mahal daripada ruang kosong.
 
-           Yang DITULIS kelasnya sendiri, bukan wadahnya: wadah yang sama
-           memuat "Batalkan rencananya" saat rencananya sudah ada, dan tombol
-           merusak selebar panel adalah tombol yang berteriak. */
+           Yang DITULIS kelasnya sendiri, bukan wadahnya — lihat aturan
+           "Batalkan rencananya" di bawah, yang memakai wadah yang sama. */
         .sw-cicilan-buat { width: 100%; justify-content: center; }
+
+        /* "Batalkan rencananya" SELEBAR barisnya juga.
+
+           Sampai 24 Des 2026 tombol ini sengaja dibiarkan selebar isinya,
+           dengan alasan "tombol merusak selebar panel adalah tombol yang
+           berteriak". Pemilik proyek menolak alasan itu pada tangkapan
+           layarnya: "perbaiki button batalkan rencana nya supaya panjang
+           saja" — yang terlihat di layar bukan tombol yang menahan diri,
+           melainkan satu tombol kecil di kiri dengan empat perlima baris
+           menganga di kanannya, persis lubang yang sudah ditutup pada
+           tombol di atasnya.
+
+           Yang menahannya tetap tidak memancing ditekan bukan lebarnya,
+           melainkan bobotnya: latar tint merah muda, bukan merah pekat, dan
+           dialog konfirmasi yang fokus awalnya jatuh ke tombol batal.
+
+           Tintnya DIPINDAH ke sini dari layar rincian sewa. Sebelumnya cuma
+           layar itu yang memilikinya, sementara komentar di kedua layar
+           Bantu Bayar sudah menyebut "latar tint merah" untuk tombol yang
+           di sana tergambar PUTIH polos — komentar yang berbohong, dan
+           ketahuan dari tangkapan layar pemilik proyek, bukan dari uji.
+
+           Selektornya .dsb-tombol.sw-cicilan-batal, BUKAN .sw-cicilan-batal
+           sendirian. Yang sendirian berspesifisitas 0,1,0 dan kalah dari
+           .dsb-tombol.is-lembut (0,2,0) milik dasbor-gaya, yang menyetel
+           background: #fff — hasilnya tombol PUTIH yang lebarnya sudah
+           benar. Terukur lewat getComputedStyle: rgb(255,255,255), bukan
+           tintnya. Ketahuan dari potret, bukan dari uji sumber yang cuma
+           memastikan aturannya tertulis. */
+        .dsb-tombol.sw-cicilan-batal {
+            width: 100%; justify-content: center;
+            background: rgba(220, 38, 38, .1); color: #991b1b; --ikon: #991b1b;
+        }
 
 </style>

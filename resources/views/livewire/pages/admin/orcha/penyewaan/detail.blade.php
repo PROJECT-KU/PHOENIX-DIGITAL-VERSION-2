@@ -352,7 +352,11 @@ Detail Sewa Kendaraan || lemon
         .sw-detail .sw-cicilan-aksi { margin-top: 12px; }
         /* Pemicu tindakan merusak: latar tint, bukan merah pekat. Yang pekat
            dipakai tombol pembenar di dalam dialognya. */
-        .sw-detail .sw-cicilan-batal {
+        /* .dsb-tombol ikut disebut: tanpa itu aturan ini seri dengan
+           .dsb-tombol.is-lembut (0,2,0) dan kalah oleh urutan, karena blok
+           gaya halaman ditulis SEBELUM partial gaya bersamanya. */
+        .sw-detail .dsb-tombol.sw-cicilan-batal {
+            width: 100%; justify-content: center;
             background: rgba(220, 38, 38, .1); color: #991b1b; --ikon: #991b1b;
         }
 

@@ -2498,11 +2498,18 @@ test('tombol "Buat rencananya" selebar barisnya, dan tombol batal TIDAK', functi
      | wadah kosong, dan tidak ada yang menumpuk maupun melebar. Jadi
      | penjaganya memeriksa SUMBER gayanya.
      |
-     | Sisi lain yang ikut dijaga, dan yang paling mahal kalau terbawa:
-     | wadah yang sama memuat "Batalkan rencananya" ketika rencananya sudah
-     | ada. Tombol MERUSAK selebar panel adalah tombol yang berteriak, dan
-     | aturan lebar yang menempel di wadahnya — bukan di tombolnya — akan
-     | menyeretnya ikut.
+     | Sisi lain yang ikut dijaga: lebarnya menempel pada TOMBOLNYA, bukan
+     | pada wadahnya. Wadah yang sama memuat "Batalkan rencananya" ketika
+     | rencananya sudah ada, dan sejak 24 Des 2026 tombol itu juga selebar
+     | barisnya — tetapi lewat aturannya SENDIRI. Lebar yang menempel di
+     | wadah membuat tombol berikutnya yang ditaruh di situ ikut melebar
+     | tanpa seorang pun memutuskannya.
+     |
+     | (Alasan lama "tombol merusak selebar panel adalah tombol yang
+     | berteriak" sudah ditolak pemilik proyek pada tangkapan layarnya:
+     | "perbaiki button batalkan rencana nya supaya panjang saja". Yang
+     | menahannya tetap tidak memancing ditekan bobotnya — latar tint, bukan
+     | merah pekat — dan fokus awal dialognya yang jatuh ke tombol batal.)
      */
     $gaya = file_get_contents(resource_path(
         'views/livewire/pages/admin/orcha/penyewaan/partials/bayar-gaya.blade.php'

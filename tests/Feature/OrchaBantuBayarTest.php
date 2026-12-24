@@ -1848,3 +1848,82 @@ test('slip rekening menunjuk kartu pencatatan di halaman ini, bukan halaman lain
         ->assertDontSee('dicatat sendiri di halaman')
         ->assertSee('bukti transfernya ikut diunggah di situ');
 });
+
+test('"Batalkan rencananya" selebar barisnya, dan merahnya terlihat tanpa disentuh', function () {
+    /*
+     | Dilaporkan pemilik proyek 24 Des 2026 pada tangkapan layar halaman ini:
+     | "perbaiki button batalkan rencana nya supaya panjang saja". Tombolnya
+     | berdiri di kiri baris terakhir dengan empat perlima baris menganga di
+     | kanannya — lubang yang sama dengan yang sudah ditutup pada tombol
+     | "Buat rencananya" tepat di tempat yang sama, satu keadaan sebelumnya.
+     |
+     | Ketujuh angka TIDAK menyentuhnya: wadah yang isinya satu tombol bukan
+     | wadah kosong, tidak ada yang menumpuk, tidak ada yang melebar. Jadi
+     | penjaganya memeriksa SUMBER gayanya.
+     |
+     | Warnanya ikut dijaga di baris yang sama, dan bukan karena kebetulan
+     | bertetangga: komentar di kedua layar Bantu Bayar sudah menyebut "latar
+     | tint merah" sejak tombolnya lahir, sementara aturan yang memberikan
+     | tint itu cuma ada di layar rincian sewa. Di sini tombolnya tergambar
+     | PUTIH POLOS — komentar yang berbohong selama berhari-hari, dan yang
+     | menemukannya tangkapan layar pemilik proyek, bukan satu pun uji.
+     */
+    $gaya = file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/penyewaan/partials/bayar-gaya.blade.php'
+    ));
+
+    $aturan = null;
+
+    if (preg_match('/\.dsb-tombol\.sw-cicilan-batal\s*\{([^}]*)\}/', $gaya, $cocok)) {
+        $aturan = $cocok[1];
+    }
+
+    expect($aturan)->not->toBeNull('aturan .sw-cicilan-batal tidak ada di gaya bersamanya');
+    expect($aturan)->toContain('width: 100%');
+    // Tintnya, BUKAN merah pekat: ini pemicu tindakan merusak, bukan
+    // tindakan merusaknya sendiri. Yang pekat dipakai tombol pembenar di
+    // dalam dialognya.
+    expect($aturan)->toContain('rgba(220, 38, 38, .1)')->toContain('#991b1b');
+
+    // Lebarnya milik TOMBOLNYA; wadahnya memuat tombol lain di keadaan lain.
+    expect($gaya)->not->toContain('.sw-cicilan-aksi { width: 100%');
+
+    /*
+     | Komentar CSS-nya tertutup — dan ini BUKAN kerapian.
+     |
+     | Satu penutup komentar yang hilang membuat peramban menelan aturan
+     | berikutnya utuh:
+     | tombolnya kembali sempit DAN putih, sementara berkasnya tetap memuat
+     | aturan yang benar dan setiap uji sumber tetap hijau. Sudah terjadi
+     | pada putaran ini, dan yang menemukannya probe getComputedStyle —
+     | lebar 203px dari induk 804px, latar rgb(255,255,255).
+     */
+    expect(substr_count($gaya, '/*'))->toBe(substr_count($gaya, '*/'));
+
+    // Layar rincian sewa tidak meng-include gaya bersamanya, jadi nilainya
+    // memang ditulis dua kali — dan dua salinan yang berbeda berarti tombol
+    // yang sama berubah bentuk tergantung dari mana admin membukanya.
+    expect(file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/penyewaan/detail.blade.php'
+    )))->toMatch('/\.sw-detail \.dsb-tombol\.sw-cicilan-batal\s*\{[^}]*width: 100%/');
+
+    // Dan tombolnya benar-benar memakai kelas itu di halaman ini.
+    config()->set('uji.bantu.angsuran', angsuranBoleh(['rencana' => [
+        'jumlah_termin' => 2, 'ingatkan_hari_sebelum' => 3,
+        'termin' => [
+            ['urutan' => 1, 'label' => 'Uang muka', 'nominal' => 2000000,
+                'nominal_teks' => 'Rp 2.000.000', 'kurang' => 2000000,
+                'kurang_teks' => 'Rp 2.000.000', 'jatuh_tempo' => '2027-01-01',
+                'jatuh_tempo_teks' => '1 Jan 2027', 'status' => 'menunggu'],
+            ['urutan' => 2, 'label' => 'Cicilan 1', 'nominal' => 6000000,
+                'nominal_teks' => 'Rp 6.000.000', 'kurang' => 6000000,
+                'kurang_teks' => 'Rp 6.000.000', 'jatuh_tempo' => '2027-01-05',
+                'jatuh_tempo_teks' => '5 Jan 2027', 'status' => 'menunggu'],
+        ],
+    ]]));
+
+    Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->assertSee('sw-cicilan-batal', escape: false)
+        ->assertSee('Batalkan rencananya');
+});

@@ -116,6 +116,7 @@ beforeEach(function () {
     config()->set('orcha.url', 'https://orcha.test/api/v1');
     config()->set('orcha.kunci', 'kunci-uji');
     config()->set('uji.pratinjau.tagihan_doku', null);
+    config()->set('uji.pratinjau.rencana', null);
     cache()->forget('orcha.rujukan');
 
     Http::fake([
@@ -135,7 +136,10 @@ beforeEach(function () {
         // ia jatuh ke sana dan layar membaca baris pendaftaran sebagai
         // "tidak boleh dicicil" — panelnya hilang dari tangkapan, dan yang
         // terukur bukan halaman yang dipakai orang.
-        '*/pendaftaran/7/angsuran*' => Http::response(['data' => [
+        // Closure, dengan alasan yang sama seperti stub pendaftarannya di
+        // bawah: uji bisa menyetel 'rencana' lewat config tanpa mengambil
+        // alih seluruh daftar stub.
+        '*/pendaftaran/7/angsuran*' => fn () => Http::response(['data' => [
             'maks_termin' => 4, 'min_termin' => 3,
             'maks_cicilan' => 3, 'min_cicilan' => 2,
             'boleh_diangsur' => true, 'lunas' => false,
@@ -161,7 +165,7 @@ beforeEach(function () {
                         'nominal_teks' => 'Rp 2.000.000', 'jatuh_tempo' => '2027-01-07'],
                 ]],
             ],
-            'rencana' => null,
+            'rencana' => config('uji.pratinjau.rencana'),
         ]]),
         /*
          | Nilainya CLOSURE, bukan jawaban yang sudah jadi.
@@ -315,4 +319,53 @@ test('tulis pratinjau peringatan tautan DOKU saat jalur transfer dipilih', funct
     // Pitanya BENAR-BENAR ada di tangkapannya: yang tidak tergambar tetap
     // terukur "bersih" karena tidak ada apa pun untuk ditimpa.
     expect($tertulis)->toContain('masih bisa dibayar')->toContain('8610 2233 4455');
+});
+
+test('tulis pratinjau rencana cicilan yang sudah berlaku', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    /*
+     | Satu-satunya keadaan yang menampilkan "Batalkan rencananya" — tombol
+     | yang dilaporkan pemilik proyek 24 Des 2026 karena berdiri sempit di
+     | kiri baris terakhir. Tanpa pratinjau ini, perubahannya tidak bisa
+     | diukur maupun dilihat: kelima pratinjau lain berhenti di keadaan
+     | "rencananya belum dibuat".
+     */
+    config()->set('uji.pratinjau.rencana', [
+        'jumlah_termin' => 3, 'jumlah_cicilan' => 2, 'ingatkan_hari_sebelum' => 3,
+        'termin' => [
+            ['urutan' => 1, 'label' => 'Uang muka', 'nominal' => 2000000,
+                'nominal_teks' => 'Rp 2.000.000', 'kurang' => 0, 'kurang_teks' => 'Rp 0',
+                'jatuh_tempo' => '2026-12-28', 'jatuh_tempo_teks' => '28 Des 2026',
+                'status' => 'lunas'],
+            ['urutan' => 2, 'label' => 'Cicilan 1', 'nominal' => 3000000,
+                'nominal_teks' => 'Rp 3.000.000', 'kurang' => 3000000,
+                'kurang_teks' => 'Rp 3.000.000', 'jatuh_tempo' => '2027-01-02',
+                'jatuh_tempo_teks' => '2 Jan 2027', 'status' => 'menunggu'],
+            ['urutan' => 3, 'label' => 'Cicilan 2', 'nominal' => 3000000,
+                'nominal_teks' => 'Rp 3.000.000', 'kurang' => 3000000,
+                'kurang_teks' => 'Rp 3.000.000', 'jatuh_tempo' => '2027-01-06',
+                'jatuh_tempo_teks' => '6 Jan 2027', 'status' => 'menunggu'],
+        ],
+    ]);
+
+    $komponen = fn () => Livewire::actingAs(adminPratinjauBb())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7]);
+
+    $tutup = $komponen();
+    $buka = $komponen()->set('bantuJenis', 'angsuran');
+
+    $penuh = $this->actingAs(adminPratinjauBb())
+        ->get('/admin/orcha/pendaftaran/7/bantu-bayar')->assertOk()->getContent();
+
+    expect($penuh)->toContain('livewire.js');
+
+    pbbTulis('pendaftaran-bb-batal', pbbTukarIsi($penuh, $tutup->html(), $buka->html()));
+
+    $tertulis = file_get_contents(public_path('pratinjau/pendaftaran-bb-batal.html'));
+
+    // Tombolnya BENAR-BENAR tergambar; yang tidak ada tetap terukur "bersih".
+    expect($tertulis)->toContain('Batalkan rencananya')->toContain('sw-cicilan-batal');
 });

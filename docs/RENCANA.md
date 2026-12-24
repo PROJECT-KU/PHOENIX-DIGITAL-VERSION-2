@@ -5337,3 +5337,61 @@ semuanya merah. DELAPAN pratinjau di 390/768/1280 — termasuk
 `pendaftaran-bb-ingat` (peringatan tautan hidup) dan `pendaftaran-lebih-bayar`
 (pratinjau PERTAMA halaman rincian): **24 BERSIH, 0 TIDAK SAH**. Diperiksa mata
 di 1280 dan 390.
+
+## "Batalkan rencananya" selebar barisnya — dan merahnya yang ternyata tidak pernah ada
+
+"perbaiki button batalkan rencana nya supaya panjang saja" (pemilik proyek,
+24 Des 2026, atas tangkapan layar Bantu Bayar pendaftaran).
+
+Tombolnya berdiri sempit di kiri baris terakhir, empat perlima baris menganga
+di kanannya — lubang yang sama dengan yang sudah ditutup pada "Buat rencananya"
+di tempat yang sama persis, satu keadaan sebelumnya. Alasan lamanya ditulis
+sebagai komentar di gaya bersamanya: "tombol merusak selebar panel adalah
+tombol yang berteriak". **Alasan itu ditolak pemilik proyek**, dan yang menahan
+tombol ini tetap tidak memancing ditekan bukan lebarnya melainkan bobotnya:
+latar tint, bukan merah pekat, ditambah dialog konfirmasi yang fokus awalnya
+jatuh ke tombol batal.
+
+### Komentar yang berbohong selama berhari-hari
+
+Markah di KEDUA layar Bantu Bayar sudah menyebut "latar tint merah, bukan
+tombol merah pekat" sejak tombolnya lahir. Aturan yang memberikan tint itu cuma
+ada di layar rincian sewa — yang tidak meng-include gaya bersamanya. Di layar
+Bantu Bayar tombolnya tergambar **putih polos**, dan tidak satu pun uji bisa
+menyebutnya: semua penjaga warna di repo ini memeriksa pita, bukan tombol ini.
+Yang menemukannya tangkapan layar pemilik proyek. Tintnya dipindah ke gaya
+bersama; layar rincian sewa menyusul lebarnya.
+
+### Dua kali tertipu oleh penjaga sumber dalam satu putaran
+
+1. `.sw-cicilan-batal` sendirian berspesifisitas 0,1,0 dan **kalah** dari
+   `.dsb-tombol.is-lembut` (0,2,0) milik dasbor-gaya, yang menyetel
+   `background: #fff`. Lebarnya benar, warnanya putih. Uji sumber hijau —
+   aturannya memang tertulis. Terukur lewat `getComputedStyle`:
+   `rgb(255,255,255)`. Diperbaiki jadi `.dsb-tombol.sw-cicilan-batal`.
+2. Komentar CSS yang **tidak tertutup** membuat peramban menelan aturan
+   berikutnya utuh: tombolnya kembali 203px dari induk 804px DAN putih,
+   sementara berkasnya memuat aturan yang benar dan seluruh uji sumber tetap
+   hijau. Penjaganya sekarang menuntut jumlah `/*` sama dengan penutupnya di
+   berkas gaya bersama — murah, dan persis menangkap kejadian ini.
+
+Sepupunya di PHP, pada menit yang sama: penutup komentar yang DITULIS di dalam
+komentar penjelas uji menutup komentarnya sendiri → `ParseError: Unclosed '{'`.
+
+### Mutasi yang dijalankan
+
+| Mutasi | Hasil |
+|---|---|
+| lebar tombol batal dicabut | merah |
+| tintnya dicabut, tombolnya putih lagi | merah |
+| lebarnya dipindah ke wadahnya | merah (2 uji) |
+| komentar gaya dibiarkan tidak tertutup | merah |
+| layar rincian sewa ditinggal sempit | merah |
+
+### Terukur
+
+`OrchaBantuBayarTest` 64/64 · `OrchaSewaBaruTest` ikut hijau (155 bersama) ·
+lima mutasi semuanya merah. Pratinjau BARU `pendaftaran-bb-batal` — satu-satunya
+keadaan yang menampilkan tombol ini — di 390/768/1280: **3 BERSIH, 0 TIDAK SAH**.
+Probe `getComputedStyle` sesudahnya: latar `rgba(220, 38, 38, 0.1)`, tinta
+`rgb(153, 27, 27)`, lebar 804px dari induk 804px.
