@@ -45,6 +45,17 @@
     .ob-ket > span { min-width: 0; }
     .ob-ket strong { color: #334155; font-weight: 700; }
 
+    /* Tautan di dalam pil: warna tindakan, bukan tinta keterangan. Tautan
+       sewarna teks sekitarnya tidak terbaca sebagai sesuatu yang bisa
+       ditekan — dan pil ini kadang satu-satunya jalan ke layar tempat
+       datanya ditambahkan. */
+    /* Namanya tidak boleh terbelah. Terukur di 390px: "Vendor Sewa" pecah
+       jadi dua baris (getClientRects → 2 kotak), dan nama menu yang terputus
+       di tengah berhenti terbaca sebagai nama menu — yang dicari orang di
+       sidebar jadi "Vendor", yang daftarnya bukan ini. */
+    .ob-ket a { color: var(--dsb-utama); font-weight: 700; text-decoration: none; white-space: nowrap; }
+    .ob-ket a:hover { text-decoration: underline; }
+
     /* Galat memakai pil yang sama bentuknya, merah. Pesan galat yang
        bentuknya lain dari keterangannya membuat baris di bawah medan
        berganti rupa tepat pada saat admin paling perlu membacanya. */

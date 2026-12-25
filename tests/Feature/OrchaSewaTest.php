@@ -1607,14 +1607,37 @@ test('borang Vendor memakai bahasa rupa dasbor, bukan Bootstrap', function () {
         ->not->toContain('form-control')
         ->not->toContain('form-text');
 
-    // Teks bantunya punya kelas sendiri, dan aturannya ada.
-    expect($borang)->toContain('class="sw-bantu"');
+    /*
+     | Teks bantunya punya kelas sendiri, dan aturannya ada.
+     |
+     | 25 Des 2026 kelasnya BERPINDAH dari .sw-bantu (rupa milik layar ini
+     | sendiri) ke pil bersama .ob-ket, yang dipakai juga oleh borang Catat
+     | pembayaran. Permintaan pemilik proyek: "di singkat tapi jelas dan
+     | berikan span". Dua rupa berbeda untuk keterangan di bawah isian
+     | membuat yang satu terbaca sebagai sesuatu yang lain.
+     |
+     | Bentuk lamanya dilarang tertinggal DI BORANG INI — kalau tertinggal,
+     | satu keterangan berpil dan yang sebelahnya tidak. Di luar borang ini
+     | .sw-bantu masih sah dan masih dipakai.
+     */
+    expect($borang)->toContain('class="ob-ket"')
+        ->not->toContain('class="sw-bantu"');
 
-    preg_match('/\.sw-detail \.sw-bantu \{([^}]*)\}/s', $sumber, $c);
+    // Dan gayanya benar-benar ter-@include di layar ini. Kelas tanpa
+    // gayanya tergambar sebagai teks telanjang, dan tidak ada satu pun uji
+    // markah yang mengeluh — itu keadaan berkas ini sebelum include-nya
+    // ditambahkan.
+    expect($sumber)->toContain("@include('livewire.pages.admin.orcha.partials.borang-gaya')");
+
+    $gaya = file_get_contents(
+        resource_path('views/livewire/pages/admin/orcha/partials/borang-gaya.blade.php'),
+    );
+
+    preg_match('/\.ob-ket \{([^}]*)\}/s', $gaya, $c);
 
     expect($c[1] ?? '')->not->toBeEmpty()
         ->toContain('font-size')
-        ->toContain('--dsb-redup');
+        ->toContain('background');
 });
 
 test('kaki borang Vendor TERISI, bukan digeser ke salah satu sisi', function () {

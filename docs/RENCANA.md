@@ -5644,3 +5644,49 @@ yang tidak dikeluhkan, dan masing-masing butuh pengukurannya sendiri.
   dua-dua, saringan `:has` dicabut, `nowrap` dicabut).
 - `pendaftaran-lebih-bayar` + `sewa-serah` + `pendaftaran-riwayat` ×
   390/768/1280 → **9 BERSIH, 0 TIDAK SAH**, PNG dilihat di 390 untuk keduanya.
+
+---
+
+## Keterangan kartu Vendor & Modal dipendekkan jadi pil — 25 Des 2026
+
+> "untuk sewa kendaraan pada teks bawah inputan di singkat tapi jelas dan
+> berikan span" — pemilik proyek, atas kartu Vendor & Modal di detail sewa.
+
+Dua keterangan `.sw-bantu` di bawah kotak pilih vendor dan kolom modal
+dipendekkan dan dipindah ke pil bersama `.ob-ket` — bentuk yang sama dengan
+borang Catat pembayaran, supaya keterangan di bawah isian punya SATU rupa di
+seluruh layar Orcha.
+
+| | Sebelum | Sesudah |
+|---|---|---|
+| Keterangan vendor | 5 baris sumber, rupa teks telanjang | 3 baris di 390px, pil berlatar |
+| Keterangan modal | 2 baris, rupa teks telanjang | 1–2 baris, pil berlatar |
+| Tautan "Vendor Sewa" | sewarna teks keterangan | `var(--dsb-utama)`, 5,74:1 di atas `#f1f5f9` |
+
+Ketiga faktanya dipertahankan utuh: arti angka di samping nama, bahwa pesanan
+batal tidak dihitung, dan ke mana menambah vendor baru.
+
+### Dua hal yang hampir lolos, keduanya cuma ketahuan karena diukur
+
+1. **Kelasnya ada, gayanya tidak.** `detail.blade.php` meng-`@include`
+   `partials.gaya` tapi bukan `partials.borang-gaya`, jadi `.ob-ket` tergambar
+   sebagai teks telanjang — tanpa latar, tanpa padding. Tidak ada satu pun uji
+   markah yang mengeluh, karena kelasnya memang tertulis. Penjaganya sekarang
+   menuntut `.ob-ket {` ikut terbit di HTML halaman, bukan cuma kelasnya.
+2. **"Vendor Sewa" pecah dua baris di 390px** — terukur `getClientRects()` = 2
+   kotak. Nama menu yang terputus di tengah berhenti terbaca sebagai nama menu:
+   yang dicari orang di sidebar jadi "Vendor", yang daftarnya bukan ini.
+   Diperbaiki `white-space: nowrap` pada `.ob-ket a`; sesudahnya 1 kotak, dan
+   tinggi pilnya TIDAK bertambah (tetap 101px).
+
+### Terukur
+
+- `OrchaPilihanVendorTest` 13/13 · lima mutasi semuanya **MERAH** (include
+  dicabut, masing-masing pil kembali jadi `sw-bantu`, warna tautan jadi tinta
+  keterangan, garis bawah hover dicabut).
+- Pratinjau baru `sewa-borang-vendor` (borang dibuka lewat `sdTukarKomponen`,
+  karena tangkapan `sewa-pilih-vendor` yang sudah ada memuat **nol** `.ob-ket`)
+  × 390/768/1280 → **3 BERSIH, 0 TIDAK SAH**.
+- Probe kotak: pil sejajar persis dengan isian di atasnya di kedua lebar
+  (390px → kiri 54, lebar 281, sama dengan `<select>`-nya; 1280px → 373/409).
+  PNG dilihat di 390 dan 1280.

@@ -1530,3 +1530,68 @@ test('tulis pratinjau Bantu bayar saat Orcha tidak menjawab soal angsuran', func
         // Dan BUKAN kalimat penolakan: keduanya tidak pernah bersamaan.
         ->not->toContain('Belum bisa dicicil');
 });
+
+test('tulis pratinjau borang vendor dengan pil keterangannya', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    /*
+     | Dua pil keterangan (.ob-ket) di kartu Vendor & Modal — permintaan
+     | pemilik proyek 25 Des 2026, "di singkat tapi jelas dan berikan span".
+     |
+     | Butuh tangkapannya SENDIRI: pil itu duduk di dalam borang vendor, yang
+     | hanya terbuka sesudah tombol "Pilih vendor" ditekan. Tangkapan
+     | sewa-pilih-vendor yang sudah ada TIDAK memuatnya — terukur: nol
+     | kemunculan 'class="ob-ket"' di berkas itu. Mengukur di sana lalu
+     | menyimpulkan "bersih" adalah salah-lulus.
+     |
+     | Yang paling mungkin rusak dan tidak kelihatan dari kode: pil yang
+     | lebarnya fit-content tetapi isinya satu kalimat panjang melebar
+     | melewati kotak pilih di atasnya, dan tautan "Vendor Sewa" di dalamnya
+     | pecah ke baris sendiri di 390px.
+     */
+    $sewa = sewaPratinjau([
+        'vendor' => null, 'vendor_ditentukan' => false, 'modal' => null,
+        'milik_sendiri' => false, 'penawaran' => [], 'penawaran_menunggu' => 0,
+        'pilihan_vendor' => [],
+    ]);
+
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => $sewa]),
+        '*/vendor-sewa*' => Http::response(['data' => [
+            ['id' => 12, 'nama' => 'CV Rejeki Transport', 'jumlah_unit' => 2,
+                'sewa_pesanan' => 7, 'sewa_margin_persen' => 24.5],
+            ['id' => 4, 'nama' => 'PO Sumber Jaya Transportindo Nusantara', 'jumlah_unit' => 0,
+                'sewa_pesanan' => 0, 'sewa_margin_persen' => null],
+        ], 'meta' => []]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $tutup = Livewire::actingAs(adminPeserta())
+        ->test(\App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaPenyewaanDetail::class, ['penyewaan' => 5]);
+
+    $buka = Livewire::actingAs(adminPeserta())
+        ->test(\App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaBorangVendor');
+
+    $penuh = $this->actingAs(adminPeserta())
+        ->get('/admin/orcha/penyewaan/5')->assertOk()->getContent();
+
+    expect($penuh)->toContain('livewire.js');
+
+    $hasil = str_replace(
+        'http://localhost/',
+        rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
+        sdTukarKomponen($penuh, $tutup->html(), $buka->html())
+    );
+
+    $dir = public_path('pratinjau');
+    is_dir($dir) || mkdir($dir, 0775, true);
+    file_put_contents($dir.'/sewa-borang-vendor.html', $hasil);
+
+    // Penjaga isi: keduanya harus benar-benar ada di berkasnya, kalau tidak
+    // yang diukur adalah halaman tanpa pil sama sekali.
+    expect(substr_count($hasil, 'class="ob-ket"'))->toBe(2)
+        ->and($hasil)->toContain('.ob-ket {');
+});

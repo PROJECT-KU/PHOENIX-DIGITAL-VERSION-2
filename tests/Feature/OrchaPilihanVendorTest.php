@@ -334,3 +334,85 @@ test('Pakai pada baris riwayat mengisi vendornya saja, bukan modal dari durasi l
         ->assertSet('vendorId', '11')
         ->assertSet('modal', '');
 });
+
+test('dua keterangan di kartu Vendor & Modal berbentuk pil, dan gayanya ikut termuat', function () {
+    /*
+     | Permintaan pemilik proyek 25 Des 2026: "untuk sewa kendaraan pada teks
+     | bawah inputan di singkat tapi jelas dan berikan span".
+     |
+     | Dua hal yang dijaga di sini, dan yang kedua hampir lolos:
+     |
+     | 1. Keterangannya memakai pil bersama (.ob-ket) — bentuk yang sama
+     |    dengan borang Catat pembayaran. Dua rupa berbeda untuk keterangan
+     |    di bawah isian membuat yang satu terbaca sebagai sesuatu yang lain.
+     |
+     | 2. Berkas gayanya BENAR-BENAR ter-@include di layar ini. Kelas tanpa
+     |    gayanya tergambar sebagai teks telanjang tanpa latar, tanpa padding —
+     |    dan tidak ada satu pun uji markah yang mengeluh, karena kelasnya ada.
+     |    Itu keadaan berkas ini sebelum include-nya ditambahkan.
+     */
+    Http::fake([
+        '*/penyewaan*' => Http::response(['data' => jvSewa([
+            'pilihan_vendor' => [pivBaris()], 'milik_sendiri' => false, 'vendor' => null,
+            'vendor_ditentukan' => false, 'penawaran' => [], 'penawaran_menunggu' => 0,
+            'modal' => null, 'rincian_modal' => [], 'untung' => null,
+            'margin_persen' => null, 'saran_modal' => null,
+        ])]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    // Keduanya duduk DI DALAM borang vendor; tanpa membukanya, halamannya
+    // tidak memuat satu pun dan penjaganya lolos atas kekosongan.
+    $isi = Livewire::actingAs(jvAdmin())
+        ->test(App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaPenyewaanDetail::class, ['penyewaan' => 5])
+        ->call('bukaBorangVendor')
+        ->html();
+
+    // Dua pil: vendor dan modal.
+    expect(substr_count($isi, 'class="ob-ket"'))->toBe(2);
+
+    // Gayanya termuat — bukan cuma kelasnya.
+    expect($isi)->toContain('.ob-ket {')
+        ->and($isi)->toContain('.ob-ket a {');
+
+    // Yang panjang sudah pergi, faktanya tidak.
+    expect($isi)->not->toContain('rekam jejaknya di sewa kendaraan')
+        ->and($isi)->toContain('unit berharga')
+        ->and($isi)->toContain('pesanan batal')
+        ->and($isi)->toContain('Tambahkan dulu di')
+        ->and($isi)->toContain('belum dicatat');
+
+    // Bentuk lama tidak boleh tertinggal berdampingan dengan yang baru di
+    // kedua tempat itu — kalau tertinggal, satu keterangan berpil dan yang
+    // sebelahnya tidak.
+    expect($isi)->not->toContain('class="sw-bantu">
+                                        Angka di samping nama');
+});
+
+test('tautan di dalam pil keterangan punya warna tindakan, bukan tinta keterangan', function () {
+    /*
+     | "Vendor Sewa" di dalam pil itu kadang satu-satunya jalan ke layar
+     | tempat vendornya ditambahkan. Tautan sewarna teks sekitarnya
+     | (#475569, tinta keterangan) tidak terbaca sebagai sesuatu yang bisa
+     | ditekan, dan di tablet tidak ada hover yang memperbaikinya kemudian.
+     |
+     | Warnanya diambil dari variabel bersama, bukan heksa yang diketik di
+     | layar ini — kalau tiap layar memilih birunya sendiri, "biru = tautan"
+     | berhenti terbaca sebagai aturan.
+     */
+    $gaya = file_get_contents(
+        resource_path('views/livewire/pages/admin/orcha/partials/borang-gaya.blade.php'),
+    );
+
+    // Blok aturannya, bukan sekadar kata "color" di mana pun di berkas:
+    // penjaga yang mencocokkan seluruh berkas lolos hampa — berkas ini
+    // memuat belasan deklarasi color lain.
+    expect($gaya)->toMatch('/\.ob-ket a \{[^}]*color: var\(--dsb-utama\)[^}]*\}/')
+        ->and($gaya)->toMatch('/\.ob-ket a \{[^}]*text-decoration: none[^}]*\}/')
+        // Dan namanya utuh dalam satu baris — terukur di 390px, sebelum
+        // aturan ini "Vendor Sewa" pecah jadi dua kotak baris.
+        ->and($gaya)->toMatch('/\.ob-ket a \{[^}]*white-space: nowrap[^}]*\}/')
+        // Garis bawahnya muncul saat disorot, jadi yang bertetikus tetap
+        // mendapat penegasan keduanya.
+        ->and($gaya)->toMatch('/\.ob-ket a:hover \{[^}]*text-decoration: underline[^}]*\}/');
+});

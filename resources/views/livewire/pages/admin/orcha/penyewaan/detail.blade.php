@@ -21,6 +21,11 @@ Detail Sewa Kendaraan || lemon
     @include('livewire.pages.admin.partials.dasbor-gaya')
     @include('livewire.pages.admin.orcha.partials.gaya')
 
+    {{-- Pil keterangan medan (.ob-ket) dipakai bersama dengan borang catat
+         pembayaran. Dua rupa berbeda untuk keterangan di bawah isian membuat
+         yang satu terbaca sebagai sesuatu yang lain. --}}
+    @include('livewire.pages.admin.orcha.partials.borang-gaya')
+
     <style>
         /* Gaya khusus layar Detail Sewa. Inline, bukan lewat Vite: public/build
            masuk .gitignore dan tidak ikut ter-deploy. */
@@ -1573,13 +1578,23 @@ Detail Sewa Kendaraan || lemon
                                          wisata. Petunjuk yang menyuruh ke sana membuat admin
                                          mengerjakan sesuatu yang tidak bisa berhasil, lalu
                                          menyimpulkan kotak pilih ini yang rusak. --}}
-                                    <div class="sw-bantu">
-                                        Angka di samping nama = berapa unit yang harganya sudah
-                                        didaftarkan, lalu rekam jejaknya di sewa kendaraan: berapa
-                                        kali dipakai dan untungnya berapa persen. Pesanan yang
-                                        batal tidak ikut dihitung.
-                                        Belum ada di daftar? Tambahkan dulu di
-                                        <a href="{{ route('admin.orcha.vendor-sewa') }}" wire:navigate>Vendor Sewa</a>.
+                                    {{-- Dipendekkan dari empat baris jadi dua, dan jadi pil.
+
+                                         Permintaan pemilik proyek: "di singkat tapi jelas dan
+                                         berikan span". Ketiga faktanya tetap ada — arti angka di
+                                         samping nama, bahwa pesanan batal tidak dihitung, dan ke
+                                         mana menambah vendor baru — yang hilang cuma kalimat
+                                         penjelasnya. Keterangan empat baris di bawah satu kotak
+                                         pilih lebih panjang daripada isi kotaknya sendiri, dan
+                                         yang panjang berhenti dibaca sejak pembacaan kedua. --}}
+                                    <div class="ob-ket">
+                                        <i class="bi bi-info-circle"></i>
+                                        <span>
+                                            Angka di samping nama = <strong>unit berharga</strong>,
+                                            lalu berapa kali dipakai dan untungnya — pesanan batal
+                                            tidak dihitung. Belum ada di daftar? Tambahkan dulu di
+                                            <a href="{{ route('admin.orcha.vendor-sewa') }}" wire:navigate>Vendor Sewa</a>.
+                                        </span>
                                     </div>
                                 </div>
 
@@ -1591,9 +1606,12 @@ Detail Sewa Kendaraan || lemon
                                     </div>
                                     {{-- Kosong dan nol dibedakan, dan bedanya disebut
                                          supaya admin tidak mengisi 0 untuk "belum tahu". --}}
-                                    <div class="sw-bantu">
-                                        Dikosongkan berarti <strong>belum dicatat</strong>; diisi 0 berarti
-                                        unitnya benar-benar gratis.
+                                    <div class="ob-ket">
+                                        <i class="bi bi-cash-coin"></i>
+                                        <span>
+                                            Kosong = <strong>belum dicatat</strong>. Nol = unitnya
+                                            memang gratis.
+                                        </span>
                                     </div>
                                 </div>
 
