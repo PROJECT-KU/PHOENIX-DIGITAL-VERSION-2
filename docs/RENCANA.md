@@ -5690,3 +5690,80 @@ batal tidak dihitung, dan ke mana menambah vendor baru.
 - Probe kotak: pil sejajar persis dengan isian di atasnya di kedua lebar
   (390px → kiri 54, lebar 281, sama dengan `<select>`-nya; 1280px → 373/409).
   PNG dilihat di 390 dan 1280.
+
+---
+
+## Surat tagihan sewa kendaraan — berkas yang tidak pernah ada — 25 Des 2026
+
+> "untuk sewa kendaraan untuk pdf tagihan belum ada" — pemilik proyek.
+
+Sewa sudah punya kwitansi sejak lama, tapi tidak punya surat tagihan. Admin
+yang perlu menagih karena itu mengirimkan **kwitansinya** — berkas yang
+kepalanya memang berbunyi "Estimasi biaya sewa" dan bercap "Belum Dibayar",
+tetapi yang menerimanya membaca JUDULNYA dan mengarsipkannya sebagai bukti
+setor untuk uang yang belum pernah masuk.
+
+| | Kwitansi sewa | Surat tagihan sewa (baru) |
+|---|---|---|
+| Menjawab | berapa biayanya, berapa yang sudah masuk | berapa yang harus ditransfer sekarang |
+| Angkanya | ditentukan keadaan pesanan | **dipilih admin** (dp / pelunasan / cicilan / sebagian) |
+| Jatuh tempo | — | ikut tercetak |
+
+### Separuhnya ternyata sudah ada
+
+Langkah "tahu dulu apa yang sudah ada" terbukti lagi: `TagihanPesanan` dan
+`RencanaAngsuran` di Orcha **sudah** melayani `PenyewaanKendaraan`, dan
+`config('orcha.pembayaran.pelunasan_sewa_kendaraan')` sudah menyimpan aturan
+tenggatnya. Yang dibangun cuma penyambungnya.
+
+- **Orcha** — `SuratTagihan::rakit()` menerima `PendaftaranOpenTrip|PenyewaanKendaraan`;
+  tiga bagian yang memang berbeda dipisah (`rincian()`, `tenggat()`,
+  `tenggatSewa()`). Endpoint `GET /penyewaan/{id}/tagihan` + rute.
+- **lemon** — `OrchaEksporController::tagihanSewa()`, rute
+  `admin.orcha.penyewaan.tagihan`, tombol di bilah perbuatan detail sewa dan
+  di kaki borang halaman Bantu bayar.
+
+### Tiga hal yang hampir salah
+
+1. **Dua hitungan sisa hidup berdampingan, dan bedanya disengaja.** `tagihan`
+   dari Orcha hanya menghitung uang yang sudah DITERIMA (supaya status pesanan
+   tidak bisa dimajukan oleh gambar yang belum diperiksa); surat tagihan ikut
+   memperhitungkan bukti yang MASIH MENUNGGU dicek (menagih ulang orang yang
+   buktinya baru masuk satu jam lalu membuatnya membayar dua kali). Tombol yang
+   memakai hitungan pertama terbit untuk sewa yang Orcha pasti tolak dengan 422.
+   Syaratnya kini mengurangi `menunggu_dicek.nominal` di **dua** tempat.
+2. **"cicilan" di lemon, "angsuran" di Orcha.** Dikirim mentah, jawabannya 422
+   "jenis tagihan tidak sah" — dan admin membaca itu sebagai berkasnya yang
+   rusak. Diterjemahkan di `parameterSuratTagihan()`; nama pilnya TIDAK diubah,
+   karena itu menyentuh dua layar yang tidak dikeluhkan beserta ujinya.
+3. **Tenggat sewa bukan H-5.** Pelunasan sewa jatuh tempo *saat unit
+   diserahkan*, dan tenggat uang mukanya tidak boleh melewati jam unit itu
+   diambil — sewa untuk besok pagi yang suratnya menagih "paling lambat lusa"
+   membuat penyewa menjadwalkan transfernya sesudah ia mengambil kunci.
+
+### Terukur
+
+- Orcha: `SuratTagihanSewaTest` 18/18, suite penuh **2574/2574**, pint PASS.
+  Lima mutasi semuanya **MERAH** (cabang sewa pada tenggat dicabut, batas DP
+  dilonggarkan, "segera" diganti tanggal, rincian sewa memakai baris trip,
+  penolakannya kembali menyebut Pendaftaran).
+- lemon: `OrchaSuratTagihanSewaTest` 14/14, suite **4328 lulus / 7 merah**
+  (tujuhnya `Auth\*`, patokan merah yang sudah ada), pint PASS 1053 berkas.
+  Tujuh mutasi semuanya **MERAH** — yang kelima baru merah SESUDAH penjaga
+  kedua ditambahkan: syaratnya dihitung di dua tempat yang tidak saling
+  melihat, dan mencabut pengurangnya dari komponen Bantu bayar sempat lolos
+  seluruh berkas uji.
+- Tampilan: `sewa-detail-bayar`, `sewa-bantu-transfer`, `sewa-bantu-bayar`
+  × 390/768/1280 → **9 BERSIH, 0 TIDAK SAH**. Bilah perbuatan kini enam tombol
+  genap (dua baris × tiga, seragam 277/213/140px) — tidak ada lubang. PNG
+  dilihat di 390 dan 1280.
+
+### Utang yang ditinggalkan
+
+```
+[RINGAN] surat tagihan sewa belum bisa dikirim lewat WhatsApp sebagai lampiran
+  Munculkan: buka Bantu bayar sewa, tekan "Surat tagihan (PDF)"
+  Terjadi:   berkasnya terunduh ke komputer admin, lalu dilampirkan manual
+  Seharusnya: — (belum diputuskan; jalur yang sama di pendaftaran juga begitu)
+  Rugi:      cuma satu langkah tambahan; tidak ada angka yang salah
+```

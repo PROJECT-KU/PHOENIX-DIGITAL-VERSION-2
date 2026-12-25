@@ -469,6 +469,59 @@ class OrchaSewaBantuBayar extends Component
     }
 
     /**
+     * Parameter surat tagihan untuk jenis dan nominal yang SEDANG dipilih.
+     *
+     * Inilah yang membuat dua berkas tidak pernah menagih dua angka: tautan
+     * WhatsApp dan surat tagihan lahir dari pilihan yang sama di layar yang
+     * sama. Tanpa ini, admin yang baru memilih "sebagian Rp 500.000" tetap
+     * mengunduh surat bernominal uang muka — dan penyewa mentransfer angka
+     * yang tidak pernah dijanjikan.
+     *
+     * Satu penerjemahan yang tidak boleh dilewatkan: layar sewa menamai
+     * pilihannya 'cicilan', Orcha menamainya 'angsuran'. Keduanya sudah
+     * dipakai dan tidak diseragamkan di sini — mengganti nama pil berarti
+     * menyentuh uji JS dan dua layar yang tidak dikeluhkan. Yang dikirim
+     * mentah membuat Orcha menolaknya dengan 422 "jenis tagihan tidak
+     * sah", dan admin membaca itu sebagai berkasnya yang rusak.
+     *
+     * @return array<string, int|string>
+     */
+    public function parameterSuratTagihan(): array
+    {
+        $jenis = $this->tautanJenis === 'cicilan' ? 'angsuran' : $this->tautanJenis;
+
+        return array_filter([
+            'jenis' => $jenis,
+            'nominal' => $jenis === 'sebagian' ? $this->angkaDari($this->tautanNominal) : 0,
+        ]);
+    }
+
+    /**
+     * Apakah masih ada yang bisa ditagih lewat surat.
+     *
+     * Hitungannya SAMA DENGAN YANG MENOLAK DI ORCHA, bukan diperkirakan:
+     * `tagihan` hanya menghitung uang yang sudah diterima, sementara surat
+     * tagihan ikut memperhitungkan bukti yang masih menunggu dicek — orang
+     * yang buktinya baru masuk satu jam lalu tidak boleh ditagih lagi.
+     *
+     * Tombol yang pasti gagal lebih buruk daripada tombol yang tidak ada:
+     * yang menekannya menyimpulkan berkasnya rusak, bukan bahwa uangnya
+     * sudah masuk.
+     */
+    public function bisaBuatSuratTagihan(): bool
+    {
+        $tagihan = $this->data['tagihan'] ?? [];
+
+        if ($tagihan === [] || ($this->data['status'] ?? '') === 'batal') {
+            return false;
+        }
+
+        $menunggu = (int) data_get($this->data, 'menunggu_dicek.nominal', 0);
+
+        return max(0, (int) ($tagihan['sisa'] ?? 0) - $menunggu) > 0;
+    }
+
+    /**
      * Pesan siap kirim berisi rekeningnya.
      *
      * Disusun di sini, bukan diketik admin — alasan yang sama dengan di

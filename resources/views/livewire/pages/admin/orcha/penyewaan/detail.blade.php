@@ -1245,6 +1245,33 @@ Detail Sewa Kendaraan || lemon
                  Bilah, bukan kartu berjudul: padding rendah, tanpa kepala,
                  isinya perbuatan saja. Kartu berjudul memberi sederet tombol
                  bobot yang sama dengan kartu yang berisi angka. --}}
+            {{-- Apakah masih ada yang bisa ditagih — dan angkanya DIHITUNG
+                 SAMA DENGAN YANG MENOLAK DI ORCHA, bukan diperkirakan.
+
+                 Dua hitungan berbeda hidup di satu layar ini, dan bedanya
+                 disengaja: `tagihan` dari Orcha hanya menghitung uang yang
+                 sudah DITERIMA (supaya status pesanan tidak bisa dimajukan
+                 oleh gambar yang belum diperiksa siapa pun), sementara surat
+                 tagihan ikut memperhitungkan bukti yang MASIH MENUNGGU dicek
+                 — menagih ulang orang yang buktinya baru masuk satu jam lalu
+                 membuatnya membayar dua kali.
+
+                 Kalau tombol ini memakai hitungan yang pertama, sewa yang
+                 bukti pelunasannya belum sempat dicek akan memunculkan tombol
+                 yang PASTI gagal dengan 422. Tombol yang pasti gagal lebih
+                 buruk daripada tombol yang tidak ada: yang menekannya
+                 menyimpulkan berkasnya rusak, bukan bahwa uangnya sudah
+                 masuk. --}}
+            @php
+                $tagihanSuratSewa = $sewa['tagihan'] ?? [];
+                $menungguSuratSewa = (int) data_get($sewa, 'menunggu_dicek.nominal', 0);
+                $sisaSuratSewa = max(0, (int) ($tagihanSuratSewa['sisa'] ?? 0) - $menungguSuratSewa);
+
+                $bisaDitagih = ($sewa['status'] ?? '') !== 'batal'
+                    && $tagihanSuratSewa !== []
+                    && $sisaSuratSewa > 0;
+            @endphp
+
             <div class="dsb-kartu orcha-bilah sw-bilah">
                 <div class="orcha-bilah-isi">
                     <a href="{{ route('admin.orcha.penyewaan') }}" wire:navigate
@@ -1298,6 +1325,33 @@ Detail Sewa Kendaraan || lemon
                         <i class="bi bi-receipt"></i>
                         <span>{{ $sewa['dikembalikan_pada'] ? 'Nota Akhir' : 'Kwitansi' }}</span>
                     </a>
+
+                    {{-- Dua berkas untuk dua pertanyaan.
+
+                         Kwitansi di sebelahnya menjawab "berapa biayanya dan
+                         berapa yang sudah masuk"; yang ini menjawab "berapa
+                         yang harus saya transfer sekarang".
+
+                         Sampai 25 Des 2026 berkas ini tidak ada sama sekali
+                         untuk sewa, jadi admin yang perlu menagih mengirimkan
+                         kwitansinya — berkas yang kepalanya memang berbunyi
+                         "Estimasi biaya sewa" dan bercap "Belum Dibayar",
+                         tetapi yang menerimanya membaca JUDULNYA dan
+                         mengarsipkannya sebagai bukti setor.
+
+                         Tanpa parameter di sini: yang ditagih adalah yang
+                         Orcha sarankan sendiri. Yang mau menagih angka
+                         tertentu memakai tombol di halaman Bantu bayar,
+                         tempat angkanya sudah dipilih. --}}
+                    @if ($bisaDitagih)
+                        <a href="{{ route('admin.orcha.penyewaan.tagihan', $penyewaanId) }}"
+                            class="dsb-tombol is-lembut" style="--ikon: #b45309"
+                            title="Surat tagihan: yang masih harus dibayar">
+                            <i class="bi bi-file-earmark-text"></i>
+                            <span class="sw-kata-panjang">Surat Tagihan</span>
+                            <span class="sw-kata-pendek">Tagihan</span>
+                        </a>
+                    @endif
 
                     {{-- Jalan ke jejak pesanan INI, bukan ke seluruh jejak:
                          kodenya dibawa di alamat, jadi yang terbuka sudah

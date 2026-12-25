@@ -783,6 +783,9 @@ Route::middleware('permission:akses_orcha')->group(function () {
         ->name('admin.orcha.penyewaan.bantu-bayar');
     Route::get('/admin/orcha/penyewaan/{penyewaan}/serah-terima', OrchaSerahTerimaForm::class)->name('admin.orcha.penyewaan.serah-terima');
     Route::get('/admin/orcha/penyewaan/{penyewaan}/kwitansi', [OrchaEksporController::class, 'kwitansiSewa'])->name('admin.orcha.penyewaan.kwitansi');
+    // Surat tagihan sewa: pasangan kwitansi di atas, bukan penggantinya.
+    // ?jenis=dp|pelunasan|angsuran|sebagian (&nominal= untuk 'sebagian').
+    Route::get('/admin/orcha/penyewaan/{penyewaan}/tagihan', [OrchaEksporController::class, 'tagihanSewa'])->name('admin.orcha.penyewaan.tagihan');
     Route::get('/admin/orcha/pembayaran', OrchaPembayaranList::class)->name('admin.orcha.pembayaran');
     Route::get('/admin/orcha/pembayaran/{pembayaran}/cek', OrchaPembayaranCek::class)->name('admin.orcha.pembayaran.cek');
     Route::get('/admin/orcha/pembatalan', OrchaPembatalanList::class)->name('admin.orcha.pembatalan');

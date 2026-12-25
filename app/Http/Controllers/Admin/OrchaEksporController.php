@@ -419,6 +419,30 @@ class OrchaEksporController extends Controller
     }
 
     /**
+     * Surat tagihan sewa — pasangan kwitansi sewa di atas, bukan penggantinya.
+     *
+     * Kwitansi sewa menjawab "berapa biayanya dan berapa yang sudah masuk".
+     * Yang ini menjawab "berapa yang harus saya transfer sekarang", dan
+     * angkanya dipilih admin di layarnya.
+     *
+     * Sampai 25 Des 2026 berkas ini tidak ada, jadi admin yang perlu menagih
+     * sewa mengirimkan kwitansinya — berkas yang judulnya terbaca sebagai
+     * bukti pembayaran untuk uang yang belum masuk.
+     *
+     * Hanya dua parameter yang diteruskan, sama seperti tagihan pendaftaran.
+     * Meneruskan seluruh query membuat parameter karangan dari URL sampai ke
+     * Orcha, dan yang ditagihkan ke pelanggan tidak boleh bisa disetir dari
+     * bilah alamat lebih jauh daripada yang memang disediakan layarnya.
+     */
+    public function tagihanSewa(Request $request, int $penyewaan)
+    {
+        return $this->teruskanBerkas("/penyewaan/{$penyewaan}/tagihan", array_filter([
+            'jenis' => $request->string('jenis')->toString(),
+            'nominal' => $request->integer('nominal') ?: '',
+        ], fn ($nilai) => $nilai !== '' && $nilai !== null));
+    }
+
+    /**
      * PDF RAB: penawaran untuk pelanggan, atau internal berisi modal & margin.
      * Jenis lain dianggap penawaran — salah ketik tidak boleh jatuh ke berkas
      * yang memuat modal.

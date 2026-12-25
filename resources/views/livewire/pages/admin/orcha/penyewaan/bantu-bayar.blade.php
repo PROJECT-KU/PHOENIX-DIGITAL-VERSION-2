@@ -66,6 +66,16 @@ Bantu Bayar Sewa || lemon
             font-size: .95rem; font-weight: 800; font-variant-numeric: tabular-nums;
             overflow-wrap: anywhere;
         }
+        /* Kalimat dan tombolnya sebaris, tombol di kanan. Tanpa ini kaki
+           kartu punya kalimat selebar penuh lalu tombol menggantung
+           sendirian di bawahnya — sisa putih di kanan kalimat persis
+           selebar tombol yang baru saja dipindahkan ke bawahnya. */
+        .sw-bantu-halaman .sw-kaki-borang {
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 14px; flex-wrap: wrap;
+        }
+        .sw-bantu-halaman .sw-kaki-borang > .sw-kaki-ket { flex: 1 1 18rem; min-width: 0; }
+
         @media (max-width: 575.98px) {
             .sw-bantu-halaman .sw-kaki-aksi { width: 100%; margin-left: 0; }
             .sw-bantu-halaman .sw-kaki-aksi > .dsb-tombol { flex: 1 1 auto; justify-content: center; }
@@ -524,6 +534,35 @@ Bantu Bayar Sewa || lemon
                             halaman ini juga.
                         @endif
                     </p>
+
+                    {{-- Satu tombol, dan ia TIDAK membalik keputusan di atas.
+
+                         Yang dibuang dari kaki ini dulu adalah jalan pulang
+                         yang kedua — tombol yang menuju tempat yang sama
+                         dengan tombol di kepala, jadi ia tidak menambah satu
+                         pilihan pun. Yang ini menambah berkas yang sebelumnya
+                         tidak ada di mana pun: penyewa yang menagih lewat
+                         kantornya butuh lembar yang bisa dilampirkan ke
+                         pengajuan, dan sampai 25 Des 2026 yang terkirim untuk
+                         keperluan itu adalah KWITANSI — berkas yang judulnya
+                         mengaku bukti pembayaran untuk uang yang belum masuk.
+
+                         Jenis dan nominal yang sedang dipilih IKUT, supaya
+                         tautan WhatsApp dan surat ini tidak pernah menagih dua
+                         angka yang berbeda.
+
+                         Tautan biasa, bukan wire:click: berkasnya diunduh, dan
+                         Livewire tidak mengunduh. --}}
+                    @if ($this->bisaBuatSuratTagihan())
+                        <div class="sw-kaki-aksi">
+                            <a href="{{ route('admin.orcha.penyewaan.tagihan',
+                                    [$penyewaanId, ...$this->parameterSuratTagihan()]) }}"
+                                target="_blank" rel="noopener" class="dsb-tombol is-lembut"
+                                style="--ikon: #b45309">
+                                <i class="bi bi-file-earmark-text"></i><span>Surat tagihan (PDF)</span>
+                            </a>
+                        </div>
+                    @endif
                 </div>
             </div>
         </div>
