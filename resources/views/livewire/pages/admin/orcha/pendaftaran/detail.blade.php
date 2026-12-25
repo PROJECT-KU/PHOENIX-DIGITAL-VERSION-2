@@ -2189,7 +2189,17 @@ Detail Pendaftaran || lemon
                                     ? $pendaftaran['jumlah_peserta'].' orang · '.$pendaftaran['peserta_dibayar'].' ditagih'
                                     : $pendaftaran['jumlah_peserta'].' orang', '', 'bi-people'],
                             ] as [$label, $nilai, $kelas, $ikon])
-                                <div class="col-6 col-lg-3">
+                                {{-- col-12 di bawah 576px, BUKAN col-6.
+
+                                     Dua kartu sebaris di 390px menyisakan 107px
+                                     untuk angkanya, dan "Rp 10.000.000" pecah
+                                     jadi dua baris di situ — terukur. Pembaca
+                                     angka uang yang pecah baris menduga ada
+                                     digit yang hilang. Kartunya jadi satu baris
+                                     mendatar di lebar itu (lihat .orcha-ringkas
+                                     di partials/gaya), jadi selebar penuh tidak
+                                     berarti halamannya memanjang dua kali. --}}
+                                <div class="col-12 col-sm-6 col-lg-3">
                                     <div class="orcha-ringkas {{ $kelas }}">
                                         <div class="orcha-label-kecil">
                                             <i class="bi {{ $ikon }}"></i> {{ $label }}

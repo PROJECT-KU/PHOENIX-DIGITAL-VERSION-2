@@ -987,6 +987,66 @@
     .orcha-ringkas.sisa .angka { color: #b45309; }
     .orcha-ringkas.lunas .angka { color: #047857; }
 
+    /* ===== Angka uang TIDAK boleh pecah dua baris di ponsel =====
+
+       Terukur pada pratinjau rincian pendaftaran di 390px: "Rp 8.000.000" dan
+       "Rp 10.000.000" tergambar DUA baris — "Rp" sendirian di atas, angkanya
+       di bawah. Kotak isinya cuma 95px sementara angka 1,28rem berbobot 800
+       butuh sekitar 150px.
+
+       Kenapa ini bukan sekadar kurang rapi: pembaca angka uang yang pecah
+       baris menduga ada digit yang hilang, lalu memakai dugaannya untuk
+       memutuskan. Pada kartu bernama "Total tagihan" dugaan itu mahal.
+
+       Mengecilkan angkanya saja TIDAK cukup, dan itu diukur: pada .9375rem
+       dengan padding .75rem, "Rp 8.000.000" muat tetapi "Rp 10.000.000"
+       masih pecah — kotaknya 107px. Supaya 14 karakter ("Rp 100.000.000")
+       muat, angkanya harus turun ke sekitar 0,8rem, dan angka utama kartu
+       yang lebih kecil daripada labelnya sendiri bukan perbaikan.
+
+       Jadi yang berubah SUSUNANNYA: di bawah 576px kartunya jadi satu baris
+       mendatar — label di kiri, angka di kanan — dan kolomnya selebar penuh.
+       Angkanya mendapat sisa lebar seluruh layar, bukan separuh kartu.
+       Tingginya pun tidak membengkak: empat kartu satu-baris memakan ruang
+       tegak yang sebanding dengan dua baris kartu bertumpuk.
+
+       Kolom selebar penuhnya ditulis di markah (col-12 col-sm-6 col-lg-3),
+       bukan di sini: lebar kolom milik kisi Bootstrap, dan menimpanya dari
+       CSS membuat dua tempat menentukan satu hal.
+
+       Catatan: tiga layar lain (serah terima, armada, destinasi) menyiasati
+       hal yang sama dengan font-size di gaya baris masing-masing — tiga
+       angka berbeda untuk satu persoalan. Gaya baris menang atas aturan ini,
+       jadi angkanya tidak berubah; susunan mendatarnya tetap menolong karena
+       memberi angka itu lebar yang jauh lebih besar. Dicatat di RENCANA. */
+    @media (max-width: 575.98px) {
+        /* HANYA kartu yang isinya benar-benar label + satu angka.
+
+           Dicoba lebih dulu tanpa saringan ini, dan itu salah: lembar serah
+           terima punya kartu .orcha-ringkas yang di dalamnya ada label, angka,
+           DAN satu blok rincian tagihan. Dijadikan baris mendatar, labelnya
+           "TOTAL TAGIHAN PENYEWA" pecah tiga baris sementara rinciannya
+           terjepit — lebih buruk daripada sebelum diperbaiki. Ketahuan dari
+           PNG; ketujuh angka melaporkan BERSIH untuk bentuk itu juga.
+
+           :has() di sini bukan kepintaran yang tidak perlu: yang membedakan
+           kedua kartu memang JUMLAH DAN URUTAN isinya, dan menambahkan kelas
+           penanda di tiap markah berarti kartu baru yang lupa menulisnya akan
+           diam-diam kembali ke bentuk yang pecah. */
+        .orcha-ringkas:has(> .orcha-label-kecil + .angka:last-child) {
+            display: flex; align-items: baseline; justify-content: space-between;
+            gap: 10px; padding: .7rem .85rem;
+        }
+        /* Labelnya tidak boleh ikut menyusut sampai namanya terpotong, dan
+           angkanya tidak boleh terdesak: label mengalah lebih dulu. */
+        .orcha-ringkas:has(> .orcha-label-kecil + .angka:last-child) > .orcha-label-kecil {
+            min-width: 0; margin-bottom: 0;
+        }
+        .orcha-ringkas:has(> .orcha-label-kecil + .angka:last-child) > .angka {
+            font-size: 1.0625rem; text-align: right; white-space: nowrap;
+        }
+    }
+
     /* ---- palang kemajuan pembayaran ---- */
     .orcha-palang {
         height: 9px;

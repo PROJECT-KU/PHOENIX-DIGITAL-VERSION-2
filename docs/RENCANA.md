@@ -5571,3 +5571,76 @@ mengutip judul kartu, lalu yang mengutip kalimat yang diuji).
   partialnya benar-benar menggambar isian berkas). @include ke partial yang
   tidak menggambar apa-apa sama saja dengan medan yang tidak pernah ada, dan
   itu persis cacat yang melahirkan uji itu.
+
+## Angka uang yang pecah dua baris di kartu Ringkasan Uang — dikerjakan (25 Desember 2026)
+
+Dicatat sebagai `[RINGAN]` saat pratinjau pertama halaman rincian lahir, lalu
+dikerjakan sekarang. Bukan sekadar kurang rapi: pembaca angka uang yang pecah
+baris menduga ada digit yang hilang, lalu memakai dugaannya untuk memutuskan.
+Pada kartu bernama **"Total tagihan"** dugaan itu mahal.
+
+Terukur dengan `Range::getClientRects()` di 390px — dua kotak untuk satu teks:
+
+```
+sebelum : Rp 8.000.000  → 2 baris (kotak 95px)
+          Rp 10.000.000 → 2 baris (kotak 95px)
+sesudah : tidak ada satu pun angka uang yang pecah ( [] )
+```
+
+### Mengecilkan angkanya saja tidak cukup — dan itu diukur, bukan dikira
+
+Percobaan pertama: `padding .75rem` + `font-size .9375rem` (angka yang
+disarankan patokan responsif). Hasilnya **"Rp 8.000.000" muat, "Rp 10.000.000"
+masih pecah** — kotaknya naik dari 95 ke 107px, masih kurang. Supaya 14
+karakter (`Rp 100.000.000`, nominal study tour besar) muat, angkanya harus
+turun ke sekitar 0,8rem — dan angka utama kartu yang lebih kecil daripada
+labelnya sendiri bukan perbaikan.
+
+Jadi yang berubah **susunannya**: di bawah 576px kolomnya selebar penuh
+(`col-12 col-sm-6 col-lg-3`) dan kartunya jadi satu baris mendatar — label di
+kiri, angka di kanan. Tingginya tidak membengkak: empat kartu satu-baris
+sebanding dengan dua baris kartu bertumpuk.
+
+### Aturan tanpa saringan merusak layar lain — ketahuan dari PNG
+
+Bentuk pertama memakai `.orcha-ringkas` telanjang di dalam `@media`. Lembar
+serah terima punya kartu `.orcha-ringkas` yang isinya label, angka, **dan**
+satu blok rincian tagihan; dijadikan baris mendatar, labelnya "TOTAL TAGIHAN
+PENYEWA" pecah tiga baris sementara rinciannya terjepit — lebih buruk daripada
+sebelum diperbaiki.
+
+**Ketujuh angka melaporkan BERSIH untuk bentuk rusak itu.** Yang menemukannya
+mata, pada PNG-nya. Saringannya sekarang
+`:has(> .orcha-label-kecil + .angka:last-child)` — yang membedakan kedua kartu
+memang jumlah dan urutan isinya, dan kelas penanda di tiap markah berarti kartu
+baru yang lupa menulisnya diam-diam kembali ke bentuk yang pecah.
+
+### Dua jebakan penjaga yang kena lagi di putaran ini
+
+1. **Komentar di `<style>` ikut terkirim sebagai isi halaman** — komentar yang
+   menyebut `col-12 col-sm-6 col-lg-3` membuat hitungannya 5, bukan 4.
+   Penjaganya menghitung bentuk `class="…"`. Kejadian **keempat** dalam dua hari.
+2. **`toContain('white-space: nowrap')` atas seluruh berkas LOLOS HAMPA** —
+   `gaya.blade.php` memuat `nowrap` di belasan tempat lain, jadi mutasi yang
+   mencabutnya dari aturan angkanya tetap hijau. Penjaganya kini mencocokkan
+   blok aturannya. Penjaga lolos hampa: kejadian **keenam**.
+
+### Utang yang ditinggalkan
+
+```
+[RINGAN] serah-terima/armada/destinasi — font-size angka ditulis di gaya baris
+  Munculkan: grep 'class="angka" style="font-size' di tiga berkas itu
+  Terjadi:   tiga angka berbeda (1,05rem / 1rem / —) untuk satu persoalan yang
+             sama, dan gaya baris menang atas aturan bersama
+  Seharusnya: satu aturan di .orcha-ringkas .angka, tanpa gaya baris
+  Rugi:      cuma kurang rapi; tidak ada angka yang salah
+```
+Tidak dikerjakan sekarang: mencabut gaya baris mengubah tampilan tiga layar
+yang tidak dikeluhkan, dan masing-masing butuh pengukurannya sendiri.
+
+### Terukur
+
+- `OrchaBayarManualTest` 22/22 · tiga mutasi semuanya MERAH (kolom kembali
+  dua-dua, saringan `:has` dicabut, `nowrap` dicabut).
+- `pendaftaran-lebih-bayar` + `sewa-serah` + `pendaftaran-riwayat` ×
+  390/768/1280 → **9 BERSIH, 0 TIDAK SAH**, PNG dilihat di 390 untuk keduanya.

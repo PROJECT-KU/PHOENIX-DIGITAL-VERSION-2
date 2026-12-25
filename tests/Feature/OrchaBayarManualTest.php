@@ -428,3 +428,89 @@ test('hitungannya dari sudah dikurangi total, dan tidak pernah negatif', functio
     expect($kurang->instance()->kelebihanBayar())->toBe(0);
     expect($kurang->instance()->kelebihanBayarTeks())->toBeNull();
 });
+
+/*
+ | ---------------------------------------------------------------------------
+ | Angka uang di kartu Ringkasan Uang tidak boleh pecah dua baris di ponsel
+ |
+ | Dicatat di RENCANA saat pratinjau PERTAMA halaman rincian lahir, lalu
+ | dikerjakan: pada 390px dua kartu sebaris menyisakan 107px untuk angkanya,
+ | dan "Rp 10.000.000" tergambar "Rp" di baris pertama lalu angkanya di baris
+ | kedua. Terukur dengan Range::getClientRects() — dua kotak untuk satu teks.
+ |
+ | Kenapa ini bukan sekadar kurang rapi: pembaca angka uang yang pecah baris
+ | menduga ada digit yang hilang, lalu memakai dugaannya untuk memutuskan.
+ | Pada kartu bernama "Total tagihan" dugaan itu mahal.
+ | ---------------------------------------------------------------------------
+ */
+
+test('kartu angka Ringkasan Uang selebar penuh di bawah 576px', function () {
+    /*
+     | Mengecilkan angkanya saja tidak cukup, dan itu diukur: pada .9375rem
+     | "Rp 8.000.000" muat tetapi "Rp 10.000.000" masih pecah. Supaya 14
+     | karakter muat, angkanya harus turun ke sekitar 0,8rem — angka utama
+     | kartu yang lebih kecil daripada labelnya sendiri bukan perbaikan.
+     */
+    $html = Livewire::actingAs(adminBayar())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->html();
+
+    /*
+     | Dihitung dengan awalan class="…", bukan kelasnya saja: komentar di blok
+     | <style> IKUT terkirim sebagai isi halaman, dan komentar yang menyebut
+     | nama kelasnya membuat hitungannya 5. Jebakan yang sama sudah empat kali
+     | memerahkan uji di repo ini dalam dua hari.
+     */
+    expect(substr_count($html, 'class="col-12 col-sm-6 col-lg-3"'))->toBe(4)
+        // Bentuk lamanya benar-benar pergi.
+        ->and($html)->not->toContain('class="col-6 col-lg-3"');
+});
+
+test('kartu angka jadi satu baris mendatar di ponsel — dan HANYA yang isinya dua', function () {
+    /*
+     | Selebar penuh saja akan membuat halaman memanjang; kartunya jadi satu
+     | baris mendatar (label kiri, angka kanan) supaya tinggi tegaknya
+     | sebanding dengan dua baris kartu bertumpuk.
+     |
+     | Saringan :has() BUKAN kepintaran yang tidak perlu. Dicoba lebih dulu
+     | tanpa saringan dan itu salah: lembar serah terima punya kartu
+     | .orcha-ringkas yang di dalamnya ada label, angka, DAN blok rincian
+     | tagihan. Dijadikan baris mendatar, labelnya "TOTAL TAGIHAN PENYEWA"
+     | pecah tiga baris sementara rinciannya terjepit — lebih buruk daripada
+     | sebelum diperbaiki. Ketahuan dari PNG; ketujuh angka melaporkan BERSIH
+     | untuk bentuk itu juga.
+     */
+    $gaya = file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/partials/gaya.blade.php'
+    ));
+
+    /*
+     | Aturannya ada, tersaring, DAN nowrap-nya benar-benar di dalam aturan
+     | itu.
+     |
+     | Bentuk pertama penjaga ini cuma toContain('white-space: nowrap') atas
+     | seluruh berkas — dan berkas ini memuat nowrap di belasan tempat lain,
+     | jadi ia LOLOS saat mutasi mencabut nowrap dari aturan angkanya.
+     | Penjaga yang menguji keberadaan teks di berkas sebesar ini hampir
+     | selalu lolos hampa; yang dicocokkan harus blok aturannya.
+     */
+    expect($gaya)->toContain('.orcha-ringkas:has(> .orcha-label-kecil + .angka:last-child)')
+        ->toMatch(
+            '/\.orcha-ringkas:has\(> \.orcha-label-kecil \+ \.angka:last-child\) > \.angka \{'
+            .'[^}]*white-space:\s*nowrap/s'
+        );
+
+    /*
+     | Dan saringannya BENAR-BENAR menyaring: di dalam blok <576px tidak boleh
+     | ada aturan .orcha-ringkas yang telanjang, karena aturan itulah yang
+     | memecah kartu lembar serah terima.
+     */
+    preg_match_all('/@media \(max-width: 575\.98px\) \{(.*?)\n    \}/s', $gaya, $blok);
+
+    expect($blok[1])->not->toBeEmpty();
+
+    foreach ($blok[1] as $isi) {
+        expect($isi)->not->toMatch('/(^|[\s,{}])\.orcha-ringkas\s*\{/');
+        expect($isi)->not->toMatch('/(^|[\s,{}])\.orcha-ringkas\s+\.angka\s*\{/');
+    }
+});
