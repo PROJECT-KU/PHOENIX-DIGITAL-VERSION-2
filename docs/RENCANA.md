@@ -5829,3 +5829,56 @@ GAYANYA — tangkapan hanya membuktikan satu panjang keterangan pada satu lebar.
   × 390/768/1280 → **6 BERSIH, 0 TIDAK SAH**. PNG dilihat di 390 dan 1280;
   pendaftaran ikut diukur justru untuk membuktikan ekstraksinya tidak menggeser
   apa pun di layar yang tidak dikeluhkan.
+
+## Blok keputusan layar Cek Bukti Pembayaran — tiga lubang yang lolos tujuh angka — 26 Des 2026
+
+Keluhan pemilik proyek, dengan tangkapan layar: *"perbaiki tampilan ini supaya
+rapi, menarik dan clean. pastikan tidak ada space kosong."*
+
+**Yang penting dicatat: ketiganya LOLOS dari tujuh angka.** Tangkapan sebelum
+perbaikan melaporkan `BERSIH` di 390, 768, dan 1280 — `wadahKosong` memeriksa
+wadah yang benar-benar KOSONG, sementara ini wadah yang berisi tetapi terlalu
+lapang. Yang menemukannya mata, pada PNG-nya. Alat ukurnya benar; cakupannya
+yang memang tidak sampai ke sini.
+
+| Lubang | Sebelum | Sesudah |
+|---|---|---|
+| Pemicu pratayang | kotak berbingkai selebar kartu berisi satu tautan pendek | pil yang seukuran tulisannya |
+| Baris pil keputusan | separuh kanannya kosong; pemicu di baris sendiri | pil di kiri, pemicu didorong ke kanan — satu baris |
+| Kaki kartu | empat tombol rata kiri, seperempat baris kosong di kanan | "Kembali" di kiri, tindakannya di kanan |
+
+Bingkai lipatan dipindah dari WADAHNYA ke RINGKASANNYA (`.ck-lipat > summary`
+jadi pil `border-radius: 999px`). Satu perubahan itu menutup lubang pertama dan
+sekaligus bingkai-dalam-bingkai: wadah berbingkai itu digambar 16px di dalam
+bingkai kartu yang baru saja digambar.
+
+### Yang dicoba, diukur, lalu dibatalkan
+
+Menyandingkan kabar email dengan deret tombol pada SATU baris. Terukur di 1280:
+kartunya **834px**, deret tombolnya sendiri **595px** — kabarnya tinggal 227px
+dan kalimatnya pecah empat baris. Lebar kepala bukan lebar kartunya. Kakinya
+tetap dua baris, masing-masing mengisi penuh.
+
+### Dua penjaga saya sendiri yang salah lebih dulu
+
+Keduanya merah karena alat ujinya, bukan karena layarnya — dan keduanya pola
+yang akan terulang:
+
+1. **`strpos($html, 'ck-putusan-baris')` menemukan ATURAN GAYANYA**, bukan
+   markahnya: nama kelas muncul lebih dulu di blok `<style>` halaman. Potongan
+   yang diambil dari situ berisi CSS. Dipotong dari `class="…"`.
+2. **`Http::fake()` yang dipanggil dua kali MENAMBAH pola, tidak mengganti**,
+   dan pola `'*'` yang terdaftar duluan menang. Penjaga "kedua jalur" lalu
+   membandingkan dua layar yang identik tanpa membuktikan apa pun. Datanya
+   dipindah ke `config('uji.ck')` dengan satu fake berbentuk closure.
+
+### Terukur
+
+- `OrchaCekKeputusanRapiTest` **4/4**; enam mutasi MERAH — M3 baru merah
+  sesudah polanya diperketat: `class="ck-putusan-baris[^"]*"` masih cocok
+  dengan `ck-putusan-bariss`, jadi mengganti nama kelasnya (yang mematikan
+  SELURUH aturan gayanya) sempat lolos.
+- Tangkapan baru `PratinjauPembayaranCekTest`: `pembayaran-cek-doku`,
+  `pembayaran-cek-pesan`, `pembayaran-cek-transfer` × 390/768/1280 →
+  **9 BERSIH, 0 TIDAK SAH**. PNG dilihat di 390 dan 1280 pada kedua jalur.
+- Suite **4342 lulus / 7 merah** (ketujuhnya `Auth\*`), pint PASS 1056 berkas.

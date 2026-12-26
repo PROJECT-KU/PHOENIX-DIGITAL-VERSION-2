@@ -133,7 +133,21 @@ Cek Bukti Pembayaran || lemon
         .ck-beres-judul { margin: 0 0 3px; font-weight: 800; color: #14532d; font-size: .92rem; }
         .ck-beres-isi { margin: 0; font-size: .82rem; color: #3f6212; }
 
-        /* ===== Keputusan ===== */
+        /* ===== Keputusan =====
+
+           Pil keputusan dan pemicu pratayang berbagi SATU baris, pemicunya
+           didorong ke kanan. Sebelumnya pemicunya berdiri di barisnya sendiri
+           dan separuh kanan baris pil ikut kosong — dua baris setengah terisi
+           di tempat satu baris penuh. Saat dibuka, pemicunya mengambil baris
+           sendiri supaya pesannya terbaca selebar kartu. */
+        .ck-putusan-baris { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 9px; }
+        .ck-putusan-baris > .ck-lipat { margin-left: auto; }
+        .ck-putusan-baris > .ck-lipat[open] { flex: 1 1 100%; margin-left: 0; }
+        @media (max-width: 767.98px) {
+            /* Didorong ke kanan pada baris yang MEMBUNGKUS cuma membuatnya
+               terapung sendirian jauh dari pilnya. */
+            .ck-putusan-baris > .ck-lipat { margin-left: 0; }
+        }
         .ck-putusan { display: flex; flex-wrap: wrap; gap: 9px; }
         .ck-putusan label { margin: 0; cursor: pointer; }
         .ck-putusan input { position: absolute; opacity: 0; pointer-events: none; }
@@ -153,12 +167,29 @@ Cek Bukti Pembayaran || lemon
         .ck-pilih-diterima input:checked + span { background: #f0fdf4; border-color: #86efac; color: #15803d; }
         .ck-pilih-ditolak input:checked + span { background: #fef2f2; border-color: #fca5a5; color: #b91c1c; }
 
-        /* ===== Pratayang pesan & bagian lanjutan ===== */
-        .ck-lipat { border: 1px solid var(--dsb-tepi, #e9edf3); border-radius: 12px; padding: 11px 14px; background: #fff; }
+        /* ===== Pratayang pesan & bagian lanjutan =====
+
+           Kotaknya ada di RINGKASANNYA, bukan di wadahnya. Sampai 26 Des 2026
+           terbalik: wadahnya berbingkai selebar kartu, jadi "Lihat pesan yang
+           akan dikirim" tergambar sebagai kotak 1.100px berisi satu tautan
+           pendek — lubang terbesar di layar ini, dan bingkai kedua di dalam
+           bingkai kartu yang baru saja digambar 16px di luarnya.
+
+           Tujuh angka TIDAK menangkapnya: wadahnya memang berisi, cuma
+           kebanyakan ruang. Yang menemukannya mata, pada PNG-nya. */
+        .ck-lipat { border: 0; padding: 0; background: transparent; }
         .ck-lipat > summary {
             cursor: pointer; list-style: none; font-size: .82rem; font-weight: 700; color: #6d28d9;
             display: inline-flex; align-items: center; gap: 7px;
+            border: 1px solid var(--dsb-tepi, #e9edf3); border-radius: 999px;
+            padding: 8px 15px; background: #fff;
+            transition: background .15s ease, border-color .15s ease;
         }
+        .ck-lipat[open] > summary { background: #f5f3ff; border-color: #ddd6fe; }
+        @media (hover: hover) and (pointer: fine) {
+            .ck-lipat > summary:hover { background: #faf5ff; border-color: #ddd6fe; }
+        }
+        .ck-lipat > summary:focus-visible { outline: 2px solid #7c3aed; outline-offset: 2px; }
         .ck-lipat > summary::-webkit-details-marker { display: none; }
         .ck-lipat pre {
             margin: 11px 0 9px; padding: 11px 13px; background: #f8fafc;
@@ -181,7 +212,21 @@ Cek Bukti Pembayaran || lemon
             border: 1px solid #bae6fd; background: #f0f9ff; border-radius: 12px;
             padding: 10px 13px; font-size: .82rem; color: #075985;
         }
+        .ck-kaki { display: flex; flex-direction: column; gap: 12px; }
         .ck-tombol-deret { display: flex; flex-wrap: wrap; gap: 9px; }
+        /* "Kembali" di ujung kiri, tindakannya di ujung kanan — deretnya
+           mengisi lebar kartu alih-alih berhenti di tengah dan meninggalkan
+           seperempat baris kosong di kanan.
+
+           Menyandingkan kabar email dengan deret ini pada SATU baris sudah
+           dicoba dan diukur: di 1280 kartunya 834px sementara deret tombolnya
+           sendiri 595px, jadi kabarnya tinggal 227px dan kalimatnya pecah
+           empat baris. Yang muat di kepala belum tentu muat di kartunya.
+
+           Jaraknya di sini BUKAN lubang: ia memisahkan jalan keluar dari
+           tindakan yang menyimpan, dan itu urutan yang sama dengan kaki
+           borang Bantu bayar. */
+        .ck-tombol-deret > :first-child { margin-right: auto; }
         /* Tombolnya melebar merata di ponsel: empat tombol selebar isinya
            masing-masing membentuk tangga yang tepi kanannya tidak pernah rata.
 
@@ -664,7 +709,8 @@ Cek Bukti Pembayaran || lemon
                          turun. Menerima dan menolak adalah dua tindakan yang
                          berbeda akibatnya, jadi keduanya pantas terlihat
                          sekaligus — bukan bersembunyi di balik satu klik. --}}
-                    <div class="ck-putusan mt-2">
+                    <div class="ck-putusan-baris mt-2">
+                    <div class="ck-putusan">
                         @foreach ($pilihanStatus as $kunci => $label)
                             <label class="ck-pilih-{{ $kunci }}">
                                 {{-- @checked ditulis sendiri: tanpa itu tidak ada
@@ -694,7 +740,7 @@ Cek Bukti Pembayaran || lemon
                          keliru bukan penyusunan pesannya melainkan cara aplikasi
                          WhatsApp membaca tautan — dan tombol Salin di bawah
                          adalah jalan keluarnya. --}}
-                    <details class="ck-lipat mt-3">
+                    <details class="ck-lipat">
                         <summary><i class="bi bi-eye"></i> Lihat pesan yang akan dikirim</summary>
                         {{-- Isinya diisi skrip perakit emoji. Cadangannya teks
                              tanpa emoji, supaya kotak ini tidak pernah kosong
@@ -706,6 +752,7 @@ Cek Bukti Pembayaran || lemon
                             <strong>Salin Pesan</strong> lalu tempel (⌘V) di sana.
                         </p>
                     </details>
+                    </div>
 
                     <div class="dsb-medan mt-3">
                         {{-- Labelnya HARUS menyebut siapa yang membacanya, dan
@@ -761,7 +808,8 @@ Cek Bukti Pembayaran || lemon
                         {{-- Disebutkan sebelum tombolnya ditekan, bukan sesudah:
                              yang menerima email adalah pelanggan, dan email tidak
                              bisa ditarik. --}}
-                        <div class="ck-kabar mb-3">
+                        <div class="ck-kaki">
+                        <div class="ck-kabar">
                             <i class="bi bi-envelope"></i>
                             <span>
                                 @if ($lewatGerbang)
@@ -848,6 +896,7 @@ Cek Bukti Pembayaran || lemon
                                     <span class="dsb-putar is-kecil" aria-hidden="true"></span> Menyimpan…
                                 </span>
                             </button>
+                        </div>
                         </div>
                     </div>
                 </div>
