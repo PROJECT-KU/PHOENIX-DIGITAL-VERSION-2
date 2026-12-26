@@ -5767,3 +5767,65 @@ tenggatnya. Yang dibangun cuma penyambungnya.
   Seharusnya: — (belum diputuskan; jalur yang sama di pendaftaran juga begitu)
   Rugi:      cuma satu langkah tambahan; tidak ada angka yang salah
 ```
+
+## Bukti pembayaran sewa ikut terekap — satu kartu, satu partial — 26 Des 2026
+
+Permintaan pemilik proyek: *"untuk sewa kendaraan saat pembayaran di bantu admin
+maka pembayaran transfer maupun doku tetap masuk ke tabs bukti pembayaran supaya
+ter rekap semua nya seperti pendaftaran trip."*
+
+**Datanya sudah ada sejak lama, jalannya yang tidak ada.** Transfer yang dicatat
+admin (`catatManualSewa` → `catatPembayaranManual`) dan pembayaran DOKU
+(`TerimaNotifikasiDoku`) sama-sama melahirkan baris `KonfirmasiPembayaran`, dan
+halaman `/pembayaran` sudah memuat keduanya. Yang hilang: kunci `pembayaran` di
+`show()` penyewaan, dan kartunya di layar detail. Sewa hanya punya rekap per
+JENIS ("DP Rp 150.000") — dan itu tidak menjawab *transfer yang mana* saat
+penyewa bilang sudah membayar dua kali.
+
+| Lapisan | Berkas | Yang berubah |
+|---|---|---|
+| Orcha | `app/Support/BarisPembayaran.php` | **baru** — satu perakit baris bukti |
+| Orcha | `OpenTrip/PendaftaranController::show()` | blok inline ±50 baris → `BarisPembayaran::untuk()` |
+| Orcha | `SewaKendaraan/PenyewaanController::show()` | `$data['pembayaran']` ditambahkan |
+| lemon | `partials/uang-masuk.blade.php` | **baru** — kartu diekstrak dari detail pendaftaran |
+| lemon | `pendaftaran/detail.blade.php` | 275 baris + 3 blok gaya → satu `@include` |
+| lemon | `penyewaan/detail.blade.php` | `@include` yang sama, di tab Uang |
+
+### Kenapa diekstrak, bukan disalin
+
+Komentar yang sudah ada di `PendaftaranController` menyebut sendiri sebabnya:
+*"Ini kali KEDUA endpoint ini tertinggal dari `PembayaranResource` untuk kolom
+yang sama — pertama 'kanal', sekarang 'bukti'."* Bentuk barisnya sudah pernah
+menyimpang dua kali di dua tempat yang tidak saling melihat. Kartunya pun sudah
+melewati belasan putaran koreksi; salinan kedua tidak akan ikut melewatinya.
+Karena itu `BarisPembayaran::untuk()` di Orcha dan satu partial di lemon —
+dan penjaganya menuntut KEDUA controller memanggil perakit yang sama, serta
+KEDUA layar memakai `@include`, bukan markah sendiri.
+
+### Satu cacat yang ditemukan potret, bukan dugaan
+
+```
+[RINGAN] partials/uang-masuk.blade.php — nominal di kaki kartu pecah dua baris
+  Munculkan: pratinjau sewa-uang-masuk @390, lihat PNG-nya
+  Terjadi:   kode unik tergambar "Rp" di baris satu dan "889" di baris dua
+  Seharusnya: satu baris; angka uang yang pecah dibaca sebagai dua angka
+  Rugi:      salah baca saat mencocokkan dengan dasbor DOKU — DIPERBAIKI
+```
+
+Sebabnya kedua sisi `.baris` sama-sama boleh menyusut, dan keterangan kiri
+("Di antaranya kode unik (penanda, bukan cicilan)") paling panjang di kaki itu.
+Diperbaiki `white-space: nowrap; flex-shrink: 0` pada sisi kanan, dijaga di
+GAYANYA — tangkapan hanya membuktikan satu panjang keterangan pada satu lebar.
+
+### Terukur
+
+- Orcha: `BuktiPembayaranSewaTest` **8/8**, lima mutasi semuanya **MERAH**.
+- lemon: `OrchaUangMasukSewaTest` **10/10**, enam mutasi **MERAH** — yang keenam
+  baru merah sesudah penjaganya diperketat: `toContain('pd-kaki-bayar')` masih
+  cocok dengan `pd-kaki-bayar-uji`, jadi ia lolos hampa. Kini `class="…"` penuh.
+  Mutasi aturan nowrap juga MERAH.
+- Tampilan: `sewa-uang-masuk` (tiga baris berbeda rupa: transfer diterima, DOKU
+  dengan rincian gerbangnya, satu menunggu dicek) dan `pendaftaran-lebih-bayar`
+  × 390/768/1280 → **6 BERSIH, 0 TIDAK SAH**. PNG dilihat di 390 dan 1280;
+  pendaftaran ikut diukur justru untuk membuktikan ekstraksinya tidak menggeser
+  apa pun di layar yang tidak dikeluhkan.

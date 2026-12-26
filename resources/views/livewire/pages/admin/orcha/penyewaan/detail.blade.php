@@ -11,6 +11,20 @@ Detail Sewa Kendaraan || lemon
     // admin tetap ada, dan itulah yang masih ditagihkan — jadi dipakai sebagai
     // gantinya supaya halaman ini tidak menampilkan denda tanpa sebab.
     $kerusakan = $sewa['kerusakan_baru'] ?: ($sewa['rincian_denda'] ?? []);
+
+    /*
+     | Bukti pembayaran satu per satu, untuk kartu "Uang Masuk" di tab Uang.
+     |
+     | Bentuknya sama persis dengan detail pendaftaran — Orcha merakit
+     | keduanya lewat BarisPembayaran — jadi kartunya satu partial untuk dua
+     | layar.
+     |
+     | `?? []` bukan kelalaian: Orcha yang belum dideploy tidak mengirim kunci
+     | ini sama sekali, dan kartu yang melempar lebih buruk daripada kartu
+     | yang berkata "belum ada uang yang masuk".
+     */
+    $pembayaran = $sewa['pembayaran'] ?? [];
+    $tagihanSewa = $sewa['tagihan'] ?? [];
 @endphp
 
 <div>
@@ -2422,6 +2436,31 @@ Detail Sewa Kendaraan || lemon
                     </div>
                 </div>
             </div>
+
+            {{-- ============ UANG MASUK ============
+
+                 Diminta pemilik proyek 26 Des 2026: "saat pembayaran di bantu
+                 admin maka pembayaran transfer maupun doku tetap masuk ke tabs
+                 bukti pembayaran supaya ter rekap semua nya seperti pendaftaran
+                 trip".
+
+                 Kartu di atas menjawab BERAPA — rekap per jenis, "DP
+                 Rp 150.000". Yang ini menjawab transfer yang MANA: tanggal
+                 berapa, dari bank apa, lewat jalur apa, dan buktinya mana.
+                 Pertanyaan itu muncul persis saat penyewa bilang sudah
+                 membayar dua kali, dan sampai hari ini jawabannya cuma ada di
+                 halaman /pembayaran — yang harus dicari dan disaring sendiri.
+
+                 Markahnya SATU partial dengan detail pendaftaran. Menyalinnya
+                 berarti kartu yang sama menyimpang di dua layar; bentuk ini
+                 sudah melewati belasan putaran koreksi yang tidak akan diulang
+                 salinan kedua. --}}
+            @include('livewire.pages.admin.orcha.partials.uang-masuk', [
+                'pembayaran' => $pembayaran,
+                'kode' => $sewa['kode'],
+                'tagihan' => $tagihanSewa,
+                'sebutanCatat' => 'Catat pembayaran',
+            ])
 
             {{-- ============ UNIT & LAYANAN ============
                  Dipisah dari jadwalnya. Sebelumnya keduabelas keterangan — merek

@@ -1595,3 +1595,112 @@ test('tulis pratinjau borang vendor dengan pil keterangannya', function () {
     expect(substr_count($hasil, 'class="ob-ket"'))->toBe(2)
         ->and($hasil)->toContain('.ob-ket {');
 });
+
+test('tulis pratinjau kartu Uang Masuk di detail sewa', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    /*
+     | Kartu "Uang Masuk" di tab Uang, terisi TIGA baris yang berbeda bentuk —
+     | transfer yang sudah diterima, DOKU dengan rincian gerbangnya, dan satu
+     | yang masih menunggu dicek.
+     |
+     | Tiga, bukan satu, dan itu bukan kelengkapan demi kelengkapan: tiap
+     | rupa punya lencana dan baris keterangan yang panjangnya berbeda, dan
+     | lubang di tata letak hanya muncul saat rupa-rupa itu BERSISIAN. Satu
+     | baris saja terukur rapi tanpa membuktikan apa pun tentang kartunya.
+     |
+     | Kartunya SATU partial dengan detail pendaftaran, jadi tangkapan ini
+     | sekaligus mengukur ulang bentuk yang sudah dipakai layar itu.
+     */
+    $bayar = fn (array $ubah = []) => array_merge([
+        'id' => 31, 'jenis' => 'dp', 'jenis_label' => 'Uang Muka (DP)',
+        'kanal' => 'transfer', 'kanal_label' => 'Transfer bank', 'rincian' => null,
+        'nominal' => 150000, 'nominal_formatted' => 'Rp 150.000',
+        'tanggal_transfer' => '2026-12-20', 'bank_pengirim' => 'BCA',
+        'atas_nama_pengirim' => 'Budi Santoso', 'bukti' => null,
+        'catatan' => null, 'status' => 'diterima', 'status_label' => 'Diterima',
+        'catatan_admin' => null, 'dibuat_pada' => '2026-12-20T10:00:00+07:00',
+    ], $ubah);
+
+    $sewa = sewaPratinjau([
+        'vendor' => ['id' => 2, 'nama' => 'CV Rejeki Transport', 'whatsapp' => '0813'],
+        'vendor_ditentukan' => true, 'modal' => 350000, 'untung_kotor' => 150000,
+        'tagihan' => [
+            'total' => 500000, 'total_teks' => 'Rp 500.000',
+            'sudah' => 150000, 'sudah_teks' => 'Rp 150.000',
+            'sisa' => 350000, 'sisa_teks' => 'Rp 350.000',
+            'dp' => 150000, 'dp_teks' => 'Rp 150.000', 'dp_persen' => 30,
+            'lunas' => false, 'jenis_disarankan' => 'pelunasan',
+        ],
+        'pembayaran_diterima' => [
+            ['jenis' => 'dp', 'label' => 'DP', 'nominal' => 150000, 'berkas' => 1],
+        ],
+        'menunggu_dicek' => ['nominal' => 100000, 'berkas' => 1],
+        'pembayaran' => [
+            $bayar([
+                'id' => 33, 'jenis' => 'pelunasan', 'jenis_label' => 'Pelunasan',
+                'nominal' => 100000, 'nominal_formatted' => 'Rp 100.000',
+                'tanggal_transfer' => '2026-12-24', 'bank_pengirim' => 'Mandiri',
+                'status' => 'menunggu', 'status_label' => 'Menunggu dicek',
+                'catatan' => 'Sisanya menyusul besok pagi, titip dicek dulu ya.',
+                'dibuat_pada' => '2026-12-24T08:15:00+07:00',
+            ]),
+            $bayar([
+                'id' => 32, 'jenis' => 'pelunasan', 'jenis_label' => 'Pelunasan',
+                'kanal' => 'doku', 'kanal_label' => 'DOKU', 'bank_pengirim' => null,
+                'atas_nama_pengirim' => null, 'tanggal_transfer' => '2026-12-22',
+                'nominal' => 350889, 'nominal_formatted' => 'Rp 350.889',
+                'dibuat_pada' => '2026-12-22T11:30:00+07:00',
+                'rincian' => [
+                    'pokok' => 350000, 'kode_unik' => 889, 'total' => 350889,
+                    'invoice' => 'INV-SW-0001-02', 'channel' => 'VIRTUAL_ACCOUNT_BCA',
+                    'dibayar_pada' => '2026-12-22T11:30:00+07:00',
+                ],
+            ]),
+            $bayar(),
+        ],
+    ]);
+
+    Http::fake([
+        '*/penyewaan/5*' => Http::response(['data' => $sewa]),
+        '*/rujukan*' => Http::response(['data' => [
+            'jenis_pembayaran' => ['dp' => 'DP', 'pelunasan' => 'Pelunasan'],
+            'status_penyewaan' => ['baru' => 'Baru', 'dp_masuk' => 'DP masuk'],
+            'doku' => ['aktif' => true, 'metode' => [['kode' => 'QRIS', 'label' => 'QRIS']]],
+            'pembayaran' => [
+                'atas_nama' => 'PT ASTHANA CIPTA MANDIRI',
+                'rekening_admin' => ['bank' => 'Bank Mandiri', 'nomor' => '1370027110804', 'atas_nama' => null],
+            ],
+        ]]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $isi = $this->actingAs(adminPeserta())
+        ->get('/admin/orcha/penyewaan/5')->assertOk()->getContent();
+
+    expect($isi)->toContain('livewire.js');
+
+    $hasil = str_replace(
+        'http://localhost/',
+        rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
+        $isi
+    );
+
+    $dir = public_path('pratinjau');
+    is_dir($dir) || mkdir($dir, 0775, true);
+    file_put_contents($dir.'/sewa-uang-masuk.html', $hasil);
+
+    /*
+     | Penjaga isi. Tangkapan yang kehilangan ketiga barisnya tetap terukur
+     | "bersih" — bukan karena rapi, melainkan karena tidak ada apa pun untuk
+     | diukur. Itu sudah terjadi dua kali di repo ini.
+     */
+    expect($hasil)->toContain('Uang Masuk')
+        ->toContain('Rp 350.889')
+        ->toContain('INV-SW-0001-02')
+        ->toContain('Menunggu dicek')
+        ->toContain('Budi Santoso')
+        ->and(substr_count($hasil, 'class="orcha-bayar-baris"'))->toBe(3);
+});
