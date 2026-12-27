@@ -6225,3 +6225,56 @@ dibuktikan oleh mutasi yang mengubah struktur.
   **BERSIH, 0 TIDAK SAH**. PNG dilihat di ketiga lebar; kedua kolom kini
   berakhir di garis yang sama.
 - pint PASS 1064 berkas; suite penuh **4375 lulus / 7 merah** (`Auth\*`).
+
+## "Dikembalikan" punya tiga arti di tiga layar — kosakata ditegaskan — 27 Des 2026
+
+Pertanyaan pemilik proyek: *"apa bedanya card pengembalian dana sama tindak lanjut?"*
+Jawabannya ada, tapi tidak terbaca dari layarnya: **dua angka rupiah yang berbeda arti
+memakai nama yang nyaris sama**, dan yang membedakannya cuma judul kartu di atasnya.
+
+| Angka | Kartunya | Artinya | Nama lamanya |
+|---|---|---|---|
+| Hasil hitungan kebijakan | Perhitungan / Tindak Lanjut | **belum tentu** sudah keluar dari rekening | `Dikembalikan` |
+| Yang benar-benar ditransfer | Pengembalian Dana | sudah keluar, ada tanggal + buktinya | `Nominal yang ditransfer` |
+
+Kata "Dikembalikan" berbentuk LAMPAU — ia membaca seolah uangnya sudah kembali, padahal
+di kartu itu ia baru sebuah hitungan. Admin yang membacanya sambil lalu bisa menutup
+pengajuan tanpa pernah mentransfer apa pun, dan pelanggan menagih untuk kedua kalinya.
+
+### Yang diganti
+
+| Berkas | Lama | Baru |
+|---|---|---|
+| `pembatalan/detail.blade.php` sel `pb-ringkas` | Dikembalikan | **Seharusnya kembali** |
+| `pembatalan/detail.blade.php` kotak Tindak Lanjut | Dikembalikan ke pelanggan | **Seharusnya kembali** |
+| `pembatalan/detail.blade.php` label isian | Nominal yang ditransfer | **Yang sudah ditransfer** |
+| `pembatalan/detail.blade.php` jejak | Nominal ditransfer | **Sudah ditransfer** |
+| `pendaftaran/detail.blade.php` medan perkiraan | Dikembalikan | **Seharusnya kembali** |
+
+Perubahan TEKS saja. Perhitungannya, nama properti Livewire, kolom basis data, dan apa
+yang dikirim ke Orcha tidak disentuh satu pun.
+
+### Dua tempat yang SENGAJA tidak ikut diganti
+
+1. **Pesan WhatsApp ke pelanggan** (`OrchaPembatalanDetail::pesanWa()`) tetap
+   `Dikembalikan: *…*`. Yang membacanya pelanggan, bukan admin; bagi pelanggan "seharusnya
+   kembali" terdengar seperti janji yang digantung. Kebingungannya ada di kepala admin,
+   jadi perbaikannya juga di layar admin.
+2. **`partials/uang-masuk.blade.php`** tetap "Dikembalikan ke pelanggan". Di sana artinya
+   memang uang yang SUNGGUH sudah kembali — kata lampaunya tepat. Dijaga
+   `OrchaUangMasukSewaTest`.
+
+Pelajaran yang dicatat: satu kata yang sama di tiga layar bisa berarti tiga hal, dan
+menyeragamkannya buta justru merusak dua layar yang sudah benar. Yang menentukan bukan
+katanya, melainkan SIAPA yang membaca dan uangnya sudah keluar atau belum.
+
+### Terukur
+
+- `OrchaPengembalianRapiTest` **13/13** (tiga uji kosakata baru, termasuk satu yang
+  menuntut pesan WhatsApp TIDAK ikut berubah).
+- Enam belas mutasi — **semuanya MERAH**, termasuk empat mutasi kosakata baru.
+- `--filter='OrchaDashboardTest|OrchaPengembalianRapiTest|OrchaUangMasukSewaTest|OrchaKelebihanBayar'`
+  → **298 lulus**.
+- Tampilan: `pengembalian-kosong` × 390/768/1280 → **BERSIH, 0 TIDAK SAH**; potongan
+  1280px dilihat mata — label barunya terbaca utuh, tidak terpotong.
+- pint PASS 1064 berkas; suite penuh **4378 lulus / 7 merah** (`Auth\*`, patokan lama).

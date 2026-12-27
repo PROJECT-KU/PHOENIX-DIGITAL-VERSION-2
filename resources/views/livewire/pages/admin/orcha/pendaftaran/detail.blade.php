@@ -2487,7 +2487,12 @@ Detail Pendaftaran || lemon
                             </div>
                             <div class="col-12 col-md-4">
                                 @include('livewire.pages.admin.orcha.partials.medan', [
-                                    'label' => 'Dikembalikan',
+                                    {{-- Sebutan yang sama dengan layar Pembatalan: ini
+                                         hitungan menurut kebijakan, bukan uang yang sudah
+                                         berangkat. Baris "Dikembalikan ke pelanggan" di kartu
+                                         Uang Masuk halaman ini JUSTRU yang sudah berangkat, dan
+                                         dua frasa itu dulu sama persis. --}}
+                                    'label' => 'Seharusnya kembali',
                                     'nilai' => $perkiraan['kembali_teks'] ?? null,
                                 ])
                             </div>

@@ -444,7 +444,20 @@ Detail Pembatalan || lemon
                                         ['Sudah dibayar', $p['dibayar_teks'], '', 'bi-cash-stack'],
                                         [$p['ditetapkan'] ? 'Potongan ditetapkan' : 'Potongan '.$p['persen'].'%',
                                             '− '.$p['potongan_teks'], 'is-potong', 'bi-scissors'],
-                                        ['Dikembalikan', $p['kembali_teks'], $p['kembali'] > 0 ? 'is-kembali' : 'is-habis', 'bi-arrow-return-left'],
+                                        /*
+                                         | "Seharusnya kembali", BUKAN "Dikembalikan".
+                                         |
+                                         | Kata lamanya berbentuk lampau: ia terbaca sebagai uang
+                                         | yang SUDAH berangkat, padahal ini hitungan menurut
+                                         | kebijakan dan belum tentu ada yang ditransfer. Di layar
+                                         | yang sama ada angka kedua yang memang peristiwa (kartu
+                                         | Pengembalian Dana), dan di layar Pendaftaran ada kartu
+                                         | Uang Masuk yang barisnya memang bernama "Dikembalikan ke
+                                         | pelanggan" — di sana artinya sungguh-sungguh sudah
+                                         | kembali. Satu frasa untuk dua arti, di layar yang
+                                         | dibuka bergantian oleh orang yang sama.
+                                         */
+                                        ['Seharusnya kembali', $p['kembali_teks'], $p['kembali'] > 0 ? 'is-kembali' : 'is-habis', 'bi-arrow-return-left'],
                                         ['Total biaya', $p['total_teks'], '', 'bi-receipt'],
                                     ] as [$label, $nilai, $rasa, $ikon])
                                         <div class="pb-sel {{ $rasa }}">
@@ -738,7 +751,7 @@ Detail Pembatalan || lemon
                             @if ($kembali['tercatat'] ?? false)
                                 <div class="pb-jejak">
                                     <div class="pb-jejak-butir">
-                                        <span class="dsb-label">Nominal ditransfer</span>
+                                        <span class="dsb-label">Sudah ditransfer</span>
                                         <strong class="pb-jejak-angka">{{ $kembali['nominal_teks'] ?? '—' }}</strong>
                                     </div>
 
@@ -772,8 +785,15 @@ Detail Pembatalan || lemon
                             <div class="dsb-rak pb-medan-rak">
                                 <div class="k-4">
                                     <div class="dsb-medan">
+                                        {{-- "Yang sudah ditransfer", bukan "Nominal yang
+                                             ditransfer": yang membedakannya dari angka di kartu
+                                             Tindak Lanjut bukan kata "nominal" melainkan kata
+                                             SUDAH. Keduanya rupiah, keduanya tentang pengembalian
+                                             yang sama, dan nilainya sering berbeda — biaya admin
+                                             bank, transfer yang dicicil, transfer yang baru
+                                             berangkat tiga hari kemudian. --}}
                                         <label class="dsb-label" for="pb-nominal-kembali">
-                                            Nominal yang ditransfer
+                                            Yang sudah ditransfer
                                         </label>
                                         <div class="orcha-rupiah">
                                             <input type="text" id="pb-nominal-kembali" inputmode="numeric"
@@ -995,7 +1015,7 @@ Detail Pembatalan || lemon
                                         <div class="pb-kembali-kotak {{ $this->kembaliSekarang() > 0 ? 'lunas' : 'sisa' }}"
                                             data-kotak-kembali>
                                             <span class="dsb-label">
-                                                <i class="bi bi-arrow-return-left"></i> Dikembalikan ke pelanggan
+                                                <i class="bi bi-arrow-return-left"></i> Seharusnya kembali
                                                 {{-- Selalu ada di HTML, disembunyikan bila tidak perlu:
                                                      skrip di halaman menyalakannya sambil admin mengetik,
                                                      tanpa menunggu jawaban server. --}}

@@ -7035,7 +7035,10 @@ test('layar pembatalan menyediakan tempat mencatat transfer pengembaliannya', fu
     Livewire::actingAs(adminOrcha())
         ->test(OrchaPembatalanDetail::class, ['id' => 6])
         ->assertSee('Pengembalian Dana')
-        ->assertSee('Nominal yang ditransfer')
+        // "Yang sudah ditransfer" sejak 27 Des 2026: yang membedakannya dari
+        // angka di kartu Tindak Lanjut bukan kata "nominal" melainkan kata
+        // SUDAH — keduanya rupiah dan keduanya tentang pengembalian yang sama.
+        ->assertSee('Yang sudah ditransfer')
         ->assertSee('Tanggal transfer')
         // Kenapa pagarnya ada disebutkan DI LAYAR, bukan cuma saat ditolak:
         // admin yang baru tahu sesudah ditolak sudah terlanjur mengira

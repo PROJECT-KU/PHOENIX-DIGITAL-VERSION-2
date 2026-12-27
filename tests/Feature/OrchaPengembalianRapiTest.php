@@ -393,3 +393,74 @@ test('kabar akibat dan tombol simpannya satu wadah, sebentuk dengan kartu di ata
     // kendali.
     expect(substr_count($kartu, '<div class="pb-kaki">'))->toBe(1);
 });
+
+/*
+| ===== SATU FRASA, SATU ARTI =====
+|
+| Layar ini memuat DUA angka rupiah tentang pengembalian yang sama, dan
+| nilainya sering berbeda: biaya admin bank, transfer yang dicicil, transfer
+| yang baru berangkat tiga hari kemudian.
+|
+|   "Seharusnya kembali"   = hitungan menurut potongan. Belum tentu berangkat.
+|   "Yang sudah ditransfer" = peristiwa. Uang yang benar-benar keluar.
+|
+| Sebelum 27 Des 2026 keduanya sama-sama memakai kata "Dikembalikan" — dan
+| frasa itu TETAP dipakai untuk arti yang ketiga di kartu Uang Masuk halaman
+| Pendaftaran, di mana artinya memang sudah kembali. Satu frasa untuk dua
+| arti, di layar yang dibuka bergantian oleh orang yang sama, dan yang salah
+| baca mengira uangnya sudah berangkat padahal belum.
+*/
+
+test('hitungan memakai "Seharusnya kembali", bukan kata berbentuk lampau', function () {
+    $isi = Livewire::actingAs(prAdmin())
+        ->test(OrchaPembatalanDetail::class, ['id' => 6])->html();
+
+    // Kedua tempat hitungannya: sel ringkasan di kartu Perhitungan, dan kotak
+    // besar yang mengikuti ketikan di kartu Tindak Lanjut.
+    expect(substr_count($isi, 'Seharusnya kembali'))->toBe(2);
+
+    /*
+     | Dan frasa lamanya benar-benar hilang dari layar ini. Menambahkan nama
+     | baru tanpa mencabut yang lama meninggalkan dua nama untuk satu angka —
+     | keadaan yang lebih buruk daripada sebelum diganti.
+     |
+     | Dicari di markahnya, bukan di seluruh keluaran: komentar Blade memang
+     | menyebut frasa lamanya untuk menerangkan kenapa ia diganti, dan
+     | komentar Blade tidak ikut tergambar.
+     */
+    expect($isi)->not->toContain('Dikembalikan ke pelanggan')
+        ->not->toContain('>Dikembalikan<');
+});
+
+test('yang sudah berangkat memakai kata SUDAH, dan cuma di kartu peristiwanya', function () {
+    $kartu = prKartu();
+
+    expect($kartu)->toContain('Yang sudah ditransfer')
+        ->not->toContain('Seharusnya kembali');
+
+    // Sebaliknya kartu keputusannya tidak menyebut yang sudah berangkat: ia
+    // tidak tahu apa-apa tentang itu, dan menyebutnya di situ membuat admin
+    // mengira angka yang diketiknya ikut mencatat transfernya.
+    expect(prTindakLanjut())->toContain('Seharusnya kembali')
+        ->not->toContain('Yang sudah ditransfer');
+});
+
+test('pesan WhatsApp ke pelanggan TIDAK ikut diganti', function () {
+    /*
+     | Sengaja, dan dicatat di sini supaya tidak "diseragamkan" oleh orang
+     | berikutnya.
+     |
+     | Yang membingungkan adalah dua angka yang berdampingan di layar ADMIN.
+     | Pelanggan cuma menerima satu angka, dalam kalimat yang sudah
+     | menjelaskan dirinya ("…sudah kami periksa", lalu rinciannya, lalu
+     | "Dana dikirim ke BCA …"). Menggantinya jadi "Seharusnya kembali"
+     | terbaca sebagai janji yang ditarik kembali oleh orang yang sedang
+     | menunggu uangnya.
+     */
+    $pesan = Livewire::actingAs(prAdmin())
+        ->test(OrchaPembatalanDetail::class, ['id' => 6])
+        ->instance()->pesanWa();
+
+    expect($pesan)->toContain('Dikembalikan: *')
+        ->not->toContain('Seharusnya kembali');
+});
