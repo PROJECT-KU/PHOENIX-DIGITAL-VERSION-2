@@ -77,6 +77,9 @@ export function bacaBayarDiHalaman() {
             sisa,
             sampai: tglM ? tglM[0] : null,
             kedaluwarsa,
+            // Dibawa keluar supaya pesannya bisa membedakan "habis" (sisa 0)
+            // dari "dimatikan submitin" (sisa masih ada, barisnya pm-disabled).
+            tertutup,
             // sisa null = labelnya tidak menyebut angka; barisnya tetap
             // dipakai selama submitin sendiri tidak mematikannya.
             bisa: !tertutup && !kedaluwarsa && (sisa === null || sisa > 0) && !!id && id !== '0',
@@ -84,6 +87,19 @@ export function bacaBayarDiHalaman() {
     });
 
     const paketBisa = paket.find((p) => p.bisa) ?? null;
+
+    /*
+     * Paket yang KUOTANYA MASIH ADA tetapi dimatikan submitin.
+     *
+     * Bukan hal langka: paket "Max" hanya berlaku untuk Turnitin V1, dan sejak
+     * submitin mencabut V1 (29 Nov 2026 form hanya menyisakan V2) barisnya
+     * dinonaktifkan begitu layanannya dipilih — sisa 7x s/d 10/12/2026 tetap
+     * tertulis, tetapi tidak bisa dipakai. Dua keadaan ini harus dibedakan di
+     * pesannya: "habis" menyuruh admin membeli paket baru, padahal paketnya
+     * masih ada dan yang kurang justru saldonya.
+     */
+    const paketMati = paket.find((p) => ! p.bisa && p.tertutup && ! p.kedaluwarsa
+        && (p.sisa === null || p.sisa > 0)) ?? null;
 
     /* --- Saldo. */
     const elSaldo = document.querySelector('#payMethods [data-pm="wallet"]');
@@ -124,12 +140,23 @@ export function bacaBayarDiHalaman() {
         // bot tidak pernah memakainya.
         pesan = 'submitin.id tidak menyediakan paket maupun saldo (hanya QRIS, yang tidak pernah dipakai bot).';
     } else {
-        pesan = (paket.length ? 'Paket submitin habis dan ' : '') + pesanSaldo + '.';
+        /*
+         * Sengaja pendek: pemanggil memotong alasan di 120 huruf
+         * (kerjakanCadangan), dan kalimat yang terpotong justru menghilangkan
+         * bagian saldonya — yaitu angka yang harus ditindaklanjuti admin.
+         */
+        pesan = (paketMati
+            ? 'Paket ' + paketMati.nama
+                + (paketMati.sisa === null ? '' : ' sisa ' + paketMati.sisa + 'x')
+                + ' ADA tapi dimatikan submitin (bukan habis); '
+            : (paket.length ? 'Paket submitin habis dan ' : ''))
+            + pesanSaldo + '.';
     }
 
     return {
         ada: true,
         habis: pilihan === null,
+        paketMati,
         pilihan,
         kuota,
         harga,

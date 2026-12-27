@@ -758,33 +758,64 @@ async function isiForm(hal, tugas, berkasPath, namaBerkas, versiMau) {
     await setCentang(hal, 'input[name="excl_quotes"]', !!f.excl_quotes);
 
     /*
-     * 14 Okt 2026 submitin.id MENONAKTIFKAN Exclude Sources (kotaknya ada tapi
-     * disabled). Pesanan yang memintanya tidak bisa dikerjakan di sini —
-     * dialihkan ke penyedia cadangan, bukan digagalkan.
+     * Saringan yang TIDAK ADA di submitin dilewati, bukan membatalkan pesanan.
+     *
+     * 14 Okt 2026 submitin menonaktifkan Exclude Sources, dan sejak itu tiap
+     * pesanan yang memintanya dialihkan ke penyedia cadangan — padahal sisa
+     * pesanannya (dokumen, Daftar Pustaka, Kutipan) bisa dikerjakan submitin
+     * dengan baik. Satu kotak yang hilang membuang seluruh pekerjaannya ke
+     * tempat lain yang lebih mahal dan sering kehabisan koin.
+     *
+     * Aturannya, atas permintaan 1 Des 2026: ADA di submitin → wajib dipilih;
+     * TIDAK ADA → diabaikan dan DICATAT. Dicatat, bukan didiamkan: hasil yang
+     * ambangnya tidak sesuai pesanan harus bisa dijelaskan ke customer tanpa
+     * perlu membuka VPS.
      */
-    if (f.excl_source && await hal.locator('#exclSourceChk').first().evaluate((el) => el.disabled).catch(() => false)) {
-        throw Object.assign(
-            new Error('submitin.id menonaktifkan saringan Exclude Sources'),
-            { alihkan: true },
-        );
-    }
+    const saringanDilewati = [];
 
-    await setCentang(hal, '#exclSourceChk', !!f.excl_source);
+    const bisaDipakai = async (sel) => {
+        if (! (await hal.locator(sel).count())) return false;
+
+        return ! await hal.locator(sel).first().evaluate((el) => el.disabled).catch(() => true);
+    };
+
     if (f.excl_source) {
-        await tidur(300);
         const kata = f.excl_source.tipe === 'words';
         const radio = kata ? '#sourceTypeWords' : '#sourceTypePercent';
-        if (!(await hal.locator(radio).count())) throw new Error('Pilihan satuan Exclude Sources tidak ditemukan');
+        const label = `Exclude Sources < ${f.excl_source.nilai}${kata ? ' kata' : '%'}`;
 
-        await hal.locator(radio).first().evaluate((el) => { if (!el.checked) el.click(); });
-        await setNilai(hal, kata ? '#exclSourceWords' : '#exclSourcePercent', f.excl_source.nilai);
+        if (await bisaDipakai('#exclSourceChk') && await hal.locator(radio).count()) {
+            await setCentang(hal, '#exclSourceChk', true);
+            await tidur(300);
+            await hal.locator(radio).first().evaluate((el) => { if (!el.checked) el.click(); });
+            await setNilai(hal, kata ? '#exclSourceWords' : '#exclSourcePercent', f.excl_source.nilai);
+        } else {
+            saringanDilewati.push(label);
+            catat(`  ${label} tidak tersedia di submitin.id — dilewati.`);
+        }
+    } else {
+        await setCentang(hal, '#exclSourceChk', false);
     }
 
-    await setCentang(hal, '#exclMatchChk', !!f.excl_match);
     if (f.excl_match) {
-        await tidur(300);
-        await setNilai(hal, '#exclMatchWords', f.excl_match.kata);
+        const label = `Exclude Matches < ${f.excl_match.kata} kata`;
+
+        if (await bisaDipakai('#exclMatchChk') && await hal.locator('#exclMatchWords').count()) {
+            await setCentang(hal, '#exclMatchChk', true);
+            await tidur(300);
+            await setNilai(hal, '#exclMatchWords', f.excl_match.kata);
+        } else {
+            saringanDilewati.push(label);
+            catat(`  ${label} tidak tersedia di submitin.id — dilewati.`);
+        }
+    } else {
+        await setCentang(hal, '#exclMatchChk', false);
     }
+
+    const catatanSaringan = saringanDilewati.length
+        ? `${saringanDilewati.join(' & ')} tidak tersedia di submitin.id, jadi saringan itu `
+            + 'tidak dipakai. Saringan lain yang dipesan tetap diterapkan.'
+        : null;
 
     /*
      * Metode bayar: PAKET dulu, baru SALDO. QRIS tidak pernah dipilih.
@@ -839,7 +870,7 @@ async function isiForm(hal, tugas, berkasPath, namaBerkas, versiMau) {
 
     catat('Metode bayar:', NAMA_BAYAR[bayar.pilihan], '—', bayar.pesan);
 
-    return { bayar, versi };
+    return { bayar, versi, catatanSaringan };
 }
 
 /*
@@ -1194,15 +1225,25 @@ async function lewatSubmitin(ctx, hal, tugas, berkasPath, versiMau) {
             return { lanjut: true, sebab: e.message || String(e) };
         }
 
-        const { versi, bayar } = await isiForm(hal, tugas, dipakai, tugas.nama_berkas, versiMau);
+        const { versi, bayar, catatanSaringan } = await isiForm(hal, tugas, dipakai, tugas.nama_berkas, versiMau);
         await tidur(900);
 
-        // Hasil V2 beda tampilan dengan V1 yang biasa dikirim ke pelanggan —
-        // sekarang bisa karena admin memang mengurutkannya begitu, bukan hanya
-        // karena submitin mencabut V1, jadi catatannya tidak lagi menyebut sebab.
-        const catatanVersi = versi === 'v2'
-            ? 'Dikerjakan dengan Turnitin V2 — tampilan laporannya berbeda dari V1.'
-            : null;
+        /*
+         * Catatan untuk kartu dasbor, bukan cuma log VPS.
+         *
+         * Dua hal yang perlu diketahui admin tentang hasil ini: versi Turnitin
+         * yang dipakai, dan saringan yang tidak bisa diterapkan submitin.
+         * Keduanya digabung supaya yang membaca kartu tahu seluruh penyimpangan
+         * dari yang dipesan tanpa harus membuka tempat lain.
+         *
+         * Kalimat versinya tidak lagi menyebut "karena submitin mencabut V1":
+         * sejak urutannya bisa diatur dari dasbor, V2 juga dipakai karena admin
+         * memang menaruhnya di depan.
+         */
+        const catatanVersi = [
+            versi === 'v2' ? 'Dikerjakan dengan Turnitin V2 — tampilan laporannya berbeda dari V1.' : null,
+            catatanSaringan,
+        ].filter(Boolean).join(' ') || null;
 
         const tombol = await periksaSebelumKirim(hal, tugas.nama_berkas, bayar, versi);
 
