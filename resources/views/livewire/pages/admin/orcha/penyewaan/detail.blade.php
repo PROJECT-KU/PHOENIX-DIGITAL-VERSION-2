@@ -2455,11 +2455,21 @@ Detail Sewa Kendaraan || lemon
                  berarti kartu yang sama menyimpang di dua layar; bentuk ini
                  sudah melewati belasan putaran koreksi yang tidak akan diulang
                  salinan kedua. --}}
+            {{-- 'dikembalikan' TIDAK dikirim, dan itu disengaja: pembatalan
+                 sewa belum punya angka kembalian di mana pun — Orcha cuma
+                 mengirim alasan, catatan, dan tanggalnya. Mengirim nol sebagai
+                 "tidak ada yang kembali" akan berbohong untuk sewa yang
+                 uangnya sudah ditransfer balik lewat jalur lain.
+
+                 Yang dikirim benderanya saja, jadi kakinya menyebut keadaan
+                 ("dibatalkan — hitungannya di rekap pembatalan") alih-alih
+                 menyatakan angka yang tidak ia punya. --}}
             @include('livewire.pages.admin.orcha.partials.uang-masuk', [
                 'pembayaran' => $pembayaran,
                 'kode' => $sewa['kode'],
                 'tagihan' => $tagihanSewa,
                 'sebutanCatat' => 'Catat pembayaran',
+                'dibatalkan' => ($sewa['status'] ?? '') === 'batal',
             ])
 
             {{-- ============ UNIT & LAYANAN ============

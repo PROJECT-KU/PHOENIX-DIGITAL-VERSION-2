@@ -2982,6 +2982,51 @@
 
     .orcha-bukti-keping.is-kosong > i { font-size: .78rem; }
 
+    /* Buktinya pernah diganti. Jingga, bukan merah: ini bukan kesalahan —
+       melampirkan bukti yang benar sesudah salah unggah justru yang
+       seharusnya dilakukan. Yang perlu disampaikan cuma bahwa catatan ini
+       punya versi sebelumnya, supaya tidak ada yang mengira gambar yang
+       sekarang selalu yang pertama. */
+    .orcha-bukti-keping.is-ganti {
+        padding: 3px 9px;
+        background: #fff7ed;
+        border-color: #fed7aa;
+        color: #b45309;
+        cursor: default;
+    }
+
+    .orcha-bukti-keping.is-ganti > i { font-size: .78rem; }
+
+    /* Jalan ke layar cek, dari barisnya. Bentuknya keping seperti penanda di
+       sebelahnya — bukan tombol — karena ia yang paling jarang dipakai di
+       deret ini dan tidak boleh menarik mata lebih dulu daripada nominalnya.
+
+       Ungu: satu-satunya butir di deret ini yang MEMBAWA PERGI. Penanda lain
+       cuma keterangan, dan warna yang sama untuk keduanya membuat yang bisa
+       ditekan tidak terbaca bisa ditekan sampai kursornya kebetulan lewat. */
+    .orcha-bayar-cek {
+        display: inline-flex;
+        align-items: center;
+        gap: .32rem;
+        padding: 3px 9px;
+        border: 1px solid #ddd6fe;
+        border-radius: 999px;
+        background: #f5f3ff;
+        color: #6d28d9;
+        font-size: .72rem;
+        font-weight: 700;
+        line-height: 1.25;
+        text-decoration: none;
+    }
+
+    .orcha-bayar-cek > i { font-size: .78rem; }
+
+    @media (hover: hover) and (pointer: fine) {
+        .orcha-bayar-cek:hover { background: #ede9fe; border-color: #c4b5fd; color: #5b21b6; }
+    }
+
+    .orcha-bayar-cek:focus-visible { outline: 2px solid #7c3aed; outline-offset: 2px; }
+
     /* Satu deret keterangan: jenis, tanggal, metode, nomor tagihan.
 
        Keempatnya penanda — bukan angka — jadi tempatnya sama dan bacanya
@@ -3154,6 +3199,21 @@
         color: #b6c2ce;
         font-weight: 700;
     }
+
+    /* Kutipan dari pihak luar dibedakan dari kutipan internal oleh GARIS
+       TEPINYA, bukan cuma oleh labelnya. Dua kutipan beruntun yang rupanya
+       sama persis terbaca sebagai satu kutipan panjang, dan yang kedua lalu
+       dikira keputusan admin.
+
+       Kalimat ini sengaja TIDAK memakai frasa labelnya: komentar di dalam
+       <style> ikut terkirim ke peramban, dan penjaga yang mencari frasa itu
+       akan menemukannya di sini walau labelnya sudah dicabut. */
+    .orcha-catatan-baris.is-pelanggan {
+        border-left-color: #bae6fd;
+        color: #64839b;
+    }
+
+    .orcha-catatan-baris.is-pelanggan .lbl { color: #7dafd1; }
 
     /* ---- Angsuran ---- */
 

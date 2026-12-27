@@ -209,3 +209,55 @@ test('kedua jalur layar ini memakai blok keputusan yang sama', function () {
     expect($gerbang)->toContain('Perlu mengubah status pembayaran ini?');
     expect($manual)->not->toContain('Perlu mengubah status pembayaran ini?');
 });
+
+test('layar cek punya jalan balik ke pesanannya', function () {
+    /*
+     | Sampai 27 Des 2026 layar ini satu arah: admin masuk dari kartu Uang
+     | Masuk, dan keluarnya cuma lewat tombol Back peramban — yang
+     | mengembalikan dia ke posisi gulung yang hilang, bukan ke tab Uang yang
+     | sedang ia kerjakan.
+     |
+     | Tautannya baru bisa dibangun sejak Orcha ikut mengirim id dan jenis
+     | pesanannya; sebelumnya lemon memang tidak punya bahan, bukan lupa.
+     */
+    $sewa = ckLayar(['kode' => 'SK-0001', 'pesanan' => [
+        'id' => 12, 'jenis' => 'sewa', 'nama' => 'Budi',
+        'whatsapp' => '081234567890', 'tagihan' => [],
+    ]]);
+
+    $trip = ckLayar(['pesanan' => [
+        'id' => 7, 'jenis' => 'pendaftaran', 'nama' => 'Bu Sri',
+        'whatsapp' => '081234567890', 'tagihan' => [],
+    ]]);
+
+    expect($sewa)->toContain(route('admin.orcha.penyewaan.detail', 12))
+        ->toContain('Buka pesanannya')
+        // Dan BUKAN ke layar yang salah: pendaftaran ber-id 12 itu pesanan
+        // orang lain, dan layarnya tidak kosong — ia menampilkan datanya.
+        ->not->toContain(route('admin.orcha.pendaftaran.detail', 12));
+
+    expect($trip)->toContain(route('admin.orcha.pendaftaran.detail', 7))
+        ->not->toContain(route('admin.orcha.penyewaan.detail', 7));
+});
+
+test('bukti yang kodenya tidak menunjuk pesanan tidak menawarkan tautan buntu', function () {
+    // Tombol yang mendarat di 404 lebih buruk daripada tidak ada tombol:
+    // admin menyimpulkan pesanannya terhapus, padahal kodenya cuma salah ketik.
+    $html = ckLayar(['pesanan' => null]);
+
+    expect($html)->not->toContain('Buka pesanannya');
+});
+
+test('jenis pesanan dibaca dari Orcha, bukan ditebak dari awalan kodenya', function () {
+    /*
+     | "SK-" memang awalan sewa hari ini. Menebaknya di lemon berarti awalan
+     | baru di Orcha diam-diam mengarahkan admin ke layar yang salah — dan
+     | layar pendaftaran untuk id penyewaan tidak kosong.
+     */
+    $gaya = file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/pembayaran/cek.blade.php'
+    ));
+
+    expect($gaya)->toContain("match (data_get(\$bukti, 'pesanan.jenis'))")
+        ->not->toContain("str_starts_with(\$bukti['kode'], 'SK-')");
+});

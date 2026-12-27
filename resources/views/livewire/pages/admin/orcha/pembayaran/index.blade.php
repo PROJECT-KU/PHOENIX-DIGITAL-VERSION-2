@@ -55,12 +55,28 @@ Bukti Pembayaran Orcha || lemon
            .gitignore dan tidak ikut ter-deploy. */
 
         /* ===== Saringan =====
-           Tinggal pencarian: statusnya sudah pindah ke tab. Medan tunggal yang
-           tetap dibagi dua kolom menyisakan separuh kartu kosong. */
-        .bb-saring { display: grid; gap: 12px; align-items: end; grid-template-columns: minmax(0, 1fr) auto; }
+           Pencarian, jenis pesanan, dan tombol bersihkan. Statusnya tidak di
+           sini — ia sudah jadi tab.
+
+           Pencariannya yang melebar (1fr), pemilih jenisnya seukuran isinya:
+           kotak cari adalah yang paling sering diketik, dan dua kolom yang
+           sama lebar membuat pemilih tiga pilihan menuntut ruang sebanyak
+           kotak yang menampung kode, nama, dan nama bank sekaligus. */
+        .bb-saring {
+            display: grid; gap: 12px; align-items: end;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 14rem) auto;
+        }
         .bb-medan-aksi { display: flex; align-items: flex-end; }
+        @media (max-width: 767.98px) {
+            /* Pencariannya selebar penuh, pemilih dan tombol berbagi baris
+               kedua. Tiga kontrol sebaris di 390px menyisakan ±120px
+               masing-masing, dan "Pendaftaran trip" tidak terbaca di situ. */
+            .bb-saring { grid-template-columns: minmax(0, 1fr) auto; }
+            .bb-saring > .dsb-medan:first-child { grid-column: 1 / -1; }
+        }
         @media (max-width: 575.98px) {
             .bb-saring { grid-template-columns: minmax(0, 1fr); }
+            .bb-saring > .dsb-medan:first-child { grid-column: auto; }
         }
 
         /* ===== Kepala kelompok =====
@@ -251,6 +267,37 @@ Bukti Pembayaran Orcha || lemon
                                     'petunjuk' => 'Kode pesanan, nama pengirim, atau banknya',
                                     'rupa' => 'dsb',
                                 ])
+                            </div>
+
+                            {{-- Trip saja, sewa saja, atau dua-duanya.
+
+                                 Bukan tab: tab di layar ini menjawab "sudah dicek
+                                 atau belum", sedangkan ini menjawab "pesanan yang
+                                 mana". Dua pertanyaan yang boleh ditanyakan
+                                 bersamaan — digabung jadi satu deret, admin
+                                 dipaksa memilih salah satu. --}}
+                            <div class="dsb-medan">
+                                <label class="dsb-label" for="bb-jenis">Jenis pesanan</label>
+                                <select id="bb-jenis" class="dsb-isian" wire:model.live="jenisPesanan">
+                                    {{-- @selected ditulis sendiri: kotak pilih ber-wire:model
+                                         TIDAK menandai nilai yang dipegang komponen,
+                                         jadi Blade merender seluruh pilihannya tanpa
+                                         penanda dan peramban memperlihatkan yang
+                                         PERTAMA. Gejalanya menipu — daftarnya tetap
+                                         tersaring ke sewa sementara pemilihnya berbunyi
+                                         "Trip & sewa".
+
+                                         Kata "pilihan", bukan nama tagnya: pemindai di
+                                         SelectCariOrchaTest menghitung kemunculan tag itu
+                                         di dalam badan kotak pilih, dan komentar yang
+                                         menyebutnya ikut terhitung — penjaganya lalu
+                                         merah untuk kalimat, bukan untuk kode. --}}
+                                    @foreach ($jenisPesananPilihan as $nilai => $label)
+                                        <option value="{{ $nilai }}" @selected($jenisPesanan === $nilai)>
+                                            {{ $label }}
+                                        </option>
+                                    @endforeach
+                                </select>
                             </div>
 
                             {{-- @if DI LUAR <div>: Blade meninggalkan spasi di dalamnya saat

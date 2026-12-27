@@ -1646,6 +1646,14 @@ test('tulis pratinjau kartu Uang Masuk di detail sewa', function () {
                 'status' => 'menunggu', 'status_label' => 'Menunggu dicek',
                 'catatan' => 'Sisanya menyusul besok pagi, titip dicek dulu ya.',
                 'dibuat_pada' => '2026-12-24T08:15:00+07:00',
+                'bukti' => '/storage/bukti-bayar/menunggu.webp',
+                // Satu baris yang buktinya PERNAH diganti: penandanya menambah
+                // satu keping ke deret yang sudah paling padat di kartu ini,
+                // dan di situlah pembungkusannya perlu diukur.
+                'bukti_riwayat' => [
+                    ['bukti' => '/storage/bukti-bayar/lama.webp',
+                        'diganti_pada' => '2026-12-23T19:40:00+07:00', 'oleh' => 'Rina'],
+                ],
             ]),
             $bayar([
                 'id' => 32, 'jenis' => 'pelunasan', 'jenis_label' => 'Pelunasan',
@@ -1702,5 +1710,11 @@ test('tulis pratinjau kartu Uang Masuk di detail sewa', function () {
         ->toContain('INV-SW-0001-02')
         ->toContain('Menunggu dicek')
         ->toContain('Budi Santoso')
+        // Tiga butir yang baru ditambahkan 27 Des 2026. Tangkapan yang
+        // kehilangan salah satunya tetap terukur "bersih" — bukan karena
+        // rapi, melainkan karena tidak ada apa pun untuk diukur.
+        ->toContain('Catatan pelanggan')
+        ->toContain('Bukti pernah diganti (1)')
+        ->toContain('Buka ceknya')
         ->and(substr_count($hasil, 'class="orcha-bayar-baris"'))->toBe(3);
 });

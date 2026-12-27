@@ -8,6 +8,25 @@ Detail Pendaftaran || lemon
     $tagihan = $pendaftaran['tagihan'] ?? [];
     $pembayaran = $pendaftaran['pembayaran'] ?? [];
     $pembatalan = $pendaftaran['pembatalan'] ?? null;
+
+    /*
+     | Uang yang sudah BERANGKAT kembali ke pelanggan, untuk kaki kartu Uang
+     | Masuk.
+     |
+     | Dihitung di sini, bukan di blok Pengajuan Pembatalan: blok itu berada
+     | di dalam @if ($pembatalan), jadi variabelnya tidak ada di tempat kartu
+     | itu disisipkan — dan Blade tidak melempar untuk variabel yang tidak
+     | ada, ia cuma menganggapnya kosong. Kakinya akan tetap tergambar,
+     | diam-diam melaporkan nol.
+     |
+     | Yang dipakai status 'dana_dikirim', bukan perkiraannya. Perkiraan yang
+     | disebut "sudah dikembalikan" membuat admin mengira transfernya selesai,
+     | lalu pelanggan menagih uang yang belum pernah dikirim siapa pun.
+     */
+    $uangSudahKembali = ($pembatalan['status'] ?? '') === 'dana_dikirim'
+        ? (int) ($pembatalan['perkiraan']['kembali'] ?? 0)
+        : 0;
+
     $peserta = $pendaftaran['peserta'] ?? [];
     $belumIsi = collect($pendaftaran['peserta_belum_isi'] ?? [])
         ->map(fn ($nama) => mb_strtolower(trim($nama)))
@@ -3468,11 +3487,23 @@ Detail Pendaftaran || lemon
                  penyewaan kendaraan. Dipisahkan 26 Des 2026 saat sewa ikut
                  memakainya; bentuknya sudah melewati belasan putaran koreksi,
                  dan salinan kedua tidak akan ikut melewati satu pun dari itu. --}}
+            {{-- Uang yang sudah DIKIRIM BALIK ikut dihitung di kaki kartunya.
+
+                 Yang dikirim angka yang benar-benar berangkat — status
+                 'dana_dikirim' — bukan perkiraannya. Perkiraan yang disebut
+                 sebagai "sudah dikembalikan" membuat admin mengira
+                 transfernya selesai, lalu pelanggan menagih uang yang memang
+                 belum pernah dikirim siapa pun.
+
+                 "0 <" dibalik, bukan gaya penulisan: lihat keterangan panjang
+                 di blok Pengajuan Pembatalan. --}}
             @include('livewire.pages.admin.orcha.partials.uang-masuk', [
                 'pembayaran' => $pembayaran,
                 'kode' => $pendaftaran['kode'],
                 'tagihan' => $tagihan,
                 'sebutanCatat' => 'Catat Uang Masuk',
+                'dikembalikan' => $uangSudahKembali,
+                'dibatalkan' => ($pendaftaran['status'] ?? '') === 'batal',
             ])
 
             {{-- ============ ANGSURAN ============

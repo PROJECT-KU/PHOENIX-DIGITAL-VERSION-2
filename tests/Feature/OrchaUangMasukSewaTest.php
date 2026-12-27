@@ -249,3 +249,161 @@ test('nominal di kaki kartu tidak boleh pecah dua baris', function () {
         ->toContain('nowrap')
         ->toContain('flex-shrink: 0');
 });
+
+test('catatan dari pelanggan ikut digambar, dan ketahuan siapa penulisnya', function () {
+    /*
+     | Orcha sudah mengirim 'catatan' sejak awal; kartunya tidak pernah
+     | menggambarnya. Kalimat pelanggan itulah yang menjelaskan nominal yang
+     | kelihatan ganjil — tanpa itu admin membuka layar lain untuk membaca
+     | sesuatu yang sudah ada di tangannya.
+     |
+     | Labelnya ikut dijaga: dua kutipan beruntun tanpa nama penulis membuat
+     | catatan pelanggan terbaca sebagai keputusan admin, dan itu salah ke
+     | arah yang berbahaya.
+     */
+    $html = sewaUangMasuk([barisBayarSewa([
+        'catatan' => 'Sisanya menyusul besok pagi, titip dicek dulu ya.',
+        'catatan_admin' => 'Sudah cocok dengan mutasi 20 Des.',
+    ])]);
+
+    /*
+     | Labelnya dicocokkan sebagai MARKAH lengkap, bukan sebagai kata.
+     |
+     | Komentar di dalam <style> ikut terkirim ke peramban — sudah lima kali
+     | menyesatkan penjaga di repo ini, dan di sini ke arah yang paling buruk:
+     | mengganti labelnya jadi "Catatan" saja sempat LOLOS, karena kalimat
+     | penjelas di berkas gayanya kebetulan menyebut frasa yang sama.
+     */
+    expect($html)->toContain('Sisanya menyusul besok pagi')
+        ->toContain('<span class="lbl">Catatan pelanggan</span>')
+        ->toContain('<span class="lbl">Catatan admin</span>')
+        ->toContain('orcha-catatan-baris is-pelanggan');
+});
+
+test('tiap baris punya jalan ke layar ceknya sendiri', function () {
+    /*
+     | Sebelumnya baris berlencana "Menunggu dicek" tidak bisa ditekan: admin
+     | menekan "Buka daftarnya" di kepala kartu, lalu mencari ulang baris yang
+     | barusan ia lihat. Tiga langkah untuk pekerjaan satu klik — padahal
+     | idnya sudah ada di tangannya sejak tadi.
+     */
+    $html = sewaUangMasuk([
+        barisBayarSewa(['id' => 31]),
+        barisBayarSewa(['id' => 32, 'kanal' => 'doku', 'kanal_label' => 'DOKU']),
+    ]);
+
+    // Kedua kanal, bukan cuma transfer: baris gerbang pun kadang perlu diubah
+    // statusnya, dan layar cek satu-satunya tempat melakukannya.
+    expect($html)->toContain(route('admin.orcha.pembayaran.cek', 31))
+        ->toContain(route('admin.orcha.pembayaran.cek', 32))
+        ->toContain('Buka ceknya');
+});
+
+test('bukti yang pernah diganti disebut di barisnya', function () {
+    /*
+     | Riwayatnya sendiri dibaca di layar cek. Yang perlu ada DI SINI cuma
+     | penandanya: yang membuka layar cek adalah orang yang sudah curiga,
+     | sedangkan yang perlu tahu justru orang yang belum.
+     */
+    $html = sewaUangMasuk([barisBayarSewa([
+        'bukti' => '/storage/bukti-bayar/baru.webp',
+        'bukti_riwayat' => [
+            ['bukti' => '/storage/bukti-bayar/lama.webp', 'diganti_pada' => '2026-12-20T09:00:00+07:00', 'oleh' => 'Rina'],
+        ],
+    ])]);
+
+    expect($html)->toContain('Bukti pernah diganti (1)')
+        ->toContain('orcha-bukti-keping is-ganti');
+});
+
+test('catatan yang buktinya belum pernah diganti tidak menyebut apa pun', function () {
+    // Penanda yang selalu muncul berhenti berarti. Dan Orcha yang belum
+    // dideploy tidak mengirim kuncinya sama sekali — itu tidak boleh melempar.
+    $html = sewaUangMasuk([barisBayarSewa()]);
+
+    expect($html)->not->toContain('Bukti pernah diganti');
+});
+
+test('uang yang sudah dikembalikan mengubah kaki kartunya', function () {
+    /*
+     | Tanpa ini kaki kartu tetap berbunyi "Sudah diterima Rp 150.000" sesudah
+     | sebagian uangnya dikirim balik — angka yang benar untuk pertanyaan yang
+     | tidak sedang ditanyakan. Yang ditanyakan admin saat pesanan dibatalkan
+     | adalah berapa yang MASIH ada di kami.
+     */
+    $html = view('livewire.pages.admin.orcha.partials.uang-masuk', [
+        'pembayaran' => [barisBayarSewa(['nominal' => 150000, 'nominal_formatted' => 'Rp 150.000'])],
+        'kode' => 'SW-0001',
+        'tagihan' => ['sisa' => 350000, 'sisa_teks' => 'Rp 350.000', 'lunas' => false],
+        'sebutanCatat' => 'Catat pembayaran',
+        'dikembalikan' => 50000,
+    ])->render();
+
+    expect($html)->toContain('Dikembalikan ke pelanggan')
+        ->toContain('− Rp 50.000')
+        ->toContain('Masih ada di kami')
+        // 150.000 diterima − 50.000 kembali. Angkanya yang dijaga, bukan cuma
+        // barisnya: baris yang benar dengan sisa yang salah lebih berbahaya
+        // daripada tidak ada barisnya sama sekali.
+        ->toContain('Rp 100.000');
+});
+
+test('pesanan batal tanpa angka kembalian tetap menyebut keadaannya', function () {
+    /*
+     | Pembatalan sewa belum punya angka kembalian di mana pun — Orcha cuma
+     | mengirim alasan, catatan, dan tanggalnya. Menyebut keadaannya tetap
+     | lebih baik daripada diam: pembaca yang melihat "Sudah diterima" tanpa
+     | keterangan apa pun menyimpulkan uangnya masih utuh di kami.
+     */
+    $html = view('livewire.pages.admin.orcha.partials.uang-masuk', [
+        'pembayaran' => [barisBayarSewa()],
+        'kode' => 'SW-0001',
+        'tagihan' => ['sisa' => 350000, 'sisa_teks' => 'Rp 350.000', 'lunas' => false],
+        'sebutanCatat' => 'Catat pembayaran',
+        'dibatalkan' => true,
+    ])->render();
+
+    expect($html)->toContain('Pesanan ini dibatalkan')
+        // Dan TIDAK menyebut angka yang tidak ia punya.
+        ->not->toContain('Masih ada di kami');
+});
+
+test('pesanan yang tidak batal tidak menyebut pengembalian sama sekali', function () {
+    // Bawaan kedua keterangan berarti "tidak ada yang keluar", bukan "belum
+    // diperiksa" — dan kaki kartu pesanan biasa tidak boleh bertambah baris.
+    $html = sewaUangMasuk([barisBayarSewa()]);
+
+    expect($html)->not->toContain('Dikembalikan ke pelanggan')
+        ->not->toContain('Pesanan ini dibatalkan');
+});
+
+test('layar sewa mengirim benderanya, layar pendaftaran mengirim angkanya', function () {
+    /*
+     | Dua pemanggil, dua bahan yang berbeda — dan itu disengaja. Sewa belum
+     | punya angka kembalian, jadi mengirim nol sebagai "tidak ada yang
+     | kembali" akan berbohong untuk sewa yang uangnya sudah ditransfer balik
+     | lewat jalur lain.
+     */
+    $sewa = file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/penyewaan/detail.blade.php'
+    ));
+    $daftar = file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/pendaftaran/detail.blade.php'
+    ));
+
+    expect($sewa)->toContain("'dibatalkan' => (\$sewa['status'] ?? '') === 'batal',")
+        ->not->toContain("'dikembalikan' =>");
+
+    /*
+     | Angkanya dari status 'dana_dikirim', BUKAN perkiraannya: perkiraan yang
+     | disebut "sudah dikembalikan" membuat admin mengira transfernya selesai,
+     | lalu pelanggan menagih uang yang belum pernah dikirim siapa pun.
+     |
+     | Dicocokkan sebagai SATU penugasan, bukan sebagai potongan "===
+     | 'dana_dikirim'" di mana pun: frasa itu muncul juga di blok Pengajuan
+     | Pembatalan berkas yang sama, jadi mencabut pemeriksaannya dari sini
+     | sempat LOLOS.
+     */
+    expect($daftar)->toContain("\$uangSudahKembali = (\$pembatalan['status'] ?? '') === 'dana_dikirim'")
+        ->toContain("'dikembalikan' => \$uangSudahKembali,");
+});

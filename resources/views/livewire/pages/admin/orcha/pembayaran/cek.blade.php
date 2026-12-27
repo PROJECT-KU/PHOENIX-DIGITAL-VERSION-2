@@ -298,6 +298,22 @@ Cek Bukti Pembayaran || lemon
             $tagihanPesanan = $bukti['pesanan']['tagihan'] ?? [];
             $rincianAtas = $bukti['rincian'] ?? null;
             $waPopup = $this->tautanWa($bukti);
+
+            /*
+             | Alamat pesanannya, atau null bila kodenya tidak menunjuk apa pun.
+             |
+             | Jenisnya dari Orcha, BUKAN ditebak dari awalan kodenya di sini.
+             | "SK-" memang awalan sewa hari ini, tetapi menebaknya di lemon
+             | berarti awalan baru di Orcha diam-diam mengarahkan admin ke
+             | layar yang salah — dan layar pendaftaran untuk id penyewaan
+             | tidak kosong, ia menampilkan pesanan ORANG LAIN yang kebetulan
+             | ber-id sama.
+             */
+            $tautanPesanan = match (data_get($bukti, 'pesanan.jenis')) {
+                'sewa' => route('admin.orcha.penyewaan.detail', data_get($bukti, 'pesanan.id')),
+                'pendaftaran' => route('admin.orcha.pendaftaran.detail', data_get($bukti, 'pesanan.id')),
+                default => null,
+            };
         @endphp
 
         <header class="dsb-hero">
@@ -411,6 +427,28 @@ Cek Bukti Pembayaran || lemon
                                         <span class="dsb-kartu-sub">Nama pengirim sering beda dengan nama pemesan.</span>
                                     </div>
                                 </div>
+
+                                {{-- Jalan BALIK ke pesanannya.
+
+                                     Sampai 27 Des 2026 layar ini satu arah: admin
+                                     masuk dari kartu Uang Masuk, dan keluarnya cuma
+                                     lewat tombol Back peramban — yang mengembalikan
+                                     dia ke posisi gulung yang hilang, bukan ke tab
+                                     Uang yang sedang ia kerjakan.
+
+                                     Tautannya baru bisa dibangun sejak Orcha ikut
+                                     mengirim id dan jenis pesanannya. Nama dan
+                                     keterangan saja tidak menunjuk baris mana pun,
+                                     jadi sebelumnya lemon memang tidak punya bahan
+                                     untuk membuatnya — bukan lupa. --}}
+                                @if ($tautanPesanan)
+                                    <a href="{{ $tautanPesanan }}" wire:navigate
+                                        class="dsb-tombol is-lembut" style="--ikon: #2b7fb8"
+                                        title="Buka halaman pesanannya">
+                                        <i class="bi bi-box-arrow-up-right"></i>
+                                        <span>Buka pesanannya</span>
+                                    </a>
+                                @endif
                             </div>
                             <div class="dsb-kartu-isi">
                                 <div class="dsb-data">

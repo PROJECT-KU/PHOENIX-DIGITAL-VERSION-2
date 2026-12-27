@@ -5882,3 +5882,96 @@ yang akan terulang:
   `pembayaran-cek-pesan`, `pembayaran-cek-transfer` × 390/768/1280 →
   **9 BERSIH, 0 TIDAK SAH**. PNG dilihat di 390 dan 1280 pada kedua jalur.
 - Suite **4342 lulus / 7 merah** (ketujuhnya `Auth\*`), pint PASS 1056 berkas.
+
+## Bukti pembayaran: enam yang kurang, dikerjakan sekaligus — 27 Des 2026
+
+Pemilik proyek bertanya "apa yang kurang dari bukti pembayaran?", lalu
+"kerjakan semua". Auditnya membaca kode, bukan menebak; enam ditemukan, nol
+di antaranya cacat uang.
+
+| # | Yang kurang | Di mana |
+|---|---|---|
+| 1 | `bukti_riwayat` tidak ikut perakit — bukti yang pernah diganti tak terlihat di layar pesanan | Orcha `BarisPembayaran` |
+| 2 | catatan dari pelanggan dikirim tapi tidak pernah digambar | lemon `partials/uang-masuk` |
+| 3 | tiap baris tidak punya jalan ke layar ceknya | lemon `partials/uang-masuk` |
+| 4 | tidak ada jalan BALIK dari layar cek ke pesanannya | Orcha resource + lemon `pembayaran/cek` |
+| 5 | daftar tidak bisa disaring trip saja / sewa saja | Orcha controller + lemon list |
+| 6 | "Sudah diterima" tetap angka lama sesudah uang keluar lagi | lemon `partials/uang-masuk` |
+
+### Nomor 1 adalah kejadian KETIGA dari cacat yang sama
+
+`BarisPembayaran` lahir 26 Des 2026 justru untuk menghentikan dua tempat yang
+menyusun daftar pembayaran lalu berbeda pada satu kolom — pertama `kanal`, lalu
+`bukti`. Hari berikutnya ketahuan ia sendiri sudah berbeda pada kolom ketiga.
+Jadi perbaikannya bukan menambahkan satu kunci: perakit riwayatnya dipindah ke
+`BarisPembayaran::riwayatBukti()` dan `PembayaranResource` MEMANGGILNYA, salinan
+lokalnya dicabut. Satu-satunya cara dua daftar berhenti berbeda adalah berhenti
+disusun dua kali — dan penjaganya menuntut pemanggilan itu, bukan cuma hasil
+yang kebetulan sama.
+
+### Nomor 6: yang dikerjakan, dan yang SENGAJA tidak
+
+Kaki kartu dapat dua baris baru — "Dikembalikan ke pelanggan" dan "Masih ada di
+kami" — tetapi **tidak ada jenis pembayaran `refund` yang dibuat**. Uang keluar
+tetap dicatat di jalur pembatalan, bukan sebagai baris bukti.
+
+Dua pemanggil memberi bahan yang berbeda, dan itu disengaja:
+
+- **pendaftaran** mengirim angkanya, dari status `dana_dikirim` — BUKAN
+  perkiraannya. Perkiraan yang disebut "sudah dikembalikan" membuat admin
+  mengira transfernya selesai, lalu pelanggan menagih uang yang belum pernah
+  dikirim siapa pun.
+- **sewa** mengirim benderanya saja: pembatalan sewa belum punya angka
+  kembalian di mana pun. Mengirim nol sebagai "tidak ada yang kembali" akan
+  berbohong untuk sewa yang uangnya sudah ditransfer balik lewat jalur lain.
+
+### Empat jebakan yang menggigit saat mengerjakannya
+
+1. **Komentar CSS ikut terkirim, dan kali ini membuat penjaga LOLOS.** Mengganti
+   label "Catatan pelanggan" jadi "Catatan" tetap hijau, karena kalimat penjelas
+   di berkas gaya menyebut frasa yang sama. Penjaganya kini mencocokkan markah
+   lengkap `<span class="lbl">…</span>`, dan komentarnya berhenti memakai frasa
+   itu. Kejadian KELIMA untuk keluarga cacat yang sama.
+2. **`=== 'dana_dikirim'` ada di dua tempat berkas yang sama.** Mencabut
+   pemeriksaannya dari penugasan yang baru tetap hijau karena blok Pengajuan
+   Pembatalan masih memuat frasanya. Dijaga sebagai satu penugasan penuh.
+3. **Kunci `jenis` tertulis DUA KALI di satu larik fikstur** — `'pendaftaran'`
+   lalu `'open_trip'` — dan PHP memakai yang terakhir tanpa memberi tahu siapa
+   pun. Tombolnya hilang dari tangkapan dan yang terbaca "perbaikannya tidak
+   jalan"; satu jam habis mencari di tempat yang salah.
+4. **Variabel yang dipakai `@include` ternyata hidup di dalam `@if`.**
+   `$perkiraan` dan `$sudahDikirim` ada di dalam `@if ($pembatalan)`, jauh dari
+   tempat kartunya disisipkan — dan Blade tidak melempar untuk variabel yang
+   tidak ada, ia menganggapnya kosong. Kakinya akan tetap tergambar, diam-diam
+   melaporkan nol. Dihitung ulang di kepala berkas.
+
+### Terukur
+
+- Orcha: `BuktiPembayaranSewaTest` **14/14**, tujuh mutasi MERAH, suite penuh
+  **2591/2591**, pint PASS.
+- lemon: `OrchaUangMasukSewaTest` **18/18**, `OrchaCekKeputusanRapiTest` **7/7**,
+  `OrchaSaringJenisPembayaranTest` **6/6**; lima belas mutasi MERAH (dua di
+  antaranya baru merah sesudah penjaganya diperketat — lihat jebakan 1 dan 2).
+- Tampilan: `sewa-uang-masuk`, `pendaftaran-lebih-bayar`, `pembayaran-cek-doku`,
+  `pembayaran-cek-transfer`, `pembayaran-daftar` × 390/768/1280 →
+  **15 BERSIH, 0 TIDAK SAH**. PNG dilihat di 390 dan 1280.
+
+### Utang yang ditinggalkan
+
+```
+[RINGAN] partials/uang-masuk.blade.php — keping bukti menggambar glif "gambar rusak"
+  Munculkan: pratinjau sewa-uang-masuk @1280, LIHAT PNG-nya (tujuh angka diam)
+  Terjadi:   <img> tanpa onerror; berkas yang hilang atau tanda tangan yang
+             kedaluwarsa menyisakan ikon gambar sobek di dalam kepingnya
+  Seharusnya: onerror — BUKAN x-on:error — yang menyembunyikan gambarnya tanpa
+             mencabut data-bukti, karena penangan kliknya membaca atribut itu
+  Rugi:      cuma kurang rapi; buktinya tetap bisa dibuka
+```
+
+```
+[RINGAN] pembatalan sewa tidak punya angka kembalian di mana pun
+  Munculkan: PenyewaanResource — cuma alasan, catatan, dan tanggalnya
+  Terjadi:   kaki kartu menyebut keadaannya, tidak bisa menyebut angkanya
+  Seharusnya: — (butuh keputusan: potongan pembatalan sewa belum dirumuskan)
+  Rugi:      admin membaca rekap pembatalan untuk angka yang seharusnya sebaris
+```

@@ -52,6 +52,30 @@ class OrchaPembayaranList extends Component
     public string $tabAktif = 'semua';
 
     /**
+     * Trip saja, sewa saja, atau dua-duanya.
+     *
+     * Satu daftar memuat bukti dari dua jenis pesanan yang pekerjaannya
+     * berbeda: bukti trip dicocokkan dengan peserta dan kursi, bukti sewa
+     * dengan unit dan jadwal serah-terima. Mencarinya satu per satu di daftar
+     * campuran berarti membaca kolomnya baris demi baris.
+     *
+     * BUKAN tab. Tab di layar ini menjawab "sudah dicek atau belum"; ini
+     * menjawab "pesanan yang mana" — dua pertanyaan yang boleh ditanyakan
+     * bersamaan, dan menggabungkannya jadi satu deret memaksa admin memilih
+     * salah satu.
+     *
+     * '' berarti dua-duanya.
+     */
+    public string $jenisPesanan = '';
+
+    /** Label pemilihnya; kuncinya sama dengan yang diterima Orcha. */
+    public const JENIS_PESANAN = [
+        '' => 'Trip & sewa',
+        'trip' => 'Pendaftaran trip',
+        'sewa' => 'Sewa kendaraan',
+    ];
+
+    /**
      | Tab yang tersedia: label, ikon, warna.
      |
      | Dikelompokkan dua, sama seperti Pendaftaran Trip dan Sewa Kendaraan:
@@ -113,14 +137,31 @@ class OrchaPembayaranList extends Component
      */
     public function bersihkanSaringan(): void
     {
-        $this->reset(['cari', 'filterStatus', 'takDikenal']);
+        $this->reset(['cari', 'filterStatus', 'takDikenal', 'jenisPesanan']);
         $this->tabAktif = 'semua';
         $this->halaman = 1;
     }
 
     public function adaSaringan(): bool
     {
-        return $this->cari !== '' || $this->filterStatus !== '' || $this->takDikenal;
+        return $this->cari !== '' || $this->filterStatus !== ''
+            || $this->takDikenal || $this->jenisPesanan !== '';
+    }
+
+    /**
+     * Ganti jenis pesanan, selalu kembali ke halaman 1.
+     *
+     * Tanpa ini admin yang sedang di halaman 4 lalu menyaring ke sewa
+     * mendarat di halaman 4 dari daftar yang cuma punya satu halaman — dan
+     * yang terbaca "tidak ada bukti sewa sama sekali".
+     */
+    public function updatedJenisPesanan(): void
+    {
+        $this->jenisPesanan = array_key_exists($this->jenisPesanan, self::JENIS_PESANAN)
+            ? $this->jenisPesanan
+            : '';
+
+        $this->halaman = 1;
     }
 
     public function render()
@@ -129,6 +170,12 @@ class OrchaPembayaranList extends Component
             // Dikirim hanya saat menyala. Mengirim 0 membuat Orcha membaca
             // parameternya ada, dan daftar biasa ikut tersaring.
             'tak_dikenal' => $this->takDikenal ? 1 : null,
+
+            // Sama alasannya: '' yang terkirim membuat Orcha membaca
+            // parameternya ada. Di sana nilai tak dikenal memang tidak
+            // menyaring apa pun, tapi bergantung pada itu berarti menitipkan
+            // perilaku layar ini pada cabang default di seberang.
+            'pesanan' => $this->jenisPesanan ?: null,
         ], fn ($nilai) => $nilai !== null)));
 
         $meta = $hasil['meta'] ?? [];
@@ -147,6 +194,7 @@ class OrchaPembayaranList extends Component
              */
             'tabs' => self::TAB,
             'grupTab' => self::GRUP_TAB,
+            'jenisPesananPilihan' => self::JENIS_PESANAN,
             /*
              | Angka di tab. Dibaca dengan ?? : Orcha yang belum dideploy tidak
              | mengirim kunci ini sama sekali, dan tab tanpa angka masih

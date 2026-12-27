@@ -19,6 +19,12 @@
  |   $sebutanCatat  nama tombol pencatat di layar itu — dua layar menamainya
  |                  berbeda, dan kalimat yang menyuruh menekan tombol yang
  |                  tidak ada di layar ini membuat orang mencarinya
+ |   $dikembalikan  (pilihan, bawaan 0) uang yang SUDAH dikirim balik ke
+ |                  pelanggan. Tanpa ini kaki kartu tetap berbunyi "Sudah
+ |                  diterima Rp X" sesudah uangnya keluar lagi
+ |   $dibatalkan    (pilihan, bawaan false) pesanannya batal. Dipakai saat
+ |                  angka kembaliannya belum ada di mana pun — lebih baik
+ |                  menyebut keadaannya daripada diam
  --}}
 
 @php
@@ -93,6 +99,8 @@
         .pd-kaki-bayar .is-redup { font-size: .76rem; color: #94a3b8; }
         .pd-kaki-bayar .is-redup em { font-style: normal; }
         .pd-kaki-bayar .is-lunas strong { color: #15803d; }
+        .pd-kaki-bayar .is-kembali strong { color: #b45309; }
+        .pd-kaki-bayar .is-bersih { border-top: 1px dashed #e2e8f0; padding-top: 8px; }
         .pd-kaki-bayar .is-kurang strong { color: #b45309; }
         .pd-kaki-bayar .baris + .baris:last-child { border-top: 1px dashed #e2e8f0; padding-top: 8px; }
     </style>
@@ -132,6 +140,13 @@
                         $totalDiterima = collect($pembayaran)
                             ->where('status', 'diterima')
                             ->sum(fn ($b) => (int) ($b['rincian']['total'] ?? $b['nominal']));
+
+                        // Dua keterangan pilihan: pemanggil yang punya angkanya
+                        // mengirim angkanya, yang cuma tahu keadaannya mengirim
+                        // benderanya. Bawaan keduanya berarti "tidak ada yang
+                        // keluar" — bukan "belum diperiksa".
+                        $uangKembali = (int) ($dikembalikan ?? 0);
+                        $pesananBatal = (bool) ($dibatalkan ?? false);
                     @endphp
 
                     @forelse ($pembayaran as $bayar)
@@ -257,6 +272,27 @@
                                          titipan tidak ada uang yang berpindah rekening
                                          hari itu — jadi keduanya tidak menyebut bukti
                                          sama sekali, bukan menyebutnya "tidak ada". --}}
+                                    {{-- Bukti yang PERNAH diganti.
+
+                                         Disebut di barisnya, bukan cuma di layar
+                                         cek: yang membuka layar cek adalah orang
+                                         yang sudah curiga, sedangkan yang perlu
+                                         tahu justru orang yang belum. Riwayatnya
+                                         sendiri dibaca di sana. --}}
+                                    {{-- Dibalik jadi "0 <" — BUKAN gaya penulisan.
+                                         Penyisip penanda morph Livewire melewati
+                                         sebuah percabangan bila teks sesudahnya,
+                                         sampai "<" berikutnya, memuat ">". Ditulis
+                                         begini, pemindaiannya berhenti tepat di "<"
+                                         ini. Artinya sama persis. --}}
+                                    @if (0 < count($bayar['bukti_riwayat'] ?? []))
+                                        <span class="orcha-bukti-keping is-ganti"
+                                            title="Buktinya pernah diganti — riwayatnya ada di layar cek">
+                                            <i class="bi bi-arrow-repeat"></i>
+                                            <span>Bukti pernah diganti ({{ count($bayar['bukti_riwayat']) }})</span>
+                                        </span>
+                                    @endif
+
                                     @if ($bayar['bukti'])
                                         {{-- Dibuka menumpang di halaman ini, bukan di tab
                                              baru: admin yang sedang mencocokkan
@@ -277,6 +313,29 @@
                                             <span>Tanpa bukti</span>
                                         </span>
                                     @endif
+                                @endif
+
+                                {{-- Jalan ke layar ceknya, dari BARISNYA.
+
+                                     Tanpa ini baris berlencana "Menunggu dicek"
+                                     tidak bisa ditekan: admin menekan "Buka
+                                     daftarnya" di kepala kartu, lalu mencari ulang
+                                     baris yang barusan ia lihat. Tiga langkah untuk
+                                     pekerjaan satu klik — dan idnya sudah ada di
+                                     tangannya sejak tadi.
+
+                                     Ada di SEMUA kanal, bukan cuma transfer. Baris
+                                     gerbang pun kadang perlu diubah statusnya
+                                     (sengketa, dana dikembalikan), dan di situlah
+                                     satu-satunya tempat melakukannya. --}}
+                                @if ($bayar['id'] ?? null)
+                                    <a class="orcha-bayar-cek"
+                                        href="{{ route('admin.orcha.pembayaran.cek', $bayar['id']) }}"
+                                        wire:navigate
+                                        title="Buka layar ceknya — ubah status, lampirkan bukti, kabari pelanggan">
+                                        <i class="bi bi-box-arrow-up-right"></i>
+                                        <span>Buka ceknya</span>
+                                    </a>
                                 @endif
                                 </div>
 
@@ -321,6 +380,26 @@
                                      paling ringan. Ia keterangan, bukan angka — dan
                                      baris yang seberat angkanya membuat mata berhenti
                                      di tempat yang salah. --}}
+                                {{-- Catatan dari PELANGGAN.
+
+                                     Dikirim Orcha sejak awal dan tidak pernah
+                                     digambar di sini — padahal kalimat inilah yang
+                                     menjelaskan nominal yang kelihatan ganjil
+                                     ("sisanya menyusul besok pagi"). Tanpa itu
+                                     admin membuka layar lain untuk membaca sesuatu
+                                     yang sudah ada di tangannya.
+
+                                     Labelnya menyebut SIAPA yang menulis. Dua
+                                     kutipan beruntun tanpa nama penulis membuat
+                                     catatan pelanggan terbaca sebagai keputusan
+                                     admin, dan itu salah ke arah yang berbahaya. --}}
+                                @if ($bayar['catatan'] ?? null)
+                                    <div class="orcha-catatan-baris is-pelanggan">
+                                        <span class="lbl">Catatan pelanggan</span>
+                                        {{ $bayar['catatan'] }}
+                                    </div>
+                                @endif
+
                                 @if ($bayar['catatan_admin'])
                                     <div class="orcha-catatan-baris">
                                         <span class="lbl">Catatan admin</span>
@@ -358,10 +437,45 @@
                                 <span>Sudah diterima</span>
                                 <strong>Rp {{ number_format($totalDiterima, 0, ',', '.') }}</strong>
                             </div>
-                            @if ($totalKodeUnik > 0)
+                            @if (0 < $totalKodeUnik)
                                 <div class="baris is-redup">
                                     <span>Di antaranya kode unik <em>(penanda, bukan cicilan)</em></span>
                                     <span>Rp {{ number_format($totalKodeUnik, 0, ',', '.') }}</span>
+                                </div>
+                            @endif
+
+                            {{-- Uang yang KELUAR LAGI.
+
+                                 Tanpa baris ini kaki kartu tetap berbunyi "Sudah
+                                 diterima Rp 500.889" sesudah sebagian uangnya
+                                 dikirim balik ke pelanggan — angka yang benar
+                                 untuk pertanyaan yang tidak sedang ditanyakan.
+                                 Yang ditanyakan admin saat pesanan dibatalkan
+                                 adalah berapa yang MASIH ada di kami.
+
+                                 Hitungannya tidak menyentuh tagihan: itu milik
+                                 Orcha, dan dua tempat yang menghitung sisa dengan
+                                 cara berbeda sudah pernah menerbitkan tombol untuk
+                                 sesuatu yang pasti ditolak 422. --}}
+                            @if (0 < $uangKembali)
+                                <div class="baris is-kembali">
+                                    <span>Dikembalikan ke pelanggan</span>
+                                    <strong>− Rp {{ number_format($uangKembali, 0, ',', '.') }}</strong>
+                                </div>
+                                <div class="baris is-bersih">
+                                    <span>Masih ada di kami</span>
+                                    <strong>Rp {{ number_format(max(0, $totalDiterima - $uangKembali), 0, ',', '.') }}</strong>
+                                </div>
+                            @elseif ($pesananBatal)
+                                {{-- Angkanya belum ada di mana pun untuk jenis
+                                     pesanan ini. Menyebut keadaannya tetap lebih
+                                     baik daripada diam: pembaca yang melihat "Sudah
+                                     diterima" tanpa keterangan apa pun akan
+                                     menyimpulkan uangnya masih utuh di kami. --}}
+                                <div class="baris is-redup">
+                                    <span>Pesanan ini dibatalkan — berapa yang kembali
+                                        dihitung di rekap pembatalannya</span>
+                                    <span>—</span>
                                 </div>
                             @endif
                             <div class="baris {{ ($tagihan['lunas'] ?? false) ? 'is-lunas' : 'is-kurang' }}">

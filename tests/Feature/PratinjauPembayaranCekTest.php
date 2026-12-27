@@ -66,8 +66,18 @@ function pcBukti(array $ubah = []): array
         'catatan' => null, 'status' => 'diterima', 'status_label' => 'Diterima',
         'catatan_admin' => null, 'kanal' => 'transfer', 'kanal_label' => 'Transfer bank',
         'pesanan' => [
+            // id & jenis: bahan tombol "Buka pesanannya". Tanpa keduanya
+            // tombolnya tidak tergambar, dan tangkapannya mengukur kepala
+            // kartu yang bukan yang dikerjakan.
+            // 'jenis' SEKALI SAJA. Fikstur ini sempat memuatnya dua kali —
+            // 'pendaftaran' lalu 'open_trip' — dan PHP memakai yang terakhir
+            // tanpa memberi tahu siapa pun. Tombolnya hilang dari tangkapan,
+            // dan yang terbaca "perbaikannya tidak jalan".
+            'id' => 7, 'jenis' => 'pendaftaran',
             'kode' => 'OT-0309-K7QMXV', 'nama' => 'Bu Sri Wahyuni',
-            'whatsapp' => '081234567890', 'jenis' => 'open_trip',
+            'whatsapp' => '081234567890',
+            // Dipakai daftar /pembayaran; layar cek memakai yang sama.
+            'keterangan' => 'Open Trip Bromo Sunrise 2H1M',
             'nama_paket' => 'Open Trip Bromo Sunrise 2H1M',
             'tagihan' => [
                 'total' => 2500000, 'total_teks' => 'Rp 2.500.000',
@@ -147,7 +157,9 @@ test('tulis pratinjau layar cek bukti pembayaran', function (string $nama, array
     expect(strlen($hasil))->toBeGreaterThan(20000)
         ->and($hasil)->toContain('Catatan admin')
         ->toContain('Simpan Status')
-        ->toContain('Kabari via WA');
+        ->toContain('Kabari via WA')
+        // Jalan balik ke pesanannya, ditambahkan 27 Des 2026.
+        ->toContain('Buka pesanannya');
 })->with([
     'lewat gerbang DOKU' => ['pembayaran-cek-doku', [
         'kanal' => 'doku', 'kanal_label' => 'DOKU',
@@ -167,3 +179,55 @@ test('tulis pratinjau layar cek bukti pembayaran', function (string $nama, array
         'bukti' => '/storage/bukti-bayar/contoh.webp',
     ], 'tidak'],
 ]);
+
+test('tulis pratinjau daftar bukti pembayaran dengan saringan jenisnya', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    /*
+     | Bilah saringannya bertambah satu kontrol 27 Des 2026, dan di situlah
+     | lubang tata letak muncul: tiga kontrol sebaris di 390px menyisakan
+     | ±120px masing-masing, dan "Pendaftaran trip" tidak terbaca di situ.
+     */
+    $baris = fn (int $i, array $ganti = []) => array_merge(pcBukti([
+        'id' => $i, 'kode' => $i % 2 === 0 ? 'SK-000'.$i : 'OT-0309-K7QMX'.$i,
+    ]), $ganti);
+
+    Http::fake(function ($permintaan) use ($baris) {
+        if (str_contains($permintaan->url(), '/rujukan')) {
+            return Http::response(['data' => ['status_pembayaran' => [
+                'menunggu' => 'Menunggu Dicek', 'diterima' => 'Diterima', 'ditolak' => 'Ditolak',
+            ]]]);
+        }
+
+        return Http::response([
+            'data' => [
+                $baris(1),
+                $baris(2, ['status' => 'menunggu', 'status_label' => 'Menunggu Dicek',
+                    'kanal' => 'doku', 'kanal_label' => 'DOKU']),
+                $baris(3, ['status' => 'ditolak', 'status_label' => 'Ditolak',
+                    'catatan_admin' => 'Nominalnya tidak cocok dengan mutasi.']),
+            ],
+            'meta' => [
+                'halaman' => 1, 'per_halaman' => 10, 'total' => 3, 'halaman_terakhir' => 1,
+                'jumlah_tab' => ['semua' => 3, 'menunggu' => 1, 'diterima' => 1,
+                    'ditolak' => 1, 'tak_dikenal' => 0],
+            ],
+        ]);
+    });
+
+    $isi = $this->actingAs(pcAdmin())
+        ->get('/admin/orcha/pembayaran')->assertOk()->getContent();
+
+    expect($isi)->toContain('livewire.js');
+
+    $hasil = pcTulis('pembayaran-daftar', $isi);
+
+    // Pemilihnya benar-benar tergambar, berikut ketiga pilihannya — tangkapan
+    // tanpa kontrol yang baru ditambahkan tidak mengukur apa pun tentangnya.
+    expect($hasil)->toContain('wire:model.live="jenisPesanan"')
+        ->toContain('Pendaftaran trip')
+        ->toContain('Sewa kendaraan')
+        ->toContain('Cari buktinya');
+});
