@@ -142,6 +142,12 @@ class PanelBotTurnitin extends Component
             'antrean' => OrderUpload::where('jenis', 'plagiasi')->where('status', 'menunggu')->whereNull('bot_status')->count(),
             'urlSkrip' => asset('bot/phoenix-turnitin.user.js'),
             'urutanRingkas' => \App\Support\SetelanUrutanBot::ringkas(),
+            // Dua keadaan berbeda yang sama-sama berarti "tidak ada yang bisa
+            // mengerjakan pesanan", dan obatnya TIDAK sama: yang satu menunggu
+            // penyedianya pulih, yang satu lagi menunggu admin menyalakan
+            // langkahnya kembali. Kartunya menyebut yang mana.
+            'semuaMati' => BotTurnitin::semuaMati(),
+            'rantaiKosong' => ! \App\Support\SetelanUrutanBot::adaYangAktif(),
         ]);
     }
 }

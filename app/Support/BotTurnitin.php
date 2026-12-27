@@ -88,6 +88,8 @@ class BotTurnitin
 
     private const KUNCI_MASALAH = 'bot_turnitin_masalah';
 
+    private const KUNCI_LANGKAH_MATI = 'bot_turnitin_langkah_mati';
+
     private static ?bool $skemaSiap = null;
 
     /**
@@ -205,6 +207,59 @@ class BotTurnitin
     public static function kuotaSudahDiisi(): void
     {
         Setting::set(self::KUNCI_KUOTA, '');
+    }
+
+    /* ------------------------------------------------------------------
+     | Semua langkah pengecekan mati
+     * ------------------------------------------------------------------ */
+
+    /**
+     * Laporan "semua langkah mati" basi setelah ini.
+     *
+     * Lebih panjang daripada selang bot memeriksa penyedianya saat menganggur
+     * (10 menit), jadi kartunya tidak berkedip-kedip di antara dua laporan.
+     * Kalau botnya sendiri yang mati, kartunya menghilang sesudah ini dan
+     * digantikan lampu "Tidak aktif" — alarm yang memang lebih tepat.
+     */
+    public const LANGKAH_MATI_MENIT = 30;
+
+    /**
+     * Bot melapor TIDAK ADA satu pun langkah pengecekan yang bisa dipakai.
+     *
+     * Tidak memakai tanda kuota habis: tanda itu LENGKET sampai admin
+     * menekan tombolnya, jadi bot akan tetap diam walau penyedianya sudah pulih
+     * sepuluh menit kemudian. Keadaan ini sebaliknya — ia harus hilang sendiri
+     * begitu salah satu langkah hidup lagi, karena tidak ada yang perlu
+     * dikerjakan admin selain menunggu (atau mengganti urutan).
+     *
+     * @param  string  $rincian  sebab per langkah, mis. "Turnitin V1: 503; cekplagiat.id: koin 4"
+     */
+    public static function catatSemuaMati(string $rincian): void
+    {
+        Setting::set(self::KUNCI_LANGKAH_MATI, json_encode([
+            'rincian' => Str::limit($rincian, 500),
+            'at' => now()->toIso8601String(),
+        ]));
+    }
+
+    public static function bersihkanSemuaMati(): void
+    {
+        Setting::set(self::KUNCI_LANGKAH_MATI, '');
+    }
+
+    /** @return array{rincian: string, at: string}|null NULL bila tidak ada, atau laporannya sudah basi */
+    public static function semuaMati(): ?array
+    {
+        $nilai = Setting::get(self::KUNCI_LANGKAH_MATI);
+        $data = $nilai ? json_decode($nilai, true) : null;
+
+        if (! is_array($data) || empty($data['at'])) {
+            return null;
+        }
+
+        return Carbon::parse($data['at'])->gt(now()->subMinutes(self::LANGKAH_MATI_MENIT))
+            ? $data
+            : null;
     }
 
     /* ------------------------------------------------------------------

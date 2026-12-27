@@ -96,7 +96,9 @@ Tiga langkah yang dikenal, masing-masing bisa dimatikan dan ditukar urutannya:
 | `cekplagiat` | cekplagiat.id | cekplagiat.id |
 
 Bawaannya `submitin_v1 → submitin_v2 → cekplagiat`, persis perilaku sebelum
-fitur ini ada. Yang perlu diketahui:
+fitur ini ada. Aturannya diuji tanpa menyentuh penyedia mana pun:
+`node uji-rantai.mjs` (aturan murninya tinggal di `rantai.mjs`, bukan di
+`bot.mjs`, supaya ujinya tidak perlu membuka Chromium). Yang perlu diketahui:
 
 - Tiap versi Turnitin adalah **langkahnya sendiri**. Langkah V2 yang kartunya
   tidak ada di submitin jatuh ke langkah BERIKUTNYA — tidak diam-diam
@@ -110,6 +112,16 @@ fitur ini ada. Yang perlu diketahui:
   sesi belum dititipkan). Langkah yang mati di salah satu tempat dilewati.
 - Bot yang bicara dengan Phoenix versi lama (tanpa `urutan`) memakai rantai
   bawaan, jadi urutan pemutakhiran keduanya tidak berpengaruh.
+- **V1 & V2 tinggal di form yang sama.** Kalau submitin SENDIRI yang mati
+  (form tidak termuat, sesi putus, tidak ada yang bisa membayar), langkah
+  submitin sisanya DILEWATI tanpa diketuk lagi — tidak menunggu 30 detik untuk
+  jawaban yang sudah dipegang. Yang dibedakan: kartu versi yang dicabut hanya
+  mematikan versi itu, jadi versi sisanya tetap dicoba.
+- **Semua langkah mati → alarm di lemon.** Bot mengirim `semua_mati` + sebab
+  per langkah pada tiap detak (termasuk nilai 0, yang MELEPAS alarmnya begitu
+  salah satu penyedia pulih), dan panel bot menampilkan kartu merah "Semua
+  langkah pengecekan sedang tidak bisa dipakai". Alarm hilang sendiri setelah
+  30 menit tanpa kabar — sesudah itu lampu "Tidak aktif" yang berbicara.
 
 ## Penyedia cadangan: cekplagiat.id
 
@@ -198,14 +210,29 @@ Butuh `ghostscript` + `poppler-utils` di server (sudah terpasang).
 
 Dari laptop, di dalam repo:
 
+**Bandingkan dulu, jangan langsung rsync.** 27 Des 2026 ketahuan `bot.mjs` &
+`baca-bayar.mjs` di server LEBIH MAJU daripada repo — dua perbaikan yang tidak
+ada di komit mana pun, dan rsync akan menghapusnya tanpa jejak:
+
 ```
-rsync -az bot-vps/bot.mjs bot-vps/baca-bayar.mjs bot-vps/cekplagiat.mjs \
-          bot-vps/uji-bayar.mjs bot-vps/uji-cekplagiat.mjs vpsbot:/opt/botturnitin/
-ssh vpsbot 'chown bot:bot /opt/botturnitin/*.mjs && systemctl restart phoenix-bot'
+for f in bot.mjs baca-bayar.mjs cekplagiat.mjs rantai.mjs; do
+  scp -q vpsbot:/opt/botturnitin/$f /tmp/vps-$f && diff bot-vps/$f /tmp/vps-$f
+done
+ssh vpsbot 'cd /opt/botturnitin && for f in *.mjs; do cp -a "$f" "$f.cadangan-$(date +%Y%m%d)"; done'
 ```
 
-`bot.mjs` mengimpor `baca-bayar.mjs` dan `cekplagiat.mjs` — menyalin `bot.mjs`
-sendirian bisa membuat service gagal start.
+Baru sesudah bedanya nol (atau sudah ditarik ke repo):
+
+```
+rsync -az bot-vps/bot.mjs bot-vps/rantai.mjs bot-vps/baca-bayar.mjs bot-vps/cekplagiat.mjs \
+          bot-vps/uji-bayar.mjs bot-vps/uji-cekplagiat.mjs bot-vps/uji-rantai.mjs \
+          vpsbot:/opt/botturnitin/
+ssh vpsbot 'chown bot:bot /opt/botturnitin/*.mjs && node --check /opt/botturnitin/bot.mjs \
+            && systemctl restart phoenix-bot'
+```
+
+`bot.mjs` mengimpor `rantai.mjs`, `baca-bayar.mjs`, dan `cekplagiat.mjs` —
+menyalin `bot.mjs` sendirian MEMBUAT service gagal start.
 
 ## Catatan pemasangan (sudah dikerjakan)
 

@@ -26,9 +26,20 @@ class BotTurnitinController extends Controller
             // Penyedia yang sedang mengerjakan tugas itu (submitin.id /
             // cekplagiat.id) supaya kartu dasbor tidak salah menyebut.
             'penyedia' => ['nullable', 'string', 'max:30'],
+            // Tidak ada SATU PUN langkah pengecekan yang bisa dipakai sekarang,
+            // beserta sebab per langkahnya. Dikirim tiap detak — termasuk nilai
+            // 0, yang justru yang membersihkan kartunya saat penyedianya pulih.
+            'semua_mati' => ['nullable', 'boolean'],
+            'langkah_mati' => ['nullable', 'string', 'max:500'],
         ]);
 
         BotTurnitin::catatDetak($data['masalah'] ?? null);
+
+        if (array_key_exists('semua_mati', $data) && $data['semua_mati'] !== null) {
+            filter_var($data['semua_mati'], FILTER_VALIDATE_BOOL)
+                ? BotTurnitin::catatSemuaMati($data['langkah_mati'] ?? 'Bot tidak menyebutkan sebabnya.')
+                : BotTurnitin::bersihkanSemuaMati();
+        }
 
         if (! empty($data['kuota_habis'])) {
             BotTurnitin::tandaiKuotaHabis($data['masalah'] ?? 'Paket dan saldo submitin.id sama-sama habis.');

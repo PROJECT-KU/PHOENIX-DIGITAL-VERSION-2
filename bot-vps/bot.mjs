@@ -29,6 +29,7 @@ import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import * as cekplagiat from './cekplagiat.mjs';
 import { bacaBayarDiHalaman } from './baca-bayar.mjs';
+import { LANGKAH, RANTAI_BAWAAN, rantaiDari, namaRantai } from './rantai.mjs';
 
 const AKAR = path.dirname(new URL(import.meta.url).pathname);
 
@@ -84,39 +85,48 @@ const JEDA_MUAT_ULANG_MS = 30 * 1000;    // muat ulang halaman status
  * ================================================================ */
 
 /**
- * Langkah yang dikenal bot. Kodenya SAMA dengan App\Support\SetelanUrutanBot
- * di Phoenix — di situlah admin menyalakan/mematikan dan menukar urutannya,
- * dan bot menjemputnya bersama tiap tugas. Jadi urutan pengecekan berubah tanpa
- * menyentuh berkas ini maupun VPS-nya.
- */
-const LANGKAH = {
-    submitin_v1: { nama: 'Turnitin V1 (submitin.id)', penyedia: 'submitin.id', versi: 'v1' },
-    submitin_v2: { nama: 'Turnitin V2 (submitin.id)', penyedia: 'submitin.id', versi: 'v2' },
-    cekplagiat: { nama: cekplagiat.NAMA, penyedia: cekplagiat.NAMA, versi: null },
-};
-
-/**
- * Rantai bawaan = perilaku sebelum urutannya bisa diatur (V1 → V2 → cadangan).
+ * Langkah mana yang TIDAK bisa dipakai sekarang, menurut kabar terakhir.
  *
- * Dipakai HANYA kalau Phoenix tidak mengirim urutan sama sekali (versi Phoenix
- * yang lebih lama daripada bot ini). Phoenix yang sudah tahu urutannya tidak
- * pernah memberi tugas dengan rantai kosong: kalau semua langkah dimatikan, ia
- * melaporkan dijeda dan antreannya TIDAK diambil — jadi rantai kosong di sini
- * selalu berarti "Phoenix belum bilang", bukan "admin mematikan semuanya".
+ * Dipakai untuk membunyikan alarm di dasbor Phoenix SEBELUM ada pelanggan yang
+ * jadi korban: tanpa ini, "semua penyedia mati" baru ketahuan saat ada pesanan
+ * masuk dan gagal — padahal bot sudah tahu sejak pemantauan 10 menit sebelumnya.
+ *
+ * Langkah yang BELUM PERNAH diperiksa (submitinSiap masih null saat bot baru
+ * hidup) sengaja tidak dihitung mati: alarm yang lahir dari ketidaktahuan
+ * mengajari admin mengabaikan alarm berikutnya.
+ *
+ * @returns {{semuaMati: boolean, alasan: Object<string, string>}}
  */
-const RANTAI_BAWAAN = ['submitin_v1', 'submitin_v2', 'cekplagiat'];
+function keadaanRantai() {
+    const alasan = {};
 
-/** Bersihkan urutan dari Phoenix: kode dikenal, tanpa kembar. */
-function rantaiDari(urutan) {
-    const bersih = (Array.isArray(urutan) ? urutan : [])
-        .filter((kode) => typeof kode === 'string' && LANGKAH[kode])
-        .filter((kode, i, semua) => semua.indexOf(kode) === i);
+    for (const kode of KEADAAN.rantai) {
+        if (kode === 'cekplagiat') {
+            if (!CFG.cekplagiat) {
+                alasan[kode] = 'dimatikan di .env VPS (CEKPLAGIAT=0)';
+            } else if (Date.now() < KEADAAN.cadanganDiamSampai) {
+                alasan[kode] = KEADAAN.koinCadangan !== null && KEADAAN.koinCadangan < CFG.cekplagiatKoinMin
+                    ? `koin tinggal ${KEADAAN.koinCadangan}, butuh ${CFG.cekplagiatKoinMin} per cek`
+                    : 'sedang tidak bisa dipakai (sesi/koin)';
+            }
+        } else if (KEADAAN.submitinSiap === false) {
+            alasan[kode] = KEADAAN.submitinPesan || 'submitin.id tidak bisa dipakai';
+        }
+    }
 
-    return bersih.length ? bersih : RANTAI_BAWAAN;
+    return {
+        semuaMati: KEADAAN.rantai.length > 0
+            && KEADAAN.rantai.every((kode) => alasan[kode] !== undefined),
+        alasan,
+    };
 }
 
-function namaRantai(rantai) {
-    return rantai.map((kode) => LANGKAH[kode].nama).join(' → ');
+/** Sebab per langkah sebagai satu baris, untuk kartu dasbor. */
+function ringkasMati(alasan) {
+    return Object.entries(alasan)
+        .map(([kode, sebab]) => `${LANGKAH[kode].nama}: ${sebab}`)
+        .join('; ')
+        .slice(0, 500);
 }
 
 /** Keadaan berjalan yang dilaporkan ke Phoenix tiap detak. */
@@ -615,13 +625,14 @@ async function periksaSiap(hal, versiMau = null) {
     const adaBayar = await hal.locator('#payMethods').count();
 
     if (!adaForm || !adaBayar) {
-        return { siap: false, masalah: 'Form submitin tidak lengkap (mungkin sesi login putus).' };
+        return { siap: false, tingkat: 'penyedia', masalah: 'Form submitin tidak lengkap (mungkin sesi login putus).' };
     }
 
     const wa = await hal.locator('#waInput').inputValue().catch(() => '');
     if (String(wa).replace(/\D/g, '').length < 9) {
         return {
             siap: false,
+            tingkat: 'penyedia',
             masalah: 'Nomor WhatsApp akun submitin.id kosong. Isi di profil submitin '
                 + '(bot tidak pernah memakai nomor customer).',
         };
@@ -637,13 +648,15 @@ async function periksaSiap(hal, versiMau = null) {
      */
     if (versiMau) {
         if (! (await hal.locator(`[data-engine="${versiMau}"]`).count().catch(() => 0))) {
-            return { siap: false, masalah: `submitin.id tidak menyediakan Turnitin ${versiMau.toUpperCase()}.` };
+            // Tingkat VERSI: versi submitin yang LAIN mungkin masih hidup, jadi
+            // langkah submitin berikutnya tetap dicoba.
+            return { siap: false, tingkat: 'versi', masalah: `submitin.id tidak menyediakan Turnitin ${versiMau.toUpperCase()}.` };
         }
     } else {
         const adaV1 = await hal.locator('[data-engine="v1"]').count().catch(() => 0);
         const adaV2 = await hal.locator('[data-engine="v2"]').count().catch(() => 0);
         if (! adaV1 && ! adaV2) {
-            return { siap: false, masalah: 'submitin.id tidak menyediakan Turnitin V1 maupun V2.' };
+            return { siap: false, tingkat: 'penyedia', masalah: 'submitin.id tidak menyediakan Turnitin V1 maupun V2.' };
         }
     }
 
@@ -655,7 +668,9 @@ async function periksaSiap(hal, versiMau = null) {
     KEADAAN.kuota = bayar.kuota ?? 0;
     KEADAAN.kuotaTeks = bayar.pesan;
 
-    if (!bayar.ada || bayar.habis) return { siap: false, masalah: bayar.pesan, kuotaHabis: true };
+    // Kuota & saldo milik AKUN, bukan milik versi: kalau tidak ada yang bisa
+    // membayar, versi submitin yang lain pun tidak akan bisa. Tingkat penyedia.
+    if (!bayar.ada || bayar.habis) return { siap: false, tingkat: 'penyedia', masalah: bayar.pesan, kuotaHabis: true };
 
     return { siap: true, bayar };
 }
@@ -680,7 +695,7 @@ async function pilihVersi(hal, mau) {
     if (! (await hal.locator(`[data-engine="${mau}"]`).count().catch(() => 0))) {
         throw Object.assign(
             new Error(`submitin.id tidak menyediakan Turnitin ${mau.toUpperCase()}`),
-            { alihkan: true },
+            { alihkan: true, tingkat: 'versi' },
         );
     }
 
@@ -696,7 +711,7 @@ async function pilihVersi(hal, mau) {
 
     throw Object.assign(
         new Error(`Gagal memilih Turnitin ${mau.toUpperCase()} di form submitin.id`),
-        { alihkan: true },
+        { alihkan: true, tingkat: 'versi' },
     );
 }
 
@@ -829,7 +844,7 @@ async function isiForm(hal, tugas, berkasPath, namaBerkas, versiMau) {
     if (!bayar.ada || bayar.habis) {
         // Tidak ada yang bisa membayar: pesanan tidak digantung — dikerjakan
         // lewat penyedia cadangan.
-        throw Object.assign(new Error(bayar.pesan), { kuotaHabis: true, alihkan: true });
+        throw Object.assign(new Error(bayar.pesan), { kuotaHabis: true, alihkan: true, tingkat: 'penyedia' });
     }
 
     // Kartunya ditekan di tingkat DOM: radionya 0x0, klik ala Playwright
@@ -846,7 +861,7 @@ async function isiForm(hal, tugas, berkasPath, namaBerkas, versiMau) {
         throw Object.assign(
             new Error(`Gagal memilih "${NAMA_BAYAR[bayar.pilihan]}" di submitin.id`
                 + (metode ? ` (metode yang terpasang: ${metode})` : '')),
-            { alihkan: true },
+            { alihkan: true, tingkat: 'penyedia' },
         );
     }
 
@@ -863,7 +878,7 @@ async function isiForm(hal, tugas, berkasPath, namaBerkas, versiMau) {
             throw Object.assign(
                 new Error(`Nomor paket submitin tidak terpasang di form (payPackageId "${id}", `
                     + `seharusnya "${bayar.paketBisa.id}")`),
-                { alihkan: true },
+                { alihkan: true, tingkat: 'penyedia' },
             );
         }
     }
@@ -1131,12 +1146,30 @@ async function kerjakan(ctx, hal, tugas) {
 
     const sebab = [];
 
+    /*
+     * Submitin yang MATI SEBAGAI LAYANAN tidak perlu diketuk sekali lagi.
+     *
+     * V1 dan V2 tinggal di form yang sama. Kalau formnya tidak termuat, sesi
+     * loginnya putus, atau tidak ada yang bisa membayar, jawaban untuk V2 sudah
+     * pasti sama dengan jawaban untuk V1 — dan menunggunya berarti 30 detik
+     * lagi untuk kepastian yang sudah dipegang. Yang dibedakan: halangan
+     * tingkat VERSI (kartunya dicabut) tetap membuat versi sisanya dicoba.
+     */
+    let submitinMati = null;
+
     try {
         for (let i = 0; i < rantai.length; i++) {
             const kode = rantai[i];
             const terakhir = i === rantai.length - 1;
+            const lewatSubmitinIni = LANGKAH[kode].penyedia === 'submitin.id';
 
             if (i > 0) catat(`Langkah ${i + 1}/${rantai.length}: ${LANGKAH[kode].nama}`);
+
+            if (lewatSubmitinIni && submitinMati) {
+                catat(`${LANGKAH[kode].nama} dilewati — submitin.id sendiri yang tidak bisa dipakai.`);
+                sebab.push(`${LANGKAH[kode].nama}: ikut terhalang (${submitinMati})`);
+                continue;
+            }
 
             const hasil = kode === 'cekplagiat'
                 ? await lewatCekplagiat(ctx, tugas, berkasPath, terakhir, sebab)
@@ -1147,6 +1180,8 @@ async function kerjakan(ctx, hal, tugas) {
             const ringkas = String(hasil.sebab || 'tidak bisa dipakai').split('\n')[0].slice(0, 160);
             catat(`${LANGKAH[kode].nama} tidak bisa dipakai: ${ringkas}`);
             sebab.push(`${LANGKAH[kode].nama}: ${ringkas}`);
+
+            if (lewatSubmitinIni && hasil.tingkat === 'penyedia') submitinMati = ringkas;
         }
 
         /*
@@ -1157,6 +1192,13 @@ async function kerjakan(ctx, hal, tugas) {
          * mencoba lagi tiap menit hanya mencatat sebab yang sama berulang kali.
          * Sebab TIAP langkah disebutkan supaya admin tidak perlu membuka log VPS.
          */
+        // Alarm dasbor dipasang SEKARANG, dengan sebab yang baru saja terbukti
+        // per langkah — bukan menunggu detak berikutnya tiga menit lagi.
+        await api('POST', '/detak', formulir({
+            semua_mati: 1,
+            langkah_mati: sebab.join('; ').slice(0, 500),
+        })).catch(() => {});
+
         return laporGagal(
             tugas.id,
             `Tidak ada langkah pengecekan yang bisa dipakai. ${sebab.join(' | ')}`,
@@ -1203,7 +1245,7 @@ async function lewatSubmitin(ctx, hal, tugas, berkasPath, versiMau) {
          * diulang dari berkas asli di langkah berikutnya. Dulu ini langsung
          * menggagalkan pesanan, sebelum cadangan sempat dicoba.
          */
-        return { lanjut: true, sebab: e.message };
+        return { lanjut: true, tingkat: 'penyedia', sebab: e.message };
     }
 
     try {
@@ -1216,13 +1258,16 @@ async function lewatSubmitin(ctx, hal, tugas, berkasPath, versiMau) {
             KEADAAN.submitinPesan = siap.siap ? (siap.bayar?.pesan ?? 'siap') : siap.masalah;
             KEADAAN.submitinCekAt = Date.now();
 
-            if (!siap.siap) return { lanjut: true, sebab: siap.masalah };
+            if (!siap.siap) return { lanjut: true, tingkat: siap.tingkat ?? 'penyedia', sebab: siap.masalah };
         } catch (e) {
             KEADAAN.submitinSiap = false;
             KEADAAN.submitinPesan = pesanManusia(e.message || e);
             KEADAAN.submitinCekAt = Date.now();
 
-            return { lanjut: true, sebab: e.message || String(e) };
+            // Form submitin tidak bisa dibuka sama sekali — versi lain pun tidak
+            // akan bisa. Tingkat penyedia, supaya langkah submitin sisanya
+            // dilewati tanpa menunggu 30 detik lagi untuk jawaban yang sama.
+            return { lanjut: true, tingkat: 'penyedia', sebab: e.message || String(e) };
         }
 
         const { versi, bayar, catatanSaringan } = await isiForm(hal, tugas, dipakai, tugas.nama_berkas, versiMau);
@@ -1345,7 +1390,7 @@ async function lewatSubmitin(ctx, hal, tugas, berkasPath, versiMau) {
          * terakhir sebelum tombol, karena form yang janggal pantas dilihat
          * manusia, bukan dicoba lagi di penyedia lain.
          */
-        if (e.alihkan) return { lanjut: true, sebab: e.message || String(e) };
+        if (e.alihkan) return { lanjut: true, tingkat: e.tingkat ?? 'penyedia', sebab: e.message || String(e) };
 
         await laporGagal(tugas.id, e.message || String(e), !!e.kuotaHabis);
 
@@ -1779,7 +1824,20 @@ async function putaran(ctx, hal) {
             await lapor();
 
             if (Date.now() - detak > JEDA_DETAK_MS) {
-                await api('POST', '/detak', formulir({ versi: 'vps-1.0' })).catch(() => {});
+                /*
+                 * `semua_mati` dikirim TIAP detak, termasuk nilai 0 — justru
+                 * nilai 0 itu yang menghapus kartu alarm di dasbor begitu salah
+                 * satu penyedia pulih. Kartu yang hanya bisa dipasang dan tidak
+                 * pernah dilepas akan dibaca admin sebagai "masih rusak" selama
+                 * berhari-hari sesudah masalahnya selesai.
+                 */
+                const mati = keadaanRantai();
+
+                await api('POST', '/detak', formulir({
+                    versi: 'vps-1.0',
+                    semua_mati: mati.semuaMati ? 1 : 0,
+                    langkah_mati: mati.semuaMati ? ringkasMati(mati.alasan) : '',
+                })).catch(() => {});
                 detak = Date.now();
             }
 
@@ -1812,15 +1870,17 @@ async function putaran(ctx, hal) {
              * salah satunya: submitin yang sudah dicabut dari rantai tetap
              * dihitung sebagai jalan keluar, dan pesanan diambil lalu digagalkan
              * tiap menit hanya untuk mencatat sebab yang sama.
+             *
+             * Jawabannya diambil dari keadaanRantai(), SATU tempat yang juga
+             * dipakai alarm dasbor — dua perumusan "tidak ada yang bisa dipakai"
+             * pada akhirnya akan berbeda pendapat.
              */
-            const adaSubmitin = KEADAAN.rantai.some((kode) => LANGKAH[kode].penyedia === 'submitin.id');
-            const cadanganDiam = KEADAAN.rantai.includes('cekplagiat')
-                && Date.now() < KEADAAN.cadanganDiamSampai;
+            const matiSekarang = keadaanRantai();
 
-            if (cadanganDiam && !(adaSubmitin && KEADAAN.submitinSiap)) {
+            if (matiSekarang.semuaMati) {
                 if (!KEADAAN.sudahLaporDiam) {
-                    catat(`Tidak ada langkah yang bisa dipakai sekarang (${namaRantai(KEADAAN.rantai)})`
-                        + ' — antrean tidak diambil dulu.');
+                    catat('Tidak ada langkah yang bisa dipakai sekarang — antrean tidak diambil dulu. '
+                        + ringkasMati(matiSekarang.alasan));
                     KEADAAN.sudahLaporDiam = true;
                 }
 

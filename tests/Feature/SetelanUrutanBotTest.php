@@ -250,3 +250,77 @@ it('karyawan tanpa izin ubah tidak bisa membuka halaman urutan', function () {
 
     $this->get(route('admin.bot-turnitin.urutan'))->assertForbidden();
 });
+
+/* ---------------------------------------------------------------- */
+/* Alarm "semua langkah mati" */
+/* ---------------------------------------------------------------- */
+
+it('detak bot memasang dan MELEPAS alarm semua langkah mati', function () {
+    // Melepasnya yang paling mudah terlupakan. Kartu yang hanya bisa dipasang
+    // akan dibaca admin sebagai "masih rusak" berhari-hari sesudah selesai —
+    // lalu kartu berikutnya tidak lagi dipercaya.
+    $token = tokenUrutan();
+
+    $this->withHeaders($token)->postJson('/api/bot-turnitin/detak', [
+        'semua_mati' => 1,
+        'langkah_mati' => 'Turnitin V1: submitin 503; cekplagiat.id: koin tinggal 4',
+    ])->assertOk();
+
+    expect(BotTurnitin::semuaMati())->not->toBeNull();
+    expect(BotTurnitin::semuaMati()['rincian'])->toContain('koin tinggal 4');
+
+    $this->withHeaders($token)->postJson('/api/bot-turnitin/detak', ['semua_mati' => 0])->assertOk();
+
+    expect(BotTurnitin::semuaMati())->toBeNull();
+});
+
+it('alarm yang sudah basi tidak ditampilkan lagi', function () {
+    // Bot yang mati di tengah keadaan "semua mati" tidak boleh meninggalkan
+    // kartu merah selamanya: sesudah ambangnya lewat, yang berbicara adalah
+    // lampu "Tidak aktif" — alarm yang memang lebih tepat untuk bot yang diam.
+    BotTurnitin::catatSemuaMati('submitin 503; cekplagiat sesi habis');
+    expect(BotTurnitin::semuaMati())->not->toBeNull();
+
+    $this->travel(BotTurnitin::LANGKAH_MATI_MENIT + 1)->minutes();
+
+    expect(BotTurnitin::semuaMati())->toBeNull();
+});
+
+it('detak tanpa menyebut semua_mati tidak mengubah alarm yang sedang menyala', function () {
+    // Bot versi lama (atau detak di tengah tugas, yang hanya mengirim
+    // tugas+penyedia) tidak boleh diam-diam mematikan alarm yang benar.
+    BotTurnitin::catatSemuaMati('submitin 503; cekplagiat sesi habis');
+
+    $this->withHeaders(tokenUrutan())->postJson('/api/bot-turnitin/detak', [])->assertOk();
+
+    expect(BotTurnitin::semuaMati())->not->toBeNull();
+});
+
+it('panel dasbor membunyikan alarm saat semua langkah mati', function () {
+    $admin = adminUrutan();
+    BotTurnitin::buatToken();
+    BotTurnitin::catatSemuaMati('Turnitin V1: submitin.id 503; Turnitin V2: ikut terhalang; cekplagiat.id: koin tinggal 4');
+
+    Livewire::actingAs($admin->fresh())->test(\App\Livewire\Pages\Admin\BotTurnitin\PanelBotTurnitin::class)
+        ->assertSee('Semua langkah pengecekan sedang tidak bisa dipakai')
+        // Sebab PER LANGKAH ikut tampil: "semua mati" tanpa rinciannya membuat
+        // admin menebak mana yang harus dibuka lebih dulu.
+        ->assertSee('koin tinggal 4')
+        ->assertSee('Urutan: Turnitin V1 → Turnitin V2 → cekplagiat.id');
+});
+
+it('panel menyebut DIMATIKAN, bukan maintenance, saat rantainya kosong', function () {
+    // Dua sebab berbeda dengan obat yang berbeda: yang satu menunggu penyedia
+    // pulih, yang satu lagi menunggu admin menyalakan langkahnya kembali.
+    $admin = adminUrutan();
+    BotTurnitin::buatToken();
+    Setelan::simpan(
+        ['submitin_v1', 'submitin_v2', 'cekplagiat'],
+        ['submitin_v1' => false, 'submitin_v2' => false, 'cekplagiat' => false],
+    );
+
+    Livewire::actingAs($admin->fresh())->test(\App\Livewire\Pages\Admin\BotTurnitin\PanelBotTurnitin::class)
+        ->assertSee('Semua langkah pengecekan dimatikan')
+        ->assertDontSee('Semua langkah pengecekan sedang tidak bisa dipakai')
+        ->assertSee('Buka Urutan Pengecekan');
+});

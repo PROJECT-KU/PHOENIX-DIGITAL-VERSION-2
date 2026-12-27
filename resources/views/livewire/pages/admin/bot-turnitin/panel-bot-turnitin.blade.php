@@ -536,6 +536,51 @@
                 </div>
 
                 {{-- Kuota submitin habis: paket & saldo dua-duanya tidak bisa dipakai --}}
+                {{-- SEMUA LANGKAH MATI.
+                     Ditaruh di atas kartu kuota: kalau keduanya muncul, yang ini
+                     yang menjelaskan kenapa tidak ada pesanan yang jalan sama
+                     sekali — kuota habis cuma salah satu sebabnya. --}}
+                @if ($rantaiKosong)
+                <div class="bt-kartu merah">
+                    <h6><i class="bi bi-slash-circle"></i> Semua langkah pengecekan dimatikan</h6>
+                    <p>
+                        Tidak ada satu pun langkah yang dipakai, jadi bot tidak mengambil antrean sama
+                        sekali — {{ $antrean }} unggahan menunggu dan tetap utuh. Nyalakan setidaknya
+                        satu langkah di halaman Urutan.
+                    </p>
+                    @if ($bolehAtur)
+                    <div class="bt-aksi">
+                        <a class="bt-btn hijau" href="{{ route('admin.bot-turnitin.urutan') }}" wire:navigate>
+                            <i class="bi bi-sort-down"></i> Buka Urutan Pengecekan
+                        </a>
+                    </div>
+                    @endif
+                </div>
+                @elseif ($semuaMati)
+                <div class="bt-kartu merah">
+                    <h6><i class="bi bi-cone-striped"></i> Semua langkah pengecekan sedang tidak bisa dipakai</h6>
+                    <p>
+                        Bot melapor {{ \Illuminate\Support\Carbon::parse($semuaMati['at'])->locale('id')->diffForHumans() }}
+                        bahwa tidak ada penyedia yang bisa menerima dokumen — {{ $antrean }} unggahan
+                        menunggu. Pesanannya TIDAK hilang: begitu salah satu pulih, bot melanjutkannya
+                        sendiri dan kartu ini hilang dengan sendirinya.
+                    </p>
+                    {{-- Sebab PER LANGKAH, bukan satu kalimat gabungan: "semua
+                         mati" tanpa rinciannya membuat admin menebak mana yang
+                         harus dibuka lebih dulu. --}}
+                    <p class="mb-0"><b>Sebabnya:</b> {{ $semuaMati['rincian'] }}</p>
+                    <div class="bt-aksi">
+                        <a class="bt-btn" href="https://submitin.id/" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Buka submitin.id</a>
+                        <a class="bt-btn" href="https://www.cekplagiat.id/u" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Koin cekplagiat.id</a>
+                        @if ($bolehAtur)
+                        <a class="bt-btn" href="{{ route('admin.bot-turnitin.urutan') }}" wire:navigate>
+                            <i class="bi bi-sort-down"></i> Ubah urutan
+                        </a>
+                        @endif
+                    </div>
+                </div>
+                @endif
+
                 @if ($kuotaHabis)
                 <div class="bt-kartu merah">
                     <h6><i class="bi bi-battery"></i> Kuota submitin.id habis</h6>
