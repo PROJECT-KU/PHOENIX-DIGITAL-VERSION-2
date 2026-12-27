@@ -1023,25 +1023,30 @@ Detail Pembatalan || lemon
                                 <div class="k-4">
                                     <div class="dsb-medan">
                                         <span class="dsb-label" id="pb-bukti-kembali-label">Bukti transfer</span>
-                                        {{-- Kotak unggah bersama, bukan <input type="file"> apa
-                                             adanya.
+                                        {{-- Kotak unggah GLOBAL, bukan input berkas apa adanya
+                                             dan bukan lagi partial unggah-bukti.
 
-                                             Yang berdiri di sini sebelumnya tombol kelabu "Choose
+                                             Yang berdiri di sini mula-mula tombol kelabu "Choose
                                              File" dengan "no file selected" di sebelahnya: satu-
                                              satunya kendali di kartu ini yang rupanya ditentukan
                                              peramban, satu-satunya yang berbahasa Inggris, dan
-                                             satu-satunya yang tidak setinggi .dsb-isian — jadi
-                                             barisnya terbaca miring. Partialnya sudah dipakai dua
-                                             borang catat-pembayaran; di sini PDF ikut diterima,
-                                             dan itu yang disebut kotaknya. --}}
-                                        @include('livewire.pages.admin.orcha.partials.unggah-bukti', [
-                                            'medan' => 'buktiKembali',
-                                            'berkas' => $buktiKembali,
-                                            'buang' => 'buangBuktiKembali',
-                                            'terima' => '.jpg,.jpeg,.png,.webp,.pdf',
-                                            'sebutan' => 'berkas',
-                                            'ajakan' => 'Pilih bukti transfer',
-                                        ])
+                                             satu-satunya yang tidak setinggi .dsb-isian.
+
+                                             Komponen ini menambahkan empat hal yang tidak pernah
+                                             ada di panel ini: persen + bilah + perkiraan waktu,
+                                             "Coba lagi" yang MENYAMBUNG dari byte terakhir, keping
+                                             hasil yang menyebut jenis dan ukuran berkasnya, dan
+                                             pemeriksaan keutuhan isi. Layar inilah yang paling
+                                             membutuhkannya: buktinya difoto di jalan, diunggah
+                                             dari HP, dan nominalnya tidak bisa dicatat tanpa
+                                             buktinya ikut masuk. --}}
+                                        <x-unggah
+                                            medan="buktiKembali"
+                                            :berkas="$buktiKembali"
+                                            buang="buangBuktiKembali"
+                                            terima=".jpg,.jpeg,.png,.webp,.pdf"
+                                            sebutan="berkas"
+                                            ajakan="Pilih bukti transfer" />
                                         <div class="ob-ket">
                                             <i class="bi bi-paperclip"></i>
                                             <span>
@@ -1416,7 +1421,11 @@ Detail Pembatalan || lemon
                 // merah bila habis — sama seperti yang digambar server.
                 if (kotak) {
                     kotak.classList.toggle('lunas', kembali > 0);
-                    kotak.classList.toggle('sisa', kembali <= 0);
+                    // Pembandingnya ditulis memakai tanda lebih-besar; tanda
+                    // kurang-dari yang telanjang di dalam skrip membuat
+                    // strip_tags() menelan sisa halaman, dan penjaga yang
+                    // memakai assertSeeText jadi buta tanpa ada yang tahu.
+                    kotak.classList.toggle('sisa', 0 >= kembali);
                 }
 
                 if (lencana) lencana.hidden = angka(isian.value) === tersimpan;

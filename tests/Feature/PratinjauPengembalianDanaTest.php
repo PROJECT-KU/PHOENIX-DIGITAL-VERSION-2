@@ -257,3 +257,123 @@ test('tulis pratinjau daftar pembatalan beserta kartu angkanya', function () {
 
     expect(filesize($dir.'/pembatalan-daftar.html'))->toBeGreaterThan(20000);
 });
+
+test('tulis pratinjau KARTU UNGGAH — jalan, gagal, dan selesai sekaligus', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    /*
+     | Tiga keadaan kartu unggah tidak akan pernah terlihat bersamaan di
+     | layar sungguhan, dan dua di antaranya hanya muncul kalau jaringan
+     | benar-benar putus di tengah. Satu-satunya cara memeriksa tata
+     | letaknya tanpa mempertaruhkan itu adalah memanggil pembuat kartunya
+     | langsung — pembuat yang SAMA yang dipakai unggahan sungguhan, bukan
+     | salinan markah yang pelan-pelan menyimpang.
+     |
+     | Yang diukur di sini: nama berkas panjang tidak melebarkan halaman,
+     | tombol "Coba lagi" dan tombol buang sejajar, dan kartunya tidak
+     | menumpuk di 390px.
+     */
+    ppdFake();
+
+    $html = $this->actingAs(ppdAdmin())
+        ->get('/admin/orcha/pembatalan/6')->assertOk()->getContent();
+
+    $suntik = <<<'HTML'
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var wadah = document.getElementById('ug-wadah-buktikembali');
+    if (!wadah || !window.lemonUnggah) return;
+
+    /*
+     | Berkas SUNGGUHAN, berukuran sungguhan — bukan keterangan berkas.
+     |
+     | Percobaan pertama memakai objek polos { name, size, type } dan melempar
+     | di createObjectURL; alat ukurnya menandai halamannya TIDAK SAH, persis
+     | seperti seharusnya. Percobaan kedua memakai PNG 1x1 yang transparan:
+     | tidak melempar, tujuh angka BERSIH, dan petaknya tampak kosong — jadi
+     | "thumbnail-nya jalan" tidak pernah terbukti. Sejak itu fiksturnya
+     | memakai isi yang benar-benar tergambar dan ukuran yang benar-benar
+     | besar, supaya label MB dan rupa berkasnya sama-sama terukur.
+     */
+    function besarkan(bagian, sampai) {
+        var isi = [bagian];
+        var kurang = sampai - bagian.length;
+        if (kurang > 0) isi.push(new Uint8Array(kurang));
+        return isi;
+    }
+
+    /*
+     | PDF sah seadanya: satu halaman, satu baris tulisan, satu kotak biru.
+     |
+     | Bantalan pembesarnya ditaruh SEBAGAI KOMENTAR DI TENGAH, bukan
+     | ditempel sesudah %%EOF. Percobaan sebelumnya menempelkan 7 MB byte nol
+     | di belakangnya: pembaca PDF mencari penanda akhir dari ujung berkas,
+     | tidak menemukannya, dan menggambar petak HITAM. Tujuh angka tetap
+     | BERSIH — petak hitam bukan wadah kosong dan bukan tumpang tindih.
+     */
+    var pdfAwal = '%PDF-1.4\n'
+        + '1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n'
+        + '2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n'
+        + '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 260]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n'
+        + '4 0 obj<</Length 90>>stream\nBT /F1 15 Tf 14 215 Td (BUKTI TRANSFER) Tj ET\n0.1 0.3 0.8 rg 14 40 172 160 re f\nendstream endobj\n'
+        + '5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n%';
+    var pdfAkhir = '\ntrailer<</Root 1 0 R>>\n%%EOF\n';
+
+    var bantalan = new Uint8Array(7340032 - pdfAwal.length - pdfAkhir.length).fill(32);
+
+    var a = new File([pdfAwal, bantalan, pdfAkhir],
+        'Bukti Transfer BCA 15 Agustus 2026 pukul 09.31 WIB.pdf', { type: 'application/pdf' });
+    var b = new File([new Uint8Array(2516582)], 'mutasi-rekening-agustus.docx',
+        { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+
+    // Gambar yang BENAR-BENAR terlihat: kotak oranye bergaris, 64x64.
+    var kanvas = document.createElement('canvas');
+    kanvas.width = 64; kanvas.height = 64;
+    var g = kanvas.getContext('2d');
+    g.fillStyle = '#fb923c'; g.fillRect(0, 0, 64, 64);
+    g.fillStyle = '#7c2d12'; g.fillRect(8, 14, 48, 6); g.fillRect(8, 30, 48, 6); g.fillRect(8, 46, 30, 6);
+
+    /*
+     | Kartu PDF dipasang SEKARANG JUGA, bukan menunggu kanvasnya jadi.
+     |
+     | Pembaca PDF bawaan peramban butuh waktu menggambar halaman pertamanya,
+     | dan percobaan sebelumnya memasang ketiga kartu di dalam dua rantai
+     | async (toBlob lalu arrayBuffer). Petaknya tertangkap HITAM — bukan
+     | karena PDF-nya tidak bisa digambar, melainkan karena belum sempat.
+     | Terbukti dengan membandingkan empat ukuran PDF di halaman terpisah:
+     | keempatnya tergambar begitu dipasang lebih awal.
+     */
+    var k1 = window.lemonUnggah.kartu(a);
+    wadah.appendChild(k1);
+    window.lemonUnggah.maju(k1, { keadaan: 'jalan', persen: 42, terkirim: 3083010, total: a.size, sisaDetik: 74, pesan: '' });
+
+    var k2 = window.lemonUnggah.kartu(b);
+    wadah.appendChild(k2);
+    window.lemonUnggah.maju(k2, { keadaan: 'gagal', persen: 68, terkirim: 1711276, total: b.size, sisaDetik: Infinity, pesan: 'Unggahannya terputus.' });
+
+    kanvas.toBlob(function (blob) {
+        blob.arrayBuffer().then(function (buf) {
+            var c = new File(besarkan(new Uint8Array(buf), 912345), 'kwitansi-pembayaran.png', { type: 'image/png' });
+
+            var k3 = window.lemonUnggah.kartu(c);
+            wadah.appendChild(k3);
+            window.lemonUnggah.maju(k3, { keadaan: 'selesai', persen: 100, terkirim: c.size, total: c.size, sisaDetik: 0, pesan: '' });
+            window.lemonUnggah.tandai(k3, { terverifikasi: true });
+
+            document.body.setAttribute('data-kartu-siap', '1');
+        });
+    }, 'image/png');
+});
+</script>
+</body>
+HTML;
+
+    $html = str_replace('</body>', $suntik, $html);
+
+    expect($html)->toContain('ug-wadah-buktikembali')
+        ->toContain('lemonUnggah.kartu');
+
+    ppdTulis('unggah-kartu', $html);
+});

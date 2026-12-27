@@ -72,3 +72,77 @@ E-commerce Phoenix Digital: menjual akun premium, lisensi, tools AI, dan **JASA 
 2. Verifikasi tiap blade/PHP dengan `php -l` + `Blade::compileString` (abaikan false-positive editor).
 3. Push lewat `need → dev → main`; deploy hanya bila diminta; jangan commit rahasia.
 4. Untuk operasi data production, pakai Eloquent (agar observer jalan), bukan raw SQL.
+
+## WAJIB: setiap unggah berkas memakai kotak unggah global `x-unggah`
+
+Permintaan tegas pemilik proyek (27 Des 2026), **berlaku untuk SELURUH fitur, lama maupun
+baru, tanpa perlu diminta lagi**. Setiap medan unggah berkas/gambar WAJIB punya kelimanya:
+
+1. **Persen + bilah kemajuan + perkiraan waktu** — supaya orang tahu ditunggu atau
+   ditinggal. Perkiraannya dalam kata ("± 2 menit lagi"), bukan detik mentah.
+2. **Tombol simpan berubah jadi pemintal saat ditekan.**
+3. **Putus di tengah TIDAK mengulang dari nol** — "Coba lagi" di tempat, menyambung dari
+   byte terakhir yang diterima server.
+4. **Setelah selesai: rupa berkasnya** (gambar sungguhan / halaman pertama PDF / ikon
+   jenis), nama, jenis, ukuran, dan status terverifikasi atau tidak.
+5. **Banyak berkas sekaligus**: masing-masing punya persen, perkiraan waktu, dan "Coba
+   lagi" SENDIRI. Satu yang gagal tidak memaksa mengulang semuanya.
+
+### Cara memakainya — satu baris, bukan `<input type="file">`
+
+```blade
+<x-unggah
+    medan="buktiKembali"            {{-- nama properti Livewire --}}
+    :berkas="$buktiKembali"
+    buang="buangBuktiKembali"       {{-- metode yang mengosongkannya --}}
+    terima=".jpg,.jpeg,.png,.webp,.pdf"
+    sebutan="berkas"
+    ajakan="Pilih bukti transfer" />
+```
+
+Komponennya menyertakan `partials/alat-unggah` sendiri (`@once`), jadi tidak ada yang perlu
+ditambahkan ke layout. Sisi PHP **tidak berubah sama sekali**: `WithFileUploads` tetap,
+propertinya tetap menerima `TemporaryUploadedFile`, validasi dan `->store()` tetap.
+
+Untuk banyak berkas: `banyak` + properti bertipe larik.
+
+### Bagian-bagiannya
+
+| Berkas | Isinya |
+|---|---|
+| `resources/views/components/unggah.blade.php` | rupanya + keping hasil yang digambar SERVER |
+| `resources/views/partials/alat-unggah.blade.php` | mesin unggah, kartu kemajuan, pemintal tombol (CSS+JS inline) |
+| `app/Http/Controllers/UnggahPotonganController.php` | lima pintu: mulai / keadaan / tambah / selesai / batal |
+| `app/Support/UnggahPotongan.php` | potongan di cakram + catatan pemeriksaan di sesi |
+| `app/Support/UkuranBerkas.php` | "2,4 MB" — kembarannya di JS WAJIB sebentuk |
+
+### Yang TIDAK boleh diubah tanpa membaca alasannya
+
+- **Penangkap `change` ada di `document`, fase capture.** Pada elemen SASARAN, urutan
+  capture dan bubble mengikuti urutan PEMASANGAN — jadi penangkap di input-nya belum tentu
+  mendahului milik Livewire, dan siapa yang menang berbeda-beda. Kalau Livewire menang,
+  berkasnya terkirim DUA KALI.
+- **Saat gagal, `id` unggahan dan jumlah byte terkirim JANGAN dikosongkan.** Dua baris itu
+  satu-satunya yang membuat "Coba lagi" menyambung. Mencabutnya tidak menimbulkan galat apa
+  pun — unggahannya tetap "berhasil", hanya saja selalu dari nol.
+- **Wadah kartu WAJIB `wire:ignore`.** Render ulang Livewire terjadi persis di tengah
+  unggahan dan akan menyapu kartunya.
+- **Bingkai PDF 320×415 lalu diperkecil `transform`.** Pembaca PDF bawaan menolak melukis
+  di bawah ukuran tertentu: pada 224×291 yang tergambar cuma latar gelapnya — kotak HITAM
+  di dalam borang bukti bayar, yang terbaca seolah berkasnya yang rusak.
+- **Tombol yang sudah punya `wire:loading` sendiri DILEWATI** pemintal global. Bentuk
+  "pemintal + Menyimpan…" lebih baik; menumpukinya justru menyembunyikannya.
+- **Potongan yang tidak nyambung dijawab 409, tidak ditempel.** Dua permintaan yang
+  berangkat bersamaan akan menggandakan satu potongan: ukurannya masuk akal, berkasnya
+  rusak, dan tidak ada satu pun galat.
+- **CRC32 di JS dan `hash('crc32b')` di PHP WAJIB sama.** Sudah diadu dengan angka nyata
+  (sekali jalan maupun berpotongan). Kalau menyimpang, SETIAP unggahan ditandai belum
+  terverifikasi dan tandanya berhenti dipercaya.
+
+### Mengukur tampilannya
+
+Pratinjau `unggah-kartu` menggambar ketiga keadaan kartu sekaligus (jalan, gagal, selesai)
+dengan memanggil `window.lemonUnggah.kartu/maju/tandai` — pembuat yang SAMA dengan unggahan
+sungguhan. **Ukur dengan viewport TINGGI** (mis. 3600), bukan 720: pembaca PDF tidak
+melukis di bawah lipatan, dan `captureBeyondViewport` tidak merasterkannya — petaknya
+tertangkap hitam padahal tidak ada yang salah.

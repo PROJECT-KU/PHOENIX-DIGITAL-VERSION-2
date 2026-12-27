@@ -6,6 +6,7 @@ use App\Http\Controllers\PemesananrscController;
 use App\Http\Controllers\PratinjauUnggahanController;
 // Data Banners
 use App\Http\Controllers\PushSubscriptionController;
+use App\Http\Controllers\UnggahPotonganController;
 use App\Livewire\Pages\Admin\ActivityLog\ActivityLogList;
 use App\Livewire\Pages\Admin\Banners\BannersCreate;
 use App\Livewire\Pages\Admin\Banners\BannersEdit;
@@ -701,6 +702,26 @@ Route::middleware(['permission:akses_arsip_surat', 'permission:view_surat'])
 | Wajib login: folder unggahan sementara menampung berkas milik SEMUA admin
 | yang sedang mengisi formulir, termasuk bukti pembayaran.
 */
+/*
+| UNGGAH BERPOTONGAN — satu berkas dikirim sepotong demi sepotong.
+|
+| Tidak di belakang `auth`: layar unggah milik pelanggan (/cek/{token}) tidak
+| memakai login sama sekali, dan pelanggan yang sambungannya putus justru yang
+| paling butuh bisa menyambung. Yang menjaganya bukan login melainkan SESI —
+| id unggahan hanya dikenali oleh peramban yang memulainya, dan id yang tidak
+| ada di sesi dijawab 404.
+|
+| Throttle-nya longgar dengan sengaja: satu berkas 100 MB berarti 50 permintaan
+| potongan, dan admin bisa mengunggah beberapa berkas sekaligus.
+*/
+Route::middleware('throttle:300,1')->prefix('unggah')->name('unggah.')->group(function () {
+    Route::post('/mulai', [UnggahPotonganController::class, 'mulai'])->name('mulai');
+    Route::get('/{id}', [UnggahPotonganController::class, 'keadaan'])->name('keadaan');
+    Route::patch('/{id}', [UnggahPotonganController::class, 'tambah'])->name('tambah');
+    Route::post('/{id}/selesai', [UnggahPotonganController::class, 'selesai'])->name('selesai');
+    Route::delete('/{id}', [UnggahPotonganController::class, 'batal'])->name('batal');
+});
+
 Route::middleware('auth')
     ->get('/admin/pratinjau-unggahan/{sandi}', PratinjauUnggahanController::class)
     ->name('pratinjau.unggahan');

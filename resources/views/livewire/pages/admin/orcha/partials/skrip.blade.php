@@ -306,7 +306,10 @@
             el.value = baru;
 
             let posisi = 0, terhitung = 0;
-            while (posisi < baru.length && terhitung < digitSebelumKursor) {
+            // Ditulis memakai tanda lebih-besar — lihat alasannya di
+            // partials/alat-unggah: tanda kurang-dari telanjang di dalam
+            // skrip membuat strip_tags() menelan sisa halaman.
+            while (baru.length > posisi && digitSebelumKursor > terhitung) {
                 if (/\d/.test(baru[posisi])) terhitung++;
                 posisi++;
             }

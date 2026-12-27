@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\PratinjauUnggahan;
+use App\Support\UnggahPotongan;
 use Illuminate\Http\Request;
 use Livewire\Features\SupportFileUploads\FileUploadConfiguration;
 use Symfony\Component\HttpFoundation\Response;
@@ -53,14 +54,31 @@ class PratinjauUnggahanController extends Controller
         $jenis = $disk->mimeType($jalur) ?: 'application/octet-stream';
 
         /*
-         | Hanya gambar yang dikirim balik.
+         | Gambar: boleh untuk siapa pun yang login.
          |
          | Folder unggahan sementara menampung SEMUA berkas yang sedang
-         | diunggah admin mana pun — termasuk PDF bukti bayar dan berkas
-         | pesanan. Tanpa batas ini, rute pratinjau berubah menjadi cara
-         | mengunduh berkas milik orang lain hanya dengan menebak namanya.
+         | diunggah admin mana pun. Tanpa batas ini, rute pratinjau berubah
+         | menjadi cara mengunduh berkas milik orang lain hanya dengan
+         | menebak namanya.
+         |
+         | PDF: boleh HANYA untuk berkas yang diunggah peramban ini sendiri.
+         |
+         | Keping hasil menggambar halaman pertama PDF-nya, bukan tiga huruf
+         | "pdf" — bukti transfer sering berupa kwitansi PDF, dan ikon yang
+         | mewakilinya tidak menjawab "ini yang benar atau bukan". Tetapi
+         | sebuah PDF memuat lebih banyak daripada selembar gambar: nomor
+         | rekening, nama, nominal. Jadi pintunya dibuka lebih sempit, bukan
+         | sama lebar — hanya berkas yang namanya tercatat di SESI peramban
+         | ini, yaitu yang memang ia unggah sendiri lewat jalur berpotongan.
+         | Menebak nama berkas orang lain tidak cukup; namanya harus ada di
+         | sesi penebaknya.
          */
-        abort_unless(str_starts_with($jenis, 'image/'), 404);
+        $miliknyaSendiri = UnggahPotongan::periksa($nama) !== null;
+
+        abort_unless(
+            str_starts_with($jenis, 'image/') || ($jenis === 'application/pdf' && $miliknyaSendiri),
+            404
+        );
 
         return response($disk->get($jalur), 200, [
             'Content-Type' => $jenis,

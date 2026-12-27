@@ -6455,3 +6455,119 @@ sesudah tiap buktinya dipindah jadi uji tetap) — bukan dibaca dari kode lalu d
 Lubang kecil yang ikut terlihat dan sengaja dibiarkan: kartu **Rekening Pengembalian** di
 1280px menyisakan ±65px di dasarnya karena kolom kiri lebih tinggi — itu peregangan kisi
 biasa, bukan lubang sepertiga kartu seperti pada Tindak Lanjut, dan ketujuh angka bersih.
+
+## Unggah berkas: persen, perkiraan waktu, sambung yang putus — global — 27 Des 2026
+
+Permintaan pemilik proyek, lima butir sekaligus, dengan satu kalimat penutup yang menentukan
+bentuknya: *"buat untuk versi global dan simpan aturan ini supaya saya tidak perlu mengulang
+kembali tetapi langsung di terapkan."* Lalu, beberapa menit kemudian: *"terapkan dulu di
+pembatalan di orcha"* — jadi mesinnya dibangun global, yang DIPASANG baru satu layar.
+
+Yang diminta:
+
+1. persen + bilah kemajuan + perkiraan waktu — supaya tahu ditunggu atau ditinggal;
+2. tombol simpan berubah jadi pemintal saat ditekan;
+3. putus di tengah TIDAK mengulang dari nol — "coba lagi" di tempat;
+4. sesudah selesai: rupa berkasnya, nama, jenis, ukuran, status terverifikasi;
+5. banyak berkas sekaligus, masing-masing dengan angka dan "coba lagi" sendiri.
+
+Lalu satu koreksi di tengah jalan: *"untuk tumbnail nya jangan hanya tulisan png, jpg dll.
+tetapi tampilan gambar atau file nya."*
+
+### Kenapa butuh mesin baru, bukan menambal yang ada
+
+Pengunggah bawaan Livewire mengirim satu berkas dalam SATU permintaan POST. Butir 3 mustahil
+di atas bentuk itu: tidak ada yang bisa disambung dari satu permintaan yang gagal. Jadi
+dibuat jalur berpotongan sendiri — lima pintu di `UnggahPotonganController`, potongan
+disimpan di cakram, dan "coba lagi" bertanya dulu *sudah sampai byte ke berapa*.
+
+Yang SENGAJA tidak berubah: sisi PHP tiap komponen. Hasil akhirnya ditaruh di folder
+sementara Livewire dengan penamaan Livewire, lalu `_finishUpload` dipanggil — jadi 47
+komponen ber-`WithFileUploads` tetap menerima berkas sementara biasa. Tidak ada validasi,
+`->store()`, atau aturan `image` yang perlu disentuh.
+
+Peristiwa `livewire-upload-start`/`-progress`/`-finish` tetap dilempar dengan bentuk yang
+sama persis, jadi seluruh `wire:loading wire:target="…"` yang sudah ada tetap bekerja.
+
+### Empat jebakan yang menggigit saat mengerjakannya
+
+1. **Tag komponen yang disebut di dalam komentar JAVASCRIPT ikut dikompilasi.** Blade tidak
+   tahu apa itu komentar JS; tag yang tidak pernah ditutup membuat SELURUH berkas gagal
+   dikompilasi dengan galat yang menunjuk baris terakhir. Hanya komentar Blade yang aman,
+   karena dibuang lebih dulu.
+2. **Penangkap `change` pada elemen SASARAN tidak dijamin mendahului Livewire.** Di fase
+   target, urutan capture dan bubble mengikuti urutan PEMASANGAN. Siapa yang menang
+   tergantung kapan komponennya dinyalakan — dan kalau Livewire menang, berkasnya terkirim
+   DUA KALI. Penangkapnya dipindah ke `document`, fase capture.
+3. **Tanda kurang-dari telanjang di dalam skrip membutakan penjaga di layar lain.**
+   `strip_tags()` mengira ada tag yang dibuka lalu menelan segalanya sampai tanda
+   lebih-besar berikutnya. Gejalanya di tempat yang sama sekali tidak terduga: satu uji lama
+   melaporkan sebuah nominal "tidak ada di halaman" padahal nominalnya tergambar jelas —
+   `assertSeeText` memakai `strip_tags`, dan sisa halaman sudah tertelan sejak perulangan
+   pertama di tabel CRC. Dua kejadian LAMA dari cacat yang sama ikut ditemukan dan
+   dibetulkan: `pembatalan/detail.blade.php` dan `orcha/partials/skrip.blade.php`. Sekarang
+   ada penjaganya.
+4. **Petak kartu dirancang untuk lebar penuh, padahal berdiri di kolom sepertiga.** Pada
+   monitor 1280px kartunya cuma ±270px: nama berkas tergencet jadi "Bukti …", dan di kartu
+   gagal hilang sama sekali. Ketujuh angka BERSIH untuk itu; yang menangkapnya PNG yang
+   dilihat mata. Diperbaiki dengan `container-type: inline-size` — lebar kartunya ditentukan
+   kolomnya, bukan layar, jadi media query akan memakai tata letak lapang persis di tempat
+   yang paling sempit.
+
+### Thumbnail: rupa berkasnya, dan satu perburuan empat jam
+
+Gambar digambar dari berkas yang sudah di tangan peramban — tanpa permintaan tambahan, jalan
+untuk pelanggan yang tidak login, dan sudah tampak SEBELUM satu byte pun terkirim. PDF
+digambar halaman pertamanya oleh pembaca PDF bawaan peramban: tidak ada pustaka yang
+diunduh, tidak ada layanan luar. Sisanya — docx, xlsx, zip — memakai ikon jenis.
+
+Petak PDF-nya sempat HITAM, dan sebabnya dicari dengan membandingkan satu per satu di
+halaman yang sama, bukan dikira:
+
+- bukan ukuran bantalan berkasnya (413 B sampai 7 MB semuanya tergambar);
+- bukan `container-type`, bukan `overflow:hidden`, bukan `border-radius`, bukan grid —
+  kotak tiruan dengan gaya yang persis sama tergambar baik-baik saja;
+- bukan `transform: scale()`;
+- **bukan apa-apa.** Pembaca PDF tidak melukis di bawah lipatan, dan `captureBeyondViewport`
+  tidak merasterkannya. Mengukur dengan viewport 3600px — tanpa mengubah satu baris pun —
+  membuat halaman pertamanya tergambar utuh di petak 56px.
+
+Satu hal yang MEMANG harus diubah ikut ketemu dalam perburuan itu: bingkainya 320×415, bukan
+224×291. Pembaca PDF menolak melukis di bawah ukuran tertentu.
+
+### Yang dipasang sekarang, dan yang belum
+
+Dipasang: **medan "Bukti transfer" di layar Pembatalan**. Belum dipasang: 46 komponen
+ber-`WithFileUploads` lainnya. Menggantinya cuma mengganti satu blok Blade per medan —
+sisi PHP-nya tidak disentuh — tetapi tiap layar tetap perlu dilihat matanya sekali.
+
+Aturannya disimpan di `.claude/skills/phoenix-digital/SKILL.md` supaya tidak perlu diminta
+lagi, lengkap dengan daftar "yang tidak boleh diubah tanpa membaca alasannya".
+
+### Terukur
+
+- `UnggahPotonganTest` **13/13** (baru), `UnggahGlobalTest` **13/13** (baru).
+- **Delapan mutasi, delapan MERAH** — termasuk yang paling penting: id unggahan dibuang saat
+  gagal (coba-lagi diam-diam mengulang dari nol), CRC selalu dianggap cocok, potongan tidak
+  nyambung diterima apa adanya, dan id tidak dicocokkan ke sesi.
+  Satu di antaranya LOLOS lebih dulu: mutasi yang mematikan `e.stopPropagation()` jadi
+  komentar — penjaganya mencari tulisannya, dan komentar ikut terkirim ke peramban.
+  Penjaganya kini menuntut PERNYATAAN, bukan teks.
+- CRC32 JavaScript diadu dengan `hash('crc32b')` PHP atas empat contoh, sekali jalan maupun
+  berpotongan tujuh byte: **keempatnya identik**. Kalau menyimpang, SETIAP unggahan ditandai
+  belum terverifikasi dan tandanya berhenti dipercaya.
+- `pint` PASS 1073 berkas.
+- Suite: **4439 lulus / 7 merah**, ketujuhnya `Tests\Feature\Auth\*` yang sudah merah
+  sebelumnya. Dua uji lain — `KopPdfBerulangTest` dan `PesanPelangganTest` — sempat merah
+  masing-masing sekali lalu hijau lagi; tiga kali menjalankan suite atas kode yang SAMA
+  memberi tiga himpunan merah yang berbeda, dan keduanya hijau saat dijalankan sendirian.
+  Keduanya tidak menyentuh apa pun yang diubah di sini.
+  ```
+  [RINGAN] KopPdfBerulangTest + PesanPelangganTest — merah bergantian, tidak tetap
+    Munculkan: php artisan test (seluruhnya), tiga kali berturut-turut
+    Terjadi:   run 1 KopPdf merah, run 2 PesanPelanggan merah, run 3 keduanya hijau
+    Seharusnya: hasil uji tidak bergantung pada urutan jalannya
+    Rugi:      alur. Suite yang kadang merah mengajari orang mengabaikan merah.
+  ```
+- Tampilan: `unggah-kartu` (tiga keadaan kartu sekaligus) dan `pembatalan-sebagian` ×
+  **390/768/1280** → **enam BERSIH, 0 TIDAK SAH**, dan PNG 1280 dilihat mata.
