@@ -6613,3 +6613,48 @@ Komentarnya ditulis ulang tanpa pola itu, plus satu paragraf peringatan di tempa
 - Uji: `UnggahGlobalTest` **14 lulus** (52 assertion); suite penuh **4440 lulus**, 7 merah —
   hanya patokan lama `Auth\*` (`users.role_id` NOT NULL), tanpa flake kali ini.
 - `pint` PASS 1073 berkas.
+
+### Satu bilah tab, dua rupa: glif ikon melorot di layar yang tidak memuat dasbor-gaya — 27 Des 2026
+
+```
+[RINGAN] resources/views/livewire/pages/admin/partials/kartu-tab-gaya.blade.php — glif di
+         dalam kotak ikon bilah tab duduk ~5px di bawah pusat kotaknya, tapi HANYA di
+         sebagian layar
+  Munculkan: buka /admin/orcha/saldo, bandingkan dengan /admin/orcha/pembatalan
+  Terjadi:   ruang 16,5px di atas glif lawan 4,5px di bawah pada kotak 38px (terukur dari
+             tangkapan layar pemilik proyek, 2x); di layar Pembatalan bilah yang SAMA lurus
+  Seharusnya: satu bilah bersama tergambar sama di semua layar yang memakainya
+  Rugi:      tampilan.
+```
+
+Sebabnya bukan ikonnya dan bukan bootstrap-icons. Repro terisolasi dengan
+`bootstrap-icons.css` apa adanya justru **center** — yang menggeser adalah kerangka
+template yang menyetel `.bi::before { vertical-align: sub }`.
+
+Pembatalnya sudah lama ada di `dasbor-gaya.blade.php`, lengkap dengan komentar yang
+menerangkan `sub` — tetapi berpagar `.dsb` dan `.bt-panel`. Layar yang tidak memuat lembar
+itu mewarisi bentuk template apa adanya. Terukur lewat probe DOM pada dua pratinjau:
+
+| | layar Pembatalan | layar Titipan Saldo |
+|---|---|---|
+| `<i>` | `display:flex`, `line-height:16.8px` | `display:block`, `line-height:25.2px` |
+| `::before` | `vertical-align: baseline` | **`vertical-align: sub`** |
+
+Aturannya dipindah ke lembar gaya BILAHNYA sendiri (`.pt-kartu-ikon i.bi`), yang di-include
+dari `tab-fitur` — persis yang sudah diperingatkan di kepala berkas itu: *"Gayanya hidup di
+partial bersama. Harus di-include dari SINI, bukan disandarkan pada layarnya."* Peringatan
+itu ada, dan cacat ini tetap lolos karena yang disandarkan pada layar bukan lembar gayanya
+melainkan satu aturan di dalamnya.
+
+**Yang perlu dicatat soal cara menemukannya:** tujuh angka melaporkan BERSIH sebelum maupun
+sesudah — glif yang melorot 5px di dalam kotaknya bukan gulir, bukan tumpang tindih, bukan
+wadah kosong. Yang menangkapnya pengukuran TINTA pada PNG (`ruang atas` lawan `ruang bawah`
+di dalam kotak ikon), bukan kotak elemennya: kotak `<i>`-nya sendiri melaporkan
+`tengahGeser: 0` pada kedua layar, termasuk yang rusak.
+
+- Sesudah: glif 1,5px (dari 5–6px) dari pusat kotak pada 1x — sisa itu lebar tinta glifnya
+  sendiri, bukan tata letaknya.
+- Penjaga baru di `OrchaMenuGabungTest`, **3 mutasi 3 merah** (aturan dicabut / pembatal
+  vertical-align dicabut / `display:flex` jadi `inline`).
+- Tampilan: `menu-pembatalan`, `menu-titipan`, `menu-calon` × **390/768/1280** → **sembilan
+  BERSIH, 0 TIDAK SAH**.

@@ -253,3 +253,45 @@ test('tab tanpa hitungan menggambar tanda hubung, bukan nol', function () {
         // memuat angkanya.
         ->toContain('is-tanpa-angka');
 });
+
+test('glif ikon bilah tab ditengahkan oleh lembar gaya bilahnya sendiri, bukan oleh layarnya', function () {
+    /*
+     | Lahir dari cacat yang dilaporkan pemilik proyek: di layar Titipan
+     | Saldo, glif di dalam kotak ikon duduk ~5px di bawah pusat kotaknya —
+     | terukur dari tangkapan layarnya (ruang 16,5px di atas lawan 4,5px di
+     | bawah pada kotak 38px), sementara di layar Pembatalan bilah yang SAMA
+     | tergambar lurus.
+     |
+     | Sebabnya bukan ikonnya. Kerangka template menyetel
+     | `.bi::before { vertical-align: sub }`, dan pembatalnya memang sudah
+     | ada — tetapi berpagar `.dsb` / `.bt-panel` di dasbor-gaya. Layar yang
+     | tidak memuat lembar itu mewarisi bentuk template apa adanya, jadi satu
+     | bilah tab tergambar dua rupa tergantung layar mana yang membukanya.
+     |
+     | Yang dijaga di sini persis itu: aturannya harus SAMPAI ke layar yang
+     | TIDAK memuat dasbor-gaya. Kalau suatu saat dipindah ke lembar gaya
+     | milik layar, uji ini merah di layar berikutnya yang tidak memuatnya.
+     */
+    $isi = $this->actingAs(adminMenuGabung())
+        ->get(route('admin.orcha.saldo'))->assertOk()->getContent();
+
+    // Layar ini memang BUKAN yang memuat pembatal milik dasbor — kalau suatu
+    // hari ia memuatnya, penjaga ini berhenti membuktikan apa pun dan harus
+    // dipindah ke layar lain yang masih bersih.
+    expect(str_contains($isi, '.bt-panel i.bi'))->toBeFalse(
+        'layar ini kini memuat dasbor-gaya, jadi penjaga ini tidak lagi membuktikan '
+        .'bahwa bilah tab berdiri sendiri — pindahkan ke layar yang tidak memuatnya'
+    );
+
+    // Kotak <i>-nya dibuat menyusut sepas glifnya…
+    expect(preg_match('/\.pt-kartu-ikon i\.bi\s*\{[^}]*display:\s*flex/', $isi))->toBe(
+        1,
+        'tanpa ini yang ditengahkan adalah kotak baris si <i>, bukan glifnya'
+    );
+
+    // …dan vertical-align: sub milik template dibatalkan di tempatnya.
+    expect(preg_match('/\.pt-kartu-ikon i\.bi::before\s*\{[^}]*vertical-align:\s*baseline/', $isi))->toBe(
+        1,
+        'vertical-align: sub milik kerangka template masih berlaku — glifnya melorot'
+    );
+});

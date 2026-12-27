@@ -90,6 +90,31 @@
         font-size: 1.05rem; color: var(--c); background: color-mix(in srgb, var(--c) 13%, #fff);
         transition: background .15s ease, color .15s ease;
     }
+    /* Glif ditengahkan DI SINI, bukan disandarkan pada layarnya.
+
+       Kotak ikonnya sudah flex dan memang menengahkan anaknya — tetapi yang
+       ditengahkan adalah KOTAK BARIS si <i>, bukan glifnya. Kotak itu
+       setinggi line-height halaman (25,2px di font 16,8px), dan kerangka
+       template menyetel `.bi::before { vertical-align: sub }`, yang
+       menurunkan glifnya lagi. Hasilnya glif duduk di bawah: terukur ruang
+       16,5px di atas lawan 4,5px di bawah pada kotak 38px — pada tangkapan
+       layar Titipan Saldo, 5px di bawah pusat kotaknya.
+
+       Kenapa baru terlihat di sebagian layar: pembatalnya SUDAH ada, tapi
+       berpagar `.dsb` dan `.bt-panel` di dasbor-gaya. Layar yang tidak
+       memuat lembar itu — Titipan Saldo salah satunya — mewarisi bentuk
+       template apa adanya, jadi bilah tab yang SAMA tergambar dua rupa
+       tergantung layar mana yang membukanya. Itu persis yang diperingatkan
+       di kepala tab-fitur: gaya bilah ini tidak boleh bergantung pada
+       lembar gaya milik layarnya.
+
+       display:flex pada <i> membuat kotaknya menyusut sepas glifnya, dan
+       vertical-align tidak lagi berlaku pada anak wadah flex. vertical-align
+       pada ::before tetap dinolkan supaya pembatalnya tidak bergantung pada
+       satu mekanisme saja. */
+    .pt-kartu-ikon i.bi { display: flex; align-items: center; justify-content: center; line-height: 1; }
+    .pt-kartu-ikon i.bi::before { display: block; line-height: 1; vertical-align: baseline; }
+
     .pt-kartu-teks { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; }
     .pt-kartu-angka { font-size: 1.2rem; font-weight: 800; line-height: 1.1; color: #1c1f26; font-variant-numeric: tabular-nums; }
     /* Label BOLEH melipat, dan itu koreksi — dulunya white-space: nowrap.
