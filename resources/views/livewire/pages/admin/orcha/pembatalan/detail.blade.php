@@ -258,11 +258,23 @@ Detail Pembatalan || lemon
         /* Pilihan status berdampingan, bukan daftar turun: menyetujui dan
            menolak adalah dua tindakan yang berbeda akibatnya, dan yang
            disetujui ikut membatalkan pesanannya. */
-        .pb-pilihan { display: flex; flex-wrap: wrap; gap: 9px; }
-        .pb-pil { margin: 0; cursor: pointer; }
+        /* Kisi, bukan flex-wrap. Dengan flex-wrap kelima pilihan jatuh 4 + 1,
+           dan baris kedua menyisakan lubang selebar tiga perempat kartu —
+           lubang itu yang terbaca sebagai "kurang rapi", bukan pilnya.
+           Enam kolom dipakai supaya KEDUA baris penuh: tiga pil pertama
+           masing-masing dua kolom (3 sebaris), dua terakhir masing-masing
+           tiga kolom (2 sebaris). */
+        .pb-pilihan { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 9px; }
+        .pb-pil { margin: 0; cursor: pointer; display: block; grid-column: span 2; }
+        /* Hanya berlaku saat pilihannya memang LIMA. Daftar status datang dari
+           Orcha, jadi jumlahnya bisa berubah; dengan penanda ganda ini, daftar
+           berjumlah lain jatuh kembali ke tiga-sebaris yang rata, bukan ke
+           tata letak yang timpang. */
+        .pb-pil:nth-child(4):nth-last-child(2),
+        .pb-pil:nth-child(5):nth-last-child(1) { grid-column: span 3; }
         .pb-pil input { position: absolute; opacity: 0; pointer-events: none; }
         .pb-pil span {
-            display: inline-flex; align-items: center; gap: 7px;
+            display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; gap: 7px;
             border: 1px solid var(--dsb-tepi, #e9edf3); border-radius: 12px;
             padding: 9px 14px; background: #fff; color: #475569;
             font-size: .84rem; font-weight: 700;
@@ -276,9 +288,34 @@ Detail Pembatalan || lemon
         .pb-pil-disetujui input:checked + span,
         .pb-pil-dana_dikirim input:checked + span { background: #f0fdf4; border-color: #86efac; color: #15803d; }
         .pb-pil-ditolak input:checked + span { background: #fef2f2; border-color: #fca5a5; color: #b91c1c; }
+        /* Mulai 1200px .k-7 kembali jadi tujuh dari dua belas kolom, dan isinya
+           tinggal ±480px — terukur. Tiga sebaris di situ memberi tiap pil 154px
+           sementara "Sedang Diproses" butuh ±168px, jadi labelnya pecah dua
+           baris dan tinggi pil dalam satu baris tidak lagi sama. Dua sebaris
+           memberi 235px: satu baris, rata. Pil kelima melebar penuh supaya
+           baris terakhir tidak berlubang. */
+        @media (min-width: 1200px) {
+            .pb-pilihan { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .pb-pil,
+            .pb-pil:nth-child(4):nth-last-child(2) { grid-column: span 1; }
+            .pb-pil:nth-child(5):nth-last-child(1) { grid-column: span 2; }
+        }
+
+        /* Di antara 992px dan 1199,98px kolomnya melebar penuh (.k-7 jadi span 12),
+           jadi kelimanya muat sebaris tanpa satu label pun menyempit. Diukur:
+           label terpanjang "Sedang Diproses" butuh ±148px, dan di lebar itu tiap
+           kolom dapat 180–220px. */
+        @media (min-width: 992px) and (max-width: 1199.98px) {
+            .pb-pilihan { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+            .pb-pil,
+            .pb-pil:nth-child(4):nth-last-child(2),
+            .pb-pil:nth-child(5):nth-last-child(1) { grid-column: span 1; }
+        }
         @media (max-width: 575.98px) {
-            .pb-pilihan { display: grid; grid-template-columns: 1fr; }
-            .pb-pil span { justify-content: center; width: 100%; }
+            .pb-pilihan { grid-template-columns: 1fr; }
+            .pb-pil,
+            .pb-pil:nth-child(4):nth-last-child(2),
+            .pb-pil:nth-child(5):nth-last-child(1) { grid-column: span 1; }
         }
 
         /* Tombol WhatsApp: hijaunya terlihat tanpa harus di-hover, sama dengan

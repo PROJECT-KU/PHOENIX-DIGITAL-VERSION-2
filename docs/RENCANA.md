@@ -6278,3 +6278,60 @@ katanya, melainkan SIAPA yang membaca dan uangnya sudah keluar atau belum.
 - Tampilan: `pengembalian-kosong` × 390/768/1280 → **BERSIH, 0 TIDAK SAH**; potongan
   1280px dilihat mata — label barunya terbaca utuh, tidak terpotong.
 - pint PASS 1064 berkas; suite penuh **4378 lulus / 7 merah** (`Auth\*`, patokan lama).
+
+## Lima pil "Status pengajuan" jatuh 4 + 1 — lubang tiga perempat kartu — 27 Des 2026
+
+Laporan pemilik proyek, dengan tangkapan: *"masih ada space kosong"*. Pilihan statusnya
+memakai `flex-wrap`, jadi kelima pil jatuh **empat di baris pertama, satu di baris kedua**,
+dan sisa baris kedua kosong selebar tiga perempat kartu.
+
+Tujuh angka melaporkan **BERSIH** untuk keadaan itu — `wadahKosong` hanya memeriksa wadah
+yang benar-benar kosong, dan lubang ini bukan wadah, melainkan sisa baris. Yang
+menemukannya mata pemilik proyek. Itu kelima kalinya di repo ini.
+
+### Yang dipakai sekarang: kisi, dan lebar kolomnya diukur per breakpoint
+
+`flex-wrap` tidak bisa memerintahkan baris terakhir mengisi dirinya; kisi bisa. Lima bukan
+kelipatan apa pun yang rapi, jadi baris terakhir harus DILEBARKAN, bukan dibiarkan.
+
+| Lebar layar | Isi kolomnya | Susunan | Lebar tiap pil |
+|---|---|---|---|
+| ≤575,98px | ±350px | satu per baris | penuh |
+| 576–991,98px | ±540–1150px | 3 + 2 (kisi 6 kolom: pil 1–3 span 2, pil 4–5 span 3) | 174–375px |
+| 992–1199,98px | ±930–1150px (`.k-7` jadi span 12) | 5 sebaris | 180–220px |
+| ≥1200px | **±480px** (`.k-7` kembali 7/12) | 2 + 2 + 1 penuh | ±235px |
+
+Angka yang menentukan: label terpanjang **"Sedang Diproses" butuh ±168px** termasuk ikon dan
+padding. Tiga sebaris di kolom 480px cuma memberi 154px — dan itulah yang terjadi pada
+percobaan pertama: labelnya pecah dua baris, tinggi pil dalam satu baris jadi tidak sama.
+Ketujuh angka tetap BERSIH untuk itu juga; yang menangkapnya PNG 1280px yang dilihat mata.
+
+Dua hal kecil yang ikut menentukan:
+
+- `.pb-pil span` diberi `width: 100%; height: 100%`. Tanpa itu selnya memang penuh tetapi
+  yang TERLIHAT tetap pil selebar teksnya — lubang yang sama, cuma berpindah ke dalam sel.
+- Aturan pelebaran dikunci `:nth-child(4):nth-last-child(2)` / `:nth-child(5):nth-last-child(1)`,
+  jadi hanya menyala saat pilihannya memang LIMA. Daftar status datang dari Orcha dan
+  jumlahnya bisa berubah; dengan penanda ganda itu, daftar berjumlah lain jatuh kembali ke
+  tiga-sebaris yang rata, bukan ke tata letak timpang.
+
+### Pelajaran alat yang baru
+
+**Menghitung anaknya tidak membuktikan mereka anak LANGSUNG.** Mutasi yang menyisipkan satu
+`<div>` pembungkus di dalam wadah LOLOS penjaga pertama: jumlah pilnya tetap lima, padahal
+`nth-child` sudah tidak pernah cocok lagi dan tata letaknya kembali timpang tanpa satu pun
+aturan CSS berubah. Penjaganya kini juga menuntut potongan wadah itu tidak memuat `<div>`
+selain pembukanya sendiri.
+
+Dan satu lagi pada fikstur: pratinjau sempat memakai label **"Diproses"**, sementara Orcha
+memulangkan **"Sedang Diproses"**. Selisih tujuh huruf itu persis yang menentukan muat
+tidaknya kelima pil sebaris — memendekkannya di pratinjau berarti yang diukur bukan yang
+dilihat admin. Fikstur pratinjau sekarang memakai label apa adanya.
+
+### Terukur
+
+- `OrchaPengembalianRapiTest` **14/14**; enam mutasi pada penjaga barunya — **semuanya MERAH**
+  (satu di antaranya lolos lebih dulu, lihat di atas).
+- Tampilan: `pengembalian-kosong` dan `pengembalian-tercatat` × **390/768/1024/1280/1440** →
+  **sepuluh BERSIH, 0 TIDAK SAH**. Keempat regimenya dilihat mata pada PNG: tidak ada baris
+  yang menyisakan ruang, dan tidak ada label yang pecah dua baris.

@@ -113,9 +113,13 @@ function ppdFake(array $ubah = []): void
     cache()->flush();
 
     Http::fake([
+        // Label PERSIS seperti yang dipulangkan Orcha — "Sedang Diproses",
+        // bukan "Diproses". Selisih tujuh huruf itu yang menentukan muat
+        // tidaknya kelima pil sebaris, jadi memendekkannya di pratinjau
+        // membuat yang diukur bukan yang dilihat admin.
         '*/rujukan*' => Http::response(['data' => ['status_pembatalan' => [
-            'diajukan' => 'Diajukan', 'diproses' => 'Diproses', 'disetujui' => 'Disetujui',
-            'dana_dikirim' => 'Dana dikirim', 'ditolak' => 'Ditolak',
+            'diajukan' => 'Diajukan', 'diproses' => 'Sedang Diproses', 'disetujui' => 'Disetujui',
+            'dana_dikirim' => 'Dana Dikirim', 'ditolak' => 'Ditolak',
         ]]]),
         '*' => Http::response(ppdPembatalan($ubah)),
     ]);

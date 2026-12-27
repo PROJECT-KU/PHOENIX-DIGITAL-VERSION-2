@@ -83,10 +83,17 @@ beforeEach(function () {
 
     // Satu panggilan saja: Http::fake yang kedua MENAMBAH pola, tidak
     // mengganti, dan yang pertama tetap menang tanpa galat apa pun.
+    // Daftar statusnya lewat config supaya satu uji bisa memakai kelima
+    // status seperti di produksi: Http::fake yang kedua tidak mengganti pola
+    // yang sudah terdaftar, jadi menimpanya dari dalam uji tidak bisa.
+    config()->set('uji.status_pembatalan', [
+        'disetujui' => 'Disetujui', 'dana_dikirim' => 'Dana dikirim',
+    ]);
+
     Http::fake([
-        '*/rujukan*' => Http::response(['data' => ['status_pembatalan' => [
-            'disetujui' => 'Disetujui', 'dana_dikirim' => 'Dana dikirim',
-        ]]]),
+        '*/rujukan*' => fn () => Http::response(['data' => [
+            'status_pembatalan' => config('uji.status_pembatalan'),
+        ]]),
         '*' => Http::response(prBatal()),
     ]);
 });
@@ -463,4 +470,68 @@ test('pesan WhatsApp ke pelanggan TIDAK ikut diganti', function () {
 
     expect($pesan)->toContain('Dikembalikan: *')
         ->not->toContain('Seharusnya kembali');
+});
+
+test('kelima pilihan status mengisi barisnya, tidak meninggalkan lubang 4 + 1', function () {
+    /*
+     | Cacat yang dilaporkan pemilik proyek: dengan flex-wrap, lima pil jatuh
+     | empat di baris pertama dan SATU di baris kedua — menyisakan lubang
+     | selebar tiga perempat kartu, persis di bawah blok keputusan.
+     |
+     | Yang memperbaikinya kisi enam kolom: tiga pil pertama dua kolom
+     | (3 sebaris), dua terakhir tiga kolom (2 sebaris), jadi KEDUA baris
+     | penuh. Diperiksa di sumber gayanya karena inilah yang menentukan
+     | letaknya; tujuh angka tidak menangkapnya — `wadahKosong` hanya
+     | memeriksa wadah yang benar-benar kosong, dan lubang ini bukan wadah.
+     */
+    // Kelimanya, seperti di produksi — bukan dua seperti fikstur lainnya:
+    // lubang yang dilaporkan hanya ada kalau pilihannya memang lima.
+    config()->set('uji.status_pembatalan', [
+        'diajukan' => 'Diajukan', 'diproses' => 'Sedang Diproses',
+        'disetujui' => 'Disetujui', 'dana_dikirim' => 'Dana Dikirim',
+        'ditolak' => 'Ditolak',
+    ]);
+
+    $isi = Livewire::actingAs(prAdmin())
+        ->test(OrchaPembatalanDetail::class, ['id' => 6])->html();
+
+    expect($isi)->toContain('.pb-pilihan { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 9px; }')
+        ->toContain('.pb-pil { margin: 0; cursor: pointer; display: block; grid-column: span 2; }');
+
+    // Tanpa aturan ini dua pil terakhir tetap dua kolom dan baris keduanya
+    // berlubang lagi — kali ini sepertiga kartu, bukan tiga perempat.
+    expect(str_contains($isi,
+        ".pb-pil:nth-child(4):nth-last-child(2),\n        .pb-pil:nth-child(5):nth-last-child(1) { grid-column: span 3; }"))
+        ->toBeTrue('Dua pil terakhir tidak melebar jadi tiga kolom; baris keduanya akan berlubang.');
+
+    /*
+     | Mulai 1200px kolomnya menyempit lagi jadi ±480px dan tiga sebaris
+     | membuat "Sedang Diproses" pecah dua baris — pil dalam satu baris lalu
+     | beda tinggi. Dua sebaris, pil kelima penuh: tetap tanpa lubang, tetap
+     | satu baris per label. Ditemukan dengan MATA pada PNG 1280px; tujuh
+     | angka melaporkan BERSIH untuk keadaan itu.
+     */
+    expect(str_contains($isi,
+        '.pb-pil,
+            .pb-pil:nth-child(4):nth-last-child(2) { grid-column: span 1; }
+            .pb-pil:nth-child(5):nth-last-child(1) { grid-column: span 2; }'))
+        ->toBeTrue('Di atas 1200px pilihannya tidak jatuh dua sebaris; labelnya akan pecah dua baris.');
+
+    // Isi pil wajib selebar selnya. Kalau tidak, selnya memang penuh tetapi
+    // yang TERLIHAT tetap pil selebar teksnya, dengan ruang kosong di
+    // kanannya — lubang yang sama, cuma berpindah ke dalam sel.
+    expect($isi)->toContain('display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; gap: 7px;');
+
+    // Penanda nth-child menghitung ANAK LANGSUNG. Pembungkus tambahan di
+    // antara wadah dan pilnya membuat keduanya tidak pernah cocok, dan
+    // tata letaknya kembali timpang tanpa satu pun aturan CSS berubah.
+    $wadah = prElemen($isi, '<div class="pb-pilihan mt-2">');
+    $wadah = preg_replace('/<!--.*?-->/s', '', $wadah);
+    expect(substr_count($wadah, '<label class="pb-pil pb-pil-'))->toBe(5);
+
+    // Menghitung pilnya saja tidak cukup: pembungkus tambahan tetap memuat
+    // kelimanya, jadi hitungannya tetap lima sementara nth-child sudah tidak
+    // pernah cocok lagi. Terbukti — mutasi yang menyisipkan satu <div> di
+    // dalam wadah LOLOS sampai pemeriksaan ini ditambahkan.
+    expect(substr_count($wadah, '<div'))->toBe(1);
 });
