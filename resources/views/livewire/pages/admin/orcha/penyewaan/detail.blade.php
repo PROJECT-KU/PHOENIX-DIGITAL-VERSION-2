@@ -2425,6 +2425,34 @@ Detail Sewa Kendaraan || lemon
                                 </a>
                             @endif
 
+                            {{-- ===== Bayar dari titipan penyewanya =====
+
+                                 Hanya muncul kalau memang ADA yang bisa dipakai hari ini.
+                                 Yang menentukan bukan "punya titipan atau tidak" melainkan
+                                 berapa yang MUAT di sisa tagihan: titipan Rp 5 juta pada
+                                 sewa yang sisanya Rp 800 ribu cuma bisa dipakai Rp 800 ribu,
+                                 dan tombol yang menawarkan angka pertama akan ditolak Orcha —
+                                 admin yang ditolak tanpa sebab yang terlihat berhenti
+                                 memercayai tombolnya.
+
+                                 is-lembut, bukan is-utama: satu tindakan utama per layar,
+                                 dan yang paling sering tetap mencatat uang yang baru masuk. --}}
+                            @php
+                                $titipanSewa = $sewa['saldo_pemesan'] ?? [];
+                                $bisaTitipan = (int) ($titipanSewa['bisa_dipakai'] ?? 0);
+                            @endphp
+                            @if ($bisaTitipan >= 1000)
+                                <button type="button" class="dsb-tombol is-lembut pcek-konfirmasi"
+                                    style="--ikon: #0f766e"
+                                    data-action="pakaiTitipan"
+                                    data-title="Pakai titipan {{ $titipanSewa['bisa_dipakai_teks'] ?? '' }} untuk sewa ini?"
+                                    data-text="Titipan {{ addslashes($sewa['nama'] ?? 'penyewa ini') }} dicatat sebagai pembayaran sewa ini, dan baris titipannya ditutup. Tidak ada uang yang berpindah rekening."
+                                    data-confirm="Ya, pakai titipan" data-icon="question">
+                                    <i class="bi bi-piggy-bank"></i><span>Pakai titipan
+                                        {{ $titipanSewa['bisa_dipakai_teks'] ?? '' }}</span>
+                                </button>
+                            @endif
+
                             <button type="button" class="dsb-tombol is-utama" wire:click="bukaFormulirBayar">
                                 <i class="bi bi-cash-coin"></i><span>Catat pembayaran</span>
                             </button>

@@ -6800,3 +6800,80 @@ BUKAN `calls` dengan `$set`.
 `partials/app/sidebar` masih begitu, dan itulah sebabnya `NotifPoller` harus dipisah. Selama
 sidebar tidak pernah ikut dipoll, cacatnya tidak muncul; kalau suatu hari ia jadi komponen
 Livewire yang digambar ulang, pakai `originalPath()` yang sama.
+
+---
+
+## 28 Des 2026 — Titipan bisa dipakai untuk SEWA KENDARAAN, bukan cuma trip
+
+Putaran ketiga dari "kerjakan semua" atas delapan kekurangan Titipan Saldo.
+
+Sampai hari ini `PakaiSaldo` di Orcha cuma menerima `PendaftaranOpenTrip` — bukan karena ada
+alasannya, melainkan karena itu satu-satunya jenis pesanan yang ada saat ia ditulis. Akibatnya
+penyewa yang titipannya Rp 2 juta tetap harus membayar sewanya penuh sementara uangnya sendiri
+menganggur di kas kami, dan satu-satunya jalan keluar yang tersedia bagi admin adalah
+mentransfernya balik dulu lalu menerima transfer yang sama kembali.
+
+**Orcha** — `PakaiSaldo::untuk()` dan `::ringkas()` kini menerima
+`PendaftaranOpenTrip|PenyewaanKendaraan`; aturannya SATU, tidak disalin per jenis (uji ke-8
+menegaskan itu: aturan yang disalin akan bercabang pada perubahan berikutnya). Rute baru
+`POST /penyewaan/{penyewaan}/pakai-saldo`, dan `PenyewaanResource::show()` menambahkan
+`saldo_pemesan` supaya layar tahu berapa yang muat HARI INI.
+
+- Uji: `tests/Feature/PakaiTitipanSewaTest.php` — 8 lulus, 24 assertion.
+- Suite penuh Orcha: **2646 lulus, 0 merah**. `pint` PASS.
+
+**lemon** — tombol "Pakai titipan Rp …" di baris bayar layar detail sewa, `is-lembut`
+(satu tindakan utama per layar; yang paling sering tetap mencatat uang yang baru masuk).
+
+- Uji: `tests/Feature/OrchaPakaiTitipanSewaTest.php` — 6 lulus (5 penjaga + 1 penulis
+  pratinjau).
+- Tampilan: 390/768/1280 **tiga BERSIH, 0 TIDAK SAH**. PNG 390 dilihat: dua tombol 281×44
+  seragam dan sejajar, ikon piggy-bank terbit benar (bukan glif kotak).
+- Suite penuh lemon: 4466 lulus, 7 merah — **semuanya `Auth\*`**, patokan lama
+  (`users.role_id` NOT NULL).
+
+### Cacat yang DITEMUKAN dan diperbaiki di putaran ini
+
+[SEDANG] penyewaan/detail.blade.php:2441 — tombolnya tidak pernah terbit
+  Munculkan: `OrchaPakaiTitipanSewaTest` — ujinya merah pada percobaan pertama
+  Terjadi:   ditulis `$penyewaan['saldo_pemesan'] ?? []`, padahal `render()` memberi `$sewa`.
+             `?? []` MENELAN variabel yang tidak ada tanpa bersuara, jadi `$bisaTitipan`
+             selalu 0 dan `@if`-nya tidak pernah benar
+  Seharusnya: `$sewa['saldo_pemesan'] ?? []`
+  Rugi:      fitur yang kelihatan sudah jadi tapi tidak ada tombolnya di layar
+
+[RINGAN] tests/Feature/SuratTagihanSewaTest.php:214 (Orcha) — merah menurut JAM
+  Munculkan: `php artisan test --filter=SuratTagihanSewaTest` pada pukul 00:21
+  Terjadi:   sewa dipasang "besok jam 07:00"; batas DP 24 jam jatuh pukul 00:21 BESOK,
+             yaitu SEBELUM unit diambil — jadi kodenya benar mencetak tanggal batas, dan
+             ujinyalah yang salah. Merah setiap kali dijalankan antara 00:00 dan 07:00
+  Seharusnya: jamnya dipatok (`travelTo`), bukan diambil dari jam dinding
+  Rugi:      uji yang merah menurut jam berapa ia dijalankan mengajari orang mengabaikan merah
+  Status:    SUDAH DIPERBAIKI di komit yang sama
+
+### Pelajaran alat baru
+
+43. **`?? []` menelan variabel yang tidak ada.** `$tidakAda['kunci'] ?? []` tidak melempar
+    apa pun — ia memberi `[]`, dan `@if` di bawahnya diam-diam tidak pernah benar. Setelah
+    menulis blok baru di Blade panjang, PERIKSA nama variabel yang diberikan `render()`;
+    jangan menebak dari nama berkasnya.
+
+### Masih BELUM dikerjakan dari delapan kekurangan Titipan Saldo
+
+4. Titipan tidak bisa dikembalikan jadi uang (jalur refund).
+5. Pelanggan tidak pernah dikabari punya titipan (WA/email saat dicatat & saat dipakai).
+6. Tidak ada yang menengok titipan mengendap — `/saldo/perhatian`.
+7. Titipan tidak bisa diubah.
+8. Daftar titipan per-baris, bukan per-orang.
+
+Dan: pintu semi-otomatis KETIGA (lencana titipan di daftar pesanan) belum ada —
+`PakaiSaldo::ringkas()` baru dipanggil di halaman detail. Juga: `'refund'` di KEDUA pintu
+kelebihan bayar tidak melahirkan catatan apa pun; uangnya cuma dinyatakan dikembalikan.
+
+### `KopPdfBerulangTest` — lebih tajam daripada "tidak stabil"
+
+Dijalankan empat kali berturut-turut hari ini: **merah, merah, hijau, hijau**. Yang merah
+selalu tuntutan yang sama — `lembar-disposisi-pdf`, halaman 1 tidak menyebut "Halaman 1 dari
+3". Jadi bukan acak merata: ia gagal pada jalankan PERTAMA sesudah suite penuh, lalu hijau.
+Belum ditelusuri sampai sebabnya; dicatat di sini supaya yang berikutnya tidak mengulang
+empat kali jalankan yang sama untuk sampai ke titik ini.

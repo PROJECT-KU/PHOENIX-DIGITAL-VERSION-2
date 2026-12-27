@@ -526,6 +526,46 @@ class OrchaPenyewaanDetail extends Component
         $this->dispatch('order-updated', message: 'Pesanan sewa diperbarui.');
     }
 
+    /**
+     * Membayar sewa ini dari titipan saldo penyewanya.
+     *
+     * Sepadan dengan tombol yang sama di detail pendaftaran, dan baru bisa
+     * ada sejak 28 Des 2026: sampai hari itu PakaiSaldo hanya menerima
+     * PendaftaranOpenTrip, jadi penyewa yang titipannya Rp 2 juta tetap
+     * harus membayar penuh sementara uangnya sendiri menganggur di kas kami.
+     *
+     * Tanpa isian nominal, tidak seperti di layar trip. Yang diminta admin
+     * sembilan dari sepuluh kali adalah "pakai saja titipannya", dan pada
+     * sewa pilihannya memang cuma itu: sisanya satu angka, bukan rangkaian
+     * DP dan pelunasan yang bisa dipecah. Menambahkan isian di sini berarti
+     * satu medan angka uang lagi yang bisa salah ketik tanpa menambah satu
+     * pun pilihan yang nyata.
+     *
+     * Dipagari di sini SUPAYA CEPAT ditolak — bukan sebagai pengaman.
+     * Angkanya tetap diperiksa Orcha, yang satu-satunya tahu sisa tagihan
+     * sebenarnya.
+     */
+    public function pakaiTitipan(): void
+    {
+        $bisa = (int) ($this->data['saldo_pemesan']['bisa_dipakai'] ?? 0);
+
+        if ($bisa < 1000) {
+            $this->dispatch('toast-error',
+                message: 'Tidak ada titipan yang bisa dipakai untuk sewa ini.');
+
+            return;
+        }
+
+        // Tanpa nominal: sebanyak yang muat di sisa tagihan. Aturannya di
+        // PakaiSaldo, tidak disalin ke sini.
+        $this->kirimPerubahan(
+            "/penyewaan/{$this->penyewaanId}/pakai-saldo",
+            [],
+            'Titipan dipakai untuk sewa ini.',
+            'post',
+        );
+    }
+
     public function ubahStatus(string $status): void
     {
         if ($status === 'batal') {
