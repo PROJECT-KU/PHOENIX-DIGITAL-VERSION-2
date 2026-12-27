@@ -80,6 +80,37 @@ lalu mencetak hasil pemeriksaan dan memotret formnya — **tombol bayar tidak
 pernah ditekan** dan Phoenix tidak dihubungi. Salinan profil dipakai supaya
 tidak bentrok dengan Chromium milik service yang sedang hidup.
 
+## Urutan pengecekan diatur dari dasbor Phoenix
+
+Sejak 27 Des 2026 rantai pengecekan **tidak lagi ditulis di berkas ini**. Admin
+menyusunnya di dasbor: **Panel Bot Turnitin → Urutan**
+(`/admin/bot-turnitin/urutan`), dan bot menjemputnya bersama tiap tugas — jadi
+perubahan berlaku dalam hitungan menit **tanpa menyentuh VPS**.
+
+Tiga langkah yang dikenal, masing-masing bisa dimatikan dan ditukar urutannya:
+
+| Kode | Langkah | Penyedia |
+|---|---|---|
+| `submitin_v1` | Turnitin V1 | submitin.id |
+| `submitin_v2` | Turnitin V2 | submitin.id |
+| `cekplagiat` | cekplagiat.id | cekplagiat.id |
+
+Bawaannya `submitin_v1 → submitin_v2 → cekplagiat`, persis perilaku sebelum
+fitur ini ada. Yang perlu diketahui:
+
+- Tiap versi Turnitin adalah **langkahnya sendiri**. Langkah V2 yang kartunya
+  tidak ada di submitin jatuh ke langkah BERIKUTNYA — tidak diam-diam
+  dikerjakan dengan V1.
+- **cekplagiat.id boleh ditaruh paling depan.** Kalau begitu, koin yang kurang
+  bukan lagi akhir perjalanan: rantai lanjut ke langkah sesudahnya.
+- Semua langkah dimatikan = Phoenix melaporkan **dijeda** dan antreannya tidak
+  diambil sama sekali (pesanan tetap utuh menunggu admin menyalakan satu
+  langkah). Halaman setelannya sendiri menolak menyimpan rantai kosong.
+- `CEKPLAGIAT=0` di `.env` VPS tetap berlaku sebagai pengaman mesin (cookie
+  sesi belum dititipkan). Langkah yang mati di salah satu tempat dilewati.
+- Bot yang bicara dengan Phoenix versi lama (tanpa `urutan`) memakai rantai
+  bawaan, jadi urutan pemutakhiran keduanya tidak berpengaruh.
+
 ## Penyedia cadangan: cekplagiat.id
 
 Dipakai **otomatis** hanya saat submitin.id tidak bisa dipakai (layanannya 503,
@@ -151,7 +182,12 @@ Butuh `ghostscript` + `poppler-utils` di server (sudah terpasang).
 - Angka "Total Bayar" **bukan** pengaman kecukupan: submitin tetap menampilkan
   harga per dokumen (Rp 12.900) walau yang dipotong kuota paket. Untuk saldo
   angka itu dibandingkan dengan saldonya; untuk paket sengaja tidak.
-- Versi Turnitin tetap **V1 dulu, V2 hanya bila V1 dicabut** submitin.
+- **Urutan langkah boleh diatur, pengaman uangnya tidak.** Langkah berikutnya
+  hanya dicoba kalau langkah sebelumnya gagal SEBELUM berkasnya terkirim. Begitu
+  satu penyedia menerima dokumennya (kuota/koin terpotong), rantai berhenti di
+  situ dan kegagalan sesudahnya ditandai butuh admin — apa pun isi setelan.
+- Versi Turnitin yang terpasang di form **harus persis versi yang diminta
+  langkah itu**; form yang berpindah versi sendiri membatalkan pengiriman.
 - Nama berkas & judul memakai penanda `PD-xxxxxxxx-INV-…`. Nama, nomor HP, dan
   surel pelanggan tidak pernah dikirim ke submitin; nomor WhatsApp yang dipakai
   adalah milik akun submitin sendiri.

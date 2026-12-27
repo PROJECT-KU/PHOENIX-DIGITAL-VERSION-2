@@ -273,6 +273,10 @@
                             @else
                                 Belum pernah terhubung — pasang skripnya di Chrome admin.
                             @endif
+                            {{-- Rantai yang berlaku, terbaca dari panel: tanpa
+                                 ini admin harus membuka halaman Urutan hanya
+                                 untuk memastikan apa yang sedang dipakai bot. --}}
+                            <span class="d-block">Urutan: {{ $urutanRingkas }}</span>
                         </small>
                     </div>
                     {{-- Lencana status DI DALAM deretan tombol, bukan saudaranya.
@@ -299,6 +303,13 @@
                                  admin di tengah mengetik. --}}
                             <a class="bt-btn" href="{{ route('admin.bot-turnitin.saringan') }}" wire:navigate>
                                 <i class="bi bi-sliders"></i> Saringan
+                            </a>
+                            {{-- Urutan pengecekan: langkah mana yang dipakai dan
+                                 yang mana lebih dulu. Alasan halamannya terpisah
+                                 sama dengan Saringan — wire:poll panel ini akan
+                                 membuang susunan yang sedang ditata. --}}
+                            <a class="bt-btn" href="{{ route('admin.bot-turnitin.urutan') }}" wire:navigate>
+                                <i class="bi bi-sort-down"></i> Urutan
                             </a>
                             <a class="bt-btn" href="{{ $urlSkrip }}" target="_blank" rel="noopener"><i class="bi bi-download"></i> Pasang skrip</a>
                             @if ($dipasang)

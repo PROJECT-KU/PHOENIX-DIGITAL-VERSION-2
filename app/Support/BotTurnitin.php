@@ -306,6 +306,10 @@ class BotTurnitin
             'bot_status' => $up->bot_status,
             'bot_kode' => $up->bot_kode,
             'filter' => self::filter($up),
+            // Rantai pengecekan yang berlaku SAAT tugas ini diambil. Dikirim
+            // bersama tugasnya, bukan dibaca dari .env VPS, supaya admin bisa
+            // mengubah urutannya dari dasbor tanpa menyentuh server bot.
+            'urutan' => SetelanUrutanBot::urutan(),
         ];
     }
 

@@ -314,6 +314,10 @@ Route::get('/admin/bot-turnitin/saringan', \App\Livewire\Pages\Admin\BotTurnitin
     ->middleware('permission:edit_pemesanantoko')
     ->name('admin.bot-turnitin.saringan');
 
+Route::get('/admin/bot-turnitin/urutan', \App\Livewire\Pages\Admin\BotTurnitin\SetelanUrutanBotPage::class)
+    ->middleware('permission:edit_pemesanantoko')
+    ->name('admin.bot-turnitin.urutan');
+
 // Data Customer
 Route::middleware('permission:view_customer')->group(function () {
     Route::get('/admin/customer', CustomerList::class)->name('admin.customer.index');

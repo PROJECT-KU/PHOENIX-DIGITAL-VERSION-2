@@ -141,6 +141,7 @@ class PanelBotTurnitin extends Component
             'selesaiHariIni' => BotTurnitin::selesaiHariIni(),
             'antrean' => OrderUpload::where('jenis', 'plagiasi')->where('status', 'menunggu')->whereNull('bot_status')->count(),
             'urlSkrip' => asset('bot/phoenix-turnitin.user.js'),
+            'urutanRingkas' => \App\Support\SetelanUrutanBot::ringkas(),
         ]);
     }
 }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\OrderUpload;
 use App\Support\BotTurnitin;
 use App\Support\BotTurnitinDitolak;
+use App\Support\SetelanUrutanBot;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -41,6 +42,7 @@ class BotTurnitinController extends Controller
             'ok' => true,
             'dijeda' => BotTurnitin::dijeda(),
             'kuota_habis' => (bool) BotTurnitin::kuotaHabis(),
+            'urutan' => SetelanUrutanBot::urutan(),
         ]);
     }
 
@@ -48,12 +50,35 @@ class BotTurnitinController extends Controller
     {
         BotTurnitin::catatDetak();
 
+        $urutan = SetelanUrutanBot::urutan();
+
+        /*
+         * Semua langkah dimatikan = tidak ada cara mengerjakan pesanan ini.
+         *
+         * Antreannya TIDAK diambil: memanggil ambilTugas() menandai unggahan
+         * "dipegang bot", lalu bot melepasnya sebagai gagal karena tidak punya
+         * langkah — pesanan pelanggan jadi korban setelan yang kosong. Jadi
+         * keadaan ini dilaporkan seperti dijeda, dan antreannya tetap utuh
+         * menunggu admin menyalakan satu langkah.
+         */
+        if ($urutan === []) {
+            return response()->json([
+                'ok' => true,
+                'dijeda' => true,
+                'kuota_habis' => (bool) BotTurnitin::kuotaHabis(),
+                'urutan' => [],
+                'sebab_jeda' => 'Semua langkah pengecekan dimatikan di dasbor Phoenix.',
+                'tugas' => null,
+            ]);
+        }
+
         $up = BotTurnitin::ambilTugas();
 
         return response()->json([
             'ok' => true,
             'dijeda' => BotTurnitin::dijeda(),
             'kuota_habis' => (bool) BotTurnitin::kuotaHabis(),
+            'urutan' => $urutan,
             'tugas' => $up ? BotTurnitin::dataTugas($up->load('order')) : null,
         ]);
     }
