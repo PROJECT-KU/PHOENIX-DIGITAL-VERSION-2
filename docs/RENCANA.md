@@ -6734,3 +6734,69 @@ menangkap yang ketiga: melihat PNG-nya.
 
 **Sisa yang BELUM dikerjakan:** `pesan/index.blade.php` (Pesan Kontak) masih kartu Bootstrap —
 satu-satunya layar bertab yang tersisa.
+
+## Bilah tab padam di SETIAP aksi Livewire — bukan cuma "Catat titipan" — 27 Des 2026
+
+Dilaporkan sebagai *"ketika di klik catat titipan tabs nya jadi ga aktif"*. Tombolnya tidak
+bersalah; yang salah penentuan tab aktif, dan cacatnya kena ke delapan tab di tiga bilah.
+
+```
+[SEDANG] resources/views/livewire/pages/admin/orcha/partials/tab-fitur.blade.php:37 —
+         tab aktif ditentukan request()->routeIs(), yang palsu untuk SEMUA tab di dalam
+         POST /livewire/update
+  Munculkan: buka Titipan Saldo → klik "Catat titipan" (atau ketik satu huruf di kotak
+             cari, atau pindah halaman) — uji TabFiturAktifTest, lewat endpoint sungguhan
+  Terjadi:   bilahnya digambar ulang tanpa satu pun butir ber-is-aktif; tidak ada lagi
+             penanda layar mana yang sedang dibuka sampai halaman dimuat ulang
+  Seharusnya: tab yang sedang dibuka tetap menyala sesudah aksi apa pun
+  Rugi:      tampilan + arah — orang kehilangan pegangan di bilah yang baru saja
+             menggabungkan enam menu jadi tiga
+```
+
+**Kenapa `routeIs()` palsu di situ.** Permintaan Livewire tidak dilayani rute halamannya; ia
+POST ke `/livewire/update`, jadi rute yang sedang cocok adalah rute Livewire — bukan
+`admin.orcha.saldo`. Ini SATU SEBAB dengan dua hal yang sudah tercatat di repo ini: paginasi
+yang `href`-nya dari `fullUrlWithQuery`, dan `NotifPoller` yang **sengaja dipisah dari bilah
+samping** persis karena poll menghapus `.active/.open` (lihat skill `phoenix-digital`). Pola
+yang sama, tempat ketiga.
+
+**Perbaikannya** — `Livewire\Livewire::originalPath()`, yang membaca `memo.path` dari snapshot
+saat permintaan Livewire dan `request()->path()` saat bukan, lalu dicocokkan sebagai JALUR:
+
+```php
+$ftJalurKini = '/'.trim(\Livewire\Livewire::originalPath(), '/');
+$ftIniAktif = function (string $rute) use ($ftJalurKini): bool {
+    $jalur = '/'.trim((string) parse_url(route($rute), PHP_URL_PATH), '/');
+    return $ftJalurKini === $jalur || str_starts_with($ftJalurKini, $jalur.'/');
+};
+```
+
+Dicocokkan lewat jalur, bukan nama rute, dan itu diperiksa — bukan diduga: seluruh rute
+bernama di bawah kedelapan tab dibandingkan, dan satu-satunya yang berbeda hasilnya dari
+`routeIs($rute.'.*')` adalah tiga rute UNDUHAN berjalur tanda hubung (`pendaftaran.manifes`,
+`.manifes.excel`, `.rekap`), yang tidak pernah menggambar halaman. Awalannya WAJIB diikuti
+`/` — tanpa itu `/admin/orcha/pendaftaran-manifes` ikut menyalakan tab Pendaftaran.
+
+**Yang mahal di putaran ini: uji pertamanya BOHONG.** `Livewire::test()` memasang komponen di
+URI sintetis `/livewire-unit-test-endpoint/xxxx` (`InitialRender::makeInitialRequest`), jadi
+`memo.path` tidak pernah jalur rute sebenarnya — uji bukti yang ditulis dengan `Livewire::test()`
+tetap HIJAU di atas kode yang rusak. Penggantinya menembak `/livewire/update` sungguhan dengan
+snapshot yang diambil dari GET halaman aslinya. Dua jebakan di situ, keduanya 500: `wire:snapshot`
+PERTAMA di halaman adalah `layout.sidebar`, bukan komponen halamannya (pilih lewat `memo.name`
+dibanding `ComponentRegistry::getName($kelas)`), dan perubahan properti dikirim sebagai `updates`,
+BUKAN `calls` dengan `$set`.
+
+- Uji: `tests/Feature/TabFiturAktifTest.php` — 4 lulus, 21 assertion. Tiga memeriksa aksi
+  sungguhan (klik `bukaTambah` di Titipan, mengetik di kotak cari, aksi di layar Pembatalan),
+  satu memeriksa pencocokan jalurnya (halaman anak menyala, jalur bertanda hubung TIDAK).
+- Mutasi: **3 dari 3 MERAH** (kembali ke `routeIs()` / `originalPath()` diganti
+  `request()->path()` / awalan tanpa garis miring). Yang ketiga semula **LOLOS** dengan tiga
+  penjaga pertama — uji keempat ditambahkan untuk menutupnya, lalu mutasinya diulang.
+- `pint` PASS 1075 berkas. Suite penuh: 4447 lulus, 8 merah = 7 `Auth\*` (patokan lama,
+  `users.role_id` NOT NULL) + `KopPdfBerulangTest` yang memang tidak stabil (hijau 6/6 saat
+  dijalankan sendirian).
+
+**Sisa yang BELUM dikerjakan:** bilah lain yang menentukan keadaannya dengan `routeIs()` —
+`partials/app/sidebar` masih begitu, dan itulah sebabnya `NotifPoller` harus dipisah. Selama
+sidebar tidak pernah ikut dipoll, cacatnya tidak muncul; kalau suatu hari ia jadi komponen
+Livewire yang digambar ulang, pakai `originalPath()` yang sama.

@@ -24,6 +24,52 @@
      gaya sementara halamannya tetap 200. --}}
 @include('livewire.pages.admin.partials.kartu-tab-gaya')
 
+@php
+    /*
+     | Halaman mana yang sedang dibuka — DARI LIVEWIRE, bukan dari request().
+     |
+     | request()->routeIs() benar pada pemuatan halaman dan hanya itu. Begitu
+     | ada aksi Livewire apa pun — menekan sebuah tombol, mengetik di kotak
+     | cari, berpindah halaman daftar — bilah ini digambar ulang DI DALAM
+     | permintaan Livewire, dan request() di sana adalah POST ke
+     | /livewire/update. routeIs() lalu palsu untuk SEMUA tab sekaligus, jadi
+     | tidak ada satu pun yang menyala: admin melihat bilah tab yang kehilangan
+     | penanda "Anda di sini" tanpa pernah berpindah ke mana-mana.
+     |
+     | Dilaporkan pemilik proyek pada tombol "Catat titipan", tetapi sebabnya
+     | sama sekali bukan tombol itu — terbukti mengetik satu huruf di kotak
+     | cari pun mematikannya, di SEMUA layar yang memakai bilah ini.
+     |
+     | Livewire::originalPath() menyimpan jalur halaman aslinya di dalam
+     | snapshot komponen, jadi ia benar di kedua keadaan. Ini cacat yang sama
+     | dengan yang sudah tercatat di partials/paginasi (href dari
+     | request()->fullUrlWithQuery()) dan yang membuat NotifPoller sengaja
+     | dipisah dari bilah samping — ketiganya satu sebab.
+     */
+    $ftJalurKini = '/'.trim(\Livewire\Livewire::originalPath(), '/');
+
+    /*
+     | Dicocokkan lewat JALUR, bukan nama rute.
+     |
+     | Nama rute tidak bisa diturunkan dari jalur tanpa menjalankan pencocok
+     | rute Laravel di dalam Blade. Jalur sudah cukup: dibandingkan persis,
+     | atau sebagai awalan diikuti "/" supaya halaman anak ikut menyalakan
+     | tab induknya (/admin/orcha/pembatalan/6 menyalakan Pembatalan).
+     |
+     | Diperiksa terhadap SELURUH rute bernama di bawah kedelapan tab:
+     | satu-satunya yang berbeda dari routeIs($rute.'.*') adalah tiga rute
+     | unduhan (pendaftaran-manifes, -manifes-excel, -rekap) yang jalurnya
+     | memakai tanda hubung, bukan garis miring. Ketiganya mengirim BERKAS
+     | dan tidak pernah menggambar halaman, jadi bilah ini tidak pernah
+     | tergambar di sana. Dijaga TabFiturAktifTest.
+     */
+    $ftIniAktif = function (string $rute) use ($ftJalurKini): bool {
+        $jalur = '/'.trim((string) parse_url(route($rute), PHP_URL_PATH), '/');
+
+        return $ftJalurKini === $jalur || str_starts_with($ftJalurKini, $jalur.'/');
+    };
+@endphp
+
 <div class="ft-tab">
     <nav class="pt-grup" aria-label="{{ $tfJudul }}">
         <div class="pt-grup-kepala">
@@ -34,7 +80,7 @@
         <div class="pt-kartu-deret" style="--n: {{ count($tfButir) }}">
             @foreach ($tfButir as [$tfRute, $tfIkon, $tfLabel, $tfWarna])
                 @php
-                    $tfAktif = request()->routeIs($tfRute) || request()->routeIs($tfRute.'.*');
+                    $tfAktif = $ftIniAktif($tfRute);
                     $tfAngka = $tfTab[$tfRute]['jumlah'] ?? 0;
                     $tfTempel = $tfTab[$tfRute]['judul'] ?? '';
 
