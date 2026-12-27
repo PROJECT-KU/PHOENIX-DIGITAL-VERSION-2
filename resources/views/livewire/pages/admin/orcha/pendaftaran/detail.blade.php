@@ -1927,14 +1927,14 @@ Detail Pendaftaran || lemon
                                      Uang lebih yang tidak diputuskan nasibnya akan
                                      diingat pelanggan dan dilupakan kantor. --}}
                                 <div class="d-flex flex-wrap gap-2 mt-2 justify-content-lg-end">
-                                    <button type="button" class="dsb-tombol is-lembut" style="--ikon: #0f766e"
+                                    <button type="button" style="--ikon: #0f766e"
                                         wire:click="$set('perlakuanKelebihan', 'saldo')"
-                                        @class(['is-utama' => $perlakuanKelebihan === 'saldo'])>
+                                        @class(['dsb-tombol', 'is-lembut', 'is-pilih' => $perlakuanKelebihan === 'saldo'])>
                                         <i class="bi bi-wallet2"></i><span>Simpan jadi saldo</span>
                                     </button>
-                                    <button type="button" class="dsb-tombol is-lembut" style="--ikon: #b45309"
+                                    <button type="button" style="--ikon: #b45309"
                                         wire:click="$set('perlakuanKelebihan', 'refund')"
-                                        @class(['is-utama' => $perlakuanKelebihan === 'refund'])>
+                                        @class(['dsb-tombol', 'is-lembut', 'is-pilih' => $perlakuanKelebihan === 'refund'])>
                                         <i class="bi bi-cash-stack"></i><span>Kembalikan ke pelanggan</span>
                                     </button>
                                     @if ($perlakuanKelebihan !== '')

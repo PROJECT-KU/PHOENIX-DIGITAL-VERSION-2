@@ -692,6 +692,38 @@
     .dsb-tombol.is-telaah:hover { background: #0369a1; color: #fff; border-color: transparent; }
     .dsb-tombol.is-awas:hover { background: #b45309; color: #fff; border-color: transparent; }
 
+    /* Pilihan yang SEDANG DIPILIH di antara beberapa pilihan setara.
+
+       Bukan tindakan utama, melainkan keadaan: "yang ini yang Anda tekan".
+       Berdiri sesudah .is-lembut dengan sengaja — keduanya berkekhususan sama,
+       dan yang belakangan menang. Itu persis cacat yang melahirkan aturan ini:
+       tombol pilihan kelebihan bayar diberi `is-utama` di samping `is-lembut`,
+       dan `is-lembut` yang berdiri 2 baris di bawahnya mengembalikan warnanya
+       jadi putih polos. Pilihan yang sudah ditekan admin tidak pernah terlihat
+       terpilih, di layar yang menanyakan nasib uang pelanggan.
+
+       TIDAK memakai is-utama untuk ini, walau menggoda: satu layar hanya punya
+       satu tindakan utama, dan tombol "Lanjutkan" di sebelahnya yang memegang
+       peran itu. Dua tombol berwarna penuh membuat keduanya berhenti berarti.
+
+       Warnanya mengikuti --ikon milik tombol itu sendiri, jadi satu aturan
+       melayani pilihan apa pun tanpa setiap layar memilih warnanya sendiri. */
+    .dsb-tombol.is-pilih {
+        background: #fff;
+        color: var(--ikon, #475569);
+        border-color: var(--ikon, #cbd5e1);
+        /* Dibuat setebal 2px tanpa menggeser tata letak — border yang menebal
+           sungguhan membuat tombolnya bergeser 1px saat dipilih, dan deretan
+           tombol ikut bergoyang. */
+        box-shadow: inset 0 0 0 1px var(--ikon, #cbd5e1);
+        font-weight: 800;
+    }
+    .dsb-tombol.is-pilih i.bi { color: inherit; }
+    /* Penanda yang BUKAN warna. Yang membedakan terpilih dari tidak tidak boleh
+       cuma warna — di layar yang dipakai sambil berdiri, dengan layar silau,
+       beda warna tepi 1px adalah beda yang tidak ada. */
+    .dsb-tombol.is-pilih::after { content: '\2713'; font-weight: 900; margin-left: 2px; }
+
     /* Lencana & tombol tabel yang diberi --c.
 
        Keduanya SELAMA INI mengabaikannya: layar Orcha menulis

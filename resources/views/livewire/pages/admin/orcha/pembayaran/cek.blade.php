@@ -133,6 +133,40 @@ Cek Bukti Pembayaran || lemon
         .ck-beres-judul { margin: 0 0 3px; font-weight: 800; color: #14532d; font-size: .92rem; }
         .ck-beres-isi { margin: 0; font-size: .82rem; color: #3f6212; }
 
+        /* ===== Kelebihan bayar yang belum diputuskan =====
+
+           Bukan toast, dan itu keputusan yang disengaja. Yang ditanyakan di
+           sini adalah nasib uang orang lain; pemberitahuan yang hilang sendiri
+           setelah empat detik membuat admin menekan Simpan lagi, mendapat
+           pesan yang sama, lalu menyimpulkan Orcha sedang rusak.
+
+           Warnanya kuning, bukan merah: ini BUKAN galat. Transfernya sah,
+           uangnya sungguh masuk, dan yang kurang cuma satu keputusan. Merah
+           di sini mengajari admin bahwa pelanggan melakukan kesalahan. */
+        .ck-lebih {
+            margin-top: 14px; border: 1px solid #fde68a; border-radius: 14px;
+            background: linear-gradient(135deg, #fffbeb, #fff); padding: 14px 16px;
+        }
+        .ck-lebih-kepala { display: flex; gap: 10px; align-items: flex-start; }
+        .ck-lebih-kepala > i { color: #b45309; font-size: 1.05rem; line-height: 1.3; }
+        .ck-lebih-judul { margin: 0 0 3px; font-weight: 800; color: #92400e; font-size: .92rem; }
+        .ck-lebih-teks { margin: 0; font-size: .83rem; color: #78350f; }
+        .ck-lebih-nil {
+            display: block; margin: 10px 0 2px; font-weight: 800; color: #92400e;
+            font-size: 1.35rem; letter-spacing: -.02em;
+            /* Angka uang tidak boleh pecah dua baris: pembacanya menduga digit
+               yang hilang lalu memutuskan dengan angka yang salah. */
+            white-space: nowrap;
+        }
+        .ck-lebih-pil { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 12px; }
+        /* Lebar penuh di ponsel: dua tombol berdampingan di 390px menyisakan
+           ±150px masing-masing, dan "Kembalikan ke pelanggan" terpotong jadi
+           "Kembalikan ke pel…" — justru kata yang membedakan kedua pilihan. */
+        @media (max-width: 575.98px) {
+            .ck-lebih-nil { font-size: 1.15rem; }
+            .ck-lebih-pil > .dsb-tombol { flex: 1 1 100%; justify-content: center; }
+        }
+
         /* ===== Keputusan =====
 
            Pil keputusan dan pemicu pratayang berbagi SATU baris, pemicunya
@@ -837,6 +871,72 @@ Cek Bukti Pembayaran || lemon
                             </details>
                         </div>
                     @else
+                        </div>
+                    @endif
+
+                    {{-- ============ KELEBIHAN BAYAR BELUM DIPUTUSKAN ============
+
+                         Orcha MENOLAK menerima buktinya selama blok ini terbuka,
+                         jadi tidak ada keadaan setengah jadi: statusnya belum
+                         berubah, dan titipannya belum ada.
+
+                         Angkanya datang dari Orcha, tidak dihitung ulang di sini.
+                         Dua rumus untuk satu angka uang pasti berselisih pada hari
+                         salah satunya diubah, dan yang terbaca admin adalah yang
+                         di layar. --}}
+                    @if ($kelebihanBayar > 0)
+                        <div class="dsb-kartu-isi" style="padding-top:0">
+                            <div class="ck-lebih">
+                                <div class="ck-lebih-kepala">
+                                    <i class="bi bi-piggy-bank-fill"></i>
+                                    <div style="min-width:0">
+                                        <h3 class="ck-lebih-judul">Transfernya lebih dari tagihan</h3>
+                                        <p class="ck-lebih-teks">{{ $peringatanKelebihan }}</p>
+                                        <span class="ck-lebih-nil">Rp {{ number_format($kelebihanBayar, 0, ',', '.') }}</span>
+                                        <p class="ck-lebih-teks">
+                                            Pilih dulu nasibnya, baru buktinya bisa diterima.
+                                            <strong>Disimpan jadi titipan</strong> berarti uangnya tercatat atas
+                                            nama pemesan dan bisa dipakai untuk pesanan berikutnya;
+                                            <strong>dikembalikan</strong> berarti ditransfer balik — dan transfer
+                                            itu dikerjakan sendiri, tidak ikut tercatat di sini.
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div class="ck-lebih-pil">
+                                    {{-- Tidak ada yang mendapat fokus awal dan tidak ada
+                                         yang berwarna penuh sebelum dipilih: dua tombol
+                                         berwarna membuat salah satunya terbaca sebagai
+                                         yang "benar", padahal yang benar bergantung pada
+                                         apa yang diminta pelanggan. --}}
+                                    <button type="button" style="--ikon: #0f766e"
+                                        wire:click="$set('perlakuanKelebihan', 'saldo')"
+                                        @class(['dsb-tombol', 'is-lembut', 'is-pilih' => $perlakuanKelebihan === 'saldo'])>
+                                        <i class="bi bi-wallet2"></i><span>Simpan jadi titipan</span>
+                                    </button>
+                                    <button type="button" style="--ikon: #b45309"
+                                        wire:click="$set('perlakuanKelebihan', 'refund')"
+                                        @class(['dsb-tombol', 'is-lembut', 'is-pilih' => $perlakuanKelebihan === 'refund'])>
+                                        <i class="bi bi-cash-stack"></i><span>Kembalikan ke pelanggan</span>
+                                    </button>
+
+                                    @if ($perlakuanKelebihan !== '')
+                                        <button type="button" class="dsb-tombol is-awas"
+                                            wire:click="simpan" wire:target="simpan" wire:loading.attr="disabled">
+                                            <i class="bi bi-check-lg"></i><span>Lanjutkan, terima buktinya</span>
+                                        </button>
+                                    @endif
+
+                                    {{-- Jalan keluar. Tanpa ini admin yang sadar
+                                         nominalnya salah ketik tidak punya pilihan
+                                         selain memilih salah satu — dan keduanya
+                                         menerima pembayaran yang keliru. --}}
+                                    <button type="button" class="dsb-tombol is-lembut" style="--ikon: #64748b"
+                                        wire:click="batalkanKeputusanKelebihan">
+                                        <i class="bi bi-x-circle"></i><span>Batal</span>
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                     @endif
 

@@ -65,19 +65,88 @@ class OrchaPembayaranCek extends Component
         $this->catatanAdmin = (string) ($baris['catatan_admin'] ?? '');
     }
 
+    /*
+     | Kelebihan bayar yang nasibnya belum diputuskan.
+     |
+     | Nol berarti tidak ada yang perlu diputuskan — blok keputusannya tidak
+     | digambar sama sekali. Lebih dari nol berarti Orcha MENOLAK menerima
+     | buktinya sampai admin memilih, dan angkanya datang dari Orcha, bukan
+     | dihitung ulang di sini: dua rumus untuk satu angka uang pasti berselisih
+     | pada hari salah satunya diubah.
+     */
+    public int $kelebihanBayar = 0;
+
+    public string $perlakuanKelebihan = '';
+
+    public string $peringatanKelebihan = '';
+
+    /**
+     * Menyimpan keputusan atas bukti ini.
+     *
+     * TIDAK memakai kirimPerubahan() seperti aksi lain di layar ini, dan itu
+     * disengaja: pembungkus itu menerjemahkan setiap penolakan jadi toast
+     * merah, sedangkan kelebihan bayar bukan galat — ia permintaan memilih.
+     * Admin yang cuma melihat toast akan menekan tombolnya lagi dan lagi,
+     * mendapat pesan yang sama, lalu menyimpulkan Orcha sedang rusak.
+     */
     public function simpan(): void
     {
-        $this->kirimPerubahan(
-            "/pembayaran/{$this->pembayaranId}/status",
-            ['status' => $this->statusBaru, 'catatan_admin' => $this->catatanAdmin],
-            'Status pembayaran diperbarui di Orcha.'
-        );
+        try {
+            $this->orcha()->ubah("/pembayaran/{$this->pembayaranId}/status", [
+                'status' => $this->statusBaru,
+                'catatan_admin' => $this->catatanAdmin,
+                'kelebihan' => $this->perlakuanKelebihan ?: null,
+            ]);
+
+            cache()->forget('orcha.perlu-ditindak');
+            \App\Support\HitunganOrcha::lupakanSemua();
+
+            $this->tutupKeputusanKelebihan();
+            $this->dispatch('order-updated', message: 'Status pembayaran diperbarui di Orcha.');
+        } catch (OrchaTidakTerjangkau $e) {
+            /*
+             | Dibaca dari PENANDANYA, bukan dari kalimatnya — mencocokkan kata
+             | akan patah pada hari kalimatnya diperhalus. Pola yang sama sudah
+             | dipakai pindah paket.
+             */
+            if ($e->butuhKeputusanKelebihan()) {
+                $this->peringatanKelebihan = $e->getMessage();
+                $this->kelebihanBayar = $e->kelebihan();
+
+                return;
+            }
+
+            $this->dispatch('toast-error', message: $e->getMessage());
+
+            // Tidak disegarkan: yang gagal tersimpan tidak mengubah apa pun di
+            // Orcha, dan memuat ulang di sini cuma menambah satu panggilan yang
+            // pasti memulangkan data yang sama.
+            return;
+        }
 
         // Data di layar disegarkan supaya lencana status dan pesan WhatsApp-nya
         // mengikuti yang BARU tersimpan. Tanpa ini admin membaca kabar lama dan
         // mengirimkannya ke pelanggan.
         $this->bukti = $this->muat("/pembayaran/{$this->pembayaranId}")['data'] ?? $this->bukti;
+    }
 
+    /**
+     * Membatalkan keputusan yang sedang ditanyakan.
+     *
+     * Bukan hiasan: tanpa jalan keluar, admin yang terlanjur membuka blok ini
+     * dan sadar nominalnya salah ketik tidak punya cara lain selain memilih
+     * salah satu — dan keduanya menerima pembayaran yang nominalnya keliru.
+     */
+    public function batalkanKeputusanKelebihan(): void
+    {
+        $this->tutupKeputusanKelebihan();
+    }
+
+    private function tutupKeputusanKelebihan(): void
+    {
+        $this->kelebihanBayar = 0;
+        $this->perlakuanKelebihan = '';
+        $this->peringatanKelebihan = '';
     }
 
     /**
