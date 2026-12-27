@@ -87,7 +87,10 @@ test('ketiga layar membawa bilah tab yang sama', function () {
 
         // Jalan ke DUA tab lain harus ada dari mana pun admin berada; satu
         // layar yang kehilangan bilahnya jadi jalan buntu tanpa galat.
-        $halaman->assertSeeHtml('class="pm-tab"')
+        // ft-tab, bukan pm-tab: bentuk bilahnya kini dipakai bersama tiga
+        // menu bertab (partials/tab-fitur), jadi kelas dan gayanya tidak lagi
+        // milik Pemesanan sendiri.
+        $halaman->assertSeeHtml('class="ft-tab"')
             ->assertSeeHtml('href="'.route('admin.orcha.pendaftaran').'"')
             ->assertSeeHtml('href="'.route('admin.orcha.penyewaan').'"')
             ->assertSeeHtml('href="'.route('admin.orcha.pembayaran').'"');
@@ -109,10 +112,10 @@ test('tab yang sedang dibuka ditandai, yang lain tidak', function () {
 
         // Hanya SATU pil yang boleh menyala. Dua pil menyala berarti admin
         // tidak bisa lagi membaca ia sedang di mana.
-        expect(substr_count($isi, 'pm-tab-butir is-aktif'))->toBe(1, "Tab aktif di {$rute}");
+        expect(substr_count($isi, 'ft-tab-butir is-aktif'))->toBe(1, "Tab aktif di {$rute}");
 
         // Dan yang menyala memang tab yang halamannya sedang dibuka.
-        $pil = strpos($isi, 'pm-tab-butir is-aktif');
+        $pil = strpos($isi, 'ft-tab-butir is-aktif');
         $potong = substr($isi, max(0, $pil - 400), 400);
 
         // toContain() menerima BANYAK jarum, bukan jarum + pesan: kalimat

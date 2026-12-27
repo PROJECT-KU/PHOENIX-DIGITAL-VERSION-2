@@ -6,6 +6,8 @@ Titipan Saldo || lemon
     @include('livewire.pages.admin.orcha.partials.gaya')
 
     <div class="container-fluid">
+        @include('livewire.pages.admin.orcha.partials.tab-uang-kembali')
+
         @include('livewire.pages.admin.orcha.partials.kepala', [
             'judul' => 'Titipan Saldo',
             'keterangan' => 'Uang pelanggan yang sudah di kas kami tetapi belum terpakai.',

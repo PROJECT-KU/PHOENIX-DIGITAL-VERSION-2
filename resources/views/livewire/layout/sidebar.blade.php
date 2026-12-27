@@ -613,23 +613,48 @@ new class extends Component
                                     'admin.orcha.pendaftaran', 'bi-clipboard-check', 'Pesanan Masuk',
                                     ['admin.orcha.penyewaan', 'admin.orcha.pembayaran'],
                                 ],
-                                ['admin.orcha.pembatalan', 'bi-x-circle', 'Pembatalan'],
-                                // Tepat di bawah Pembatalan, dan itu bukan selera:
-                                // di situlah sebagian besar titipan lahir — dana
-                                // pembatalan yang dipilih disimpan, dan kelebihan
-                                // bayar saat rombongan pindah paket. Angkanya
-                                // kewajiban kami, bukan pendapatan, dan sebelum
-                                // layar ini ada tidak seorang pun bisa melihatnya.
-                                ['admin.orcha.saldo', 'bi-wallet2', 'Titipan Saldo'],
-                                ['admin.orcha.pesan', 'bi-inbox', 'Pesan Kontak'],
-                                // Bertetangga dengan Pesan Kontak: keduanya orang yang
-                                // MENUNGGU jawaban kita, bukan pesanan yang sudah berjalan.
-                                ['admin.orcha.daftar-tunggu', 'bi-hourglass-split', 'Daftar Tunggu'],
-                                // Peserta kuis Find Your Journey — calon pelanggan yang
-                                // meninggalkan nomornya di booth pameran. Satu kelompok
-                                // dengan dua di atas: sama-sama orang yang belum jadi
-                                // pesanan dan masih menunggu dihubungi.
-                                ['admin.orcha.find-your-journey', 'bi-compass', 'Find Your Journey'],
+                                /*
+                                 | SATU menu untuk dua daftar: Pengajuan Pembatalan
+                                 | dan Titipan Saldo.
+                                 |
+                                 | Keduanya tentang uang yang ada di kas kami tetapi
+                                 | BUKAN pendapatan kami, dan di situlah sebagian
+                                 | besar titipan lahir: dana pembatalan yang dipilih
+                                 | disimpan, dan kelebihan bayar saat rombongan
+                                 | pindah paket. Admin yang baru menyetujui sebuah
+                                 | pembatalan lalu harus memeriksa titipannya, dan
+                                 | sebelum keduanya satu pintu tiap perpindahan itu
+                                 | kembali dulu ke bilah ini.
+                                 |
+                                 | Angkanya hanya menghitung pembatalan — titipan
+                                 | tidak pernah "menunggu dikerjakan" (lihat
+                                 | OrchaUangKembaliPerhatian).
+                                 */
+                                [
+                                    'admin.orcha.pembatalan', 'bi-arrow-counterclockwise', 'Pembatalan & Titipan',
+                                    ['admin.orcha.saldo'],
+                                ],
+                                /*
+                                 | SATU menu untuk tiga daftar: Pesan Kontak, Daftar
+                                 | Tunggu, dan peserta Find Your Journey.
+                                 |
+                                 | Tak satu pun dari ketiganya pesanan — tidak ada
+                                 | kode, tidak ada uang, tidak ada jadwal — dan
+                                 | semuanya berakhir sama: seseorang mengangkat
+                                 | telepon. Dulu ketiganya tiga baris berderet di
+                                 | sini, dan yang mengerjakannya membuka ketiganya
+                                 | berurutan tiap pagi.
+                                 |
+                                 | Namanya "Calon Pelanggan", bukan nama salah satu
+                                 | daftarnya: menu bernama "Pesan Kontak" yang juga
+                                 | memuat dua daftar lain membuat dua daftar itu
+                                 | tidak bisa dicari oleh siapa pun yang belum tahu
+                                 | ia ada di situ.
+                                 */
+                                [
+                                    'admin.orcha.pesan', 'bi-person-lines-fill', 'Calon Pelanggan',
+                                    ['admin.orcha.daftar-tunggu', 'admin.orcha.find-your-journey'],
+                                ],
                             ],
 
                             'Layanan & Armada' => [
@@ -763,76 +788,35 @@ new class extends Component
                          ketika Orcha sedang tidak bisa dihubungi. --}}
                     @php
                         /*
-                         | Pendaftaran + sewa + bukti bayar, satu angka.
+                         | Tiga menu bertab, tiga penghitung — dan tak satu pun
+                         | aritmatikanya ditulis di sini.
                          |
-                         | Aritmatikanya ditulis SEKALI di
-                         | OrchaPemesananPerhatian, karena bilah tab di kepala
-                         | ketiga layar membaca angka yang sama. Dua salinan
-                         | pasti berbeda suatu hari — yang satu disunting saat
-                         | statusnya bertambah, yang satu tertinggal — lalu menu
-                         | berkata "5" sementara tabnya berkata "3".
+                         | Angkanya dipakai di DUA tempat: penanda di bilah ini
+                         | dan penanda di tiap kartu tab di kepala layarnya. Dua
+                         | salinan pasti berbeda suatu hari — yang satu disunting
+                         | saat statusnya bertambah, yang satu tertinggal — lalu
+                         | menu berkata "5" sementara tabnya berkata "3" dan tidak
+                         | ada yang tahu mana yang benar. Jadi keduanya membaca
+                         | kelas yang sama (lihat PerhatianBertab).
                          |
-                         | Judul tempelnya tetap menyebut ketiganya terpisah:
-                         | angka gabungan tanpa rinciannya tidak memberi tahu tab
-                         | mana yang harus dibuka.
+                         | Judul tempelnya menyebut tiap tab terpisah: angka
+                         | gabungan tanpa rinciannya tidak memberi tahu tab mana
+                         | yang harus dibuka.
+                         |
+                         | Kuncinya rute PERTAMA tiap butir menu, karena itulah
+                         | yang dipakai sebagai alamat menunya di bawah.
                          */
-                        $pemesanan = \App\Support\OrchaPemesananPerhatian::jumlah();
-                        $judulPemesanan = \App\Support\OrchaPemesananPerhatian::judul();
-
-                        $batal = \App\Support\OrchaPembatalanPerhatian::ambil();
-                        $batalJumlah = $batal['diajukan'] + $batal['diproses'] + $batal['disetujui'];
-
-                        // Judul tempelnya menyebut tiap status apa adanya, bukan
-                        // dua kelompok gabungan: yang dikerjakan admin memang
-                        // berbeda untuk tiap status.
-                        $judulBatal = collect([
-                            $batal['diajukan'] > 0 ? $batal['diajukan'].' diajukan' : null,
-                            $batal['diproses'] > 0 ? $batal['diproses'].' sedang diproses' : null,
-                            $batal['disetujui'] > 0 ? $batal['disetujui'].' disetujui, dana belum dikirim' : null,
-                        ])->filter()->implode(' · ');
-
-                        // Pesan kontak dihitung dari yang BELUM DIBACA, bukan
-                        // yang belum dibalas: balasannya dikirim lewat WhatsApp,
-                        // di luar sistem, jadi Orcha tidak pernah tahu sebuah
-                        // pesan sudah dijawab atau belum. Labelnya menyebutnya
-                        // apa adanya supaya angkanya tidak dibaca sebagai janji
-                        // yang tidak bisa ditepati.
-                        $pesan = \App\Support\OrchaPesanPerhatian::ambil();
-
-                        $judulPesan = collect([
-                            $pesan['baru'] > 0 ? $pesan['baru'].' baru masuk' : null,
-                            $pesan['lama'] > 0 ? $pesan['lama'].' belum dibaca lewat sehari' : null,
-                        ])->filter()->implode(' · ');
-
-                        /*
-                         | Daftar tunggu: yang dihitung HANYA yang kursinya sudah
-                         | terbuka, tanpa surel, dan belum dihubungi siapa pun.
-                         |
-                         | Antrean yang panjang bukan pekerjaan — sistem mengabari
-                         | mereka sendiri begitu ada kursi. Penanda yang menghitung
-                         | seluruhnya menyala terus tanpa pernah bisa dinolkan, dan
-                         | penanda yang tidak pernah padam berhenti dibaca orang —
-                         | lalu ikut membawa serta penanda lain yang mendesak.
-                         |
-                         | Judul tempelnya tetap menyebut seluruh antreannya, supaya
-                         | angka kecil di menu tidak dibaca sebagai "cuma segini yang
-                         | menunggu".
-                         */
-                        $tunggu = \App\Support\OrchaDaftarTungguPerhatian::ambil();
-
-                        $judulTunggu = collect([
-                            $tunggu['perlu_dihubungi'] > 0
-                                ? $tunggu['perlu_dihubungi'].' kursinya terbuka tetapi tanpa email — hubungi sendiri'
-                                : null,
-                            $tunggu['menunggu'] > 0 ? $tunggu['menunggu'].' menunggu kursi' : null,
-                        ])->filter()->implode(' · ');
-
-                        $penanda = [
-                            'admin.orcha.pendaftaran' => [$pemesanan, $judulPemesanan],
-                            'admin.orcha.daftar-tunggu' => [$tunggu['perlu_dihubungi'], $judulTunggu],
-                            'admin.orcha.pembatalan' => [$batalJumlah, $judulBatal],
-                            'admin.orcha.pesan' => [$pesan['belum_dibaca'], $judulPesan],
+                        $penandaBertab = [
+                            'admin.orcha.pendaftaran' => \App\Support\OrchaPemesananPerhatian::class,
+                            'admin.orcha.pembatalan' => \App\Support\OrchaUangKembaliPerhatian::class,
+                            'admin.orcha.pesan' => \App\Support\OrchaCalonPerhatian::class,
                         ];
+
+                        $penanda = [];
+
+                        foreach ($penandaBertab as $ruteMenu => $penghitung) {
+                            $penanda[$ruteMenu] = [$penghitung::jumlah(), $penghitung::judul()];
+                        }
                     @endphp
 
                     @foreach ($menuOrcha as $judulGrup => $isiGrup)

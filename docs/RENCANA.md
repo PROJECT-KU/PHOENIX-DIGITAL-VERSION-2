@@ -5975,3 +5975,120 @@ Dua pemanggil memberi bahan yang berbeda, dan itu disengaja:
   Seharusnya: — (butuh keputusan: potongan pembatalan sewa belum dirumuskan)
   Rugi:      admin membaca rekap pembatalan untuk angka yang seharusnya sebaris
 ```
+
+## Enam menu Orcha jadi tiga — Pembatalan & Titipan, Calon Pelanggan — 27 Des 2026
+
+Kelompok **Pemesanan** di bilah samping tinggal tiga baris:
+
+```
+PEMESANAN
+ ├ Pesanan Masuk          → Pendaftaran Trip · Sewa Kendaraan · Bukti Pembayaran
+ ├ Pembatalan & Titipan   → Pengajuan Pembatalan · Titipan Saldo
+ └ Calon Pelanggan        → Pesan Kontak · Daftar Tunggu · Find Your Journey
+```
+
+Pola yang ditiru persis dari Pesanan Masuk (7 Des): **halamannya TETAP lima**,
+lengkap dengan saringan khas masing-masing, dan tidak ada komponen yang
+disarangkan. Yang disatukan pintunya; perpindahannya lewat bilah tab di kepala
+tiap layar, dengan `wire:navigate`, jadi rasanya tetap seperti tab. Rutenya
+tidak satu pun berubah — tautan lama, bookmark, dan jalur dari dasbor tetap
+hidup.
+
+### Kenapa DUA menu, bukan satu
+
+Keempat daftar yang ditanyakan tidak menjawab satu pertanyaan yang sama.
+Pembatalan dan Titipan Saldo soal **uang yang ada di kas kami tetapi bukan
+pendapatan kami** — dan di situlah sebagian besar titipan lahir: dana
+pembatalan yang dipilih disimpan, dan kelebihan bayar saat rombongan pindah
+paket. Pesan Kontak, Daftar Tunggu, dan Find Your Journey soal **orang yang
+belum jadi pesanan**: tidak ada kode, tidak ada uang, tidak ada jadwal, dan
+semuanya berakhir sama — seseorang mengangkat telepon.
+
+Satu menu berisi kelima-limanya akan menyatukan dua pekerjaan yang dikerjakan
+orang berbeda pada jam berbeda, dan angka penandanya jadi satu bilangan yang
+tidak memberi tahu apa pun.
+
+Find Your Journey ikut ditarik ke dalam Calon Pelanggan walaupun tidak
+disebutkan: ia tetangga Daftar Tunggu sejak awal, dan meninggalkannya berdiri
+sendiri berarti kelompok "calon pelanggan" yang isinya dua dari tiga.
+
+### Yang dikerjakan
+
+- `app/Support/PerhatianBertab.php` — dasar bersama: `perTab()`, `jumlah()`,
+  `judul()`, `rangkai()`. `OrchaPemesananPerhatian` ikut diturunkan darinya;
+  aritmatika yang sama berhenti disalin untuk ketiga kalinya.
+- `OrchaUangKembaliPerhatian`, `OrchaCalonPerhatian` — dua penghitung baru.
+- `partials/tab-fitur.blade.php` — bilah tab bersama, berparameter.
+  `tab-pemesanan` jadi pembungkus tipis; `tab-uang-kembali` dan `tab-calon`
+  baru. Gayanya pindah dari `.pm-tab` ke `.ft-tab`, dan
+  `grid-template-columns: repeat(3, …)` jadi `repeat(var(--n), …)` — angka 3
+  yang keras akan menyisakan satu kolom kosong pada bilah berdua tab.
+- Bilah samping: enam butir jadi tiga, penandanya dirakit dari peta
+  `rute menu → kelas penghitung` (satu baris per menu, bukan empat blok).
+
+### "—", bukan "0", untuk tab yang memang tidak punya hitungan
+
+Titipan Saldo dan Find Your Journey menggambar tanda hubung.
+
+Titipan tidak pernah menunggu DIKERJAKAN: uangnya menunggu dipakai pelanggan,
+dan yang memakainya bukan admin. Angka 0 yang menetap di kartunya terbaca
+sebagai "tidak ada titipan" — kesimpulan yang salah, dan yang salah di sini
+uang pelanggan yang masih kami pegang. Peserta kuis sama: tidak ada penanda
+"sudah dihubungi" di mana pun untuk dihitung; saringan satu-satunya di layarnya
+adalah gathering mana ia mengisi.
+
+Terpotret dan diperbaiki dalam putaran yang sama: `is-nol` memucatkan angkanya
+sampai `#cbd5e1` (1,6:1), dan untuk tanda hubung itu terlalu samar — terbaca
+seperti kartu yang gagal memuat angkanya. Kelas `is-tanpa-angka` membawanya ke
+`#94a3b8` (≈3,1:1): tetap jelas sekunder, tetapi terbaca sebagai sesuatu yang
+memang ditulis di situ.
+
+### Dua jebakan yang menggigit
+
+1. **`&` keluar dari Blade sebagai `&amp;`.** Penjaga yang mencari
+   `>Pembatalan & Titipan<` tidak akan pernah menemukannya, dan kegagalannya
+   terbaca persis seperti menu yang hilang. Penjaganya memakai `e($judul)`.
+2. **`expect(...)->toContain($jarum, 'pesan')` — lagi.** Argumen kedua adalah
+   jarum KEDUA, bukan pesan kegagalan: kalimat "Menu … padam di …" ikut dicari
+   di dalam markahnya, dan ujinya merah atas sesuatu yang sebenarnya benar.
+   Kejadian kedua di repo ini; diganti `str_contains(...)->toBeTrue('pesan')`.
+
+Satu penjaga lama ikut diperbaiki karena bisa LOLOS HAMPA: `menu Find Your
+Journey ada di bilah samping` mencari namanya sebagai teks di berkas bilah
+samping — dan namanya kini ada di sana sebagai KOMENTAR, jadi penjaganya tetap
+hijau walaupun butirnya hilang sama sekali. Kini ia menuntut rute pengiringnya
+dan kartu tabnya yang benar-benar tergambar.
+
+### Terukur
+
+- `OrchaMenuGabungTest` **6/6**; enam mutasi (rute pengiring dicabut, titipan
+  diberi angka 0, bilah tab dicabut dari layarnya, menu lama dikembalikan,
+  penanda `is-tanpa-angka` dicabut, FYJ dicabut dari rute pengiring) —
+  **semuanya MERAH**.
+- Penjaga lama yang tersentuh tetap hijau: `OrchaTabPemesananTest` 5/5,
+  `OrchaMenuKelompokTest` 3/3, `OrchaPenandaDaftarTungguTest` 10/10,
+  `OrchaFindYourJourneyTest`, `OrchaSaldoTest`.
+- Tampilan: `menu-pembatalan`, `menu-titipan`, `menu-calon` × 390/768/1280 →
+  **9 BERSIH, 0 TIDAK SAH**. PNG dilihat di 390 dan 1280; bilah tab, sidebar
+  bertiga baris, dan tanda hubungnya diperiksa mata.
+- pint PASS 1062 berkas; suite penuh **4364 lulus / 7 merah** (ketujuhnya
+  `Auth\*`, patokan merah yang sudah ada sebelum sesi ini).
+
+### Utang yang ditinggalkan
+
+```
+[RINGAN] Titipan Saldo tidak punya jalur /saldo/perhatian di Orcha
+  Munculkan: OrchaUangKembaliPerhatian::perTab() — kartunya "—", bukan angka
+  Terjadi:   admin tidak bisa tahu ada titipan menganggur tanpa membuka layarnya
+  Seharusnya: jalur perhatian yang mengembalikan nominal & jumlah yang masih
+             tersedia, lalu kartunya menyebut JUMLAH ORANG (bukan "pekerjaan")
+  Rugi:      uang pelanggan menganggur lebih lama; bukan uang yang salah hitung
+```
+
+```
+[RINGAN] peserta Find Your Journey tanpa penanda "sudah dihubungi"
+  Munculkan: OrchaFyjList — saringannya cuma gathering, bukan status kontak
+  Terjadi:   tidak ada yang bisa dihitung sebagai menunggu dihubungi
+  Seharusnya: kolom status kontak di Orcha, seperti daftar tunggu punya
+  Rugi:      calon pelanggan dari booth pameran bisa terlewat tanpa jejak
+```

@@ -93,18 +93,49 @@ class OrchaPenandaDaftarTungguTest extends TestCase
         $this->assertContains(OrchaDaftarTungguPerhatian::class, HitunganOrcha::semua());
     }
 
-    public function test_bilah_samping_menandai_menu_daftar_tunggu(): void
+    /**
+     * Angkanya tetap sampai ke bilah samping sesudah menunya dilebur.
+     *
+     * Daftar Tunggu kini tab di dalam menu "Calon Pelanggan", jadi penandanya
+     * tidak lagi berdiri atas namanya sendiri di bilah samping — ia ikut
+     * tertotal di sana. Yang gampang putus tanpa jejak: tab yang hilang dari
+     * penghitungnya. Menunya tetap ada, halamannya tetap terbuka, angkanya
+     * cuma berhenti ikut dihitung — dan tidak ada galat apa pun.
+     */
+    public function test_angka_daftar_tunggu_ikut_terhitung_di_menu_calon_pelanggan(): void
     {
+        Http::fake([
+            '*/daftar-tunggu/perhatian*' => Http::response(['data' => [
+                'perlu_dihubungi' => 3, 'menunggu' => 12, 'dikabari' => 40,
+            ]]),
+            '*' => Http::response(['data' => []]),
+        ]);
+
+        $perTab = \App\Support\OrchaCalonPerhatian::perTab();
+
+        $this->assertArrayHasKey('admin.orcha.daftar-tunggu', $perTab,
+            'Daftar Tunggu tidak ikut dihitung di menu Calon Pelanggan.');
+
+        $this->assertSame(3, $perTab['admin.orcha.daftar-tunggu']['jumlah'],
+            'Angka Daftar Tunggu tidak sampai ke kartu tabnya.');
+
+        // Judul tempelnya menyebut seluruh antrean, supaya angka kecil di menu
+        // tidak dibaca sebagai "cuma segini yang menunggu". Dibuktikan dari
+        // kalimat yang BENAR-BENAR keluar, bukan dari sumbernya — kalimat yang
+        // dicari di berkas sumber ikut ketemu di dalam komentar.
+        $this->assertStringContainsString(
+            '12 menunggu kursi',
+            $perTab['admin.orcha.daftar-tunggu']['judul'],
+        );
+
+        // Dan bilah sampingnya memang membaca penghitung itu, bukan
+        // menghitung ulang sendiri.
         $bilah = file_get_contents(
             resource_path('views/livewire/layout/sidebar.blade.php')
         );
 
-        $this->assertStringContainsString("'admin.orcha.daftar-tunggu' => [", $bilah,
-            'Menu Daftar Tunggu tidak terdaftar di penanda bilah samping.');
-
-        // Judul tempelnya menyebut seluruh antrean, supaya angka kecil di menu
-        // tidak dibaca sebagai "cuma segini yang menunggu".
-        $this->assertStringContainsString('menunggu kursi', $bilah);
+        $this->assertStringContainsString('OrchaCalonPerhatian::class', $bilah,
+            'Bilah samping tidak membaca penghitung menu Calon Pelanggan.');
     }
 
     public function test_tombol_whatsapp_sekaligus_menandai_sudah_dihubungi(): void

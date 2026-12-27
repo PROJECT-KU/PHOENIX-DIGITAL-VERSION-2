@@ -174,11 +174,15 @@ Pembatalan Orcha || lemon
     </style>
 
     <div class="dsb">
-        {{-- TANPA bilah tab "Pesanan Masuk". Tab itu milik tiga layar yang
-             menjawab satu pertanyaan yang sama lewat kode pesanan; Pembatalan
-             menu tersendiri di bilah samping. Menumpangkannya di sini membuat
-             bilah tab tergambar tanpa satu pun tab menyala — admin membacanya
-             sebagai tab keempat yang gagal dipilih. --}}
+        {{-- Bilah tab "Pembatalan & Titipan", BUKAN "Pesanan Masuk".
+
+             Tab Pesanan Masuk milik tiga layar yang menjawab satu pertanyaan
+             yang sama lewat kode pesanan; menumpangkannya di sini akan
+             tergambar tanpa satu pun tab menyala — admin membacanya sebagai
+             tab keempat yang gagal dipilih. Yang di bawah ini bilahnya
+             sendiri, dan tab Pembatalan di dalamnya memang menyala. --}}
+        @include('livewire.pages.admin.orcha.partials.tab-uang-kembali')
+
         <header class="dsb-hero">
             <div class="dsb-hero-teks">
                 <h1 class="dsb-salam">Pengajuan Pembatalan</h1>

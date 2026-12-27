@@ -205,11 +205,35 @@ test('unduhan membawa SELURUH peserta, bukan hanya halaman yang tampil', functio
     expect(str_starts_with($csv, "\xEF\xBB\xBF"))->toBeTrue();
 });
 
-test('menu Find Your Journey ada di bilah samping Orcha', function () {
-    $isi = file_get_contents(resource_path('views/livewire/layout/sidebar.blade.php'));
+test('layar Find Your Journey tetap punya pintu sesudah menunya dilebur', function () {
+    /*
+     | Sejak 27 Des 2026 ia bukan lagi baris menunya sendiri: ia tab ketiga di
+     | dalam menu "Calon Pelanggan". Pintunya ada DUA sekarang, dan keduanya
+     | harus tetap ada —
+     |
+     |   1. rutenya terdaftar sebagai rute pengiring menu itu, kalau tidak
+     |      menunya padam begitu admin membuka tab ini dan bilah samping
+     |      berhenti memberi tahu ia sedang berada di mana;
+     |   2. kartu tabnya benar-benar tergambar di layarnya, kalau tidak tidak
+     |      ada satu pun jalan menuju ke sini dari mana pun.
+     |
+     | Mencarinya sebagai teks di berkas bilah samping TIDAK cukup, dan itu
+     | bukan kehati-hatian berlebihan: nama "Find Your Journey" kini disebut
+     | di komentar blok menu itu, jadi penjaga yang mencari namanya akan tetap
+     | hijau walaupun butirnya sudah hilang sama sekali.
+     */
+    $bilah = file_get_contents(resource_path('views/livewire/layout/sidebar.blade.php'));
 
-    expect(str_contains($isi, "'admin.orcha.find-your-journey'"))->toBeTrue();
-    expect(str_contains($isi, 'Find Your Journey'))->toBeTrue();
+    expect($bilah)->toContain("['admin.orcha.daftar-tunggu', 'admin.orcha.find-your-journey'],");
+
+    $tab = \App\Support\OrchaCalonPerhatian::perTab();
+    expect($tab)->toHaveKey('admin.orcha.find-your-journey');
+
+    $isi = $this->actingAs(adminFyj())
+        ->get(route('admin.orcha.find-your-journey'))->assertOk()->getContent();
+
+    expect($isi)->toContain('ft-tab-butir')
+        ->toContain('>Calon Pelanggan<');
 });
 
 test('layar hanya untuk pemegang akses Orcha', function () {

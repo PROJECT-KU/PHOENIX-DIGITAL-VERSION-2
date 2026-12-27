@@ -953,8 +953,16 @@ test('pesan belum dibaca dihitung di bilah samping dan lonceng', function () {
         ->get('/admin/orcha/dashboard')->assertOk()->getContent());
 
     expect($isi)
-        // Bilah samping: satu menu, satu angka, pemecahannya di judul tempel
-        ->toContain('2 baru masuk · 3 belum dibaca lewat sehari')
+        /*
+         | Bilah samping: satu menu, satu angka, pemecahannya di judul tempel.
+         |
+         | "2 pesan baru masuk", bukan "2 baru masuk" — sejak 27 Des 2026
+         | menunya bernama "Calon Pelanggan" dan memuat tiga daftar sekaligus,
+         | jadi judul tempelnya merangkai kalimat dari ketiganya. "2 baru
+         | masuk · 3 kursinya terbuka" tidak memberi tahu dua yang baru itu
+         | pesan atau peminat.
+         */
+        ->toContain('2 pesan baru masuk · 3 belum dibaca lewat sehari')
         // Lonceng: yang baru dan yang menganggur dipisah, karena yang
         // didahulukan admin memang berbeda
         ->toContain('2 pesan kontak baru masuk')

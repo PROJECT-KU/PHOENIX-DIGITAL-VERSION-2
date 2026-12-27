@@ -6,6 +6,8 @@ Pesan Kontak Orcha || lemon
     @include('livewire.pages.admin.orcha.partials.gaya')
 
     <div class="container-fluid">
+        @include('livewire.pages.admin.orcha.partials.tab-calon')
+
         @include('livewire.pages.admin.orcha.partials.kepala', [
             'judul' => 'Pesan Kontak',
             'keterangan' => 'Pertanyaan yang masuk lewat formulir kontak website Orcha.',

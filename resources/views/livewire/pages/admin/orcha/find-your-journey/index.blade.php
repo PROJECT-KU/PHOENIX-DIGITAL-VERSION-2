@@ -21,6 +21,8 @@ Peserta Find Your Journey || lemon
     @endphp
 
     <div class="dsb fyj-daftar">
+        @include('livewire.pages.admin.orcha.partials.tab-calon')
+
         {{-- ================== KEPALA ================== --}}
         <header class="dsb-hero">
             <div class="dsb-hero-teks">

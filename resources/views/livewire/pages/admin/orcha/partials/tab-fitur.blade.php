@@ -1,0 +1,131 @@
+{{--
+    Bilah tab satu menu bertab — bentuk bersama, dipakai tiga menu Orcha.
+
+    Awalnya hanya ada satu (Pesanan Masuk). Begitu menu kedua dan ketiga
+    berbentuk sama, menyalinnya berarti tiga lembar gaya yang harus disunting
+    bersamaan tiap kali rupanya digeser — dan yang ketiga pasti tertinggal.
+
+    Parameter:
+      $tfJudul  judul kelompoknya; WAJIB sama persis dengan nama menunya di
+                bilah samping — satu pintu yang dinamai dua cara membuat orang
+                mencari menu yang tidak ada.
+      $tfKet    satu kalimat di bawah judul, menerangkan angkanya.
+      $tfButir  [rute, ikon, label, warna] per tab.
+      $tfTab    hasil PerhatianBertab::perTab() — berkunci nama rute.
+
+    RUPANYA menumpang bahasa rupa kartu tab Pesanan Toko (partials/
+    kartu-tab-gaya). Sempat berupa pil sendiri — dan dua rupa berbeda untuk
+    satu pekerjaan yang sama (memilih apa yang dilihat) membuat admin
+    membacanya sebagai dua jenis kendali, padahal keduanya tab.
+--}}
+{{-- Gayanya hidup di partial bersama. Harus di-include dari SINI, bukan
+     disandarkan pada layarnya: sebagian layar belum memakai bahasa rupa
+     dsb-*, jadi kalau bergantung pada layar, tab di sana tergambar tanpa
+     gaya sementara halamannya tetap 200. --}}
+@include('livewire.pages.admin.partials.kartu-tab-gaya')
+
+<div class="ft-tab">
+    <nav class="pt-grup" aria-label="{{ $tfJudul }}">
+        <div class="pt-grup-kepala">
+            <span class="pt-grup-judul">{{ $tfJudul }}</span>
+            <span class="pt-grup-ket">{{ $tfKet }}</span>
+        </div>
+
+        <div class="pt-kartu-deret" style="--n: {{ count($tfButir) }}">
+            @foreach ($tfButir as [$tfRute, $tfIkon, $tfLabel, $tfWarna])
+                @php
+                    $tfAktif = request()->routeIs($tfRute) || request()->routeIs($tfRute.'.*');
+                    $tfAngka = $tfTab[$tfRute]['jumlah'] ?? 0;
+                    $tfTempel = $tfTab[$tfRute]['judul'] ?? '';
+
+                    /*
+                     | NULL bukan nol.
+                     |
+                     | Sebagian daftar memang tidak punya hitungan "menunggu
+                     | dikerjakan" — titipan saldo menunggu DIPAKAI, peserta
+                     | kuis tidak punya penanda sudah-dihubungi di mana pun.
+                     | Angka 0 yang menetap di kartunya terbaca sebagai
+                     | "tidak ada isinya", dan untuk titipan itu kesimpulan
+                     | yang salah tentang uang pelanggan yang masih kami
+                     | pegang. Jadi tanpa hitungan digambar "—", penanda yang
+                     | sama dengan sel tabel yang memang tidak berisi.
+                     */
+                    $tfTanpaHitungan = ! isset($tfTab[$tfRute]['jumlah']);
+                @endphp
+
+                {{-- ft-tab-butir dipertahankan di samping pt-kartu-tab:
+                     sebagian layar ini punya deret kartu lain dengan kelas
+                     yang sama persis, jadi tanpa penanda sendiri tidak ada
+                     cara membedakan tab fitur dari saringan status — baik
+                     oleh gaya maupun oleh uji. --}}
+                <a href="{{ route($tfRute) }}" wire:navigate
+                    class="pt-kartu-tab ft-tab-butir{{ $tfAktif ? ' is-aktif' : '' }}{{ $tfAngka ? '' : ' is-nol' }}{{ $tfTanpaHitungan ? ' is-tanpa-angka' : '' }}"
+                    style="--c: {{ $tfWarna }}"
+                    @if ($tfAktif) aria-current="page" @endif
+                    @if ($tfTanpaHitungan)
+                        title="Daftar ini tidak punya angka yang menunggu dikerjakan"
+                    @elseif ($tfTempel !== '')
+                        title="{{ $tfTempel }}"
+                    @endif>
+                    <span class="pt-kartu-ikon"><i class="bi {{ $tfIkon }}"></i></span>
+                    <span class="pt-kartu-teks">
+                        <span class="pt-kartu-angka">
+                            @if ($tfTanpaHitungan)
+                                —
+                            @else
+                                {{ 999 < $tfAngka ? '999+' : number_format($tfAngka, 0, ',', '.') }}
+                            @endif
+                        </span>
+                        <span class="pt-kartu-label ft-tab-teks">{{ $tfLabel }}</span>
+                    </span>
+                </a>
+            @endforeach
+        </div>
+    </nav>
+</div>
+
+{{-- wire:ignore: lembar gaya yang berdiri di dalam akar komponen ikut dimorf
+     Livewire tiap layar digambar ulang — markah baru bertemu gaya lama, dan
+     gejalanya tidak pernah menyebut gaya sebagai sebabnya. --}}
+<style wire:ignore>
+    .ft-tab { margin-bottom: 18px; }
+
+    /* Tautan, bukan tombol seperti di Pesanan Toko: garis bawah bawaan
+       peramban memotong label kartunya. */
+    .ft-tab .pt-kartu-tab { text-decoration: none; }
+
+    /* Label kartu di Pesanan Toko satu kata ("Semua", "Diproses"), jadi
+       bahasa rupanya mengunci white-space: nowrap. Label di sini dua kata
+       dan lebih panjang dari kartunya sendiri di ponsel (kartu 104px lawan
+       "Pendaftaran Trip" ±110px) — nowrap membuatnya memanjang keluar kartu,
+       tertimpa kartu sebelahnya, tanpa ada yang terlihat salah. */
+    .ft-tab .pt-kartu-label { white-space: normal; }
+
+    /* Tanda hubung pengganti angka: lebih gelap daripada angka nol.
+
+       is-nol memucatkan angkanya sampai #cbd5e1 — 1,6:1 di atas kartunya.
+       Untuk bilangan itu memang maunya: nol yang redup justru membantu yang
+       bukan nol menonjol. Tapi "—" bukan bilangan, ia PERNYATAAN bahwa di
+       sini tidak ada hitungan sama sekali, dan terpotret nyaris tak terlihat
+       di 390 maupun 1280 — terbaca seperti kartu yang gagal memuat angkanya.
+       #94a3b8 ≈ 3,1:1: tetap jelas sekunder, tetapi terbaca sebagai sesuatu
+       yang memang ditulis di situ. */
+    .ft-tab .is-tanpa-angka .pt-kartu-angka { color: #94a3b8; }
+
+    /* Dua sampai tiga kartu, bukan tujuh: di ponsel semuanya muat berjajar
+       tanpa perlu digulir, jadi lebar tetap 104px milik bahasa rupa itu
+       justru menyisakan ruang kosong di kanan.
+
+       Jumlah kolomnya dari --n, BUKAN angka tetap. Dulu tertulis repeat(3,…)
+       sewaktu hanya ada satu bilah bertiga tab; bilah berdua tab yang
+       memakainya kemudian akan menyisakan satu kolom kosong di kanan —
+       lubang tata letak yang tidak menimbulkan galat apa pun. */
+    @media (max-width: 767.98px) {
+        .ft-tab .pt-kartu-deret { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); margin: 0; padding: 0; }
+        .ft-tab .pt-kartu-tab { flex: 1 1 auto; }
+        /* Kabut "masih ada lagi, geser" ikut terbawa dari bahasa rupanya.
+           Di sini deretnya tidak digulir, jadi kabutnya cuma memucatkan
+           kartu paling kanan. */
+        .ft-tab .pt-grup::after { display: none; }
+    }
+</style>

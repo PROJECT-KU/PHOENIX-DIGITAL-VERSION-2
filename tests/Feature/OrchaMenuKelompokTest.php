@@ -64,6 +64,14 @@ class OrchaMenuKelompokTest extends TestCase
         // 31 sejak Vendor Sewa ditambahkan (22 Des 2026): daftar pemilik armada
         // beserta harga per unitnya — terpisah dari Vendor, yang memasok
         // katering, tiket, dan asuransi untuk paket wisata.
+        //
+        // Tetap 31 sesudah kelompok Pemesanan menyusut dari enam baris jadi
+        // tiga (27 Des 2026): Pembatalan + Titipan Saldo dilebur jadi
+        // "Pembatalan & Titipan", dan Pesan Kontak + Daftar Tunggu + Find
+        // Your Journey jadi "Calon Pelanggan". Yang dihitung di sini TUJUAN,
+        // bukan baris menu — kelima halaman itu masih bisa dicapai, empat di
+        // antaranya lewat unsur keempat butirnya, dan itulah yang harus
+        // dijaga jangan sampai hilang diam-diam.
         $this->assertCount(31, $rute, 'Jumlah menu Orcha berubah: '.implode(', ', $rute));
         $this->assertSame(array_unique($rute), $rute, 'Ada menu Orcha yang tercantum dua kali.');
     }

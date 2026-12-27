@@ -67,6 +67,8 @@ Daftar Tunggu || lemon
     </style>
 
     <div class="container-fluid">
+        @include('livewire.pages.admin.orcha.partials.tab-calon')
+
         @include('livewire.pages.admin.orcha.partials.kepala', [
             'judul' => 'Daftar Tunggu',
             'keterangan' => 'Peminat yang menunggu kursi terbuka di trip yang sudah penuh.',
