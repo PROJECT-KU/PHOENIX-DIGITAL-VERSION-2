@@ -84,6 +84,23 @@ class OrchaPembatalanDetail extends Component
     }
 
     /**
+     * Membuang berkas bukti yang sudah terpilih, sebelum tersimpan.
+     *
+     * BUKAN tindakan merusak dan tidak dikonfirmasi: berkasnya belum sampai
+     * ke Orcha, dan satu dialog untuk membatalkan pilihan berkas yang baru
+     * saja dipilih membuat admin berhenti membaca dialog berikutnya — yang
+     * itu memang menghapus sesuatu.
+     *
+     * resetValidation ikut: galat "bukti transfer wajib diisi" yang tertinggal
+     * di bawah kotak yang sudah dikosongkan menuduh keadaan yang tidak ada.
+     */
+    public function buangBuktiKembali(): void
+    {
+        $this->buktiKembali = null;
+        $this->resetValidation('buktiKembali');
+    }
+
+    /**
      * Mencatat transfer pengembaliannya di Orcha.
      *
      * Berkasnya dikirim bernama 'bukti', bukan 'gambar' bawaan kirim(): yang

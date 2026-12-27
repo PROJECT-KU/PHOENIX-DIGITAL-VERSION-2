@@ -42,6 +42,13 @@ Detail Pembatalan || lemon
     {{-- Masih dibutuhkan: awalan "Rp" di isian potongan, jendela pratinjau
          bukti, dan penanda WhatsApp semuanya hidup di sana. --}}
     @include('livewire.pages.admin.orcha.partials.gaya')
+    {{-- Pil keterangan (.ob-ket), pil galat (.ob-galat), dan kotak unggah
+         (.ub-*) hidup di sana. Di-include DARI SINI, bukan disandarkan pada
+         partial unggah yang kebetulan juga memuatnya: yang bersandar akan
+         kehilangan gayanya begitu partial itu dipindah atau dibungkus @if,
+         dan halamannya tetap 200 — pilnya cuma berubah jadi tulisan telanjang
+         tanpa satu pun tanda bahwa ada yang salah. --}}
+    @include('livewire.pages.admin.orcha.partials.borang-gaya')
 
     <style>
         /* Gaya khusus lembar Tindak Lanjut Pembatalan.
@@ -179,8 +186,41 @@ Detail Pembatalan || lemon
             gap: 4px;
         }
         .pb-jejak-angka { font-size: 1.0625rem; color: #166534; }
+        /* ===== Tiga medan Pengembalian Dana: dasar pilnya RATA =====
+
+           Ketiga keterangannya berbeda panjang — empat baris, tiga, tiga —
+           jadi .ob-ket apa adanya (width: fit-content, tinggi mengikuti isi)
+           meninggalkan dua petak kosong di bawah pil kedua dan ketiga, dan
+           tepi kanan ketiganya bergerigi. Tidak terbaca sebagai cacat satu
+           per satu; terbaca sebagai baris yang "kurang rapi" begitu ketiganya
+           dilihat bersamaan.
+
+           Raknya sudah align-items: stretch, jadi ketiga petaknya memang sama
+           tinggi — yang perlu cuma pilnya ikut memakai sisa tinggi petaknya.
+           width: auto menimpa fit-content supaya lebarnya juga sama; pil yang
+           menyusut mengikuti isinya benar untuk keterangan yang berdiri
+           sendiri, dan salah untuk tiga yang berjajar. */
+        .pb-medan-rak .dsb-medan { display: flex; flex-direction: column; height: 100%; }
+        .pb-medan-rak .ob-ket { flex: 1 1 auto; width: auto; }
+
+        /* ===== Kaki kartu Pengembalian Dana: kabar + tombolnya sebaris =====
+           Lihat markahnya untuk sebabnya. basis 320px dipilih dari kalimat
+           terpanjangnya: di bawah itu pitanya tinggal empat baris kurus dan
+           lebih baik ia turun membawa tombolnya. */
+        .pb-kaki {
+            display: flex; flex-wrap: wrap; align-items: center;
+            gap: 12px; margin-top: 12px;
+        }
+        .pb-kaki > .pb-kotak { flex: 1 1 320px; min-width: 0; }
+        .pb-kaki > .dsb-tombol { flex: 0 0 auto; }
+        /* Di ponsel tombolnya selebar layar: sendirian di bawah pita selebar
+           kartu, tombol seukuran isinya terbaca seperti tautan sambil lalu,
+           padahal ia satu-satunya tindakan kartu ini. */
+        @media (max-width: 575.98px) {
+            .pb-kaki > .dsb-tombol { width: 100%; justify-content: center; }
+        }
+
         .pb-wajib { color: #dc2626; font-weight: 800; }
-        .pb-galat { margin-top: 5px; font-size: .78rem; color: #b91c1c; }
 
         /* Pilihan status berdampingan, bukan daftar turun: menyetujui dan
            menolak adalah dua tindakan yang berbeda akibatnya, dan yang
@@ -696,7 +736,7 @@ Detail Pembatalan || lemon
                                 </div>
                             @endif
 
-                            <div class="dsb-rak">
+                            <div class="dsb-rak pb-medan-rak">
                                 <div class="k-4">
                                     <div class="dsb-medan">
                                         <label class="dsb-label" for="pb-nominal-kembali">
@@ -706,9 +746,20 @@ Detail Pembatalan || lemon
                                             <input type="text" id="pb-nominal-kembali" inputmode="numeric"
                                                 class="dsb-isian" wire:model.blur="nominalKembali">
                                         </div>
-                                        <div class="dsb-label-ket">
-                                            Tidak boleh melebihi yang pernah dibayar pelanggan.
-                                            Isi <strong>0</strong> bila potongannya sebesar seluruh pembayaran.
+                                        {{-- Pil, bukan tulisan kelabu telanjang.
+
+                                             .ob-ket — bentuk yang sama dengan keterangan di
+                                             borang catat-pembayaran dan di Daftarkan Rombongan.
+                                             Tiga rupa berbeda untuk satu jenis kalimat membuat
+                                             yang satu terbaca sebagai sesuatu yang lain, dan
+                                             tintanya #475569 (6,3:1), bukan --dsb-redup yang
+                                             hanya 4,05:1 — ini teks terkecil di kartunya. --}}
+                                        <div class="ob-ket">
+                                            <i class="bi bi-info-circle"></i>
+                                            <span>
+                                                Tidak boleh melebihi yang pernah dibayar pelanggan.
+                                                Isi <strong>0</strong> bila potongannya sebesar seluruh pembayaran.
+                                            </span>
                                         </div>
                                     </div>
                                 </div>
@@ -721,23 +772,59 @@ Detail Pembatalan || lemon
                                         </label>
                                         <input type="date" id="pb-tanggal-kembali" class="dsb-isian"
                                             wire:model="tanggalKembali">
+                                        {{-- Keterangan yang BUKAN basa-basi pengisi lubang.
+
+                                             Dua kolom tetangganya punya keterangan dua baris dan
+                                             yang ini dulu tidak punya sama sekali — petak kosong
+                                             selebar sepertiga kartu, tepat di tengah barisnya.
+                                             Tapi yang ditulis di sini memang perlu ditulis:
+                                             tanggal keputusan dan tanggal uang berangkat sering
+                                             berjarak berhari-hari, dan yang dipakai Orcha untuk
+                                             menghitung lama pengembalian yang kedua. --}}
+                                        <div class="ob-ket">
+                                            <i class="bi bi-info-circle"></i>
+                                            <span>
+                                                Tanggal uang benar-benar keluar dari rekening kami —
+                                                bukan tanggal pengajuannya disetujui.
+                                            </span>
+                                        </div>
                                         @error('tanggalKembali')
-                                            <div class="pb-galat">{{ $message }}</div>
+                                            <div class="ob-galat"><i class="bi bi-exclamation-circle"></i><span>{{ $message }}</span></div>
                                         @enderror
                                     </div>
                                 </div>
 
                                 <div class="k-4">
                                     <div class="dsb-medan">
-                                        <label class="dsb-label" for="pb-bukti-kembali">Bukti transfer</label>
-                                        <input type="file" id="pb-bukti-kembali" class="dsb-isian"
-                                            accept=".jpg,.jpeg,.png,.webp,.pdf" wire:model="buktiKembali">
-                                        <div class="dsb-label-ket">
-                                            JPG, PNG, WEBP, atau PDF — paling besar 5 MB.
-                                            Wajib bila nominalnya di atas nol.
+                                        <span class="dsb-label" id="pb-bukti-kembali-label">Bukti transfer</span>
+                                        {{-- Kotak unggah bersama, bukan <input type="file"> apa
+                                             adanya.
+
+                                             Yang berdiri di sini sebelumnya tombol kelabu "Choose
+                                             File" dengan "no file selected" di sebelahnya: satu-
+                                             satunya kendali di kartu ini yang rupanya ditentukan
+                                             peramban, satu-satunya yang berbahasa Inggris, dan
+                                             satu-satunya yang tidak setinggi .dsb-isian — jadi
+                                             barisnya terbaca miring. Partialnya sudah dipakai dua
+                                             borang catat-pembayaran; di sini PDF ikut diterima,
+                                             dan itu yang disebut kotaknya. --}}
+                                        @include('livewire.pages.admin.orcha.partials.unggah-bukti', [
+                                            'medan' => 'buktiKembali',
+                                            'berkas' => $buktiKembali,
+                                            'buang' => 'buangBuktiKembali',
+                                            'terima' => '.jpg,.jpeg,.png,.webp,.pdf',
+                                            'sebutan' => 'berkas',
+                                            'ajakan' => 'Pilih bukti transfer',
+                                        ])
+                                        <div class="ob-ket">
+                                            <i class="bi bi-paperclip"></i>
+                                            <span>
+                                                JPG, PNG, WEBP, atau PDF — paling besar 5 MB.
+                                                Wajib bila nominalnya di atas nol.
+                                            </span>
                                         </div>
                                         @error('buktiKembali')
-                                            <div class="pb-galat">{{ $message }}</div>
+                                            <div class="ob-galat"><i class="bi bi-exclamation-circle"></i><span>{{ $message }}</span></div>
                                         @enderror
                                     </div>
                                 </div>
@@ -750,40 +837,55 @@ Detail Pembatalan || lemon
                                  ketiganya SUDAH tercatat — dan peringatan yang menyangkal
                                  apa yang terlihat di layar yang sama membuat orang berhenti
                                  memercayai peringatan berikutnya. --}}
-                            @if ($kembali['tercatat'] ?? false)
-                                <div class="pb-kotak is-kabar pb-kotak-baris mt-2">
-                                    <i class="bi bi-info-circle"></i>
-                                    <span>
-                                        Menyimpan lagi akan <strong>menimpa</strong> catatan di atas.
-                                        Catatan lama tidak disimpan di mana pun — yang tersisa hanya
-                                        jejak auditnya.
-                                    </span>
-                                </div>
-                            @else
-                                <div class="pb-kotak is-awas pb-kotak-baris mt-2">
-                                    <i class="bi bi-shield-exclamation"></i>
-                                    <span>
-                                        Status <strong>Dana dikirim</strong> ditolak selama ketiganya belum tercatat.
-                                        Pengembalian tanpa angka dan bukti tidak bisa dibantahkan saat
-                                        pelanggan menagih untuk kedua kalinya.
-                                    </span>
-                                </div>
-                            @endif
+                            {{-- Kabar dan tombolnya SEBARIS selama muat.
 
-                            <button type="button" class="dsb-tombol is-utama mt-3"
-                                wire:click="catatPengembalian" wire:target="catatPengembalian,buktiKembali"
-                                wire:loading.attr="disabled">
-                                {{-- Labelnya menyebut yang benar-benar terjadi. "Catat" di
-                                     atas catatan yang sudah ada menyembunyikan bahwa
-                                     tekanannya MENIMPA, bukan menambah. --}}
-                                <span wire:loading.remove wire:target="catatPengembalian,buktiKembali" class="orcha-ikon-teks">
-                                    <i class="bi bi-cash-stack"></i>
-                                    {{ ($kembali['tercatat'] ?? false) ? 'Perbarui Catatan' : 'Catat Pengembalian' }}
-                                </span>
-                                <span wire:loading wire:target="catatPengembalian,buktiKembali" class="orcha-ikon-teks">
-                                    <span class="dsb-putar is-kecil" aria-hidden="true"></span> Menyimpan…
-                                </span>
-                            </button>
+                                 Dulu dua baris bertumpuk: pita selebar kartu, lalu tombol
+                                 ±230px sendirian di bawahnya — dan di 1280 itu
+                                 meninggalkan petak kosong selebar enam ratusan piksel di
+                                 kanan tombol, tepat di dasar kartu. Yang menutupnya bukan
+                                 lebar tombolnya, melainkan kabar yang pindah ke sebelahnya.
+
+                                 flex-wrap + basis 320px, BUKAN media query: yang menentukan
+                                 muat atau tidak lebar KARTUNYA, dan kartu ini duduk di
+                                 lebar yang berbeda-beda tergantung kolom di sebelahnya.
+                                 Titik putus yang diketik akan benar di satu layar dan
+                                 salah di layar berikutnya. --}}
+                            <div class="pb-kaki">
+                                @if ($kembali['tercatat'] ?? false)
+                                    <div class="pb-kotak is-kabar pb-kotak-baris">
+                                        <i class="bi bi-info-circle"></i>
+                                        <span>
+                                            Menyimpan lagi akan <strong>menimpa</strong> catatan di atas.
+                                            Catatan lama tidak disimpan di mana pun — yang tersisa hanya
+                                            jejak auditnya.
+                                        </span>
+                                    </div>
+                                @else
+                                    <div class="pb-kotak is-awas pb-kotak-baris">
+                                        <i class="bi bi-shield-exclamation"></i>
+                                        <span>
+                                            Status <strong>Dana dikirim</strong> ditolak selama ketiganya belum tercatat.
+                                            Pengembalian tanpa angka dan bukti tidak bisa dibantahkan saat
+                                            pelanggan menagih untuk kedua kalinya.
+                                        </span>
+                                    </div>
+                                @endif
+
+                                <button type="button" class="dsb-tombol is-utama"
+                                    wire:click="catatPengembalian" wire:target="catatPengembalian,buktiKembali"
+                                    wire:loading.attr="disabled">
+                                    {{-- Labelnya menyebut yang benar-benar terjadi. "Catat" di
+                                         atas catatan yang sudah ada menyembunyikan bahwa
+                                         tekanannya MENIMPA, bukan menambah. --}}
+                                    <span wire:loading.remove wire:target="catatPengembalian,buktiKembali" class="orcha-ikon-teks">
+                                        <i class="bi bi-cash-stack"></i>
+                                        {{ ($kembali['tercatat'] ?? false) ? 'Perbarui Catatan' : 'Catat Pengembalian' }}
+                                    </span>
+                                    <span wire:loading wire:target="catatPengembalian,buktiKembali" class="orcha-ikon-teks">
+                                        <span class="dsb-putar is-kecil" aria-hidden="true"></span> Menyimpan…
+                                    </span>
+                                </button>
+                            </div>
                         </div>
                     </div>
 
@@ -898,9 +1000,16 @@ Detail Pembatalan || lemon
                                         <label class="dsb-label" for="pb-catatan">Catatan admin</label>
                                         <textarea id="pb-catatan" class="dsb-isian" rows="3" wire:model="catatanAdmin"
                                             placeholder="Mis. potongan 25% sesuai kebijakan."></textarea>
-                                        <div class="dsb-label-ket">
-                                            Catatan ini ikut terbaca admin lain, dan menjadi penjelasan bila
-                                            perhitungannya dipersoalkan kemudian.
+                                        {{-- Berpil juga, sebangun dengan ketiga keterangan di
+                                             kartu Pengembalian Dana tepat di atasnya: dua rupa
+                                             keterangan dalam satu layar yang sama terbaca
+                                             sebagai dua jenis kalimat yang berbeda. --}}
+                                        <div class="ob-ket">
+                                            <i class="bi bi-info-circle"></i>
+                                            <span>
+                                                Catatan ini ikut terbaca admin lain, dan menjadi penjelasan bila
+                                                perhitungannya dipersoalkan kemudian.
+                                            </span>
                                         </div>
                                     </div>
 

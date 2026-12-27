@@ -10,8 +10,25 @@
        $berkas — isi properti itu sekarang (null, atau TemporaryUploadedFile)
        $buang  — nama metode Livewire yang mengosongkannya
 
+     Boleh menimpa, dan bawaannya bentuk yang sudah dipakai dua borang itu:
+       $terima  — isi atribut accept     (bawaan 'image/*')
+       $sebutan — kata bendanya di tombol & kabar ("gambar"/"berkas")
+       $ajakan  — tulisan di kotak kosongnya (bawaan 'Pilih gambar')
+
+     Parameternya ditambahkan saat borang Pengembalian Dana ikut memakainya:
+     di sana PDF diterima juga, dan kotak yang berkata "Pilih gambar" sambil
+     menolak PDF — atau menerima PDF sambil menyebutnya gambar — memberi tahu
+     aturan yang bukan aturannya. Bawaannya sengaja ada supaya dua pemanggil
+     lama tidak perlu disentuh.
+
      Gayanya di partials/borang-gaya. --}}
 @include('livewire.pages.admin.orcha.partials.borang-gaya')
+
+@php
+    $terima = $terima ?? 'image/*';
+    $sebutan = $sebutan ?? 'gambar';
+    $ajakan = $ajakan ?? 'Pilih gambar';
+@endphp
 
 @php
     /*
@@ -44,10 +61,17 @@
      muncul di luar kotak menambah tinggi baris di tengah interaksi, dan
      barisnya melompat tepat saat admin sedang melihatnya. --}}
 <div wire:loading wire:target="{{ $medan }}" class="ub-terisi">
+    {{-- dsb-putar, BUKAN .spinner-border milik Bootstrap.
+
+         Ketiga layar yang memakai partial ini sudah berbahasa rupa dsb-*, dan
+         masing-masing punya penjaga yang menolak pemintal Bootstrap di
+         halamannya. Yang ketiga (Pengembalian Dana) menangkapnya: pemintal
+         yang ikut terbawa lewat partial bersama tidak terlihat oleh siapa pun
+         sampai layarnya diuji. --}}
     <span class="ub-gambar-kosong">
-        <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+        <span class="dsb-putar is-kecil" role="status" aria-hidden="true"></span>
     </span>
-    <span class="ub-nama">Mengunggah gambarnya…</span>
+    <span class="ub-nama">Mengunggah {{ $sebutan }}nya…</span>
 </div>
 
 <div wire:loading.remove wire:target="{{ $medan }}">
@@ -85,13 +109,13 @@
             <span class="ub-nama">{{ $berkas->getClientOriginalName() }}</span>
 
             <button type="button" class="ub-buang" wire:click="{{ $buang }}"
-                title="Buang gambar ini" aria-label="Buang gambar ini">
+                title="Buang {{ $sebutan }} ini" aria-label="Buang {{ $sebutan }} ini">
                 <i class="bi bi-x-lg"></i>
             </button>
         </div>
     @else
         <label class="ub-kotak @error($medan) is-galat @enderror">
-            <input type="file" accept="image/*" wire:model="{{ $medan }}" class="ub-berkas">
+            <input type="file" accept="{{ $terima }}" wire:model="{{ $medan }}" class="ub-berkas">
             {{-- SATU baris, bukan dua.
 
                  Bentuk bertumpuk (judul + "JPG atau PNG, maksimal 4 MB" di
@@ -101,7 +125,7 @@
                  Batas ukurannya pindah ke pil keterangan di bawah kotak,
                  tempat keterangan medan lain juga berada. --}}
             <span class="ub-ikon"><i class="bi bi-image"></i></span>
-            <span class="ub-teks"><strong>Pilih gambar</strong></span>
+            <span class="ub-teks"><strong>{{ $ajakan }}</strong></span>
         </label>
     @endif
 </div>

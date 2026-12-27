@@ -6092,3 +6092,89 @@ dan kartu tabnya yang benar-benar tergambar.
   Seharusnya: kolom status kontak di Orcha, seperti daftar tunggu punya
   Rugi:      calon pelanggan dari booth pameran bisa terlewat tanpa jejak
 ```
+
+## Kartu "Pengembalian Dana": kendali bawaan peramban, dan dua lubang — 27 Des 2026
+
+Dari tangkapan layar pemilik proyek. Ketiganya **LOLOS tujuh angka** — BERSIH
+di 390/768/1280 sebelum diperbaiki — dan yang menemukannya mata, karena wadah
+yang BERISI tetapi terlalu lapang bukan wadah kosong.
+
+1. **`<input type="file">` apa adanya.** Tombol kelabu "Choose File" dengan
+   "no file selected" di sebelahnya: satu-satunya kendali di kartu ini yang
+   rupanya ditentukan peramban, satu-satunya yang berbahasa Inggris, dan
+   satu-satunya yang tidak setinggi `.dsb-isian`. Diganti kotak unggah bersama
+   (`partials/unggah-bukti`), yang sudah dipakai dua borang catat-pembayaran.
+2. **Kolom tengah tanpa keterangan** sementara dua tetangganya punya dua baris
+   — petak kosong selebar sepertiga kartu, tepat di tengah barisnya. Yang
+   ditulis untuk menutupnya BUKAN basa-basi: tanggal keputusan dan tanggal
+   uang berangkat sering berjarak berhari-hari, dan yang kedua itulah yang
+   dipakai Orcha.
+3. **Pita peringatan selebar kartu lalu tombol ±230px sendirian di bawahnya**,
+   meninggalkan petak kosong ratusan piksel di kanan tombol, di dasar kartu.
+   Keduanya kini satu `.pb-kaki`: `flex-wrap` + basis 320px, BUKAN media query
+   — yang menentukan muat atau tidak lebar KARTUNYA, dan kartu ini duduk di
+   lebar yang berbeda-beda.
+
+### Permintaan susulan: keterangan di bawah medan jadi pil
+
+Ketiga keterangan (dan "Catatan admin" di kartu tetangganya) memakai `.ob-ket`
+— bentuk yang sudah disetujui di borang catat-pembayaran dan di Daftarkan
+Rombongan. Tintanya `#475569` (6,3:1), bukan `--dsb-redup` yang hanya 4,05:1,
+dan ini teks terkecil di kartunya. Pesan galatnya ikut jadi `.ob-galat`: baris
+di bawah medan tidak boleh berganti RUPA tepat pada saat admin paling perlu
+membacanya.
+
+Satu penyesuaian yang lahir dari potretnya sendiri: `.ob-ket` apa adanya
+(`width: fit-content`, tinggi mengikuti isi) membuat tiga pil berjajar
+bergerigi di kanan dan menyisakan dua petak kosong di bawah pil kedua dan
+ketiga. Raknya sudah `align-items: stretch`, jadi cukup pilnya ikut memakai
+sisa tinggi petaknya (`.pb-medan-rak`).
+
+### Satu cacat ditemukan penjaga, bukan mata
+
+Partial unggah bersama membawa `.spinner-border` milik **Bootstrap**, dan
+begitu kartu ini memakainya, pemintal Bootstrap ikut masuk ke layar yang
+seluruhnya berkosakata `dsb-*` — ditangkap `OrchaDashboardTest` ("tombol
+simpan tindak lanjut berganti pemintal"). Diganti `dsb-putar is-kecil` di
+partialnya; ketiga layar pemakainya sudah memuat `dasbor-gaya`.
+
+Partialnya juga diberi tiga parameter (`terima`, `sebutan`, `ajakan`) dengan
+bawaan yang persis bentuk lamanya — di kartu ini PDF ikut diterima, dan kotak
+yang berkata "Pilih gambar" sambil menerima PDF memberi tahu aturan yang bukan
+aturannya.
+
+### Dua penjaga yang LOLOS HAMPA di putaran mutasi, lalu diperketat
+
+1. **Potongan "di dalam wadah" yang sebenarnya seluruh sisa kartu.**
+   `substr($html, strpos($html, '<div class="pb-kaki">'))` memuat semua yang
+   datang sesudahnya, jadi mutasi yang menutup wadahnya lebih awal tetap
+   hijau. Diganti pemotong yang menghitung kedalaman `<div>` sampai berimbang.
+2. **Galat yang tidak pernah ada untuk ditinggalkan.** `assertHasNoErrors`
+   sesudah `buangBuktiKembali()` lulus atas keadaan yang memang bersih sejak
+   awal — mencabut `resetValidation()` tetap hijau. Galatnya kini DIBUAT dulu
+   (berkas .txt yang gagal `mimes`).
+
+### Terukur
+
+- `OrchaPengembalianRapiTest` **7/7**; tujuh mutasi (accept PDF dicabut,
+  ajakan kembali ke bawaan, keterangan kolom tengah dicabut, wadah kaki
+  tertutup lebih awal, `.pb-kaki` berhenti jadi baris yang berbagi,
+  `resetValidation` dicabut, bawaan partial bergeser) — **semuanya MERAH**
+  sesudah kedua penjaga di atas diperketat.
+- Tampilan: `pengembalian-kosong`, `pengembalian-tercatat` × 390/768/1280 →
+  **6 BERSIH, 0 TIDAK SAH**. PNG dilihat di 390, 768, dan 1280.
+- pint PASS 1064 berkas; suite penuh **4372 lulus / 7 merah** (ketujuhnya
+  `Auth\*`).
+
+### Utang yang ditinggalkan
+
+```
+[RINGAN] bukti transfer wajib BERSYARAT tapi bintangnya tidak pernah muncul
+  Munculkan: isi nominal di atas nol, lihat label "Bukti transfer"
+  Terjadi:   tanpa bintang; wajibnya cuma disebut di pil keterangannya, dan
+             penolakannya datang dari Orcha sesudah tombol ditekan
+  Seharusnya: bintang muncul saat nominalnya di atas nol — syaratnya sudah
+             diketahui di layar, tinggal dibacakan
+  Rugi:      satu putaran bolak-balik ke server untuk aturan yang sudah
+             diketahui sebelum tombolnya ditekan
+```
