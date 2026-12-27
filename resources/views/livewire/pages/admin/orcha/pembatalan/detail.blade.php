@@ -9,6 +9,56 @@ Detail Pembatalan || lemon
         ? (str_starts_with($jalur, 'http') ? $jalur : $asalOrcha.$jalur)
         : null;
 
+    /*
+     | Apakah buktinya gambar?
+     |
+     | Pratinjau dalam halaman hanya bisa menggambar <img>. Bukti transfer
+     | boleh PDF (kwitansi bank), dan PDF di dalam pratinjau itu tampil sebagai
+     | "gagal dimuat" — pesan yang menuduh berkas yang sebenarnya baik-baik
+     | saja. Jadi yang gambar dibuka di tempat, yang PDF di tab baru, dan
+     | tombolnya menyebut mana yang mana.
+     |
+     | Tanda tangan URL-nya dipotong lebih dulu: tanpa itu "x.webp?sig=..."
+     | tidak pernah cocok dengan satu pun ekstensi.
+     */
+    $buktiGambar = function ($jalur) {
+        $bersih = strtok((string) $jalur, '?');
+
+        return in_array(strtolower(pathinfo($bersih, PATHINFO_EXTENSION)), ['jpg', 'jpeg', 'png', 'webp', 'gif'], true);
+    };
+
+    /*
+     | Langkah yang TIDAK MUNGKIN, dikatakan sebelum ditekan.
+     |
+     | Kedua pagarnya ada di Orcha dan memang harus di sana — muatan bisa
+     | dikirim tanpa pernah melewati layar ini. Yang kurang cuma kabarnya:
+     | admin menekan pilnya, menyimpan, lalu membaca penolakan, dan sampai saat
+     | itu layar tidak pernah menyebut aturannya ada.
+     |
+     | Pil yang sedang berlaku TIDAK PERNAH dikunci: menguncinya membuat
+     | keadaan sekarang tidak bisa disimpan ulang, dan membetulkan catatan
+     | admin pada pengajuan yang sudah selesai adalah hal yang sering.
+     */
+    $statusSekarang = $pembatalan['status'] ?? 'diajukan';
+    $transferTercatat = (bool) ($pembatalan['pengembalian']['tercatat'] ?? false);
+
+    $alasanTerkunci = function (string $kunci) use ($statusSekarang, $transferTercatat) {
+        if ($kunci === $statusSekarang) {
+            return null;
+        }
+
+        if ($kunci === 'dana_dikirim' && ! $transferTercatat) {
+            return 'Catat dulu pengembalian dananya — nominal, tanggal, dan buktinya.';
+        }
+
+        if ($statusSekarang === 'dana_dikirim' && $transferTercatat) {
+            return 'Dananya sudah tercatat dikirim. Betulkan dulu catatan pengembaliannya '
+                .'sebelum menurunkan statusnya.';
+        }
+
+        return null;
+    };
+
     $p = $pembatalan['perkiraan'] ?? null;
 
     // Jejak transfer pengembaliannya. Dipisahkan dari $p dengan sengaja:
@@ -95,6 +145,12 @@ Detail Pembatalan || lemon
         .pb-kotak.is-awas { border-color: #fde68a; background: #fffbeb; color: #92400e; }
         .pb-kotak.is-bahaya { border-color: #fecaca; background: #fef2f2; color: #991b1b; }
         .pb-kotak.is-kabar { border-color: #bae6fd; background: #f0f9ff; color: #075985; }
+        /* Pembatalan sebagian: warna sendiri, bukan kuning "awas".
+           Ini bukan peringatan bahwa ada yang salah — ini keadaan yang mengubah
+           arti seluruh angka di atasnya, dan kuning di sebelah angka uang
+           terbaca sebagai "angkanya bermasalah". */
+        .pb-kotak.is-sebagian { border-color: #c7d2fe; background: #eef2ff; color: #3730a3; }
+        .pb-kotak.is-sebagian strong { color: #312e81; }
         .pb-kotak-baris { display: flex; align-items: flex-start; gap: 9px; }
         .pb-kotak-baris > i.bi { line-height: 1.5; flex: 0 0 auto; }
 
@@ -245,6 +301,15 @@ Detail Pembatalan || lemon
             gap: 12px; margin-top: 12px;
         }
         .pb-kaki > .pb-kotak { flex: 1 1 320px; min-width: 0; }
+        /* Sebangun dengan .pb-kaki supaya dua baris penutup kartu ini punya
+           irama yang sama — bukan satu rapat dan satu renggang. */
+        .pb-titip {
+            display: flex; flex-wrap: wrap; align-items: center;
+            gap: 12px; margin-top: 12px;
+        }
+        .pb-titip > .pb-kotak { flex: 1 1 320px; min-width: 0; }
+        .pb-titip > .dsb-tombol { flex: 0 0 auto; }
+        @media (max-width: 575.98px) { .pb-titip > .dsb-tombol { width: 100%; justify-content: center; } }
         .pb-kaki > .dsb-tombol { flex: 0 0 auto; }
         /* Di ponsel tombolnya selebar layar: sendirian di bawah pita selebar
            kartu, tombol seukuran isinya terbaca seperti tautan sambil lalu,
@@ -281,6 +346,11 @@ Detail Pembatalan || lemon
             transition: border-color .15s ease, background .15s ease, color .15s ease;
         }
         .pb-pil input:focus-visible + span { outline: 2px solid #7c3aed; outline-offset: 2px; }
+        .pb-pil.is-terkunci { cursor: not-allowed; }
+        .pb-pil.is-terkunci span {
+            background: #f8fafc; border-style: dashed; color: #94a3b8;
+        }
+        .pb-pil-gembok { font-size: .72rem; color: #cbd5e1; }
         /* Warna baru muncul saat dipilih; sebelum admin memutuskan, tidak ada
            pilihan yang pantas terlihat seperti sudah dipilih. */
         .pb-pil-diajukan input:checked + span,
@@ -504,13 +574,41 @@ Detail Pembatalan || lemon
                                     @endforeach
                                 </div>
 
+                                {{-- PEMBATALAN SEBAGIAN.
+                                     Angka yang paling menentukan keputusan ini dulu tidak ada di
+                                     layar sama sekali: berapa ORANG yang dibatalkan. Yang
+                                     terpampang justru "Jumlah peserta" milik pesanannya, dan itu
+                                     terbaca sebagai jumlah yang batal. --}}
+                                @if ($p['sebagian'] ?? false)
+                                    <div class="pb-kotak is-sebagian pb-kotak-baris mt-3">
+                                        <i class="bi bi-people-fill"></i>
+                                        <span>
+                                            <strong>Yang dibatalkan {{ $p['dibatalkan'] }} dari {{ $p['peserta'] }} peserta.</strong>
+                                            Bagian {{ $p['dibatalkan'] }} orang itu {{ $p['bagian_teks'] }};
+                                            {{ $p['sisa_tagihan_teks'] }} sisanya tetap jadi tagihan
+                                            {{ $p['peserta'] - $p['dibatalkan'] }} orang yang berangkat, jadi tidak
+                                            ikut dikembalikan.
+                                            <br>
+                                            Pesanannya <strong>tidak ditandai batal</strong> — sesuaikan jumlah
+                                            pesertanya jadi {{ $p['peserta'] - $p['dibatalkan'] }} di layar pesanan,
+                                            supaya tagihan dan kuotanya ikut benar.
+                                        </span>
+                                    </div>
+                                @endif
+
                                 <div class="pb-kotak mt-3">
                                     <span class="dsb-label">
                                         <i class="bi bi-calculator"></i> Dasar perhitungan
                                     </span>
                                     <div class="mt-1">
-                                        <strong>{{ $p['batas'] }}</strong> — potongan {{ $p['persen'] }}% dari total biaya
-                                        {{ $p['total_teks'] }}, dibatasi sebesar pembayaran yang sudah masuk.
+                                        @if ($p['sebagian'] ?? false)
+                                            <strong>{{ $p['batas'] }}</strong> — potongan {{ $p['persen'] }}% dari
+                                            {{ $p['bagian_teks'] }}, yaitu bagian {{ $p['dibatalkan'] }} dari
+                                            {{ $p['peserta'] }} peserta atas total biaya {{ $p['total_teks'] }}.
+                                        @else
+                                            <strong>{{ $p['batas'] }}</strong> — potongan {{ $p['persen'] }}% dari total biaya
+                                            {{ $p['total_teks'] }}, dibatasi sebesar pembayaran yang sudah masuk.
+                                        @endif
                                         @if ($p['lewat'])
                                             Waktu mulainya sudah lewat, jadi dihitung sebagai tidak datang tanpa kabar.
                                         @endif
@@ -699,7 +797,13 @@ Detail Pembatalan || lemon
                                     </span>
                                     <div>
                                         <h2 class="dsb-kartu-judul">Pesanan yang Dibatalkan</h2>
-                                        <span class="dsb-kartu-sub">Yang ikut ditandai batal bila pengajuan ini disetujui.</span>
+                                        <span class="dsb-kartu-sub">
+                                            @if ($p['sebagian'] ?? false)
+                                                Tetap berjalan — yang dibatalkan hanya sebagian pesertanya.
+                                            @else
+                                                Yang ikut ditandai batal bila pengajuan ini disetujui.
+                                            @endif
+                                        </span>
                                     </div>
                                 </div>
 
@@ -722,7 +826,19 @@ Detail Pembatalan || lemon
                                                 : 'Menyusul'],
                                         $pesanan['jenis'] === 'sewa_kendaraan'
                                             ? ['bi-clock-history', 'Lama sewa', $pesanan['durasi_label'] ?: '—']
-                                            : ['bi-people', 'Jumlah peserta', $pesanan['jumlah_peserta'].' orang'],
+                                            /*
+                                             | Barisnya menyebut BERAPA YANG BATAL, bukan cuma
+                                             | jumlah peserta pesanannya. Sebelumnya di sini
+                                             | tertulis "2 orang" — jumlah peserta — tepat di layar
+                                             | yang memutuskan berapa uang kembali, dan itu terbaca
+                                             | sebagai jumlah yang dibatalkan. Angka yang paling
+                                             | menentukan keputusan ini tidak ada di layar sama
+                                             | sekali sebelum ini.
+                                             */
+                                            : ['bi-people', 'Peserta',
+                                                ($p['sebagian'] ?? false)
+                                                    ? $p['dibatalkan'].' dari '.$pesanan['jumlah_peserta'].' orang dibatalkan'
+                                                    : $pesanan['jumlah_peserta'].' orang — seluruhnya dibatalkan'],
                                     ]) as [$ikon, $label, $nilai])
                                         <div class="dsb-data-baris">
                                             <span class="dsb-data-label"><i class="bi {{ $ikon }}"></i>{{ $label }}</span>
@@ -734,7 +850,14 @@ Detail Pembatalan || lemon
                                 {{-- Status pesanan berubah sendiri hanya ketika pembatalannya
                                      disetujui. Selama masih diajukan, pesanannya sengaja
                                      dibiarkan berjalan — tim masih boleh menolak. --}}
-                                @if ($pesanan['status'] !== 'batal' && in_array($pembatalan['status'], ['disetujui', 'dana_dikirim']))
+                                {{-- Pembatalan SEBAGIAN tidak membatalkan pesanannya, dan itu
+                                     disengaja — tanpa pengecualian ini peringatan di bawah menyala
+                                     pada tiap pembatalan sebagian dan menyuruh admin "menyelaraskan"
+                                     sesuatu yang sudah benar. Admin yang menurutinya akan
+                                     membatalkan pesanan orang yang tetap berangkat. --}}
+                                @if ($pesanan['status'] !== 'batal'
+                                    && ! ($p['sebagian'] ?? false)
+                                    && in_array($pembatalan['status'], ['disetujui', 'dana_dikirim']))
                                     <div class="pb-kotak is-awas mt-3">
                                         Pembatalan sudah disetujui tetapi pesanannya belum tercatat batal.
                                         Simpan ulang statusnya untuk menyelaraskan.
@@ -805,10 +928,23 @@ Detail Pembatalan || lemon
                                     <div class="pb-jejak-butir">
                                         <span class="dsb-label">Bukti transfer</span>
                                         @if ($kembali['bukti'] ?? null)
-                                            <a href="{{ $kembali['bukti'] }}" target="_blank" rel="noopener"
-                                                class="dsb-tombol is-lembut">
-                                                <i class="bi bi-receipt"></i><span>Buka bukti</span>
-                                            </a>
+                                            {{-- Dibuka dengan cara yang SAMA seperti bukti bayar di
+                                                 kartu di atasnya. Dulu yang ini tautan ke tab baru
+                                                 sementara yang itu pratinjau dalam halaman: dua
+                                                 gerakan berbeda untuk hal yang sama, berjarak satu
+                                                 kartu, di layar yang dipakai orang yang sama. --}}
+                                            @if ($buktiGambar($kembali['bukti']))
+                                                <button type="button" class="dsb-tombol is-lembut"
+                                                    data-bukti="{{ $tautanBukti($kembali['bukti']) }}"
+                                                    data-bukti-keterangan="{{ $pembatalan['kode_pendaftaran'] }} · {{ $kembali['nominal_teks'] }} · {{ $tgl($kembali['pada'] ?? null, 'j F Y') }}">
+                                                    <i class="bi bi-receipt"></i><span>Lihat bukti</span>
+                                                </button>
+                                            @else
+                                                <a href="{{ $tautanBukti($kembali['bukti']) }}" target="_blank" rel="noopener"
+                                                    class="dsb-tombol is-lembut">
+                                                    <i class="bi bi-filetype-pdf"></i><span>Buka PDF</span>
+                                                </a>
+                                            @endif
                                         @else
                                             {{-- Rp 0 tidak punya transfer untuk dibuktikan, dan itu
                                                  disebut apa adanya — bukan dibiarkan kosong lalu
@@ -976,6 +1112,41 @@ Detail Pembatalan || lemon
                                     </span>
                                 </button>
                             </div>
+
+                            {{-- ===== Titipkan saja, jangan transfer =====
+
+                                 Pilihan yang selama ini ada di dunia nyata tetapi tidak ada di
+                                 layar: pelanggan yang membatalkan satu trip sering langsung
+                                 menanyakan trip berikutnya, dan uangnya lebih baik tinggal
+                                 daripada bolak-balik lewat bank. Tanpa jalur ini admin membuka
+                                 layar Titipan Saldo lalu mengetik ulang nama, nomor, kode, dan
+                                 nominal — empat medan yang semuanya sudah terpampang di sini.
+
+                                 Hanya muncul bila memang ada yang bisa dititipkan, dan hanya
+                                 selama transfernya BELUM dicatat: menawarkan menitipkan uang
+                                 yang sudah berangkat adalah tawaran untuk mencatatnya dua kali. --}}
+                            @if (! ($kembali['tercatat'] ?? false) && 1000 <= $this->kembaliSekarang())
+                                <div class="pb-titip">
+                                    <div class="pb-kotak pb-kotak-baris">
+                                        <i class="bi bi-piggy-bank"></i>
+                                        <span>
+                                            Pelanggan tidak mau ditransfer dan memilih uangnya disimpan
+                                            untuk pesanan berikutnya? Catat sebagai <strong>titipan
+                                            saldo</strong> — nominalnya ikut yang di atas, dan statusnya
+                                            TIDAK ikut naik jadi Dana Dikirim karena memang tidak ada
+                                            dana yang dikirim.
+                                        </span>
+                                    </div>
+
+                                    <button type="button" class="dsb-tombol is-lembut pcek-konfirmasi"
+                                        data-action="titipkanSaldo"
+                                        data-title="Titipkan {{ $rp($this->kembaliSekarang()) }} untuk {{ $pembatalan['nama_pemohon'] ?? 'pelanggan ini' }}?"
+                                        data-text="Uangnya tetap di kas kami dan tercatat sebagai titipan atas nomor WhatsApp pelanggan. Bisa dipakai di pesanan berikutnya, dan bisa dihapus lagi dari layar Titipan Saldo."
+                                        data-confirm="Ya, titipkan" data-icon="question">
+                                        <i class="bi bi-piggy-bank"></i><span>Titipkan saldonya</span>
+                                    </button>
+                                </div>
+                            @endif
                         </div>
                     </div>
 
@@ -1017,7 +1188,7 @@ Detail Pembatalan || lemon
                                                 <input type="text" id="pb-potongan" inputmode="numeric" class="dsb-isian"
                                                     wire:model.blur="potongan"
                                                     data-potongan
-                                                    data-dibayar="{{ (int) $p['dibayar'] }}"
+                                                    data-dibayar="{{ (int) ($p['dapat_dikembalikan'] ?? $p['dibayar']) }}"
                                                     data-tersimpan="{{ (int) ($pembatalan['potongan_ditetapkan'] ?? $p['usulan']) }}">
                                             </div>
                                         </div>
@@ -1081,13 +1252,16 @@ Detail Pembatalan || lemon
 
                                     <div class="pb-pilihan mt-2">
                                         @foreach ($pilihanStatus as $kunci => $label)
-                                            <label class="pb-pil pb-pil-{{ $kunci }}">
+                                            @php($terkunci = $alasanTerkunci($kunci))
+                                            <label class="pb-pil pb-pil-{{ $kunci }} {{ $terkunci ? 'is-terkunci' : '' }}"
+                                                @if ($terkunci) title="{{ $terkunci }}" @endif>
                                                 {{-- @checked ditulis sendiri: tanpa itu tidak ada satu pun
                                                      pilihan yang tersorot saat lembar ini dibuka, dan admin
                                                      tidak bisa melihat status yang berlaku sekarang —
                                                      padahal itu titik tolak keputusannya. --}}
                                                 <input type="radio" wire:model="statusBaru"
-                                                    value="{{ $kunci }}" @checked($statusBaru === $kunci)>
+                                                    value="{{ $kunci }}" @checked($statusBaru === $kunci)
+                                                    @disabled($terkunci)>
                                                 <span>
                                                     <i class="bi {{ [
                                                         'diajukan' => 'bi-hourglass-split',
@@ -1097,6 +1271,13 @@ Detail Pembatalan || lemon
                                                         'ditolak' => 'bi-x-circle-fill',
                                                     ][$kunci] ?? 'bi-circle' }}"></i>
                                                     {{ $label }}
+                                                    {{-- Gemboknya ikut tergambar, bukan cuma warnanya
+                                                         diredam: pil yang pucat saja terbaca sebagai
+                                                         "belum dipilih", bukan sebagai "tidak bisa". --}}
+                                                    @if ($terkunci)
+                                                        <i class="bi bi-lock-fill pb-pil-gembok" aria-hidden="true"></i>
+                                                        <span class="visually-hidden">tidak bisa dipilih: {{ $terkunci }}</span>
+                                                    @endif
                                                 </span>
                                             </label>
                                         @endforeach
@@ -1169,12 +1350,33 @@ Detail Pembatalan || lemon
                     </div>
                 </div>
             </section>
+
+            {{-- ============ RIWAYAT KEPUTUSAN ============
+
+                 Pertanyaan yang dijawab kartu ini selalu datang belakangan, dan
+                 selalu mendesak: "siapa yang menyetujui pembatalan ini, kapan?".
+                 Sebelum ini tidak ada yang bisa menjawabnya — jejaknya memang
+                 dicatat, tetapi dengan kunci yang salah sehingga kolom kodenya
+                 kosong dan pencarian lewat kode pesanan memulangkan nol baris.
+
+                 Kartunya sama persis dengan yang di layar pendaftaran: satu
+                 partial, bukan dua salinan. --}}
+            <div class="dsb-rak dsb-bagian">
+                @include('livewire.pages.admin.orcha.partials.kartu-riwayat', [
+                    'rwId' => 'pb-riwayat',
+                    'rwJudul' => 'Riwayat Keputusan',
+                    'rwKode' => $pembatalan['kode_pendaftaran'] ?? '',
+                    'rwJejak' => $bukaRiwayat ? $this->riwayatPembatalan() : [],
+                    'rwBuka' => $bukaRiwayat,
+                    'rwTogel' => 'togelRiwayat',
+                ])
+            </div>
         @endif
     </div>
 
     {{-- Angka pengembalian mengikuti ketikan, bukan menunggu isian ditinggalkan.
 
-         Hitungannya sederhana — dibayar dikurangi potongan — jadi dikerjakan di
+         Hitungannya sederhana — yang boleh kembali dikurangi potongan — jadi dikerjakan di
          peramban saja. Mengirim tiap ketikan ke server berarti Livewire menulis
          ulang isiannya di tengah pengetikan; kursor melompat ke ujung dan angka
          yang sedang diketik berantakan.
@@ -1196,6 +1398,9 @@ Detail Pembatalan || lemon
                 const isian = e.target.closest('[data-potongan]');
                 if (! isian) return;
 
+                // data-dibayar memuat YANG BOLEH KEMBALI, bukan seluruh yang
+                // pernah dibayar: pada pembatalan sebagian keduanya berbeda
+                // sebesar bagian peserta yang tetap berangkat.
                 const dibayar = parseInt(isian.dataset.dibayar, 10) || 0;
                 const tersimpan = parseInt(isian.dataset.tersimpan, 10) || 0;
                 const potongan = Math.min(angka(isian.value), dibayar);

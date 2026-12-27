@@ -54,6 +54,19 @@ class OrchaPembatalanDetail extends Component
     /** Data pengajuan yang sedang dibuka; diisi ulang tiap kali digambar. */
     public array $data = [];
 
+    /**
+     * Riwayat keputusannya dibuka atas permintaan, bukan ikut tiap gambar.
+     *
+     * Jejaknya satu permintaan HTTP tersendiri ke Orcha, dan halaman ini sudah
+     * memanggil dua. Kartu yang jarang dibuka tidak pantas memperlambat yang
+     * selalu dibuka.
+     */
+    public bool $bukaRiwayat = false;
+
+    private ?array $riwayatMuat = null;
+
+    private ?array $petaNilaiJejak = null;
+
     public function mount(int $id): void
     {
         $this->pembatalanId = $id;
@@ -166,9 +179,23 @@ class OrchaPembatalanDetail extends Component
      */
     public function kembaliSekarang(): int
     {
-        $dibayar = (int) ($this->data['perkiraan']['dibayar'] ?? 0);
+        /*
+         | Dasarnya YANG BOLEH KEMBALI, bukan seluruh yang pernah dibayar.
+         |
+         | Pada pembatalan sebagian keduanya berbeda jauh: bagian peserta yang
+         | tetap berangkat tinggal di kami. Memakai 'dibayar' di sini membuat
+         | layar menuliskan Rp 5.000.000 sementara kartu di atasnya — yang
+         | angkanya dari server — menuliskan Rp 2.000.000, di halaman yang
+         | sama, berjarak satu kartu. Angka yang dipakai admin untuk
+         | mentransfer adalah yang di bawah.
+         |
+         | Jatuh kembali ke 'dibayar' bila jalur lamanya yang menjawab:
+         | pembatalan penuh memberi angka yang sama persis.
+         */
+        $pool = (int) ($this->data['perkiraan']['dapat_dikembalikan']
+            ?? ($this->data['perkiraan']['dibayar'] ?? 0));
 
-        return max(0, $dibayar - min($this->angka($this->potongan), $dibayar));
+        return max(0, $pool - min($this->angka($this->potongan), $pool));
     }
 
     /** Angka di layar belum sama dengan yang tersimpan di Orcha. */
@@ -267,6 +294,113 @@ class OrchaPembatalanDetail extends Component
         );
 
         return $tautan ?: null;
+    }
+
+    /**
+     * Menyimpan pengembaliannya sebagai TITIPAN SALDO, bukan transfer.
+     *
+     * Pilihan yang selama ini ada di dunia nyata tetapi tidak ada di layar:
+     * pelanggan yang membatalkan satu trip sering langsung menanyakan trip
+     * berikutnya, dan uangnya lebih baik tinggal daripada bolak-balik lewat
+     * bank. Tanpa jalur ini admin membuka layar Titipan Saldo, mengetik ulang
+     * nama, nomor, kode pesanan, dan nominalnya — empat medan yang semuanya
+     * sudah terpampang di layar ini, dan satu saja yang salah ketik membuat
+     * titipannya tidak pernah ketemu saat pelanggan menagihnya.
+     *
+     * TIDAK ikut menaikkan status jadi "Dana Dikirim": tidak ada dana yang
+     * dikirim. Yang berpindah cuma tempat uangnya tinggal, dan itu peristiwa
+     * yang berbeda — menyatukannya berarti laporan "sudah ditransfer" memuat
+     * uang yang sebenarnya masih di kas kami.
+     */
+    public function titipkanSaldo(): void
+    {
+        $nominal = $this->kembaliSekarang();
+
+        if ($nominal < 1000) {
+            $this->dispatch('toast-error', message: 'Tidak ada yang bisa dititipkan — '
+                .'pengembaliannya Rp '.number_format($nominal, 0, ',', '.').'.');
+
+            return;
+        }
+
+        if ($this->belumTersimpan()) {
+            // Menitipkan angka yang belum tersimpan berarti titipannya dan
+            // pengajuannya menyebut dua jumlah berbeda, dan yang dibaca
+            // pelanggan saat menagih adalah yang lebih besar.
+            $this->dispatch('toast-error', message: 'Simpan dulu potongannya. '
+                .'Angka yang belum tersimpan tidak boleh jadi titipan.');
+
+            return;
+        }
+
+        $this->kirimData('/saldo', [
+            'whatsapp' => $this->data['whatsapp'] ?? null,
+            'nama' => $this->data['nama_pemohon'] ?? null,
+            'nominal' => $nominal,
+            'asal_kode' => $this->data['kode_pendaftaran'] ?? null,
+            'alasan' => 'Pengembalian pembatalan '.($this->data['kode_pendaftaran'] ?? '')
+                .' disimpan sebagai titipan.',
+        ], 'Rp '.number_format($nominal, 0, ',', '.').' dititipkan untuk pelanggan ini.');
+
+        \App\Support\HitunganOrcha::lupakanSemua();
+    }
+
+    public function togelRiwayat(): void
+    {
+        $this->bukaRiwayat = ! $this->bukaRiwayat;
+    }
+
+    /**
+     * Siapa mengubah apa pada pengajuan ini, kapan.
+     *
+     * Jalurnya sudah lama ada dan dipakai layar pendaftaran, tetapi keputusan
+     * pembatalan tidak pernah muncul di sana: jejaknya dicatat dengan kunci
+     * yang salah sehingga kolom kodenya NULL, dan pencarian lewat kode pesanan
+     * memulangkan nol baris. Betulannya di Orcha; kartu ini yang membuatnya
+     * terbaca.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function riwayatPembatalan(): array
+    {
+        if ($this->riwayatMuat !== null) {
+            return $this->riwayatMuat;
+        }
+
+        $kode = (string) ($this->data['kode_pendaftaran'] ?? '');
+
+        if ($kode === '') {
+            return $this->riwayatMuat = [];
+        }
+
+        try {
+            $hasil = $this->orcha()->ambil('/jejak-audit', ['kode' => $kode, 'per_halaman' => 30]);
+
+            return $this->riwayatMuat = array_values($hasil['data'] ?? []);
+        } catch (OrchaTidakTerjangkau) {
+            // Dibiarkan kosong TANPA menimpa galat halaman: yang gagal cuma
+            // satu kartu tambahan, dan pesan merah di kepala halaman membuat
+            // admin menyangka data pembatalannya sendiri bermasalah.
+            return $this->riwayatMuat = [];
+        }
+    }
+
+    /**
+     * Rincian satu baris jejak, berlabel — bukan ekor kalimat mentah.
+     *
+     * Perakitnya satu dengan daftar Jejak Audit dan kartu riwayat di layar
+     * pendaftaran (OrchaRincianJejak). Layar yang menyusun sendiri hal yang
+     * sama sudah dua kali menghasilkan cacat yang persis sama di repo ini.
+     *
+     * @return array<int, array{label: string, nilai: string, warna: string}>
+     */
+    public function rincianJejak(?string $keterangan): array
+    {
+        $this->petaNilaiJejak ??= \App\Support\OrchaRincianJejak::peta(
+            fn (string $nama) => $this->rujukan($nama),
+        );
+
+        return \App\Support\OrchaRincianJejak::pecah($keterangan, $this->petaNilaiJejak);
     }
 
     public function render()

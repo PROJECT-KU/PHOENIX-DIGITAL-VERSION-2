@@ -161,3 +161,99 @@ test('tulis pratinjau kartu Pengembalian Dana yang sudah tercatat', function () 
 
     ppdTulis('pengembalian-tercatat', $isi);
 });
+
+test('tulis pratinjau pembatalan SEBAGIAN — 2 dari 5 peserta', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    /*
+     | Keadaan ketiga, dan yang paling berbeda bentuknya: satu pita penjelas
+     | tambahan di kartu perhitungan, baris peserta yang berubah bunyinya, dan
+     | pita peringatan "belum tercatat batal" yang justru HARUS padam. Ketiganya
+     | mengubah tinggi kartu, jadi tata letaknya diukur ulang, bukan dikira.
+     */
+    ppdFake([
+        'penjelasan' => 'Dua peserta berhalangan; tiga lainnya tetap berangkat.',
+        'perkiraan' => [
+            'jenis' => 'open_trip', 'batas' => 'lebih dari 30 hari sebelum keberangkatan',
+            'persen' => 0, 'lewat' => false, 'total' => 5000000, 'dibayar' => 5000000,
+            'potongan' => 0, 'kembali' => 2000000,
+            'total_teks' => 'Rp 5.000.000', 'dibayar_teks' => 'Rp 5.000.000',
+            'potongan_teks' => 'Rp 0', 'kembali_teks' => 'Rp 2.000.000',
+            'ditetapkan' => false, 'usulan' => 0, 'usulan_teks' => 'Rp 0',
+            'peserta' => 5, 'dibatalkan' => 2, 'sebagian' => true,
+            'bagian' => 2000000, 'bagian_teks' => 'Rp 2.000.000',
+            'sisa_tagihan' => 3000000, 'sisa_tagihan_teks' => 'Rp 3.000.000',
+            'dapat_dikembalikan' => 2000000,
+        ],
+        'pesanan' => [
+            'jenis' => 'open_trip', 'nama' => 'Suparjiman', 'whatsapp' => '081234567890',
+            'email' => 'suparjiman@contoh.test', 'status' => 'lunas', 'status_label' => 'Lunas',
+            'keterangan' => 'Open Trip Banyuwangi', 'mulai' => '2027-02-10T00:00:00+07:00',
+            'jumlah_peserta' => 5, 'durasi_label' => null,
+        ],
+    ]);
+
+    $isi = $this->actingAs(ppdAdmin())->get('/admin/orcha/pembatalan/6')->assertOk()->getContent();
+
+    expect($isi)->toContain('is-sebagian')
+        ->toContain('2 dari 5 orang dibatalkan')
+        ->toContain('Titipkan saldonya');
+
+    ppdTulis('pembatalan-sebagian', $isi);
+});
+
+test('tulis pratinjau daftar pembatalan beserta kartu angkanya', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    cache()->flush();
+
+    Http::fake([
+        '*/rujukan*' => Http::response(['data' => ['status_pembatalan' => [
+            'diajukan' => 'Diajukan', 'diproses' => 'Sedang Diproses', 'disetujui' => 'Disetujui',
+            'dana_dikirim' => 'Dana Dikirim', 'ditolak' => 'Ditolak',
+        ]]]),
+        '*pembatalan/ringkasan*' => Http::response(['data' => [
+            'menunggu_diputuskan' => 4,
+            'menunggu_dikirim_jumlah' => 2,
+            'menunggu_dikirim_nominal' => 8250000,
+            'dikirim_bulan_ini_jumlah' => 3,
+            'dikirim_bulan_ini_nominal' => 1750000,
+        ]]),
+        '*pembatalan/perhatian*' => Http::response(['data' => [
+            'diajukan' => 3, 'diproses' => 1, 'disetujui' => 2,
+        ]]),
+        '*' => Http::response([
+            'data' => [
+                ppdPembatalan()['data'],
+                ppdPembatalan([
+                    'id' => 7, 'kode_pendaftaran' => 'SK-1702-QWER', 'jenis' => 'sewa_kendaraan',
+                    'jenis_label' => 'Sewa Kendaraan', 'nama_pemohon' => 'Rina Puspitasari',
+                    'status' => 'diajukan', 'status_label' => 'Diajukan',
+                    'alasan_label' => 'Berubah rencana',
+                ])['data'],
+            ],
+            'meta' => ['total' => 2, 'per_halaman' => 10, 'halaman' => 1, 'halaman_total' => 1],
+        ]),
+    ]);
+
+    $isi = $this->actingAs(ppdAdmin())->get('/admin/orcha/pembatalan')->assertOk()->getContent();
+
+    expect($isi)->toContain('Sudah dijanjikan, belum dikirim')
+        ->toContain('Rp 8.250.000')
+        ->toContain('Jenis pesanan')
+        ->toContain('Tanggal pengajuan');
+
+    $dir = public_path('pratinjau');
+    is_dir($dir) || mkdir($dir, 0775, true);
+
+    file_put_contents(
+        $dir.'/pembatalan-daftar.html',
+        str_replace('http://localhost/', rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/', $isi)
+    );
+
+    expect(filesize($dir.'/pembatalan-daftar.html'))->toBeGreaterThan(20000);
+});

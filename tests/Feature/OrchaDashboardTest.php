@@ -7083,7 +7083,46 @@ test('jejak yang sudah tercatat ditampilkan UTUH — berapa, kapan, siapa, bukti
         ->assertSee('Rp 1.500.000')
         ->assertSee('10 Desember 2026')
         ->assertSee('Asthana')
-        ->assertSee('Buka bukti');
+        /*
+         | "Lihat bukti", dan buktinya dibuka di TEMPAT — sama persis dengan
+         | bukti bayar di kartu tepat di atasnya. Dulu yang ini tautan ke tab
+         | baru sementara yang itu pratinjau dalam halaman: dua gerakan berbeda
+         | untuk hal yang sama, berjarak satu kartu, di layar yang dibuka orang
+         | yang sama.
+         */
+        ->assertSee('Lihat bukti')
+        ->assertSee('data-bukti=', false);
+});
+
+test('bukti PDF tetap dibuka di tab baru, dan tombolnya mengatakannya', function () {
+    /*
+     | Pratinjau dalam halaman cuma bisa menggambar <img>. Kwitansi PDF di
+     | dalamnya tampil sebagai "gagal dimuat" — pesan yang menuduh berkas yang
+     | sebenarnya baik-baik saja. Jadi yang PDF tetap ke tab baru, dan
+     | tombolnya menyebut mana yang mana supaya tidak terbaca sebagai dua layar
+     | yang berbeda kelakuan.
+     */
+    Http::fake([
+        '*/rujukan' => Http::response(['data' => ['status_pembatalan' => ['dana_dikirim' => 'Dana Dikirim']]]),
+        '*' => Http::response(balasanPembatalan([
+            'status' => 'dana_dikirim', 'status_label' => 'Dana Dikirim',
+            'pengembalian' => [
+                'nominal' => 1500000, 'nominal_teks' => 'Rp 1.500.000',
+                'pada' => '2026-12-10', 'bukti' => '/storage/pengembalian/kwitansi.pdf?signature=abc',
+                'dicatat_oleh' => 'Asthana', 'tercatat' => true,
+            ],
+        ])),
+    ]);
+
+    $html = Livewire::actingAs(adminOrcha())
+        ->test(OrchaPembatalanDetail::class, ['id' => 6])
+        ->assertSee('Buka PDF')
+        ->html();
+
+    // Tanda tangan URL-nya tidak boleh membuat ekstensinya tak terbaca.
+    expect(str_contains($html, 'kwitansi.pdf?signature=abc" target="_blank"'))->toBeTrue(
+        'Bukti PDF tidak dibuka di tab baru.'
+    );
 });
 
 test('pengembalian Rp 0 menyebut "Tidak ada transfer", bukan bukti yang kosong', function () {

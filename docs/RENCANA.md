@@ -6335,3 +6335,123 @@ dilihat admin. Fikstur pratinjau sekarang memakai label apa adanya.
 - Tampilan: `pengembalian-kosong` dan `pengembalian-tercatat` × **390/768/1024/1280/1440** →
   **sepuluh BERSIH, 0 TIDAK SAH**. Keempat regimenya dilihat mata pada PNG: tidak ada baris
   yang menyisakan ruang, dan tidak ada label yang pecah dua baris.
+
+## Pembatalan: tiga cacat yang DIBUKTIKAN, dan fitur yang hilang — 27 Des 2026
+
+Audit sefitur penuh atas Pembatalan, kedua sisi. Yang membedakan putaran ini dari putaran
+tampilan sebelumnya: **tiga cacatnya menyentuh UANG dan data pesanan**, dan ketiganya
+dibuktikan lebih dulu lewat berkas uji sementara (`ZzBuktiAuditSementaraTest`, sudah dihapus
+sesudah tiap buktinya dipindah jadi uji tetap) — bukan dibaca dari kode lalu diduga.
+
+### Yang dibuktikan
+
+```
+[BERAT] PerkiraanPotongan::untuk() — pembatalan SEBAGIAN dihitung sebagai pembatalan penuh
+  Munculkan: pesanan 5 peserta, dibayar Rp 5.000.000, diajukan batal untuk 2 orang
+  Terjadi:   usulan kembali Rp 5.000.000 — seluruh uang rombongan
+  Seharusnya: bagian 2 orang = Rp 2.000.000; Rp 3.000.000 tetap jadi tagihan 3 yang berangkat
+  Rugi:      uang. Admin yang memercayai angkanya mengirim 2,5× dari yang seharusnya.
+
+[BERAT] SelaraskanPembatalan — menyetujui batal sebagian menandai SELURUH pesanan 'batal'
+  Munculkan: setujui pengajuan 2 dari 5 peserta
+  Terjadi:   status pesanan jadi 'batal', jumlah_peserta tetap 5
+  Seharusnya: pesanan tetap berjalan; hanya bukti bayar yang menunggu ditandai
+  Rugi:      data. Tiga orang yang tetap berangkat hilang dari daftar keberangkatan.
+
+[SEDANG] PembatalanController::ubahStatus() — status bisa MUNDUR dari 'dana_dikirim'
+  Munculkan: catat pengembalian, lalu PATCH status ke 'ditolak'
+  Terjadi:   200. Pesanan hidup lagi jadi 'baru', nominal transfer tetap tercatat
+  Seharusnya: 422 — uang yang sudah keluar tidak bisa ditarik lewat tombol status
+  Rugi:      uang & data. Pengembalian tercatat menggantung tanpa pengajuan yang mengakuinya.
+
+[SEDANG] jejak audit 'ubah status pembatalan' disimpan dengan kode = NULL
+  Munculkan: GET /jejak-audit?kode=OT-1608-FXYK sesudah dua kali ubah status
+  Terjadi:   0 baris
+  Seharusnya: jejaknya tersaring tepat pada kode pendaftarannya
+  Rugi:      alur. Pertanyaan "siapa yang menyetujui ini" tidak terjawab di layarnya sendiri.
+```
+
+### Yang dikerjakan — Orcha (`8843582`, `201d679`, `2a147be`)
+
+- `PerkiraanPotongan::untuk($pesanan, $potonganDitetapkan, $jumlahDibatalkan)` menghitung
+  prorata: `bagian`, `sisa_tagihan`, dan **`dapat_dikembalikan`** (= dibayar − sisa tagihan).
+  Potongan dan kembalian sama-sama dibatasi oleh angka itu, bukan oleh total yang dibayar.
+- `Pembatalan::sebagian()`; `SelaraskanPembatalan` tidak lagi membatalkan pesanan untuk
+  pengajuan sebagian — hanya `tandaiBuktiMenunggu()`, dengan teks penanda yang berbeda.
+- `ubahStatus()`: pagar mundur dari `dana_dikirim` (422), dan `catat()` akhirnya mengisi
+  kunci `'kode'` — itu yang membuat jejaknya tersaring.
+- Saringan `jenis` + `dari`/`sampai`, dan `GET /pembatalan/ringkasan`: menunggu diputuskan,
+  sudah dijanjikan belum dikirim (jumlah + **nominal**), dikirim bulan ini.
+- `KabarPembatalan`: pemohon dikabari saat diputuskan dan saat dananya benar-benar dikirim.
+  Penolakan sengaja TIDAK menyebut angka.
+
+### Yang dikerjakan — lemon
+
+- Layar detail: pita `is-sebagian` di kartu Perhitungan, baris **Peserta** ("2 dari 5 orang
+  dibatalkan"), kalimat dasar perhitungan yang bercabang, dan peringatan "belum tercatat
+  batal" yang tidak lagi muncul untuk pengajuan sebagian.
+- `kembaliSekarang()` berbasis `dapat_dikembalikan` — termasuk `data-dibayar` yang dipakai
+  hitungan JS di halaman. Ini yang ditangkap uji titipan saldo: Rp 5.000.000 vs Rp 2.000.000.
+- Pil status **terkunci** (gembok + `disabled` + keterangan pembaca layar) untuk status yang
+  ditolak server. Dialognya bukan pengamannya; pagarnya tetap di Orcha.
+- Bukti transfer pengembalian bisa DILIHAT: gambar jadi pratinjau dalam halaman, PDF dibuka
+  di tab baru. Sebelumnya tercatat tapi tidak pernah bisa dibuka dari layarnya.
+- Blok **Titipkan saldonya** — pelanggan yang memilih uangnya disimpan untuk pesanan
+  berikutnya, tanpa menaikkan status jadi Dana Dikirim.
+- Kartu **Riwayat Keputusan** di dasar halaman, memakai partial bersama
+  `orcha/partials/kartu-riwayat.blade.php` yang diekstrak dari detail pendaftaran — satu
+  markup, dua layar, bukan dua salinan yang pelan-pelan berbeda.
+- Layar daftar: tiga kartu angka (dari `/pembatalan/ringkasan`), saringan **jenis pesanan**
+  dan **rentang tanggal**.
+
+### Dua keputusan yang sengaja diambil
+
+1. **Jumlah peserta pesanan TIDAK dikecilkan otomatis** oleh pembatalan sebagian. Angka itu
+   menyentuh kuota paket, baris peserta, riwayat kesehatan, dan RAB sekaligus; menguranginya
+   diam-diam dari layar pembatalan berarti empat layar lain berubah tanpa ada yang menekan
+   apa pun di sana. Layarnya menyuruh admin menyesuaikannya di layar pesanan, dengan angka
+   yang sudah dihitungkan.
+2. **Teks WhatsApp tidak diganti.** Surel baru (`KabarPembatalan`) bersifat menambah; alur
+   kirim WhatsApp yang sudah dipakai panitia tidak disentuh.
+
+### Pelajaran alat yang baru
+
+- **`update(['created_at' => …])` DIBUANG diam-diam** karena bukan `$fillable`. Fikstur yang
+  mengatur urutan waktu jejak audit tampak jalan dan ternyata tidak mengubah apa pun →
+  `forceFill([...])->save()`.
+- **`Mail::assertSent()` tidak bisa dipakai menuntut NOL surat** — ia gagal sendiri ketika
+  tidak ada surat sama sekali, jadi ujinya merah karena alasan yang salah. Untuk menuntut
+  nol: `Mail::sent(...)->filter(...)->count()`.
+- **Argumen `@foreach` yang panjang dan berkurung dalam membuat pencocok kurung Blade
+  MENYERAH TANPA GALAT.** Direktifnya tidak dikompilasi dan tergambar apa adanya sebagai
+  teks; gejalanya "unexpected endforeach" ratusan baris di bawahnya. Pindahkan arraynya ke
+  blok `@php` lebih dulu.
+- **`bersihkanSaringan()`/`adaSaringan()` datang dari trait `MemanggilOrcha`, bukan kelas
+  induk** — `parent::bersihkanSaringan()` tidak akan menemukannya. Tulis utuh.
+- **Jarum uji tidak boleh melintasi lipatan baris Blade.** Terjadi dua kali lagi di putaran
+  ini; keduanya dipendekkan sampai muat satu baris sumber.
+
+### Terukur
+
+- Orcha: `pint` PASS; suite **2621 lulus / 0 merah** (2605 sebelum putaran ini).
+- lemon: `pint` PASS 1068 berkas; suite **4408 lulus / 7 merah** — ketujuhnya `Tests\Feature\Auth\*`
+  yang sudah merah sebelum putaran ini (`users.role_id` NOT NULL), dipastikan terpisah lewat
+  `--filter='Tests\\Feature\\Auth'`.
+- `OrchaPembatalanSebagianTest` **18/18** (baru); `OrchaPengembalianRapiTest` 14/14.
+- Tampilan: `pembatalan-sebagian` dan `pembatalan-daftar` × **390/768/1024/1280** →
+  **delapan BERSIH, 0 TIDAK SAH**, lalu `pembatalan-daftar` diukur ulang 4× BERSIH sesudah
+  kisi saringannya diperbaiki. PNG-nya dilihat mata di 390, 768, dan 1280.
+
+### Yang TIDAK dikerjakan sekarang
+
+```
+[RINGAN] layar detail pembatalan terlalu panjang di ponsel
+  Munculkan: pratinjau pembatalan-sebagian di 390px
+  Terjadi:   5.067px — tujuh kartu berderet, tanpa jalan pintas ke Tindak Lanjut
+  Seharusnya: ada jalan langsung ke keputusannya tanpa menggulir enam kartu
+  Rugi:      tampilan. Admin yang hanya mau memutuskan tetap harus melewati semuanya.
+```
+
+Lubang kecil yang ikut terlihat dan sengaja dibiarkan: kartu **Rekening Pengembalian** di
+1280px menyisakan ±65px di dasarnya karena kolom kiri lebih tinggi — itu peregangan kisi
+biasa, bukan lubang sepertiga kartu seperti pada Tindak Lanjut, dan ketujuh angka bersih.

@@ -63,14 +63,82 @@ Pembatalan Orcha || lemon
            yang tidak ada di sana. Inline, bukan lewat Vite: public/build masuk
            .gitignore dan tidak ikut ter-deploy. */
 
-        /* ===== Saringan ===== */
+        /* ===== Saringan =====
+           Lima kendali sekarang, bukan dua. Pencarian tetap paling lebar —
+           itu yang dipakai tiap hari; jenis dan status berdampingan karena
+           keduanya dipilih dari daftar pendek; rentang tanggal berpasangan
+           supaya terbaca sebagai SATU saringan, bukan dua. */
         .pb-saring {
             display: grid; gap: 12px; align-items: end;
-            grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
         }
+        /* Tiga di baris pertama, rentang + tombol di baris kedua — keduanya
+           PENUH. Bentuk sebelumnya (empat kolom + kolom tombol selebar isinya)
+           menyisakan setengah baris kedua kosong: lubang selebar dua kolom
+           tepat di bawah saringan, dan tujuh angka tidak menangkapnya karena
+           yang kosong di situ bukan wadah, melainkan sisa baris kisi. */
+        .pb-saring > .dsb-medan { grid-column: span 2; }
+        .pb-saring > .pb-cari { grid-column: span 2; }
+        .pb-saring > .pb-rentang { grid-column: span 4; }
+        .pb-saring > .pb-medan-aksi { grid-column: span 2; }
+        /* Tombol bersihkan hanya ada saat ada saringan yang menyala. Tanpa
+           aturan ini, baris kedua kembali berlubang justru pada keadaan yang
+           paling sering dilihat: layar yang baru dibuka. */
+        .pb-saring > .pb-rentang:last-child { grid-column: span 6; }
         .pb-medan-aksi { display: flex; align-items: flex-end; }
-        @media (max-width: 767.98px) {
+
+        /* Dua isian tanggal dalam satu medan berlabel satu. Dipisah jadi dua
+           medan, keduanya berlabel "Dari"/"Sampai" tanpa menyebut tanggal apa,
+           dan admin harus menebak apakah itu tanggal pengajuan atau tanggal
+           berangkat. */
+        .pb-rentang-isian { display: flex; align-items: center; gap: 8px; }
+        .pb-rentang-isian > .dsb-isian { min-width: 0; flex: 1 1 0; }
+        .pb-rentang-pisah { flex: 0 0 auto; color: #94a3b8; font-size: .82rem; }
+
+        /* Di bawah 992px: pencarian sebaris penuh, jenis dan status berdua,
+           lalu rentang penuh. Tiap baris tetap habis — diukur, bukan dikira. */
+        @media (max-width: 991.98px) {
+            .pb-saring { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .pb-saring > .dsb-medan { grid-column: span 1; }
+            .pb-saring > .pb-cari,
+            .pb-saring > .pb-rentang,
+            .pb-saring > .pb-rentang:last-child,
+            .pb-saring > .pb-medan-aksi { grid-column: span 2; }
+        }
+        @media (max-width: 575.98px) {
             .pb-saring { grid-template-columns: minmax(0, 1fr); }
+            .pb-saring > .dsb-medan,
+            .pb-saring > .pb-cari,
+            .pb-saring > .pb-rentang,
+            .pb-saring > .pb-rentang:last-child,
+            .pb-saring > .pb-medan-aksi { grid-column: span 1; }
+        }
+
+        /* ===== Kartu angka =====
+           Pertanyaan yang tidak bisa dijawab layar ini sebelumnya: "berapa
+           rupiah yang sudah dijanjikan kembali tetapi belum berangkat".
+           Pengajuan yang menumpuk cuma bikin repot; uang yang menggantung
+           bikin pelanggan menagih. */
+        .pb-angka { display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .pb-angka-sel {
+            display: flex; align-items: center; gap: 11px; min-width: 0;
+            border: 1px solid var(--dsb-tepi, #e9edf3); border-radius: 14px;
+            padding: 13px 15px; background: #fff;
+        }
+        .pb-angka-teks { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+        .pb-angka-lbl { font-size: .74rem; font-weight: 700; color: #64748b; }
+        /* Angka uang TIDAK boleh pecah dua baris maupun terpotong: pembacanya
+           menduga digit yang hilang lalu memakainya untuk memutuskan. */
+        .pb-angka-nil {
+            font-size: 1.0625rem; font-weight: 800; color: var(--dsb-tinta, #1c1f26);
+            white-space: nowrap; font-variant-numeric: tabular-nums;
+        }
+        .pb-angka-ket { font-size: .72rem; color: #94a3b8; }
+        @media (max-width: 767.98px) {
+            .pb-angka { grid-template-columns: minmax(0, 1fr); }
+        }
+        @media (max-width: 374.98px) {
+            .pb-angka-nil { font-size: .9375rem; }
         }
 
         /* ===== Kepala kelompok =====
@@ -199,18 +267,89 @@ Pembatalan Orcha || lemon
 
         @include('livewire.pages.admin.orcha.partials.galat-dsb')
 
+        {{-- ================== ANGKA RINGKAS ==================
+
+             Bilah tab di atas menghitung berapa PENGAJUAN yang menunggu; tiga
+             kartu ini menghitung UANGNYA. Keduanya berbeda arti: sepuluh
+             pengajuan yang semuanya nol rupiah cuma pekerjaan administrasi,
+             sementara satu pengajuan Rp 8.000.000 yang tertahan dua pekan
+             adalah pelanggan yang sedang menunggu uangnya. --}}
+        {{-- Bentuk BLOK, dan isinya DI SINI bukan di argumen @foreach.
+
+             Argumen direktif yang panjang dan berkurung dalam — di sini tiga
+             baris number_format((int) (...)) — membuat pencocok kurung Blade
+             menyerah TANPA GALAT: direktifnya tidak dikompilasi sama sekali
+             dan tergambar apa adanya sebagai teks, bersama seluruh isi
+             perulangannya. Yang muncul cuma "unexpected endforeach" dari
+             perulangan lain, ratusan baris di bawahnya. --}}
+        @php
+            $pbAngka = $this->ringkasan();
+
+            $rpPb = fn ($angka) => 'Rp '.number_format((int) $angka, 0, ',', '.');
+            $jmlPb = fn ($angka) => number_format((int) $angka, 0, ',', '.');
+
+            $pbKartu = [
+                ['bi-hourglass-split', '#b45309', 'Menunggu diputuskan',
+                    $jmlPb($pbAngka['menunggu_diputuskan'] ?? 0).' pengajuan',
+                    'Diajukan dan sedang diproses'],
+                ['bi-send-exclamation', '#dc2626', 'Sudah dijanjikan, belum dikirim',
+                    $rpPb($pbAngka['menunggu_dikirim_nominal'] ?? 0),
+                    $jmlPb($pbAngka['menunggu_dikirim_jumlah'] ?? 0).' pengajuan disetujui'],
+                ['bi-check2-circle', '#15803d', 'Dikirim bulan ini',
+                    $rpPb($pbAngka['dikirim_bulan_ini_nominal'] ?? 0),
+                    $jmlPb($pbAngka['dikirim_bulan_ini_jumlah'] ?? 0).' transfer tercatat'],
+            ];
+        @endphp
+
+        @if ($pbAngka)
+            <section class="dsb-bagian">
+                <div class="dsb-rak">
+                    <div class="dsb-kartu k-12">
+                        <div class="dsb-kartu-isi">
+                            <div class="pb-angka">
+                                @foreach ($pbKartu as [$ikon, $warna, $label, $nilai, $ket])
+                                    <div class="pb-angka-sel">
+                                        <span class="dsb-ikon is-kecil" style="--c: {{ $warna }}"><i class="bi {{ $ikon }}"></i></span>
+                                        <span class="pb-angka-teks">
+                                            <span class="pb-angka-lbl">{{ $label }}</span>
+                                            <span class="pb-angka-nil">{{ $nilai }}</span>
+                                            <span class="pb-angka-ket">{{ $ket }}</span>
+                                        </span>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        @endif
+
         {{-- ================== SARINGAN ================== --}}
         <section class="dsb-bagian">
             <div class="dsb-rak">
                 <div class="dsb-kartu k-12">
                     <div class="dsb-kartu-isi">
                         <div class="pb-saring">
-                            <div class="dsb-medan">
+                            <div class="dsb-medan pb-cari">
                                 <label class="dsb-label" for="pb-cari">Cari pengajuannya</label>
                                 @include('livewire.pages.admin.orcha.partials.cari', [
                                     'petunjuk' => 'Kode pendaftaran, nama, atau WhatsApp',
                                     'rupa' => 'dsb',
                                 ])
+                            </div>
+
+                            {{-- Jenisnya sudah tergambar di tiap baris sejak lama, tetapi
+                                 tidak pernah bisa disaring — padahal keempat jenis itu beda
+                                 kebijakan potongannya, dan yang mengerjakan pembatalan sewa
+                                 harus membaca seluruh daftar untuk menemukannya. --}}
+                            <div class="dsb-medan">
+                                <label class="dsb-label" for="pb-jenis">Jenis pesanan</label>
+                                <select id="pb-jenis" wire:model.live="filterJenis" class="dsb-isian">
+                                    <option value="" @selected((string) $this->filterJenis === '')>Semua jenis</option>
+                                    @foreach ($this->pilihanJenis() as $kunci => $label)
+                                        <option value="{{ $kunci }}" @selected((string) $this->filterJenis === (string) $kunci)>{{ $label }}</option>
+                                    @endforeach
+                                </select>
                             </div>
 
                             <div class="dsb-medan">
@@ -221,6 +360,22 @@ Pembatalan Orcha || lemon
                                         <option value="{{ $kunci }}" @selected((string) $this->filterStatus === (string) $kunci)>{{ $label }}</option>
                                     @endforeach
                                 </select>
+                            </div>
+
+                            {{-- Rentang tanggal PENGAJUANNYA, berlabel satu supaya tidak
+                                 terbaca sebagai dua saringan yang berdiri sendiri — dan
+                                 labelnya menyebut tanggal APA, karena di layar ini ada tiga
+                                 tanggal yang berbeda arti (pengajuan, keberangkatan,
+                                 transfer). --}}
+                            <div class="dsb-medan pb-rentang">
+                                <label class="dsb-label" for="pb-dari">Tanggal pengajuan</label>
+                                <div class="pb-rentang-isian">
+                                    <input type="date" id="pb-dari" class="dsb-isian"
+                                        wire:model.live="dari" aria-label="Pengajuan sejak tanggal">
+                                    <span class="pb-rentang-pisah">s.d.</span>
+                                    <input type="date" id="pb-sampai" class="dsb-isian"
+                                        wire:model.live="sampai" aria-label="Pengajuan sampai tanggal">
+                                </div>
                             </div>
 
                             {{-- @if DI LUAR <div>: Blade meninggalkan spasi di dalamnya saat
