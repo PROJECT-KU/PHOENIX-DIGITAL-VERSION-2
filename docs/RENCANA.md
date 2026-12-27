@@ -6571,3 +6571,45 @@ lagi, lengkap dengan daftar "yang tidak boleh diubah tanpa membaca alasannya".
   ```
 - Tampilan: `unggah-kartu` (tiga keadaan kartu sekaligus) dan `pembatalan-sebagian` ×
   **390/768/1280** → **enam BERSIH, 0 TIDAK SAH**, dan PNG 1280 dilihat mata.
+
+### Cacat yang lolos dari tiga belas penjaga: `$wire` — 27 Des 2026
+
+Dilaporkan pemilik proyek beberapa menit sesudah kotak unggahnya didorong ke `main`:
+
+```
+[BERAT] resources/views/partials/alat-unggah.blade.php — hasil Livewire.find() diperlakukan
+        seolah komponen, jadi server diminta menjalankan metode bernama "$wire"
+  Munculkan: unggah bukti transfer di /admin/orcha/pembatalan/{id}, tunggu sampai 100%
+  Terjadi:   "Unable to call component method. Public method [$wire] not found on component"
+             — berkasnya SUDAH utuh di server, tapi Livewire tidak pernah diberi tahu, jadi
+             properti $buktiKembali tetap kosong dan buktinya tidak tersimpan
+  Seharusnya: wire.$call('_finishUpload', …) langsung di atas hasil find()
+  Rugi:      data hilang. Bukti transfer yang sudah terkirim utuh tidak sampai ke pesanannya.
+```
+
+`Livewire.find(id)` memulangkan `component.$wire` — sebuah **proxy**. Proxy itu mengubah
+setiap properti yang tidak dikenalnya menjadi pemanggil metode di server. Jadi mengambil
+properti `$wire` dari hasilnya lalu memanggil `call` di atasnya tidak melempar galat
+JavaScript apa pun: ia dengan patuh meminta server menjalankan metode bernama `$wire`.
+
+**Yang membuat ini perlu dicatat bukan cacatnya, melainkan apa saja yang MELEWATKANNYA:**
+
+- tiga belas penjaga di `UnggahGlobalTest` — semuanya hijau;
+- dua tangkapan layar `unggah-kartu` di tiga lebar — enam BERSIH;
+- kartunya sendiri melaporkan "selesai / 100% / Terverifikasi" — dan itu BENAR, sisi
+  peramban memang selesai; yang gagal serah-terimanya.
+
+Penjaga yang mencocokkan TEKS di dalam skrip tidak bisa menangkap cacat PERILAKU. Karena itu
+dibuat `tests/browser/periksa-unggah.js`: probe yang menaruh `File` sungguhan lewat
+`DataTransfer`, melepas `change`, menyadap `window.fetch`, dan melaporkan metode Livewire apa
+yang benar-benar diminta. Dibuktikan dua arah — sebelum perbaikan `metodeLivewire: ["$wire"]`,
+sesudahnya `["_finishUpload"]`, dan saat dimutasi balik ia merah lagi sementara kartunya tetap
+"selesai/100%/Terverifikasi".
+
+Jebakan ketiga kalinya hari ini: penjaga barunya sempat merah karena **komentar penjelas saya
+sendiri** memuat pola terlarang itu apa adanya, dan komentar JS ikut terkirim ke peramban.
+Komentarnya ditulis ulang tanpa pola itu, plus satu paragraf peringatan di tempatnya.
+
+- Uji: `UnggahGlobalTest` **14 lulus** (52 assertion); suite penuh **4440 lulus**, 7 merah —
+  hanya patokan lama `Auth\*` (`users.role_id` NOT NULL), tanpa flake kali ini.
+- `pint` PASS 1073 berkas.

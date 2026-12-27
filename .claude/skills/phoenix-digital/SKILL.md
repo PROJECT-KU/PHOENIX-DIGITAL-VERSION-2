@@ -138,6 +138,14 @@ Untuk banyak berkas: `banyak` + properti bertipe larik.
 - **CRC32 di JS dan `hash('crc32b')` di PHP WAJIB sama.** Sudah diadu dengan angka nyata
   (sekali jalan maupun berpotongan). Kalau menyimpang, SETIAP unggahan ditandai belum
   terverifikasi dan tandanya berhenti dipercaya.
+- **`Livewire.find(id)` memulangkan PROXY `$wire`, BUKAN komponennya.** Metode server
+  dipanggil `wire.$call('_finishUpload', …)` — langsung di atas hasil `find()`. Memperlakukan
+  hasilnya seolah komponen (mengambil properti `$wire` darinya lebih dulu) tidak melempar
+  galat JavaScript apa pun: proxy mengubah properti tak dikenal menjadi pemanggil metode
+  SERVER, jadi yang terjadi adalah server diminta menjalankan metode bernama `$wire` dan
+  admin melihat **"Unable to call component method. Public method [$wire] not found on
+  component"** tepat saat berkasnya selesai terkirim. Dengan alasan yang sama, id komponennya
+  diambil dari atribut DOM `wire:id`, bukan dari properti proxy-nya.
 
 ### Mengukur tampilannya
 
@@ -146,3 +154,27 @@ dengan memanggil `window.lemonUnggah.kartu/maju/tandai` — pembuat yang SAMA de
 sungguhan. **Ukur dengan viewport TINGGI** (mis. 3600), bukan 720: pembaca PDF tidak
 melukis di bawah lipatan, dan `captureBeyondViewport` tidak merasterkannya — petaknya
 tertangkap hitam padahal tidak ada yang salah.
+
+### Tangkapan layar TIDAK membuktikan unggahannya jalan — pakai probenya
+
+`tests/browser/periksa-unggah.js` MENJALANKAN pengunggahnya: ia membuat `File` sungguhan dari
+kanvas, menaruhnya lewat `DataTransfer`, melepas `change`, menyadap `window.fetch` dan
+melaporkan metode Livewire apa yang benar-benar diminta ke server.
+
+```bash
+node tests/browser/ukur.mjs <url-layar> 1280 /tmp/u.png tests/browser/periksa-unggah.js 900
+```
+
+Yang dicari di hasilnya: `metodeLivewire` harus `["_finishUpload"]`. Kalau isinya `["$wire"]`,
+cacat proxy di atas kambuh.
+
+Kenapa probe ini ada: cacat `$wire` lolos dari **tiga belas penjaga hijau DAN dari tangkapan
+layar yang BERSIH**. Kartunya tetap "selesai / 100% / Terverifikasi" — karena sisi peramban
+memang selesai; yang gagal serah-terimanya ke Livewire, dan galatnya muncul di layar admin
+sesudahnya. Penjaga yang mencocokkan TEKS di dalam skrip tidak bisa menangkap cacat
+PERILAKU. Kalau yang diubah mesin unggahnya, jalankan probe ini, bukan cuma `ukur-pratinjau`.
+
+**Dan penjaga teks punya jebakannya sendiri:** komentar `<style>`, komentar JS, dan komentar
+Blade `{{-- --}}` SEMUANYA ikut terkirim ke peramban kecuali yang terakhir. Penjaga yang
+melarang sebuah pola akan menunjuk komentar yang MENJELASKAN pola itu. Sudah tiga kali
+terjadi di repo ini — jangan tuliskan pola terlarang apa adanya di komentar.

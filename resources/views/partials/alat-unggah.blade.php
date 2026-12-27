@@ -717,10 +717,45 @@
         return null;
     }
 
+    /**
+     * Komponen Livewire pemilik sebuah input, dalam bentuk yang aman dipakai.
+     *
+     * `Livewire.find()` TIDAK memulangkan komponennya — ia memulangkan proxy
+     * `$wire` milik komponen itu. Bedanya mematikan: proxy itu mengubah
+     * SETIAP properti yang tidak dikenalnya menjadi pemanggil metode di
+     * server. Jadi memperlakukan hasilnya seolah komponen — mengambil
+     * properti $wire darinya lalu memanggil call di atasnya — tidak melempar
+     * galat JavaScript apa pun. Ia dengan patuh meminta server menjalankan
+     * metode bernama $wire, dan yang muncul di layar admin:
+     *
+     *     Unable to call component method. Public method [$wire] not found
+     *
+     * Dengan alasan yang sama, mengambil properti id dari proxy itu pun
+     * bukan id komponennya melainkan pemanggil metode bernama id. Karena itu
+     * idnya diambil dari ATRIBUT DOM, yang bentuknya tidak bergantung pada
+     * versi Livewire sama sekali.
+     *
+     * Pola yang salah sengaja TIDAK dituliskan apa adanya di komentar ini:
+     * komentar ikut terkirim ke peramban, dan penjaga yang melarang pola itu
+     * akan menunjuk komentar ini alih-alih kode yang keliru.
+     *
+     * Penjaga lama tidak menangkap ini: semuanya mencocokkan teks di dalam
+     * skrip, dan teks yang salah tetap cocok. Yang menangkapnya menjalankan
+     * skripnya sungguhan di peramban.
+     */
     function komponen(input) {
         var akar = input.closest('[wire\\:id]');
         if (!akar || !window.Livewire) return null;
-        return window.Livewire.find(akar.getAttribute('wire:id'));
+
+        var wire = window.Livewire.find(akar.getAttribute('wire:id'));
+        if (!wire) return null;
+
+        return {
+            id: akar.getAttribute('wire:id'),
+            panggil: function () {
+                return wire.$call.apply(wire, arguments);
+            }
+        };
     }
 
     function lempar(input, nama, detail) {
@@ -835,7 +870,7 @@
                 kartu.dataset.ugBerkas = hasil.berkas;
                 st.selesai.push(hasil.berkas);
 
-                var kirim = lw.$wire.call('_finishUpload', st.medan, st.selesai.slice(), banyak);
+                var kirim = lw.panggil('_finishUpload', st.medan, st.selesai.slice(), banyak);
 
                 /*
                  | Kartu kemajuan DIBUANG begitu servernya menggambar keping
@@ -898,7 +933,7 @@
                 // Yang sudah masuk ke properti Livewire harus ikut dibuang di
                 // sana, bukan cuma hilang dari layar.
                 st.selesai = st.selesai.filter(function (n) { return n !== nama; });
-                lw.$wire.call('_removeUpload', st.medan, nama);
+                lw.panggil('_removeUpload', st.medan, nama);
             }
 
             kartu.remove();

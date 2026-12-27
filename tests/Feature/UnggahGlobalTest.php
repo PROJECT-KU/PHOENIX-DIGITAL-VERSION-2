@@ -345,3 +345,44 @@ it('bertahan melewati strip_tags, supaya assertSeeText layar ini tetap melihat',
         );
     }
 });
+
+it('memanggil metode Livewire lewat proxy-nya dengan cara yang benar', function () {
+    $html = ugHalaman();
+
+    /*
+     | `Livewire.find()` TIDAK memulangkan komponennya — ia memulangkan proxy
+     | $wire milik komponen itu. Proxy itu mengubah setiap properti yang tidak
+     | dikenalnya menjadi PEMANGGIL METODE DI SERVER. Jadi `hasil.$wire.call()`
+     | tidak melempar galat JavaScript apa pun; ia dengan patuh meminta server
+     | menjalankan metode bernama "$wire", dan yang dilihat admin:
+     |
+     |     Unable to call component method. Public method [$wire] not found
+     |
+     | Unggahannya sendiri tetap SELESAI 100% dan kartunya tetap berkata
+     | "Terverifikasi" — yang gagal cuma serah-terimanya ke Livewire. Karena
+     | itu tangkapan layar dan ketujuh angka tidak pernah melihatnya, dan
+     | tiga belas penjaga di berkas ini pun hijau: semuanya mencocokkan TEKS,
+     | dan teks yang salah tetap cocok.
+     |
+     | Yang menangkapnya tests/browser/periksa-unggah.js, yang menjalankan
+     | pengunggahnya sungguhan lalu melaporkan metode yang BENAR-BENAR diminta.
+     | Penjaga di bawah ini cuma garis kedua — murah, dan menyebut namanya.
+     */
+    expect(str_contains($html, 'wire.$call.apply(wire, arguments)'))->toBeTrue(
+        'metode Livewire tidak dipanggil lewat $call milik proxy-nya'
+    );
+
+    expect(str_contains($html, '.$wire.call('))->toBeFalse(
+        'proxy $wire diperlakukan seolah komponen — server akan diminta menjalankan metode "$wire"'
+    );
+
+    /*
+     | Dan id komponennya diambil dari ATRIBUT DOM, bukan dari proxy. Dengan
+     | alasan yang sama, `proxy.id` bukan id melainkan pemanggil metode "id" —
+     | akibatnya setiap `wire:loading wire:target` di layar berhenti menyala,
+     | diam-diam.
+     */
+    expect(str_contains($html, "id: akar.getAttribute('wire:id')"))->toBeTrue(
+        'id komponen diambil dari proxy, bukan dari atribut DOM'
+    );
+});
