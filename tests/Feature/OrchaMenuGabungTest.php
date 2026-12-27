@@ -271,9 +271,15 @@ test('glif ikon bilah tab ditengahkan oleh lembar gaya bilahnya sendiri, bukan o
      | Yang dijaga di sini persis itu: aturannya harus SAMPAI ke layar yang
      | TIDAK memuat dasbor-gaya. Kalau suatu saat dipindah ke lembar gaya
      | milik layar, uji ini merah di layar berikutnya yang tidak memuatnya.
+     |
+     | Layarnya Daftar Tunggu, bukan Titipan Saldo. Titipan dulu memang
+     | layar buktinya — dan penjaga ini sendiri yang memberi tahu bahwa ia
+     | berhenti membuktikan apa pun, begitu Titipan ikut diporting ke
+     | bahasa rupa dasbor beberapa jam kemudian. Pagar di bawah ini yang
+     | menangkapnya; jangan dibuang.
      */
     $isi = $this->actingAs(adminMenuGabung())
-        ->get(route('admin.orcha.saldo'))->assertOk()->getContent();
+        ->get(route('admin.orcha.daftar-tunggu'))->assertOk()->getContent();
 
     // Layar ini memang BUKAN yang memuat pembatal milik dasbor — kalau suatu
     // hari ia memuatnya, penjaga ini berhenti membuktikan apa pun dan harus

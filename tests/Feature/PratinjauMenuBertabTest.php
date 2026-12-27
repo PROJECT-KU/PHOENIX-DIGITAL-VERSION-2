@@ -10,10 +10,14 @@
  |   tests/browser/ukur-pratinjau.sh menu-pembatalan menu-titipan menu-calon
  |
  | Ketiganya, bukan satu: dua bentuk kerangka halaman yang berbeda memakai
- | bilah yang sama — Pembatalan sudah berbahasa rupa dsb-*, sementara Titipan
- | Saldo dan Pesan Kontak masih kartu Bootstrap dengan kepala Orcha. Bilah yang
+ | bilah yang sama — Pembatalan dan Titipan Saldo sudah berbahasa rupa dsb-*,
+ | sementara Pesan Kontak masih kartu Bootstrap dengan kepala Orcha. Bilah yang
  | rapi di satu kerangka belum tentu rapi di kerangka lainnya, dan yang
  | menandainya tidak akan ada galat apa pun.
+ |
+ | (Titipan Saldo ikut diporting 27 Des 2026; sebelum itu ia salah satu dari
+ | dua kerangka Bootstrap di daftar ini. Tangkapan isinya ada di
+ | PratinjauTitipanSaldoTest — yang di sini cuma bilah tabnya.)
  |
  | Titipan Saldo ikut dipotret karena kartunya menggambar "—", bukan angka:
  | satu-satunya kartu tab di seluruh aplikasi yang isinya bukan bilangan, jadi

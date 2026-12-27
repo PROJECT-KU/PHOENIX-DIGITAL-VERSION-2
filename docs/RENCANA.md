@@ -6658,3 +6658,79 @@ di dalam kotak ikon), bukan kotak elemennya: kotak `<i>`-nya sendiri melaporkan
   vertical-align dicabut / `display:flex` jadi `inline`).
 - Tampilan: `menu-pembatalan`, `menu-titipan`, `menu-calon` × **390/768/1280** → **sembilan
   BERSIH, 0 TIDAK SAH**.
+
+### Titipan Saldo diporting ke bahasa rupa dasbor — dan tiga cacat diam yang ikut terangkat — 27 Des 2026
+
+Diminta pemilik proyek dengan satu kalimat: *"perbaiki tampilan nya seperti pendaftaran
+trip"*. Titipan tinggal sendirian di antara dua saudaranya — admin berpindah dari Pembatalan
+yang sudah ber-`dsb-*` ke Titipan yang masih kartu Bootstrap putih bertabel bergaris, satu
+bilah tab, dua bentuk, dan keduanya dikerjakan orang yang sama dalam satu duduk.
+
+Yang dikerjakan: `dsb-hero` + tombol catat di kepala halaman, kartu keterangan ber-`dsb-kartu`,
+tiga kartu angka (`sl-angka`, pola `pb-angka` milik Pembatalan), saringan `sl-saring` berkisi
+enam kolom, tabel `dsb-tabel`, keadaan kosong `dsb-kosong`, dan jendela catat titipan dalam
+kerangka `.ts-modal` + `dsb-jendela-*`.
+
+**Tiga cacat yang DIAM, ketiganya ketemu saat mengerjakannya — bukan dilaporkan:**
+
+```
+[SEDANG] saldo/index.blade.php — jendela "Catat titipan" dirender tanpa gaya tirai sama sekali
+  Munculkan: Livewire::test(OrchaSaldoList::class)->call('bukaTambah')->html()
+  Terjadi:   markah 'orcha-tirai' ada; aturan '.orcha-tirai {' TIDAK pernah ikut terkirim —
+             kelas itu cuma didefinisikan di lembar gaya layar Pelanggan. Jendelanya
+             tergambar tanpa tirai, tanpa panel, tanpa posisi: blok menumpuk di dasar halaman
+  Seharusnya: kerangka .ts-modal milik sistem desain, yang hidup di dasbor-gaya
+  Rugi:      alur. Satu-satunya jalan mencatat titipan tangan praktis tidak bisa dipakai.
+```
+
+```
+[SEDANG] saldo/index.blade.php — kartu ponsel digulung mendatar, separuh isinya di luar layar
+  Munculkan: probe lebar baris pada pratinjau titipan-daftar di 390px
+  Terjadi:   innerWidth 390, lebar barisnya 830. Barisnya memang sudah jadi kartu, tetapi
+             tabelnya tetap 860px — nomor WhatsApp, "oleh siapa", alasan, dan tanggalnya
+             semua duduk di luar layar
+  Seharusnya: min-width dibatalkan di ≤767,98px, seperti .pb-tabel di layar Pembatalan
+  Rugi:      data tak terbaca. Nomor WhatsApp itu KUNCI pemilik uangnya.
+```
+
+Sebabnya kekhususan: pagar `@media` tidak menambah kekhususan, jadi `.sl-tabel { min-width:
+860px }` yang berdiri sesudah dasbor-gaya mengalahkan `.dsb-tabel { min-width: 0 }` yang ada
+di dalam `@media (max-width: 767.98px)`. Pembatalan sudah menanganinya; Titipan belum pernah
+punya tabel ber-dsb sebelum ini.
+
+```
+[RINGAN] saldo/index.blade.php — sel Aksi baris yang sudah terpakai benar-benar kosong
+  Munculkan: lihat PNG 1280 pratinjau titipan-daftar
+  Terjadi:   penandanya memakai .dsb-tabel-samar, yang display:none di ≥1200px DAN di ≤767px
+             — ia salinan kolom untuk lebar menengah, bukan penanda sel kosong
+  Seharusnya: penanda yang selalu tampil
+  Rugi:      tampilan.
+```
+
+**Yang perlu dicatat soal alat ukurnya — ketiganya lolos dari tujuh angka:**
+
+- Jendela tanpa gaya: tidak pernah terpotret, karena pratinjau lama tidak pernah membukanya.
+- Kartu ponsel digulung mendatar: gulirannya ada DI DALAM `.dsb-tabel-bungkus`, satu-satunya
+  tempat gulir mendatar memang dibolehkan. `gulirMendatar` benar-benar `tidak`.
+- Sel Aksi kosong: `selKosong` menghitung sel yang ISINYA tidak ada. Di sini elemennya ada;
+  yang tidak ada tampilannya.
+
+Yang menangkap dua yang pertama: probe lebar baris dan render Livewire sungguhan. Yang
+menangkap yang ketiga: melihat PNG-nya.
+
+- Uji: 3 penjaga baru di `OrchaSaldoTest`, **3 mutasi 3 merah** (kembali ke `.orcha-tirai` /
+  pembatal min-width dicabut / penanda jadi `.dsb-tabel-samar`). `OrchaSaldoTest` 18 lulus.
+- Pratinjau baru `PratinjauTitipanSaldoTest`: `titipan-daftar`, `titipan-jendela`,
+  `titipan-kosong`. Tangkapan jendelanya menyisipkan BLOK jendela saja ke halaman utuh —
+  percobaan pertama menukar seluruh elemen akar komponen dan menggandakan skripnya
+  ("Identifier 'pasangPenangan' has already been declared"), Livewire gagal memasang
+  komponennya, dan ketujuh angka tetap nol. Yang menangkapnya penanda TIDAK SAH, bukan
+  angkanya.
+- Tampilan: empat tangkapan × **390/768/1280** → **dua belas BERSIH, 0 TIDAK SAH**, dan PNG
+  1280 + 390 dilihat mata.
+- Penjaga `glif ikon bilah tab…` yang dipasang beberapa jam sebelumnya PINDAH ke layar Daftar
+  Tunggu: pagarnya sendiri yang memberi tahu bahwa Titipan tidak lagi bisa jadi layar
+  buktinya begitu ia ikut memuat dasbor-gaya.
+
+**Sisa yang BELUM dikerjakan:** `pesan/index.blade.php` (Pesan Kontak) masih kartu Bootstrap —
+satu-satunya layar bertab yang tersisa.

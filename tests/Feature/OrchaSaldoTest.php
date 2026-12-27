@@ -436,3 +436,109 @@ test('baris pembayaran dari titipan tidak menyaru sebagai transfer yang mutasiny
     expect($html)->toContain('bi-wallet2');
     expect($html)->toContain('Titipan saldo');
 });
+
+/*
+ |--------------------------------------------------------------------------
+ | Rupa layar: bahasa rupa dasbor, sama dengan Pendaftaran Trip
+ |--------------------------------------------------------------------------
+ |
+ | Diminta pemilik proyek: "perbaiki tampilan nya seperti pendaftaran trip".
+ | Yang dijaga di bawah ini BUKAN seleranya, melainkan tiga hal yang kalau
+ | hilang tidak menimbulkan galat apa pun.
+ */
+
+test('jendela catat titipan memakai kerangka jendela yang gayanya memang ikut terkirim', function () {
+    /*
+     | Lahir dari cacat yang DIAM.
+     |
+     | Jendelanya dulu memakai .orcha-tirai/.orcha-jendela — dan aturan kedua
+     | kelas itu hidup HANYA di dalam lembar gaya layar Pelanggan, yang layar
+     | ini tidak pernah memuat. Jadi "Catat titipan" selama ini tergambar
+     | tanpa tirai, tanpa panel, dan tanpa posisi: sekadar blok yang menumpuk
+     | di dasar halaman, di bawah tabelnya.
+     |
+     | Tidak ada galat, tidak ada uji yang merah, dan ketujuh angka kerapian
+     | pun tidak menyentuhnya — yang rusak bukan tata letaknya melainkan
+     | gaya yang tidak pernah sampai.
+     */
+    fakeDaftarTitipan([]);
+
+    $html = Livewire::actingAs(adminSaldo())->test(OrchaSaldoList::class)
+        ->call('bukaTambah')
+        ->html();
+
+    // Kerangka .ts-modal milik sistem desain, yang hidup di dasbor-gaya…
+    expect(str_contains($html, '<div class="ts-modal-back"'))->toBeTrue(
+        'jendela tanpa tirai — kerangka .ts-modal tidak dipakai'
+    );
+    expect(str_contains($html, 'ts-modal-card'))->toBeTrue();
+
+    // …dan BUKAN kelas yang gayanya tinggal di layar lain.
+    expect(str_contains($html, 'orcha-tirai'))->toBeFalse(
+        'kembali ke .orcha-tirai, yang aturannya cuma ada di lembar gaya layar Pelanggan'
+    );
+
+    // Lembar gayanya memang ikut terkirim bersama halamannya.
+    $halaman = $this->actingAs(adminSaldo())
+        ->get(route('admin.orcha.saldo'))->assertOk()->getContent();
+
+    expect(str_contains($halaman, '.ts-modal-back {'))->toBeTrue(
+        'aturan tirainya tidak ikut — dasbor-gaya belum dimuat layar ini'
+    );
+});
+
+test('tabelnya berhenti selebar 860px di ponsel, supaya kartunya tidak digulung mendatar', function () {
+    /*
+     | Terukur, bukan dikira: sebelum pembatalnya ada, innerWidth 390 tetapi
+     | lebar barisnya 830 — barisnya memang sudah berubah jadi kartu, tetapi
+     | tabelnya masih 860px, jadi kartu itu digulung MENDATAR di dalam
+     | .dsb-tabel-bungkus. Yang terlihat cuma sisi kiri tiap sel; nomor
+     | WhatsApp pemilik uangnya duduk di luar layar.
+     |
+     | Sebabnya kekhususan: pagar @media TIDAK menambah kekhususan, jadi
+     | `.sl-tabel { min-width: 860px }` yang berdiri sesudah dasbor-gaya
+     | mengalahkan `.dsb-tabel { min-width: 0 }` yang ada di dalam
+     | @media (max-width: 767.98px).
+     |
+     | Ketujuh angka melaporkan BERSIH sebelum maupun sesudah: gulirannya ada
+     | di dalam pembungkus tabel, satu-satunya tempat gulir mendatar memang
+     | dibolehkan.
+     */
+    fakeDaftarTitipan([barisTitipan()]);
+
+    $html = Livewire::actingAs(adminSaldo())->test(OrchaSaldoList::class)->html();
+
+    expect(preg_match('/@media \(max-width: 767\.98px\) \{[^}]*\.sl-tabel \{ min-width: 0; \}/s', $html))->toBe(
+        1,
+        'pembatal min-width di ponsel hilang — kartu ponselnya akan digulung mendatar'
+    );
+});
+
+test('sel aksi baris yang sudah terpakai memakai penanda yang benar-benar terlihat', function () {
+    /*
+     | .dsb-tabel-samar itu `display: none` di ≥1200px DAN di ≤767px — ia
+     | salinan kolom untuk lebar menengah, bukan penanda sel kosong. Dipakai
+     | sebagai penanda, sel Aksi baris yang sudah terpakai benar-benar kosong
+     | di desktop maupun di ponsel.
+     |
+     | Dan penghitung selKosong TIDAK menangkapnya: elemennya ada, yang tidak
+     | ada cuma tampilannya. Ketahuan dengan melihat PNG-nya.
+     */
+    fakeDaftarTitipan([barisTitipan([
+        'terpakai' => true, 'terpakai_kode' => 'OT-20261212-XYZ77',
+        'terpakai_pada' => '2026-12-12T10:15:00+07:00',
+    ])]);
+
+    $html = Livewire::actingAs(adminSaldo())->test(OrchaSaldoList::class)->html();
+
+    expect(str_contains($html, '<span class="dsb-tabel-meta sl-tanpa-aksi">—</span>'))->toBeTrue(
+        'penanda sel aksi hilang atau diganti kelas yang tidak selalu tampil'
+    );
+    // Bentuk MARKAHNYA yang dilarang, bukan namanya: nama kelas telanjang
+    // juga ada di ATURAN GAYA-nya di dasbor-gaya, yang ikut terkirim
+    // bersama komponen ini — penjaga yang mencari namanya akan selalu
+    // menemukan aturannya dan merah tanpa ada yang salah.
+    expect(str_contains($html, 'class="dsb-tabel-samar"'))->toBeFalse(
+        '.dsb-tabel-samar dipakai lagi — ia tersembunyi di ≥1200px dan di ≤767px'
+    );
+});

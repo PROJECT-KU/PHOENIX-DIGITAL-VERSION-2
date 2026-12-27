@@ -3,348 +3,567 @@ Titipan Saldo || lemon
 @stop
 
 <div>
+    {{-- Bahasa rupa dsb-* milik dasbor lemon, patokan yang sama dengan
+         Pendaftaran Trip dan Pengajuan Pembatalan.
+
+         Titipan tinggal sendirian di antara dua saudaranya: admin berpindah
+         dari Pembatalan yang sudah ber-dsb ke Titipan yang masih kartu
+         Bootstrap putih bertabel bergaris — satu bilah tab, dua bentuk, dan
+         keduanya dikerjakan orang yang sama dalam satu duduk.
+
+         Yang ikut terbetulkan: jendela "Catat titipan" memakai kelas
+         .orcha-tirai/.orcha-jendela yang aturannya hidup HANYA di dalam
+         lembar gaya layar Pelanggan. Layar ini tidak pernah memuatnya, jadi
+         jendelanya selama ini tergambar tanpa tirai, tanpa panel, dan tanpa
+         posisi — sekadar blok yang menumpuk di dasar halaman. Terbukti lewat
+         render sungguhan: markah 'orcha-tirai' ada, aturan '.orcha-tirai {'
+         tidak pernah ikut terkirim. Kerangka jendelanya kini .ts-modal milik
+         sistem desain, yang memang didefinisikan di dasbor-gaya. --}}
+    @include('livewire.pages.admin.partials.dasbor-gaya')
+    {{-- Masih dibutuhkan: .orcha-rupiah (kotak "Rp" di dalam isian) dan
+         pendengar perapian angkanya di partials/skrip. --}}
     @include('livewire.pages.admin.orcha.partials.gaya')
 
-    <div class="container-fluid">
+    <style>
+        /* Gaya khusus layar Titipan Saldo.
+
+           Dasarnya bahasa rupa dasbor (partials/dasbor-gaya); di sini hanya
+           yang tidak ada di sana. Inline, bukan lewat Vite: public/build masuk
+           .gitignore dan tidak ikut ter-deploy. */
+
+        /* ===== Saringan =====
+           Dua kendali: pencarian dan keadaan. Kisi enam kolom yang sama dengan
+           layar Pembatalan — bukan karena jumlah kendalinya sama, melainkan
+           supaya dua layar bersebelahan punya satu irama lebar. Pencarian
+           empat kolom, keadaan dua: barisnya HABIS, tidak ada sisa yang
+           terbaca sebagai lubang. */
+        .sl-saring {
+            display: grid; gap: 12px; align-items: end;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+        }
+        .sl-saring > .sl-cari { grid-column: span 4; }
+        .sl-saring > .sl-keadaan { grid-column: span 2; }
+
+        /* Di bawah 992px keduanya penuh: dropdown yang menentukan DAFTAR MANA
+           yang dilihat tidak boleh tinggal 120px — nama keadaannya ("Masih
+           bisa dipakai") lebih panjang daripada kotaknya. */
+        @media (max-width: 991.98px) {
+            .sl-saring { grid-template-columns: minmax(0, 1fr); }
+            .sl-saring > .sl-cari,
+            .sl-saring > .sl-keadaan { grid-column: span 1; }
+        }
+
+        /* ===== Kartu angka =====
+           Tiga angka yang menjawab tiga pertanyaan berbeda, dan yang pertama
+           paling mahal: berapa uang pelanggan yang masih kami pegang. Itu
+           KEWAJIBAN, bukan pendapatan — dan satu-satunya angka di layar ini
+           yang salah bacanya berakibat uang. */
+        .sl-angka { display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .sl-angka-sel {
+            display: flex; align-items: center; gap: 11px; min-width: 0;
+            border: 1px solid var(--dsb-tepi, #e9edf3); border-radius: 14px;
+            padding: 13px 15px; background: #fff;
+        }
+        .sl-angka-teks { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+        .sl-angka-lbl { font-size: .74rem; font-weight: 700; color: #64748b; }
+        /* Angka uang TIDAK boleh pecah dua baris maupun terpotong: pembacanya
+           menduga digit yang hilang lalu memakainya untuk memutuskan. */
+        .sl-angka-nil {
+            font-size: 1.0625rem; font-weight: 800; color: var(--dsb-tinta, #1c1f26);
+            white-space: nowrap; font-variant-numeric: tabular-nums;
+        }
+        /* Yang pertama merah-tua, bukan tinta biasa: ia kewajiban. Merah-tua,
+           bukan merah terang — di atas kartu putih yang terang hanya 4,1:1
+           sementara yang ini 7,2:1, dan angka uang adalah yang paling perlu
+           terbaca sebelum dipakai memutuskan. */
+        .sl-angka-nil.is-kewajiban { color: #991b1b; }
+        .sl-angka-ket { font-size: .72rem; color: #94a3b8; }
+        @media (max-width: 767.98px) {
+            .sl-angka { grid-template-columns: minmax(0, 1fr); }
+        }
+        @media (max-width: 374.98px) {
+            .sl-angka-nil { font-size: .9375rem; }
+        }
+
+        /* ===== Tabel =====
+           Lima kolom, dan lebarnya ditetapkan: tanpa itu kolom "Asalnya"
+           menyerap seluruh sisa lebar sementara nominalnya tergencet. */
+        /* min-width tabel, DAN pembatalnya di ponsel.
+
+           Ditulis tanpa pembatal, aturan ini berdiri SESUDAH dasbor-gaya dan
+           mengalahkan `.dsb-tabel { min-width: 0 }` yang ada di dalam
+           @media (max-width: 767.98px) — pagar media tidak menambah
+           kekhususan, jadi yang menang urutan sumbernya. Akibatnya di
+           ponsel: barisnya memang berubah jadi blok, tetapi tabelnya tetap
+           860px, sehingga kartu-kartu itu digulung MENDATAR di dalam
+           .dsb-tabel-bungkus. Yang terlihat cuma sisi kiri tiap sel — nomor
+           WhatsApp, "oleh siapa", alasan, dan tanggalnya semua duduk di luar
+           layar.
+
+           Terukur di 390px sebelum dibetulkan: innerWidth 390, lebar
+           barisnya 830. Dan ketujuh angka melaporkan BERSIH, karena
+           gulirannya ada DI DALAM pembungkus tabel — satu-satunya tempat
+           gulir mendatar memang dibolehkan. Yang menangkapnya probe lebar
+           baris, bukan angka itu.
+
+           Bentuknya mengikuti .pb-tabel di layar Pembatalan: aturan penuh di
+           atas, pembatalnya di dalam @media bersama aturan ponsel lainnya.
+           Dua idiom untuk satu persoalan yang sama membuat orang berikutnya
+           mengira keduanya menangani hal yang berbeda. */
+        .sl-tabel { min-width: 860px; }
+        .sl-kol-pelanggan { width: 210px; }
+        .sl-kol-nominal { width: 150px; }
+        .sl-kol-keadaan { width: 200px; }
+        .sl-kol-aksi { width: 76px; }
+        /* Penanda "tidak ada tindakan" dipusatkan pada kolomnya, sejajar
+           dengan tombol tong sampah di baris lain. Rata kiri, ia duduk
+           sendirian di tepi dan terbaca seperti sisa potongan. */
+        .sl-tanpa-aksi { justify-content: center; }
+
+        /* Di ponsel tiap baris jadi kartu, dan judul kolomnya dicetak dari
+           data-judul. Judul didorong ke kiri, nilainya ke kanan. Kolom
+           PELANGGAN sengaja tanpa data-judul: nama orangnya adalah judul
+           kartu itu sendiri, dan melabelinya "PELANGGAN" cuma menambah satu
+           baris yang tidak memberi tahu apa pun. */
+        @media (max-width: 767.98px) {
+            .sl-tabel { min-width: 0; }
+            .sl-tabel tbody td[data-judul]::before { margin-right: auto; }
+            .sl-tanpa-aksi { justify-content: flex-end; }
+        }
+        .sl-kaki { padding-top: 0; }
+
+        /* ===== Jendela catat titipan ===== */
+        .sl-jendela-medan { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .sl-jendela-medan > .is-penuh { grid-column: span 2; }
+        @media (max-width: 575.98px) {
+            .sl-jendela-medan { grid-template-columns: minmax(0, 1fr); }
+            .sl-jendela-medan > .is-penuh { grid-column: span 1; }
+        }
+    </style>
+
+    @php
+        $adaSaringan = $this->adaSaringan();
+        $jumlahBaris = (int) ($meta['total'] ?? count($daftar));
+
+        $tglSl = fn ($t, $f = 'j M Y') => $t
+            ? \Carbon\Carbon::parse($t)->locale('id')->translatedFormat($f)
+            : null;
+
+        /*
+         | Bentuk BLOK, dan isinya DI SINI bukan di argumen @foreach.
+         |
+         | Argumen direktif yang panjang dan berkurung dalam membuat pencocok
+         | kurung Blade menyerah TANPA GALAT: direktifnya tidak dikompilasi
+         | sama sekali dan tergambar apa adanya sebagai teks. Sudah menggigit
+         | sekali di layar Pembatalan.
+         */
+        $slKartu = [
+            ['bi-safe2', '#b91c1c', 'Masih kami pegang',
+                $ringkasan['tersedia_teks'] ?? 'Rp 0',
+                'Kewajiban, bukan pendapatan.', true],
+            ['bi-list-ul', '#0891b2', 'Baris titipan',
+                number_format((int) ($ringkasan['tersedia_jumlah'] ?? 0), 0, ',', '.'),
+                'Yang belum terpakai.', false],
+            ['bi-people', '#7c3aed', 'Orangnya',
+                number_format((int) ($ringkasan['orang'] ?? 0), 0, ',', '.'),
+                'Pelanggan yang punya titipan.', false],
+        ];
+    @endphp
+
+    <div class="dsb sl-daftar">
+        {{-- Bilah tab "Pembatalan & Titipan". Tab Titipan di dalamnya memang
+             menyala di layar ini. --}}
         @include('livewire.pages.admin.orcha.partials.tab-uang-kembali')
 
-        @include('livewire.pages.admin.orcha.partials.kepala', [
-            'judul' => 'Titipan Saldo',
-            'keterangan' => 'Uang pelanggan yang sudah di kas kami tetapi belum terpakai.',
-        ])
-
-        {{-- Pita gagal-ambil, bukan daftar kosong.
-
-             Tanpa ini, layar yang datanya gagal diambil tampil sama persis
-             dengan layar yang titipannya memang tidak ada — dan "Belum ada
-             titipan" di atas tabel yang sebenarnya penuh adalah kesimpulan
-             yang jauh lebih mahal daripada API yang sedang tidak menyahut. --}}
-        @if ($galat)
-            <div class="alert alert-warning border-0 rounded-4">
-                <i class="bi bi-exclamation-triangle me-1"></i> {{ $galat }}
+        <header class="dsb-hero">
+            <div class="dsb-hero-teks">
+                <h1 class="dsb-salam">Titipan Saldo</h1>
+                <p class="dsb-hero-ket">
+                    <span class="d-block">
+                        <i class="bi bi-calendar3 me-1"></i>{{ now()->locale('id')->translatedFormat('l, d F Y') }}
+                    </span>
+                    <span class="d-block">
+                        Uang pelanggan yang sudah di kas kami tetapi belum terpakai.
+                    </span>
+                </p>
             </div>
-        @endif
 
-        {{-- Keterangan pembuka, bukan hiasan.
+            {{-- Tombol catat pindah ke kepala halaman, keluar dari baris
+                 saringan. Di sana ia satu-satunya benda tanpa label di antara
+                 medan berlabel, dan ia menuntut satu petak kisi penuh untuk
+                 tombol selebar isinya — menyisakan lubang di sebelahnya pada
+                 lebar menengah. Di kepala halaman ia juga terbaca sebagai apa
+                 adanya: satu-satunya tindakan yang MENAMBAH di layar ini. --}}
+            <div class="dsb-hero-aksi">
+                <button type="button" class="dsb-tombol is-lembut" style="--ikon: #16a34a"
+                    wire:click="bukaTambah"
+                    title="Catat uang pelanggan yang sudah masuk tetapi belum terpakai">
+                    <i class="bi bi-plus-lg"></i><span>Catat titipan</span>
+                </button>
+            </div>
+        </header>
 
-             Dua pertanyaan pasti muncul di layar ini, dan keduanya soal uang:
-             dari mana titipannya datang, dan di mana memakainya. Yang kedua
-             paling penting — tombol memakainya TIDAK ada di sini, dan admin
-             yang mencarinya di layar ini akan menyimpulkan fiturnya belum
-             jadi. --}}
-        <div class="card border-0 shadow-sm rounded-4 mb-4">
-            <div class="card-body p-3 p-lg-4">
-                <div class="orcha-bagian-kepala mb-0">
-                    <div class="orcha-bagian-nomor"><i class="bi bi-info-circle"></i></div>
-                    <div>
-                        <div class="orcha-bagian-judul">Memakainya di layar pesanan, bukan di sini</div>
-                        <div class="orcha-bagian-sub">
-                            Titipan dipakai dari <strong>detail pendaftaran</strong> yang mau dibayar —
-                            tombol <em>“Pakai titipan”</em> di kartu uangnya. Di sana titipan pemesan
-                            sudah dicocokkan sendiri lewat nomor WhatsApp-nya.
-                            <br>
-                            Sebagian titipan masuk sendiri (kelebihan bayar saat rombongan pindah
-                            paket). Sisanya dicatat tangan di sini: peserta berkurang setelah DP
-                            masuk, pembatalan yang dananya disimpan, atau transfer yang nominalnya
-                            dilebihkan pelanggan.
+        @include('livewire.pages.admin.orcha.partials.galat-dsb')
+
+        {{-- ================== KETERANGAN PEMBUKA ==================
+
+             Bukan hiasan. Dua pertanyaan pasti muncul di layar ini dan
+             keduanya soal uang: dari mana titipannya datang, dan di mana
+             memakainya. Yang kedua paling penting — tombol memakainya TIDAK
+             ada di sini, dan admin yang mencarinya di layar ini akan
+             menyimpulkan fiturnya belum jadi. --}}
+        <section class="dsb-bagian">
+            <div class="dsb-rak">
+                <div class="dsb-kartu k-12">
+                    <div class="dsb-kartu-kepala">
+                        <div class="dsb-kartu-kepala-kiri">
+                            <span class="dsb-ikon is-kecil" style="--c: #0891b2"><i class="bi bi-info-circle"></i></span>
+                            <div>
+                                <h2 class="dsb-kartu-judul">Memakainya di layar pesanan, bukan di sini</h2>
+                                <span class="dsb-kartu-sub">
+                                    Titipan dipakai dari <strong>detail pendaftaran</strong> yang mau dibayar —
+                                    tombol <em>“Pakai titipan”</em> di kartu uangnya. Di sana titipan pemesan
+                                    sudah dicocokkan sendiri lewat nomor WhatsApp-nya.
+                                    <br>
+                                    Sebagian titipan masuk sendiri (kelebihan bayar saat rombongan pindah
+                                    paket). Sisanya dicatat tangan di sini: peserta berkurang setelah DP
+                                    masuk, pembatalan yang dananya disimpan, atau transfer yang nominalnya
+                                    dilebihkan pelanggan.
+                                </span>
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
-        </div>
+        </section>
 
-        {{-- Satu angka untuk seluruh tabel, dihitung di luar paginasi.
+        {{-- ================== ANGKA RINGKAS ==================
 
-             Yang ditanyakan saat layar ini dibuka adalah "berapa uang pelanggan
-             yang masih kami pegang" — dan angka itu adalah kewajiban, bukan
-             pendapatan. Ringkasan yang ikut halaman terbaca sebagai total, lalu
-             halaman kedua membantahnya. --}}
-        <div class="row g-3 mb-4">
-            <div class="col-12 col-md-4">
-                <div class="card border-0 shadow-sm rounded-4 h-100">
-                    <div class="card-body p-3 p-lg-4">
-                        <div class="text-muted small text-uppercase fw-semibold">Masih kami pegang</div>
-                        <div class="fw-bold fs-4 text-danger-emphasis">
-                            {{ $ringkasan['tersedia_teks'] ?? 'Rp 0' }}
+             Dihitung di luar paginasi. Yang ditanyakan saat layar ini dibuka
+             adalah "berapa uang pelanggan yang masih kami pegang" — ringkasan
+             yang ikut halaman terbaca sebagai total, lalu halaman kedua
+             membantahnya. --}}
+        <section class="dsb-bagian">
+            <div class="dsb-rak">
+                <div class="dsb-kartu k-12">
+                    <div class="dsb-kartu-isi">
+                        <div class="sl-angka">
+                            @foreach ($slKartu as [$ikon, $warna, $label, $nilai, $ket, $kewajiban])
+                                <div class="sl-angka-sel">
+                                    <span class="dsb-ikon is-kecil" style="--c: {{ $warna }}"><i class="bi {{ $ikon }}"></i></span>
+                                    <span class="sl-angka-teks">
+                                        <span class="sl-angka-lbl">{{ $label }}</span>
+                                        <span class="sl-angka-nil{{ $kewajiban ? ' is-kewajiban' : '' }}">{{ $nilai }}</span>
+                                        <span class="sl-angka-ket">{{ $ket }}</span>
+                                    </span>
+                                </div>
+                            @endforeach
                         </div>
-                        <div class="text-muted small">Kewajiban, bukan pendapatan.</div>
                     </div>
                 </div>
             </div>
+        </section>
 
-            <div class="col-6 col-md-4">
-                <div class="card border-0 shadow-sm rounded-4 h-100">
-                    <div class="card-body p-3 p-lg-4">
-                        <div class="text-muted small text-uppercase fw-semibold">Baris titipan</div>
-                        <div class="fw-bold fs-4">{{ $ringkasan['tersedia_jumlah'] ?? 0 }}</div>
-                        <div class="text-muted small">Yang belum terpakai.</div>
+        {{-- ================== SARINGAN ================== --}}
+        <section class="dsb-bagian">
+            <div class="dsb-rak">
+                <div class="dsb-kartu k-12">
+                    <div class="dsb-kartu-isi">
+                        <div class="sl-saring">
+                            <div class="dsb-medan sl-cari">
+                                <label class="dsb-label" for="sl-cari">Cari titipannya</label>
+                                @include('livewire.pages.admin.orcha.partials.cari', [
+                                    'petunjuk' => 'Nama, nomor WhatsApp, atau kode pesanan',
+                                    'rupa' => 'dsb',
+                                ])
+                            </div>
+
+                            <div class="dsb-medan sl-keadaan">
+                                <label class="dsb-label" for="sl-keadaan">Keadaan</label>
+                                <select id="sl-keadaan" wire:model.live="keadaan" class="dsb-isian">
+                                    {{-- @selected pada tiap option, bukan hanya wire:model.
+
+                                         Livewire menyelaraskan nilai terpilih lewat skripnya
+                                         SETELAH halaman hidup; tanpa penanda di markahnya,
+                                         kotak ini tergambar menunjuk pilihan pertama padahal
+                                         keadaannya lain — dan yang membacanya percaya pada
+                                         gambarnya. Dijaga SelectCariOrchaTest. --}}
+                                    <option value="tersedia" @selected($keadaan === 'tersedia')>Masih bisa dipakai</option>
+                                    <option value="terpakai" @selected($keadaan === 'terpakai')>Sudah terpakai</option>
+                                    <option value="semua" @selected($keadaan === 'semua')>Semuanya</option>
+                                </select>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
+        </section>
 
-            <div class="col-6 col-md-4">
-                <div class="card border-0 shadow-sm rounded-4 h-100">
-                    <div class="card-body p-3 p-lg-4">
-                        <div class="text-muted small text-uppercase fw-semibold">Orangnya</div>
-                        <div class="fw-bold fs-4">{{ $ringkasan['orang'] ?? 0 }}</div>
-                        <div class="text-muted small">Pelanggan yang punya titipan.</div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="card border-0 shadow-sm rounded-4 mb-4">
-            <div class="card-body p-3 p-lg-4">
-                <div class="row g-3 align-items-center">
-                    <div class="col-12 col-lg-6">
-                        @include('livewire.pages.admin.orcha.partials.cari', ['petunjuk' => 'Cari nama, nomor WhatsApp, atau kode pesanan...'])
-                    </div>
-
-                    <div class="col-12 col-sm-8 col-lg-4">
-                        <select wire:model.live="keadaan" class="form-select" aria-label="Keadaan titipan">
-                            {{-- @selected pada tiap option, bukan hanya wire:model.
-
-                                 Livewire menyelaraskan nilai terpilih lewat skripnya
-                                 SETELAH halaman hidup; tanpa penanda di markahnya,
-                                 kotak ini tergambar menunjuk pilihan pertama padahal
-                                 keadaannya lain — dan yang membacanya percaya pada
-                                 gambarnya. Dijaga SelectCariOrchaTest. --}}
-                            <option value="tersedia" @selected($keadaan === 'tersedia')>Masih bisa dipakai</option>
-                            <option value="terpakai" @selected($keadaan === 'terpakai')>Sudah terpakai</option>
-                            <option value="semua" @selected($keadaan === 'semua')>Semuanya</option>
-                        </select>
+        {{-- ================== DAFTAR ================== --}}
+        <section class="dsb-bagian">
+            <div class="dsb-rak">
+                <div class="dsb-kartu k-12">
+                    <div class="dsb-kartu-kepala">
+                        <div class="dsb-kartu-kepala-kiri">
+                            <span class="dsb-ikon is-kecil" style="--c: #0891b2"><i class="bi bi-wallet2"></i></span>
+                            <div>
+                                <h2 class="dsb-kartu-judul">Titipan pelanggan</h2>
+                                <span class="dsb-kartu-sub">
+                                    @if ($jumlahBaris > 0)
+                                        {{ number_format($jumlahBaris, 0, ',', '.') }} baris
+                                        — dicocokkan ke pesanan berikutnya lewat nomor WhatsApp-nya.
+                                    @else
+                                        Belum ada isinya
+                                    @endif
+                                </span>
+                            </div>
+                        </div>
                     </div>
 
-                    <div class="col-12 col-sm-4 col-lg-2">
-                        <button type="button" class="orcha-btn orcha-btn-utama w-100" style="height:38px"
-                            wire:click="bukaTambah">
-                            <i class="bi bi-plus-lg"></i> Catat
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
+                    @if ($daftar === [])
+                        <div class="dsb-kosong">
+                            <span class="dsb-kosong-ikon">
+                                <i class="bi {{ $adaSaringan || $keadaan !== 'tersedia' ? 'bi-funnel' : 'bi-wallet2' }}"></i>
+                            </span>
+                            <p class="dsb-kosong-judul">
+                                {{ $adaSaringan || $keadaan !== 'tersedia'
+                                    ? 'Tidak ada titipan yang cocok'
+                                    : 'Belum ada titipan' }}
+                            </p>
+                            <p class="dsb-kosong-ket">
+                                {{ $adaSaringan || $keadaan !== 'tersedia'
+                                    ? 'Coba ubah kata kuncinya, atau kembalikan keadaannya ke Semuanya.'
+                                    : 'Bagus — berarti tidak ada uang pelanggan yang menggantung.' }}
+                            </p>
+                        </div>
+                    @else
+                        <div class="dsb-tabel-bungkus">
+                            <table class="dsb-tabel sl-tabel">
+                                <thead>
+                                    <tr>
+                                        <th class="sl-kol-pelanggan">Pelanggan</th>
+                                        <th class="sl-kol-nominal">Nominal</th>
+                                        <th>Asalnya</th>
+                                        <th class="sl-kol-keadaan">Keadaan</th>
+                                        <th class="sl-kol-aksi">Aksi</th>
+                                    </tr>
+                                </thead>
 
-        <div class="card border-0 shadow-sm rounded-4">
-            <div class="card-body p-3 p-lg-4">
-                <div class="orcha-gulung">
-                    <table class="table table-hover align-middle orcha-tabel mb-0">
-                        <thead>
-                            <tr>
-                                <th>PELANGGAN</th>
-                                <th>NOMINAL</th>
-                                <th>ASALNYA</th>
-                                <th>KEADAAN</th>
-                                <th class="text-end">AKSI</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse ($daftar as $baris)
-                                <tr wire:key="saldo-{{ $baris['id'] }}">
-                                    <td>
-                                        <div class="fw-bold">{{ $baris['nama'] ?: 'Tanpa nama' }}</div>
-                                        <div class="text-muted small">{{ $baris['whatsapp'] }}</div>
-                                    </td>
+                                <tbody>
+                                    @foreach ($daftar as $baris)
+                                        <tr wire:key="saldo-{{ $baris['id'] }}">
+                                            <td>
+                                                <span class="dsb-tabel-utama">{{ $baris['nama'] ?: 'Tanpa nama' }}</span>
+                                                <span class="dsb-tabel-meta">{{ $baris['whatsapp'] ?: '—' }}</span>
+                                            </td>
 
-                                    <td>
-                                        <div class="fw-bold">{{ $baris['nominal_teks'] }}</div>
-                                        @if ($baris['dicatat_oleh'])
-                                            <div class="text-muted small">oleh {{ $baris['dicatat_oleh'] }}</div>
-                                        @endif
-                                    </td>
+                                            <td data-judul="Nominal">
+                                                <span class="dsb-tabel-utama dsb-tabel-angka">{{ $baris['nominal_teks'] }}</span>
+                                                <span class="dsb-tabel-meta">
+                                                    {{ $baris['dicatat_oleh'] ? 'oleh '.$baris['dicatat_oleh'] : '—' }}
+                                                </span>
+                                            </td>
 
-                                    <td>
-                                        {{-- Kode asalnya ditautkan ke daftar pendaftaran yang
-                                             sudah tersaring. Titipan yang dipersoalkan selalu
-                                             berujung pada "pesanan mana itu?", dan menyalin
-                                             kodenya ke kotak cari di layar lain adalah langkah
-                                             yang tidak perlu ada. --}}
-                                        <a href="{{ route('admin.orcha.pendaftaran', ['cari' => $baris['asal_kode']]) }}"
-                                            class="fw-semibold text-decoration-none">
-                                            {{ $baris['asal_kode'] }}
-                                        </a>
-                                        <div class="text-muted small">{{ $baris['alasan'] ?: '—' }}</div>
-                                    </td>
+                                            <td data-judul="Asalnya">
+                                                {{-- Kode asalnya ditautkan ke daftar pendaftaran yang
+                                                     sudah tersaring. Titipan yang dipersoalkan selalu
+                                                     berujung pada "pesanan mana itu?", dan menyalin
+                                                     kodenya ke kotak cari di layar lain adalah langkah
+                                                     yang tidak perlu ada. --}}
+                                                <a href="{{ route('admin.orcha.pendaftaran', ['cari' => $baris['asal_kode']]) }}"
+                                                    class="dsb-tautan" wire:navigate>
+                                                    {{ $baris['asal_kode'] ?: '—' }}
+                                                </a>
+                                                <span class="dsb-tabel-meta">{{ $baris['alasan'] ?: '—' }}</span>
+                                            </td>
 
-                                    <td>
-                                        @if ($baris['terpakai'])
-                                            <span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis">
-                                                Terpakai
-                                            </span>
-                                            <div class="text-muted small mt-1">
-                                                di {{ $baris['terpakai_kode'] ?: '—' }}
-                                                @if ($baris['terpakai_pada'])
-                                                    ·
-                                                    {{ \Carbon\Carbon::parse($baris['terpakai_pada'])->locale('id')->translatedFormat('j M Y') }}
+                                            <td data-judul="Keadaan">
+                                                @if ($baris['terpakai'])
+                                                    <span class="dsb-lencana is-abu">Terpakai</span>
+                                                    <span class="dsb-tabel-meta">
+                                                        di {{ $baris['terpakai_kode'] ?: '—' }}
+                                                        @if ($tglSl($baris['terpakai_pada'] ?? null))
+                                                            · {{ $tglSl($baris['terpakai_pada']) }}
+                                                        @endif
+                                                    </span>
+                                                @else
+                                                    <span class="dsb-lencana is-hijau">Bisa dipakai</span>
+                                                    <span class="dsb-tabel-meta">
+                                                        sejak {{ $tglSl($baris['dibuat_pada'] ?? null) ?: '—' }}
+                                                    </span>
                                                 @endif
-                                            </div>
-                                        @else
-                                            <span class="badge rounded-pill bg-success-subtle text-success-emphasis">
-                                                Bisa dipakai
-                                            </span>
-                                            <div class="text-muted small mt-1">
-                                                sejak
-                                                {{ $baris['dibuat_pada']
-                                                    ? \Carbon\Carbon::parse($baris['dibuat_pada'])->locale('id')->translatedFormat('j M Y')
-                                                    : '—' }}
-                                            </div>
-                                        @endif
-                                    </td>
+                                            </td>
 
-                                    <td class="text-end">
-                                        @if ($baris['terpakai'])
-                                            {{-- Tidak ada tombol hapus, dan itu disengaja: titipan
-                                                 yang sudah jadi pembayaran punya baris pembayaran
-                                                 yang mengacu kepadanya. Yang perlu dibetulkan ada
-                                                 di pesanan yang memakainya. --}}
-                                            <span class="text-muted small">—</span>
-                                        @else
-                                            {{-- Konfirmasi memakai bentuk yang sama dengan halaman
-                                                 Orcha lain (.pcek-konfirmasi): dua bentuk dialog
-                                                 untuk tindakan yang sama berbahayanya membuat
-                                                 keduanya berhenti dibaca. Judulnya menyebut APA
-                                                 yang dihapus dan berapa nominalnya — "Apakah Anda
-                                                 yakin?" membuat orang menekan Ya untuk baris yang
-                                                 salah. --}}
-                                            <button type="button" class="btn btn-sm orcha-aksi orcha-aksi-hapus pcek-konfirmasi"
-                                                data-action="hapus" data-arg="{{ $baris['id'] }}"
-                                                data-title="Hapus titipan {{ $baris['nominal_teks'] }}?"
-                                                data-text="Titipan {{ addslashes($baris['nama'] ?: $baris['whatsapp']) }} dari {{ $baris['asal_kode'] }} akan dihapus. Pakai ini hanya untuk titipan yang salah catat — uang yang benar-benar dititipkan tetap jadi kewajiban kami walau barisnya hilang."
-                                                data-confirm="Ya, hapus" data-icon="warning"
-                                                title="Hapus titipan">
-                                                <i class="bi bi-trash"></i>
-                                            </button>
-                                        @endif
-                                    </td>
-                                </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="5" class="text-center py-5">
-                                        <div class="text-muted">
-                                            <i class="bi bi-wallet2 fs-3 d-block mb-2"></i>
-                                            @if ($this->adaSaringan() || $keadaan !== 'tersedia')
-                                                Tidak ada titipan yang cocok dengan saringan ini.
-                                            @else
-                                                Belum ada titipan. Bagus — berarti tidak ada uang
-                                                pelanggan yang menggantung.
-                                            @endif
-                                        </div>
-                                    </td>
-                                </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
+                                            <td data-judul="Aksi">
+                                                @if ($baris['terpakai'])
+                                                    {{-- Tidak ada tombol hapus, dan itu disengaja: titipan
+                                                         yang sudah jadi pembayaran punya baris pembayaran
+                                                         yang mengacu kepadanya. Yang perlu dibetulkan ada
+                                                         di pesanan yang memakainya. --}}
+                                                    {{-- .dsb-tabel-meta, BUKAN .dsb-tabel-samar.
+
+                                                         Yang terakhir itu `display: none` di ≥1200px DAN di
+                                                         ≤767px — ia memang salinan kolom yang menghilang di
+                                                         lebar menengah, bukan penanda sel kosong. Dipakai di
+                                                         sini, sel Aksi baris yang sudah terpakai benar-benar
+                                                         kosong di desktop maupun di ponsel, dan penghitung
+                                                         selKosong TIDAK menangkapnya karena elemennya ada —
+                                                         yang tidak ada cuma tampilannya. Ketahuan dengan
+                                                         melihat PNG-nya, bukan dari angkanya. --}}
+                                                    <span class="dsb-tabel-meta sl-tanpa-aksi">—</span>
+                                                @else
+                                                    {{-- Konfirmasi memakai bentuk yang sama dengan halaman
+                                                         Orcha lain (.pcek-konfirmasi): dua bentuk dialog
+                                                         untuk tindakan yang sama berbahayanya membuat
+                                                         keduanya berhenti dibaca. Judulnya menyebut APA
+                                                         yang dihapus dan berapa nominalnya — "Apakah Anda
+                                                         yakin?" membuat orang menekan Ya untuk baris yang
+                                                         salah. --}}
+                                                    <button type="button"
+                                                        class="dsb-tabel-btn is-bahaya pcek-konfirmasi"
+                                                        data-action="hapus" data-arg="{{ $baris['id'] }}"
+                                                        data-title="Hapus titipan {{ $baris['nominal_teks'] }}?"
+                                                        data-text="Titipan {{ addslashes($baris['nama'] ?: $baris['whatsapp']) }} dari {{ $baris['asal_kode'] }} akan dihapus. Pakai ini hanya untuk titipan yang salah catat — uang yang benar-benar dititipkan tetap jadi kewajiban kami walau barisnya hilang."
+                                                        data-confirm="Ya, hapus" data-icon="warning"
+                                                        title="Hapus titipan">
+                                                        <i class="bi bi-trash"></i>
+                                                    </button>
+                                                @endif
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="dsb-kartu-isi sl-kaki">
+                            @include('livewire.pages.admin.orcha.partials.paginasi')
+                        </div>
+                    @endif
                 </div>
-
-                @include('livewire.pages.admin.orcha.partials.paginasi')
             </div>
-        </div>
+        </section>
     </div>
 
-    @if ($tambah)
-        <div class="orcha-tirai" wire:click.self="tutup">
-            <div class="orcha-jendela">
-                <div class="p-3 p-lg-4 border-bottom d-flex justify-content-between align-items-start gap-3">
-                    <div>
-                        <div class="fw-bold fs-5">Catat titipan</div>
-                        <div class="text-muted small">
-                            Uang pelanggan yang sudah masuk tetapi belum terpakai.
-                        </div>
-                    </div>
+    {{-- ================== JENDELA CATAT TITIPAN ==================
 
-                    <button type="button" class="btn btn-sm orcha-aksi orcha-aksi-mati"
-                        wire:click="tutup" title="Tutup">
+         Kerangkanya .ts-modal milik sistem desain, yang hidup di dasbor-gaya
+         — bukan .orcha-tirai, yang aturannya cuma ada di lembar gaya layar
+         Pelanggan dan tidak pernah sampai ke sini.
+
+         Ditaruh di akar komponen, bukan di dalam .dsb-kartu: kartunya
+         ber-overflow hidden, dan jendela yang lahir di dalamnya ikut terpotong
+         begitu ada leluhur yang membuat blok penampung. --}}
+    @if ($tambah)
+        <div class="ts-modal-back" wire:click="tutup"></div>
+        <div class="ts-modal">
+            <div class="ts-modal-card dsb" role="dialog" aria-modal="true" aria-label="Catat titipan"
+                x-on:keydown.escape.window="$wire.tutup()">
+                <div class="dsb-jendela-kepala">
+                    <span class="dsb-ikon is-kecil" style="--c: #16a34a"><i class="bi bi-plus-lg"></i></span>
+                    <span class="dsb-jendela-teks">
+                        <h5 class="dsb-jendela-judul">Catat titipan</h5>
+                        <span class="dsb-kartu-sub">
+                            Uang pelanggan yang sudah masuk tetapi belum terpakai.
+                        </span>
+                    </span>
+
+                    <button type="button" class="dsb-jendela-tutup" wire:click="tutup"
+                        title="Tutup" aria-label="Tutup">
                         <i class="bi bi-x-lg"></i>
                     </button>
                 </div>
 
-                <div class="p-3 p-lg-4">
-                    <div class="row g-3">
-                        <div class="col-12 col-sm-6">
-                            <label class="form-label small fw-semibold" for="saldo-wa">
-                                Nomor WhatsApp <span class="text-danger">*</span>
+                <div class="dsb-jendela-isi">
+                    <div class="sl-jendela-medan">
+                        <div class="dsb-medan">
+                            <label class="dsb-label" for="saldo-wa">
+                                Nomor WhatsApp <span class="dsb-wajib">*</span>
                             </label>
-                            <input id="saldo-wa" type="text" class="form-control @error('isian.whatsapp') is-invalid @enderror"
-                                wire:model="isian.whatsapp" placeholder="0812-3456-7890">
+                            <input id="saldo-wa" type="text" wire:model="isian.whatsapp"
+                                class="dsb-isian @error('isian.whatsapp') is-galat @enderror"
+                                placeholder="0812-3456-7890">
                             {{-- Nomornya kunci pemiliknya, bukan namanya: orang yang sama
                                  menulis namanya berbeda-beda ("Eva", "Bu Eva"), sedangkan
                                  nomornya satu. --}}
-                            <div class="form-text">Ini yang dipakai mencocokkan titipan ke pesanan berikutnya.</div>
-                            @error('isian.whatsapp')
-                                <div class="invalid-feedback d-block">{{ $message }}</div>
-                            @enderror
+                            <span class="dsb-label-ket">Ini yang dipakai mencocokkan titipan ke pesanan berikutnya.</span>
+                            @error('isian.whatsapp')<span class="dsb-galat">{{ $message }}</span>@enderror
                         </div>
 
-                        <div class="col-12 col-sm-6">
-                            <label class="form-label small fw-semibold" for="saldo-nama">Nama</label>
-                            <input id="saldo-nama" type="text" class="form-control"
-                                wire:model="isian.nama" placeholder="Bu Eva">
-                            <div class="form-text">Untuk dibaca manusia saja.</div>
+                        <div class="dsb-medan">
+                            <label class="dsb-label" for="saldo-nama">Nama</label>
+                            <input id="saldo-nama" type="text" wire:model="isian.nama"
+                                class="dsb-isian" placeholder="Bu Eva">
+                            <span class="dsb-label-ket">Untuk dibaca manusia saja.</span>
                         </div>
 
-                        <div class="col-12 col-sm-6">
-                            <label class="form-label small fw-semibold" for="saldo-nominal">
-                                Nominal <span class="text-danger">*</span>
+                        <div class="dsb-medan">
+                            <label class="dsb-label" for="saldo-nominal">
+                                Nominal <span class="dsb-wajib">*</span>
                             </label>
                             {{-- .orcha-rupiah menaruh "Rp" DI DALAM kotaknya — pola
                                  yang sudah dipakai seluruh isian uang di lemon, dan
                                  dijaga OrchaIsianRupiahTest. Kotak "Rp" terpisah
                                  membuat layar ini satu-satunya yang berbeda bentuknya.
 
-                                 Isiannya .form-control, BUKAN .dsb-isian: layar ini
-                                 belum memuat bahasa rupa dasbor, dan kelas dsb- tanpa
-                                 pembungkus .dsb merujuk peubah warna yang tidak ada —
-                                 aturannya dibuang seluruhnya, jadi kotaknya kehilangan
-                                 tepinya tanpa satu pun galat. Dijaga OrchaDashboardTest. --}}
+                                 Isiannya .dsb-isian sekarang, dan itu BOLEH karena
+                                 layar ini kini memuat bahasa rupa dasbor dan jendelanya
+                                 berada di dalam pembungkus .dsb. Lembar gaya bersama
+                                 sudah punya aturan .orcha-rupiah .dsb-isian untuk
+                                 ruang "Rp"-nya; dijaga OrchaRabTest. --}}
                             <div class="orcha-rupiah">
                                 <input id="saldo-nominal" type="text" inputmode="numeric"
-                                    class="form-control @error('nominal') is-invalid @enderror"
-                                    wire:model.blur="nominal" placeholder="750.000">
+                                    wire:model.blur="nominal"
+                                    class="dsb-isian @error('nominal') is-galat @enderror"
+                                    placeholder="750.000">
                             </div>
-                            @error('nominal')
-                                <div class="invalid-feedback d-block">{{ $message }}</div>
-                            @enderror
+                            @error('nominal')<span class="dsb-galat">{{ $message }}</span>@enderror
                         </div>
 
-                        <div class="col-12 col-sm-6">
-                            <label class="form-label small fw-semibold" for="saldo-asal">
-                                Kode pesanan asal <span class="text-danger">*</span>
+                        <div class="dsb-medan">
+                            <label class="dsb-label" for="saldo-asal">
+                                Kode pesanan asal <span class="dsb-wajib">*</span>
                             </label>
-                            <input id="saldo-asal" type="text" class="form-control @error('isian.asal_kode') is-invalid @enderror"
-                                wire:model="isian.asal_kode" placeholder="OT-20261201-ABCD">
-                            <div class="form-text">Dari pesanan mana uangnya datang.</div>
-                            @error('isian.asal_kode')
-                                <div class="invalid-feedback d-block">{{ $message }}</div>
-                            @enderror
+                            <input id="saldo-asal" type="text" wire:model="isian.asal_kode"
+                                class="dsb-isian @error('isian.asal_kode') is-galat @enderror"
+                                placeholder="OT-20261201-ABCD">
+                            <span class="dsb-label-ket">Dari pesanan mana uangnya datang.</span>
+                            @error('isian.asal_kode')<span class="dsb-galat">{{ $message }}</span>@enderror
                         </div>
 
-                        <div class="col-12">
-                            <label class="form-label small fw-semibold" for="saldo-alasan">Kenapa dititipkan</label>
-                            <input id="saldo-alasan" type="text" class="form-control"
-                                wire:model="isian.alasan"
-                                placeholder="Peserta berkurang 1 setelah DP masuk">
+                        <div class="dsb-medan is-penuh">
+                            <label class="dsb-label" for="saldo-alasan">Kenapa dititipkan</label>
+                            <input id="saldo-alasan" type="text" wire:model="isian.alasan"
+                                class="dsb-isian" placeholder="Peserta berkurang 1 setelah DP masuk">
                             {{-- Yang menagihnya kembali adalah pelanggan, setengah tahun
                                  kemudian. Tanpa alasan tertulis, yang menjawabnya adalah
                                  admin yang tidak ada di sana saat itu. --}}
-                            <div class="form-text">Dibaca saat pelanggan menanyakannya kembali.</div>
+                            <span class="dsb-label-ket">Dibaca saat pelanggan menanyakannya kembali.</span>
                         </div>
                     </div>
                 </div>
 
-                <div class="p-3 p-lg-4 border-top d-flex gap-2 justify-content-end">
-                    <button type="button" wire:click="tutup" class="orcha-btn orcha-btn-lembut">
-                        Batal
-                    </button>
+                <div class="dsb-jendela-kaki">
+                    <span class="dsb-jendela-kaki-ket">
+                        <i class="bi bi-info-circle"></i>
+                        Titipan yang tercatat jadi kewajiban kami sampai dipakai.
+                    </span>
 
-                    <button type="button" wire:click="simpan" wire:loading.attr="disabled" wire:target="simpan"
-                        class="orcha-btn orcha-btn-utama">
-                        <span wire:loading.remove wire:target="simpan">
-                            <i class="bi bi-check-lg"></i> Catat titipan
-                        </span>
-                        <span wire:loading wire:target="simpan">
-                            <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Menyimpan…
-                        </span>
-                    </button>
+                    <span class="dsb-jendela-aksi">
+                        <button type="button" wire:click="tutup" class="dsb-tombol is-lembut">
+                            Batal
+                        </button>
+
+                        <button type="button" wire:click="simpan" wire:loading.attr="disabled" wire:target="simpan"
+                            class="dsb-tombol is-utama">
+                            <span wire:loading.remove wire:target="simpan">
+                                <i class="bi bi-check-lg"></i> Catat titipan
+                            </span>
+                            <span wire:loading wire:target="simpan">
+                                <span class="dsb-putar is-kecil" role="status" aria-hidden="true"></span>Menyimpan…
+                            </span>
+                        </button>
+                    </span>
                 </div>
             </div>
         </div>
