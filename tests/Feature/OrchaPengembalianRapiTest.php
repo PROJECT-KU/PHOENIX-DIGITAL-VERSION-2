@@ -140,6 +140,18 @@ function prElemen(string $html, string $pembuka): string
     return substr($html, $awal);
 }
 
+/** Markah kartu Tindak Lanjut saja. */
+function prTindakLanjut(): string
+{
+    $isi = Livewire::actingAs(prAdmin())
+        ->test(OrchaPembatalanDetail::class, ['id' => 6])->html();
+
+    $awal = strpos($isi, '<h2 class="dsb-kartu-judul">Tindak Lanjut</h2>');
+    expect($awal)->not->toBeFalse();
+
+    return substr($isi, $awal);
+}
+
 test('bukti transfer memakai kotak unggah bersama, bukan kendali bawaan peramban', function () {
     $kartu = prKartu();
 
@@ -316,4 +328,68 @@ test('bawaan partial unggah tidak bergeser untuk dua borang yang memakainya lebi
             ->not->toContain('ajakan')
             ->not->toContain('sebutan');
     }
+});
+
+/*
+| ===== KARTU TINDAK LANJUT =====
+|
+| Dua lubang, keduanya LOLOS tujuh angka dan ditemukan mata pada tangkapan:
+| dasar kolom kiri yang berakhir ±350px lebih awal daripada kolom kanan, dan
+| petak kosong di kanan tombol simpannya.
+*/
+
+test('usulan kebijakan berpil, bukan tulisan kelabu telanjang', function () {
+    $kartu = prTindakLanjut();
+
+    /*
+     | Angka usulan kebijakan adalah titik tolak keputusan uang di kartu ini,
+     | dan dulu ia tulisan --dsb-redup — 4,05:1, di bawah ambang, dan rupa
+     | yang berbeda dari keterangan medan di kartu tepat di atasnya.
+     */
+    expect($kartu)->toContain('Usulan kebijakan:')
+        ->not->toContain('pb-usulan-teks');
+
+    $usulan = prElemen($kartu, '<div class="pb-usulan">');
+
+    expect($usulan)->toContain('class="ob-ket"')
+        ->toContain('<span>');
+});
+
+test('kotak pengembalian memakai sisa tinggi kolomnya, jadi dasarnya tidak berlubang', function () {
+    /*
+     | Yang dijaga ATURANNYA, bukan tinggi terukurnya: tinggi kolom berubah
+     | tiap kali isi kolom kanan disunting, dan uji yang mengunci angkanya
+     | akan merah atas perubahan yang benar.
+     */
+    $gaya = file_get_contents(
+        resource_path('views/livewire/pages/admin/orcha/pembatalan/detail.blade.php')
+    );
+
+    expect($gaya)->toContain('.pb-tl-kiri { display: flex; flex-direction: column; height: 100%; }')
+        ->toContain('.pb-tl-kiri > .pb-kembali-kotak { flex: 1 1 auto; }');
+
+    // Dan kolomnya memang memakai kelas itu.
+    expect(prTindakLanjut())->toContain('class="k-5 pb-tl-kiri"');
+});
+
+test('kabar akibat dan tombol simpannya satu wadah, sebentuk dengan kartu di atasnya', function () {
+    $kartu = prTindakLanjut();
+    $kaki = prElemen($kartu, '<div class="pb-kaki">');
+
+    /*
+     | Kabar ini dulu di kolom kanan, di bawah Catatan admin — dan di situ ia
+     | memanjangkan kolom kanan (melebarkan lubang di kolom kiri) sekaligus
+     | menjauh dari tombol yang akibatnya ia terangkan.
+     */
+    // Jarumnya SATU baris markah. Kalimatnya dilipat di Blade, jadi "ikut
+    // menandai" terpisah baris dan spasi di markahnya — jarum yang melintasi
+    // lipatan tidak akan pernah ketemu, dan merahnya menuduh markah yang
+    // sebenarnya benar.
+    expect($kaki)->toContain('menandai pesanannya batal')
+        ->toContain('Simpan Tindak Lanjut');
+
+    // Dan kedua kartu di layar ini memakai kaki yang SAMA bentuknya; dua
+    // bentuk berbeda untuk dua kaki berurutan terbaca sebagai dua jenis
+    // kendali.
+    expect(substr_count($kartu, '<div class="pb-kaki">'))->toBe(1);
 });

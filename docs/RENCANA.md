@@ -6178,3 +6178,50 @@ aturannya.
   Rugi:      satu putaran bolak-balik ke server untuk aturan yang sudah
              diketahui sebelum tombolnya ditekan
 ```
+
+## Kartu "Tindak Lanjut": lubang sepertiga kartu di dasar kolom kiri — 27 Des 2026
+
+Dari tangkapan layar pemilik proyek, lanjutan dari kartu Pengembalian Dana di
+atasnya. Keduanya **LOLOS tujuh angka** lagi.
+
+1. **Dasar kolom kiri berakhir ±350px lebih awal daripada kolom kanan.** Kolom
+   kanan memuat lima pil status, kotak catatan tiga baris, dan dua keterangan;
+   kolom kiri cuma satu isian, satu keterangan, dan satu kotak. Raknya sudah
+   `align-items: stretch`, jadi petaknya memang sudah sama tinggi — yang perlu
+   cuma isinya ikut memakainya. Kotak "Dikembalikan ke pelanggan" yang
+   memanjang, isinya ditengahkan tegak: label menempel atas dengan angka
+   menggantung di bawahnya membuat kotak tinggi terbaca seperti kotak yang
+   isinya kurang.
+2. **Petak kosong di kanan tombol Simpan.** Pita kabar "Status Disetujui atau
+   Dana dikirim ikut menandai pesanannya batal" turun menemaninya di
+   `.pb-kaki` — bentuk yang sama dengan kaki kartu Pengembalian Dana. Ia
+   melakukan dua hal yang merugikan di tempat lamanya: memanjangkan kolom
+   kanan sehingga lubang nomor 1 makin lebar, dan menjauh dari tombol yang
+   akibatnya ia terangkan. Yang dijelaskannya memang apa yang terjadi BEGITU
+   tombol itu ditekan.
+3. **"Usulan kebijakan: Rp … (…% dari total)" jadi pil `.ob-ket`** (permintaan
+   yang sama dengan kartu di atasnya). Tintanya `#475569` (6,3:1), bukan
+   `--dsb-redup` yang 4,05:1 — angka ini titik tolak keputusan uang, bukan
+   hiasan. Di ≤575,98px tombol "Pakai usulan" jadi selebar kolomnya: pil di
+   atasnya sudah penuh, dan tombol seukuran isinya meninggalkan petak kosong
+   ±190px di kanannya.
+
+### Satu mutasi yang menipu DUA KALI
+
+Mutasi "kabarnya naik lagi ke kolom kanan" dibuat dua kali dengan cara yang
+tidak benar-benar memindahkannya — pertama menambahkan `d-none`, lalu
+mengganti tag pembukanya dengan `<div hidden>` — dan penjaganya LOLOS kedua
+kali, dengan benar: teksnya masih ada di dalam kakinya. Yang membuktikan
+penjaganya bukan mutasi yang membuat elemennya tak terlihat, melainkan yang
+MENCABUT bloknya. Pelajarannya untuk putaran mutasi berikutnya: menyembunyikan
+sesuatu bukan memindahkannya, dan penjaga yang memeriksa STRUKTUR hanya bisa
+dibuktikan oleh mutasi yang mengubah struktur.
+
+### Terukur
+
+- `OrchaPengembalianRapiTest` **10/10**; dua belas mutasi — **semuanya MERAH**
+  (tiga jangkarnya basi/ganda lebih dulu dan harus diperbaiki, lihat di atas).
+- Tampilan: `pengembalian-kosong`, `pengembalian-tercatat` × 390/768/1280 →
+  **BERSIH, 0 TIDAK SAH**. PNG dilihat di ketiga lebar; kedua kolom kini
+  berakhir di garis yang sama.
+- pint PASS 1064 berkas; suite penuh **4375 lulus / 7 merah** (`Auth\*`).

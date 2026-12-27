@@ -120,17 +120,46 @@ Detail Pembatalan || lemon
         .pb-bayar-kanan { display: inline-flex; align-items: center; gap: 8px; }
 
         /* ===== Tindak lanjut ===== */
+
+        /* Kolom kiri jadi TIANG, dan kotak pengembaliannya yang memanjang.
+
+           Kolom kanan memuat lima pil status dan kotak catatan tiga baris;
+           kolom kiri cuma satu isian, satu pil, dan satu kotak. Terpotret di
+           1280: petak putih ±350px di dasar kolom kiri, sepertiga lebar
+           kartu. Raknya sudah align-items: stretch, jadi petaknya memang
+           sudah sama tinggi — yang perlu cuma isinya ikut memakainya. */
+        .pb-tl-kiri { display: flex; flex-direction: column; height: 100%; }
+        .pb-tl-kiri > .pb-kembali-kotak { flex: 1 1 auto; }
+
         .pb-usulan {
             display: flex; flex-wrap: wrap; align-items: center;
             justify-content: space-between; gap: 8px; margin-top: 9px;
         }
-        .pb-usulan-teks { color: var(--dsb-redup, #94a3b8); font-size: .78rem; }
+        /* Pil usulannya memakai sisa lebar baris, bukan menyusut mengikuti
+           isinya: di sebelahnya ada tombol, dan pil yang mengecil
+           meninggalkan celah di antara keduanya yang berubah-ubah mengikuti
+           panjang angkanya. */
+        .pb-usulan > .ob-ket { flex: 1 1 200px; width: auto; margin-top: 0; }
+        /* Di ponsel tombolnya selebar kolomnya: pil usulan sudah selebar
+           penuh di atasnya, dan tombol seukuran isinya di bawahnya
+           meninggalkan petak kosong ±190px di kanannya — tepi bergerigi di
+           satu-satunya tempat yang semua barisnya rata. */
+        @media (max-width: 575.98px) {
+            .pb-usulan > .dsb-tombol { width: 100%; justify-content: center; }
+        }
 
         /* Angka pengembalian yang berubah sambil admin mengetik. Nama kelas
            lunas/sisa dipertahankan: skrip di bawah halaman menyalakannya
            dengan classList.toggle('lunas') — mengganti namanya di sini saja
            membuat warnanya berhenti mengikuti ketikan, tanpa galat apa pun. */
         .pb-kembali-kotak {
+            /* Isinya di TENGAH tegak, karena kotaknya memanjang mengikuti
+               kolom. Label menempel atas dan angka menggantung di bawahnya
+               membuat kotak yang tinggi terbaca seperti kotak yang isinya
+               kurang; di tengah, ia terbaca sebagai petak angka utama —
+               yang memang peran angka ini di kartu ini. */
+            display: flex; flex-direction: column; justify-content: center;
+            gap: 2px; min-height: 86px;
             margin-top: 12px; border: 1px solid var(--dsb-tepi, #e9edf3);
             border-radius: 14px; padding: 13px 15px; background: #fff;
         }
@@ -203,7 +232,11 @@ Detail Pembatalan || lemon
         .pb-medan-rak .dsb-medan { display: flex; flex-direction: column; height: 100%; }
         .pb-medan-rak .ob-ket { flex: 1 1 auto; width: auto; }
 
-        /* ===== Kaki kartu Pengembalian Dana: kabar + tombolnya sebaris =====
+        /* ===== Kaki kartu: kabar + tombolnya sebaris =====
+           Dipakai kartu Pengembalian Dana DAN Tindak Lanjut; keduanya punya
+           satu pita penjelas dan satu tombol simpan, dan dua bentuk berbeda
+           untuk dua kaki yang berurutan di layar yang sama terbaca sebagai
+           dua jenis kendali.
            Lihat markahnya untuk sebabnya. basis 320px dipilih dari kalimat
            terpanjangnya: di bawah itu pitanya tinggal empat baris kurus dan
            lebih baik ia turun membawa tombolnya. */
@@ -906,8 +939,8 @@ Detail Pembatalan || lemon
                                  sempit — pilihan statusnya patah jadi dua baris,
                                  keterangannya berdesakan, dan kolom kiri berakhir jauh
                                  lebih pendek sehingga separuh halaman kosong. --}}
-                            <div class="dsb-rak">
-                                <div class="k-5">
+                            <div class="dsb-rak pb-tl-rak">
+                                <div class="k-5 pb-tl-kiri">
                                     {{-- Hitung manual.
 
                                          Usulan kebijakan sudah terisi supaya admin melanjutkan,
@@ -932,17 +965,33 @@ Detail Pembatalan || lemon
                                             </div>
                                         </div>
 
+                                        {{-- Pil, bukan tulisan kelabu telanjang — sebangun dengan
+                                             keterangan medan di kartu Pengembalian Dana tepat di
+                                             atasnya. Tintanya #475569 (6,3:1), bukan --dsb-redup
+                                             yang hanya 4,05:1; angka usulan kebijakan adalah
+                                             titik tolak keputusan uang, bukan hiasan. --}}
                                         <div class="pb-usulan">
-                                            <span class="pb-usulan-teks">
-                                                Usulan kebijakan: <strong>{{ $p['usulan_teks'] }}</strong>
-                                                ({{ $p['persen'] }}% dari total)
-                                            </span>
+                                            <div class="ob-ket">
+                                                <i class="bi bi-lightbulb"></i>
+                                                <span>
+                                                    Usulan kebijakan: <strong>{{ $p['usulan_teks'] }}</strong>
+                                                    ({{ $p['persen'] }}% dari total)
+                                                </span>
+                                            </div>
                                             <button type="button" class="dsb-tombol is-lembut"
                                                 wire:click="$set('potongan', '{{ number_format($p['usulan'], 0, ',', '.') }}')">
                                                 <i class="bi bi-arrow-counterclockwise"></i><span>Pakai usulan</span>
                                             </button>
                                         </div>
 
+                                        {{-- Memakai SISA tinggi kolomnya, bukan setinggi isinya.
+
+                                             Kolom kanan memuat lima pil status, kotak catatan tiga
+                                             baris, dan keterangannya — jauh lebih tinggi daripada
+                                             kolom ini. Terpotret: petak putih ±350px di bawah kotak
+                                             ini, sepertiga lebar kartu, tanpa satu pun galat. Yang
+                                             mengisinya angka pengembalian itu sendiri — angka yang
+                                             memang paling pantas besar di kartu ini. --}}
                                         <div class="pb-kembali-kotak {{ $this->kembaliSekarang() > 0 ? 'lunas' : 'sisa' }}"
                                             data-kotak-kembali>
                                             <span class="dsb-label">
@@ -1013,43 +1062,52 @@ Detail Pembatalan || lemon
                                         </div>
                                     </div>
 
-                                    {{-- Nadanya diturunkan menyamai kotak keterangan lain di
-                                         halaman Orcha. Pita biru pekat setinggi kartu berteriak
-                                         lebih keras daripada angka pengembalian di atasnya,
-                                         padahal isinya keterangan, bukan peringatan. --}}
-                                    <div class="pb-kotak is-kabar pb-kotak-baris mt-3">
-                                        <i class="bi bi-info-circle"></i>
-                                        <span>
-                                            Status <strong>Disetujui</strong> atau <strong>Dana dikirim</strong> ikut
-                                            menandai pesanannya batal. Bukti bayar yang masih menunggu tidak diputuskan
-                                            sendiri — jumlah yang benar-benar masuk menentukan besar pengembalian.
-                                        </span>
-                                    </div>
                                 </div>
                             </div>
 
-                            {{-- Ikonnya berganti pemintal selama disimpan: menyimpan di sini
-                                 menembak Orcha dan ikut menandai pesanannya batal, jadi jedanya
-                                 terasa. Tombol yang diam selama itu membuat admin menekannya
-                                 lagi — dan pembatalan yang terkirim dua kali bukan perkara
-                                 tampilan.
+                            {{-- Kabar akibatnya dan tombolnya SEBARIS, bentuk yang sama
+                                 dengan kaki kartu Pengembalian Dana di atasnya.
 
-                                 Pemintalnya disembunyikan lewat gaya di partial gaya, bukan
-                                 hanya oleh skrip Livewire, supaya ia tidak tergambar sebelum
-                                 tombolnya ditekan. --}}
-                            <button type="button" class="dsb-tombol is-utama mt-3"
-                                wire:click="simpan" wire:target="simpan" wire:loading.attr="disabled">
-                                {{-- .orcha-ikon-teks, BUKAN .d-inline-flex milik Bootstrap:
-                                     kelas Bootstrap memakai !important dan mengalahkan aturan
-                                     penyembunyi [wire:loading]{display:none} di partial gaya,
-                                     sehingga pemintalnya tergambar dari awal. --}}
-                                <span wire:loading.remove wire:target="simpan" class="orcha-ikon-teks">
-                                    <i class="bi bi-save"></i> Simpan Tindak Lanjut
-                                </span>
-                                <span wire:loading wire:target="simpan" class="orcha-ikon-teks">
-                                    <span class="dsb-putar is-kecil" aria-hidden="true"></span> Menyimpan…
-                                </span>
-                            </button>
+                                 Kabar ini dulu tinggal di kolom kanan, di bawah Catatan admin —
+                                 dan di situ ia melakukan dua hal yang merugikan sekaligus:
+                                 memanjangkan kolom kanan sehingga lubang di dasar kolom kiri
+                                 makin lebar, dan menjauh dari tombol yang akibatnya ia
+                                 terangkan. Yang dijelaskannya memang apa yang terjadi BEGITU
+                                 tombol ini ditekan, jadi di sinilah tempatnya; sekalian menutup
+                                 petak kosong di kanan tombol. --}}
+                            <div class="pb-kaki">
+                                <div class="pb-kotak is-kabar pb-kotak-baris">
+                                    <i class="bi bi-info-circle"></i>
+                                    <span>
+                                        Status <strong>Disetujui</strong> atau <strong>Dana dikirim</strong> ikut
+                                        menandai pesanannya batal. Bukti bayar yang masih menunggu tidak diputuskan
+                                        sendiri — jumlah yang benar-benar masuk menentukan besar pengembalian.
+                                    </span>
+                                </div>
+
+                                {{-- Ikonnya berganti pemintal selama disimpan: menyimpan di sini
+                                     menembak Orcha dan ikut menandai pesanannya batal, jadi
+                                     jedanya terasa. Tombol yang diam selama itu membuat admin
+                                     menekannya lagi — dan pembatalan yang terkirim dua kali
+                                     bukan perkara tampilan.
+
+                                     Pemintalnya disembunyikan lewat gaya di partial gaya, bukan
+                                     hanya oleh skrip Livewire, supaya ia tidak tergambar sebelum
+                                     tombolnya ditekan. --}}
+                                <button type="button" class="dsb-tombol is-utama"
+                                    wire:click="simpan" wire:target="simpan" wire:loading.attr="disabled">
+                                    {{-- .orcha-ikon-teks, BUKAN .d-inline-flex milik Bootstrap:
+                                         kelas Bootstrap memakai !important dan mengalahkan aturan
+                                         penyembunyi [wire:loading]{display:none} di partial gaya,
+                                         sehingga pemintalnya tergambar dari awal. --}}
+                                    <span wire:loading.remove wire:target="simpan" class="orcha-ikon-teks">
+                                        <i class="bi bi-save"></i> Simpan Tindak Lanjut
+                                    </span>
+                                    <span wire:loading wire:target="simpan" class="orcha-ikon-teks">
+                                        <span class="dsb-putar is-kecil" aria-hidden="true"></span> Menyimpan…
+                                    </span>
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
