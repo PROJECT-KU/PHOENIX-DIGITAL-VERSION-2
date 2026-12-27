@@ -19,10 +19,27 @@
  *    daripada setengah jalan.
  * 4. Hanya "Basic Report" yang tersedia (Advanced sedang "Dalam Perbaikan"):
  *    nilai similarity + laporan PDF, tanpa rincian sumber.
- * 5. Saringannya cuma tiga sakelar tanpa angka. Tugas yang memakai batas angka
- *    (exclude sources X% / exclude matches N kata) TIDAK bisa ditiru persis,
- *    jadi tugas seperti itu dikembalikan untuk dikerjakan admin — bukan dikirim
- *    dengan setelan yang berbeda dari yang dibayar pelanggan.
+ * 5. Saringannya tiga sakelar. Tugas yang memakai batas angka (exclude sources
+ *    X% / exclude matches N kata) tidak ditiru persis; yang dipakai sakelar
+ *    "Abaikan kecocokan pendek" dengan ambang bawaan mereka, dan bedanya
+ *    DICATAT ke hasil lewat catatanSaringan() — bukan didiamkan.
+ *
+ * 6. 27 Des 2026 situsnya DIDESAIN ULANG dan bot mati total karenanya: tiap
+ *    nama tombol berganti ("Periksa Dokumen Baru" -> "Periksa dokumen",
+ *    "Proses dan Unggah" -> "Unggah dan periksa", "Unduh Hasil" -> "Unduh
+ *    laporan") dan sebagian sakelar berubah dari <button role=switch> jadi
+ *    <input type=checkbox/radio>. Sesi dan koin BAIK-BAIK SAJA — yang patah
+ *    cuma pengenalnya, dan gejalanya menipu: periksaSiap() tetap melaporkan
+ *    "siap" karena koinnya terbaca, lalu tiap tugas gagal di bukaForm.
+ *    Karena itu nama tombol dicocokkan LONGGAR (regex, nama lama ikut
+ *    diterima) dan sakelar dicari lewat id, bukan lewat jenis elemennya.
+ *
+ *    Yang BELUM dipakai dan sengaja dibiarkan: kolom angka baru
+ *    `smallSimilarityThresholdWords` ("Abaikan kecocokan di bawah N kata",
+ *    bawaan 8). Dengan kolom itu `excl_match` sebenarnya BISA disetel persis
+ *    seperti yang dibayar pelanggan. Belum dikerjakan di putaran ini supaya
+ *    perbaikan matinya bot tidak melebar; kalau dipakai nanti,
+ *    catatanSaringan() WAJIB ikut diubah — kalau tidak, catatannya berbohong.
  */
 
 import fs from 'node:fs';
@@ -43,6 +60,33 @@ const SAKELAR = {
     miripKecil: 'source-',
     basic: 'reportTier-basic-',
 };
+
+/**
+ * Nama tombol yang pernah dipakai cekplagiat.id, terbaru di DEPAN.
+ *
+ * 27 Des 2026 situsnya didesain ulang dan setiap nama tombol berganti. Nama
+ * lama sengaja TIDAK dibuang: kalau mereka mengembalikan sebagian (pernah
+ * terjadi pada tombol unduh), bot tidak ikut patah lagi. Dicocokkan longgar
+ * karena "Periksa dokumen" kini huruf kecil sedangkan dulu "Periksa Dokumen
+ * Baru" — pencocokan sama-persis itulah yang membuat bot mati diam-diam.
+ */
+const NAMA_TOMBOL = {
+    bukaForm: /^Periksa [Dd]okumen( Baru)?$/,
+    kirim: /Unggah dan periksa|Proses dan Unggah/i,
+    unduh: /^Unduh (laporan|Hasil)/i,
+};
+
+/**
+ * Jendela unggah — dipisahkan dari dialog LAIN yang kini ikut hidup.
+ *
+ * Sejak desain ulang 27 Des 2026 pemilih bahasa juga `role=dialog`, jadi
+ * `querySelector('[role=dialog]')` mengambil popup bahasa, bukan form unggah.
+ * Akibatnya menipu: ukuran berkas yang sebenarnya SUDAH tampil ("0.64 KB")
+ * terbaca kosong, dan bot melapor "Berkas tidak terbaca" padahal berkasnya
+ * masuk. Patokannya dibuat dari ISI, bukan urutan: jendela unggah adalah satu-
+ * satunya yang memuat kolom berkas.
+ */
+const DIALOG = '[role=dialog]:has(input[type=file])';
 
 const tidur = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -123,19 +167,35 @@ export async function periksaSiap(hal, minimalKoin) {
  | Mengisi form
  * ================================================================ */
 
-/** Sakelar React: keadaannya dibaca dari aria-checked, bukan dari input tersembunyi. */
+/**
+ * Sakelar/centang/radio di form — bentuknya BERBEDA-BEDA dan sudah pernah ganti.
+ *
+ * Dulu semuanya `<button role=switch>`. Sejak desain ulang 27 Des 2026
+ * plagiarismCheck/aiCheck/drillbitCheck jadi `<input type=checkbox>` dan
+ * reportTier jadi `<input type=radio>`, sedangkan quotes/bibliography/source
+ * TETAP `<button>`. Karena itu yang dicari elemen apa pun yang ber-id itu, dan
+ * keadaannya dibaca dari aria-checked ATAU properti .checked — mana yang ada.
+ *
+ * Perubahannya selalu DIPERIKSA ULANG sesudah diklik. Sakelar yang disangka
+ * berubah padahal tidak berarti pelanggan membayar untuk saringan yang tidak
+ * pernah menyala, dan itu baru ketahuan dari hasilnya.
+ */
 async function setSakelar(hal, awalanId, mau) {
-    const tombol = hal.locator(`[role=dialog] button[id^="${awalanId}"]`).first();
-    if (!(await tombol.count())) throw new Error(`Sakelar ${awalanId} tidak ditemukan di form cekplagiat.id`);
+    const el = hal.locator(`${DIALOG} [id^="${awalanId}"]`).first();
+    if (!(await el.count())) throw new Error(`Sakelar ${awalanId} tidak ditemukan di form cekplagiat.id`);
 
-    const sekarang = (await tombol.getAttribute('aria-checked').catch(() => null)) === 'true';
-    if (sekarang === mau) return;
+    const baca = () => el.evaluate((e) => {
+        const aria = e.getAttribute('aria-checked');
 
-    await tombol.evaluate((el) => el.click());
+        return aria !== null ? aria === 'true' : !!e.checked;
+    }).catch(() => null);
+
+    if ((await baca()) === mau) return;
+
+    await el.evaluate((e) => e.click());
     await tidur(400);
 
-    const sesudah = (await tombol.getAttribute('aria-checked').catch(() => null)) === 'true';
-    if (sesudah !== mau) throw new Error(`Sakelar ${awalanId} tidak mau berubah jadi ${mau ? 'aktif' : 'mati'}`);
+    if ((await baca()) !== mau) throw new Error(`Sakelar ${awalanId} tidak mau berubah jadi ${mau ? 'aktif' : 'mati'}`);
 }
 
 /**
@@ -162,8 +222,8 @@ export function catatanSaringan(filter) {
 
     return diminta.length
         ? `Dikerjakan lewat cekplagiat.id. ${diminta.join(' & ')} diganti sakelar `
-            + '"Kecualikan kata yang mirip" (cekplagiat.id tidak punya kolom angka), '
-            + 'jadi ambangnya mengikuti bawaan mereka — bukan angka yang dipesan.'
+            + '"Abaikan kecocokan pendek", jadi ambangnya mengikuti bawaan '
+            + 'cekplagiat.id (8 kata) — bukan angka yang dipesan.'
         : null;
 }
 
@@ -175,25 +235,26 @@ export function catatanSaringan(filter) {
  * waktu. Dipilih yang benar-benar terlihat, lalu ditekan di tingkat DOM.
  */
 async function bukaForm(hal) {
-    const kena = await hal.evaluate(() => {
+    const kena = await hal.evaluate((pola) => {
+        const uji = new RegExp(pola.source, pola.flags);
         const calon = [...document.querySelectorAll('button')]
-            .filter((b) => b.innerText.trim() === 'Periksa Dokumen Baru');
+            .filter((b) => uji.test(b.innerText.trim()));
         const pilih = calon.find((b) => b.offsetParent !== null) || calon[0];
         if (!pilih) return false;
         pilih.click();
 
         return true;
-    });
+    }, { source: NAMA_TOMBOL.bukaForm.source, flags: NAMA_TOMBOL.bukaForm.flags });
 
-    if (!kena) throw new Error('Tombol "Periksa Dokumen Baru" tidak ada di dasbor cekplagiat.id');
+    if (!kena) throw new Error('Tombol "Periksa dokumen" tidak ada di dasbor cekplagiat.id');
 
     // Kolom berkasnya sengaja disembunyikan di balik area seret-lepas, jadi
     // yang ditunggu keberadaannya (attached), bukan terlihat.
-    await hal.waitForSelector('[role=dialog] input[type=file]', { state: 'attached', timeout: 30000 });
+    await hal.waitForSelector(`${DIALOG} input[type=file]`, { state: 'attached', timeout: 30000 });
     await tidur(800);
 }
 
-/** Biaya tugas ini, dibaca dari tombol "Proses dan Unggah (22 Koin)". */
+/** Biaya tugas ini, dibaca dari tombol "Unggah dan periksa (22 koin)". */
 async function bacaBiaya(hal) {
     const teks = await tombolKirim(hal).innerText().catch(() => '');
     const cocok = String(teks).match(/\((\d+)\s*Koin\)/i);
@@ -202,7 +263,7 @@ async function bacaBiaya(hal) {
 }
 
 function tombolKirim(hal) {
-    return hal.locator('[role=dialog] button').filter({ hasText: /Proses dan Unggah/i }).first();
+    return hal.locator(`${DIALOG} button`).filter({ hasText: NAMA_TOMBOL.kirim }).first();
 }
 
 /**
@@ -213,7 +274,7 @@ function tombolKirim(hal) {
 export async function isiForm(hal, tugas, berkasPath, namaBerkas) {
     await bukaForm(hal);
 
-    await hal.setInputFiles('[role=dialog] input[type=file]', berkasPath);
+    await hal.setInputFiles(`${DIALOG} input[type=file]`, berkasPath);
 
     /*
      * Sesudah berkas dipilih, jendelanya berganti jadi pratinjau: kolom
@@ -223,7 +284,12 @@ export async function isiForm(hal, tugas, berkasPath, namaBerkas) {
      * terbaca memang berkas tugas ini.
      */
     const terbaca = await hal.waitForFunction(
-        () => /\d+(?:[.,]\d+)?\s*(?:KB|MB)/i.test(document.querySelector('[role=dialog]')?.innerText || ''),
+        () => {
+            const dlg = [...document.querySelectorAll('[role=dialog]')]
+                .find((d) => d.querySelector('input[type=file]'));
+
+            return /\d+(?:[.,]\d+)?\s*(?:KB|MB)/i.test(dlg?.innerText || '');
+        },
         null,
         { timeout: 20000 },
     ).catch(() => null);
@@ -233,7 +299,7 @@ export async function isiForm(hal, tugas, berkasPath, namaBerkas) {
     // Delapan huruf terakhir: pemotongannya memakan sebagian nama, jadi ekor
     // yang lebih panjang justru tidak pernah cocok.
     const ekor = namaBerkas.slice(-8);
-    const isiJendela = await hal.locator('[role=dialog]').innerText().catch(() => '');
+    const isiJendela = await hal.locator(DIALOG).first().innerText().catch(() => '');
     if (!isiJendela.includes(ekor)) {
         throw new Error(`Berkas yang terbaca cekplagiat.id bukan ${namaBerkas} — dihentikan agar hasil tidak tertukar.`);
     }
@@ -263,7 +329,7 @@ export async function isiForm(hal, tugas, berkasPath, namaBerkas) {
 /**
  * Cari dokumen di daftar /d berdasarkan ekor nama berkasnya.
  *
- * Dipakai dua kali: sesudah menekan "Proses dan Unggah" (situsnya TIDAK selalu
+ * Dipakai dua kali: sesudah menekan "Unggah dan periksa" (situsnya TIDAK selalu
  * pindah halaman — dokumennya cuma muncul di daftar), dan SEBELUM mengunggah,
  * supaya berkas yang sudah pernah dibayar tidak diunggah lagi.
  *
@@ -298,7 +364,7 @@ export async function cariDokumen(hal, namaBerkas) {
 }
 
 /**
- * Tekan "Proses dan Unggah" lalu kembalikan kode dokumennya.
+ * Tekan "Unggah dan periksa" lalu kembalikan kode dokumennya.
  *
  * Sesudah tombolnya ditekan KOIN SUDAH TERPOTONG, jadi kegagalan di sini tidak
  * boleh berujung "unggah lagi": kodenya dikejar sampai ketemu, lewat alamat
@@ -346,7 +412,7 @@ export async function bacaKeadaan(hal, kode) {
 
     const teks = await hal.locator('body').innerText().catch(() => '');
     const persenCocok = teks.match(/(\d{1,3})\s*%\s*\n?\s*Similarity/i);
-    const adaUnduh = await hal.locator('button').filter({ hasText: /^Unduh Hasil/ }).count();
+    const adaUnduh = await hal.locator('button').filter({ hasText: NAMA_TOMBOL.unduh }).count();
 
     return {
         gagal: /GAGAL|DIBATALKAN|REFUND/i.test(teks),
@@ -358,7 +424,7 @@ export async function bacaKeadaan(hal, kode) {
 
 /** Unduh laporan PDF lewat sesi browser yang sama. */
 export async function unduhLaporan(hal) {
-    const tombol = hal.locator('button').filter({ hasText: /^Unduh Hasil/ }).first();
+    const tombol = hal.locator('button').filter({ hasText: NAMA_TOMBOL.unduh }).first();
     if (!(await tombol.count())) return null;
 
     const menunggu = hal.waitForEvent('download', { timeout: 120000 }).catch(() => null);

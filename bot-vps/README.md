@@ -157,8 +157,51 @@ sudo -u bot node /opt/botturnitin/uji-cekplagiat.mjs
 ```
 
 Mengisi form dengan dokumen contoh, mencetak sisa koin dan biayanya, memotret
-jendelanya, lalu berhenti **sebelum** "Proses dan Unggah". Koin tidak terpakai
-dan antrean Phoenix tidak disentuh.
+jendelanya, lalu berhenti **sebelum** tombol bayar. Koin tidak terpakai dan
+antrean Phoenix tidak disentuh.
+
+**Jalankan ini LEBIH DULU setiap kali cekplagiat mencurigakan.** Ia memisahkan
+"sesi habis" dari "situsnya berubah" dalam satu menit, tanpa menebak-nebak.
+
+### Kalau situsnya berubah bentuk (sudah terjadi 27 Des 2026)
+
+cekplagiat.id mendesain ulang dasbornya dan **bot mati total** — setiap tugas
+gagal di `bukaForm`, sementara koin dan sesinya baik-baik saja.
+
+Gejalanya MENIPU dan itu yang paling mahal: `periksaSiap()` tetap melaporkan
+"cekplagiat.id siap, koin 94" karena koinnya memang terbaca, jadi lampu di
+lemon hijau sementara tidak satu pun dokumen bisa dikirim. Jangan percaya
+"siap" — buktikan dengan gladi bersih di atas.
+
+Yang berganti waktu itu, semuanya sekaligus:
+
+| Dulu | Sekarang |
+|---|---|
+| tombol `Periksa Dokumen Baru` | `Periksa dokumen` (huruf kecil) |
+| tombol `Proses dan Unggah (22 Koin)` | `Unggah dan periksa (22 koin)` |
+| tombol `Unduh Hasil` | `Unduh laporan` |
+| `plagiarismCheck` dkk `<button role=switch>` | `<input type=checkbox>` |
+| `reportTier-basic` `<button role=switch>` | `<input type=radio>` |
+| satu `[role=dialog]` di halaman | **dua** — pemilih bahasa juga dialog |
+
+Dua pelajaran yang sudah dipasang di `cekplagiat.mjs`, jangan dicabut:
+
+1. **Nama tombol dicocokkan longgar lewat `NAMA_TOMBOL`, dan nama lama ikut
+   diterima.** Pencocokan sama-persis (`=== 'Periksa Dokumen Baru'`) itulah yang
+   membuat bot mati tanpa suara. Sakelar dicari lewat **id**, bukan lewat jenis
+   elemennya, karena jenisnya sudah pernah berubah sekali.
+2. **Jangan pakai `[role=dialog]` telanjang.** Sejak ada dua dialog,
+   `querySelector('[role=dialog]')` mengambil popup bahasa, dan akibatnya
+   menyesatkan: ukuran berkas yang SUDAH tampil terbaca kosong, lalu bot
+   melapor "Berkas tidak terbaca" padahal berkasnya masuk. Patokannya konstanta
+   `DIALOG` — jendela yang memuat `input[type=file]`.
+
+Yang **belum** dikerjakan dan layak diambil nanti: form barunya punya kolom
+angka `smallSimilarityThresholdWords` ("Abaikan kecocokan di bawah N kata",
+bawaan 8). Dengan kolom itu `excl_match` bisa disetel PERSIS seperti yang
+dibayar pelanggan, bukan diperkirakan. Kalau dipakai, `catatanSaringan()`
+wajib ikut diubah — kalau tidak, catatan yang menempel di hasil pelanggan
+akan berbohong.
 
 ### Kalau koinnya kurang
 
