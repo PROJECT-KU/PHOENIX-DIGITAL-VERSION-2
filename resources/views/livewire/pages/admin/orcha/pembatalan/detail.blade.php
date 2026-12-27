@@ -64,6 +64,16 @@ Detail Pembatalan || lemon
     // Jejak transfer pengembaliannya. Dipisahkan dari $p dengan sengaja:
     // $p adalah perkiraan yang boleh berubah, ini peristiwa yang sudah terjadi.
     $kembali = $pembatalan['pengembalian'] ?? [];
+
+    /*
+     | Dananya DISIMPAN jadi titipan, bukan ditransfer balik.
+     |
+     | Dibaca dari nilai yang dikirim Orcha, bukan disimpulkan dari ada
+     | tidaknya bukti transfer. Menyimpulkannya berarti setiap pengembalian
+     | yang buktinya belum sempat diunggah terbaca sebagai titipan — dan
+     | layar menuliskan "disimpan" untuk uang yang sebenarnya sudah berangkat.
+     */
+    $dititipkan = (bool) ($kembali['disimpan_jadi_titipan'] ?? false);
     $pesanan = $pembatalan['pesanan'] ?? null;
     $rekening = $pembatalan['rekening'] ?? [];
 
@@ -889,13 +899,20 @@ Detail Pembatalan || lemon
                                 <span class="dsb-ikon is-kecil" style="--c: #b45309"><i class="bi bi-cash-stack"></i></span>
                                 <div>
                                     <h2 class="dsb-kartu-judul">Pengembalian Dana</h2>
-                                    <span class="dsb-kartu-sub">Berapa yang benar-benar ditransfer, kapan, dan buktinya.</span>
+                                    <span class="dsb-kartu-sub">{{ $dititipkan
+                                        ? 'Dananya disimpan jadi titipan — tidak ada uang yang berpindah rekening.'
+                                        : 'Berapa yang benar-benar ditransfer, kapan, dan buktinya.' }}</span>
                                 </div>
                             </div>
 
                             @if ($kembali['tercatat'] ?? false)
+                                {{-- Lencananya menyebut MANA dari dua cara yang terjadi.
+                                     "Sudah tercatat" saja membuat admin berikutnya mengira
+                                     uangnya sudah ditransfer, lalu mencari mutasi yang
+                                     memang tidak akan pernah ada. --}}
                                 <span class="pb-lencana-tercatat">
-                                    <i class="bi bi-patch-check-fill"></i> Sudah tercatat
+                                    <i class="bi {{ $dititipkan ? 'bi-piggy-bank-fill' : 'bi-patch-check-fill' }}"></i>
+                                    {{ $dititipkan ? 'Disimpan jadi titipan' : 'Sudah tercatat' }}
                                 </span>
                             @endif
                         </div>
@@ -911,12 +928,12 @@ Detail Pembatalan || lemon
                             @if ($kembali['tercatat'] ?? false)
                                 <div class="pb-jejak">
                                     <div class="pb-jejak-butir">
-                                        <span class="dsb-label">Sudah ditransfer</span>
+                                        <span class="dsb-label">{{ $dititipkan ? 'Disimpan jadi titipan' : 'Sudah ditransfer' }}</span>
                                         <strong class="pb-jejak-angka">{{ $kembali['nominal_teks'] ?? '—' }}</strong>
                                     </div>
 
                                     <div class="pb-jejak-butir">
-                                        <span class="dsb-label">Tanggal transfer</span>
+                                        <span class="dsb-label">{{ $dititipkan ? 'Tanggal dicatat' : 'Tanggal transfer' }}</span>
                                         <strong>{{ $tgl($kembali['pada'] ?? null, 'j F Y') ?? '—' }}</strong>
                                     </div>
 
@@ -926,8 +943,17 @@ Detail Pembatalan || lemon
                                     </div>
 
                                     <div class="pb-jejak-butir">
-                                        <span class="dsb-label">Bukti transfer</span>
-                                        @if ($kembali['bukti'] ?? null)
+                                        <span class="dsb-label">{{ $dititipkan ? 'Di mana uangnya' : 'Bukti transfer' }}</span>
+                                        @if ($dititipkan)
+                                            {{-- Tidak ada bukti transfer untuk ditampilkan, dan
+                                                 tidak akan pernah ada. Yang menggantikannya jalan
+                                                 ke tempat uangnya sekarang berada — tanpa itu
+                                                 admin mencari buktinya sampai menyerah. --}}
+                                            <a href="{{ route('admin.orcha.saldo', ['cari' => $pembatalan['kode_pendaftaran'] ?? '']) }}"
+                                                class="dsb-tombol is-lembut">
+                                                <i class="bi bi-piggy-bank"></i><span>Lihat titipannya</span>
+                                            </a>
+                                        @elseif ($kembali['bukti'] ?? null)
                                             {{-- Dibuka dengan cara yang SAMA seperti bukti bayar di
                                                  kartu di atasnya. Dulu yang ini tautan ke tab baru
                                                  sementara yang itu pratinjau dalam halaman: dua

@@ -311,6 +311,19 @@ class OrchaPembatalanDetail extends Component
      * dikirim. Yang berpindah cuma tempat uangnya tinggal, dan itu peristiwa
      * yang berbeda — menyatukannya berarti laporan "sudah ditransfer" memuat
      * uang yang sebenarnya masih di kas kami.
+     *
+     * DIPERBAIKI 27 Des 2026. Sebelumnya tombol ini menembak /saldo, yaitu
+     * endpoint pencatatan titipan MANUAL — titipannya lahir, tetapi baris
+     * pembatalannya tidak ditandai sama sekali: nominal_dikembalikan tetap
+     * null, tanggalnya null, dan tidak ada tautan di antara keduanya. Dua
+     * akibatnya nyata. Pembatalan yang sudah beres terbaca SELAMANYA sebagai
+     * "belum dikembalikan" dan terus muncul di daftar yang perlu ditindak;
+     * dan menekan tombolnya dua kali melahirkan DUA titipan bernilai penuh
+     * untuk satu pembatalan — uang yang tidak pernah ada, tercatat sebagai
+     * janji kepada pelanggan.
+     *
+     * Sekarang lewat jalur pengembalian yang sama dengan transfer, dengan
+     * cara='saldo'. Orcha yang menautkan keduanya dan menolak yang kedua.
      */
     public function titipkanSaldo(): void
     {
@@ -333,16 +346,28 @@ class OrchaPembatalanDetail extends Component
             return;
         }
 
-        $this->kirimData('/saldo', [
-            'whatsapp' => $this->data['whatsapp'] ?? null,
-            'nama' => $this->data['nama_pemohon'] ?? null,
-            'nominal' => $nominal,
-            'asal_kode' => $this->data['kode_pendaftaran'] ?? null,
-            'alasan' => 'Pengembalian pembatalan '.($this->data['kode_pendaftaran'] ?? '')
-                .' disimpan sebagai titipan.',
-        ], 'Rp '.number_format($nominal, 0, ',', '.').' dititipkan untuk pelanggan ini.');
+        /*
+         | Tanggalnya HARI INI, dan itu bukan pilihan sembarangan: hari inilah
+         | uangnya berpindah jadi titipan. Tanggal transfer tidak ada untuk
+         | diisi — tidak ada transfer yang terjadi.
+         */
+        try {
+            $this->orcha()->kirim("/pembatalan/{$this->pembatalanId}/pengembalian", [
+                'nominal_dikembalikan' => $nominal,
+                'dikembalikan_pada' => now()->toDateString(),
+                'cara' => 'saldo',
+            ]);
 
-        \App\Support\HitunganOrcha::lupakanSemua();
+            \App\Support\HitunganOrcha::lupakanSemua();
+            cache()->forget('orcha.perlu-ditindak');
+
+            // Datanya dibaca ulang oleh render() berikutnya, jadi kartu
+            // pengembalian langsung menampilkan keadaan yang baru.
+            $this->dispatch('order-updated',
+                message: 'Rp '.number_format($nominal, 0, ',', '.').' dititipkan untuk pelanggan ini.');
+        } catch (OrchaTidakTerjangkau $e) {
+            $this->dispatch('toast-error', message: $e->getMessage());
+        }
     }
 
     public function togelRiwayat(): void

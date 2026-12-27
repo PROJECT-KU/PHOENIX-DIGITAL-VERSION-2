@@ -206,7 +206,23 @@ test('tombol titipan saldo HILANG begitu transfernya tercatat', function () {
         ->assertDontSee('Titipkan saldonya');
 });
 
-test('titipan saldo mengirim nominal, nomor, dan kode pesanannya ke Orcha', function () {
+test('titipan saldo lewat jalur pengembalian, supaya pembatalannya ikut ditandai', function () {
+    /*
+     | DIBALIK 28 Desember 2026. Uji ini semula menuntut tombolnya menembak
+     | `/saldo` — endpoint pencatatan titipan MANUAL — dan itu memang yang
+     | dikerjakannya. Titipannya lahir, tetapi baris pembatalannya tidak
+     | ditandai sama sekali: nominal_dikembalikan tetap null, tanggalnya
+     | null, dan tidak ada tautan di antara keduanya.
+     |
+     | Dua akibatnya, keduanya diam. Pembatalan yang sudah beres terbaca
+     | SELAMANYA sebagai "belum dikembalikan" dan terus muncul di daftar yang
+     | perlu ditindak; dan admin yang membukanya lagi melihat tombolnya masih
+     | ada lalu menekannya lagi — DUA titipan bernilai penuh untuk satu
+     | pembatalan, uang yang tidak pernah ada tercatat sebagai janji.
+     |
+     | Sekarang lewat jalur pengembalian yang sama dengan transfer, dengan
+     | cara='saldo'. Orcha yang menautkan keduanya dan menolak yang kedua.
+     */
     psFake(psSebagian());
 
     Livewire::actingAs(psAdmin())
@@ -215,18 +231,23 @@ test('titipan saldo mengirim nominal, nomor, dan kode pesanannya ke Orcha', func
         ->assertDispatched('order-updated');
 
     Http::assertSent(function ($permintaan) {
-        if (! str_contains($permintaan->url(), '/saldo')) {
+        if (! str_contains($permintaan->url(), '/pembatalan/6/pengembalian')) {
             return false;
         }
 
         $data = $permintaan->data();
 
-        expect((int) $data['nominal'])->toBe(2000000)
-            ->and($data['whatsapp'])->toBe('081234567890')
-            ->and($data['asal_kode'])->toBe('OT-1608-FXYK');
+        expect((int) $data['nominal_dikembalikan'])->toBe(2000000)
+            ->and($data['cara'])->toBe('saldo')
+            // Tanggalnya hari ini: hari inilah uangnya berpindah jadi titipan.
+            // Tidak ada tanggal transfer untuk disalin — tidak ada transfer.
+            ->and($data['dikembalikan_pada'])->toBe(now()->toDateString());
 
         return true;
     });
+
+    // Dan TIDAK lewat pencatatan manual, yang tidak menautkan apa pun.
+    Http::assertNotSent(fn ($permintaan) => str_ends_with($permintaan->url(), '/saldo'));
 });
 
 test('titipan saldo DITOLAK selama potongannya belum tersimpan', function () {

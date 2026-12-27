@@ -27,6 +27,21 @@ trait MemanggilOrcha
      */
     private array $kursiTerkiniIngatan = [];
 
+    /*
+     | Pencariannya ikut ke alamat, dengan alasan yang sama persis seperti
+     | saringan status di bawah: layar lain bisa MENAUTKAN langsung ke
+     | barisnya, bukan menyuruh admin mengetik ulang kode yang baru saja
+     | dilihatnya di layar sebelumnya.
+     |
+     | Yang menuntutnya pertama: kartu Pengembalian Dana yang dananya
+     | disimpan jadi titipan. Ia perlu menunjuk "di mana uangnya sekarang",
+     | dan tautan ke daftar titipan tanpa saringan memulangkan seluruh
+     | daftar — admin mencari kodenya sendiri, yang berarti tautannya hanya
+     | menghemat satu klik dari dua belas.
+     |
+     | except: '' supaya "?cari=" tidak menempel di alamat yang belum dicari.
+     */
+    #[\Livewire\Attributes\Url(as: 'cari', except: '')]
     public string $cari = '';
 
     /*
