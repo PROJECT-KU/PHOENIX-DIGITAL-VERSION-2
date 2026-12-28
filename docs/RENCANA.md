@@ -7481,3 +7481,51 @@ baris KEEMPAT — dan itu persis yang sudah terukur menggulir di 1280×720.
   medan alasan wajib TIDAK, dan jumlah pil = jumlah isian. **Dua mutasi
   keduanya MERAH.**
 - `pint` 1087 PASS. Suite **4515 lulus / 7 merah** (`Auth\*`, patokan lama).
+
+---
+
+## Jendela "Kembalikan jadi uang": lebar catatan ikut caranya — 28 Des 2026
+
+> "perbaiki tampilan nya supaya rapi, menarik dan clean. pastikan tidak ada
+> space kosong" — pemilik proyek, atas jendela Kembalikan.
+
+Lubangnya satu, dan **letaknya berpindah mengikuti pilihan "Caranya"**:
+
+| Caranya | Medan | Sebelum | Sesudah |
+|---|---|---|---|
+| Transfer bank | 5 (ganjil) | separuh baris kosong di sebelah "Atas nama" | catatan setengah lebar mengisinya |
+| Tunai | 2 (genap) | — | catatan tetap selebar penuh |
+
+Kalau catatan dipaku selebar penuh, lubangnya di cabang transfer. Kalau dipaku
+setengah lebar, lubangnya pindah ke cabang tunai. Jadi lebarnya ikut caranya —
+`@class(['dsb-medan', 'is-penuh' => $kembali['cara'] !== 'transfer'])`.
+
+`@class`, bukan `@if` di dalam atribut: bentuk `@if` menyisakan spasi ganda di
+nilainya (`class="dsb-medan  is-penuh "`), dan penjaga yang mencocokkan markah
+lalu harus menebak spasinya. Penjaganya memakai `data-medan="catatan"` sebagai
+jangkar, bukan jarak antar-tag — markah Blade menyisipkan baris baru dan
+indentasi yang tidak boleh ikut menentukan hijau-merahnya.
+
+### Terukur
+
+- Probe sel: keenam sel cabang transfer `sisa=0` (102/102, 67/67, 102/102),
+  ketiga sel cabang tunai `sisa=0`. `isiGulir=false` di keduanya.
+- Pratinjau BARU `saldo-kembalikan-tunai` — satu tangkapan saja hanya
+  membuktikan setengahnya, karena lubangnya berpindah cabang.
+- `saldo-kembalikan` + `saldo-kembalikan-tunai` × 390/768/1280 →
+  **6 BERSIH, 0 TIDAK SAH**. PNG dilihat di 1280 untuk keduanya.
+- Penjaga baru: kelas medan catatan WAJIB `dsb-medan` pada transfer dan
+  `dsb-medan is-penuh` pada tunai. **Dua mutasi (dipaku penuh, dipaku
+  setengah) keduanya MERAH.**
+- `pint` 1087 PASS. Suite **4515 lulus / 7 merah** (`Auth\*`, patokan lama;
+  `KopPdfBerulangTest` merah sekali di suite penuh, hijau sendirian).
+
+### Masih terbuka
+
+- **Bank dan Nomor rekening tetap tanpa keterangan.** Keduanya di baris yang
+  sama dan sama-sama tidak punya, jadi tidak ada sel yang lebih pendek
+  daripada tetangganya. Barisnya memang lebih rendah daripada dua baris lain
+  — itu jarak, bukan lubang.
+- **Catatan setengah lebar memotong teks panjang di dalam kotaknya** pada
+  cabang transfer (isinya tidak hilang, bisa digulir dan disunting). Sama
+  dengan yang sudah diterima di medan "Kenapa dititipkan" jendela Betulkan.

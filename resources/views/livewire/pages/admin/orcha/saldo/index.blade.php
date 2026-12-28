@@ -1377,7 +1377,24 @@ Titipan Saldo || lemon
                             </div>
                         @endif
 
-                        <div class="dsb-medan is-penuh">
+                        {{-- Lebarnya IKUT CARANYA, dan itu bukan kepintaran yang
+                             dicari-cari — ia memperbaiki lubang yang berpindah.
+
+                             Pada "Transfer bank" medannya ganjil: nominal, cara,
+                             bank, nomor rekening, atas nama. Catatan selebar
+                             penuh meninggalkan separuh baris kosong di sebelah
+                             "Atas nama"; sebagai setengah lebar ia mengisi
+                             persis lubang itu, dan barisnya jadi tiga rata.
+
+                             Pada "Tunai" medannya genap — nominal dan cara saja.
+                             Di situ catatan setengah lebar yang justru menyisakan
+                             separuh baris kosong, jadi di situ ia selebar penuh.
+                             Lubangnya satu, letaknya yang berpindah. --}}
+                        {{-- @class, bukan @if di dalam atribut: bentuk @if
+                             menyisakan spasi ganda di nilai class-nya
+                             (`class="dsb-medan  is-penuh "`), dan penjaga yang
+                             mencocokkan markah lalu harus menebak spasinya. --}}
+                        <div @class(['dsb-medan', 'is-penuh' => $kembali['cara'] !== 'transfer']) data-medan="catatan">
                             <label class="dsb-label" for="sl-kb-catatan">Catatan</label>
                             <input id="sl-kb-catatan" type="text" wire:model="kembali.catatan"
                                 value="{{ $kembali['catatan'] ?? '' }}"
@@ -1385,7 +1402,7 @@ Titipan Saldo || lemon
                                 placeholder="Diminta lewat WhatsApp 27 Des, tidak jadi berangkat">
                             <div class="ob-ket">
                                 <i class="bi bi-chat-left-text"></i>
-                                <span>Kenapa dikembalikan. Dibaca saat ditanyakan lagi.</span>
+                                <span>Dibaca saat ditanyakan lagi.</span>
                             </div>
                             @error('kembali.catatan')<span class="dsb-galat">{{ $message }}</span>@enderror
                         </div>

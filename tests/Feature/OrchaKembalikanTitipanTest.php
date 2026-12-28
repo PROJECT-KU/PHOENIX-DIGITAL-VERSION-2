@@ -382,4 +382,66 @@ test('tulis pratinjau jendela kembalikan titipan', function () {
     ));
 
     expect(file_exists($dir.'/saldo-kembalikan.html'))->toBeTrue();
+
+    /*
+     | Dan cabang TUNAI, sebagai tangkapan KEDUA. Bukan kelengkapan: lebar
+     | medan "Catatan" ikut caranya, karena jumlah medannya ganjil pada
+     | transfer dan genap pada tunai. Lubangnya satu dan letaknya berpindah,
+     | jadi satu tangkapan saja hanya membuktikan setengahnya.
+     */
+    $tunai = Livewire::actingAs($admin)
+        ->test(OrchaSaldoList::class)
+        ->call('bukaKembalikan', 7)
+        ->set('kembali.cara', 'tunai')
+        ->html();
+
+    expect($tunai)->not->toContain('Nomor rekening');
+
+    $halamanTunai = str_replace(
+        '</body>',
+        oktPotongDiv($tunai, '<div class="ts-modal-back"').oktPotongDiv($tunai, '<div class="ts-modal">').'</body>',
+        $this->actingAs($admin)->get('/admin/orcha/titipan-saldo')->assertOk()->getContent()
+    );
+
+    file_put_contents($dir.'/saldo-kembalikan-tunai.html', str_replace(
+        'http://localhost/',
+        rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
+        $halamanTunai
+    ));
+
+    expect(file_exists($dir.'/saldo-kembalikan-tunai.html'))->toBeTrue();
 })->group('pratinjau');
+
+test('lebar medan catatan ikut caranya, supaya tidak ada sel yang menganga', function () {
+    // Cacat nyata, terukur: pada "Transfer bank" medannya ganjil — nominal,
+    // cara, bank, nomor rekening, atas nama. Catatan selebar penuh
+    // meninggalkan separuh baris kosong di sebelah "Atas nama". Pada "Tunai"
+    // medannya genap, dan di situ catatan setengah lebar yang menyisakan
+    // separuh baris kosong. Lubangnya satu; letaknya yang berpindah.
+    oktPasang([oktBaris()]);
+
+    $k = Livewire::actingAs(oktAdmin())
+        ->test(OrchaSaldoList::class)
+        ->call('bukaKembalikan', 7);
+
+    $kelasCatatan = function (string $html): string {
+        // Penandanya data-medan, bukan jarak antar-tag: markah Blade
+        // menyisipkan baris baru dan indentasi yang tidak boleh ikut
+        // menentukan hijau-merahnya penjaga.
+        expect(preg_match('/<div class="([^"]*)" data-medan="catatan"/', $html, $c))->toBe(1);
+
+        return $c[1];
+    };
+
+    // Transfer: medannya ganjil, jadi catatan SETENGAH lebar mengisi
+    // lubang di sebelah "Atas nama".
+    $transfer = oktPotongDiv($k->html(), '<div class="ts-modal">');
+    expect($transfer)->toContain('Nomor rekening');
+    expect($kelasCatatan($transfer))->toBe('dsb-medan');
+
+    // Tunai: medannya genap, jadi catatan SELEBAR PENUH — kalau tidak,
+    // lubangnya pindah ke sebelah catatan itu sendiri.
+    $tunai = oktPotongDiv($k->set('kembali.cara', 'tunai')->html(), '<div class="ts-modal">');
+    expect($tunai)->not->toContain('Nomor rekening');
+    expect($kelasCatatan($tunai))->toBe('dsb-medan is-penuh');
+});
