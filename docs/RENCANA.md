@@ -6877,3 +6877,107 @@ selalu tuntutan yang sama — `lembar-disposisi-pdf`, halaman 1 tidak menyebut "
 3". Jadi bukan acak merata: ia gagal pada jalankan PERTAMA sesudah suite penuh, lalu hijau.
 Belum ditelusuri sampai sebabnya; dicatat di sini supaya yang berikutnya tidak mengulang
 empat kali jalankan yang sama untuk sampai ke titik ini.
+
+---
+
+## 28 Des 2026 — Titipan bisa DIKEMBALIKAN jadi uang (akhir ketiga sebuah titipan)
+
+Putaran keempat dari "kerjakan semua". Butir #4 dari delapan kekurangan Titipan Saldo.
+
+Sampai hari ini satu baris titipan cuma punya dua akhir: dipakai untuk sebuah pesanan, atau
+dihapus karena salah catat. Pelanggan yang bilang "saya tidak jadi jalan, tolong dikembalikan
+saja" tidak punya jalur sama sekali — dan yang terjadi tanpa jalur itu bukan "admin tidak
+bisa". Ia tetap bisa, lewat jalan yang merusak catatannya: transfer lewat m-banking, lalu
+tekan HAPUS supaya tidak terhitung lagi. Uang keluar dari rekening kantor tanpa satu pun
+baris yang menjelaskannya.
+
+**Orcha** (`63b42d7`) — `POST /saldo/{id}/kembalikan`, lima kolom baru, dan `scopeTersedia()`
+yang kini DUA syarat.
+
+- Uji: `tests/Feature/KembalikanTitipanTest.php` — 10 lulus, 60 assertion.
+- Mutasi: **9 dari 9 MERAH**.
+- Suite penuh Orcha: **2656 lulus, 0 merah**. `pint` PASS. Migrasi sudah dipasang di basis
+  lokal.
+
+**lemon** — tombol "Kembalikan jadi uang" per baris + jendela borangnya, saringan keadaan
+ketiga, dan kolom Keadaan yang membacakan berapa yang kembali dan ke mana.
+
+- Uji: `tests/Feature/OrchaKembalikanTitipanTest.php` — 10 lulus (9 penjaga + penulis
+  pratinjau).
+- Tampilan: 390/768/1280 **tiga BERSIH, 0 TIDAK SAH**, diukur pada versi FINAL.
+- Suite penuh lemon: **4475 lulus, 7 merah — semuanya `Auth\*`** (patokan lama).
+
+### Keputusan yang diambil, supaya tidak diperdebatkan ulang
+
+- **Pengembalian BUKAN penghapusan, dan rutenya sengaja terpisah.** Yang dihapus adalah salah
+  catat — uang yang tidak pernah ada. Yang dikembalikan adalah uang yang benar-benar keluar.
+  Baris yang sudah dikembalikan TIDAK bisa dihapus, alasannya kebalikan dari baris yang sudah
+  dipakai.
+- **`dikembalikan_nominal` berdiri sendiri, dan itu bukan kemubaziran atas `nominal`.** Baris
+  titipan tidak boleh diubah nominalnya; pada pengembalian sebalian barisnya ditutup apa
+  adanya dan sisanya jadi baris baru, jadi kolom ini satu-satunya tempat angka yang sungguh
+  berpindah rekening ada.
+- **Rekening wajib HANYA untuk transfer.** Memaksa admin mengarang nomor rekening untuk uang
+  tunai di loket membuat kolom itu berhenti bisa dipercaya pada baris yang benar-benar
+  transfer — dan kolom yang tidak dipercaya tidak dibaca saat mutasi bank dicocokkan.
+- **SENGAJA tidak dibangun sekarang:** kabar WhatsApp/email ke pelanggan saat titipannya
+  dikembalikan (itu butir #5), dan pengembalian beberapa baris sekaligus.
+
+### Dua cacat yang ditemukan SESUDAH kodenya hijau — keduanya sejenis
+
+Keduanya lolos dari uji yang memeriksa PROPERTI di server, dan keduanya soal Livewire yang
+tidak membubuhkan keadaan isian sendiri di render pertama.
+
+[SEDANG] saldo/index.blade.php — kolom "Yang dikembalikan" terbit KOSONG
+  Munculkan: lihat PNG tangkapan 390px. `assertSet('kembaliNominal', '2.000.000')` HIJAU
+  Terjadi:   `wire:model.blur` tanpa `value`; propertinya benar Rp 2.000.000 sementara admin
+             melihat kolom kosong — lalu mengetik ulang angkanya, yaitu persis peluang salah
+             ketik yang pengisian awal ini hendak hilangkan
+  Seharusnya: `value="{{ $kembaliNominal }}"` eksplisit, seperti pola repo ini di
+             penyewaan/detail.blade.php
+  Rugi:      salah ketik pada angka uang
+  Status:    diperbaiki, dan ditutup penjaga yang memeriksa MARKAHNYA
+
+[RINGAN] saldo/index.blade.php — kotak pilih "Caranya" tidak menandai nilainya
+  Munculkan: `SelectCariOrchaTest` — merah di suite penuh, bukan ketemu dengan mata
+  Terjadi:   dua `<option>` tanpa `@selected`. Tidak terlihat selama bawaannya 'transfer',
+             karena itu pilihan PERTAMA; baru salah saat borangnya digambar ulang (mis.
+             sesudah validasi gagal) dan kotaknya kembali membaca "Transfer bank" untuk
+             pengembalian yang sudah dipilih tunai
+  Seharusnya: `@selected(($kembali['cara'] ?? '') === '…')`
+  Rugi:      baris tunai tercatat seperti transfer
+  Status:    diperbaiki
+
+[RINGAN] saldo/index.blade.php — dua tombol aksi menumpuk ke bawah
+  Munculkan: lihat PNG 1280px. Ketujuh angka tetap NOL
+  Terjadi:   `.sl-kol-aksi` 76px cuma muat satu tombol; tombol kedua membungkus dan barisnya
+             jadi dua kali lebih tinggi daripada tetangganya. `tombolTakSeragam` tidak
+             menangkapnya — tombolnya memang seragam dan tidak bertumpang tindih, ia cuma
+             salah tempat
+  Seharusnya: kolomnya 116px, tabelnya 900px
+  Status:    diperbaiki
+
+### Pelajaran alat baru
+
+44. **Livewire tidak membubuhkan `value` maupun `@selected` sendiri di render pertama.**
+    Properti yang benar + kolom yang kosong adalah bentuk cacat yang LOLOS dari
+    `assertSet()` dan cuma kelihatan di PNG-nya. Setiap isian yang nilainya disiapkan di
+    server wajib menulis `value`/`@selected` eksplisit, dan penjaganya memeriksa MARKAH.
+45. **Merah tambahan di suite penuh lemon BERPINDAH-PINDAH.** Tiga jalankan hari ini:
+    `KopPdfBerulangTest`, lalu `OrchaDashboardTest > ekspor ditolak…` (`assertNothingSent`
+    melihat permintaan dari berkas lain), lalu `lima lembar cetak Orcha…`. Masing-masing
+    HIJAU saat berkasnya dijalankan sendirian. Jadi sebelum menyalahkan perubahan sendiri:
+    jalankan suite penuh TANPA berkas uji yang baru — kalau merahnya pindah ke uji lain,
+    ia bukan dari perubahan itu. Pokok masalahnya belum ditelusuri; dugaan terkuat keadaan
+    `Http::fake`/dompdf yang bocor antar-berkas.
+
+### Masih BELUM dikerjakan dari delapan kekurangan Titipan Saldo
+
+5. Pelanggan tidak pernah dikabari punya titipan (WA/email saat dicatat, dipakai, dikembalikan).
+6. Tidak ada yang menengok titipan mengendap — `/saldo/perhatian`.
+7. Titipan tidak bisa diubah.
+8. Daftar titipan per-baris, bukan per-orang.
+
+Dan: pintu semi-otomatis KETIGA (lencana titipan di daftar pesanan) belum ada. Juga `'refund'`
+di kedua pintu kelebihan bayar masih tidak melahirkan catatan apa pun — sekarang jalurnya
+SUDAH ADA (`/saldo/{id}/kembalikan`), jadi yang tersisa menyambungkannya.

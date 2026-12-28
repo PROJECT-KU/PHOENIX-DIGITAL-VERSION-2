@@ -110,11 +110,18 @@ Titipan Saldo || lemon
            atas, pembatalnya di dalam @media bersama aturan ponsel lainnya.
            Dua idiom untuk satu persoalan yang sama membuat orang berikutnya
            mengira keduanya menangani hal yang berbeda. */
-        .sl-tabel { min-width: 860px; }
+        /* Lebarnya naik 860 -> 900 dan aksinya 76 -> 116 sejak baris yang masih
+           bisa dipakai punya DUA tombol (kembalikan + hapus). Kolom 76px cuma
+           muat satu, jadi yang kedua membungkus ke bawah dan barisnya jadi dua
+           kali lebih tinggi daripada tetangganya — terlihat di PNG 1280 walau
+           ketujuh angka tetap nol, karena tombolnya memang seragam dan tidak
+           bertumpang tindih. Ia cuma salah tempat. */
+        .sl-tabel { min-width: 900px; }
         .sl-kol-pelanggan { width: 210px; }
         .sl-kol-nominal { width: 150px; }
         .sl-kol-keadaan { width: 200px; }
-        .sl-kol-aksi { width: 76px; }
+        .sl-kol-aksi { width: 116px; }
+        .sl-kol-aksi, .sl-tabel tbody td:last-child { white-space: nowrap; }
         /* Penanda "tidak ada tindakan" dipusatkan pada kolomnya, sejajar
            dengan tombol tong sampah di baris lain. Rata kiri, ia duduk
            sendirian di tepi dan terbaca seperti sisa potongan. */
@@ -290,6 +297,13 @@ Titipan Saldo || lemon
                                          gambarnya. Dijaga SelectCariOrchaTest. --}}
                                     <option value="tersedia" @selected($keadaan === 'tersedia')>Masih bisa dipakai</option>
                                     <option value="terpakai" @selected($keadaan === 'terpakai')>Sudah terpakai</option>
+                                    {{-- Keadaan KETIGA, dan ia tidak bisa diturunkan dari dua
+                                         yang lain: titipan yang dikembalikan jadi uang bukan
+                                         "terpakai" (tidak ada pesanan yang memakainya) dan bukan
+                                         "bisa dipakai" (uangnya sudah keluar dari rekening).
+                                         Tanpa pilihan ini barisnya tidak bisa ditemukan sama
+                                         sekali kecuali dengan memilih Semuanya. --}}
+                                    <option value="dikembalikan" @selected($keadaan === 'dikembalikan')>Sudah dikembalikan</option>
                                     <option value="semua" @selected($keadaan === 'semua')>Semuanya</option>
                                 </select>
                             </div>
@@ -386,6 +400,19 @@ Titipan Saldo || lemon
                                                             · {{ $tglSl($baris['terpakai_pada']) }}
                                                         @endif
                                                     </span>
+                                                @elseif ($baris['dikembalikan'] ?? false)
+                                                    {{-- Dibacakan nominal YANG KEMBALI, bukan nominal
+                                                         barisnya. Pada pengembalian sebagian keduanya
+                                                         berbeda, dan yang dicocokkan dengan mutasi bank
+                                                         adalah angka yang kembali. --}}
+                                                    <span class="dsb-lencana is-biru">Dikembalikan</span>
+                                                    <span class="dsb-tabel-meta">
+                                                        {{ $baris['dikembalikan_nominal_teks'] ?: '—' }}
+                                                        @if ($tglSl($baris['dikembalikan_pada'] ?? null))
+                                                            · {{ $tglSl($baris['dikembalikan_pada']) }}
+                                                        @endif
+                                                    </span>
+                                                    <span class="dsb-tabel-meta">{{ $baris['dikembalikan_ke'] ?: '—' }}</span>
                                                 @else
                                                     <span class="dsb-lencana is-hijau">Bisa dipakai</span>
                                                     <span class="dsb-tabel-meta">
@@ -411,6 +438,14 @@ Titipan Saldo || lemon
                                                          yang tidak ada cuma tampilannya. Ketahuan dengan
                                                          melihat PNG-nya, bukan dari angkanya. --}}
                                                     <span class="dsb-tabel-meta sl-tanpa-aksi">—</span>
+                                                @elseif ($baris['dikembalikan'] ?? false)
+                                                    {{-- Tidak ada tombol hapus di sini, dan alasannya
+                                                         KEBALIKAN dari baris yang sudah terpakai: di
+                                                         situ uangnya jadi pembayaran, di sini uangnya
+                                                         BENAR-BENAR keluar dari rekening kantor.
+                                                         Barisnya satu-satunya yang menjelaskan transfer
+                                                         keluar itu saat mutasi bank dicocokkan. --}}
+                                                    <span class="dsb-tabel-meta sl-tanpa-aksi">—</span>
                                                 @else
                                                     {{-- Konfirmasi memakai bentuk yang sama dengan halaman
                                                          Orcha lain (.pcek-konfirmasi): dua bentuk dialog
@@ -419,6 +454,21 @@ Titipan Saldo || lemon
                                                          yang dihapus dan berapa nominalnya — "Apakah Anda
                                                          yakin?" membuat orang menekan Ya untuk baris yang
                                                          salah. --}}
+                                                    {{-- Mengembalikan BUKAN menghapus, dan tombolnya
+                                                         sengaja berdiri sendiri di sebelah tombol hapus.
+                                                         Sebelum tombol ini ada, yang dikerjakan admin
+                                                         untuk pelanggan yang minta uangnya balik adalah
+                                                         transfer lewat m-banking lalu menekan HAPUS —
+                                                         dan hilanglah satu-satunya baris yang
+                                                         menjelaskan uang keluar itu. Warnanya bukan
+                                                         bahaya: ini mencatat, bukan merusak. --}}
+                                                    <button type="button" class="dsb-tabel-btn"
+                                                        wire:click="bukaKembalikan({{ $baris['id'] }})"
+                                                        title="Kembalikan jadi uang"
+                                                        aria-label="Kembalikan titipan {{ $baris['nominal_teks'] }} jadi uang">
+                                                        <i class="bi bi-arrow-counterclockwise"></i>
+                                                    </button>
+
                                                     <button type="button"
                                                         class="dsb-tabel-btn is-bahaya pcek-konfirmasi"
                                                         data-action="hapus" data-arg="{{ $baris['id'] }}"
@@ -560,6 +610,166 @@ Titipan Saldo || lemon
                                 <i class="bi bi-check-lg"></i> Catat titipan
                             </span>
                             <span wire:loading wire:target="simpan">
+                                <span class="dsb-putar is-kecil" role="status" aria-hidden="true"></span>Menyimpan…
+                            </span>
+                        </button>
+                    </span>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- ================== JENDELA KEMBALIKAN JADI UANG ==================
+
+         Yang dicatat di sini uang yang SUDAH berpindah, bukan perintah untuk
+         memindahkannya. Orcha tidak mentransfer apa pun; admin yang
+         melakukannya lewat m-banking, lalu mencatatnya di sini. Karena itu
+         borangnya menanyakan KE MANA, bukan menawarkan tombol "transfer
+         sekarang" yang tidak akan pernah bisa ditepati. --}}
+    @if ($kembaliId !== null)
+        <div class="ts-modal-back" wire:click="tutupKembalikan"></div>
+        <div class="ts-modal">
+            <div class="ts-modal-card dsb" role="dialog" aria-modal="true" aria-label="Kembalikan titipan"
+                x-on:keydown.escape.window="$wire.tutupKembalikan()">
+                <div class="dsb-jendela-kepala">
+                    <span class="dsb-ikon is-kecil" style="--c: #0284c7">
+                        <i class="bi bi-arrow-counterclockwise"></i>
+                    </span>
+                    <span class="dsb-jendela-teks">
+                        <h5 class="dsb-jendela-judul">
+                            Kembalikan {{ $kembaliBaris['nominal_teks'] ?? '' }}
+                        </h5>
+                        <span class="dsb-kartu-sub">
+                            Titipan {{ $kembaliBaris['nama'] ?: ($kembaliBaris['whatsapp'] ?? '') }}
+                            dari {{ $kembaliBaris['asal_kode'] ?? '—' }}.
+                        </span>
+                    </span>
+
+                    <button type="button" class="dsb-jendela-tutup" wire:click="tutupKembalikan"
+                        title="Tutup" aria-label="Tutup">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+
+                <div class="dsb-jendela-isi">
+                    <div class="sl-jendela-medan">
+                        <div class="dsb-medan">
+                            <label class="dsb-label" for="sl-kb-nominal">
+                                Yang dikembalikan <span class="dsb-wajib">*</span>
+                            </label>
+                            <div class="orcha-rupiah">
+                                {{-- `value` DITULIS, dan itu bukan kemubaziran atas
+                                     wire:model: Livewire tidak membubuhkan value sendiri di
+                                     render pertama, jadi kolom yang nilainya sudah disiapkan
+                                     di server tetap terbit KOSONG di layar. Properti yang
+                                     benar + kolom yang kosong adalah bentuk cacat yang lolos
+                                     dari assertSet() dan cuma kelihatan di PNG-nya. --}}
+                                <input id="sl-kb-nominal" type="text" inputmode="numeric"
+                                    wire:model.blur="kembaliNominal"
+                                    value="{{ $kembaliNominal }}"
+                                    class="dsb-isian @error('kembaliNominal') is-galat @enderror">
+                            </div>
+                            {{-- Boleh kurang dari isinya. Kalau kurang, sisanya TETAP
+                                 jadi titipan sebagai baris baru — bukan hangus. --}}
+                            <span class="dsb-label-ket">
+                                Boleh sebagian. Sisanya tetap jadi titipan.
+                            </span>
+                            @error('kembaliNominal')<span class="dsb-galat">{{ $message }}</span>@enderror
+                        </div>
+
+                        <div class="dsb-medan">
+                            <label class="dsb-label" for="sl-kb-cara">
+                                Caranya <span class="dsb-wajib">*</span>
+                            </label>
+                            {{-- @selected DITULIS, sama alasannya dengan `value` di
+                                 kolom isian di atas: Livewire tidak menandai pilihan
+                                 sendiri di render pertama. Bawaannya memang 'transfer'
+                                 dan itu pilihan PERTAMA, jadi cacatnya tidak terlihat
+                                 sampai borangnya digambar ulang — misalnya sesudah
+                                 validasi gagal — dan kotaknya kembali membaca "Transfer
+                                 bank" untuk pengembalian yang sudah dipilih tunai.
+                                 SelectCariOrchaTest yang menangkapnya. --}}
+                            <select id="sl-kb-cara" wire:model.live="kembali.cara" class="dsb-isian">
+                                <option value="transfer" @selected(($kembali['cara'] ?? '') === 'transfer')>Transfer bank</option>
+                                <option value="tunai" @selected(($kembali['cara'] ?? '') === 'tunai')>Tunai, diserahkan langsung</option>
+                            </select>
+                            @error('kembali.cara')<span class="dsb-galat">{{ $message }}</span>@enderror
+                        </div>
+
+                        {{-- Bintang wajibnya IKUT SYARATNYA, tidak berdiri terus.
+                             Bintang pada medan yang sebenarnya boleh kosong membuat
+                             orang berhenti memercayai bintangnya — lalu melewatkan
+                             yang sungguh wajib. --}}
+                        @if ($kembali['cara'] === 'transfer')
+                            <div class="dsb-medan">
+                                <label class="dsb-label" for="sl-kb-bank">
+                                    Bank <span class="dsb-wajib">*</span>
+                                </label>
+                                <input id="sl-kb-bank" type="text" wire:model="kembali.bank"
+                                    value="{{ $kembali['bank'] ?? '' }}"
+                                    class="dsb-isian @error('kembali.bank') is-galat @enderror"
+                                    placeholder="BCA">
+                                @error('kembali.bank')<span class="dsb-galat">{{ $message }}</span>@enderror
+                            </div>
+
+                            <div class="dsb-medan">
+                                <label class="dsb-label" for="sl-kb-rek">
+                                    Nomor rekening <span class="dsb-wajib">*</span>
+                                </label>
+                                <input id="sl-kb-rek" type="text" inputmode="numeric"
+                                    wire:model="kembali.nomor_rekening"
+                                    value="{{ $kembali['nomor_rekening'] ?? '' }}"
+                                    class="dsb-isian @error('kembali.nomor_rekening') is-galat @enderror"
+                                    placeholder="1234567890">
+                                @error('kembali.nomor_rekening')<span class="dsb-galat">{{ $message }}</span>@enderror
+                            </div>
+
+                            <div class="dsb-medan">
+                                <label class="dsb-label" for="sl-kb-an">
+                                    Atas nama <span class="dsb-wajib">*</span>
+                                </label>
+                                <input id="sl-kb-an" type="text" wire:model="kembali.atas_nama"
+                                    value="{{ $kembali['atas_nama'] ?? '' }}"
+                                    class="dsb-isian @error('kembali.atas_nama') is-galat @enderror"
+                                    placeholder="Eva Rahmawati">
+                                {{-- Rekening penerima sering bukan atas nama pemesannya
+                                     — suami, anak, bendahara rombongan. Diisi awal dengan
+                                     nama pemesan karena itu yang paling sering benar,
+                                     dan yang berbeda tinggal diperbaiki. --}}
+                                <span class="dsb-label-ket">Sesuai buku tabungan penerimanya.</span>
+                                @error('kembali.atas_nama')<span class="dsb-galat">{{ $message }}</span>@enderror
+                            </div>
+                        @endif
+
+                        <div class="dsb-medan is-penuh">
+                            <label class="dsb-label" for="sl-kb-catatan">Catatan</label>
+                            <input id="sl-kb-catatan" type="text" wire:model="kembali.catatan"
+                                value="{{ $kembali['catatan'] ?? '' }}"
+                                class="dsb-isian @error('kembali.catatan') is-galat @enderror"
+                                placeholder="Diminta lewat WhatsApp 27 Des, tidak jadi berangkat">
+                            <span class="dsb-label-ket">Kenapa dikembalikan. Dibaca saat ditanyakan lagi.</span>
+                            @error('kembali.catatan')<span class="dsb-galat">{{ $message }}</span>@enderror
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dsb-jendela-kaki">
+                    <span class="dsb-jendela-kaki-ket">
+                        <i class="bi bi-info-circle"></i>
+                        Catat SESUDAH uangnya benar-benar ditransfer. Orcha tidak mengirim uang.
+                    </span>
+
+                    <span class="dsb-jendela-aksi">
+                        <button type="button" wire:click="tutupKembalikan" class="dsb-tombol is-lembut">
+                            Batal
+                        </button>
+
+                        <button type="button" wire:click="kembalikan" wire:loading.attr="disabled"
+                            wire:target="kembalikan" class="dsb-tombol is-utama">
+                            <span wire:loading.remove wire:target="kembalikan">
+                                <i class="bi bi-check-lg"></i> Catat pengembalian
+                            </span>
+                            <span wire:loading wire:target="kembalikan">
                                 <span class="dsb-putar is-kecil" role="status" aria-hidden="true"></span>Menyimpan…
                             </span>
                         </button>

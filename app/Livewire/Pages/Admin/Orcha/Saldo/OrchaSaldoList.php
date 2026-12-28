@@ -50,6 +50,9 @@ class OrchaSaldoList extends Component
 
     public bool $tambah = false;
 
+    /** Baris yang sedang tampil, diisi ulang tiap render. */
+    public array $barisTerakhir = [];
+
     /** @var array<string, string> */
     public array $isian = ['whatsapp' => '', 'nama' => '', 'asal_kode' => '', 'alasan' => ''];
 
@@ -131,6 +134,146 @@ class OrchaSaldoList extends Component
         $this->hapusData('/saldo/'.$id, 'Titipan dihapus.');
     }
 
+    /*
+     |--------------------------------------------------------------------
+     | Mengembalikan titipan jadi uang
+     |--------------------------------------------------------------------
+     |
+     | Akhir KETIGA sebuah titipan, dan satu-satunya yang sampai 28 Desember
+     | 2026 tidak punya tombol: pelanggan yang tidak jadi jalan dan minta
+     | uangnya balik. Yang dikerjakan admin tanpa tombol ini adalah transfer
+     | lewat m-banking lalu menekan tombol HAPUS — dan hilanglah satu-satunya
+     | baris yang menjelaskan uang keluar itu saat mutasi bank dicocokkan.
+     |
+     | Yang dicatat di sini uang yang SUDAH berpindah, bukan perintah untuk
+     | memindahkannya. Karena itu borangnya menanyakan ke mana, bukan
+     | menawarkan tombol "transfer sekarang".
+     */
+
+    public ?int $kembaliId = null;
+
+    /** @var array<string, string> */
+    public array $kembali = [
+        'cara' => 'transfer', 'bank' => '', 'nomor_rekening' => '',
+        'atas_nama' => '', 'catatan' => '',
+    ];
+
+    public string $kembaliNominal = '';
+
+    /** Baris yang sedang dikembalikan, untuk dibacakan di borangnya. */
+    public array $kembaliBaris = [];
+
+    public function updatedKembaliNominal(): void
+    {
+        $this->kembaliNominal = trim($this->kembaliNominal) === ''
+            ? ''
+            : number_format($this->angkaDari($this->kembaliNominal), 0, ',', '.');
+    }
+
+    public function bukaKembalikan(int $id): void
+    {
+        $baris = collect($this->barisTerakhir)->firstWhere('id', $id);
+
+        if ($baris === null) {
+            $this->dispatch('toast-error', message: 'Barisnya tidak ketemu. Muat ulang halamannya.');
+
+            return;
+        }
+
+        $this->kembaliId = $id;
+        $this->kembaliBaris = $baris;
+
+        /*
+         | Nominalnya DIISI PENUH lebih dulu, bukan dibiarkan kosong.
+         |
+         | Sembilan dari sepuluh pengembalian mengembalikan seluruhnya, dan
+         | kolom kosong pada angka uang memaksa admin mengetik ulang angka
+         | yang sudah terbaca di barisnya — setiap pengetikan ulang angka uang
+         | adalah peluang salah ketik yang tidak perlu ada.
+         */
+        $this->kembaliNominal = number_format((int) ($baris['nominal'] ?? 0), 0, ',', '.');
+
+        $this->kembali = [
+            'cara' => 'transfer', 'bank' => '', 'nomor_rekening' => '',
+            // Nama pemiliknya sudah diketahui; atas nama rekening SERING sama,
+            // dan yang berbeda tinggal diperbaiki — lebih sedikit ketikan
+            // daripada mengisi dari kosong.
+            'atas_nama' => (string) ($baris['nama'] ?? ''),
+            'catatan' => '',
+        ];
+
+        $this->resetValidation();
+    }
+
+    public function tutupKembalikan(): void
+    {
+        $this->kembaliId = null;
+        $this->kembaliBaris = [];
+        $this->resetValidation();
+    }
+
+    public function kembalikan(): void
+    {
+        if ($this->kembaliId === null) {
+            return;
+        }
+
+        $this->validate([
+            'kembali.cara' => ['required', 'in:transfer,tunai'],
+            // Wajib BERSYARAT, dan bintang wajibnya di layar ikut syaratnya.
+            // Memaksa nomor rekening untuk uang tunai di loket membuat
+            // kolomnya berhenti bisa dipercaya pada baris yang benar-benar
+            // transfer.
+            'kembali.bank' => ['required_if:kembali.cara,transfer', 'nullable', 'string', 'max:60'],
+            'kembali.nomor_rekening' => ['required_if:kembali.cara,transfer', 'nullable', 'string', 'max:40'],
+            'kembali.atas_nama' => ['required_if:kembali.cara,transfer', 'nullable', 'string', 'max:120'],
+            'kembali.catatan' => ['nullable', 'string', 'max:191'],
+        ], [], [
+            'kembali.cara' => 'cara pengembalian',
+            'kembali.bank' => 'nama bank',
+            'kembali.nomor_rekening' => 'nomor rekening',
+            'kembali.atas_nama' => 'atas nama',
+        ]);
+
+        $angka = $this->angkaDari($this->kembaliNominal);
+        $isiBaris = (int) ($this->kembaliBaris['nominal'] ?? 0);
+
+        if ($angka < 1000) {
+            $this->addError('kembaliNominal', 'Sebutkan berapa yang dikembalikan, minimal Rp 1.000.');
+
+            return;
+        }
+
+        /*
+         | Dipagari di layar JUGA, bukan hanya di Orcha — dan itu bukan
+         | penggandaan yang sia-sia: tanpa pagar ini admin menunggu satu
+         | perjalanan ke server untuk mengetahui angka yang sudah terbaca di
+         | barisnya sendiri. Yang MENENTUKAN tetap pagar di Orcha; muatan
+         | Livewire bisa dikirim tanpa pernah melewati borang ini.
+         */
+        if ($isiBaris > 0 && $angka > $isiBaris) {
+            $this->addError('kembaliNominal',
+                'Titipan ini cuma Rp '.number_format($isiBaris, 0, ',', '.')
+                .' — yang dikembalikan jangan lebih dari itu.');
+
+            return;
+        }
+
+        $terkirim = $this->kirimData('/saldo/'.$this->kembaliId.'/kembalikan', [
+            'nominal' => $angka,
+            'cara' => $this->kembali['cara'],
+            'bank' => $this->kembali['cara'] === 'transfer' ? $this->kembali['bank'] : null,
+            'nomor_rekening' => $this->kembali['cara'] === 'transfer' ? $this->kembali['nomor_rekening'] : null,
+            'atas_nama' => $this->kembali['cara'] === 'transfer' ? $this->kembali['atas_nama'] : null,
+            'catatan' => $this->kembali['catatan'] ?: null,
+        ], 'Pengembalian Rp '.number_format($angka, 0, ',', '.').' dicatat.');
+
+        if ($terkirim) {
+            $this->tutupKembalikan();
+            $this->halaman = 1;
+        }
+    }
+
     public function render()
     {
         $parameter = $this->parameterDaftar(['keadaan' => $this->keadaan]);
@@ -139,6 +282,17 @@ class OrchaSaldoList extends Component
         unset($parameter['status']);
 
         $hasil = $this->muat('/saldo', $parameter);
+
+        /*
+         | Barisnya disimpan supaya tombol "Kembalikan" tahu isi barisnya
+         | tanpa menembak Orcha lagi. Dibaca dari sini, bukan dikirim lewat
+         | atribut data di tombolnya: angka yang datang dari markah bisa
+         | disunting di peramban, dan ini angka uang.
+         */
+        $this->barisTerakhir = array_values(array_filter(
+            $hasil['data'] ?? [],
+            fn ($b) => is_array($b) && isset($b['id']),
+        ));
 
         return view('livewire.pages.admin.orcha.saldo.index', [
             'daftar' => $hasil['data'] ?? [],
