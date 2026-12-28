@@ -248,6 +248,24 @@ Sewa Kendaraan Masuk || lemon
         .sw-sisa { color: #b45309; }
         .sw-belum { color: #94a3b8; }
 
+        /* Titipan pemesan, di kolom PENYEWA bersama keterangan baris lainnya.
+
+           Bukan di kolom Keadaan (164px, sudah dipenuhi kotak pilih status)
+           dan bukan di kolom Tagihan (127px) walau ini angka uang: terukur,
+           127px memecah "Titipan Rp 1.500.000 — menunggu dikembalikan" jadi
+           EMPAT baris dan barisnya ikut menjulur. Yang dijelaskannya memang
+           ORANGNYA — titipan menempel pada nomor WhatsApp, bukan pada
+           pesanan — jadi tempatnya memang di sebelah namanya. */
+        .sw-titipan {
+            display: block; margin-top: 3px; font-size: .74rem; font-weight: 700;
+            color: #0f766e;
+        }
+        .sw-titipan i.bi { margin-right: 3px; font-size: .9em; }
+        /* Yang sudah dijanjikan kembali: warnanya bergeser, dan kalimatnya
+           ikut. Uang yang sudah punya tujuan lain tidak boleh terbaca sebagai
+           potongan yang tinggal dipakai. */
+        .sw-titipan.is-janji { color: #9a3412; }
+
         /* Penanda "tidak ada tombol" pada baris batal. Sel yang dibiarkan
            hampa terbaca sebagai data yang belum terisi. */
         .sw-takada { color: #cbd5e1; font-weight: 700; }
@@ -1041,6 +1059,37 @@ Sewa Kendaraan Masuk || lemon
                                                                 <span class="dsb-tabel-samar sw-salin-vendor"><i class="bi bi-building-exclamation"></i>Vendor belum dicarikan</span>
                                                             @endif
                                                             <span class="dsb-tabel-samar sw-salin-dipakai"><i class="bi bi-calendar-event"></i>{{ $tgl($baris['tanggal_mulai']) ?: '—' }} → {{ $tgl($baris['tanggal_selesai']) ?: '—' }}</span>
+
+                                                            {{-- Titipan pemesan — pintu semi-otomatis ketiga.
+
+                                                                 Tombol "Pakai titipan" sudah berdiri di halaman
+                                                                 detail; yang belum ada adalah cara mengetahui
+                                                                 pesanan MANA yang perlu dibuka. Tanpa penanda ini
+                                                                 jawabannya "buka semuanya satu per satu", yang
+                                                                 berarti tidak ada yang melakukannya — dan pelanggan
+                                                                 menyetor ulang penuh sementara titipannya
+                                                                 menggantung.
+
+                                                                 DI KOLOM PENYEWA, bukan di kolom Tagihan, walau ini
+                                                                 angka uang. Terukur: kolom Tagihan 127px memecah
+                                                                 "Titipan Rp 1.500.000 — menunggu dikembalikan" jadi
+                                                                 EMPAT baris dan barisnya ikut menjulur. Kolom ini
+                                                                 sudah memuat baris-baris keterangan sepanjang
+                                                                 "Vendor belum dicarikan" dalam satu baris, dan yang
+                                                                 dijelaskan penanda ini memang ORANGNYA — titipan
+                                                                 menempel pada nomor WhatsApp, bukan pada pesanan.
+
+                                                                 Pesanan BATAL tidak menyebutnya: tidak ada yang akan
+                                                                 dibayar dari titipan itu. --}}
+                                                            @if ((int) ($baris['titipan']['nominal'] ?? 0) > 0 && ($baris['status'] ?? '') !== 'batal')
+                                                                @if ($baris['titipan']['minta_kembali'] ?? false)
+                                                                    <span class="sw-titipan is-janji"
+                                                                        title="Pemesan punya titipan {{ $baris['titipan']['nominal_teks'] }}, tetapi sudah minta uangnya dikembalikan. Tanyakan dulu sebelum dipakai untuk pesanan ini."><i class="bi bi-piggy-bank-fill"></i>{{ 'Titipan '.$baris['titipan']['nominal_teks'] }} — menunggu dikembalikan</span>
+                                                                @else
+                                                                    <span class="sw-titipan"
+                                                                        title="Pemesan punya titipan {{ $baris['titipan']['nominal_teks'] }} dari {{ (int) $baris['titipan']['jumlah'] }} setoran. Buka pesanannya, lalu pakai tombol Pakai titipan di kartu uangnya."><i class="bi bi-piggy-bank-fill"></i>{{ 'Titipan '.$baris['titipan']['nominal_teks'] }}</span>
+                                                                @endif
+                                                            @endif
                                                         </span>
                                                     </span>
                                                 </a>
@@ -1149,6 +1198,7 @@ Sewa Kendaraan Masuk || lemon
                                                         <span class="sw-belum">Belum dibayar</span>
                                                     @endif
                                                 @endif
+
                                             </td>
 
                                             <td class="k-keadaan" data-judul="Status">

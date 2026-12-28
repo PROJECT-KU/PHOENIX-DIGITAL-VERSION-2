@@ -936,6 +936,43 @@ Pendaftaran Trip || lemon
                                                         </span>
                                                     @endif
                                                 @endif
+
+                                                {{-- ===== Titipan pemesan =====
+
+                                                     Pintu semi-otomatis ketiga. Tombol "Pakai titipan"
+                                                     sudah berdiri di halaman detail, dan itu
+                                                     menyelesaikan separuh persoalan: ia bekerja untuk
+                                                     admin yang SUDAH membuka pesanan yang tepat. Yang
+                                                     tidak diselesaikannya adalah bagaimana admin tahu
+                                                     pesanan mana yang perlu dibuka — tanpa lencana ini
+                                                     jawabannya "buka semuanya satu per satu", yang
+                                                     berarti tidak ada yang melakukannya.
+
+                                                     Warnanya sama dengan tombol yang dituju di halaman
+                                                     detail (#0f766e). Lencana dan tombol yang berbeda
+                                                     warna untuk satu hal yang sama membuat orang
+                                                     mencari tombol yang tidak ada.
+
+                                                     Yang punya janji pengembalian diberi kalimat yang
+                                                     BERBEDA, bukan cuma warna: menawarkan "pakai saja"
+                                                     atas uang yang sudah dijanjikan balik berarti
+                                                     memakai uang yang sudah punya tujuan lain, dan
+                                                     yang mengetahuinya belakangan pelanggannya. --}}
+                                                @if ((int) ($baris['titipan']['nominal'] ?? 0) > 0)
+                                                    @if ($baris['titipan']['minta_kembali'] ?? false)
+                                                        <span class="dsb-lencana pd-lencana-titipan" style="--c: #9a3412"
+                                                            title="Pemesan ini punya titipan {{ $baris['titipan']['nominal_teks'] }}, tetapi sudah minta uangnya dikembalikan. Tanyakan dulu sebelum dipakai untuk pesanan ini.">
+                                                            <i class="bi bi-piggy-bank-fill"></i>
+                                                            {{ 'titipan '.$baris['titipan']['nominal_teks'] }} — menunggu dikembalikan
+                                                        </span>
+                                                    @else
+                                                        <span class="dsb-lencana pd-lencana-titipan" style="--c: #0f766e"
+                                                            title="Pemesan ini punya titipan {{ $baris['titipan']['nominal_teks'] }} dari {{ (int) $baris['titipan']['jumlah'] }} setoran. Buka pesanannya, lalu pakai tombol Pakai titipan di kartu uangnya.">
+                                                            <i class="bi bi-piggy-bank-fill"></i>
+                                                            {{ 'punya titipan '.$baris['titipan']['nominal_teks'] }}
+                                                        </span>
+                                                    @endif
+                                                @endif
                                             </span>
                                         </td>
 
@@ -1100,6 +1137,24 @@ Pendaftaran Trip || lemon
            dipakai — lencana yang perlu dibaca sambil lalu justru yang paling
            tidak boleh samar. */
         .pd-jenis { align-self: flex-start; margin-bottom: 3px; }
+
+        /* Lencana titipan: satu-satunya lencana di layar ini yang BOLEH
+           membungkus.
+
+           Terukur, bukan diduga: bentuk panjangnya ("titipan Rp 1.500.000 —
+           menunggu dikembalikan") selebar 314px, dan .dsb-lencana bawaannya
+           nowrap. Satu lencana itu sendirian mendorong lebar tabel ke 1040px
+           melawan pembungkus 878px — kolom paling kanan jadi di luar
+           pandangan, dan ketujuh angka tetap melaporkan BERSIH karena
+           gulirnya terjadi DI DALAM .dsb-tabel-bungkus.
+
+           Yang dipotong bukan kalimatnya: "menunggu dikembalikan" adalah
+           bagian yang menahan admin memakai uang yang sudah punya tujuan
+           lain. Yang diubah cuma izinnya membungkus. */
+        .pd-lencana-titipan {
+            white-space: normal; max-width: 196px; text-align: left; line-height: 1.35;
+        }
+        .pd-lencana-titipan i.bi { flex-shrink: 0; }
 
         .pd-catatan {
             display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px;

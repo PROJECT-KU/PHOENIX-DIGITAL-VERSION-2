@@ -7270,3 +7270,75 @@ pembungkus, dan itulah yang diperbaiki.
   baru dipanggil di halaman detail).
 - Daftar per ORANG belum membawa penanda `minta_kembali`. Yang membuka tampilan itu tidak
   bisa tahu siapa yang menunggu uangnya — pitanya menutupi sebagian, tapi tidak seluruhnya.
+
+---
+
+## 28 Des 2026 — pintu semi-otomatis KETIGA: lencana titipan di daftar pesanan
+
+Yang terakhir dari tiga. Dengan ini ketiga pintu yang didaftar pada 27 Desember sudah
+berdiri, dan delapan kekurangan Titipan Saldo sudah selesai semuanya.
+
+Tombol "Pakai titipan" berdiri di halaman detail sejak 27 Desember, dan itu menyelesaikan
+SEPARUH persoalan: ia bekerja untuk admin yang sudah membuka pesanan yang tepat. Yang tidak
+diselesaikannya adalah bagaimana admin tahu pesanan mana yang perlu dibuka — tanpa penanda di
+daftar, jawabannya "buka semuanya satu per satu", yang berarti tidak ada yang melakukannya.
+
+`GET /pendaftaran` dan `GET /penyewaan` kini membawa `titipan` di tiap baris: nominal, jumlah
+setoran, dan apakah ada janji pengembalian.
+
+Dua keputusan di sisi Orcha:
+
+- **BUKAN `ringkas()` per baris.** `ringkas()` menghitung `TagihanPesanan`, dan tagihan satu
+  pesanan menyentuh basis data sendiri — dua puluh baris berarti dua puluh kali, di layar yang
+  paling sering dibuka sepanjang hari. `PakaiSaldo::perNomor()` mengelompokkan satu kueri untuk
+  seluruh halaman, dan ujinya **MENGHITUNG kueri sungguhan**: satu, bukan dua belas.
+- **Angkanya memang bukan angka yang sama.** "Bisa dipakai hari ini" hanya ada artinya di satu
+  pesanan tertentu; yang perlu dilihat dari daftar adalah "orang ini punya titipan" —
+  pertanyaan yang jawabannya tidak bergantung pada pesanan mana pun.
+
+- Uji: `TitipanDiDaftarPesananTest` (Orcha) 8 lulus, mutasi **6 dari 6 MERAH**;
+  `OrchaTitipanDiDaftarTest` (lemon) 6 lulus + dua penulis pratinjau.
+- Orcha: **2703 lulus, 0 merah**. lemon: **4510 lulus, 7 merah (`Auth\*`)**. `pint` PASS.
+- Tampilan `daftar-titipan-trip` & `daftar-titipan-sewa` 390/768/1280 → **enam BERSIH**.
+
+### Dua cacat tampilan, keduanya dari PNG lalu diukur
+
+[SEDANG] pendaftaran/index.blade.php — satu lencana mendorong tabel 162px keluar pembungkus
+  Munculkan: probe lebar lencana + `.dsb-tabel-bungkus` pada `daftar-titipan-trip` di 1280
+  Terjadi:   "titipan Rp 1.500.000 — menunggu dikembalikan" selebar **314px** dan
+             `.dsb-lencana` bawaannya `nowrap`. Satu lencana itu sendirian mendorong lebar
+             tabel ke 1040px melawan pembungkus 878px. Ketujuh angka tetap BERSIH — gulirnya
+             di dalam `.dsb-tabel-bungkus` (pelajaran 32 & 46 lagi, ketiga kalinya)
+  Seharusnya: tidak menambah lebar tabel sama sekali. `.pd-lencana-titipan` boleh membungkus,
+             `max-width: 196px`. Terukur sesudahnya: lebar tabel 878px DENGAN dan TANPA
+             lencananya — identik, jadi lencananya benar-benar tidak lagi berpengaruh
+  Rugi:      kolom paling kanan (tombol Buka) keluar dari pandangan di tiap baris
+  Status:    diperbaiki
+
+[RINGAN] penyewaan/index.blade.php — lencana pecah empat baris di kolom Tagihan
+  Munculkan: PNG 1280 daftar sewa
+  Terjadi:   ditaruh di kolom Tagihan (127px) karena ia angka uang; "Titipan Rp 1.500.000 —
+             menunggu dikembalikan" pecah jadi empat baris dan barisnya ikut menjulur
+  Seharusnya: di kolom PENYEWA, bersama keterangan baris lainnya — yang dijelaskannya memang
+             ORANGNYA: titipan menempel pada nomor WhatsApp, bukan pada pesanan
+  Status:    diperbaiki; satu baris di 1280
+
+### Pelajaran alat baru
+
+49. **Satu lencana `nowrap` bisa melebarkan seluruh tabel.** `.dsb-lencana` bawaannya
+    `white-space: nowrap`, jadi kalimat terpanjang yang MUNGKIN muncul di sana — bukan yang
+    kebetulan ada di data uji — yang menentukan lebar kolomnya. Sebelum menambah lencana
+    berteks panjang ke sebuah tabel, ukur lebarnya sendiri, lalu bandingkan lebar tabel
+    DENGAN dan TANPA lencananya. Cara termurah membandingkan: buang elemennya dari HTML
+    tangkapan dengan satu regex, simpan sebagai berkas kedua, ukur keduanya.
+
+### Tiga pintu semi-otomatis: SELESAI
+
+1. Verifikasi bukti transfer (27 Des) · 2. Pembatalan yang dananya disimpan (27 Des) ·
+3. Lencana titipan di daftar pesanan (28 Des).
+
+Yang masih tersisa di luar itu:
+
+- Daftar per ORANG belum membawa penanda `minta_kembali`.
+- `pesan/index.blade.php` (Pesan Kontak) masih kartu Bootstrap, belum ber-dsb.
+- 46 komponen ber-`WithFileUploads` lain belum memakai `<x-unggah>`.
