@@ -132,17 +132,27 @@ Titipan Saldo || lemon
            atas, pembatalnya di dalam @media bersama aturan ponsel lainnya.
            Dua idiom untuk satu persoalan yang sama membuat orang berikutnya
            mengira keduanya menangani hal yang berbeda. */
-        /* Lebarnya naik 860 -> 900 dan aksinya 76 -> 116 sejak baris yang masih
-           bisa dipakai punya DUA tombol (kembalikan + hapus). Kolom 76px cuma
-           muat satu, jadi yang kedua membungkus ke bawah dan barisnya jadi dua
-           kali lebih tinggi daripada tetangganya — terlihat di PNG 1280 walau
-           ketujuh angka tetap nol, karena tombolnya memang seragam dan tidak
-           bertumpang tindih. Ia cuma salah tempat. */
-        .sl-tabel { min-width: 900px; }
-        .sl-kol-pelanggan { width: 210px; }
-        .sl-kol-nominal { width: 150px; }
-        .sl-kol-keadaan { width: 200px; }
-        .sl-kol-aksi { width: 116px; }
+        /* Lebarnya naik 860 -> 940 dan aksinya 76 -> 156 sejak baris yang masih
+           bisa dipakai punya TIGA tombol (betulkan + kembalikan + hapus).
+           Kolom yang kesempitan tidak membuat tombolnya mengecil — ia membuat
+           yang terakhir MEMBUNGKUS ke bawah, dan barisnya jadi dua kali lebih
+           tinggi daripada tetangganya. Ketujuh angka tetap nol untuk keadaan
+           itu (tombolnya memang seragam dan tidak bertumpang tindih, ia cuma
+           salah tempat), jadi yang menangkapnya PNG-nya. Diukur ulang tiap
+           kali jumlah tombolnya berubah; jangan pakai angka lama. */
+        /* ATAP LEBARNYA 878px, dan itu angka TERUKUR, bukan kira-kira: di
+           1280px bilah samping memakan 350px, jadi itulah lebar dalam
+           .dsb-tabel-bungkus. Tabel yang lebih lebar TIDAK memicu satu pun
+           dari ketujuh angka — gulirnya terjadi DI DALAM pembungkus, bukan
+           di halaman — ia cuma menyembunyikan kolom paling kanan. Percobaan
+           940px hari ini menyembunyikan 62px, yaitu persis tombol hapusnya:
+           tombol yang ada di markah, lolos semua penjaga, dan tidak bisa
+           ditekan siapa pun. Ketahuan dari PNG, lalu diukur dengan probe. */
+        .sl-tabel { min-width: 862px; }
+        .sl-kol-pelanggan { width: 185px; }
+        .sl-kol-nominal { width: 132px; }
+        .sl-kol-keadaan { width: 180px; }
+        .sl-kol-aksi { width: 150px; }
         .sl-kol-aksi, .sl-tabel tbody td:last-child { white-space: nowrap; }
         /* Penanda "tidak ada tindakan" dipusatkan pada kolomnya, sejajar
            dengan tombol tong sampah di baris lain. Rata kiri, ia duduk
@@ -538,6 +548,19 @@ Titipan Saldo || lemon
                                                          yang dihapus dan berapa nominalnya — "Apakah Anda
                                                          yakin?" membuat orang menekan Ya untuk baris yang
                                                          salah. --}}
+                                                    {{-- Membetulkan, bukan mencatat ulang. Yang paling
+                                                         sering salah nomor WhatsApp-nya, dan satu digit
+                                                         meleset berarti titipannya menempel pada orang
+                                                         yang tidak pernah menitipkan apa-apa — pemilik
+                                                         yang benar dianggap tidak punya titipan
+                                                         selamanya, karena pencariannya juga lewat nomor. --}}
+                                                    <button type="button" class="dsb-tabel-btn"
+                                                        wire:click="bukaUbah({{ $baris['id'] }})"
+                                                        title="Betulkan catatannya"
+                                                        aria-label="Betulkan catatan titipan {{ $baris['nominal_teks'] }}">
+                                                        <i class="bi bi-pencil"></i>
+                                                    </button>
+
                                                     {{-- Mengembalikan BUKAN menghapus, dan tombolnya
                                                          sengaja berdiri sendiri di sebelah tombol hapus.
                                                          Sebelum tombol ini ada, yang dikerjakan admin
@@ -694,6 +717,104 @@ Titipan Saldo || lemon
                                 <i class="bi bi-check-lg"></i> Catat titipan
                             </span>
                             <span wire:loading wire:target="simpan">
+                                <span class="dsb-putar is-kecil" role="status" aria-hidden="true"></span>Menyimpan…
+                            </span>
+                        </button>
+                    </span>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- ================== JENDELA BETULKAN CATATAN ==================
+
+         NOMINALNYA sengaja TIDAK ada di sini, dan borangnya mengatakannya
+         sendiri supaya admin tidak mencarinya. Dua alasannya: angka yang
+         semula dititipkan tidak pernah berubah (justru angka itu yang
+         dipersoalkan pelanggan setengah tahun kemudian), dan nominal yang
+         bisa disunting membuat "Rp 7.500.000 jadi Rp 750.000" tidak bisa
+         dibedakan dari pengurangan diam-diam. --}}
+    @if ($ubahId !== null)
+        <div class="ts-modal-back" wire:click="tutupUbah"></div>
+        <div class="ts-modal">
+            <div class="ts-modal-card dsb" role="dialog" aria-modal="true" aria-label="Betulkan catatan titipan"
+                x-on:keydown.escape.window="$wire.tutupUbah()">
+                <div class="dsb-jendela-kepala">
+                    <span class="dsb-ikon is-kecil" style="--c: #7c3aed"><i class="bi bi-pencil"></i></span>
+                    <span class="dsb-jendela-teks">
+                        <h5 class="dsb-jendela-judul">
+                            Betulkan catatan {{ $ubahBaris['nominal_teks'] ?? '' }}
+                        </h5>
+                        <span class="dsb-kartu-sub">
+                            Tanggal titipannya tidak berubah — hanya catatannya yang dibetulkan.
+                        </span>
+                    </span>
+
+                    <button type="button" class="dsb-jendela-tutup" wire:click="tutupUbah"
+                        title="Tutup" aria-label="Tutup">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+
+                <div class="dsb-jendela-isi">
+                    <div class="sl-jendela-medan">
+                        <div class="dsb-medan">
+                            <label class="dsb-label" for="sl-ub-wa">
+                                Nomor WhatsApp <span class="dsb-wajib">*</span>
+                            </label>
+                            <input id="sl-ub-wa" type="text" wire:model="ubah.whatsapp"
+                                value="{{ $ubah['whatsapp'] ?? '' }}"
+                                class="dsb-isian @error('ubah.whatsapp') is-galat @enderror">
+                            <span class="dsb-label-ket">
+                                Ini kuncinya. Satu digit meleset membuat titipannya tidak akan pernah ketemu.
+                            </span>
+                            @error('ubah.whatsapp')<span class="dsb-galat">{{ $message }}</span>@enderror
+                        </div>
+
+                        <div class="dsb-medan">
+                            <label class="dsb-label" for="sl-ub-nama">Nama</label>
+                            <input id="sl-ub-nama" type="text" wire:model="ubah.nama"
+                                value="{{ $ubah['nama'] ?? '' }}" class="dsb-isian">
+                            <span class="dsb-label-ket">Untuk dibaca manusia saja.</span>
+                        </div>
+
+                        <div class="dsb-medan">
+                            <label class="dsb-label" for="sl-ub-asal">
+                                Kode pesanan asal <span class="dsb-wajib">*</span>
+                            </label>
+                            <input id="sl-ub-asal" type="text" wire:model="ubah.asal_kode"
+                                value="{{ $ubah['asal_kode'] ?? '' }}"
+                                class="dsb-isian @error('ubah.asal_kode') is-galat @enderror">
+                            @error('ubah.asal_kode')<span class="dsb-galat">{{ $message }}</span>@enderror
+                        </div>
+
+                        <div class="dsb-medan is-penuh">
+                            <label class="dsb-label" for="sl-ub-alasan">Kenapa dititipkan</label>
+                            <input id="sl-ub-alasan" type="text" wire:model="ubah.alasan"
+                                value="{{ $ubah['alasan'] ?? '' }}"
+                                class="dsb-isian @error('ubah.alasan') is-galat @enderror">
+                            @error('ubah.alasan')<span class="dsb-galat">{{ $message }}</span>@enderror
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dsb-jendela-kaki">
+                    <span class="dsb-jendela-kaki-ket">
+                        <i class="bi bi-info-circle"></i>
+                        Nominalnya tidak bisa diubah. Yang salah nominalnya: hapus, lalu catat ulang.
+                    </span>
+
+                    <span class="dsb-jendela-aksi">
+                        <button type="button" wire:click="tutupUbah" class="dsb-tombol is-lembut">
+                            Batal
+                        </button>
+
+                        <button type="button" wire:click="simpanUbah" wire:loading.attr="disabled"
+                            wire:target="simpanUbah" class="dsb-tombol is-utama">
+                            <span wire:loading.remove wire:target="simpanUbah">
+                                <i class="bi bi-check-lg"></i> Simpan betulannya
+                            </span>
+                            <span wire:loading wire:target="simpanUbah">
                                 <span class="dsb-putar is-kecil" role="status" aria-hidden="true"></span>Menyimpan…
                             </span>
                         </button>

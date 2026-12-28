@@ -151,6 +151,90 @@ class OrchaSaldoList extends Component
 
     /*
      |--------------------------------------------------------------------
+     | Membetulkan titipan yang salah catat
+     |--------------------------------------------------------------------
+     |
+     | Yang paling sering salah dan paling mahal NOMOR WHATSAPP-nya: satu
+     | digit meleset berarti titipannya menempel pada orang yang tidak
+     | pernah menitipkan apa-apa, dan pemilik yang benar dianggap tidak
+     | punya titipan SELAMANYA — pencariannya juga lewat nomor.
+     |
+     | NOMINALNYA tidak ada di borang ini, dan itu keputusan: yang salah
+     | ketik dihapus lalu dicatat ulang, supaya nominal lamanya tercatat di
+     | jejak audit dan tidak bisa menyaru sebagai pengurangan diam-diam.
+     */
+
+    public ?int $ubahId = null;
+
+    /** @var array<string, string> */
+    public array $ubah = ['whatsapp' => '', 'nama' => '', 'asal_kode' => '', 'alasan' => ''];
+
+    public array $ubahBaris = [];
+
+    public function bukaUbah(int $id): void
+    {
+        $baris = collect($this->barisTerakhir)->firstWhere('id', $id);
+
+        if ($baris === null) {
+            $this->dispatch('toast-error', message: 'Barisnya tidak ketemu. Muat ulang halamannya.');
+
+            return;
+        }
+
+        $this->ubahId = $id;
+        $this->ubahBaris = $baris;
+
+        // Terisi nilai yang SEKARANG, bukan kosong: yang dibetulkan biasanya
+        // satu medan, dan borang kosong memaksa admin mengetik ulang tiga
+        // medan lain yang sudah benar — tiga peluang salah ketik baru.
+        $this->ubah = [
+            'whatsapp' => (string) ($baris['whatsapp'] ?? ''),
+            'nama' => (string) ($baris['nama'] ?? ''),
+            'asal_kode' => (string) ($baris['asal_kode'] ?? ''),
+            'alasan' => (string) ($baris['alasan'] ?? ''),
+        ];
+
+        $this->resetValidation();
+    }
+
+    public function tutupUbah(): void
+    {
+        $this->ubahId = null;
+        $this->ubahBaris = [];
+        $this->resetValidation();
+    }
+
+    public function simpanUbah(): void
+    {
+        if ($this->ubahId === null) {
+            return;
+        }
+
+        $this->validate([
+            // Pagar yang SAMA dengan jalur catat. Jalur ubah yang lebih
+            // longgar adalah pintu belakang ke keadaan yang jalur depannya
+            // tolak: titipan tanpa nomor tidak bisa ditemukan siapa pun.
+            'ubah.whatsapp' => ['required', 'string', 'max:32'],
+            'ubah.nama' => ['nullable', 'string', 'max:120'],
+            'ubah.asal_kode' => ['required', 'string', 'max:32'],
+            'ubah.alasan' => ['nullable', 'string', 'max:191'],
+        ], [], [
+            'ubah.whatsapp' => 'nomor WhatsApp',
+            'ubah.asal_kode' => 'kode pesanan asal',
+        ]);
+
+        $this->kirimPerubahan('/saldo/'.$this->ubahId, [
+            'whatsapp' => $this->ubah['whatsapp'],
+            'nama' => $this->ubah['nama'] ?: null,
+            'asal_kode' => $this->ubah['asal_kode'],
+            'alasan' => $this->ubah['alasan'] ?: null,
+        ], 'Titipan dibetulkan.');
+
+        $this->tutupUbah();
+    }
+
+    /*
+     |--------------------------------------------------------------------
      | Mengembalikan titipan jadi uang
      |--------------------------------------------------------------------
      |

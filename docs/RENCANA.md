@@ -7058,3 +7058,56 @@ ia tidak berbahaya. Tidak dihapus karena isinya tidak ada di mana pun selain di 
 Dan: pintu semi-otomatis KETIGA (lencana titipan di daftar pesanan) belum ada; `'refund'` di
 kedua pintu kelebihan bayar masih tidak melahirkan catatan apa pun, padahal jalurnya sekarang
 sudah ada (`/saldo/{id}/kembalikan`).
+
+---
+
+## 28 Des 2026 — #7: titipan yang salah catat bisa DIBETULKAN
+
+Putaran ketujuh dari "kerjakan semua". Orcha `PATCH /saldo/{id}` + jendela "Betulkan catatan"
+di lemon.
+
+Yang paling sering salah dan paling mahal NOMOR WHATSAPP-nya. Satu digit meleset berarti
+titipannya menempel pada orang yang tidak pernah menitipkan apa-apa, dan pemilik yang benar
+dianggap tidak punya titipan SELAMANYA — pencariannya juga lewat nomor. Satu-satunya cara
+membetulkannya sebelum ini adalah MENGHAPUS lalu mencatat ulang, yang membuat titipan berumur
+enam bulan terbaca sebagai titipan baru dan hilang dari daftar "sudah lama diam".
+
+**NOMINALNYA sengaja TIDAK bisa diubah**, dan layarnya mengatakan itu sendiri supaya admin
+tidak mencarinya. Yang salah nominalnya: hapus, lalu catat ulang — penghapusannya tercatat di
+jejak audit berikut nominal lamanya, sedangkan suntingan diam-diam tidak bisa dibedakan dari
+pengurangan diam-diam.
+
+- Uji: `UbahTitipanTest` (Orcha) 8 lulus, mutasi **6 dari 6 MERAH**;
+  `OrchaUbahTitipanTest` (lemon) 8 lulus.
+- Orcha: **2678 lulus, 0 merah**. lemon: **4487 lulus, 7 merah (`Auth\*`)**. `pint` PASS.
+- Tampilan 390/768/1280: **tiga BERSIH**, dan ketiga tangkapan Titipan Saldo diperiksa ulang
+  `gulirDalam=false`.
+
+### Cacat tampilan yang ketujuh angka TIDAK bisa tangkap — dan ini jenis baru
+
+[SEDANG] saldo/index.blade.php — tombol hapus ADA di markah tapi tidak bisa ditekan siapa pun
+  Munculkan: `node ukur.mjs … 1280` + probe lebar pembungkus tabel
+  Terjadi:   kolom Aksi dinaikkan jadi 156px dan `min-width` tabel jadi 940px untuk memuat
+             tombol ketiga. Pembungkusnya cuma **878px** di 1280 (bilah samping 350px), jadi
+             62px paling kanan — persis tombol hapusnya — berada di luar pandangan. Gulirnya
+             terjadi DI DALAM `.dsb-tabel-bungkus`, bukan di halaman, jadi `gulirMendatar`
+             tetap "tidak", dan ketujuh angka melaporkan BERSIH
+  Seharusnya: `min-width` tabel ≤ 878px. Disetel 862px, kolomnya dikecilkan sepadan
+  Rugi:      tombol yang lolos semua penjaga dan tidak bisa dipakai
+  Status:    diperbaiki; angkanya 878 ditulis di komentar CSS-nya supaya tidak ditebak lagi
+
+### Pelajaran alat baru
+
+46. **Atap lebar tabel di layar Orcha adalah 878px pada 1280.** Tabel yang lebih lebar
+    menyembunyikan kolom paling kanan TANPA memicu satu pun dari ketujuh angka — gulirnya di
+    dalam `.dsb-tabel-bungkus` (lihat pelajaran 32). Tiap kali jumlah tombol di kolom Aksi
+    berubah, ukur ULANG dengan probe `bungkus.clientWidth` vs `bungkus.scrollWidth`; jangan
+    pakai angka lama dan jangan percaya "BERSIH".
+
+### Masih BELUM dikerjakan dari delapan kekurangan Titipan Saldo
+
+8. Daftar titipan per-baris, bukan per-orang.
+
+Dan: pintu semi-otomatis KETIGA (lencana titipan di daftar pesanan) belum ada; `'refund'` di
+kedua pintu kelebihan bayar masih tidak melahirkan catatan apa pun, padahal jalurnya sekarang
+sudah ada.
