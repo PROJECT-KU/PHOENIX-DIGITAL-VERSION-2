@@ -23,6 +23,13 @@ Titipan Saldo || lemon
     {{-- Masih dibutuhkan: .orcha-rupiah (kotak "Rp" di dalam isian) dan
          pendengar perapian angkanya di partials/skrip. --}}
     @include('livewire.pages.admin.orcha.partials.gaya')
+    {{-- Pil keterangan .ob-ket / .ob-galat. Dipakai bersama dengan borang
+         "Catat pembayaran" — rupa yang sudah disetujui di sana, supaya
+         keterangan di bawah isian punya SATU bentuk di seluruh layar Orcha.
+         @include-nya WAJIB: tanpa berkas ini kelasnya tetap tertulis di
+         markah dan ujinya tetap hijau, sementara layarnya menggambar teks
+         telanjang tanpa latar. Sudah terjadi di detail sewa. --}}
+    @include('livewire.pages.admin.orcha.partials.borang-gaya')
 
     <style>
         /* Gaya khusus layar Titipan Saldo.
@@ -276,15 +283,48 @@ Titipan Saldo || lemon
            yang pendek berhenti di tengah dan menyisakan lubang di bawahnya —
            lubang yang terbaca sebagai "ada yang belum terisi", bukan sebagai
            jarak. */
-        .sl-jendela-medan > .dsb-medan > .dsb-label-ket:last-child { margin-top: auto; }
+        /* .dsb-medan sudah punya gap 7px; margin bawaan pil menambahkannya
+           jadi 13px dan pilnya terlepas dari kotak yang dijelaskannya.
+
+           Dan TIDAK didorong ke dasar sel dengan margin-top:auto, walau itu
+           meratakan barisnya: pil yang melayang jauh di bawah isiannya
+           berhenti terbaca sebagai keterangan ISIAN ITU. Yang meratakan
+           barisnya kalimatnya sendiri — tiap pil dua-kolom dipendekkan
+           sampai muat SATU baris di ruang 194px (lebar sel paling sempit,
+           terukur di 1280px), jadi tingginya sama tanpa dipaksa. */
+        .sl-jendela-medan > .dsb-medan > .ob-ket { margin-top: 0; }
+
+        /* Di lebar ponsel pilnya dirampingkan. Bukan selera: jendela
+           "Betulkan" punya satu medan lebih banyak daripada "Catat" (kotak
+           centang janji, 48px), dan tiap pil memakai 10px lebih tinggi
+           daripada teks telanjang yang digantikannya. Terukur di 390×844:
+           badan jendelanya jadi menggulir 76px dan pil terakhir tertutup
+           kaki jendela — isi yang tidak terlihat di tempat orang mencari
+           tombol simpan. */
+        @media (max-width: 575.98px) {
+            .sl-jendela-medan { gap: 9px; }
+            .sl-jendela-medan > .dsb-medan { gap: 5px; }
+            .sl-jendela-medan > .dsb-medan > .ob-ket { padding: 2px 9px; }
+
+            /* Dan ruangnya dikembalikan dari tepi, bukan dari isinya: di
+               ponsel 3vh di atas DAN di bawah jendela adalah ruang yang
+               tidak dipakai apa pun, sementara medan terakhirnya terdorong
+               ke balik lipatan. Jendela "Kembalikan jadi uang" punya enam
+               medan — ia yang paling dulu kehabisan. */
+            .ts-modal { padding: 10px 10px; }
+            .ts-modal-card { max-height: calc(100vh - 20px); }
+            .ts-modal-card > .dsb-jendela-isi { padding: 13px 14px; }
+            .ts-modal-card > .dsb-jendela-kaki { padding: 12px 14px; }
+        }
 
         /* Kaki: keterangannya MENGISI sisa lebar, jadi ia tidak pernah
            terlempar ke barisnya sendiri dan meninggalkan separuh baris kosong
            di sebelah kanannya. Ikonnya sejajar baris PERTAMA teksnya, bukan
            di tengah tinggi dua baris. */
-        .sl-kaki-ket { align-items: flex-start; }
-        .sl-kaki-ket > i.bi { margin-top: 3px; flex: 0 0 auto; }
-        /* HANYA selama kakinya masih sebaris. Di bawah 576px kakinya berubah
+        /* Pita kaki MENGISI sisa lebar, jadi ia tidak terlempar ke barisnya
+           sendiri dan meninggalkan separuh baris kosong di sebelah kanannya.
+
+           HANYA selama kakinya masih sebaris. Di bawah 576px kakinya berubah
            jadi KOLOM, dan di kolom `flex-basis` mengatur TINGGI — pernah
            terjadi: keterangannya membengkak jadi 200px dan menimpa dua
            keterangan medan di atasnya. */
@@ -953,7 +993,10 @@ Titipan Saldo || lemon
                             {{-- Nomornya kunci pemiliknya, bukan namanya: orang yang sama
                                  menulis namanya berbeda-beda ("Eva", "Bu Eva"), sedangkan
                                  nomornya satu. --}}
-                            <span class="dsb-label-ket">Dipakai mencocokkan pesanan lain.</span>
+                            <div class="ob-ket">
+                                <i class="bi bi-link-45deg"></i>
+                                <span>Untuk mencocokkan pesanan.</span>
+                            </div>
                             @error('isian.whatsapp')<span class="dsb-galat">{{ $message }}</span>@enderror
                         </div>
 
@@ -961,7 +1004,10 @@ Titipan Saldo || lemon
                             <label class="dsb-label" for="saldo-nama">Nama</label>
                             <input id="saldo-nama" type="text" wire:model="isian.nama"
                                 class="dsb-isian" placeholder="Bu Eva">
-                            <span class="dsb-label-ket">Boleh kosong, hanya untuk dibaca.</span>
+                            <div class="ob-ket">
+                                <i class="bi bi-eye"></i>
+                                <span>Boleh kosong.</span>
+                            </div>
                         </div>
 
                         <div class="dsb-medan">
@@ -987,7 +1033,10 @@ Titipan Saldo || lemon
                             {{-- Yang paling sering salah diketik di sini bukan titiknya,
                                  melainkan ANGKANYA: yang masuk total yang dibayar, padahal
                                  yang dititipkan cuma kelebihannya. --}}
-                            <span class="dsb-label-ket">Kelebihannya saja, bukan totalnya.</span>
+                            <div class="ob-ket">
+                                <i class="bi bi-cash-coin"></i>
+                                <span>Kelebihannya, bukan <strong>totalnya</strong>.</span>
+                            </div>
                             @error('nominal')<span class="dsb-galat">{{ $message }}</span>@enderror
                         </div>
 
@@ -998,7 +1047,10 @@ Titipan Saldo || lemon
                             <input id="saldo-asal" type="text" wire:model="isian.asal_kode"
                                 class="dsb-isian @error('isian.asal_kode') is-galat @enderror"
                                 placeholder="OT-20261201-ABCD">
-                            <span class="dsb-label-ket">Dari pesanan mana uangnya datang.</span>
+                            <div class="ob-ket">
+                                <i class="bi bi-receipt"></i>
+                                <span>Pesanan asal uangnya.</span>
+                            </div>
                             @error('isian.asal_kode')<span class="dsb-galat">{{ $message }}</span>@enderror
                         </div>
 
@@ -1009,16 +1061,19 @@ Titipan Saldo || lemon
                             {{-- Yang menagihnya kembali adalah pelanggan, setengah tahun
                                  kemudian. Tanpa alasan tertulis, yang menjawabnya adalah
                                  admin yang tidak ada di sana saat itu. --}}
-                            <span class="dsb-label-ket">Dibaca saat pelanggan menanyakannya kembali.</span>
+                            <div class="ob-ket">
+                                <i class="bi bi-chat-left-text"></i>
+                                <span>Dibaca saat pelanggan menanyakannya kembali.</span>
+                            </div>
                         </div>
                     </div>
                 </div>
 
                 <div class="dsb-jendela-kaki">
-                    <span class="dsb-jendela-kaki-ket sl-kaki-ket">
+                    <div class="ob-ket sl-kaki-ket">
                         <i class="bi bi-info-circle"></i>
-                        <span>Jadi kewajiban kami sampai dipakai.</span>
-                    </span>
+                        <span>Jadi kewajiban sampai dipakai.</span>
+                    </div>
 
                     <span class="dsb-jendela-aksi">
                         <button type="button" wire:click="tutup" class="dsb-tombol is-lembut">
@@ -1079,9 +1134,10 @@ Titipan Saldo || lemon
                             <input id="sl-ub-wa" type="text" wire:model="ubah.whatsapp"
                                 value="{{ $ubah['whatsapp'] ?? '' }}"
                                 class="dsb-isian @error('ubah.whatsapp') is-galat @enderror">
-                            <span class="dsb-label-ket">
-                                Ini kuncinya. Satu digit meleset membuat titipannya tidak akan pernah ketemu.
-                            </span>
+                            <div class="ob-ket">
+                                <i class="bi bi-key"></i>
+                                <span>Kuncinya. <strong>Jangan sampai salah.</strong></span>
+                            </div>
                             @error('ubah.whatsapp')<span class="dsb-galat">{{ $message }}</span>@enderror
                         </div>
 
@@ -1089,7 +1145,10 @@ Titipan Saldo || lemon
                             <label class="dsb-label" for="sl-ub-nama">Nama</label>
                             <input id="sl-ub-nama" type="text" wire:model="ubah.nama"
                                 value="{{ $ubah['nama'] ?? '' }}" class="dsb-isian">
-                            <span class="dsb-label-ket">Untuk dibaca manusia saja.</span>
+                            <div class="ob-ket">
+                                <i class="bi bi-eye"></i>
+                                <span>Boleh kosong.</span>
+                            </div>
                         </div>
 
                         <div class="dsb-medan">
@@ -1099,6 +1158,10 @@ Titipan Saldo || lemon
                             <input id="sl-ub-asal" type="text" wire:model="ubah.asal_kode"
                                 value="{{ $ubah['asal_kode'] ?? '' }}"
                                 class="dsb-isian @error('ubah.asal_kode') is-galat @enderror">
+                            <div class="ob-ket">
+                                <i class="bi bi-receipt"></i>
+                                <span>Pesanan asal uangnya.</span>
+                            </div>
                             @error('ubah.asal_kode')<span class="dsb-galat">{{ $message }}</span>@enderror
                         </div>
 
@@ -1149,10 +1212,10 @@ Titipan Saldo || lemon
                 </div>
 
                 <div class="dsb-jendela-kaki">
-                    <span class="dsb-jendela-kaki-ket sl-kaki-ket">
+                    <div class="ob-ket sl-kaki-ket">
                         <i class="bi bi-info-circle"></i>
-                        <span>Nominalnya tidak bisa diubah. Yang salah nominalnya: hapus, lalu catat ulang.</span>
-                    </span>
+                        <span>Nominalnya tidak bisa diubah. Salah nominal: hapus, catat ulang.</span>
+                    </div>
 
                     <span class="dsb-jendela-aksi">
                         <button type="button" wire:click="tutupUbah" class="dsb-tombol is-lembut">
@@ -1226,9 +1289,10 @@ Titipan Saldo || lemon
                             </div>
                             {{-- Boleh kurang dari isinya. Kalau kurang, sisanya TETAP
                                  jadi titipan sebagai baris baru — bukan hangus. --}}
-                            <span class="dsb-label-ket">
-                                Boleh sebagian. Sisanya tetap jadi titipan.
-                            </span>
+                            <div class="ob-ket">
+                                <i class="bi bi-cash-coin"></i>
+                                <span>Sisanya <strong>tetap jadi titipan</strong>.</span>
+                            </div>
                             @error('kembaliNominal')<span class="dsb-galat">{{ $message }}</span>@enderror
                         </div>
 
@@ -1248,6 +1312,10 @@ Titipan Saldo || lemon
                                 <option value="transfer" @selected(($kembali['cara'] ?? '') === 'transfer')>Transfer bank</option>
                                 <option value="tunai" @selected(($kembali['cara'] ?? '') === 'tunai')>Tunai, diserahkan langsung</option>
                             </select>
+                            <div class="ob-ket">
+                                <i class="bi bi-arrow-left-right"></i>
+                                <span>Yang benar-benar dilakukan.</span>
+                            </div>
                             @error('kembali.cara')<span class="dsb-galat">{{ $message }}</span>@enderror
                         </div>
 
@@ -1291,7 +1359,10 @@ Titipan Saldo || lemon
                                      — suami, anak, bendahara rombongan. Diisi awal dengan
                                      nama pemesan karena itu yang paling sering benar,
                                      dan yang berbeda tinggal diperbaiki. --}}
-                                <span class="dsb-label-ket">Sesuai buku tabungan penerimanya.</span>
+                                <div class="ob-ket">
+                                    <i class="bi bi-person-badge"></i>
+                                    <span>Sesuai buku tabungannya.</span>
+                                </div>
                                 @error('kembali.atas_nama')<span class="dsb-galat">{{ $message }}</span>@enderror
                             </div>
                         @endif
@@ -1302,17 +1373,20 @@ Titipan Saldo || lemon
                                 value="{{ $kembali['catatan'] ?? '' }}"
                                 class="dsb-isian @error('kembali.catatan') is-galat @enderror"
                                 placeholder="Diminta lewat WhatsApp 27 Des, tidak jadi berangkat">
-                            <span class="dsb-label-ket">Kenapa dikembalikan. Dibaca saat ditanyakan lagi.</span>
+                            <div class="ob-ket">
+                                <i class="bi bi-chat-left-text"></i>
+                                <span>Kenapa dikembalikan. Dibaca saat ditanyakan lagi.</span>
+                            </div>
                             @error('kembali.catatan')<span class="dsb-galat">{{ $message }}</span>@enderror
                         </div>
                     </div>
                 </div>
 
                 <div class="dsb-jendela-kaki">
-                    <span class="dsb-jendela-kaki-ket sl-kaki-ket">
+                    <div class="ob-ket sl-kaki-ket">
                         <i class="bi bi-info-circle"></i>
-                        <span>Catat SESUDAH uangnya benar-benar ditransfer. Orcha tidak mengirim uang.</span>
-                    </span>
+                        <span>Catat SESUDAH uangnya ditransfer. Orcha tidak mengirim uang.</span>
+                    </div>
 
                     <span class="dsb-jendela-aksi">
                         <button type="button" wire:click="tutupKembalikan" class="dsb-tombol is-lembut">

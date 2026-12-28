@@ -7365,3 +7365,72 @@ Satu salinan di Orcha SENGAJA dibiarkan dan perlu diperiksa pemilik proyek:
 `app/Support/KabarPembatalan 2.php` **berbeda** dari berkas yang tracked (kurang
 `danaDisimpan()`) dan tidak cocok dengan satu pun revisi di riwayat — isinya tidak ada di mana
 pun selain di berkas itu. Sisanya identik dengan aslinya dan boleh dihapus kapan saja.
+
+---
+
+## Keterangan jendela Titipan Saldo jadi pil `.ob-ket` — 28 Des 2026
+
+> "berikan span pada text di bawah inputan atau pita text nya" — pemilik
+> proyek, atas jendela "Catat titipan".
+
+"Span" di sini BUKAN elemen pembungkus — tafsiran itu sudah meleset dua
+putaran pada layar borang bayar — melainkan **pil berwarna**, bentuk
+`.ob-ket` yang sudah disetujui di borang "Catat pembayaran". Sebelas
+keterangan di tiga jendela layar ini (Catat, Betulkan, Kembalikan) dipindah
+ke bentuk itu, termasuk ketiga pita kakinya.
+
+### Empat hal yang hanya ketahuan karena diukur
+
+1. **`@include` gayanya belum ada.** `saldo/index.blade.php` memuat
+   `dasbor-gaya` dan `orcha/partials/gaya`, bukan `orcha/partials/borang-gaya`
+   — kelasnya akan tertulis di markah dan layarnya menggambar teks telanjang.
+   Cacat yang sama persis sudah terjadi di `penyewaan/detail.blade.php`.
+2. **Penjaganya lolos hampa, dan saya hampir memakainya.** Penjaga pertama
+   menuntut `.ob-ket {` ada di HTML halaman — padahal layar ini menulis
+   aturan lokalnya sendiri (`… > .ob-ket { margin-top: 0; }`), yang ikut
+   tercocok. Terbukti: `@include` dicabut, penjaganya tetap HIJAU. Penandanya
+   diganti `.ob-ket > i.bi {` + `.ob-galat {`, yang hanya ada di berkas
+   bersamanya. Sesudah itu mutasinya merah.
+3. **Empat dari lima pil pecah dua baris.** Pil memakan 38px lebar untuk
+   padding + ikon, jadi ruang teks di sel dua-kolom tinggal **194px** pada
+   1280px — lebar sel paling sempit, bukan 390px. Semua kalimat dipendekkan
+   sampai muat satu baris; terukur ulang satu per satu lewat `Range`
+   (`getClientRects` pada span anak-flex selalu melaporkan SATU kotak, berapa
+   pun barisnya — pengukur pertama saya salah karena itu).
+4. **Jendela "Kembalikan jadi uang" jadi tidak muat di 390px.** Tiap pil
+   memakai 10px lebih tinggi daripada teks yang digantikannya; jendela berisi
+   enam medan itu lewat 58px dan medan terakhirnya jatuh di balik lipatan.
+   Patokannya diukur dari HEAD lebih dulu: jendela itu memang SUDAH menggulir
+   18px sebelum perubahan ini, jadi yang bertambah cuma kadarnya. Diperbaiki
+   dengan mengembalikan ruang dari TEPI di ≤575,98px (3vh padding atas-bawah
+   jadi 10px, `max-height` 94vh jadi `calc(100vh - 20px)`), bukan dengan
+   merampingkan isinya lagi. Sesudahnya ia muat UTUH — lebih baik daripada
+   patokan HEAD-nya.
+
+### Yang sengaja TIDAK diubah
+
+- **Bank dan Nomor rekening** di jendela Kembalikan tetap tanpa keterangan.
+  Keduanya di baris yang sama dan sama-sama tidak punya, jadi tidak ada sel
+  yang lebih pendek daripada tetangganya — dan tidak ada yang bisa dikatakan
+  tentang "Bank" yang belum dikatakan labelnya.
+- **Keterangan di dalam kotak centang janji** tetap `.dsb-label-ket`. Ia baris
+  kedua sebuah LABEL, bukan keterangan di bawah isian; pil di dalam kotak
+  bertepi sendiri terbaca sebagai kotak di dalam kotak.
+- Satu pil yang sempat saya tambahkan di medan "Kenapa dititipkan" jendela
+  Betulkan DICABUT lagi: medannya selebar penuh dan tidak punya tetangga, jadi
+  pil di situ tidak menutup lubang apa pun — ia cuma 35px yang mendorong
+  medan terakhir ke balik lipatan di 390px.
+
+### Terukur
+
+- `OrchaCatatTitipanRapiTest` 4 lulus; **3 mutasi semuanya MERAH** (`@include`
+  dicabut, satu pil kembali jadi teks telanjang, pita kaki kembali ke bentuk
+  lama).
+- Semua pil satu baris di 1280px, diukur lewat `Range`: Catat 6/6, Betulkan
+  5/5, Kembalikan 5/5.
+- `titipan-jendela`, `saldo-ubah`, `saldo-kembalikan` × 390/768/1280 →
+  **9 BERSIH**, ditambah `saldo-janji` dan `titipan-daftar` di 1280 →
+  **11 BERSIH, 0 TIDAK SAH**. PNG dilihat di 390 (Catat, Kembalikan) dan 1280.
+- `pint` 1087 berkas PASS. Suite **4513 lulus / 7 merah** (`Auth\*`, patokan
+  lama). `KopPdfBerulangTest` merah sekali di suite penuh, hijau sendirian
+  (865 assertion) — flaky lama yang sudah tercatat.

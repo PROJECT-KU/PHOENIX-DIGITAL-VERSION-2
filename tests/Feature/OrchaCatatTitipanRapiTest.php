@@ -136,7 +136,29 @@ test('setiap medan di jendela catat titipan punya keterangan di bawah isiannya',
 
     // Satu keterangan per medan, tidak kurang. Yang kurang satu itulah
     // lubangnya: sel tetangganya lebih tinggi, dan selisihnya menganga.
-    expect(substr_count($jendela, 'class="dsb-label-ket"'))->toBe($medan);
+    expect(substr_count($jendela, '<div class="ob-ket">'))->toBe($medan);
+
+    // Dan tidak ada yang tertinggal dalam rupa lama. Dua rupa keterangan di
+    // satu jendela membuat yang satu terbaca sebagai sesuatu yang lain.
+    expect($jendela)->not->toContain('class="dsb-label-ket"');
+});
+
+test('gaya pilnya ikut terbit, bukan cuma nama kelasnya', function () {
+    // Cacat yang sudah pernah terjadi di detail sewa: kelasnya tertulis di
+    // markah, @include gayanya lupa, dan layarnya menggambar teks telanjang
+    // tanpa latar. Tidak ada uji markah yang mengeluh — kelasnya memang ada.
+    octPasang();
+
+    $html = $this->actingAs(octAdmin())
+        ->get('/admin/orcha/titipan-saldo')->assertOk()->getContent();
+
+    // Penandanya `.ob-ket > i.bi {`, BUKAN `.ob-ket {`: layar ini menulis
+    // aturan lokalnya sendiri atas kelas yang sama, dan bentuk pendek itu
+    // ikut tercocok olehnya — penjaga yang lolos hampa, persis jenis cacat
+    // yang mau dicegahnya. Terbukti: @include dicabut, penjaganya tetap
+    // hijau. Yang di bawah ini hanya ada di partials/borang-gaya.
+    expect($html)->toContain('.ob-ket > i.bi {')
+        ->toContain('.ob-galat {');
 });
 
 test('medan nominal mengatakan angka MANA yang diminta', function () {
@@ -149,15 +171,19 @@ test('medan nominal mengatakan angka MANA yang diminta', function () {
     $nominal = octPotongDiv($jendela, '<div class="orcha-rupiah">');
     expect($nominal)->toContain('id="saldo-nominal"');
 
-    expect($jendela)->toContain('Kelebihannya saja, bukan totalnya.');
+    // Bentuk MARKAH, bukan kalimatnya saja: kata yang paling menentukan
+    // ditebalkan, dan pencocokan atas kalimat polos akan merah setiap kali
+    // penebalannya bergeser satu kata.
+    expect($jendela)->toContain('Kelebihannya, bukan <strong>totalnya</strong>.');
 });
 
-test('keterangan kaki dibungkus span sendiri, terpisah dari ikonnya', function () {
+test('pita kaki memakai pil yang sama dengan keterangan medannya', function () {
     // Teks telanjang di sebelah <i> tidak bisa disejajarkan: ikonnya ikut
     // dipusatkan terhadap tinggi SELURUH kalimat, jadi pada kalimat dua
-    // baris ia melayang di antara keduanya.
+    // baris ia melayang di antara keduanya. Pilnya sekaligus menyamakan
+    // rupa keterangan dari badan jendela sampai kakinya.
     $jendela = octJendela();
 
-    expect($jendela)->toContain('class="dsb-jendela-kaki-ket sl-kaki-ket"')
-        ->toContain('<span>Jadi kewajiban kami sampai dipakai.</span>');
+    expect($jendela)->toContain('<div class="ob-ket sl-kaki-ket">')
+        ->toContain('<span>Jadi kewajiban sampai dipakai.</span>');
 });
