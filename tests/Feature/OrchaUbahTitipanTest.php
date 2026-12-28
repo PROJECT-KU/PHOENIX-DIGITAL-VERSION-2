@@ -292,3 +292,34 @@ test('tulis pratinjau jendela betulkan catatan + kolom aksi bertiga tombol', fun
 
     expect(file_exists($dir.'/saldo-ubah.html'))->toBeTrue();
 })->group('pratinjau');
+
+test('tiap medan di jendela betulkan punya keterangan, dan kotak centangnya SATU BARIS PENUH', function () {
+    // Cacat nyata: kotak centang janji dulu setengah lebar di sebelah kode
+    // pesanan asal. Kotaknya 145px dan medan di sebelahnya 102px — terukur —
+    // jadi 43px di bawah tetangganya menganga kosong, dan medan "Kenapa
+    // dititipkan" di bawahnya tidak punya keterangan sama sekali.
+    //
+    // Yang menyelesaikannya bukan menambah baris: "Kenapa dititipkan" naik
+    // mengisi kolom di sebelah kode pesanan, kotak centangnya turun jadi
+    // baris penuh. Barisnya tetap tiga, jadi jendelanya tidak menggulir.
+    outPasang([outBaris()]);
+
+    $html = Livewire::actingAs(outAdmin())
+        ->test(OrchaSaldoList::class)
+        ->call('bukaUbah', 7)
+        ->html();
+
+    $jendela = outPotongDiv($html, '<div class="ts-modal">');
+
+    // Kotak centangnya selebar penuh…
+    expect($jendela)->toContain('<div class="dsb-medan is-penuh">'."\n".'                            <label class="sl-centang"');
+
+    // …dan medan alasannya TIDAK, karena ia yang menemani kode pesanan.
+    expect($jendela)->toContain('<label class="dsb-label" for="sl-ub-alasan">')
+        ->not->toContain('is-penuh">'."\n".'                            <label class="dsb-label" for="sl-ub-alasan">');
+
+    // Empat medan berisian, empat pil. Yang kurang satu itulah lubangnya.
+    $isian = substr_count($jendela, 'class="dsb-isian');
+    expect($isian)->toBe(4);
+    expect(substr_count($jendela, '<div class="ob-ket">'))->toBe($isian);
+});

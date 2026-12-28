@@ -7434,3 +7434,50 @@ ke bentuk itu, termasuk ketiga pita kakinya.
 - `pint` 1087 berkas PASS. Suite **4513 lulus / 7 merah** (`Auth\*`, patokan
   lama). `KopPdfBerulangTest` merah sekali di suite penuh, hijau sendirian
   (865 assertion) — flaky lama yang sudah tercatat.
+
+---
+
+## Jendela "Betulkan catatan" disusun ulang — 28 Des 2026
+
+> "perbaiki tampilan nya supaya rapi, menarik dan clean. pastikan tidak ada
+> space kosong" — pemilik proyek, atas jendela Betulkan.
+
+Lubangnya DUA, dan keduanya terukur sebelum disentuh:
+
+| | Sebelum | Sesudah |
+|---|---|---|
+| Kolom kiri baris 2 | isinya berakhir 43px di atas dasar selnya | `sisa=0` |
+| Medan "Kenapa dititipkan" | tanpa keterangan, satu-satunya di jendela itu | pil `.ob-ket` |
+| Tinggi isi | 509px | 498px |
+
+Sebabnya satu: kotak centang "Minta uangnya dikembalikan" setengah lebar di
+sebelah kode pesanan asal. Kotaknya **145px** melawan medan tetangganya
+**102px**, jadi 43px di bawah tetangganya menganga.
+
+Yang menyelesaikannya bukan menambah baris. "Kenapa dititipkan" NAIK mengisi
+kolom di sebelah kode pesanan, kotak centangnya TURUN jadi baris penuh —
+barisnya tetap tiga, dan isinya justru 11px lebih pendek karena keterangan
+kotak centang muat dua baris di lebar penuh (sebelumnya empat).
+
+**Komentar di kodenya DIBALIK, bukan dihapus.** Yang lama berbunyi "SETENGAH
+LEBAR … sebagai baris penuh ia menambah 106px dan jendelanya menggulir", dan
+itu benar PADA SUSUNAN LAMA: di situ ia akan jadi baris penuh KEEMPAT. Yang
+berubah susunannya, bukan angkanya — dan komentar yang dibiarkan menyuruh
+hal sebaliknya akan membuat orang berikutnya mengembalikannya.
+
+### Harga yang dibayar, dan kenapa diterima
+
+Medan "Kenapa dititipkan" kini setengah lebar, jadi catatan panjang terpotong
+di dalam kotaknya (masih bisa digulir dan disunting, isinya tidak hilang).
+Alternatifnya mengembalikannya ke baris penuh dan menaruh kotak centang di
+baris KEEMPAT — dan itu persis yang sudah terukur menggulir di 1280×720.
+
+### Terukur
+
+- Probe sel: kelima sel `sisa=0`; isi berakhir di 498px, `isiGulir=false`.
+- `saldo-ubah` × 390/768/1280 → **3 BERSIH, 0 TIDAK SAH**. PNG dilihat di
+  keduanya.
+- Penjaga baru di `OrchaUbahTitipanTest`: kotak centang WAJIB `is-penuh`,
+  medan alasan wajib TIDAK, dan jumlah pil = jumlah isian. **Dua mutasi
+  keduanya MERAH.**
+- `pint` 1087 PASS. Suite **4515 lulus / 7 merah** (`Auth\*`, patokan lama).

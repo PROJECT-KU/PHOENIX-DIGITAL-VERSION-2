@@ -1165,6 +1165,18 @@ Titipan Saldo || lemon
                             @error('ubah.asal_kode')<span class="dsb-galat">{{ $message }}</span>@enderror
                         </div>
 
+                        <div class="dsb-medan">
+                            <label class="dsb-label" for="sl-ub-alasan">Kenapa dititipkan</label>
+                            <input id="sl-ub-alasan" type="text" wire:model="ubah.alasan"
+                                value="{{ $ubah['alasan'] ?? '' }}"
+                                class="dsb-isian @error('ubah.alasan') is-galat @enderror">
+                            <div class="ob-ket">
+                                <i class="bi bi-chat-left-text"></i>
+                                <span>Dibaca saat ditanyakan lagi.</span>
+                            </div>
+                            @error('ubah.alasan')<span class="dsb-galat">{{ $message }}</span>@enderror
+                        </div>
+
                         {{-- Janjinya bisa dibuat belakangan dan dicabut, dan
                              keduanya terjadi sungguhan: yang minta uangnya kembali
                              lalu memutuskan ikut trip berikutnya, dan yang
@@ -1176,13 +1188,19 @@ Titipan Saldo || lemon
                              sedangkan ini cuma janji. Mencampurnya membuat
                              mencentangnya terasa seperti sudah mentransfer.
 
-                             SETENGAH LEBAR, di sebelah kode pesanan asal — bukan
-                             satu baris penuh sendiri. Terukur: sebagai baris penuh
-                             ia menambah 106px dan isi jendelanya jadi menggulir
-                             36px di layar 1280×720, yang membuat kotak ini sendiri
-                             tertutup kaki jendela. Di kolom kedua ia mengisi
-                             setengah baris yang selama ini kosong. --}}
-                        <div class="dsb-medan">
+                             BARIS PENUH, paling bawah — dan itu KEBALIKAN dari
+                             yang tertulis di sini sebelumnya. Alasan lamanya sah
+                             pada susunan lama: sebagai baris penuh KEEMPAT ia
+                             menambah 106px dan jendelanya menggulir. Yang berubah
+                             susunannya, bukan angkanya — "Kenapa dititipkan" naik
+                             mengisi kolom di sebelah kode pesanan, jadi barisnya
+                             tetap TIGA dan kotak ini tidak menambah baris apa pun.
+
+                             Dan setengah lebar justru merugikan di sini: kotaknya
+                             jauh lebih tinggi daripada medan di sebelahnya
+                             (terukur 145px lawan 102px), jadi 43px di bawah
+                             tetangganya menganga kosong. --}}
+                        <div class="dsb-medan is-penuh">
                             <label class="sl-centang" for="sl-ub-janji">
                                 {{-- @checked DI BARIS YANG SAMA dengan wire:model-nya.
                                      Dipisah baris, markahnya menyisipkan baris baru dan
@@ -1198,14 +1216,6 @@ Titipan Saldo || lemon
                                     </span>
                                 </span>
                             </label>
-                        </div>
-
-                        <div class="dsb-medan is-penuh">
-                            <label class="dsb-label" for="sl-ub-alasan">Kenapa dititipkan</label>
-                            <input id="sl-ub-alasan" type="text" wire:model="ubah.alasan"
-                                value="{{ $ubah['alasan'] ?? '' }}"
-                                class="dsb-isian @error('ubah.alasan') is-galat @enderror">
-                            @error('ubah.alasan')<span class="dsb-galat">{{ $message }}</span>@enderror
                         </div>
 
                     </div>
