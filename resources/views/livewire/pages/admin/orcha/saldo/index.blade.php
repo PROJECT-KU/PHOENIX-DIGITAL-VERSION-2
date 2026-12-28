@@ -270,7 +270,27 @@ Titipan Saldo || lemon
         .sl-centang input { width: 18px; height: 18px; margin-top: 2px; flex: 0 0 auto; accent-color: #9a3412; }
         .sl-centang .dsb-label-ket { display: block; margin-top: 4px; font-weight: 500; }
 
-        .sl-jendela-medan { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .sl-jendela-medan { display: grid; gap: 14px 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        /* Keterangan menempel ke DASAR selnya. Dua medan bersebelahan hampir
+           tidak pernah punya keterangan sepanjang baris yang sama; tanpa ini
+           yang pendek berhenti di tengah dan menyisakan lubang di bawahnya —
+           lubang yang terbaca sebagai "ada yang belum terisi", bukan sebagai
+           jarak. */
+        .sl-jendela-medan > .dsb-medan > .dsb-label-ket:last-child { margin-top: auto; }
+
+        /* Kaki: keterangannya MENGISI sisa lebar, jadi ia tidak pernah
+           terlempar ke barisnya sendiri dan meninggalkan separuh baris kosong
+           di sebelah kanannya. Ikonnya sejajar baris PERTAMA teksnya, bukan
+           di tengah tinggi dua baris. */
+        .sl-kaki-ket { align-items: flex-start; }
+        .sl-kaki-ket > i.bi { margin-top: 3px; flex: 0 0 auto; }
+        /* HANYA selama kakinya masih sebaris. Di bawah 576px kakinya berubah
+           jadi KOLOM, dan di kolom `flex-basis` mengatur TINGGI — pernah
+           terjadi: keterangannya membengkak jadi 200px dan menimpa dua
+           keterangan medan di atasnya. */
+        @media (min-width: 576px) {
+            .sl-kaki-ket { flex: 1 1 200px; }
+        }
         .sl-jendela-medan > .is-penuh { grid-column: span 2; }
         @media (max-width: 575.98px) {
             .sl-jendela-medan { grid-template-columns: minmax(0, 1fr); }
@@ -933,7 +953,7 @@ Titipan Saldo || lemon
                             {{-- Nomornya kunci pemiliknya, bukan namanya: orang yang sama
                                  menulis namanya berbeda-beda ("Eva", "Bu Eva"), sedangkan
                                  nomornya satu. --}}
-                            <span class="dsb-label-ket">Ini yang dipakai mencocokkan titipan ke pesanan berikutnya.</span>
+                            <span class="dsb-label-ket">Dipakai mencocokkan pesanan lain.</span>
                             @error('isian.whatsapp')<span class="dsb-galat">{{ $message }}</span>@enderror
                         </div>
 
@@ -941,7 +961,7 @@ Titipan Saldo || lemon
                             <label class="dsb-label" for="saldo-nama">Nama</label>
                             <input id="saldo-nama" type="text" wire:model="isian.nama"
                                 class="dsb-isian" placeholder="Bu Eva">
-                            <span class="dsb-label-ket">Untuk dibaca manusia saja.</span>
+                            <span class="dsb-label-ket">Boleh kosong, hanya untuk dibaca.</span>
                         </div>
 
                         <div class="dsb-medan">
@@ -964,6 +984,10 @@ Titipan Saldo || lemon
                                     class="dsb-isian @error('nominal') is-galat @enderror"
                                     placeholder="750.000">
                             </div>
+                            {{-- Yang paling sering salah diketik di sini bukan titiknya,
+                                 melainkan ANGKANYA: yang masuk total yang dibayar, padahal
+                                 yang dititipkan cuma kelebihannya. --}}
+                            <span class="dsb-label-ket">Kelebihannya saja, bukan totalnya.</span>
                             @error('nominal')<span class="dsb-galat">{{ $message }}</span>@enderror
                         </div>
 
@@ -991,9 +1015,9 @@ Titipan Saldo || lemon
                 </div>
 
                 <div class="dsb-jendela-kaki">
-                    <span class="dsb-jendela-kaki-ket">
+                    <span class="dsb-jendela-kaki-ket sl-kaki-ket">
                         <i class="bi bi-info-circle"></i>
-                        Titipan yang tercatat jadi kewajiban kami sampai dipakai.
+                        <span>Jadi kewajiban kami sampai dipakai.</span>
                     </span>
 
                     <span class="dsb-jendela-aksi">
@@ -1125,9 +1149,9 @@ Titipan Saldo || lemon
                 </div>
 
                 <div class="dsb-jendela-kaki">
-                    <span class="dsb-jendela-kaki-ket">
+                    <span class="dsb-jendela-kaki-ket sl-kaki-ket">
                         <i class="bi bi-info-circle"></i>
-                        Nominalnya tidak bisa diubah. Yang salah nominalnya: hapus, lalu catat ulang.
+                        <span>Nominalnya tidak bisa diubah. Yang salah nominalnya: hapus, lalu catat ulang.</span>
                     </span>
 
                     <span class="dsb-jendela-aksi">
@@ -1285,9 +1309,9 @@ Titipan Saldo || lemon
                 </div>
 
                 <div class="dsb-jendela-kaki">
-                    <span class="dsb-jendela-kaki-ket">
+                    <span class="dsb-jendela-kaki-ket sl-kaki-ket">
                         <i class="bi bi-info-circle"></i>
-                        Catat SESUDAH uangnya benar-benar ditransfer. Orcha tidak mengirim uang.
+                        <span>Catat SESUDAH uangnya benar-benar ditransfer. Orcha tidak mengirim uang.</span>
                     </span>
 
                     <span class="dsb-jendela-aksi">
