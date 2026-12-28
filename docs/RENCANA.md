@@ -7342,3 +7342,26 @@ Yang masih tersisa di luar itu:
 - Daftar per ORANG belum membawa penanda `minta_kembali`.
 - `pesan/index.blade.php` (Pesan Kontak) masih kartu Bootstrap, belum ber-dsb.
 - 46 komponen ber-`WithFileUploads` lain belum memakai `<x-unggah>`.
+
+### Berkas kembar " 2.php" — gejalanya, dan kenapa TIDAK dijaga uji
+
+Sinkronisasi macOS di mesin pengembangan membuat salinan `<nama> 2.php` tiap kali sebuah
+berkas disunting. Salinannya sudah masuk `.gitignore` (`* [0-9].php`), dan di hampir semua
+tempat ia tidak berbahaya: PSR-4 tidak memuatnya (nama berkas ≠ nama kelas) dan PHPUnit tidak
+memungutnya (nama tidak berakhiran `Test.php`).
+
+**Satu tempat berbeda: `database/migrations/`.** Laravel memuat SETIAP `.php` di sana, apa pun
+namanya — jadi salinan kembar sebuah migrasi dijalankan sebagai migrasi tersendiri, gagal
+dengan "duplicate column name", dan menjatuhkan SELURUH suite sekaligus. Sudah terjadi dua
+kali pada 28 Desember 2026.
+
+Penjaga uji untuk ini sempat ditulis lalu **DIBUANG**, dan alasannya layak dicatat: uji apa
+pun di repo ini memakai `RefreshDatabase`, jadi migrasinya jalan di `setUp` — penjaganya mati
+bersama seluruh suite SEBELUM sempat memeriksa apa pun. Yang menggantikannya cukup: pesan
+galatnya sendiri sudah menyebutkan nama berkasnya (`… 2.php:30`). Yang hilang cuma waktu
+mengenalinya, dan catatan ini yang menggantinya.
+
+Satu salinan di Orcha SENGAJA dibiarkan dan perlu diperiksa pemilik proyek:
+`app/Support/KabarPembatalan 2.php` **berbeda** dari berkas yang tracked (kurang
+`danaDisimpan()`) dan tidak cocok dengan satu pun revisi di riwayat — isinya tidak ada di mana
+pun selain di berkas itu. Sisanya identik dengan aslinya dan boleh dihapus kapan saja.
