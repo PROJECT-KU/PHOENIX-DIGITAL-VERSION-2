@@ -877,22 +877,6 @@ Detail Pendaftaran || lemon
         .pd-setor-form-kaki > .dsb-tombol { flex: 1 1 0; justify-content: center; }
     }
 
-    /* ===== Uang yang masuk MELEBIHI tagihannya =====
-
-       Warna kuningnya sama dengan peringatan lain di halaman ini
-       (#fffbeb/#fde68a/#92400e), bukan merah: uangnya sudah masuk dan tidak
-       ada yang rusak — yang perlu terjadi cuma seseorang memutuskan mau
-       dikembalikan atau disimpan jadi titipan. Merah di sini akan membuat
-       peringatan merah berikutnya ikut berhenti dibaca. */
-    .pd-lebih {
-        display: flex; align-items: flex-start; gap: 10px;
-        margin-top: 14px; padding: 12px 14px; border-radius: 14px;
-        background: #fffbeb; border: 1px solid #fde68a; color: #92400e;
-        font-size: .82rem; line-height: 1.6;
-    }
-    .pd-lebih > i.bi { flex: 0 0 auto; margin-top: .1em; font-size: 1rem; color: #b45309; }
-    .pd-lebih strong { font-weight: 800; font-variant-numeric: tabular-nums; }
-
     /* ===== Setoran bernama di luar daftar peserta ===== */
     .pd-setor-luar {
         margin-top: 12px; padding: 13px 14px; border-radius: 15px;
@@ -2058,18 +2042,31 @@ Detail Pendaftaran || lemon
                              dikembalikan atau disimpan jadi titipan saldo, dan
                              keduanya hanya terjadi kalau ada yang TAHU. --}}
                         @if ($lebihBayar = $this->kelebihanBayarTeks())
-                            <p class="pd-lebih">
-                                <i class="bi bi-cash-stack"></i>
-                                <span>
-                                    Uang yang masuk <strong>{{ $lebihBayar }}</strong> lebih banyak
-                                    daripada tagihannya ({{ $tagihan['sudah_teks'] }} masuk,
-                                    {{ $tagihan['total_teks'] }} ditagih). Sering terjadi kalau tautan
-                                    DOKU terlanjur dibayar sesudah transfernya dicatat.
-                                    Kelebihannya dikembalikan ke pemesan, atau disimpan jadi titipan
-                                    saldo untuk trip berikutnya — "Belum dibayar Rp 0" di atas tidak
-                                    menyebutkannya.
-                                </span>
-                            </p>
+                            {{-- Blok PHP bentuk PANJANG, bukan yang berkurung
+                                 sebaris: bentuk sebaris mematahkan kompilasi
+                                 Blade di berkas sepanjang ini, dan galatnya
+                                 "unexpected end of file" di baris terakhir
+                                 hasil kompilasinya — bukan di sini.
+
+                                 Nama direktifnya sengaja TIDAK ditulis mentah
+                                 di komentar ini: Blade memanen blok PHP
+                                 sebelum membuang komentar, jadi penutup yang
+                                 tertulis di dalam komentar ikut dihitung dan
+                                 memutus bloknya lebih awal. Itu pun sudah
+                                 terjadi di sini, dan BladePhpSebarisTest yang
+                                 menangkapnya. --}}
+                            @php
+                                $lebihBelum = $this->kelebihanBelumDicatat();
+                                $lebihSudah = $this->kelebihanSudahDicatatTeks();
+                            @endphp
+                            @include('livewire.pages.admin.orcha.partials.pita-kelebihan', [
+                                'lebihTeks' => $lebihBayar,
+                                'lebihBelum' => $lebihBelum,
+                                'lebihSudah' => $lebihSudah,
+                                'sudahTeks' => $tagihan['sudah_teks'],
+                                'totalTeks' => $tagihan['total_teks'],
+                                'namaPemesan' => $pendaftaran['nama'] ?? 'pemesan',
+                            ])
                         @endif
 
                         <div class="mt-3">

@@ -5770,6 +5770,61 @@
         .pd-bilah-isi > .dsb-tombol { padding-left: 12px; padding-right: 12px; }
     }
 
+    /* Pindah ke sini dari pendaftaran/detail pada 28 Des 2026, saat detail
+       SEWA ikut memakainya. Selama cuma satu layar memakainya, tinggal di
+       layar itu memang benar; begitu dua layar menggambar kotak yang sama,
+       dua salinan berarti dua kotak yang akan berbeda rupa pada hari salah
+       satunya disentuh. */
+    /* ===== Uang yang masuk MELEBIHI tagihannya =====
+
+       Warna kuningnya sama dengan peringatan lain di halaman ini
+       (#fffbeb/#fde68a/#92400e), bukan merah: uangnya sudah masuk dan tidak
+       ada yang rusak — yang perlu terjadi cuma seseorang memutuskan mau
+       dikembalikan atau disimpan jadi titipan. Merah di sini akan membuat
+       peringatan merah berikutnya ikut berhenti dibaca. */
+    .pd-lebih {
+        display: flex; align-items: flex-start; gap: 10px;
+        margin-top: 14px; padding: 12px 14px; border-radius: 14px;
+        background: #fffbeb; border: 1px solid #fde68a; color: #92400e;
+        font-size: .82rem; line-height: 1.6;
+    }
+    .pd-lebih > i.bi { flex: 0 0 auto; margin-top: .1em; font-size: 1rem; color: #b45309; }
+    .pd-lebih strong { font-weight: 800; font-variant-numeric: tabular-nums; }
+
+    /* Kalimat dan tombolnya satu kolom, menumpuk.
+
+       min-width:0 bukan hiasan: anak flex bawaannya min-width:auto, jadi
+       kalimat panjang di dalamnya menolak menyempit dan melebarkan seluruh
+       halaman — gulir mendatar di 390px. */
+    .pd-lebih-isi {
+        min-width: 0; display: flex; flex-direction: column;
+        align-items: flex-start; gap: 10px;
+    }
+
+    /* Tombolnya bernada kuning yang sama, bukan tombol utama berwarna penuh.
+
+       Satu layar tetap punya satu tindakan utama, dan di halaman ini
+       tindakan itu bukan ini — pita ini muncul pada sebagian kecil
+       pendaftaran. Yang membuatnya terbaca sebagai tombol bukan warnanya
+       melainkan latar pekatnya di atas kuning muda pitanya. */
+    .pd-lebih-tombol {
+        background: #b45309; border-color: #b45309; color: #fff;
+        font-weight: 700;
+    }
+    .pd-lebih-tombol:hover { background: #92400e; border-color: #92400e; color: #fff; }
+
+    /* Keadaan sesudahnya. Hijau, bukan kuning: yang tersisa bukan lagi
+       sesuatu yang harus dikerjakan. */
+    .pd-lebih-sudah {
+        display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px;
+        padding: 5px 11px; border-radius: 999px;
+        background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46;
+        font-size: .78rem; font-weight: 600;
+    }
+    .pd-lebih-sudah > i.bi { color: #059669; }
+    .pd-lebih-sudah a { color: #065f46; font-weight: 800; text-decoration: underline; }
+
+
     /* ===== LIMA tombol: jumlah kolomnya harus HABIS MEMBAGI lima =====
 
        Pita di atas disusun untuk enam tombol (layar Detail Pendaftaran): dua

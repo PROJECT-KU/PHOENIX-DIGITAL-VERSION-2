@@ -39,6 +39,7 @@ beforeEach(function () {
     config()->set('orcha.url', 'https://orcha.test/api/v1');
     config()->set('orcha.kunci', 'kunci-uji');
     cache()->forget('orcha.rujukan');
+    config()->set('uji.lebih_dicatat', 0);
 
     Http::fake([
         '*/rujukan*' => Http::response(['data' => [
@@ -48,7 +49,16 @@ beforeEach(function () {
             'pembayaran' => ['pelunasan_hari_sebelum' => 5],
             'paket_wisata' => [],
         ]]),
-        '*/pendaftaran/7*' => Http::response(['data' => [
+        /*
+         | Closure, bukan Http::response() yang sudah jadi.
+         |
+         | Nilai yang sudah jadi dibentuk saat beforeEach berjalan — SEBELUM
+         | tiap uji sempat menyetel config-nya — jadi keadaan "titipannya
+         | sudah dibuat" tidak pernah sampai ke halamannya, dan tangkapannya
+         | memotret keadaan pertama dua kali. Ketahuan karena penjaga isinya
+         | merah, bukan karena tangkapannya dilihat.
+         */
+        '*/pendaftaran/7*' => fn () => Http::response(['data' => [
             'id' => 7, 'kode' => 'OT-0309-LEBIH1', 'nama' => 'Bu Sri Wahyuni',
             'whatsapp' => '081234567890', 'email' => null,
             'jumlah_peserta' => 4, 'pendamping_gratis' => 0, 'peserta_dibayar' => 4,
@@ -100,6 +110,21 @@ beforeEach(function () {
                     'dibuat_pada' => '2026-12-24T10:31:00+07:00',
                 ],
             ],
+            /*
+             | Angka kelebihan bayar dari Orcha — DAN berapa darinya yang
+             | belum tercatat. Yang kedua yang menentukan tombolnya
+             | tergambar atau tidak, jadi tangkapan tanpa kunci ini akan
+             | memotret pita yang tidak bisa dikerjakan: bentuk yang persis
+             | sedang ditinggalkan.
+             */
+            'kelebihan_bayar' => [
+                'sudah_teks' => 'Rp 10.000.000', 'total_teks' => 'Rp 8.000.000',
+                'nominal' => 2000000, 'nominal_teks' => 'Rp 2.000.000',
+                'sudah_dicatat' => (int) config('uji.lebih_dicatat', 0),
+                'sudah_dicatat_teks' => 'Rp '.number_format((int) config('uji.lebih_dicatat', 0), 0, ',', '.'),
+                'belum_dicatat' => 2000000 - (int) config('uji.lebih_dicatat', 0),
+                'belum_dicatat_teks' => 'Rp '.number_format(2000000 - (int) config('uji.lebih_dicatat', 0), 0, ',', '.'),
+            ],
             'pembatalan' => null, 'tagihan_doku' => null,
         ]]),
         '*' => Http::response(['data' => [], 'meta' => []]),
@@ -130,5 +155,40 @@ test('tulis pratinjau kelebihan bayar di halaman rincian', function () {
     $tertulis = file_get_contents($dir.'/pendaftaran-lebih-bayar.html');
 
     // Pitanya BENAR-BENAR tergambar; yang tidak ada tetap terukur "bersih".
-    expect($tertulis)->toContain('lebih banyak')->toContain('Rp 2.000.000');
+    expect($tertulis)->toContain('lebih banyak')->toContain('Rp 2.000.000')
+        // Dan TOMBOLNYA ikut tergambar. Tangkapan pita tanpa tombol
+        // mengukur bentuk yang sudah tidak berlaku.
+        ->toContain('data-action="titipkanKelebihan"');
+});
+
+test('tulis pratinjau kelebihan bayar yang titipannya SUDAH dibuat', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    /*
+     | Keadaan kedua, dan ia bukan sekadar "tombolnya hilang": yang
+     | menggantikannya pil hijau selebar kalimatnya sendiri, di dalam kotak
+     | kuning yang sama. Tinggi pitanya berubah, dan jarak ke batang kemajuan
+     | di bawahnya ikut berubah — itu yang tidak bisa dinilai tanpa dipotret.
+     */
+    config()->set('uji.lebih_dicatat', 2000000);
+
+    $html = $this->actingAs(adminLebihBayar())
+        ->get('/admin/orcha/pendaftaran/7')->assertOk()->getContent();
+
+    expect($html)->toContain('livewire.js');
+
+    $dir = public_path('pratinjau');
+    is_dir($dir) || mkdir($dir, 0775, true);
+
+    file_put_contents($dir.'/pendaftaran-lebih-tercatat.html', str_replace(
+        'http://localhost/',
+        rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
+        $html,
+    ));
+
+    expect(file_get_contents($dir.'/pendaftaran-lebih-tercatat.html'))
+        ->toContain('Sudah tercatat sebagai titipan')
+        ->not->toContain('data-action="titipkanKelebihan"');
 });

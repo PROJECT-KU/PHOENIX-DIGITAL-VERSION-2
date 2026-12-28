@@ -566,6 +566,72 @@ class OrchaPenyewaanDetail extends Component
         );
     }
 
+    /**
+     * Kelebihan bayar sewa ini — dan berapa darinya yang belum tercatat.
+     *
+     * Detail sewa sampai 28 Des 2026 tidak punya pita ini sama sekali,
+     * sementara detail pendaftaran sudah lama punya. Akibatnya terbaca di
+     * layar: "Sisa yang harus dibayar" dijepit di nol
+     * (max(0, total - diterima)), jadi sewa yang kelebihan setengah juta
+     * terlihat persis sama dengan yang dibayar pas. Tidak ada satu pun
+     * tempat di layar ini yang menyebut uang itu.
+     *
+     * Ketiga angkanya dari Orcha, tidak dihitung ulang di sini. Dua rumus
+     * untuk satu angka uang pasti berselisih pada hari salah satunya
+     * diubah — dan berapa yang SUDAH tercatat sebagai titipan memang tidak
+     * bisa diketahui layar ini tanpa bertanya.
+     */
+    public function kelebihanBayar(): int
+    {
+        return max(0, (int) ($this->data['kelebihan_bayar']['nominal'] ?? 0));
+    }
+
+    /** Berapa rupiah bertitik; null kalau tidak ada kelebihan. */
+    public function kelebihanBayarTeks(): ?string
+    {
+        $lebih = $this->kelebihanBayar();
+
+        return $lebih > 0 ? 'Rp '.number_format($lebih, 0, ',', '.') : null;
+    }
+
+    /**
+     * Yang menentukan tombolnya muncul atau tidak.
+     *
+     * Nol sementara kelebihanBayar() tidak nol berarti titipannya memang
+     * sudah dibuat — pitanya tetap menyebut angkanya, kalimat keduanya yang
+     * berubah. Menebak angka ini di lemon berarti menawarkan tombol yang
+     * melahirkan baris kedua bernilai penuh untuk satu kelebihan yang sama.
+     */
+    public function kelebihanBelumDicatat(): int
+    {
+        return max(0, (int) ($this->data['kelebihan_bayar']['belum_dicatat'] ?? 0));
+    }
+
+    /** Titipan yang sudah berdiri atas sewa ini, dalam rupiah bertitik. */
+    public function kelebihanSudahDicatatTeks(): ?string
+    {
+        $sudah = (int) ($this->data['kelebihan_bayar']['sudah_dicatat'] ?? 0);
+
+        return $sudah > 0 ? 'Rp '.number_format($sudah, 0, ',', '.') : null;
+    }
+
+    /**
+     * Menyimpan kelebihan bayar sewa ini jadi titipan — satu tekan.
+     *
+     * Nominalnya TIDAK dikirim dari sini: Orcha menghitungnya dari posisi
+     * tagihan terakhir, dan itu yang membuat dua layar yang terbuka
+     * bersamaan tidak bisa menuliskan dua utang untuk satu kelebihan.
+     */
+    public function titipkanKelebihan(): void
+    {
+        $this->kirimPerubahan(
+            "/penyewaan/{$this->penyewaanId}/titipkan-kelebihan",
+            [],
+            'Kelebihan bayarnya disimpan sebagai titipan.',
+            'post',
+        );
+    }
+
     public function ubahStatus(string $status): void
     {
         if ($status === 'batal') {

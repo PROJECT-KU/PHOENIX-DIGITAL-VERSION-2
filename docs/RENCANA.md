@@ -7529,3 +7529,94 @@ indentasi yang tidak boleh ikut menentukan hijau-merahnya.
 - **Catatan setengah lebar memotong teks panjang di dalam kotaknya** pada
   cabang transfer (isinya tidak hilang, bisa digulir dan disunting). Sama
   dengan yang sudah diterima di medan "Kenapa dititipkan" jendela Betulkan.
+
+## Kelebihan bayar jadi titipan dengan SATU tombol — SELESAI 28 Des 2026
+
+Diminta pemilik proyek sambil menunjuk layar: pendaftaran bertagihan
+Rp 675.000 menerima dua transfer Rp 500.000. Layarnya melaporkan "Sudah
+dibayar Rp 1.000.000", "Belum dibayar Rp 0", "Sudah lunas", dan pita
+kuningnya menyebut Rp 325.000 — lalu berhenti di kalimat.
+
+**Kenapa pintu yang sudah ada tidak menangkapnya.** Penjaga kelebihan bayar
+berdiri di `ubahStatus()`, yaitu saat admin MENEKAN "Terima" pada sebuah
+bukti. Kedua transfer itu dicatat admin sendiri lewat
+`catatPembayaranManual()`, yang membuat barisnya langsung
+`'status' => 'diterima'` — tidak ada tombol yang ditekan, jadi tidak ada yang
+ditanya. Dua pintu yang sudah ada (cek bukti, pembatalan) sama-sama menumpang
+pada sebuah KEPUTUSAN admin; kelebihan yang lahir tanpa keputusan apa pun
+tidak pernah lewat keduanya.
+
+| | Sebelum | Sesudah |
+|---|---|---|
+| Detail trip | pita menyebut angkanya, tanpa tombol | pita + tombol "Simpan jadi titipan" |
+| Detail sewa | tidak ada pita sama sekali | pita yang sama, berikut tombolnya |
+| Sesudah dicatat | — | pita tetap, tombolnya diganti pil hijau + tautan |
+| Jalan satu-satunya | pindah layar, ketik ulang WA + nama + nominal + kode | satu tekan |
+
+**Sisi Orcha.** `App\Support\KelebihanBayar::untuk()` (dipakai kedua
+payload detail) + `POST /pendaftaran/{id}/titipkan-kelebihan` dan
+`POST /penyewaan/{id}/titipkan-kelebihan`.
+
+Tiga keputusan yang menentukan, semuanya soal uang:
+
+1. **Nominalnya dihitung server, tidak pernah dikirim layar.** Angka utang
+   yang boleh dikirim pemanggil adalah utang yang bisa ditulis siapa pun atas
+   nama pelanggan mana pun — dan ia tidak akan pernah berselisih dengan
+   layarnya, karena layarnya yang mengirimkannya.
+2. **Pagar sekali-pakai lewat aritmetika, bukan kolom baru.** Pembatalan
+   memakai `pembatalan.saldo_id`; pesanan tidak punya kolom seperti itu, jadi
+   `belum_dicatat = kelebihan − Σ titipan berkode pesanan ini`. Tekanan kedua
+   ditolak dengan sebabnya disebutkan, bukan diam-diam dilewati.
+3. **Yang dikurangi SEMUA titipan berkode itu**, bukan hanya yang lahir dari
+   kelebihan bayar — tabelnya tidak menyimpan dari pintu mana sebuah baris
+   lahir. Mengurangi terlalu banyak berarti tombolnya tidak muncul padahal
+   boleh (masih bisa lewat "Catat titipan", dan pitanya tetap menyebut
+   angkanya); terlalu sedikit berarti kewajiban yang sama tercatat dua kali.
+   Yang kedua jauh lebih mahal.
+
+**Satu tombol, bukan dua.** Yang diminta satu tekan, dan tombol satu-satunya
+harus mengerjakan hal yang benar untuk sembilan dari sepuluh kali: uangnya
+dicatat sebagai titipan. Pelanggan yang justru minta uangnya ditransfer balik
+ditandai belakangan lewat "Betulkan catatan" di layar Titipan Saldo —
+endpointnya sudah menerima `perlakuan=refund` untuk itu. Yang tidak bisa
+diperbaiki belakangan adalah uang yang tidak pernah tercatat sama sekali.
+
+**Pitanya tidak hilang sesudah titipannya dibuat.** Uangnya memang masih
+lebih daripada tagihannya; layar yang berhenti menyebutnya membuat admin
+mengira angka yang tadi dibacanya salah baca.
+
+**Angka.** Orcha `pint` PASS, **2711 lulus / 0 merah** (naik 8). lemon `pint`
+PASS 1089 berkas, **4521 lulus / 7 merah** `Auth\*` (patokan), plus
+`KopPdfBerulangTest` yang labil di suite penuh dan hijau sendirian (865
+assertion). Sepuluh mutasi dijalankan, **sepuluh merah**. Delapan pengukuran
+peramban (`pendaftaran-lebih-bayar`, `pendaftaran-lebih-tercatat`,
+`sewa-lebih-bayar` di 390/768/1280) **BERSIH, 0 `TIDAK SAH`**; ketiga PNG
+dibuka dan dilihat.
+
+### Tiga jebakan yang menggigit di putaran ini
+
+1. **`@php(...)` sebaris mematahkan kompilasi Blade** di berkas sepanjang
+   `pendaftaran/detail.blade.php`, dan galatnya "unexpected end of file" di
+   baris TERAKHIR hasil kompilasi — bukan di tempat kesalahannya.
+2. **Nama direktif yang ditulis mentah di dalam komentar Blade ikut dipanen.**
+   Komentar yang menjelaskan jebakan nomor 1 justru memicu jebakan ini:
+   penutupnya dipasangkan lebih awal dan bloknya putus.
+   `BladePhpSebarisTest` yang menangkapnya — penjaga yang sudah ada, bekerja.
+3. **Uji yang LOLOS HAMPA.** `$sewa->update(['total_tagihan' => 0])` ditelan
+   diam-diam (bukan `$fillable`), lalu `forceFill()` meledak ("no such
+   column") — `total_tagihan` pada penyewaan accessor, bukan kolom. Ketahuan
+   bukan dari ujinya yang hijau, melainkan karena MUTASI atas cabang itu
+   tidak menggigit. Yang benar: menolkan `estimasi_biaya`, dan menegaskan
+   keadaannya dengan `expect(...)->toBe(0)` sebelum melanjutkan.
+
+### Masih terbuka
+
+- `catatPembayaranManual()` tetap TIDAK bertanya saat transfer yang dicatat
+  melebihi tagihan. Yang dibangun di sini jaring sesudahnya, bukan pagar di
+  pintunya. Menambahkan pagar di situ berarti admin yang sedang mencocokkan
+  mutasi rekening dihentikan di tengah jalan, dan itu keputusan tersendiri.
+- Pintu DOKU (notifikasi pembayaran) juga tidak lewat `ubahStatus()`.
+  Jaring yang sama menangkapnya, tapi tidak ada yang memberi tahu admin —
+  pitanya baru terlihat kalau ada yang membuka halamannya.
+- Daftar pesanan belum menandai mana yang punya kelebihan belum tercatat;
+  sekarang hanya terlihat satu per satu di halaman detail.

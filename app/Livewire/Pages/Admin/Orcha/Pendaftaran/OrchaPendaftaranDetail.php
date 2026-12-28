@@ -423,9 +423,78 @@ class OrchaPendaftaranDetail extends Component
 
     public function kelebihanBayar(): int
     {
+        /*
+         | Angkanya dari ORCHA kalau ada, hitungan sendiri cuma sebagai
+         | cadangan — dan cadangannya sengaja dipertahankan.
+         |
+         | Dua rumus untuk satu angka uang pasti berselisih pada hari salah
+         | satunya diubah, jadi yang berlaku angka Orcha. Tetapi kalau kunci
+         | itu TIDAK ADA (lemon yang sudah diperbarui berbicara dengan Orcha
+         | yang belum), yang benar bukan menganggap kelebihannya nol: itu
+         | membuat pita peringatannya LENYAP dari layar, dan kelebihan bayar
+         | yang tidak terlihat persis cacat yang sedang ditambal. Pita boleh
+         | memakai hitungan lama; TOMBOLNYA tidak — lihat
+         | kelebihanBelumDicatat().
+         */
+        $dariOrcha = $this->data['kelebihan_bayar']['nominal'] ?? null;
+
+        if ($dariOrcha !== null) {
+            return max(0, (int) $dariOrcha);
+        }
+
         $tagihan = $this->data['tagihan'] ?? [];
 
         return max(0, (int) ($tagihan['sudah'] ?? 0) - (int) ($tagihan['total'] ?? 0));
+    }
+
+    /**
+     * Berapa dari kelebihan itu yang BELUM tercatat sebagai titipan.
+     *
+     * Inilah yang menentukan tombolnya muncul atau tidak, dan ia hanya
+     * datang dari Orcha — tidak ada cadangan. Lemon tidak bisa tahu berapa
+     * titipan yang sudah berdiri atas pesanan ini tanpa bertanya, dan
+     * menebak di sini berarti menawarkan tombol yang melahirkan baris kedua
+     * bernilai penuh untuk satu kelebihan yang sama.
+     *
+     * Nol sementara kelebihanBayar() tidak nol berarti satu dari dua hal,
+     * dan pita di layar menyebut keduanya: titipannya memang sudah dibuat,
+     * atau Orcha belum mengenal pintunya.
+     */
+    public function kelebihanBelumDicatat(): int
+    {
+        return max(0, (int) ($this->data['kelebihan_bayar']['belum_dicatat'] ?? 0));
+    }
+
+    /** Titipan yang sudah berdiri atas pesanan ini, dalam rupiah bertitik. */
+    public function kelebihanSudahDicatatTeks(): ?string
+    {
+        $sudah = (int) ($this->data['kelebihan_bayar']['sudah_dicatat'] ?? 0);
+
+        return $sudah > 0 ? 'Rp '.number_format($sudah, 0, ',', '.') : null;
+    }
+
+    /**
+     * Menyimpan kelebihan bayar pesanan ini jadi titipan — satu tekan.
+     *
+     * Nominalnya TIDAK dikirim dari sini. Orcha menghitungnya sendiri dari
+     * posisi tagihan terakhir, dan itu yang membuat dua layar yang terbuka
+     * bersamaan tidak bisa menuliskan dua utang untuk satu kelebihan: yang
+     * kedua ditolak dengan sebabnya disebutkan, bukan diam-diam dilewati.
+     *
+     * Tanpa $data: badan kosong berarti 'saldo' — satu tombol mengerjakan
+     * hal yang benar untuk sembilan dari sepuluh kali. Pelanggan yang minta
+     * uangnya kembali ditandai belakangan lewat "Betulkan catatan" di layar
+     * Titipan Saldo; yang tidak bisa diperbaiki belakangan adalah uang yang
+     * tidak pernah tercatat sama sekali.
+     */
+    public function titipkanKelebihan(): void
+    {
+        $this->kirimPerubahan(
+            "/pendaftaran/{$this->pendaftaranId}/titipkan-kelebihan",
+            [],
+            'Kelebihan bayarnya disimpan sebagai titipan.',
+            'post',
+        );
     }
 
     /** Kelebihannya dalam rupiah yang sudah bertitik; null kalau tidak ada. */

@@ -2373,6 +2373,30 @@ Detail Sewa Kendaraan || lemon
                         @endif
                     </div>
 
+                    {{-- ===== Uang yang masuk MELEBIHI tagihannya =====
+
+                         Baris "Sisa yang harus dibayar" di atas dijepit di nol
+                         (max(0, total - diterima)), jadi sewa yang kelebihan
+                         setengah juta terbaca persis sama dengan yang dibayar
+                         pas — dan sampai 28 Des 2026 tidak ada satu pun tempat
+                         di layar ini yang menyebut uang itu. Pitanya satu
+                         berkas dengan detail pendaftaran: dua salinan berarti
+                         dua kalimat yang akan berselisih. --}}
+                    @if ($lebihSewa = $this->kelebihanBayarTeks())
+                        @php
+                            $lebihSewaBelum = $this->kelebihanBelumDicatat();
+                            $lebihSewaSudah = $this->kelebihanSudahDicatatTeks();
+                        @endphp
+                        @include('livewire.pages.admin.orcha.partials.pita-kelebihan', [
+                            'lebihTeks' => $lebihSewa,
+                            'lebihBelum' => $lebihSewaBelum,
+                            'lebihSudah' => $lebihSewaSudah,
+                            'sudahTeks' => $sewa['kelebihan_bayar']['sudah_teks'] ?? $rp($diterimaSewa),
+                            'totalTeks' => $sewa['kelebihan_bayar']['total_teks'] ?? $rp($totalSewa),
+                            'namaPemesan' => $sewa['nama'] ?? 'penyewa',
+                        ])
+                    @endif
+
                     {{-- ============ CATAT UANG MASUK ============
                          Ditaruh TEPAT di bawah rincian tagihan, bukan di kartunya
                          sendiri. Angka yang diketik di sini bukan angka bebas: admin
