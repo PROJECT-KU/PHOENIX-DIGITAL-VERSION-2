@@ -11,17 +11,48 @@
 
      Butuh: $lebihTeks, $lebihBelum, $lebihSudah, $sudahTeks, $totalTeks, $namaPemesan
      Komponennya WAJIB punya metode titipkanKelebihan(). --}}
+
+{{-- Tombolnya anak LANGSUNG pitanya, sebaris dengan teksnya — bukan ditumpuk
+     di bawah kalimat.
+
+     Bentuk tertumpuk meninggalkan jalur kosong selebar pita di kanan tombol;
+     di 1280px itu lebih dari 1.000px yang tidak dipakai apa pun, tepat di
+     bawah kalimat yang baru saja memakai lebar penuh. Dengan teks sebagai
+     anak yang MELAR (flex: 1 1 320px), tombolnya terdorong ke tepi kanan
+     dan jalur itu hilang dengan sendirinya — dan di bawah ±540px ia
+     membungkus ke barisnya sendiri, rata kiri, tanpa aturan tambahan. --}}
 <div class="pd-lebih">
     <i class="bi bi-cash-stack"></i>
-    <div class="pd-lebih-isi">
-        <span>
-            Uang yang masuk <strong>{{ $lebihTeks }}</strong> lebih banyak daripada
-            tagihannya ({{ $sudahTeks }} masuk, {{ $totalTeks }} ditagih). Sering
-            terjadi kalau tautan DOKU terlanjur dibayar sesudah transfernya dicatat,
-            atau kalau dua transfer dicatat manual satu per satu — tidak ada satu pun
-            di antaranya yang melewati pertanyaan "mau diapakan kelebihannya".
-            Sisa tagihan di atas dijepit di Rp 0, jadi ia tidak menyebutkannya.
-        </span>
+
+    {{-- Pembungkus ini ada supaya IKONNYA tidak pernah ikut membungkus.
+
+         Tanpa dia, ikon dan teks jadi saudara dalam satu baris yang boleh
+         membungkus — dan di 390px teks tidak muat di sebelah ikon, jadi
+         ikonnya berdiri SENDIRIAN di baris pertama dengan jalur kosong
+         selebar pita di kanannya. Persis lubang yang sedang ditutup, cuma
+         pindah tempat. Terukur, bukan dikira.
+
+         Yang membungkus kini isinya saja, di DALAM pembungkus ini — jadi
+         tombol yang turun ke baris berikutnya jatuh sejajar teks, bukan
+         sejajar ikon. --}}
+    <div class="pd-lebih-badan">
+        <div class="pd-lebih-isi">
+            {{-- Angkanya dinaikkan jadi BARIS SENDIRI yang tebal.
+
+                 Sebelumnya ia terbenam di tengah kalimat empat baris, dan yang
+                 dibaca pertama justru sebabnya — padahal yang menentukan
+                 tindakan admin adalah nominalnya. Hierarki lewat bobot dan
+                 ukuran, bukan lewat warna yang lebih muda: keterangannya tetap
+                 #92400e (kontras 6,84:1 di atas latar pitanya), karena ia
+                 memuat dua angka uang yang harus bisa dibaca. --}}
+            <span class="pd-lebih-judul">Kelebihan bayar {{ $lebihTeks }}</span>
+            <span class="pd-lebih-ket">
+                {{ $sudahTeks }} masuk untuk tagihan {{ $totalTeks }} — sisa tagihan
+                di atas dijepit Rp 0, jadi ia tidak menyebutnya. Biasanya karena
+                tautan DOKU terlanjur dibayar sesudah transfernya dicatat, atau dua
+                transfer dicatat manual satu per satu.
+            </span>
+        </div>
 
         @if ($lebihBelum > 0)
             {{-- Konfirmasi seragam repo: Swal lewat pcek-konfirmasi, dan judulnya
@@ -43,11 +74,10 @@
             {{-- Pitanya TIDAK hilang sesudah titipannya dibuat. Uangnya memang
                  masih lebih daripada tagihannya, dan layar yang berhenti
                  menyebutnya membuat admin mengira angka yang tadi dibacanya
-                 salah baca. Yang berubah cuma kalimat keduanya. --}}
+                 salah baca. Yang berubah cuma sisi kanannya. --}}
             <span class="pd-lebih-sudah">
                 <i class="bi bi-check-circle-fill"></i>
-                Sudah tercatat sebagai titipan {{ $lebihSudah }} atas pesanan ini.
-                <a href="{{ route('admin.orcha.saldo') }}">Buka Titipan Saldo</a>
+                <span>Tercatat {{ $lebihSudah }} · <a href="{{ route('admin.orcha.saldo') }}">Titipan Saldo</a></span>
             </span>
         @endif
     </div>

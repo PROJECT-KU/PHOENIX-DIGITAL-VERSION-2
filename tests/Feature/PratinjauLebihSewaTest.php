@@ -83,7 +83,7 @@ test('tulis pratinjau kelebihan bayar di detail sewa', function () {
     ));
 
     expect(file_get_contents($dir.'/sewa-lebih-bayar.html'))
-        ->toContain('lebih banyak')
+        ->toContain('Kelebihan bayar')
         ->toContain('Rp 500.000')
         ->toContain('data-action="titipkanKelebihan"');
 });

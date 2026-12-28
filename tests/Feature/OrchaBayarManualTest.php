@@ -374,7 +374,11 @@ test('kelebihan bayar disebut angkanya di ringkasan uang', function () {
 
     Livewire::actingAs(adminBayar())
         ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
-        ->assertSee('lebih banyak')
+        // Penandanya JUDUL pitanya, bukan frasa di tengah kalimat:
+        // kalimatnya dibungkus Blade dan frasa yang melintasi
+        // pembungkusan itu merah karena spasi, bukan karena pitanya
+        // hilang. Sudah menggigit sekali di putaran ini.
+        ->assertSee('Kelebihan bayar')
         // Selisihnya, bukan cuma "ada kelebihan": yang memutuskan mau
         // dikembalikan atau disimpan perlu angkanya, dan menghitung sendiri
         // 22 juta dikurangi 20 juta di kepala adalah tempat kekeliruan lahir.
@@ -394,7 +398,7 @@ test('pembayaran yang pas TIDAK memunculkan peringatan kelebihan', function () {
     Livewire::actingAs(adminBayar())
         ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
         ->assertSee('Sudah lunas')
-        ->assertDontSee('lebih banyak');
+        ->assertDontSee('Kelebihan bayar');
 });
 
 test('kurang bayar juga tidak memunculkannya', function () {
@@ -402,7 +406,7 @@ test('kurang bayar juga tidak memunculkannya', function () {
 
     Livewire::actingAs(adminBayar())
         ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
-        ->assertDontSee('lebih banyak');
+        ->assertDontSee('Kelebihan bayar');
 });
 
 test('hitungannya dari sudah dikurangi total, dan tidak pernah negatif', function () {

@@ -7609,6 +7609,40 @@ dibuka dan dilihat.
    tidak menggigit. Yang benar: menolkan `estimasi_biaya`, dan menegaskan
    keadaannya dengan `expect(...)->toBe(0)` sebelum melanjutkan.
 
+### Putaran kedua: pitanya dirapikan — 28 Des 2026
+
+Pemilik proyek menunjuk pitanya di lebar penuh. Dua cacat, keduanya nyata:
+
+1. **Jalur kosong selebar pita di kanan tombol.** Tombolnya ditumpuk di bawah
+   kalimat, jadi di 1280px lebih dari seribu piksel menganga tepat di bawah
+   teks yang baru saja memakai lebar penuh. Ditutup dengan menjadikan teks
+   anak flex yang MELAR (`flex: 1 1 280px`) dan tombol anak seukuran isinya —
+   tombolnya terdorong ke tepi kanan, dan di bawah ±480px ia membungkus
+   sendiri ke baris berikutnya tanpa satu pun media query.
+2. **Ikon dompetnya UNGU di atas latar coklat.** Lembar dasbor memberi setiap
+   `i.bi` di dalam `.dsb-tombol` warna `var(--ikon, #7c3aed)`, dan aturan itu
+   menang atas `color` milik tombolnya karena menyebut elemennya langsung.
+   Bentuk `is-utama` sudah lama menambalnya dengan cara yang sama, jadi
+   `.pd-lebih-tombol > i.bi { color: #fff }` bukan kekecualian baru.
+
+Perbaikan ketiga yang tidak diminta tapi ikut: kalimatnya dipecah jadi
+**judul tebal berisi nominalnya** + keterangan di bawahnya. Sebelumnya angka
+yang menentukan tindakan admin terbenam di tengah kalimat empat baris, dan
+yang terbaca lebih dulu justru sebabnya.
+
+**Satu lubang pindah tempat sebelum tertutup.** Setelah pitanya dibuat
+membungkus, di 390px ikonnya berdiri SENDIRIAN di baris pertama dengan jalur
+kosong selebar pita di kanannya — lubang yang sama, cuma pindah. Terukur,
+bukan terlihat. Ditutup dengan pembungkus `.pd-lebih-badan`: yang membungkus
+isinya saja, jadi ikon tidak pernah ikut dan tombol yang turun jatuh sejajar
+teks (terukur: `x` tombol = `x` teks = 42px).
+
+**Angka putaran ini.** `pint` PASS 1089 berkas, **4522 lulus / 7 merah**
+`Auth\*` (plus KopPdf yang labil). Tujuh mutasi, **tujuh merah** — termasuk
+dua atas cacat di atas: tombol yang ditumpuk lagi, dan ikon yang kembali
+ungu. Sembilan pengukuran (tiga tangkapan × 390/768/1280) **BERSIH, 0
+`TIDAK SAH`**; `sisaKananAksi` 1px di 1280, dan ketiga PNG dilihat.
+
 ### Masih terbuka
 
 - `catatPembayaranManual()` tetap TIDAK bertanya saat transfer yang dicatat

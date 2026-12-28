@@ -5783,13 +5783,53 @@
        dikembalikan atau disimpan jadi titipan. Merah di sini akan membuat
        peringatan merah berikutnya ikut berhenti dibaca. */
     .pd-lebih {
-        display: flex; align-items: flex-start; gap: 10px;
-        margin-top: 14px; padding: 12px 14px; border-radius: 14px;
+        /* TIDAK membungkus di tingkat ini — ikonnya harus tetap menempel
+           pada baris pertama teksnya. Yang membungkus .pd-lebih-badan di
+           dalamnya. */
+        display: flex; flex-wrap: nowrap; align-items: flex-start; gap: 10px;
+        margin-top: 14px; padding: 13px 15px; border-radius: 14px;
         background: #fffbeb; border: 1px solid #fde68a; color: #92400e;
         font-size: .82rem; line-height: 1.6;
     }
-    .pd-lebih > i.bi { flex: 0 0 auto; margin-top: .1em; font-size: 1rem; color: #b45309; }
+    .pd-lebih > i.bi { flex: 0 0 auto; margin-top: .15em; font-size: 1rem; color: #b45309; }
     .pd-lebih strong { font-weight: 800; font-variant-numeric: tabular-nums; }
+
+    /* Teks dan tombol berbagi satu baris selama muat, dan membungkus di
+       dalam sini — bukan di tingkat pitanya.
+
+       align-items:center yang menengahkan tombol pada barisnya. Rata atas
+       membuat tombol 44px menggantung di sebelah teks tiga baris dan
+       meninggalkan celah di bawahnya; rata bawah sebaliknya.
+
+       Dua angka gap: 10px antar-baris saat membungkus, 14px antar anak yang
+       sebaris. Satu angka untuk keduanya membuat salah satunya sempit. */
+    .pd-lebih-badan {
+        flex: 1 1 auto; min-width: 0;
+        display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+    }
+
+    /* Teksnya anak yang MELAR — itu yang menutup jalur kosong di kanan.
+
+       flex-basis 320px, bukan 0: ia juga titik membungkusnya. Di bawah
+       ±540px teks + tombol tidak lagi muat sebaris, tombolnya turun sendiri
+       ke baris berikutnya rata kiri, dan tidak ada satu pun media query yang
+       perlu ditulis untuk itu.
+
+       min-width:0 wajib: anak flex bawaannya min-width:auto, jadi kalimat
+       panjang di dalamnya menolak menyempit dan melebarkan seluruh halaman. */
+    .pd-lebih-isi {
+        flex: 1 1 280px; min-width: 0;
+        display: flex; flex-direction: column; gap: 2px; align-items: flex-start;
+    }
+    .pd-lebih-judul {
+        font-size: .9rem; font-weight: 800; color: #78350f;
+        font-variant-numeric: tabular-nums;
+    }
+    .pd-lebih-ket { color: #92400e; }
+
+    /* Keduanya seukuran isinya; yang menengahkannya align-items milik
+       .pd-lebih-badan. */
+    .pd-lebih-tombol, .pd-lebih-sudah { flex: 0 0 auto; }
 
     /* Kalimat dan tombolnya satu kolom, menumpuk.
 
@@ -5808,20 +5848,31 @@
        pendaftaran. Yang membuatnya terbaca sebagai tombol bukan warnanya
        melainkan latar pekatnya di atas kuning muda pitanya. */
     .pd-lebih-tombol {
-        background: #b45309; border-color: #b45309; color: #fff;
+        background: #92400e; border-color: #92400e; color: #fff;
         font-weight: 700;
     }
-    .pd-lebih-tombol:hover { background: #92400e; border-color: #92400e; color: #fff; }
+    .pd-lebih-tombol:hover { background: #78350f; border-color: #78350f; color: #fff; }
+
+    /* IKONNYA ikut putih — dan ini perlu ditulis sendiri.
+
+       Lembar dasbor memberi SETIAP ikon di dalam .dsb-tombol warna
+       `var(--ikon, #7c3aed)`, dan aturan itu menang atas `color` milik
+       tombolnya karena menyebut elemennya langsung. Akibatnya terlihat di
+       tangkapan layar pemilik proyek: label putih dengan dompet UNGU di atas
+       latar coklat. Bentuk is-utama sudah lama menambalnya dengan cara yang
+       sama (.dsb .dsb-tombol.is-utama i.bi), jadi ini bukan kekecualian
+       baru — cuma pemakai berikutnya dari aturan yang sama. */
+    .pd-lebih-tombol > i.bi { color: #fff; }
 
     /* Keadaan sesudahnya. Hijau, bukan kuning: yang tersisa bukan lagi
        sesuatu yang harus dikerjakan. */
     .pd-lebih-sudah {
-        display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px;
-        padding: 5px 11px; border-radius: 999px;
+        display: inline-flex; align-items: center; gap: 7px;
+        padding: 7px 13px; border-radius: 999px;
         background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46;
-        font-size: .78rem; font-weight: 600;
+        font-size: .78rem; font-weight: 600; line-height: 1.4;
     }
-    .pd-lebih-sudah > i.bi { color: #059669; }
+    .pd-lebih-sudah > i.bi { flex: 0 0 auto; color: #059669; font-size: .95rem; }
     .pd-lebih-sudah a { color: #065f46; font-weight: 800; text-decoration: underline; }
 
 

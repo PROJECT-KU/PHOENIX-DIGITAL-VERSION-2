@@ -155,7 +155,7 @@ test('tulis pratinjau kelebihan bayar di halaman rincian', function () {
     $tertulis = file_get_contents($dir.'/pendaftaran-lebih-bayar.html');
 
     // Pitanya BENAR-BENAR tergambar; yang tidak ada tetap terukur "bersih".
-    expect($tertulis)->toContain('lebih banyak')->toContain('Rp 2.000.000')
+    expect($tertulis)->toContain('Kelebihan bayar')->toContain('Rp 2.000.000')
         // Dan TOMBOLNYA ikut tergambar. Tangkapan pita tanpa tombol
         // mengukur bentuk yang sudah tidak berlaku.
         ->toContain('data-action="titipkanKelebihan"');
@@ -189,6 +189,6 @@ test('tulis pratinjau kelebihan bayar yang titipannya SUDAH dibuat', function ()
     ));
 
     expect(file_get_contents($dir.'/pendaftaran-lebih-tercatat.html'))
-        ->toContain('Sudah tercatat sebagai titipan')
+        ->toContain('Tercatat Rp 2.000.000')
         ->not->toContain('data-action="titipkanKelebihan"');
 });

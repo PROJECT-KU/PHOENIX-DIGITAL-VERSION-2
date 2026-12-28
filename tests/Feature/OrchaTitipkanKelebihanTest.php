@@ -150,6 +150,49 @@ test('pita kelebihan membawa TOMBOL, bukan cuma kalimat', function () {
         ->toMatch('/<button[^>]*data-action="titipkanKelebihan"[^>]*data-confirm="[^"]+"/');
 });
 
+test('pitanya tidak meninggalkan jalur kosong, dan ikon tombolnya putih', function () {
+    tkPasang(tkPendaftaran());
+
+    $html = Livewire::actingAs(tkAdmin())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 33])
+        ->html();
+
+    /*
+     | Dua cacat yang terlihat di tangkapan layar pemilik proyek, dan
+     | keduanya hanya bisa kembali lewat lembar gayanya — markahnya sendiri
+     | tidak akan berubah.
+     |
+     | 1. Tombol yang DITUMPUK di bawah kalimat meninggalkan jalur kosong
+     |    selebar pita di kanannya; di 1280px lebih dari seribu piksel yang
+     |    tidak dipakai apa pun. Yang menutupnya .pd-lebih-badan — teks dan
+     |    tombol berbagi satu baris di dalamnya, dan teksnya yang melar.
+     | 2. Ikon dompetnya tergambar UNGU di atas latar coklat, karena lembar
+     |    dasbor mewarnai setiap i.bi di dalam .dsb-tombol dengan warna
+     |    ikonnya sendiri — aturan yang menang atas `color` milik tombolnya.
+     |
+     | Penandanya DIAMBIL dari bentuk aturannya, bukan dari nama kelasnya
+     | saja: `strpos($html, 'pd-lebih-badan')` juga menemukan atribut class
+     | di markahnya, jadi ia tetap hijau walau seluruh gayanya dicabut —
+     | penjaga yang lolos hampa. Pelajaran yang sama sudah dibayar sekali di
+     | layar Titipan Saldo.
+     */
+    expect($html)->toContain('.pd-lebih-badan {')
+        ->toContain('.pd-lebih-tombol > i.bi {');
+
+    /*
+     | Dan tombolnya BUKAN anak kolom teksnya — di situlah ia dulu ditumpuk.
+     |
+     | Penanda blok Livewire (<!--[if BLOCK]-->) diizinkan di antaranya:
+     | ia disisipkan Livewire di setiap @if dan bukan bagian dari susunan
+     | yang sedang dijaga. Penjaga yang tidak mengizinkannya merah karena
+     | kerangka, bukan karena tata letaknya berubah — sudah menggigit sekali
+     | di sini.
+     */
+    expect($html)->toMatch(
+        '/<div class="pd-lebih-isi">.*?<\/div>\s*(?:<!--\[if BLOCK\]><!\[endif\]-->)?\s*<button/s'
+    );
+});
+
 test('tombolnya hilang sesudah titipannya dibuat, tapi pitanya TIDAK', function () {
     // Kelebihannya tetap Rp 325.000; yang berubah cuma: sudah tercatat.
     tkPasang(tkPendaftaran(belumDicatat: 0, sudahDicatat: 325_000));
@@ -164,7 +207,7 @@ test('tombolnya hilang sesudah titipannya dibuat, tapi pitanya TIDAK', function 
      */
     $layar->assertSee('Rp 325.000')
         ->assertDontSee('data-action="titipkanKelebihan"', false)
-        ->assertSee('Sudah tercatat sebagai titipan');
+        ->assertSee('Tercatat Rp 325.000');
 });
 
 test('pesanan yang dibayar pas tidak menggambar pitanya sama sekali', function () {
@@ -186,7 +229,7 @@ test('pesanan yang dibayar pas tidak menggambar pitanya sama sekali', function (
         // "lebih banyak daripada tagihannya" terpotong newline + indentasi di
         // markah keluarannya, jadi penjaga yang memakainya merah karena
         // spasi — bukan karena pitanya ada atau tidak.
-        ->assertDontSee('lebih banyak daripada')
+        ->assertDontSee('Kelebihan bayar')
         ->assertDontSee('data-action="titipkanKelebihan"', false);
 });
 
@@ -229,7 +272,7 @@ test('kelebihan tetap terbaca walau Orcha belum mengirim angkanya, tapi tombolny
     Livewire::actingAs(tkAdmin())
         ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 33])
         ->assertSee('Rp 325.000')
-        ->assertSee('lebih banyak daripada')
+        ->assertSee('Kelebihan bayar')
         ->assertDontSee('data-action="titipkanKelebihan"', false);
 });
 
@@ -278,6 +321,6 @@ test('detail SEWA kini punya pita yang sama, dan tombolnya', function () {
         ->html();
 
     expect($html)->toContain('Rp 300.000')
-        ->toContain('lebih banyak daripada')
+        ->toContain('Kelebihan bayar')
         ->toContain('data-action="titipkanKelebihan"');
 });
