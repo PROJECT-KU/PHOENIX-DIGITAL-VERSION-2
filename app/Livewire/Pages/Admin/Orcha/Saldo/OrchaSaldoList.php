@@ -64,6 +64,21 @@ class OrchaSaldoList extends Component
         $this->halaman = 1;
     }
 
+    /**
+     * Menyaring ke titipan yang sudah lama diam.
+     *
+     * Metode tersendiri, bukan `$set('keadaan', 'mengendap')` di markah:
+     * halamannya WAJIB ikut kembali ke 1. Tanpa itu, admin yang sedang di
+     * halaman 3 lalu menekan peringatannya mendarat di halaman 3 dari
+     * daftar yang cuma punya satu halaman — dan membaca layar kosong
+     * sebagai "ternyata tidak ada yang mengendap".
+     */
+    public function lihatMengendap(): void
+    {
+        $this->keadaan = 'mengendap';
+        $this->halaman = 1;
+    }
+
     public function updatedNominal(): void
     {
         $this->nominal = trim($this->nominal) === ''

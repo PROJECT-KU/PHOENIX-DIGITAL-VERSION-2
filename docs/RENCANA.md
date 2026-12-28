@@ -6981,3 +6981,80 @@ tidak membubuhkan keadaan isian sendiri di render pertama.
 Dan: pintu semi-otomatis KETIGA (lencana titipan di daftar pesanan) belum ada. Juga `'refund'`
 di kedua pintu kelebihan bayar masih tidak melahirkan catatan apa pun — sekarang jalurnya
 SUDAH ADA (`/saldo/{id}/kembalikan`), jadi yang tersisa menyambungkannya.
+
+---
+
+## 28 Des 2026 — Titipan: pelanggan dikabari (#5) + yang mengendap ditengok (#6)
+
+Putaran kelima dan keenam dari "kerjakan semua".
+
+### #5 — pelanggan DIKABARI soal titipannya (Orcha `56677a7`)
+
+Sampai hari ini ia tidak pernah diberi tahu sama sekali. Uangnya tercatat rapi di tabel,
+terlihat admin, dan sama sekali tidak ada dalam ingatan orang yang uangnya — lalu ia menyetor
+ULANG penuh untuk perjalanan berikutnya sementara titipannya menggantung. Yang bisa
+mengingatkannya cuma admin yang kebetulan menangani waktu itu; begitu ia libur, uang itu
+hilang dari ingatan organisasi.
+
+`App\Support\KabarTitipan` — tiga surat: `dicatat()`, `dipakai()`, `dikembalikan()`.
+
+- **Alamatnya diturunkan dari pesanan asalnya**, bukan disimpan di baris titipan. Tabelnya
+  sengaja cuma memegang nomor WhatsApp sebagai kunci; kolom email kedua berarti ada DUA
+  tempat yang bisa berbeda untuk alamat orang yang sama. Dicari lewat KODE, bukan lewat
+  nomor: nomor yang sama bisa memesan dengan alamat berbeda-beda.
+- Surat ini TAMBAHAN, bukan pengganti WhatsApp — tidak adanya email bukan galat.
+- Langkah untuk TUNAI berbeda, bukan satu kalimat yang diperlunak.
+- Uji: `tests/Feature/KabarTitipanTest.php` — 8 lulus. Mutasi **6 dari 6 MERAH**.
+
+### #6 — titipan yang MENGENDAP akhirnya ditengok
+
+Justru karena titipan tidak pernah hangus, ia juga tidak pernah mengganggu siapa pun. Ia cuma
+duduk di sana, dan satu-satunya yang akhirnya menanyakannya adalah pelanggan, setengah tahun
+kemudian, kepada admin yang tidak tahu apa-apa. Yang dibangun membalik urutannya: KAMI yang
+menanyakan lebih dulu.
+
+- `config('orcha.titipan.mengendap_hari')` = **90**, dan angkanya tidak pernah diketik di
+  kode. 90 karena itu kira-kira jarak dua musim liburan: yang melewatinya berarti pemiliknya
+  sudah LEWAT satu kesempatan memakai uangnya sendiri. Yang lebih pendek akan berbunyi untuk
+  titipan yang memang sedang menunggu trip berikutnya, dan peringatan yang terlalu sering
+  berbunyi berhenti dibaca.
+- `scopeMengendap()` adalah IRISAN dari `tersedia()`, bukan keadaan keempat — titipan yang
+  mengendap TETAP bisa dipakai.
+- Ringkasan daftar membawa `mengendap_{jumlah,nominal,teks,hari}`, tiap baris membawa
+  `umur_hari` + `mengendap`.
+- lemon: pita kuning yang **cuma terbit kalau ada**, tombol "Lihat yang mana" yang ikut
+  mereset halaman ke 1, pilihan saringan, dan lencana "Diam N hari" per baris.
+- Uji: `TitipanMengendapTest` (Orcha) 6 lulus; `OrchaTitipanMengendapTest` (lemon) 6 lulus.
+
+**SENGAJA TIDAK dibangun, dan ini keputusan, bukan kelalaian:** titipan mengendap tidak
+hangus, tidak dipotong biaya administrasi, dan tidak dipindahkan ke mana pun. Ini uang orang.
+Yang berubah cuma: ia jadi kelihatan. Bahasanya ikut dijaga ujinya — kata "Hangus" dan
+"Kedaluwarsa" DILARANG muncul di layar ini, karena admin akan membacanya sebagai aturan yang
+berlaku lalu menyampaikannya ke pelanggan sebagai aturan yang berlaku.
+
+### Angka
+
+- Orcha: **2670 lulus, 0 merah**. `pint` PASS.
+- lemon: **4480 lulus, 7 merah — semuanya `Auth\*`** (patokan lama).
+- Tampilan pita mengendap: 390/768/1280 **tiga BERSIH, 0 TIDAK SAH**. PNG 390 & 1280 dilihat.
+
+### Berkas kembar sinkronisasi macOS — menggigit LAGI
+
+`database/migrations/…_pengembalian_titipan_saldo 2.php` muncul sendiri beberapa jam sesudah
+berkas aslinya ditulis, identik, diabaikan `.gitignore` — dan tetap dimuat Laravel, jadi
+SELURUH suite merah dengan "duplicate column name". Dihapus.
+
+Ada satu lagi yang DIBIARKAN: `app/Support/KabarPembatalan 2.php`. Isinya versi lama berkas
+yang tracked (kurang metode `danaDisimpan`), tidak cocok dengan satu pun revisi di riwayat
+git, dan PSR-4 tidak pernah memuatnya karena nama berkasnya bukan nama kelas — jadi di situ
+ia tidak berbahaya. Tidak dihapus karena isinya tidak ada di mana pun selain di berkas itu.
+**Yang perlu diperiksa pemilik proyek:** proses sinkronisasi mana yang membuatnya.
+
+### Masih BELUM dikerjakan dari delapan kekurangan Titipan Saldo
+
+7. Titipan tidak bisa diubah.
+8. Daftar titipan per-baris, bukan per-orang.
+
+Dan: pintu semi-otomatis KETIGA (lencana titipan di daftar pesanan) belum ada; `'refund'` di
+kedua pintu kelebihan bayar masih tidak melahirkan catatan apa pun, padahal jalurnya sekarang
+sudah ada (`/saldo/{id}/kembalikan`).

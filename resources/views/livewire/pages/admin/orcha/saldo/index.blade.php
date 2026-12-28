@@ -85,6 +85,28 @@ Titipan Saldo || lemon
             .sl-angka-nil { font-size: .9375rem; }
         }
 
+        /* ===== Pita "sudah lama diam" =====
+           Satu baris di meja, menumpuk di ponsel. Tombolnya TIDAK boleh
+           mengecil sampai labelnya terpotong — ia satu-satunya jalan dari
+           peringatan ini ke daftar yang dimaksudnya, dan peringatan yang
+           tidak bisa ditindaklanjuti cuma bikin cemas. */
+        .sl-endap {
+            display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+            background: #fffbeb; border-top: 1px solid #fde68a;
+            border-bottom: 1px solid #fde68a;
+        }
+        .sl-endap-teks {
+            flex: 1 1 260px; min-width: 0;
+            font-size: .8125rem; color: #713f12; line-height: 1.5;
+        }
+        /* Angka uang tidak pernah pecah dua baris. */
+        .sl-endap-nil { white-space: nowrap; }
+        .sl-endap-ket { display: block; font-size: .75rem; color: #a16207; margin-top: 2px; }
+        .sl-endap > .dsb-tombol { flex: 0 0 auto; }
+        @media (max-width: 575.98px) {
+            .sl-endap > .dsb-tombol { flex: 1 1 100%; justify-content: center; }
+        }
+
         /* ===== Tabel =====
            Lima kolom, dan lebarnya ditetapkan: tanpa itu kolom "Asalnya"
            menyerap seluruh sisa lebar sementara nominalnya tergencet. */
@@ -244,6 +266,54 @@ Titipan Saldo || lemon
             </div>
         </section>
 
+        {{-- ================== TITIPAN YANG SUDAH LAMA DIAM ==================
+
+             Hanya terbit kalau memang ADA. Peringatan yang selalu berdiri di
+             sana, termasuk saat angkanya nol, berhenti dibaca dalam seminggu —
+             dan yang berhenti dibaca sama saja dengan tidak ada.
+
+             Kenapa ia perlu ada sama sekali: justru karena titipan TIDAK
+             PERNAH HANGUS, ia juga tidak pernah mengganggu siapa pun. Ia cuma
+             duduk di sana. Satu-satunya yang akhirnya menanyakannya adalah
+             pelanggan, setengah tahun kemudian, kepada admin yang tidak tahu
+             apa-apa. Pita ini membalik urutannya: kami yang menanyakan dulu.
+
+             Warnanya kuning, bukan merah. Tidak ada yang rusak dan tidak ada
+             yang mendesak — ini pekerjaan yang pantas dikerjakan minggu ini,
+             dan merah yang dipakai untuk hal yang tidak merah membuat merah
+             berhenti berarti di layar-layar lain. --}}
+        @if ((int) ($ringkasan['mengendap_jumlah'] ?? 0) > 0)
+            <section class="dsb-bagian">
+                <div class="dsb-rak">
+                    <div class="dsb-kartu k-12">
+                        <div class="dsb-kartu-isi sl-endap">
+                            <span class="dsb-ikon is-kecil" style="--c: #a16207">
+                                <i class="bi bi-hourglass-split"></i>
+                            </span>
+
+                            <span class="sl-endap-teks">
+                                <strong>{{ number_format((int) $ringkasan['mengendap_jumlah'], 0, ',', '.') }}
+                                    titipan</strong> senilai
+                                <strong class="sl-endap-nil">{{ $ringkasan['mengendap_teks'] ?? 'Rp 0' }}</strong>
+                                sudah lebih dari {{ (int) ($ringkasan['mengendap_hari'] ?? 90) }} hari tidak
+                                dipakai.
+                                <span class="sl-endap-ket">
+                                    Uangnya tidak hangus dan tidak akan pernah hangus. Yang paling
+                                    mungkin: pemiliknya tidak tahu titipannya ada — hubungi, tawarkan
+                                    dipakai atau dikembalikan.
+                                </span>
+                            </span>
+
+                            <button type="button" wire:click="lihatMengendap"
+                                class="dsb-tombol is-lembut" style="--ikon: #a16207">
+                                <i class="bi bi-funnel"></i><span>Lihat yang mana</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        @endif
+
         {{-- ================== ANGKA RINGKAS ==================
 
              Dihitung di luar paginasi. Yang ditanyakan saat layar ini dibuka
@@ -303,6 +373,10 @@ Titipan Saldo || lemon
                                          "bisa dipakai" (uangnya sudah keluar dari rekening).
                                          Tanpa pilihan ini barisnya tidak bisa ditemukan sama
                                          sekali kecuali dengan memilih Semuanya. --}}
+                                    {{-- Irisan dari "masih bisa dipakai", bukan keadaan tersendiri:
+                                         titipan yang mengendap TETAP bisa dipakai. Yang membedakan
+                                         cuma sudah berapa lama ia diam. --}}
+                                    <option value="mengendap" @selected($keadaan === 'mengendap')>Masih bisa dipakai — sudah lama diam</option>
                                     <option value="dikembalikan" @selected($keadaan === 'dikembalikan')>Sudah dikembalikan</option>
                                     <option value="semua" @selected($keadaan === 'semua')>Semuanya</option>
                                 </select>
@@ -415,6 +489,16 @@ Titipan Saldo || lemon
                                                     <span class="dsb-tabel-meta">{{ $baris['dikembalikan_ke'] ?: '—' }}</span>
                                                 @else
                                                     <span class="dsb-lencana is-hijau">Bisa dipakai</span>
+                                                    {{-- Umurnya datang DARI SERVER, tidak dihitung di sini
+                                                         dari dibuat_pada: dua tempat yang menghitung umur
+                                                         yang sama akan menghitungnya berbeda begitu salah
+                                                         satunya lupa soal zona waktu, dan yang dibaca admin
+                                                         lalu bukan angka yang menyusun peringatan di atas. --}}
+                                                    @if ($baris['mengendap'] ?? false)
+                                                        <span class="dsb-lencana is-kuning">
+                                                            Diam {{ (int) $baris['umur_hari'] }} hari
+                                                        </span>
+                                                    @endif
                                                     <span class="dsb-tabel-meta">
                                                         sejak {{ $tglSl($baris['dibuat_pada'] ?? null) ?: '—' }}
                                                     </span>
