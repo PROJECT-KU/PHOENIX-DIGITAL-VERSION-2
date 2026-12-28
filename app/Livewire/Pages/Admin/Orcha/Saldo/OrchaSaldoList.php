@@ -48,6 +48,53 @@ class OrchaSaldoList extends Component
     #[Url(as: 'keadaan', except: 'tersedia')]
     public string $keadaan = 'tersedia';
 
+    /*
+     | Dua cara melihat daftar yang sama, dan keduanya menjawab pertanyaan
+     | yang berbeda.
+     |
+     | Per BARIS menjawab "titipan mana ini" — yang ditanyakan saat satu
+     | baris sedang dipersoalkan. Per ORANG menjawab "siapa saja yang punya
+     | titipan di kami, dan berapa" — yang ditanyakan saat layarnya DIBUKA.
+     |
+     | Bawaannya per baris, bukan per orang: tombol-tombolnya (betulkan,
+     | kembalikan, hapus) semuanya bekerja pada baris, dan tampilan yang
+     | bawaannya tidak punya satu pun tombol terbaca sebagai layar yang
+     | belum jadi.
+     */
+    #[Url(as: 'lihat', except: 'baris')]
+    public string $kelompok = 'baris';
+
+    public function updatedKelompok(): void
+    {
+        $this->halaman = 1;
+
+        // Jendela yang masih terbuka mengacu ke baris yang tidak ada di
+        // tampilan per orang — ditutup, bukan dibiarkan menggantung.
+        $this->tutupUbah();
+        $this->tutupKembalikan();
+    }
+
+    /**
+     * Dari satu orang di daftar per-orang, turun ke titipan-titipannya.
+     *
+     * Tanpa ini tampilan per orang jadi jalan buntu: ia memberi tahu bahwa
+     * Pak Hadi punya Rp 3.200.000 dalam empat titipan, lalu tidak
+     * menyediakan satu pun cara melihat keempatnya — admin harus menyalin
+     * nomornya, berpindah tampilan, dan menempelkannya ke kotak cari.
+     *
+     * Keadaannya ikut dikembalikan ke 'tersedia': angka yang baru saja
+     * dibaca admin adalah jumlah yang masih bisa dipakai, dan mendarat di
+     * daftar yang memuat yang sudah terpakai membuat barisnya tidak
+     * berjumlah segitu.
+     */
+    public function lihatTitipanOrang(string $whatsapp): void
+    {
+        $this->kelompok = 'baris';
+        $this->keadaan = 'tersedia';
+        $this->cari = $whatsapp;
+        $this->halaman = 1;
+    }
+
     public bool $tambah = false;
 
     /** Baris yang sedang tampil, diisi ulang tiap render. */
@@ -380,6 +427,16 @@ class OrchaSaldoList extends Component
         // Layar ini menyaring per keadaan titipan, bukan per status pesanan.
         unset($parameter['status']);
 
+        if ($this->kelompok === 'orang') {
+            $parameter['kelompok'] = 'orang';
+
+            // Keadaan tidak dikirim: per orang HANYA menjumlahkan yang masih
+            // tersedia. Mengelompokkan yang sudah terpakai per orang
+            // menghasilkan angka yang terbaca sebagai "uang yang kami
+            // pegang" padahal uangnya sudah tidak ada.
+            unset($parameter['keadaan']);
+        }
+
         $hasil = $this->muat('/saldo', $parameter);
 
         /*
@@ -397,6 +454,11 @@ class OrchaSaldoList extends Component
             'daftar' => $hasil['data'] ?? [],
             'meta' => $hasil['meta'] ?? [],
             'ringkasan' => $hasil['meta']['ringkasan'] ?? [],
+            // Dibaca dari BALASANNYA, bukan dari $this->kelompok: kalau suatu
+            // saat Orcha menolak pengelompokan itu, markahnya ikut turun ke
+            // bentuk yang benar-benar diterima, bukan menggambar tabel
+            // per-orang di atas data per-baris.
+            'perOrang' => ($hasil['meta']['kelompok'] ?? '') === 'orang',
         ])->layout('livewire.layout.templateindex');
     }
 }

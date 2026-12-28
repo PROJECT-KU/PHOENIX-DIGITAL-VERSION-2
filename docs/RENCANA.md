@@ -7111,3 +7111,90 @@ pengurangan diam-diam.
 Dan: pintu semi-otomatis KETIGA (lencana titipan di daftar pesanan) belum ada; `'refund'` di
 kedua pintu kelebihan bayar masih tidak melahirkan catatan apa pun, padahal jalurnya sekarang
 sudah ada.
+
+---
+
+## 28 Des 2026 — #8: daftar titipan bisa dibaca per ORANG
+
+Putaran kedelapan dan TERAKHIR dari delapan kekurangan Titipan Saldo. Orcha
+`GET /saldo?kelompok=orang` + kotak "Dihitung per" di lemon.
+
+Daftar per baris menjawab "titipan mana ini" — yang ditanyakan saat satu baris sedang
+dipersoalkan. Yang ditanyakan saat layarnya DIBUKA justru pertanyaan lain: "siapa saja yang
+punya titipan di kami, dan berapa". Per baris, satu-satunya cara menjawabnya adalah
+menjumlahkan sendiri: Pak Hadi muncul empat kali di tiga halaman berbeda, dan angka yang
+akhirnya disebutkan ke pelanggan adalah angka yang dihitung admin di kepalanya.
+
+Tiga keputusan di sisi Orcha, masing-masing dengan sebabnya:
+
+- **Hanya yang TERSEDIA dijumlahkan**, dan `keadaan` sengaja diabaikan di jalur ini.
+  Mengelompokkan titipan yang sudah terpakai per orang menghasilkan satu angka besar per nama
+  yang terbaca sebagai "uang yang kami pegang" — padahal uangnya sudah tidak ada.
+- **Nama diambil dari baris TERBARU** lewat kueri kedua, bukan `MAX(nama)`. MAX mengambil yang
+  terakhir menurut abjad: orang yang dicatat "Hadi" lalu dibetulkan jadi "Bapak Hadi Santoso"
+  tetap tampil sebagai "Hadi" selamanya, dan pembetulan di #7 jadi tidak kelihatan berpengaruh.
+- **Umur dari setoran TERTUA.** Yang menentukan berapa lama uang seseorang menganggur adalah
+  setoran pertamanya yang belum terpakai, bukan yang baru saja masuk.
+
+Tiga keputusan di sisi lemon:
+
+- **Bawaannya tetap per baris.** Semua tombol layar ini (betulkan, kembalikan, hapus) bekerja
+  pada baris; tampilan yang bawaannya tidak punya satu pun tombol terbaca sebagai layar yang
+  belum jadi.
+- **Kotak Keadaan HILANG di tampilan per orang, bukan dimatikan.** Kendali kelabu tetap dibaca
+  sebagai kendali, dan yang menekannya tanpa hasil menyimpulkan layarnya rusak. Pencariannya
+  memakai ruang yang ditinggalkan supaya barisnya habis.
+- **Ada jalan turun ke rinciannya** (`lihatTitipanOrang`). Tanpa itu tampilan per orang jadi
+  jalan buntu: ia menyebut angkanya lalu tidak menyediakan satu pun cara melihat titipan yang
+  menyusunnya — yang dikerjakan admin lalu menyalin nomornya dan menempel ke kotak cari.
+
+- Uji: `TitipanPerOrangTest` (Orcha) 8 lulus / 39 assertion; `OrchaTitipanPerOrangTest`
+  (lemon) 8 lulus + penulis pratinjau.
+- Orcha: **2686 lulus, 0 merah**. lemon: **4495 lulus, 7 merah (`Auth\*`)**. `pint` PASS
+  di kedua repo.
+- Tampilan `saldo-per-orang` 390/768/1280: **tiga BERSIH**, `gulirDalam=false` di ketiganya.
+  Tiga tangkapan lama (`saldo-ubah`, `saldo-mengendap`, `saldo-kembalikan`) diukur ulang
+  sesudah saringannya berubah: **sembilan BERSIH**.
+
+### Dua cacat tampilan yang hanya ketahuan dari PNG-nya
+
+[RINGAN] saldo/index.blade.php — tabel per orang menggulir di dalam pembungkus pada 768px
+  Munculkan: probe `bungkus.clientWidth` vs `scrollWidth` pada `saldo-per-orang` di 768
+  Terjadi:   `min-width: 744px` sementara pembungkusnya 681px → 63px kolom Aksi di luar
+             pandangan, dan ketujuh angka tetap BERSIH (pelajaran 32 & 46 lagi)
+  Seharusnya: ≤681px. Disetel 660px (210+155+190+105)
+  Rugi:      tombol "lihat titipannya" tidak bisa ditekan di tablet
+  Status:    diperbaiki; terukur `client=681 scroll=681`
+
+Catatan yang menyertainya: **atapnya bukan 878px, melainkan 681px.** 878 adalah lebar
+pembungkus di 1280; yang paling sempit justru 768 — satu piksel di atas batas kartu — di mana
+pembungkusnya 681px. Tabel per baris (862px) memang menggulir di situ dan itu keadaan lama
+yang dibiarkan; tabel baru tidak perlu mengulanginya.
+
+[RINGAN] saldo/index.blade.php — petunjuk kotak cari terpotong di tengah kata
+  Munculkan: PNG 1280 sesudah kendali ketiga ditambahkan
+  Terjadi:   tiga kendali dibagi rata (6 kolom, 2-2-2) → kotak cari 265px dan petunjuknya
+             berhenti di "…atau k"; sesudah dijadikan 7 kolom (3-2-2) masih "…kode pesanar"
+  Seharusnya: petunjuknya utuh. Kisi jadi 3-2-2 dari tujuh kolom DAN teksnya dipendekkan
+             satu kata jadi "Nama, nomor WhatsApp, atau kode"
+  Rugi:      petunjuk yang terpotong di tengah kata membuat pembacanya mengira ada syarat
+             yang hilang di ujungnya — dan petunjuk itulah yang memberi tahu bahwa nomor
+             WhatsApp pun bisa dicari di sini
+  Status:    diperbaiki
+
+### Pelajaran alat baru
+
+47. **Atap lebar tabel diukur di 768, bukan di 1280.** Pembungkus tabel paling sempit bukan
+    di layar paling sempit — di ≤767,98px tabelnya jadi kartu dan `min-width` dilepas. Yang
+    paling sempit justru TEPAT di 768px: bilah samping sudah hilang tapi kartunya belum
+    berlaku, dan pembungkusnya cuma 681px melawan 878px di 1280. Probe lebar wajib dijalankan
+    di KETIGA lebar, bukan cuma di 1280.
+
+### Delapan kekurangan Titipan Saldo: SELESAI SEMUA
+
+Yang masih tersisa dan BUKAN bagian dari kedelapannya:
+
+- Pintu semi-otomatis KETIGA: lencana titipan di daftar pesanan (`PakaiSaldo::ringkas()` baru
+  dipanggil di halaman detail).
+- `'refund'` di kedua pintu kelebihan bayar masih tidak melahirkan catatan apa pun, padahal
+  jalurnya sekarang sudah ada (`POST /saldo/{id}/kembalikan`).

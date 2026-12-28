@@ -39,10 +39,26 @@ Titipan Saldo || lemon
            terbaca sebagai lubang. */
         .sl-saring {
             display: grid; gap: 12px; align-items: end;
-            grid-template-columns: repeat(6, minmax(0, 1fr));
+            grid-template-columns: repeat(7, minmax(0, 1fr));
         }
-        .sl-saring > .sl-cari { grid-column: span 4; }
+        /* Tujuh kolom, bukan enam, dan pembagiannya 3-2-2 bukan rata.
+           Dibagi rata bertiga, kotak pencarian tinggal 265px dan
+           petunjuknya terpotong di tengah kata ("…atau k") — padahal
+           petunjuk itulah yang memberi tahu bahwa nomor WhatsApp pun bisa
+           dicari di sini. Dua kotak pilih di sebelahnya menampilkan
+           pilihan yang sedang aktif, dan yang aktif selalu lebih pendek
+           daripada pilihan terpanjangnya. */
+        .sl-saring > .sl-cari { grid-column: span 3; }
         .sl-saring > .sl-keadaan { grid-column: span 2; }
+        .sl-saring > .sl-lihat { grid-column: span 2; }
+
+        /* Tampilan per orang tidak punya saringan keadaan — ia SELALU
+           menjumlahkan yang masih bisa dipakai. Kotaknya tidak dibiarkan
+           berdiri dalam keadaan mati: kendali yang kelabu tetap dibaca
+           sebagai kendali, dan yang menekannya menyimpulkan layarnya rusak.
+           Kotaknya hilang, dan pencariannya memakai ruang yang ditinggalkan
+           supaya barisnya tetap habis. */
+        .sl-saring.is-orang > .sl-cari { grid-column: span 5; }
 
         /* Di bawah 992px keduanya penuh: dropdown yang menentukan DAFTAR MANA
            yang dilihat tidak boleh tinggal 120px — nama keadaannya ("Masih
@@ -50,6 +66,8 @@ Titipan Saldo || lemon
         @media (max-width: 991.98px) {
             .sl-saring { grid-template-columns: minmax(0, 1fr); }
             .sl-saring > .sl-cari,
+            .sl-saring.is-orang > .sl-cari,
+            .sl-saring > .sl-lihat,
             .sl-saring > .sl-keadaan { grid-column: span 1; }
         }
 
@@ -154,6 +172,33 @@ Titipan Saldo || lemon
         .sl-kol-keadaan { width: 180px; }
         .sl-kol-aksi { width: 150px; }
         .sl-kol-aksi, .sl-tabel tbody td:last-child { white-space: nowrap; }
+
+        /* Tabel per orang punya empat kolom, bukan lima, jadi lebarnya
+           diturunkan sendiri — bukan diwarisi dari tabel per baris. Kolom
+           yang lebarnya ditetapkan untuk lima kolom lalu dipakai berempat
+           meninggalkan sisa yang diserap kolom tanpa lebar, dan sisanya itu
+           terbaca sebagai lubang.
+
+           Jumlahnya 660px, dan angka itu dipilih bukan dari atap 878px di
+           1280 melainkan dari yang PALING SEMPIT: di 768px — satu piksel di
+           atas batas kartu — pembungkusnya cuma 681px. Tabel per baris yang
+           lebarnya 862px memang menggulir di dalam pembungkus di situ, dan
+           gulir itu TIDAK terhitung oleh ketujuh angka; tabel ini punya
+           empat kolom dan tidak perlu mengulanginya. Terukur:
+           bungkus client=681 scroll=660 → gulirDalam=false. */
+        .sl-tabel.is-orang { min-width: 660px; }
+        .sl-kol-orang-nama { width: 210px; }
+        .sl-kol-orang-nominal { width: 155px; }
+        .sl-kol-orang-sejak { width: 190px; }
+        .sl-kol-orang-aksi { width: 105px; }
+        @media (max-width: 767.98px) {
+            .sl-tabel.is-orang { min-width: 0; }
+        }
+
+        /* Lencana "Diam N hari" dipakai di kedua tabel. Kuning, sama dengan
+           pitanya di kepala halaman: dua tanda untuk satu hal yang sama
+           dengan dua warna berbeda membuat orang mengira keduanya berbeda. */
+        .sl-orang-sub { display: block; font-size: .75rem; color: #64748b; margin-top: 2px; }
         /* Penanda "tidak ada tindakan" dipusatkan pada kolomnya, sejajar
            dengan tombol tong sampah di baris lain. Rata kiri, ia duduk
            sendirian di tepi dan terbaca seperti sisa potongan. */
@@ -356,15 +401,22 @@ Titipan Saldo || lemon
             <div class="dsb-rak">
                 <div class="dsb-kartu k-12">
                     <div class="dsb-kartu-isi">
-                        <div class="sl-saring">
+                        <div class="sl-saring{{ $perOrang ? ' is-orang' : '' }}">
                             <div class="dsb-medan sl-cari">
                                 <label class="dsb-label" for="sl-cari">Cari titipannya</label>
                                 @include('livewire.pages.admin.orcha.partials.cari', [
-                                    'petunjuk' => 'Nama, nomor WhatsApp, atau kode pesanan',
+                                    {{-- Dipendekkan satu kata dari "…atau kode pesanan":
+                                         di 1280 dengan tiga kendali sebaris, kotaknya
+                                         345px dan huruf terakhirnya terpotong
+                                         ("…kode pesanar"). Petunjuk yang terpotong di
+                                         tengah kata membuat yang membacanya mengira ada
+                                         syarat yang hilang di ujungnya. --}}
+                                    'petunjuk' => 'Nama, nomor WhatsApp, atau kode',
                                     'rupa' => 'dsb',
                                 ])
                             </div>
 
+                            @if (! $perOrang)
                             <div class="dsb-medan sl-keadaan">
                                 <label class="dsb-label" for="sl-keadaan">Keadaan</label>
                                 <select id="sl-keadaan" wire:model.live="keadaan" class="dsb-isian">
@@ -391,6 +443,34 @@ Titipan Saldo || lemon
                                     <option value="semua" @selected($keadaan === 'semua')>Semuanya</option>
                                 </select>
                             </div>
+                            @endif
+
+                            {{-- Kendali KETIGA, dan ia tidak menyaring apa pun: ia
+                                 mengubah apa yang dihitung satu baris.
+
+                                 Dipisahkan dari kotak Keadaan karena pertanyaannya
+                                 lain. Keadaan menjawab "titipan yang mana"; ini
+                                 menjawab "satu baris itu artinya apa" — satu
+                                 titipan, atau satu orang. Digabung jadi satu kotak
+                                 panjang, kedua pertanyaan itu saling menutupi:
+                                 "Sudah terpakai, per orang" adalah gabungan yang
+                                 tidak punya arti. --}}
+                            <div class="dsb-medan sl-lihat">
+                                <label class="dsb-label" for="sl-lihat">Dihitung per</label>
+                                <select id="sl-lihat" wire:model.live="kelompok" class="dsb-isian">
+                                    {{-- @selected eksplisit, alasannya sama dengan kotak di
+                                         sebelahnya: Livewire tidak membubuhkannya sendiri di
+                                         render pertama. Dijaga SelectCariOrchaTest. --}}
+                                    {{-- Labelnya pendek dengan sengaja. Bentuk panjangnya
+                                         ("Orang — satu baris satu pelanggan") terpotong jadi
+                                         "…satu pelangga" di kotak selebar 265px, dan kalimat
+                                         yang terpotong di tengah kata lebih buruk daripada
+                                         kalimat yang memang pendek: yang membacanya tidak
+                                         tahu apakah ada syarat yang hilang di ujungnya. --}}
+                                    <option value="baris" @selected($kelompok === 'baris')>Titipan (satu setoran)</option>
+                                    <option value="orang" @selected($kelompok === 'orang')>Orang (satu pelanggan)</option>
+                                </select>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -407,7 +487,15 @@ Titipan Saldo || lemon
                             <div>
                                 <h2 class="dsb-kartu-judul">Titipan pelanggan</h2>
                                 <span class="dsb-kartu-sub">
-                                    @if ($jumlahBaris > 0)
+                                    {{-- Satuannya ikut berubah, bukan cuma angkanya.
+                                         "12 baris" pada daftar per orang terbaca sebagai
+                                         12 titipan, padahal 12 orang bisa berarti 30
+                                         titipan — dan angka itu dipakai untuk menaksir
+                                         berapa lama membereskannya. --}}
+                                    @if ($jumlahBaris > 0 && $perOrang)
+                                        {{ number_format($jumlahBaris, 0, ',', '.') }} orang
+                                        — hanya titipan yang masih bisa dipakai yang dijumlahkan.
+                                    @elseif ($jumlahBaris > 0)
                                         {{ number_format($jumlahBaris, 0, ',', '.') }} baris
                                         — dicocokkan ke pesanan berikutnya lewat nomor WhatsApp-nya.
                                     @else
@@ -424,18 +512,108 @@ Titipan Saldo || lemon
                                 <i class="bi {{ $adaSaringan || $keadaan !== 'tersedia' ? 'bi-funnel' : 'bi-wallet2' }}"></i>
                             </span>
                             <p class="dsb-kosong-judul">
-                                {{ $adaSaringan || $keadaan !== 'tersedia'
-                                    ? 'Tidak ada titipan yang cocok'
-                                    : 'Belum ada titipan' }}
+                                @if ($perOrang)
+                                    {{ $adaSaringan ? 'Tidak ada orang yang cocok' : 'Tidak ada yang menitipkan uang' }}
+                                @else
+                                    {{ $adaSaringan || $keadaan !== 'tersedia'
+                                        ? 'Tidak ada titipan yang cocok'
+                                        : 'Belum ada titipan' }}
+                                @endif
                             </p>
                             <p class="dsb-kosong-ket">
-                                {{ $adaSaringan || $keadaan !== 'tersedia'
-                                    ? 'Coba ubah kata kuncinya, atau kembalikan keadaannya ke Semuanya.'
-                                    : 'Bagus — berarti tidak ada uang pelanggan yang menggantung.' }}
+                                {{-- Daftar per orang tidak punya kotak Keadaan, jadi
+                                     menyuruh orang "kembalikan keadaannya ke Semuanya"
+                                     di sini berarti menunjuk kendali yang tidak ada di
+                                     layarnya. --}}
+                                @if ($perOrang)
+                                    {{ $adaSaringan
+                                        ? 'Coba ubah kata kuncinya, atau kosongkan pencariannya.'
+                                        : 'Bagus — berarti tidak ada uang pelanggan yang menggantung.' }}
+                                @else
+                                    {{ $adaSaringan || $keadaan !== 'tersedia'
+                                        ? 'Coba ubah kata kuncinya, atau kembalikan keadaannya ke Semuanya.'
+                                        : 'Bagus — berarti tidak ada uang pelanggan yang menggantung.' }}
+                                @endif
                             </p>
                         </div>
                     @else
                         <div class="dsb-tabel-bungkus">
+                            @if ($perOrang)
+                            {{-- ===== Tabel per ORANG =====
+
+                                 Tabel tersendiri, bukan tabel yang sama dengan
+                                 kolom yang disembunyikan. Empat dari lima kolomnya
+                                 berisi hal yang berbeda: "Nominal" di sini adalah
+                                 JUMLAH beberapa setoran, "Asalnya" tidak ada
+                                 artinya (satu orang bisa punya empat asal), dan
+                                 aksinya bukan aksi pada baris melainkan turun ke
+                                 rinciannya. Menumpuk keduanya di satu tabel
+                                 membuat tiap sel harus menjelaskan dirinya sendiri
+                                 dua kali. --}}
+                            <table class="dsb-tabel sl-tabel is-orang">
+                                <thead>
+                                    <tr>
+                                        <th class="sl-kol-orang-nama">Pelanggan</th>
+                                        <th class="sl-kol-orang-nominal">Titipannya</th>
+                                        <th class="sl-kol-orang-sejak">Sejak</th>
+                                        <th class="sl-kol-orang-aksi">Aksi</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+                                    @foreach ($daftar as $orang)
+                                        {{-- Kuncinya nomor WhatsApp: di tampilan ini
+                                             nomor itulah identitasnya, dan ia yang
+                                             dipakai Orcha untuk mengelompokkan. --}}
+                                        <tr wire:key="orang-{{ $orang['whatsapp'] }}">
+                                            <td>
+                                                <span class="dsb-tabel-utama">{{ $orang['nama'] ?: 'Tanpa nama' }}</span>
+                                                <span class="dsb-tabel-meta">{{ $orang['whatsapp'] ?: '—' }}</span>
+                                            </td>
+
+                                            <td data-judul="Titipannya">
+                                                <span class="dsb-tabel-utama dsb-tabel-angka">{{ $orang['nominal_teks'] }}</span>
+                                                {{-- Jumlah setorannya ikut disebut, bukan cuma
+                                                     totalnya: Rp 3.200.000 dari satu transfer
+                                                     dan Rp 3.200.000 dari enam transfer kecil
+                                                     adalah dua pekerjaan yang berbeda beratnya
+                                                     saat hendak dikembalikan. --}}
+                                                <span class="sl-orang-sub">
+                                                    {{ number_format((int) $orang['baris'], 0, ',', '.') }} titipan
+                                                </span>
+                                            </td>
+
+                                            <td data-judul="Sejak">
+                                                <span class="dsb-tabel-utama">{{ $tglSl($orang['tertua'] ?? null) ?: '—' }}</span>
+                                                {{-- Umurnya dibacakan dari titipan TERTUA, dan
+                                                     itu disengaja: yang menentukan seberapa lama
+                                                     uang seseorang menganggur adalah setoran
+                                                     pertamanya yang belum terpakai, bukan yang
+                                                     baru saja masuk. --}}
+                                                @if ($orang['mengendap'] ?? false)
+                                                    <span class="dsb-lencana is-kuning">
+                                                        Diam {{ (int) $orang['umur_hari'] }} hari
+                                                    </span>
+                                                @endif
+                                            </td>
+
+                                            <td data-judul="Aksi">
+                                                {{-- Tanpa tombol ini daftar per orang jadi jalan
+                                                     buntu: ia menyebut angkanya lalu tidak
+                                                     menyediakan satu pun cara melihat titipan
+                                                     yang menyusunnya. --}}
+                                                <button type="button" class="dsb-tabel-btn"
+                                                    wire:click="lihatTitipanOrang('{{ $orang['whatsapp'] }}')"
+                                                    title="Lihat titipannya satu per satu"
+                                                    aria-label="Lihat titipan {{ $orang['nama'] ?: $orang['whatsapp'] }} satu per satu">
+                                                    <i class="bi bi-list-ul"></i>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                            @else
                             <table class="dsb-tabel sl-tabel">
                                 <thead>
                                     <tr>
@@ -591,6 +769,7 @@ Titipan Saldo || lemon
                                     @endforeach
                                 </tbody>
                             </table>
+                            @endif
                         </div>
 
                         <div class="dsb-kartu-isi sl-kaki">
