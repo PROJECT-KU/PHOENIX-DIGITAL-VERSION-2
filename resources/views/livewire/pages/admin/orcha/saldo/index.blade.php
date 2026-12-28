@@ -113,6 +113,46 @@ Titipan Saldo || lemon
             background: #fffbeb; border-top: 1px solid #fde68a;
             border-bottom: 1px solid #fde68a;
         }
+
+        /* ===== Pita "menunggu dikembalikan" =====
+           Bentuknya sama persis dengan pita di atas — sengaja, supaya
+           keduanya terbaca sebagai satu jenis hal. WARNANYA yang berbeda, dan
+           bukan karena selera:
+
+           Kuning adalah "pantas dikerjakan minggu ini"; tidak ada yang rusak
+           kalau titipan mengendap didiamkan tujuh hari lagi. Yang ini jingga
+           karena JANJINYA SUDAH DIBUAT — pelanggannya sudah diberi tahu
+           uangnya akan dikembalikan, dan tiap hari yang lewat adalah hari ia
+           menunggu sesuatu yang dijanjikan. Dua hal yang berbeda tenggatnya
+           dengan satu warna membuat yang mendesak ikut terbaca santai.
+
+           Tetap BUKAN merah: merah di aplikasi ini berarti merusak (hapus,
+           batalkan). Pekerjaan yang tertunda bukan kerusakan, dan merah yang
+           dipakai untuk hal yang tidak merah membuat merah berhenti berarti
+           di layar-layar lain.
+
+           Teksnya #9a3412, bukan #ea580c: di atas tint #fff7ed yang pertama
+           7,9:1 dan yang kedua cuma 3,4:1. */
+        .sl-janji {
+            display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+            background: #fff7ed; border-top: 1px solid #fdba74;
+            border-bottom: 1px solid #fdba74;
+        }
+        .sl-janji-teks { flex: 1 1 260px; min-width: 0; font-size: .875rem; color: #7c2d12; }
+        .sl-janji-nil { white-space: nowrap; }
+        .sl-janji-ket { display: block; font-size: .75rem; color: #9a3412; margin-top: 2px; }
+        .sl-janji > .dsb-tombol { flex: 0 0 auto; }
+
+        /* Lencana jingga, ditambahkan di sini dan BUKAN di dasbor-gaya.
+           Sistem rupa bersama itu dipakai belasan layar; menambah warna di
+           sana berarti warna baru yang tidak satu pun layar lain
+           memerlukannya. Bentuknya menyalin .dsb-lencana.is-kuning persis,
+           cuma warnanya yang bergeser satu langkah ke jingga — #9a3412 di
+           atas #ffedd5 terukur 7,0:1. */
+        .dsb-lencana.is-jingga { background: #ffedd5; color: #9a3412; }
+        @media (max-width: 575.98px) {
+            .sl-janji > .dsb-tombol { flex: 1 1 100%; justify-content: center; }
+        }
         .sl-endap-teks {
             flex: 1 1 260px; min-width: 0;
             font-size: .8125rem; color: #713f12; line-height: 1.5;
@@ -217,6 +257,19 @@ Titipan Saldo || lemon
         .sl-kaki { padding-top: 0; }
 
         /* ===== Jendela catat titipan ===== */
+        /* Kotak centang janji. Dibuat dari label yang MEMBUNGKUS inputnya,
+           bukan label ber-for di sebelahnya: area yang bisa ditekan jadi
+           seluruh barisnya, dan di layar sentuh kotak 16px sendirian adalah
+           sasaran yang meleset lebih sering daripada kena. */
+        .sl-centang {
+            display: flex; align-items: flex-start; gap: 10px; cursor: pointer;
+            padding: 12px 14px; border: 1px solid var(--dsb-garis, #e6e9ef);
+            border-radius: 12px; font-size: .875rem; font-weight: 600;
+            color: var(--dsb-tinta, #1c1f26); min-height: 48px;
+        }
+        .sl-centang input { width: 18px; height: 18px; margin-top: 2px; flex: 0 0 auto; accent-color: #9a3412; }
+        .sl-centang .dsb-label-ket { display: block; margin-top: 4px; font-weight: 500; }
+
         .sl-jendela-medan { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .sl-jendela-medan > .is-penuh { grid-column: span 2; }
         @media (max-width: 575.98px) {
@@ -320,6 +373,47 @@ Titipan Saldo || lemon
                 </div>
             </div>
         </section>
+
+        {{-- ================== MENUNGGU DIKEMBALIKAN ==================
+
+             Di ATAS pita "sudah lama diam", dan urutannya bukan kebetulan:
+             yang ini punya janji yang sudah dibuat, yang itu belum. Kalau
+             keduanya terbit bersamaan, yang dibaca lebih dulu harus yang
+             sudah dijanjikan.
+
+             Sama seperti pita di bawahnya, ia hanya terbit kalau memang ADA.
+             Peringatan yang selalu berdiri di sana, termasuk saat angkanya
+             nol, berhenti dibaca dalam seminggu. --}}
+        @if ((int) ($ringkasan['minta_kembali_jumlah'] ?? 0) > 0)
+            <section class="dsb-bagian">
+                <div class="dsb-rak">
+                    <div class="dsb-kartu k-12">
+                        <div class="dsb-kartu-isi sl-janji">
+                            <span class="dsb-ikon is-kecil" style="--c: #9a3412">
+                                <i class="bi bi-reply-all"></i>
+                            </span>
+
+                            <span class="sl-janji-teks">
+                                <strong>{{ number_format((int) $ringkasan['minta_kembali_jumlah'], 0, ',', '.') }}
+                                    titipan</strong> senilai
+                                <strong class="sl-janji-nil">{{ $ringkasan['minta_kembali_teks'] ?? 'Rp 0' }}</strong>
+                                sudah dijanjikan kembali ke pelanggannya.
+                                <span class="sl-janji-ket">
+                                    Uangnya masih di kas kami. Transfer lewat m-banking, lalu catat
+                                    di sini lewat tombol "Kembalikan jadi uang" — tanpa itu, satu
+                                    orang bisa ditransfer dua kali.
+                                </span>
+                            </span>
+
+                            <button type="button" wire:click="lihatMintaKembali"
+                                class="dsb-tombol is-lembut" style="--ikon: #9a3412">
+                                <i class="bi bi-funnel"></i><span>Lihat yang mana</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        @endif
 
         {{-- ================== TITIPAN YANG SUDAH LAMA DIAM ==================
 
@@ -439,6 +533,11 @@ Titipan Saldo || lemon
                                          titipan yang mengendap TETAP bisa dipakai. Yang membedakan
                                          cuma sudah berapa lama ia diam. --}}
                                     <option value="mengendap" @selected($keadaan === 'mengendap')>Masih bisa dipakai — sudah lama diam</option>
+                                    {{-- Irisan KEDUA dari "masih bisa dipakai", dan bukan
+                                         lawan dari "sudah dikembalikan": uangnya belum
+                                         berpindah ke mana pun. Yang membedakan cuma bahwa
+                                         janjinya sudah dibuat. --}}
+                                    <option value="minta_kembali" @selected($keadaan === 'minta_kembali')>Masih bisa dipakai — menunggu dikembalikan</option>
                                     <option value="dikembalikan" @selected($keadaan === 'dikembalikan')>Sudah dikembalikan</option>
                                     <option value="semua" @selected($keadaan === 'semua')>Semuanya</option>
                                 </select>
@@ -682,6 +781,18 @@ Titipan Saldo || lemon
                                                          yang sama akan menghitungnya berbeda begitu salah
                                                          satunya lupa soal zona waktu, dan yang dibaca admin
                                                          lalu bukan angka yang menyusun peringatan di atas. --}}
+                                                    {{-- Lencana janji LEBIH DULU daripada lencana
+                                                         diam. Satu baris bisa punya keduanya — titipan
+                                                         yang dijanjikan kembali lalu tidak pernah
+                                                         ditransfer justru paling mungkin sudah lama
+                                                         diam — dan yang pertama dibaca harus yang
+                                                         sudah dijanjikan. --}}
+                                                    @if ($baris['minta_kembali'] ?? false)
+                                                        <span class="dsb-lencana is-jingga">
+                                                            Menunggu dikembalikan
+                                                        </span>
+                                                    @endif
+
                                                     @if ($baris['mengendap'] ?? false)
                                                         <span class="dsb-lencana is-kuning">
                                                             Diam {{ (int) $baris['umur_hari'] }} hari
@@ -967,6 +1078,41 @@ Titipan Saldo || lemon
                             @error('ubah.asal_kode')<span class="dsb-galat">{{ $message }}</span>@enderror
                         </div>
 
+                        {{-- Janjinya bisa dibuat belakangan dan dicabut, dan
+                             keduanya terjadi sungguhan: yang minta uangnya kembali
+                             lalu memutuskan ikut trip berikutnya, dan yang
+                             titipannya dicatat biasa lalu seminggu kemudian
+                             menelepon minta dikembalikan.
+
+                             Di sini, bukan di jendela "Kembalikan jadi uang":
+                             jendela itu mencatat uang yang SUDAH berpindah,
+                             sedangkan ini cuma janji. Mencampurnya membuat
+                             mencentangnya terasa seperti sudah mentransfer.
+
+                             SETENGAH LEBAR, di sebelah kode pesanan asal — bukan
+                             satu baris penuh sendiri. Terukur: sebagai baris penuh
+                             ia menambah 106px dan isi jendelanya jadi menggulir
+                             36px di layar 1280×720, yang membuat kotak ini sendiri
+                             tertutup kaki jendela. Di kolom kedua ia mengisi
+                             setengah baris yang selama ini kosong. --}}
+                        <div class="dsb-medan">
+                            <label class="sl-centang" for="sl-ub-janji">
+                                {{-- @checked DI BARIS YANG SAMA dengan wire:model-nya.
+                                     Dipisah baris, markahnya menyisipkan baris baru dan
+                                     spasi indentasi di antara keduanya — penjaganya lalu
+                                     harus mencocokkan "checked" sendirian, yang tetap
+                                     hijau walau kotaknya tergambar kosong. --}}
+                                <input id="sl-ub-janji" type="checkbox" wire:model="ubah.minta_kembali" @checked($ubah['minta_kembali'] ?? false)>
+                                <span>
+                                    Minta uangnya dikembalikan
+                                    <span class="dsb-label-ket">
+                                        Menandai janjinya saja. Uang keluarnya dicatat lewat
+                                        tombol "Kembalikan jadi uang".
+                                    </span>
+                                </span>
+                            </label>
+                        </div>
+
                         <div class="dsb-medan is-penuh">
                             <label class="dsb-label" for="sl-ub-alasan">Kenapa dititipkan</label>
                             <input id="sl-ub-alasan" type="text" wire:model="ubah.alasan"
@@ -974,6 +1120,7 @@ Titipan Saldo || lemon
                                 class="dsb-isian @error('ubah.alasan') is-galat @enderror">
                             @error('ubah.alasan')<span class="dsb-galat">{{ $message }}</span>@enderror
                         </div>
+
                     </div>
                 </div>
 

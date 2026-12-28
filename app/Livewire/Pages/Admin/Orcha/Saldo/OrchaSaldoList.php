@@ -122,7 +122,30 @@ class OrchaSaldoList extends Component
      */
     public function lihatMengendap(): void
     {
+        // Sama seperti lihatMintaKembali(): tampilan per orang tidak punya
+        // keadaan, jadi pitanya harus ikut mengembalikan kelompoknya.
+        $this->kelompok = 'baris';
         $this->keadaan = 'mengendap';
+        $this->halaman = 1;
+    }
+
+    /**
+     * Menyaring ke titipan yang pelanggannya sudah dijanjikan uangnya balik.
+     *
+     * Metode tersendiri dengan alasan yang sama seperti lihatMengendap():
+     * halamannya WAJIB ikut kembali ke 1, kalau tidak admin yang sedang di
+     * halaman 3 mendarat di halaman kosong dan membacanya sebagai "ternyata
+     * tidak ada".
+     *
+     * Dan satu alasan tambahan: tampilan per-orang tidak punya keadaan.
+     * Menekan pitanya dari sana harus ikut mengembalikan kelompoknya ke
+     * baris, kalau tidak saringannya terkirim ke jalur yang mengabaikannya
+     * dan layarnya tampak tidak menanggapi apa pun.
+     */
+    public function lihatMintaKembali(): void
+    {
+        $this->kelompok = 'baris';
+        $this->keadaan = 'minta_kembali';
         $this->halaman = 1;
     }
 
@@ -214,7 +237,11 @@ class OrchaSaldoList extends Component
     public ?int $ubahId = null;
 
     /** @var array<string, string> */
-    public array $ubah = ['whatsapp' => '', 'nama' => '', 'asal_kode' => '', 'alasan' => ''];
+    /** @var array<string, mixed> */
+    public array $ubah = [
+        'whatsapp' => '', 'nama' => '', 'asal_kode' => '', 'alasan' => '',
+        'minta_kembali' => false,
+    ];
 
     public array $ubahBaris = [];
 
@@ -239,6 +266,7 @@ class OrchaSaldoList extends Component
             'nama' => (string) ($baris['nama'] ?? ''),
             'asal_kode' => (string) ($baris['asal_kode'] ?? ''),
             'alasan' => (string) ($baris['alasan'] ?? ''),
+            'minta_kembali' => (bool) ($baris['minta_kembali'] ?? false),
         ];
 
         $this->resetValidation();
@@ -265,6 +293,7 @@ class OrchaSaldoList extends Component
             'ubah.nama' => ['nullable', 'string', 'max:120'],
             'ubah.asal_kode' => ['required', 'string', 'max:32'],
             'ubah.alasan' => ['nullable', 'string', 'max:191'],
+            'ubah.minta_kembali' => ['boolean'],
         ], [], [
             'ubah.whatsapp' => 'nomor WhatsApp',
             'ubah.asal_kode' => 'kode pesanan asal',
@@ -275,6 +304,17 @@ class OrchaSaldoList extends Component
             'nama' => $this->ubah['nama'] ?: null,
             'asal_kode' => $this->ubah['asal_kode'],
             'alasan' => $this->ubah['alasan'] ?: null,
+            /*
+             | Dikirim SELALU, bukan hanya saat dicentang.
+             |
+             | Validator Orcha memakai `sometimes`, jadi kunci yang tidak
+             | dikirim berarti "jangan sentuh". Itu benar untuk jendela yang
+             | tidak punya kotaknya — dan JENDELA INI PUNYA. Mengirimnya cuma
+             | saat bernilai true membuat janji yang dicabut tidak pernah
+             | sampai: admin menghilangkan centangnya, menekan simpan, dan
+             | lencananya masih di sana.
+             */
+            'minta_kembali' => (bool) $this->ubah['minta_kembali'],
         ], 'Titipan dibetulkan.');
 
         $this->tutupUbah();

@@ -7198,3 +7198,75 @@ Yang masih tersisa dan BUKAN bagian dari kedelapannya:
   dipanggil di halaman detail).
 - `'refund'` di kedua pintu kelebihan bayar masih tidak melahirkan catatan apa pun, padahal
   jalurnya sekarang sudah ada (`POST /saldo/{id}/kembalikan`).
+
+---
+
+## 28 Des 2026 — kelebihan bayar yang dipilih DIKEMBALIKAN akhirnya punya tempat
+
+Bukan bagian dari delapan kekurangan Titipan Saldo; ini utang yang tercatat sejak putaran
+pertama dan baru dibayar sekarang.
+
+Dua pintu kelebihan bayar — verifikasi bukti transfer dan perpindahan paket — sama-sama
+menanyakan "dikembalikan atau disimpan jadi titipan". Pilihan "titipan" melahirkan satu
+baris. Pilihan "dikembalikan" melahirkan **NOL** baris: cuma satu catatan di jejak audit,
+yang tidak pernah dibuka sampai ada yang mencarinya. Akibatnya persis cacat yang ditambal
+pintu verifikasi sendiri sehari sebelumnya, lewat jalan yang berbeda.
+
+Yang ditambahkan BUKAN tabel baru melainkan satu penanda `minta_kembali`. Kelebihan yang akan
+dikembalikan dan kelebihan yang disimpan adalah KEWAJIBAN YANG SAMA; yang berbeda cuma cara
+menyelesaikannya. Satu tabel berarti satu layar, satu angka "masih kami pegang", dan satu
+tombol "Kembalikan jadi uang" yang sudah berdiri.
+
+Yang ikut berdiri: saringan `keadaan=minta_kembali` + angka ringkasannya sendiri; pita jingga
+di atas pita kuning; lencana "Menunggu dikembalikan"; kotak centang di jendela Betulkan;
+surat pelanggan yang BERBEDA isinya; dan `KabarTitipan::dicatat()` akhirnya dipanggil dari
+kedua pintu otomatis — sebelumnya titipan yang lahir sendiri dari kelebihan bayar tidak
+pernah dikabarkan, padahal itu titipan yang paling tidak diketahui pemiliknya.
+
+**Dua uji DIBALIK**, keduanya sebelumnya hijau atas perilaku yang salah: `KelebihanBayar
+DiterimaTest` ("tidak menyimpan titipan saat refund") dan `ApiPindahPaketTest` ("…tanpa
+membuat saldo"). Pembalikan itulah buktinya bahwa perbaikannya mengubah sesuatu.
+
+- Uji: `JanjiKembalikanTitipanTest` (Orcha) 8 lulus, mutasi **7 dari 7 MERAH**;
+  `OrchaJanjiKembalikanTest` (lemon) 9 lulus + penulis pratinjau.
+- Orcha: **2695 lulus, 0 merah**. lemon: **4504 lulus, 7 merah (`Auth\*`)**. `pint` PASS
+  di kedua repo.
+- Tampilan: `saldo-janji` 390/768/1280 BERSIH; empat tangkapan Titipan Saldo diukur ulang
+  sesudahnya → **dua belas BERSIH**.
+
+### Cacat tampilan yang ketujuh angka TIDAK tangkap — jenis ketiga
+
+[SEDANG] saldo/index.blade.php — kotak centang baru tertutup kaki jendela di 1280×720
+  Munculkan: probe `.dsb-jendela-isi` clientHeight vs scrollHeight pada `saldo-ubah`
+  Terjadi:   kotak centang ditaruh satu baris penuh sendiri (+106px). Isi jendelanya jadi
+             menggulir 36px di layar 1280×720 dan kotaknya sendiri tertutup kaki jendela.
+             `panelMenggulir` tetap 0 — ia mengukur KARTUNYA lebih tinggi dari layar, bukan
+             isinya menggulir di dalam kartu
+  Seharusnya: tidak menggulir di ≥768px. Kotaknya dipindah ke kolom kedua, di sebelah "Kode
+             pesanan asal" — setengah baris yang selama ini kosong
+  Rugi:      kendali yang baru ditambahkan justru jadi yang paling sulit dilihat
+  Status:    diperbaiki; terukur `guliriSi=false` di 390/768/1280, `tertutupKaki=false`
+
+Catatan jujur yang menyertainya: **gulir di 768px pada tabel per BARIS masih ada** (tabel
+862px melawan pembungkus 681px) dan DIBIARKAN. Lima kolom tidak bisa diperas ke 681px tanpa
+memotong isinya, dan di ≤767,98px barisnya sudah jadi kartu. Gulirnya terjadi di dalam
+pembungkus — bisa digeser, bukan hilang. Catatan putaran #7 yang menyebut kolom "tidak bisa
+ditekan siapa pun" **terlalu keras**: yang benar, ia menuntut gulir mendatar di dalam
+pembungkus, dan itulah yang diperbaiki.
+
+### Pelajaran alat baru
+
+48. **`panelMenggulir` tidak menangkap isi jendela yang menggulir DI DALAM kartunya.** Ia
+    mengukur kartu dialog lebih tinggi daripada layar. Dialog dengan kaki lengket dan badan
+    ber-`overflow:auto` tetap melaporkan 0 sambil menyembunyikan medan terakhirnya di balik
+    kaki. Tiap kali menambah medan ke sebuah jendela, probe `.dsb-jendela-isi` sendiri:
+    `clientHeight` vs `scrollHeight`, dan bandingkan `getBoundingClientRect().bottom` medan
+    terakhir dengan `.top` kakinya. Ini saudara kandung pelajaran 32 dan 46 — ketiganya
+    gulir yang terjadi di dalam sebuah pembungkus, dan ketujuh angka buta terhadap semuanya.
+
+### Yang masih tersisa
+
+- Pintu semi-otomatis KETIGA: lencana titipan di daftar pesanan (`PakaiSaldo::ringkas()`
+  baru dipanggil di halaman detail).
+- Daftar per ORANG belum membawa penanda `minta_kembali`. Yang membuka tampilan itu tidak
+  bisa tahu siapa yang menunggu uangnya — pitanya menutupi sebagian, tapi tidak seluruhnya.
