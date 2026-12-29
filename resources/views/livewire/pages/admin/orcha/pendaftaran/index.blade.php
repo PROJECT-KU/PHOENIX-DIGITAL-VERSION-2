@@ -958,24 +958,60 @@ Pendaftaran Trip || lemon
                                                      atas uang yang sudah dijanjikan balik berarti
                                                      memakai uang yang sudah punya tujuan lain, dan
                                                      yang mengetahuinya belakangan pelanggannya. --}}
-                                                @if ((int) ($baris['titipan']['nominal'] ?? 0) > 0)
+                                                {{-- LENCANA KELEBIHAN BAYAR, 29 Des 2026.
+
+                                                     Ditemukan pemilik proyek dari layarnya sendiri: satu
+                                                     pesanan berstatus LUNAS, tagihan Rp 675.000, uang masuk
+                                                     Rp 1.000.000 — dan Rp 325.000 yang masih kami pegang
+                                                     tidak tercatat sebagai kewajiban kepada siapa pun.
+                                                     Tombolnya sudah ada di halaman detail; yang tidak ada
+                                                     adalah cara mengetahui pesanan mana yang perlu dibuka.
+
+                                                     Didahulukan daripada lencana titipan karena ia menuntut
+                                                     TINDAKAN, sementara titipan cuma menawarkan kemudahan.
+                                                     Warnanya kuning, sama dengan pita kelebihan bayar di
+                                                     halaman detail yang dituju. --}}
+                                                @if ($this->kelebihanBelumDicatat($baris))
+                                                    <span class="dsb-lencana pd-lencana-titipan" style="--c: #92400e"
+                                                        title="Uang yang masuk untuk pesanan ini {{ $baris['kelebihan']['nominal_teks'] ?? '' }} lebih banyak daripada tagihannya, dan kelebihan itu belum tercatat sebagai titipan siapa pun. Buka pesanannya, lalu pakai tombol Simpan jadi titipan di pita kuningnya.">
+                                                        <i class="bi bi-cash-stack"></i>
+                                                        <span class="pd-titipan-isi">kelebihan bayar {{ $baris['kelebihan']['belum_dicatat_teks'] ?? '' }}
+                                                            <span class="pd-titipan-bersama">· belum dicatat jadi titipan</span>
+                                                        </span>
+                                                    </span>
+                                                @endif
+
+                                                {{-- Lencana titipan hanya pada pesanan yang MASIH punya
+                                                     tagihan. Ia menawarkan "uangnya bisa dipakai untuk
+                                                     pesanan ini", dan pada pesanan yang sudah lunas tawaran
+                                                     itu tidak ada artinya — tidak ada yang bisa dibayar.
+                                                     Pemilik proyek menanyakannya persis begitu: kenapa
+                                                     baris yang lunas tetap diberi lencana titipan.
+
+                                                     Dibaca dari ANGKA sisa tagihan, bukan dari statusnya:
+                                                     status bisa saja "lunas" karena ditandai tangan,
+                                                     sementara uangnya belum masuk. Baris lama dari Orcha
+                                                     yang belum mengirim kunci ini dianggap MASIH bertagihan
+                                                     — lencana yang kelebihan lebih baik daripada lencana
+                                                     yang hilang tanpa ada yang tahu. --}}
+                                                @if ($this->tawariTitipan($baris))
                                                     @if ($baris['titipan']['minta_kembali'] ?? false)
                                                         <span class="dsb-lencana pd-lencana-titipan" style="--c: #9a3412"
-                                                            title="Angka ini milik PEMESANNYA, bukan pesanan ini. Pemesan ini punya titipan {{ $baris['titipan']['nominal_teks'] }}, tetapi sudah minta uangnya dikembalikan. Tanyakan dulu sebelum dipakai untuk pesanan ini.{{ $this->riwayatTitipanTeks($baris['titipan'] ?? []) }}{{ $this->titipanBersamaTeks($baris['whatsapp'] ?? '', $pesananPerPemesan) }}">
+                                                            title="Angka ini milik PEMESANNYA, bukan pesanan ini. Pemesan ini punya titipan {{ $baris['titipan']['nominal_teks'] }}, tetapi sudah minta uangnya dikembalikan. Tanyakan dulu sebelum dipakai untuk pesanan ini.{{ $this->riwayatTitipanTeks($baris['titipan'] ?? []) }}{{ $this->titipanBersamaTeks($this->kunciPemesan($baris), $pesananPerPemesan) }}">
                                                             <i class="bi bi-piggy-bank-fill"></i>
                                                             <span class="pd-titipan-isi">{{ 'titipan pemesan '.$baris['titipan']['nominal_teks'] }} — menunggu dikembalikan
-                                                                @if (($pesananPerPemesan[$baris['whatsapp'] ?? ''] ?? 1) > 1)
-                                                                    <span class="pd-titipan-bersama">· satu titipan untuk {{ (int) $pesananPerPemesan[$baris['whatsapp']] }} pesanannya</span>
+                                                                @if (($pesananPerPemesan[$this->kunciPemesan($baris)] ?? 1) > 1)
+                                                                    <span class="pd-titipan-bersama">· satu titipan untuk {{ (int) $pesananPerPemesan[$this->kunciPemesan($baris)] }} pesanannya</span>
                                                                 @endif
                                                             </span>
                                                         </span>
                                                     @else
                                                         <span class="dsb-lencana pd-lencana-titipan" style="--c: #0f766e"
-                                                            title="Angka ini milik PEMESANNYA, bukan pesanan ini. Pemesan ini punya titipan {{ $baris['titipan']['nominal_teks'] }} yang masih bisa dipakai, dari {{ (int) $baris['titipan']['jumlah'] }} setoran.{{ $this->riwayatTitipanTeks($baris['titipan'] ?? []) }}{{ $this->titipanBersamaTeks($baris['whatsapp'] ?? '', $pesananPerPemesan) }} Buka pesanannya, lalu pakai tombol Pakai titipan di kartu uangnya.">
+                                                            title="Angka ini milik PEMESANNYA, bukan pesanan ini. Pemesan ini punya titipan {{ $baris['titipan']['nominal_teks'] }} yang masih bisa dipakai, dari {{ (int) $baris['titipan']['jumlah'] }} setoran.{{ $this->riwayatTitipanTeks($baris['titipan'] ?? []) }}{{ $this->titipanBersamaTeks($this->kunciPemesan($baris), $pesananPerPemesan) }} Buka pesanannya, lalu pakai tombol Pakai titipan di kartu uangnya.">
                                                             <i class="bi bi-piggy-bank-fill"></i>
                                                             <span class="pd-titipan-isi">{{ 'titipan pemesan '.$baris['titipan']['nominal_teks'] }}
-                                                                @if (($pesananPerPemesan[$baris['whatsapp'] ?? ''] ?? 1) > 1)
-                                                                    <span class="pd-titipan-bersama">· satu titipan untuk {{ (int) $pesananPerPemesan[$baris['whatsapp']] }} pesanannya</span>
+                                                                @if (($pesananPerPemesan[$this->kunciPemesan($baris)] ?? 1) > 1)
+                                                                    <span class="pd-titipan-bersama">· satu titipan untuk {{ (int) $pesananPerPemesan[$this->kunciPemesan($baris)] }} pesanannya</span>
                                                                 @endif
                                                             </span>
                                                         </span>

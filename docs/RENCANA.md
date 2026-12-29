@@ -7783,3 +7783,77 @@ dengan berkas putaran ini.
   sedang tampil. Pesanan orang yang sama di halaman kedua tidak terhitung,
   jadi angkanya bisa menyebut 2 padahal orangnya punya 5. Tidak menyesatkan
   (ia memang bercerita tentang yang terlihat), tapi belum lengkap.
+
+## Kelebihan bayar ditandai di daftar, lencana titipan hilang di baris lunas — SELESAI 29 Des 2026
+
+Pertanyaan pemilik proyek yang melahirkannya: *"bukan nya titipan itu sisa dari
+tagihan ya? OT-2412-A3GXPB tagihan Rp 1.710.000 yang dibayar 0, berarti bukan
+masuk titipan."* Jawabannya tidak — titipan adalah dompet milik NOMOR
+WhatsApp, bukan turunan satu pesanan — tetapi pertanyaannya membuka dua cacat
+nyata di layarnya sendiri.
+
+**Yang dikerjakan.**
+
+1. **Baris yang kelebihan bayarnya belum tercatat diberi lencananya sendiri.**
+   Ditemukan dari data pemilik proyek: `OT-2412-8KDTBM` berstatus LUNAS,
+   tagihan Rp 675.000, uang masuk Rp 1.000.000 — dan Rp 325.000 yang masih
+   kami pegang tidak tercatat sebagai kewajiban kepada siapa pun. Tombol
+   "Simpan jadi titipan" sudah ada di halaman detail sejak putaran lalu; yang
+   tidak ada adalah cara mengetahui pesanan MANA yang perlu dibuka. Lencana
+   kuning didahulukan daripada lencana titipan karena ia menuntut TINDAKAN,
+   sementara titipan cuma menawarkan kemudahan.
+2. **Lencana titipan tidak lagi digambar di baris yang sudah lunas.** Ia
+   menawarkan "uangnya bisa dipakai untuk pesanan ini"; pada pesanan lunas
+   tawaran itu kosong, dan yang menerimanya membuka pesanan lalu tidak
+   menemukan tombol apa pun. Dibaca dari ANGKA sisa tagihan, bukan statusnya.
+   Baris lama dari Orcha yang belum mengirim kunci `kelebihan` dianggap MASIH
+   bertagihan — lencana yang kelebihan masih bisa diabaikan, lencana yang
+   hilang di seluruh layar tidak akan ada yang menyadarinya.
+3. **Pengelompokan "satu titipan untuk N pesanannya" memakai kunci yang sudah
+   dinormalkan Orcha**, bukan `whatsapp` apa adanya. `0812-3456-789` dan
+   `628123456789` adalah orang yang sama, dan sebelum ini dihitung dua.
+
+**Sisi Orcha** (commit `679acd2`): `KelebihanBayar::perPesanan()` +
+`tempel()`, `TagihanPesanan::total()` dibuka jadi public supaya tidak ada
+kueri per baris, `PakaiSaldo` ikut membawa `kunci`. Penjaga kueri lama
+`toBe(1)` diganti penjaga PERTUMBUHAN (6 baris vs 12 baris harus sama dan
+≤ 4) — angka tetap akan merah setiap kali satu kueri sah ditambahkan, dan
+yang merah tanpa sebab mengajari orang mengubah angkanya tanpa membaca.
+
+**Empat jebakan yang menggigit di putaran ini.**
+
+1. **`>` di dalam kondisi `@if` mematahkan penanda morph Livewire.**
+   `SupportMorphAwareIfStatement` menolak direktif yang teks sesudahnya memuat
+   `>` sebelum `<` berikutnya, jadi `@if ((int) (…) > 0)` mendapat penanda
+   pembuka sementara `@endif`-nya tidak — dan `PenandaMorphAdminTest` merah
+   dengan pesan yang menunjuk baris HASIL kompilasi, bukan sumbernya.
+   Kondisinya kini metode trait (`kelebihanBelumDicatat()`, `tawariTitipan()`),
+   yang sekaligus membuat pagarnya ditulis sekali untuk dua layar.
+2. **Uji kunci nomor LOLOS HAMPA.** Titipannya dibuat dengan `081234567890`
+   (12 digit) melawan nomor pesanan `0812-3456-789` (11 digit) — keduanya
+   tidak pernah cocok, jadi yang teruji justru bentuk NOL. Ketahuan dari
+   mutasi, bukan dari membaca uji.
+3. **Mutan "bentuk nol kehilangan kunci kelebihannya" HIJAU** karena cabang
+   `?? $nol` tidak terjangkau: pesanan berharga 0 tetap masuk peta.
+   `perPesanan()` kini melewati pesanan bertotal ≤ 0, sama seperti
+   `TagihanPesanan::untuk()`.
+4. **Mutan "baris sewa yang lunas tetap berlencana" HIJAU.** Syaratnya diketik
+   dua kali, di dua berkas Blade, dan seluruh berkas uji lolos tanpa satu pun
+   merah. Dua uji sewa ditambahkan; sesudah kondisinya pindah ke trait,
+   keduanya menjaga satu sumber.
+
+**Angka putaran ini.** Orcha: `pint` PASS, **2728 lulus / 10.730 assertion /
+0 merah**, mutasi **8 dari 8 merah**. lemon: `pint` PASS 1089 berkas,
+**4545 lulus / 7 merah `Auth\*`** (patokan), mutasi **4 dari 4 merah**.
+Delapan pengukuran (dua tangkapan × 390/768/1280, plus dua ukur ulang 1280
+sesudah kondisi pindah ke trait) **BERSIH, 0 `TIDAK SAH`**; PNG 1280 trip,
+1280 sewa dan 390 trip dibuka dan dilihat.
+
+### Masih terbuka sesudah putaran ini
+
+- `catatPembayaranManual()` tetap tidak bertanya saat transfer melebihi
+  tagihan, dan jalur DOKU juga tidak lewat `ubahStatus()` — jadi kelebihan
+  bayar masih bisa lahir tanpa ada yang menawarkan mencatatnya. Lencana ini
+  menambalnya di DAFTAR, bukan di sumbernya.
+- Lencana kelebihan hanya muncul pada pesanan yang HARGANYA sudah ada.
+  Pesanan tanpa harga dilewati, sama seperti `TagihanPesanan::untuk()`.

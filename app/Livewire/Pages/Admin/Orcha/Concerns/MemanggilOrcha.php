@@ -365,9 +365,13 @@ trait MemanggilOrcha
      *    Karena itu $tampil: penyaringnya milik layar, dan hanya layar itu
      *    yang tahu kapan lencananya tidak jadi tergambar.
      *
-     * Nomornya dipakai apa adanya. Orcha sudah menyimpannya dalam bentuk yang
-     * dinormalkan dan mengirimkannya begitu; menormalkan ulang di sini berarti
-     * dua tempat yang bisa menyimpang untuk satu aturan yang sama.
+     * Dikelompokkan lewat `titipan.kunci`, BUKAN lewat `whatsapp` barisnya.
+     * Pesanan menyimpan nomor seperti yang diketik orangnya — `0812-3456-789`
+     * benar-benar ada di basis data — sedangkan titipan menormalkannya. Tanpa
+     * kunci itu, dua pesanan orang yang sama yang diketik beda ejaan terhitung
+     * dua orang, padahal titipannya satu. Menormalkan sendiri di sini berarti
+     * dua tempat yang mengeja satu aturan dan bisa menyimpang; Orcha yang
+     * memiliki aturannya, jadi Orcha yang mengirim kuncinya.
      *
      * @param  array<int, array<string, mixed>>  $daftar
      * @param  (callable(array<string, mixed>): bool)|null  $tampil
@@ -378,7 +382,7 @@ trait MemanggilOrcha
         $jumlah = [];
 
         foreach ($daftar as $baris) {
-            $nomor = (string) ($baris['whatsapp'] ?? '');
+            $nomor = (string) ($baris['titipan']['kunci'] ?? $baris['whatsapp'] ?? '');
 
             if ($nomor === '' || (int) ($baris['titipan']['nominal'] ?? 0) <= 0) {
                 continue;
@@ -392,6 +396,58 @@ trait MemanggilOrcha
         }
 
         return $jumlah;
+    }
+
+    /**
+     * Apakah baris ini punya kelebihan bayar yang BELUM tercatat jadi titipan.
+     *
+     * Dibaca dari `belum_dicatat`, bukan dari `nominal`: kelebihan yang sudah
+     * dicatat tidak boleh menyuruh admin mencatatnya untuk kedua kalinya.
+     *
+     * Ditulis sebagai metode, bukan dibiarkan sebagai `@if ((int) … > 0)` di
+     * Blade, karena tanda `>` di dalam kondisi membuat penyisip penanda morph
+     * Livewire MELEWATI percabangannya — `SupportMorphAwareIfStatement` menolak
+     * direktif yang teks sesudahnya memuat `>` sebelum `<` berikutnya. Yang
+     * terjadi: `@if` dapat penanda tapi `@endif` tidak (atau sebaliknya), dan
+     * `PenandaMorphAdminTest` merah. Sudah terjadi saat lencana ini dipasang.
+     *
+     * @param  array<string, mixed>  $baris
+     */
+    public function kelebihanBelumDicatat(array $baris): bool
+    {
+        return (int) ($baris['kelebihan']['belum_dicatat'] ?? 0) > 0;
+    }
+
+    /**
+     * Apakah lencana titipan layak ditawarkan pada baris ini.
+     *
+     * Titipan hanya berguna selama pesanannya MASIH punya tagihan — pada baris
+     * yang sudah lunas tawaran "uangnya bisa dipakai untuk pesanan ini" kosong.
+     * Baris lama dari Orcha yang belum mengirim kunci `kelebihan` dianggap
+     * masih bertagihan: lencana yang kelebihan masih bisa diabaikan, lencana
+     * yang hilang di seluruh layar tidak akan ada yang menyadarinya.
+     *
+     * @param  array<string, mixed>  $baris
+     */
+    public function tawariTitipan(array $baris): bool
+    {
+        return (int) ($baris['titipan']['nominal'] ?? 0) > 0
+            && ! ($baris['kelebihan']['lunas'] ?? false);
+    }
+
+    /**
+     * Kunci pengelompokan satu baris: nomor yang sudah dinormalkan Orcha.
+     *
+     * Dipakai Blade supaya pagarnya ditulis SEKALI. Blade yang menyalin
+     * `$baris['titipan']['kunci'] ?? $baris['whatsapp']` di empat tempat
+     * adalah empat tempat yang bisa menyimpang, dan yang menyimpang akan
+     * mengelompokkan sebagian baris dengan aturan yang berbeda.
+     *
+     * @param  array<string, mixed>  $baris
+     */
+    public function kunciPemesan(array $baris): string
+    {
+        return (string) ($baris['titipan']['kunci'] ?? $baris['whatsapp'] ?? '');
     }
 
     /**
