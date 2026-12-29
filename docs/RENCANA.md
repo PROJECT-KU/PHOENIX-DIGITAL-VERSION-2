@@ -7654,3 +7654,64 @@ ungu. Sembilan pengukuran (tiga tangkapan × 390/768/1280) **BERSIH, 0
   pitanya baru terlihat kalau ada yang membuka halamannya.
 - Daftar pesanan belum menandai mana yang punya kelebihan belum tercatat;
   sekarang hanya terlihat satu per satu di halaman detail.
+
+## Titipan per orang menyebut PERNAH masuk & sudah terpakai — SELESAI 29 Des 2026
+
+Pemilik proyek menunjuk daftar Pendaftaran Trip: tiga baris "joko" semuanya
+berlencana **"punya titipan Rp 3.575.000"**, dan menghitung tangan memberi
+angka lain. Diperiksa di basis data: nomor itu punya **tiga** baris titipan —
+Rp 3.400.000 (tersedia), Rp 3.225.000 (TERPAKAI di OT-1911-QQ55TT), dan
+Rp 175.000 (sisa pemecahannya). Jumlah semua **Rp 6.800.000**; jumlah yang
+masih tersedia **Rp 3.575.000**. Keduanya benar.
+
+Yang salah bukan angkanya, melainkan bahwa layar hanya menyebut SATU dari
+ketiganya. Yang menghitung tangan tidak punya satu pun tempat untuk melihat
+ke mana selisihnya pergi, jadi ia menyimpulkan layarnya keliru — dan sesudah
+itu ia berhenti memercayai angka titipan sama sekali.
+
+Daftar **per orang** kini menyebut ketiganya di kolom "Titipannya": sisa
+sebagai angka utama, lalu `pernah masuk` / `sudah dipakai` /
+`sudah dikembalikan` sebagai baris kedua. Angkanya **MENUTUP** — pernah =
+sisa + terpakai + dikembalikan — dan itulah inti penjaganya, bukan sekadar
+"angkanya ada".
+
+**Tiga jebakan yang menggigit di putaran ini.**
+
+1. **Alias SQL ditutupi accessor model.** `SUM(...) as terpakai` dibaca lewat
+   `getTerpakaiAttribute()` yang mengembalikan BOOLEAN; `(int) false` = 0.
+   Gejalanya persis seperti kueri benar dengan data kosong. Aliasnya kini
+   berawalan `jml_`.
+2. **Mutan yang lolos karena ujinya salah sasaran.** Mencabut saringan dari
+   kueri riwayat tetap hijau — `whereIn` nomor sudah membatasi hasilnya, jadi
+   pencarian lewat nama/nomor tidak pernah membuktikan saringan itu perlu.
+   Yang membuktikannya pencarian lewat **asal pesanan**: satu orang bisa
+   punya titipan dari dua pesanan. Ujinya diganti, mutannya merah.
+3. **Komentar CSS ikut terkirim ke peramban.** `assertSee('pernah masuk')`
+   hijau walau selnya kosong, karena frasa itu ada di komentar blok gayanya.
+   Penandanya diganti jadi khas markah: `class="sl-orang-riwayat"` dan
+   `pernah masuk <b>Rp 5.000.000</b>`. Pola `<th` juga ikut mencocok
+   `<thead` — dihitung dari kelas kolomnya.
+
+**Lebar kolom digeser, tidak ditambah.** 190/195/170/105 = 660, tetap sama
+dengan sebelumnya, karena 660 itu batas dari pembungkus 681px di 768px.
+`OrchaTitipanPerOrangTest` sekarang menjaga penjumlahannya dari sumbernya.
+
+**Angka putaran ini.** Orcha: `pint` PASS, **2715 lulus / 0 merah**, mutasi
+3 dari 4 merah (yang hijau setara — `groupBy` + `keyBy` sudah memilih baris
+yang benar). lemon: `pint` PASS 1089 berkas, **4527 lulus / 7 merah
+`Auth\*`**, mutasi **6 dari 6 merah**. `KopPdfBerulangTest` ikut merah di
+suite penuh tapi **3 dari 3 hijau sendirian** — labil, dan berkas yang
+disentuh putaran ini tidak bersinggungan dengannya. Tiga pengukuran
+(390/768/1280) **BERSIH, 0 `TIDAK SAH`**; probe geometri: tidak ada teks
+terpotong, bungkus di 768 `client=681 scroll=681 → gulirDalam=false`; PNG
+1280 dan 390 dibuka dan dilihat.
+
+### Masih terbuka
+
+- Lencana "punya titipan Rp …" di **daftar Pendaftaran Trip** — tempat
+  pertanyaannya lahir — masih menyebut sisa saja, tanpa petunjuk bahwa
+  angkanya milik ORANG dan bukan milik pesanan di barisnya. Tiga baris "joko"
+  berlencana angka yang sama membuatnya terbaca sebagai tiga titipan berbeda.
+- `asal_kode` tetap tidak pernah dicocokkan ke pesanan: ketiga titipan di
+  data nyata berasal dari `OT-0211-KD30MN`, yang tidak ada sebagai
+  pendaftaran maupun penyewaan. Tidak ada yang memberi tahu siapa pun.

@@ -234,9 +234,14 @@ Titipan Saldo || lemon
            empat kolom dan tidak perlu mengulanginya. Terukur:
            bungkus client=681 scroll=660 → gulirDalam=false. */
         .sl-tabel.is-orang { min-width: 660px; }
-        .sl-kol-orang-nama { width: 210px; }
-        .sl-kol-orang-nominal { width: 155px; }
-        .sl-kol-orang-sejak { width: 190px; }
+        /* Ditata ulang 29 Des 2026 saat riwayat uangnya ikut masuk ke kolom
+           "Titipannya": "pernah masuk Rp 6.800.000" tidak muat di 155px dan
+           akan pecah dua baris di tengah angkanya. JUMLAHNYA TETAP 660 —
+           lebarnya digeser antar-kolom, tidak ditambah, karena 660 itu batas
+           dari pembungkus 681px di 768px dan bukan angka yang dikarang. */
+        .sl-kol-orang-nama { width: 190px; }
+        .sl-kol-orang-nominal { width: 195px; }
+        .sl-kol-orang-sejak { width: 170px; }
         .sl-kol-orang-aksi { width: 105px; }
         @media (max-width: 767.98px) {
             .sl-tabel.is-orang { min-width: 0; }
@@ -246,6 +251,22 @@ Titipan Saldo || lemon
            pitanya di kepala halaman: dua tanda untuk satu hal yang sama
            dengan dua warna berbeda membuat orang mengira keduanya berbeda. */
         .sl-orang-sub { display: block; font-size: .75rem; color: #64748b; margin-top: 2px; }
+        /* Riwayat uangnya: PERNAH masuk, sudah dipakai, sudah dikembalikan.
+           Dipisah garis rambut dari angka sisa di atasnya, karena ketiganya
+           menjawab pertanyaan yang lain — "berapa yang kami pegang" di atas,
+           "ke mana sisanya" di bawah. Tanpa pemisah itu keempat angka
+           terbaca sebagai satu daftar setara dan yang paling penting
+           (sisanya) kehilangan bobotnya.
+
+           Angkanya tabular-nums supaya digitnya sejajar antar-baris: angka
+           uang yang digitnya bergeser dibaca ulang dua kali. */
+        .sl-orang-riwayat {
+            display: block; margin-top: 6px; padding-top: 6px;
+            border-top: 1px dashed #e2e8f0;
+            font-size: .72rem; line-height: 1.5; color: #64748b;
+        }
+        .sl-orang-riwayat > span { display: block; white-space: nowrap; }
+        .sl-orang-riwayat b { font-weight: 700; color: #334155; font-variant-numeric: tabular-nums; }
         /* Penanda "tidak ada tindakan" dipusatkan pada kolomnya, sejajar
            dengan tombol tong sampah di baris lain. Rata kiri, ia duduk
            sendirian di tepi dan terbaca seperti sisa potongan. */
@@ -740,6 +761,43 @@ Titipan Saldo || lemon
                                                 <span class="sl-orang-sub">
                                                     {{ number_format((int) $orang['baris'], 0, ',', '.') }} titipan
                                                 </span>
+
+                                                {{-- Riwayat uangnya, dan ini LAHIR DARI SELISIH NYATA
+                                                     (29 Des 2026): layar menyebut "punya titipan
+                                                     Rp 3.575.000", sementara menjumlah tangan
+                                                     baris-baris titipan orang yang sama memberi
+                                                     Rp 6.800.000. Keduanya benar — yang satu uang
+                                                     yang MASIH dipegang, yang satu seluruh yang
+                                                     pernah masuk — tapi layar cuma menyebut satu,
+                                                     jadi yang menghitung tangan menyimpulkan
+                                                     layarnya salah. Selisihnya Rp 3.225.000 yang
+                                                     sudah dipakai sebulan sebelumnya, dan tidak
+                                                     ada satu pun tempat di layar yang menyebutnya.
+
+                                                     Digambar HANYA kalau pernah > sisa. Kalau tidak
+                                                     ada yang keluar, "pernah masuk" sama persis
+                                                     dengan angka di atasnya — dan angka yang sama
+                                                     ditulis dua kali membuat orang mencari bedanya,
+                                                     lalu tidak menemukan apa pun. --}}
+                                                @php
+                                                    $slPernah = (int) ($orang['pernah'] ?? 0);
+                                                    $slDipakai = (int) ($orang['terpakai'] ?? 0);
+                                                    $slKembali = (int) ($orang['dikembalikan'] ?? 0);
+                                                @endphp
+
+                                                @if ($slPernah > (int) $orang['nominal'])
+                                                    <span class="sl-orang-riwayat">
+                                                        <span>pernah masuk <b>{{ $orang['pernah_teks'] ?? '—' }}</b></span>
+
+                                                        @if ($slDipakai > 0)
+                                                            <span>sudah dipakai <b>{{ $orang['terpakai_teks'] ?? '—' }}</b></span>
+                                                        @endif
+
+                                                        @if ($slKembali > 0)
+                                                            <span>sudah dikembalikan <b>{{ $orang['dikembalikan_teks'] ?? '—' }}</b></span>
+                                                        @endif
+                                                    </span>
+                                                @endif
                                             </td>
 
                                             <td data-judul="Sejak">

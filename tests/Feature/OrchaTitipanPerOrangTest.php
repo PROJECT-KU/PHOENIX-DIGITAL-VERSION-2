@@ -51,6 +51,14 @@ function otpOrang(array $ubah = []): array
         'tertua' => '2026-08-06T09:00:00+07:00',
         'terbaru' => '2026-12-16T09:00:00+07:00',
         'umur_hari' => 144, 'mengendap' => true,
+
+        // Riwayat uangnya. Angkanya MENUTUP dengan sengaja:
+        // pernah = sisa + terpakai + dikembalikan. Fikstur yang tidak
+        // menutup akan membuat uji tampilan di bawah membuktikan bentuk
+        // yang tidak pernah dikirim Orcha.
+        'pernah' => 5000000, 'pernah_teks' => 'Rp 5.000.000',
+        'terpakai' => 1800000, 'terpakai_teks' => 'Rp 1.800.000',
+        'dikembalikan' => 0, 'dikembalikan_teks' => 'Rp 0',
     ], $ubah);
 }
 
@@ -254,6 +262,143 @@ test('ada jalan turun dari satu orang ke titipan-titipannya', function () {
         ->assertSet('halaman', 1);
 });
 
+test('kolom Titipannya menyebut yang PERNAH masuk dan yang sudah dipakai', function () {
+    /*
+     | Lahir dari selisih yang benar-benar dipersoalkan pemilik proyek
+     | 29 Des 2026: layar menyebut satu angka — sisa yang masih dipegang —
+     | dan menjumlah tangan baris-baris titipan orang yang sama memberi
+     | angka yang jauh lebih besar. Keduanya benar, tapi layar hanya
+     | menyebut satu, jadi yang menghitung tangan menyimpulkan layarnya
+     | salah lalu berhenti memercayai angkanya.
+     |
+     | Yang dijaga: ketiga angkanya ada di SATU kolom dan terbaca
+     | menjumlah, bukan tersebar jadi kolom-kolom baru yang menuntut lebar
+     | yang tidak dipunyai tabel ini.
+     */
+    otpPasang();
+
+    $html = Livewire::actingAs(otpAdmin())->test(OrchaSaldoList::class)
+        ->set('kelompok', 'orang')
+        ->html();
+
+    /*
+     | Penandanya frasa BESERTA angkanya dalam satu tag. Mencocokkan
+     | "pernah masuk" saja lolos hampa: frasa itu juga ada di komentar CSS
+     | blok gayanya, dan komentar CSS ikut terkirim ke peramban — ujinya
+     | akan hijau walau selnya kosong. Sudah menggigit di putaran ini.
+     */
+    expect($html)->toContain('Rp 3.200.000')       // yang MASIH dipegang
+        ->toContain('class="sl-orang-riwayat"')
+        ->toContain('pernah masuk <b>Rp 5.000.000</b>')
+        ->toContain('sudah dipakai <b>Rp 1.800.000</b>');
+
+    // Satu kolom, bukan kolom baru: kepala tabelnya tetap berempat. Kolom
+    // kelima akan memaksa min-width naik di atas 660px, dan di 768px
+    // pembungkusnya cuma 681px. Dihitung dari kelas kolomnya, bukan dari
+    // '<th' — pola itu ikut mencocok '<thead' dan hasilnya selalu lebih satu.
+    expect(substr_count($html, '<th class="sl-kol-orang'))->toBe(4);
+});
+
+test('yang titipannya BELUM PERNAH keluar tidak mendapat baris riwayat', function () {
+    /*
+     | Kalau tidak ada yang keluar, "pernah masuk" sama persis dengan angka
+     | di atasnya. Angka yang sama ditulis dua kali membuat orang mencari
+     | bedanya, tidak menemukan apa pun, lalu curiga salah satunya keliru —
+     | kebalikan dari yang hendak diperbaiki baris ini.
+     */
+    otpPasang([otpOrang([
+        'nominal' => 500000, 'nominal_teks' => 'Rp 500.000', 'baris' => 1,
+        'pernah' => 500000, 'pernah_teks' => 'Rp 500.000',
+        'terpakai' => 0, 'terpakai_teks' => 'Rp 0',
+        'dikembalikan' => 0, 'dikembalikan_teks' => 'Rp 0',
+    ])]);
+
+    $html = Livewire::actingAs(otpAdmin())->test(OrchaSaldoList::class)
+        ->set('kelompok', 'orang')
+        ->html();
+
+    expect($html)->toContain('Rp 500.000')
+        ->not->toContain('class="sl-orang-riwayat"');
+});
+
+test('uang yang DIKEMBALIKAN disebut terpisah dari yang dipakai', function () {
+    /*
+     | Dua jalan keluar yang artinya sangat berbeda: dipakai berarti uangnya
+     | jadi pembayaran pesanan lain, dikembalikan berarti uangnya ditransfer
+     | balik. Satu angka gabungan membuat admin tidak bisa menjawab "sudah
+     | kami kirim balik belum?" — pertanyaan yang paling sering ditanyakan
+     | justru oleh orang yang titipannya sudah dikembalikan.
+     */
+    otpPasang([otpOrang([
+        'nominal' => 200000, 'nominal_teks' => 'Rp 200.000', 'baris' => 1,
+        'pernah' => 1000000, 'pernah_teks' => 'Rp 1.000.000',
+        'terpakai' => 0, 'terpakai_teks' => 'Rp 0',
+        'dikembalikan' => 800000, 'dikembalikan_teks' => 'Rp 800.000',
+    ])]);
+
+    $html = Livewire::actingAs(otpAdmin())->test(OrchaSaldoList::class)
+        ->set('kelompok', 'orang')
+        ->html();
+
+    expect($html)->toContain('sudah dikembalikan <b>Rp 800.000</b>')
+        ->toContain('pernah masuk <b>Rp 1.000.000</b>')
+        // Nol tidak ditulis: "sudah dipakai Rp 0" adalah baris yang tidak
+        // memberi tahu apa pun sambil memakan tinggi baris tabelnya.
+        ->not->toContain('sudah dipakai <b>');
+});
+
+test('Orcha yang belum mengirim angkanya tidak membuat layarnya merah', function () {
+    /*
+     | lemon dan Orcha dipasang terpisah. Selama jeda di antaranya, layar ini
+     | akan menerima bentuk LAMA — tanpa kunci pernah/terpakai sama sekali.
+     | Yang boleh terjadi: barisnya tidak tergambar. Yang tidak boleh:
+     | "Undefined array key" yang memerahkan seluruh layar, termasuk daftar
+     | yang sebenarnya baik-baik saja.
+     */
+    $lama = otpOrang();
+    unset($lama['pernah'], $lama['pernah_teks'], $lama['terpakai'],
+        $lama['terpakai_teks'], $lama['dikembalikan'], $lama['dikembalikan_teks']);
+
+    otpPasang([$lama]);
+
+    $html = Livewire::actingAs(otpAdmin())->test(OrchaSaldoList::class)
+        ->set('kelompok', 'orang')
+        ->html();
+
+    expect($html)->toContain('Rp 3.200.000')
+        ->toContain('4 titipan')
+        ->not->toContain('class="sl-orang-riwayat"');
+});
+
+test('empat lebar kolomnya menjumlah PERSIS sebesar min-width tabelnya', function () {
+    /*
+     | `table-layout: fixed` membagi sisa lebar ke kolom yang tidak
+     | menyebutkan lebarnya. Kalau keempat lebar itu menjumlah KURANG dari
+     | min-width, sisanya diserap satu kolom dan terbaca sebagai lubang;
+     | kalau LEBIH, min-width-nya berbohong dan tabelnya menggulir di dalam
+     | pembungkus — gulir yang TIDAK terhitung oleh ketujuh angka kerapian.
+     |
+     | 660 bukan angka karangan: di 768px, satu piksel di atas batas kartu,
+     | pembungkusnya cuma 681px. Terukur bungkus client=681 scroll=681.
+     |
+     | Lahir saat kolom "Titipannya" dilebarkan 29 Des 2026 supaya
+     | "pernah masuk Rp 6.800.000" muat: lebarnya DIGESER antar-kolom,
+     | bukan ditambah.
+     */
+    $gaya = file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/saldo/index.blade.php'
+    ));
+
+    preg_match('/\.sl-tabel\.is-orang \{ min-width: (\d+)px; \}/', $gaya, $atap);
+    expect($atap)->not->toBeEmpty('min-width tabel per-orang tidak ditemukan');
+
+    preg_match_all('/\.sl-kol-orang-\w+ \{ width: (\d+)px; \}/', $gaya, $kolom);
+
+    // Penjaga yang tidak menemukan apa pun akan lolos hampa dengan 0 === 0.
+    expect($kolom[1])->toHaveCount(4);
+    expect(array_sum(array_map('intval', $kolom[1])))->toBe((int) $atap[1]);
+});
+
 test('tulis pratinjau daftar per orang', function () {
     if (! env('PRATINJAU')) {
         $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
@@ -264,11 +409,19 @@ test('tulis pratinjau daftar per orang', function () {
         otpOrang(['whatsapp' => '081298765432', 'nama' => 'Bu Sri Wahyuni',
             'nominal' => 1750000, 'nominal_teks' => 'Rp 1.750.000',
             'baris' => 2, 'tertua' => '2026-10-02T09:00:00+07:00',
-            'umur_hari' => 87, 'mengendap' => false]),
+            'umur_hari' => 87, 'mengendap' => false,
+            'pernah' => 4250000, 'pernah_teks' => 'Rp 4.250.000',
+            'terpakai' => 1500000, 'terpakai_teks' => 'Rp 1.500.000',
+            'dikembalikan' => 1000000, 'dikembalikan_teks' => 'Rp 1.000.000']),
+        // Orang yang titipannya BELUM PERNAH keluar: selnya sengaja tanpa
+        // baris riwayat, supaya tangkapannya memuat kedua bentuk sel dan
+        // bedanya bisa dilihat, bukan dibayangkan.
         otpOrang(['whatsapp' => '081211112222', 'nama' => '',
             'nominal' => 500000, 'nominal_teks' => 'Rp 500.000',
             'baris' => 1, 'tertua' => '2026-12-16T09:00:00+07:00',
-            'umur_hari' => 12, 'mengendap' => false]),
+            'umur_hari' => 12, 'mengendap' => false,
+            'pernah' => 500000, 'pernah_teks' => 'Rp 500.000',
+            'terpakai' => 0, 'terpakai_teks' => 'Rp 0']),
     ]);
 
     $halaman = $this->actingAs(otpAdmin())
@@ -279,6 +432,7 @@ test('tulis pratinjau daftar per orang', function () {
     expect($halaman)->toContain('livewire.js')
         ->toContain('Rp 3.200.000')
         ->toContain('4 titipan')
+        ->toContain('pernah masuk <b>Rp 5.000.000</b>')
         ->toContain('Tanpa nama');
 
     $dir = public_path('pratinjau');
