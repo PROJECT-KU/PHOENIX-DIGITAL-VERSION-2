@@ -49,6 +49,16 @@ class OrchaPembatalanDetail extends Component
 
     public string $tanggalKembali = '';
 
+    /**
+     * Alasan bila yang ditransfer MELAMPAUI tangga di /kebijakan-pengembalian.
+     *
+     * Kosong pada hampir semua pembatalan, dan medannya memang hanya muncul
+     * saat angkanya benar-benar melampaui. Medan yang selalu berdiri di sana
+     * akan diisi "sesuai kesepakatan" setiap kali, lalu berhenti berarti pada
+     * yang sungguh perlu dibaca.
+     */
+    public string $alasanLebih = '';
+
     public $buktiKembali = null;
 
     /** Data pengajuan yang sedang dibuka; diisi ulang tiap kali digambar. */
@@ -131,12 +141,29 @@ class OrchaPembatalanDetail extends Component
          | ditiru di sini — hanya server yang tahu angkanya dengan pasti, dan
          | menyalinnya ke layar berarti dua sumber kebenaran yang bisa berbeda.
          */
-        $this->validate([
+        $aturan = [
             'tanggalKembali' => 'required|date',
             'buktiKembali' => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:5120',
-        ], [], [
+        ];
+
+        /*
+         | Alasan wajib HANYA saat kebijakannya dilampaui, dan ini salinan
+         | pagar yang sudah ada di Orcha — bukan penggantinya. Yang di sini
+         | menahan sebelum berkas buktinya terunggah; yang di Orcha menahan
+         | muatan yang tidak pernah melewati layar ini. Batasnya sendiri tetap
+         | datang dari server, tidak dihitung ulang di sini.
+         */
+        if ($this->diLuarKebijakan()) {
+            $aturan['alasanLebih'] = 'required|string|min:10|max:1000';
+        }
+
+        $this->validate($aturan, [
+            'alasanLebih.required' => 'Tuliskan kenapa pengembaliannya dilebihkan dari kebijakan.',
+            'alasanLebih.min' => 'Tuliskan alasannya sedikit lebih lengkap — minimal 10 huruf.',
+        ], [
             'tanggalKembali' => 'tanggal transfer',
             'buktiKembali' => 'bukti transfer',
+            'alasanLebih' => 'alasan',
         ]);
 
         try {
@@ -145,6 +172,14 @@ class OrchaPembatalanDetail extends Component
                 [
                     'nominal_dikembalikan' => $this->angka($this->nominalKembali),
                     'dikembalikan_pada' => $this->tanggalKembali,
+
+                    // Dikirim hanya saat memang melampaui; Orcha juga
+                    // membuangnya kalau ternyata tidak, supaya alasan yang
+                    // tertinggal tidak terbaca sebagai pengecualian yang
+                    // tidak pernah ada.
+                    'alasan_di_luar_kebijakan' => $this->diLuarKebijakan()
+                        ? trim($this->alasanLebih)
+                        : '',
                 ],
                 $this->buktiKembali,
                 [],
@@ -196,6 +231,58 @@ class OrchaPembatalanDetail extends Component
             ?? ($this->data['perkiraan']['dibayar'] ?? 0));
 
         return max(0, $pool - min($this->angka($this->potongan), $pool));
+    }
+
+    /**
+     * Yang boleh kembali menurut KEBIJAKAN, dari jawaban Orcha.
+     *
+     * null berarti tangganya tidak berlaku — pesanan tanpa tanggal mulai,
+     * atau Orcha yang belum memasang kunci ini. Di keadaan itu layar tidak
+     * menuntut apa pun; Orcha-lah yang memutuskan, dan menebak di sini
+     * berarti dua sumber kebenaran yang bisa berbeda.
+     */
+    public function batasKebijakan(): ?int
+    {
+        $nilai = $this->data['perkiraan']['kembali_kebijakan'] ?? null;
+
+        return $nilai === null ? null : (int) $nilai;
+    }
+
+    /**
+     * Angka yang sedang diketik sudah melampaui kebijakan?
+     *
+     * Dibaca dari isian, bukan dari yang tersimpan: medan alasannya harus
+     * muncul SEBELUM admin menekan simpan, bukan sesudah ditolak server.
+     * Penolakan yang baru menjelaskan sesudah berkasnya terunggah membuat
+     * orang mengulang seluruh pengisian.
+     */
+    public function diLuarKebijakan(): bool
+    {
+        $batas = $this->batasKebijakan();
+
+        return $batas !== null && $this->angka($this->nominalKembali) > $batas;
+    }
+
+    /**
+     * Angka yang akan DITITIPKAN sudah melampaui kebijakan?
+     *
+     * Jalur titipan tidak memakai isian "yang sudah ditransfer" — ia memakai
+     * hasil hitungan potongan di layar. Tanpa pemeriksaan sendiri, menitipkan
+     * uang yang melampaui kebijakan ditolak Orcha sementara medan alasannya
+     * tidak pernah muncul, dan admin melihat penolakan yang tidak bisa ia
+     * penuhi dari layar itu.
+     */
+    public function titipanDiLuarKebijakan(): bool
+    {
+        $batas = $this->batasKebijakan();
+
+        return $batas !== null && $this->kembaliSekarang() > $batas;
+    }
+
+    /** Medan alasannya digambar bila salah satu jalur melampaui kebijakan. */
+    public function perluAlasan(): bool
+    {
+        return $this->diLuarKebijakan() || $this->titipanDiLuarKebijakan();
     }
 
     /** Angka di layar belum sama dengan yang tersimpan di Orcha. */
@@ -336,6 +423,16 @@ class OrchaPembatalanDetail extends Component
             return;
         }
 
+        if ($this->titipanDiLuarKebijakan() && mb_strlen(trim($this->alasanLebih)) < 10) {
+            // Sama kerasnya dengan jalur transfer: uang yang dititipkan tetap
+            // uang yang kami lepas dari kewajiban semula, dan tangganya
+            // berlaku sama.
+            $this->dispatch('toast-error', message: 'Tuliskan dulu kenapa pengembaliannya '
+                .'dilebihkan dari kebijakan — isiannya ada di kartu Pengembalian Dana.');
+
+            return;
+        }
+
         if ($this->belumTersimpan()) {
             // Menitipkan angka yang belum tersimpan berarti titipannya dan
             // pengajuannya menyebut dua jumlah berbeda, dan yang dibaca
@@ -356,6 +453,12 @@ class OrchaPembatalanDetail extends Component
                 'nominal_dikembalikan' => $nominal,
                 'dikembalikan_pada' => now()->toDateString(),
                 'cara' => 'saldo',
+
+                // Jalur ini memakai angka potongan di layar, jadi ia bisa
+                // melampaui kebijakan persis seperti jalur transfer — dan
+                // kalau alasannya tidak ikut, Orcha menolaknya tanpa ada
+                // tempat untuk menuliskannya.
+                'alasan_di_luar_kebijakan' => trim($this->alasanLebih),
             ]);
 
             \App\Support\HitunganOrcha::lupakanSemua();
@@ -459,6 +562,16 @@ class OrchaPembatalanDetail extends Component
             );
 
             $this->tanggalKembali = (string) ($kembali['pada'] ?? now()->toDateString());
+
+            /*
+             | Alasan yang pernah tersimpan ikut terbaca di medannya.
+             |
+             | Tanpa ini admin yang membetulkan satu hal kecil — tanggalnya
+             | salah ketik — harus mengarang ulang alasan yang sudah pernah
+             | ia tulis, dan yang diketik buru-buru untuk kedua kalinya
+             | hampir selalu lebih pendek daripada yang pertama.
+             */
+            $this->alasanLebih = (string) ($this->data['alasan_di_luar_kebijakan'] ?? '');
         }
 
         return view('livewire.pages.admin.orcha.pembatalan.detail', [

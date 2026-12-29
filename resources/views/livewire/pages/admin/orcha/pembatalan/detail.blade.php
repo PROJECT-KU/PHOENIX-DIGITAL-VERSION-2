@@ -330,6 +330,17 @@ Detail Pembatalan || lemon
 
         .pb-wajib { color: #dc2626; font-weight: 800; }
 
+        /* Medan alasan melampaui kebijakan. Berdiri sendiri selebar kartu,
+           bukan ikut rak tiga kolom di atasnya: ia muncul dan hilang menurut
+           angka yang diketik, dan petak yang timbul-tenggelam di tengah rak
+           membuat dua medan tetangganya ikut berpindah lebar tiap kali. */
+        .pb-alasan-lebih { margin-top: 12px; }
+        .pb-alasan-lebih textarea.dsb-isian {
+            min-height: 72px; height: auto; padding-top: 10px; padding-bottom: 10px;
+            line-height: 1.5; resize: vertical;
+        }
+        .pb-alasan-tersimpan { margin-top: 12px; }
+
         /* Pilihan status berdampingan, bukan daftar turun: menyetujui dan
            menolak adalah dua tindakan yang berbeda akibatnya, dan yang
            disetujui ikut membatalkan pesanannya. */
@@ -1006,11 +1017,29 @@ Detail Pembatalan || lemon
                                              yang satu terbaca sebagai sesuatu yang lain, dan
                                              tintanya #475569 (6,3:1), bukan --dsb-redup yang
                                              hanya 4,05:1 — ini teks terkecil di kartunya. --}}
+                                        {{-- Keterangannya menyebut ANGKA KEBIJAKANNYA, bukan
+                                             cuma batas atas yang paling longgar.
+
+                                             Sebelum ini yang tertulis di sini hanya "tidak boleh
+                                             melebihi yang pernah dibayar" — batas yang hampir
+                                             tidak pernah mengikat. Tangga di
+                                             /kebijakan-pengembalian tetap dihitung, ditampilkan di
+                                             kartu Tindak Lanjut, lalu tidak disebut lagi di tempat
+                                             angkanya benar-benar diketik. Admin mengetik di sini,
+                                             dan di sinilah dasarnya harus terbaca. --}}
                                         <div class="ob-ket">
                                             <i class="bi bi-info-circle"></i>
                                             <span>
-                                                Tidak boleh melebihi yang pernah dibayar pelanggan.
-                                                Isi <strong>0</strong> bila potongannya sebesar seluruh pembayaran.
+                                                @if ($this->batasKebijakan() !== null)
+                                                    Menurut kebijakan ({{ $pembatalan['perkiraan']['batas'] ?? '—' }},
+                                                    potongan {{ (int) ($pembatalan['perkiraan']['persen'] ?? 0) }}%),
+                                                    yang kembali paling banyak
+                                                    <strong class="pb-batas-kebijakan">{{ $pembatalan['perkiraan']['kembali_kebijakan_teks'] ?? '—' }}</strong>.
+                                                    Boleh dilebihkan bila ada alasannya.
+                                                @else
+                                                    Tidak boleh melebihi yang pernah dibayar pelanggan.
+                                                    Isi <strong>0</strong> bila potongannya sebesar seluruh pembayaran.
+                                                @endif
                                             </span>
                                         </div>
                                     </div>
@@ -1086,6 +1115,62 @@ Detail Pembatalan || lemon
                                     </div>
                                 </div>
                             </div>
+
+                            {{-- ===== Alasan melampaui kebijakan =====
+
+                                 Hanya muncul saat angkanya benar-benar melampaui. Medan yang
+                                 selalu berdiri di sana akan diisi "sesuai kesepakatan" setiap
+                                 kali, lalu berhenti berarti pada yang sungguh perlu dibaca —
+                                 persis seperti bintang wajib pada medan yang sebenarnya
+                                 nullable.
+
+                                 Bintangnya ikut muncul BERSAMA medannya, bukan sebelum: ini
+                                 wajib BERSYARAT, dan syaratnya baru aktif di sini.
+
+                                 Warnanya kuning (.pb-kotak.is-awas sebelahnya), bukan merah:
+                                 melampaui kebijakan BUKAN kesalahan — kebijakannya sendiri
+                                 menyebut pembatalan dari pihak kami, unit rusak tanpa
+                                 pengganti, dan kesepakatan menjadwal ulang. Yang merah di sini
+                                 akan terbaca sebagai larangan, dan admin yang menghadapi
+                                 larangan palsu mencari jalan memutarnya. --}}
+                            @if ($this->perluAlasan())
+                                <div class="dsb-medan pb-alasan-lebih">
+                                    <label class="dsb-label" for="pb-alasan-lebih">
+                                        Kenapa dilebihkan dari kebijakan?
+                                        <span class="pb-wajib" aria-hidden="true">*</span>
+                                        <span class="visually-hidden">(wajib diisi)</span>
+                                    </label>
+                                    <textarea id="pb-alasan-lebih" rows="2" class="dsb-isian"
+                                        wire:model.blur="alasanLebih"
+                                        placeholder="Mis. tripnya kami batalkan sendiri karena cuaca ekstrem"></textarea>
+                                    <div class="ob-ket">
+                                        <i class="bi bi-journal-text"></i>
+                                        <span>
+                                            Tersimpan di pengajuan ini dan di jejak auditnya.
+                                            Yang membacanya nanti biasanya orang lain, berbulan-bulan
+                                            kemudian — tulis yang cukup untuk dimengerti tanpa bertanya.
+                                        </span>
+                                    </div>
+                                    @error('alasanLebih')
+                                        <div class="ob-galat"><i class="bi bi-exclamation-circle"></i><span>{{ $message }}</span></div>
+                                    @enderror
+                                </div>
+                            @endif
+
+                            {{-- Alasan yang SUDAH tersimpan tetap terbaca sesudah halaman
+                                 dimuat ulang. Tanpa ini pengecualian yang pernah diputuskan
+                                 hilang dari layar dan hanya ada di dalam tabel — dan yang
+                                 membuka pembatalan itu enam bulan kemudian melihat angka yang
+                                 menyimpang tanpa satu kata pun penjelasnya. --}}
+                            @if (filled($pembatalan['alasan_di_luar_kebijakan'] ?? null))
+                                <div class="pb-kotak is-awas pb-alasan-tersimpan">
+                                    <i class="bi bi-journal-text"></i>
+                                    <span>
+                                        <strong>Dilebihkan dari kebijakan.</strong>
+                                        {{ $pembatalan['alasan_di_luar_kebijakan'] }}
+                                    </span>
+                                </div>
+                            @endif
 
                             {{-- Peringatannya HILANG begitu tercatat.
 

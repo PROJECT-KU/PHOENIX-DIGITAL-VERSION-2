@@ -7857,3 +7857,81 @@ sesudah kondisi pindah ke trait) **BERSIH, 0 `TIDAK SAH`**; PNG 1280 trip,
   menambalnya di DAFTAR, bukan di sumbernya.
 - Lencana kelebihan hanya muncul pada pesanan yang HARGANYA sudah ada.
   Pesanan tanpa harga dilewati, sama seperti `TagihanPesanan::untuk()`.
+
+## Tangga /kebijakan-pengembalian MENGIKAT saat pembatalan — SELESAI 29 Des 2026
+
+Permintaan pemilik proyek: *"ketika ada cust yang batal maka pengembalian dana
+sesuai syarat dan ketentuan yang sudah ada di web yang ada di halaman
+/kebijakan-pengembalian."*
+
+**Keadaan sebelumnya.** Tangganya sudah dihitung `PerkiraanPotongan` dan
+ditampilkan di kartu Tindak Lanjut, tetapi tidak mengikat apa pun. Satu-satunya
+pagar pada nominal pengembalian adalah "tidak melebihi yang pernah dibayar"
+(dikurangi bagian peserta yang tetap berangkat). Pembatalan H-2 yang menurut
+kebijakan tidak mendapat pengembalian sama sekali tetap bisa dikembalikan
+penuh, sekali klik, tanpa satu baris keterangan. Dan di kartu Pengembalian
+Dana — tempat angkanya benar-benar diketik — tangganya tidak disebut sama
+sekali; keterangannya cuma berbunyi "tidak boleh melebihi yang pernah dibayar".
+
+**Yang dikerjakan.**
+
+1. **`PerkiraanPotongan` menambah `kembali_kebijakan`**, dihitung dari usulan
+   kebijakan dan TIDAK melihat `potongan_ditetapkan`. Inilah yang dipagari.
+   `kembali` tidak bisa dipakai: ia sudah memperhitungkan keputusan tim, jadi
+   menurunkan potongan jadi nol menaikkan pagarnya bersamaan — pagar yang
+   bergeser mengikuti yang dipagari bukan pagar. Ada ujinya sendiri di kedua
+   repo, dan mutasi membuktikannya.
+2. **Orcha menolak nominal yang melampaui, kecuali ada alasan tertulis**
+   minimal sepuluh huruf. Alasannya disimpan di kolom baru
+   `alasan_di_luar_kebijakan` DAN di jejak audit — kolom bisa ditimpa
+   pembetulan berikutnya, jejak tidak. Pesan penolakannya menyebut tangga yang
+   berlaku, persennya, dan angkanya: pesan "tidak boleh" tanpa angka membuat
+   admin menurunkan nominalnya sedikit demi sedikit sampai diterima, dan yang
+   akhirnya tercatat bukan angka kebijakan melainkan tebakan terakhir.
+3. **Pintunya sengaja TIDAK ditutup.** Kebijakannya sendiri menyebut tiga
+   pengecualian: pembatalan dari pihak kami, unit rusak tanpa pengganti, dan
+   kesepakatan menjadwal ulang. Yang dituntut cuma alasannya tertulis dan
+   tersimpan, supaya pengecualian bisa dibedakan dari kelalaian saat dibaca
+   kembali enam bulan kemudian.
+4. **lemon menyebut dasarnya di tempat angkanya diketik**: "Menurut kebijakan
+   (7 – 14 hari sebelum keberangkatan, potongan 50%), yang kembali paling
+   banyak Rp 500.000." Medan alasannya muncul hanya saat angkanya melampaui —
+   medan yang selalu berdiri di sana akan diisi "sesuai kesepakatan" setiap
+   kali, lalu berhenti berarti pada yang sungguh perlu dibaca.
+5. **Jalur "Titipkan saldonya" dipagari sendiri.** Ia tidak memakai isian
+   transfer sama sekali — ia memakai hasil hitungan potongan di layar — jadi
+   tanpa pagarnya sendiri uang yang melampaui kebijakan berangkat jadi titipan
+   lewat pintu yang tidak pernah menanyakan apa-apa.
+
+**Yang SENGAJA tidak dibangun.** Biaya sopir satu hari pada sewa dengan sopir
+yang batal <24 jam (catatan_sewa butir 1) tidak dihitung: tarif sopirnya tidak
+ada di data mana pun, dan menebaknya lebih buruk daripada menyerahkannya ke
+tim. "Tidak datang tanpa kabar" tetap jatuh ke baris `jam_min: null` yang sudah
+ada. Pembatalan dari pihak kami tidak dideteksi otomatis — itulah yang justru
+dilayani jalur alasan.
+
+**Dua uji yang LOLOS HAMPA dan ketahuan dari mutasi**, keduanya di sisi lemon:
+
+1. `Http::assertSent` dengan syarat yang DIBALIK selalu lulus — ia lulus begitu
+   ada satu permintaan yang cocok, dan permintaan `/rujukan` di awal halaman
+   sudah memenuhi syarat terbaliknya. Yang benar `assertNotSent`.
+2. `assertSee('Rp 500.000')` telanjang tetap ketemu walau keterangannya
+   berhenti menyebut angkanya: angka yang sama muncul juga di kartu Tindak
+   Lanjut di atasnya. Jarumnya kini markah (`class="pb-batas-kebijakan">`),
+   sesuai aturan yang sudah dicatat dua putaran lalu.
+
+**Angka putaran ini.** Orcha: `pint` PASS, **2739 lulus / 10.763 assertion /
+0 merah**, mutasi **9 dari 9 merah**. lemon: `pint` PASS 1090 berkas,
+**4555 lulus / 7 merah `Auth\*`** (patokan), mutasi **10 dari 10 merah**.
+Tiga pengukuran `pembatalan-kebijakan` di 390/768/1280 **BERSIH, 0 `TIDAK
+SAH`**; PNG 1280 dan 390 dibuka dan dilihat.
+
+### Masih terbuka sesudah putaran ini
+
+- Kebijakan sewa punya catatan "biaya sopir satu hari" yang tidak pernah
+  dihitung sistem. Selama tarif sopir belum ada sebagai data, angka itu hanya
+  hidup di kepala tim.
+- `potongan_ditetapkan` tetap bebas diisi berapa pun lewat kartu Tindak
+  Lanjut, dan itu disengaja: ia NIAT, bukan uang yang berpindah. Yang dipagari
+  pencatatan transfernya. Kalau suatu saat potongan yang menyimpang perlu
+  beralasan juga, tempatnya `ubahStatus()`.
