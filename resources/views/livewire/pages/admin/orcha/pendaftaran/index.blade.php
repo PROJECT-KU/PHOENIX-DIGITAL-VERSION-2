@@ -961,15 +961,23 @@ Pendaftaran Trip || lemon
                                                 @if ((int) ($baris['titipan']['nominal'] ?? 0) > 0)
                                                     @if ($baris['titipan']['minta_kembali'] ?? false)
                                                         <span class="dsb-lencana pd-lencana-titipan" style="--c: #9a3412"
-                                                            title="Pemesan ini punya titipan {{ $baris['titipan']['nominal_teks'] }}, tetapi sudah minta uangnya dikembalikan. Tanyakan dulu sebelum dipakai untuk pesanan ini.">
+                                                            title="Angka ini milik PEMESANNYA, bukan pesanan ini. Pemesan ini punya titipan {{ $baris['titipan']['nominal_teks'] }}, tetapi sudah minta uangnya dikembalikan. Tanyakan dulu sebelum dipakai untuk pesanan ini.{{ $this->riwayatTitipanTeks($baris['titipan'] ?? []) }}{{ $this->titipanBersamaTeks($baris['whatsapp'] ?? '', $pesananPerPemesan) }}">
                                                             <i class="bi bi-piggy-bank-fill"></i>
-                                                            {{ 'titipan '.$baris['titipan']['nominal_teks'] }} — menunggu dikembalikan
+                                                            <span class="pd-titipan-isi">{{ 'titipan pemesan '.$baris['titipan']['nominal_teks'] }} — menunggu dikembalikan
+                                                                @if (($pesananPerPemesan[$baris['whatsapp'] ?? ''] ?? 1) > 1)
+                                                                    <span class="pd-titipan-bersama">· satu titipan untuk {{ (int) $pesananPerPemesan[$baris['whatsapp']] }} pesanannya</span>
+                                                                @endif
+                                                            </span>
                                                         </span>
                                                     @else
                                                         <span class="dsb-lencana pd-lencana-titipan" style="--c: #0f766e"
-                                                            title="Pemesan ini punya titipan {{ $baris['titipan']['nominal_teks'] }} dari {{ (int) $baris['titipan']['jumlah'] }} setoran. Buka pesanannya, lalu pakai tombol Pakai titipan di kartu uangnya.">
+                                                            title="Angka ini milik PEMESANNYA, bukan pesanan ini. Pemesan ini punya titipan {{ $baris['titipan']['nominal_teks'] }} yang masih bisa dipakai, dari {{ (int) $baris['titipan']['jumlah'] }} setoran.{{ $this->riwayatTitipanTeks($baris['titipan'] ?? []) }}{{ $this->titipanBersamaTeks($baris['whatsapp'] ?? '', $pesananPerPemesan) }} Buka pesanannya, lalu pakai tombol Pakai titipan di kartu uangnya.">
                                                             <i class="bi bi-piggy-bank-fill"></i>
-                                                            {{ 'punya titipan '.$baris['titipan']['nominal_teks'] }}
+                                                            <span class="pd-titipan-isi">{{ 'titipan pemesan '.$baris['titipan']['nominal_teks'] }}
+                                                                @if (($pesananPerPemesan[$baris['whatsapp'] ?? ''] ?? 1) > 1)
+                                                                    <span class="pd-titipan-bersama">· satu titipan untuk {{ (int) $pesananPerPemesan[$baris['whatsapp']] }} pesanannya</span>
+                                                                @endif
+                                                            </span>
                                                         </span>
                                                     @endif
                                                 @endif
@@ -1153,8 +1161,36 @@ Pendaftaran Trip || lemon
            lain. Yang diubah cuma izinnya membungkus. */
         .pd-lencana-titipan {
             white-space: normal; max-width: 196px; text-align: left; line-height: 1.35;
+            /* Ikon di kiri, SELURUH teks sebagai satu blok di kanannya.
+
+               `.dsb-lencana` adalah inline-flex satu baris, jadi dua
+               percobaan sebelumnya gagal dan keduanya terlihat di tangkapan
+               1280px: tanpa apa-apa, penjelasnya jadi KOLOM KETIGA (ikon,
+               teks, penjelas berdampingan ±55px masing-masing, nominal pecah
+               tiga baris); dengan `flex-wrap` saja, ikon berdiri SENDIRIAN di
+               baris pertama karena teksnya tidak muat di sisanya. Yang
+               menutup keduanya pembungkus `.pd-titipan-isi` yang boleh
+               menyusut — ikon tidak pernah ikut turun, dan penjelas jadi
+               baris di dalam blok teks, bukan anak lencana. */
+            align-items: flex-start;
         }
+        .pd-lencana-titipan > i.bi { margin-top: .15em; }
+        .pd-titipan-isi { flex: 1 1 auto; min-width: 0; }
         .pd-lencana-titipan i.bi { flex-shrink: 0; }
+        /* Penjelas "satu titipan untuk N pesanannya" — baris SENDIRI di dalam
+           lencana, bukan sambungan kalimat.
+
+           Lahir dari keluhan 29 Des 2026: tiga baris pesanan atas nama orang
+           yang sama, ketiganya berlencana angka yang sama, dan yang membaca
+           menjumlahkan ketiganya. Yang kurang bukan angkanya melainkan
+           pemiliknya — titipan milik ORANG, bukan milik pesanan.
+
+           Dibuat lebih kecil dan 85% opak: ia keterangan, bukan angka. Yang
+           dicari mata di lencana ini tetap nominalnya. */
+        .pd-titipan-bersama {
+            display: block; margin-top: 1px;
+            font-size: .92em; font-weight: 600; opacity: .85;
+        }
 
         .pd-catatan {
             display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px;

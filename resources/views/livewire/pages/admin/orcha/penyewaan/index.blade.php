@@ -265,6 +265,18 @@ Sewa Kendaraan Masuk || lemon
            ikut. Uang yang sudah punya tujuan lain tidak boleh terbaca sebagai
            potongan yang tinggal dipakai. */
         .sw-titipan.is-janji { color: #9a3412; }
+        /* Penjelas "satu titipan untuk N pesanannya".
+
+           Lahir dari keluhan 29 Des 2026 atas daftar pendaftaran: beberapa
+           baris atas nama orang yang sama, semuanya berlencana angka yang
+           sama, dan yang membaca menjumlahkannya. Dipasang di SINI juga —
+           penanda yang cuma ada di salah satu daftar mengajari admin satu
+           kesimpulan yang benar di satu layar dan salah di sebelahnya.
+
+           Lebih redup dan tidak tebal: ia keterangan, bukan angka. */
+        .sw-titipan-bersama {
+            display: block; font-weight: 600; opacity: .85;
+        }
 
         /* Penanda "tidak ada tombol" pada baris batal. Sel yang dibiarkan
            hampa terbaca sebagai data yang belum terisi. */
@@ -1084,10 +1096,16 @@ Sewa Kendaraan Masuk || lemon
                                                             @if ((int) ($baris['titipan']['nominal'] ?? 0) > 0 && ($baris['status'] ?? '') !== 'batal')
                                                                 @if ($baris['titipan']['minta_kembali'] ?? false)
                                                                     <span class="sw-titipan is-janji"
-                                                                        title="Pemesan punya titipan {{ $baris['titipan']['nominal_teks'] }}, tetapi sudah minta uangnya dikembalikan. Tanyakan dulu sebelum dipakai untuk pesanan ini."><i class="bi bi-piggy-bank-fill"></i>{{ 'Titipan '.$baris['titipan']['nominal_teks'] }} — menunggu dikembalikan</span>
+                                                                        title="Angka ini milik PEMESANNYA, bukan pesanan ini. Pemesan punya titipan {{ $baris['titipan']['nominal_teks'] }}, tetapi sudah minta uangnya dikembalikan. Tanyakan dulu sebelum dipakai untuk pesanan ini.{{ $this->riwayatTitipanTeks($baris['titipan'] ?? []) }}{{ $this->titipanBersamaTeks($baris['whatsapp'] ?? '', $pesananPerPemesan) }}"><i class="bi bi-piggy-bank-fill"></i>{{ 'Titipan pemesan '.$baris['titipan']['nominal_teks'] }} — menunggu dikembalikan
+                                                                        @if (($pesananPerPemesan[$baris['whatsapp'] ?? ''] ?? 1) > 1)
+                                                                            <span class="sw-titipan-bersama">· satu titipan untuk {{ (int) $pesananPerPemesan[$baris['whatsapp']] }} pesanannya</span>
+                                                                        @endif</span>
                                                                 @else
                                                                     <span class="sw-titipan"
-                                                                        title="Pemesan punya titipan {{ $baris['titipan']['nominal_teks'] }} dari {{ (int) $baris['titipan']['jumlah'] }} setoran. Buka pesanannya, lalu pakai tombol Pakai titipan di kartu uangnya."><i class="bi bi-piggy-bank-fill"></i>{{ 'Titipan '.$baris['titipan']['nominal_teks'] }}</span>
+                                                                        title="Angka ini milik PEMESANNYA, bukan pesanan ini. Pemesan punya titipan {{ $baris['titipan']['nominal_teks'] }} yang masih bisa dipakai, dari {{ (int) $baris['titipan']['jumlah'] }} setoran.{{ $this->riwayatTitipanTeks($baris['titipan'] ?? []) }}{{ $this->titipanBersamaTeks($baris['whatsapp'] ?? '', $pesananPerPemesan) }} Buka pesanannya, lalu pakai tombol Pakai titipan di kartu uangnya."><i class="bi bi-piggy-bank-fill"></i>{{ 'Titipan pemesan '.$baris['titipan']['nominal_teks'] }}
+                                                                        @if (($pesananPerPemesan[$baris['whatsapp'] ?? ''] ?? 1) > 1)
+                                                                            <span class="sw-titipan-bersama">· satu titipan untuk {{ (int) $pesananPerPemesan[$baris['whatsapp']] }} pesanannya</span>
+                                                                        @endif</span>
                                                                 @endif
                                                             @endif
                                                         </span>

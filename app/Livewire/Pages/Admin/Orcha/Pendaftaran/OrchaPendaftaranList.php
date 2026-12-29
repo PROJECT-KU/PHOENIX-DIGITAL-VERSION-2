@@ -548,6 +548,12 @@ class OrchaPendaftaranList extends Component
 
         return view('livewire.pages.admin.orcha.pendaftaran.index', [
             'daftar' => $hasil['data'] ?? [],
+            /*
+             | Berapa baris di halaman ini milik pemesan yang sama. Dipakai
+             | lencana titipan untuk mengatakan bahwa angkanya SATU titipan
+             | milik orang itu, bukan satu titipan per pesanan.
+             */
+            'pesananPerPemesan' => $this->pesananPerPemesan($hasil['data'] ?? []),
             'meta' => $meta,
             'pilihanStatus' => $this->rujukan('status_pendaftaran'),
             'pilihanPaket' => $this->rujukan('paket_wisata'),

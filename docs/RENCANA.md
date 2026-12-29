@@ -7715,3 +7715,71 @@ terpotong, bungkus di 768 `client=681 scroll=681 → gulirDalam=false`; PNG
 - `asal_kode` tetap tidak pernah dicocokkan ke pesanan: ketiga titipan di
   data nyata berasal dari `OT-0211-KD30MN`, yang tidak ada sebagai
   pendaftaran maupun penyewaan. Tidak ada yang memberi tahu siapa pun.
+
+## Lencana titipan di daftar pesanan — SELESAI 29 Des 2026
+
+Lanjutan langsung dari putaran sebelumnya, dan menutup butir "masih terbuka"
+yang ditulis di sana. Lencananya menyebut "punya titipan Rp 3.575.000" pada
+SETIAP baris milik orang yang sama, dan tiga angka yang sama berderet terbaca
+sebagai tiga titipan yang berbeda. Lencananya tidak pernah salah — titipan
+menempel pada NOMOR, bukan pada pesanan — tetapi tidak ada satu pun tanda
+yang mengatakan begitu, dan pembacaan "tiga titipan" adalah yang paling wajar
+kalau tidak ada yang membantahnya.
+
+Tiga perubahan, dan masing-masing menjawab satu bagian keluhannya:
+
+1. **Pemiliknya disebut.** Teks lencana `punya titipan Rp …` jadi
+   `titipan pemesan Rp …`, dan keterangannya dibuka dengan "Angka ini milik
+   PEMESANNYA, bukan pesanan ini."
+2. **Pengulangannya diakui.** Kalau pemesan yang sama punya lebih dari satu
+   baris BERLENCANA di halaman itu, lencananya mendapat baris kedua:
+   `· satu titipan untuk N pesanannya`.
+3. **Selisihnya dijelaskan.** Keterangannya menyebut `Pernah masuk Rp …,
+   Rp … sudah dipakai` — angka yang membuat hitungan tangan ketemu. Tidak
+   disebut kalau belum ada yang keluar.
+
+Dipasang di daftar trip DAN daftar sewa. Repo ini sudah punya penjaga "dua
+daftar, satu perlakuan", dan memperbaiki satu saja akan melanggarnya.
+
+**Empat jebakan, tiga di antaranya terlihat hanya karena diukur atau dimutasi.**
+
+1. **Blok `@php` bentuk panjang MEMATAHKAN kompilasi Blade** di berkas daftar
+   pendaftaran. Galatnya "unexpected endif" jauh di bawah, dan seluruh
+   wilayah komentar di sekitarnya ikut tergambar MENTAH sebagai teks.
+   Perhitungannya pindah ke metode trait yang dipanggil dari view.
+2. **Penjelas jadi KOLOM KETIGA.** `.dsb-lencana` inline-flex satu baris, jadi
+   ikon, teks, dan penjelas berdiri berdampingan ±55px masing-masing dan
+   nominalnya pecah tiga baris. `flex-wrap` saja tidak cukup — ikon lalu
+   berdiri SENDIRIAN di baris pertama. Yang menutup keduanya pembungkus
+   `.pd-titipan-isi` yang boleh menyusut. Keduanya terlihat di tangkapan
+   1280px, tidak satu pun terdeteksi oleh ketujuh angka.
+3. **Baris sewa BATAL ikut terhitung.** Lencana disembunyikan pada baris
+   batal, tetapi barisnya tetap ada — jadi satu-satunya lencana yang
+   tergambar berkata "satu titipan untuk 2 pesanannya" di halaman yang cuma
+   menampilkan SATU. Ketahuan dari mutasi, bukan dari membaca kode:
+   penjaganya versi pertama memakai dua baris milik orang BERBEDA dan lolos
+   hampa. `pesananPerPemesan()` kini menerima penyaring milik layar.
+4. **Komentar CSS ikut terkirim ke peramban — ketiga kalinya di dua putaran.**
+   `not->toContain('satu titipan untuk')` merah atas layar yang benar, karena
+   frasa itu ada di komentar aturan gayanya. **Aturan untuk putaran
+   berikutnya: penanda uji atas layar lemon selalu bentuk MARKAH**
+   (`class="…"`, tag lengkap), tidak pernah kalimat telanjang.
+
+**Angka putaran ini.** Orcha: `pint` PASS, **2720 lulus / 0 merah**, mutasi
+**6 dari 6 merah**; `PakaiSaldo::perNomor()` tetap SATU kueri (pagar
+`tersedia()` pindah ke dalam CASE WHEN). lemon: `pint` PASS 1089 berkas,
+**4535 lulus / 7 merah `Auth\*`**, mutasi **8 dari 8 merah**. Enam pengukuran
+(dua tangkapan × 390/768/1280) **BERSIH, 0 `TIDAK SAH`**; PNG 1280 trip dan
+sewa serta 390 trip dibuka dan dilihat. `KopPdfBerulangTest` ikut merah di
+suite penuh dan **hijau 2 dari 2 sendirian** — labil, tidak bersinggungan
+dengan berkas putaran ini.
+
+### Masih terbuka
+
+- `asal_kode` tetap tidak pernah dicocokkan ke pesanan. Di data nyata ketiga
+  titipan berasal dari `OT-0211-KD30MN`, yang tidak ada sebagai pendaftaran
+  maupun penyewaan — dan tidak ada yang memberi tahu siapa pun.
+- Penjelas "satu titipan untuk N pesanannya" dihitung dari HALAMAN yang
+  sedang tampil. Pesanan orang yang sama di halaman kedua tidak terhitung,
+  jadi angkanya bisa menyebut 2 padahal orangnya punya 5. Tidak menyesatkan
+  (ia memang bercerita tentang yang terlihat), tapi belum lengkap.

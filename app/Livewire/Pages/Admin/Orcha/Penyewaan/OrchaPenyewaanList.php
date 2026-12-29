@@ -315,6 +315,19 @@ class OrchaPenyewaanList extends Component
         return view('livewire.pages.admin.orcha.penyewaan.index', [
             'pilihanKeadaanMassal' => $this->pilihanKeadaanMassal(),
             'daftar' => $hasil['data'] ?? [],
+            /*
+             | Berapa baris di halaman ini milik pemesan yang sama. Dipakai
+             | lencana titipan untuk mengatakan bahwa angkanya SATU titipan
+             | milik orang itu, bukan satu titipan per pesanan.
+             */
+            'pesananPerPemesan' => $this->pesananPerPemesan(
+                $hasil['data'] ?? [],
+                // Syarat yang SAMA PERSIS dengan lencananya di Blade. Dua
+                // syarat yang berbeda untuk satu hal adalah dua tempat yang
+                // bisa menyimpang, dan yang menyimpang di sini adalah angka
+                // yang menyuruh admin mencari pesanan yang tidak terlihat.
+                fn (array $baris) => ($baris['status'] ?? '') !== 'batal',
+            ),
             'meta' => $meta,
             'pilihanStatus' => $this->rujukan('status_penyewaan'),
             'pilihanUrut' => self::URUT,

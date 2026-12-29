@@ -343,6 +343,116 @@ trait MemanggilOrcha
     }
 
     /**
+     * Berapa pesanan di HALAMAN INI yang pemesannya orang yang sama.
+     *
+     * Lahir dari keluhan yang sangat tepat (29 Des 2026): tiga baris pesanan
+     * atas nama orang yang sama, ketiganya berlencana "punya titipan
+     * Rp 3.575.000", dan yang membacanya menjumlahkannya jadi Rp 10.725.000.
+     * Lencananya tidak salah — titipan memang milik ORANG, bukan milik
+     * pesanan — tetapi tidak ada satu pun tanda yang mengatakan begitu, dan
+     * tiga angka yang sama berderet terbaca sebagai tiga hal yang berbeda.
+     *
+     * Dihitung dari baris yang BENAR-BENAR BERLENCANA, bukan dari semua
+     * baris sehalaman. Dua syarat, dan keduanya pernah salah:
+     *
+     * 1. titipannya nol — baris tanpa lencana tidak menambah kebingungan
+     *    yang hendak diperbaiki;
+     * 2. barisnya sendiri tidak menggambar lencana walau titipannya ada.
+     *    Daftar sewa menyembunyikan lencana pada pesanan BATAL, jadi dua
+     *    pesanan satu orang yang salah satunya batal akan berkata "satu
+     *    titipan untuk 2 pesanannya" di halaman yang cuma menampilkan SATU
+     *    lencana — orang lalu mencari pesanan kedua yang tidak ada.
+     *    Karena itu $tampil: penyaringnya milik layar, dan hanya layar itu
+     *    yang tahu kapan lencananya tidak jadi tergambar.
+     *
+     * Nomornya dipakai apa adanya. Orcha sudah menyimpannya dalam bentuk yang
+     * dinormalkan dan mengirimkannya begitu; menormalkan ulang di sini berarti
+     * dua tempat yang bisa menyimpang untuk satu aturan yang sama.
+     *
+     * @param  array<int, array<string, mixed>>  $daftar
+     * @param  (callable(array<string, mixed>): bool)|null  $tampil
+     * @return array<string, int>
+     */
+    protected function pesananPerPemesan(array $daftar, ?callable $tampil = null): array
+    {
+        $jumlah = [];
+
+        foreach ($daftar as $baris) {
+            $nomor = (string) ($baris['whatsapp'] ?? '');
+
+            if ($nomor === '' || (int) ($baris['titipan']['nominal'] ?? 0) <= 0) {
+                continue;
+            }
+
+            if ($tampil !== null && ! $tampil($baris)) {
+                continue;
+            }
+
+            $jumlah[$nomor] = ($jumlah[$nomor] ?? 0) + 1;
+        }
+
+        return $jumlah;
+    }
+
+    /**
+     * Kalimat "pemesan yang sama punya N pesanan di halaman ini".
+     *
+     * Kosong kalau cuma satu — kalimat yang menjelaskan hal yang tidak
+     * sedang terjadi mengajari orang untuk melewati keterangan berikutnya.
+     *
+     * Hidup DI PHP, bukan di Blade. Berkas daftar pendaftaran sudah sebesar
+     * itu, dan blok `@php` bentuk panjang di dalamnya MEMATAHKAN kompilasi
+     * Blade — dicoba 29 Des 2026, galatnya "unexpected endif" di baris jauh
+     * sesudahnya, dan seluruh wilayah komentar di sekitarnya ikut tergambar
+     * mentah sebagai teks. Memanggil metode dari view tidak punya masalah
+     * itu, dan sekalian bisa diuji tanpa merender apa pun.
+     *
+     * @param  array<string, int>  $perPemesan
+     */
+    public function titipanBersamaTeks(string $nomor, array $perPemesan): string
+    {
+        $berapa = (int) ($perPemesan[$nomor] ?? 1);
+
+        if ($berapa <= 1) {
+            return '';
+        }
+
+        return ' Pemesan yang sama punya '.$berapa.' pesanan di halaman ini,'
+            .' dan semuanya menunjuk titipan YANG SAMA — jangan dijumlahkan.';
+    }
+
+    /**
+     * Kalimat "pernah masuk Rp X, Rp Y sudah dipakai".
+     *
+     * Inilah yang hilang saat pemilik proyek menghitung tangan dan mendapat
+     * angka lain daripada lencananya (29 Des 2026): lencana menyebut yang
+     * MASIH bisa dipakai, sementara menjumlah baris titipan memberi seluruh
+     * yang pernah masuk. Keduanya benar, dan tidak ada satu pun tempat yang
+     * menyebutkan bedanya.
+     *
+     * Kosong kalau tidak ada yang pernah keluar: "pernah masuk" yang sama
+     * persis dengan angka di lencananya membuat orang mencari bedanya, tidak
+     * menemukan apa pun, lalu curiga salah satunya keliru — kebalikan dari
+     * yang hendak diperbaiki kalimat ini.
+     *
+     * @param  array<string, mixed>  $titipan
+     */
+    public function riwayatTitipanTeks(array $titipan): string
+    {
+        $sisa = (int) ($titipan['nominal'] ?? 0);
+        $pernah = (int) ($titipan['pernah'] ?? 0);
+        $dipakai = (int) ($titipan['terpakai'] ?? 0);
+
+        if ($pernah <= $sisa) {
+            return '';
+        }
+
+        return ' Pernah masuk '.($titipan['pernah_teks'] ?? '')
+            .($dipakai > 0 ? ', '.($titipan['terpakai_teks'] ?? '').' sudah dipakai' : '')
+            .'.';
+    }
+
+    /**
      * DOKU hidup di server Orcha?
      *
      * Tombol yang pasti gagal lebih buruk daripada tombol yang tidak ada —
