@@ -384,7 +384,21 @@ trait MemanggilOrcha
         foreach ($daftar as $baris) {
             $nomor = (string) ($baris['titipan']['kunci'] ?? $baris['whatsapp'] ?? '');
 
-            if ($nomor === '' || (int) ($baris['titipan']['nominal'] ?? 0) <= 0) {
+            /*
+             | Syaratnya SAMA PERSIS dengan yang menggambar lencananya.
+             |
+             | Sebelum ini di sini cuma "punya titipan > 0", sementara
+             | lencananya sudah berhenti tergambar pada baris yang lunas.
+             | Akibatnya terlihat di layar pemilik proyek: tiga pesanan satu
+             | orang, satu di antaranya lunas, dan dua lencana yang tersisa
+             | berkata "satu titipan untuk 3 pesanannya" — menyuruh orang
+             | mencari baris ketiga yang tidak pernah ada di halaman itu.
+             |
+             | Dibaca lewat tawariTitipan(), bukan disalin ulang: dua tempat
+             | yang mengetik syarat yang sama adalah dua tempat yang akan
+             | menyimpang lagi pada perubahan berikutnya.
+             */
+            if ($nomor === '' || ! $this->tawariTitipan($baris)) {
                 continue;
             }
 

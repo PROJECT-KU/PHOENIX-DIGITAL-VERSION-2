@@ -7935,3 +7935,41 @@ SAH`**; PNG 1280 dan 390 dibuka dan dilihat.
   Lanjut, dan itu disengaja: ia NIAT, bukan uang yang berpindah. Yang dipagari
   pencatatan transfernya. Kalau suatu saat potongan yang menyimpang perlu
   beralasan juga, tempatnya `ubahStatus()`.
+
+## Penjelas "satu titipan untuk N pesanannya" menyebut N yang salah — SELESAI 29 Des 2026
+
+Dilaporkan pemilik proyek dari layarnya sendiri, beberapa jam sesudah lencana
+baris lunas dipasang: tiga pesanan atas satu nomor, yang pertama LUNAS. Lencana
+titipan sudah benar hilang di baris lunas itu — tetapi dua lencana yang tersisa
+tetap berkata **"satu titipan untuk 3 pesanannya"**.
+
+Angka yang menyebut lebih banyak daripada yang terlihat menyuruh orang mencari
+baris ketiga yang tidak ada di halaman itu, lalu membuka halaman berikutnya
+untuk sesuatu yang memang bukan di sana.
+
+**Cacat yang lahir DARI perbaikan sebelumnya.** Syaratnya diketik di dua
+tempat: Blade yang menggambar lencananya, dan `pesananPerPemesan()` yang
+menghitungnya. Hanya yang pertama ikut berubah. Penghitungnya kini membaca
+`tawariTitipan()` yang sama, bukan menyalin syaratnya lagi — dua tempat yang
+mengetik syarat yang sama adalah dua tempat yang akan menyimpang lagi pada
+perubahan berikutnya.
+
+**Yang tidak berubah, dan memang benar:** Rp 3.575.000 tetap tergambar di dua
+baris yang masih bertagihan. Titipan itu nyata — dua baris di tabel titipan
+(Rp 3.400.000 + Rp 175.000), keduanya belum terpakai — dan uangnya memang bisa
+dipakai membayar kedua pesanan itu.
+
+**Satu uji LOLOS HAMPA lagi, dua sebabnya sekaligus.** Fikstur `otdBarisTrip`
+memberi nomor WhatsApp yang BERBEDA per baris (`'08120000000'.$id`), jadi tiga
+baris uji terbaca sebagai tiga orang dan penjelasnya memang tidak pernah
+muncul. Dan jarum `not->toContain('satu titipan untuk')` merah atas layar yang
+benar, karena frasa itu ada di komentar aturan gayanya — **ketiga kalinya
+komentar bocor ke peramban**, persis seperti yang sudah dicatat dua putaran
+lalu. Jarumnya kini `class="pd-titipan-bersama"`.
+
+**Angka.** lemon: `pint` PASS 1090 berkas, **4556 lulus / 7 merah `Auth\*`**
+(patokan; `KopPdfBerulangTest` ikut merah di suite penuh dan **hijau sendirian,
+6 lulus / 865 assertion** — labil, tidak bersinggungan). Mutasi **2 dari 2
+merah**, dan mutan pertama adalah PERSIS kode sebelum perbaikan. Tiga
+pengukuran 390/768/1280 **BERSIH, 0 `TIDAK SAH`**; PNG 1280 dibuka dan dilihat
+— dua lencana, keduanya menyebut 2.
