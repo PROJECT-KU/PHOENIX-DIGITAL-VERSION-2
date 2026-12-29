@@ -270,7 +270,7 @@ Sewa Kendaraan Masuk || lemon
            yang berbeda warna untuk satu hal yang sama membuat orang mencari
            sesuatu yang tidak ada di sana. */
         .sw-titipan.is-lebih { color: #92400e; }
-        /* Penjelas "satu titipan untuk N pesanannya".
+        /* Penjelas jumlah pesanan yang berbagi titipan.
 
            Lahir dari keluhan 29 Des 2026 atas daftar pendaftaran: beberapa
            baris atas nama orang yang sama, semuanya berlencana angka yang
@@ -279,8 +279,17 @@ Sewa Kendaraan Masuk || lemon
            kesimpulan yang benar di satu layar dan salah di sebelahnya.
 
            Lebih redup dan tidak tebal: ia keterangan, bukan angka. */
+        /* Kalimatnya sama persis dengan yang di daftar pendaftaran, termasuk
+           bentuk pendeknya. Dua layar bersebelahan yang menyebut satu hal
+           dengan dua kalimat berbeda membuat yang membaca mengira keduanya
+           hal yang berbeda. */
         .sw-titipan-bersama {
-            display: block; font-weight: 600; opacity: .85;
+            /* Tanpa titik pemisah "·" di depannya, 29 Des 2026. Titik itu
+               benar untuk keterangan SEBARIS; di baris sendiri ia berdiri
+               tanpa apa pun di kirinya untuk dipisahkan, dan terbaca sebagai
+               butir daftar yang cuma satu. Yang memisahkannya di sini sudah
+               barisnya sendiri — bobot dan kepekatan yang lebih rendah. */
+            display: block; margin-top: 1px; font-weight: 600; opacity: .85;
         }
 
         /* Penanda "tidak ada tombol" pada baris batal. Sel yang dibiarkan
@@ -1103,7 +1112,7 @@ Sewa Kendaraan Masuk || lemon
                                                             @if ($this->kelebihanBelumDicatat($baris) && ($baris['status'] ?? '') !== 'batal')
                                                                 <span class="sw-titipan is-lebih"
                                                                     title="Uang yang masuk untuk pesanan ini {{ $baris['kelebihan']['nominal_teks'] ?? '' }} lebih banyak daripada tagihannya, dan kelebihan itu belum tercatat sebagai titipan siapa pun. Buka pesanannya, lalu pakai tombol Simpan jadi titipan di pita kuningnya."><i class="bi bi-cash-stack"></i>{{ 'Kelebihan bayar '.($baris['kelebihan']['belum_dicatat_teks'] ?? '') }}
-                                                                    <span class="sw-titipan-bersama">· belum dicatat jadi titipan</span></span>
+                                                                    <span class="sw-titipan-bersama">belum jadi titipan</span></span>
                                                             @endif
 
                                                             {{-- Lencana titipan hanya pada pesanan yang MASIH bertagihan:
@@ -1113,13 +1122,13 @@ Sewa Kendaraan Masuk || lemon
                                                                     <span class="sw-titipan is-janji"
                                                                         title="Angka ini milik PEMESANNYA, bukan pesanan ini. Pemesan punya titipan {{ $baris['titipan']['nominal_teks'] }}, tetapi sudah minta uangnya dikembalikan. Tanyakan dulu sebelum dipakai untuk pesanan ini.{{ $this->riwayatTitipanTeks($baris['titipan'] ?? []) }}{{ $this->titipanBersamaTeks($this->kunciPemesan($baris), $pesananPerPemesan) }}"><i class="bi bi-piggy-bank-fill"></i>{{ 'Titipan pemesan '.$baris['titipan']['nominal_teks'] }} — menunggu dikembalikan
                                                                         @if (($pesananPerPemesan[$this->kunciPemesan($baris)] ?? 1) > 1)
-                                                                            <span class="sw-titipan-bersama">· satu titipan untuk {{ (int) $pesananPerPemesan[$this->kunciPemesan($baris)] }} pesanannya</span>
+                                                                            <span class="sw-titipan-bersama">satu titipan, {{ (int) $pesananPerPemesan[$this->kunciPemesan($baris)] }} pesanan</span>
                                                                         @endif</span>
                                                                 @else
                                                                     <span class="sw-titipan"
                                                                         title="Angka ini milik PEMESANNYA, bukan pesanan ini. Pemesan punya titipan {{ $baris['titipan']['nominal_teks'] }} yang masih bisa dipakai, dari {{ (int) $baris['titipan']['jumlah'] }} setoran.{{ $this->riwayatTitipanTeks($baris['titipan'] ?? []) }}{{ $this->titipanBersamaTeks($this->kunciPemesan($baris), $pesananPerPemesan) }} Buka pesanannya, lalu pakai tombol Pakai titipan di kartu uangnya."><i class="bi bi-piggy-bank-fill"></i>{{ 'Titipan pemesan '.$baris['titipan']['nominal_teks'] }}
                                                                         @if (($pesananPerPemesan[$this->kunciPemesan($baris)] ?? 1) > 1)
-                                                                            <span class="sw-titipan-bersama">· satu titipan untuk {{ (int) $pesananPerPemesan[$this->kunciPemesan($baris)] }} pesanannya</span>
+                                                                            <span class="sw-titipan-bersama">satu titipan, {{ (int) $pesananPerPemesan[$this->kunciPemesan($baris)] }} pesanan</span>
                                                                         @endif</span>
                                                                 @endif
                                                             @endif

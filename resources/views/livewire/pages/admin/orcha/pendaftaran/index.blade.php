@@ -974,9 +974,8 @@ Pendaftaran Trip || lemon
                                                 @if ($this->kelebihanBelumDicatat($baris))
                                                     <span class="dsb-lencana pd-lencana-titipan" style="--c: #92400e"
                                                         title="Uang yang masuk untuk pesanan ini {{ $baris['kelebihan']['nominal_teks'] ?? '' }} lebih banyak daripada tagihannya, dan kelebihan itu belum tercatat sebagai titipan siapa pun. Buka pesanannya, lalu pakai tombol Simpan jadi titipan di pita kuningnya.">
-                                                        <i class="bi bi-cash-stack"></i>
-                                                        <span class="pd-titipan-isi">kelebihan bayar {{ $baris['kelebihan']['belum_dicatat_teks'] ?? '' }}
-                                                            <span class="pd-titipan-bersama">· belum dicatat jadi titipan</span>
+                                                        <span class="pd-titipan-isi"><i class="bi bi-cash-stack"></i>kelebihan bayar {{ $baris['kelebihan']['belum_dicatat_teks'] ?? '' }}
+                                                            <span class="pd-titipan-bersama">belum jadi titipan</span>
                                                         </span>
                                                     </span>
                                                 @endif
@@ -998,20 +997,19 @@ Pendaftaran Trip || lemon
                                                     @if ($baris['titipan']['minta_kembali'] ?? false)
                                                         <span class="dsb-lencana pd-lencana-titipan" style="--c: #9a3412"
                                                             title="Angka ini milik PEMESANNYA, bukan pesanan ini. Pemesan ini punya titipan {{ $baris['titipan']['nominal_teks'] }}, tetapi sudah minta uangnya dikembalikan. Tanyakan dulu sebelum dipakai untuk pesanan ini.{{ $this->riwayatTitipanTeks($baris['titipan'] ?? []) }}{{ $this->titipanBersamaTeks($this->kunciPemesan($baris), $pesananPerPemesan) }}">
-                                                            <i class="bi bi-piggy-bank-fill"></i>
-                                                            <span class="pd-titipan-isi">{{ 'titipan pemesan '.$baris['titipan']['nominal_teks'] }} — menunggu dikembalikan
+                                                            <span class="pd-titipan-isi"><i class="bi bi-piggy-bank-fill"></i>{{ 'titipan pemesan '.$baris['titipan']['nominal_teks'] }}
+                                                                <span class="pd-titipan-bersama">menunggu dikembalikan</span>
                                                                 @if (($pesananPerPemesan[$this->kunciPemesan($baris)] ?? 1) > 1)
-                                                                    <span class="pd-titipan-bersama">· satu titipan untuk {{ (int) $pesananPerPemesan[$this->kunciPemesan($baris)] }} pesanannya</span>
+                                                                    <span class="pd-titipan-bersama">satu titipan, {{ (int) $pesananPerPemesan[$this->kunciPemesan($baris)] }} pesanan</span>
                                                                 @endif
                                                             </span>
                                                         </span>
                                                     @else
                                                         <span class="dsb-lencana pd-lencana-titipan" style="--c: #0f766e"
                                                             title="Angka ini milik PEMESANNYA, bukan pesanan ini. Pemesan ini punya titipan {{ $baris['titipan']['nominal_teks'] }} yang masih bisa dipakai, dari {{ (int) $baris['titipan']['jumlah'] }} setoran.{{ $this->riwayatTitipanTeks($baris['titipan'] ?? []) }}{{ $this->titipanBersamaTeks($this->kunciPemesan($baris), $pesananPerPemesan) }} Buka pesanannya, lalu pakai tombol Pakai titipan di kartu uangnya.">
-                                                            <i class="bi bi-piggy-bank-fill"></i>
-                                                            <span class="pd-titipan-isi">{{ 'titipan pemesan '.$baris['titipan']['nominal_teks'] }}
+                                                            <span class="pd-titipan-isi"><i class="bi bi-piggy-bank-fill"></i>{{ 'titipan pemesan '.$baris['titipan']['nominal_teks'] }}
                                                                 @if (($pesananPerPemesan[$this->kunciPemesan($baris)] ?? 1) > 1)
-                                                                    <span class="pd-titipan-bersama">· satu titipan untuk {{ (int) $pesananPerPemesan[$this->kunciPemesan($baris)] }} pesanannya</span>
+                                                                    <span class="pd-titipan-bersama">satu titipan, {{ (int) $pesananPerPemesan[$this->kunciPemesan($baris)] }} pesanan</span>
                                                                 @endif
                                                             </span>
                                                         </span>
@@ -1196,7 +1194,39 @@ Pendaftaran Trip || lemon
            bagian yang menahan admin memakai uang yang sudah punya tujuan
            lain. Yang diubah cuma izinnya membungkus. */
         .pd-lencana-titipan {
-            white-space: normal; max-width: 196px; text-align: left; line-height: 1.35;
+            white-space: normal; max-width: 212px; text-align: left; line-height: 1.4;
+
+            /* BENTUKNYA, 29 Des 2026 — dari tangkapan pemilik proyek.
+
+               `.dsb-lencana` membulat 999px dan berjarak dalam 3px 9px.
+               Keduanya benar untuk lencana SATU BARIS, dan keduanya salah
+               begitu isinya jadi tiga baris: lengkung penuh pada kotak
+               setinggi 56px menyisakan empat pojok kosong selebar ±18px yang
+               tidak bisa diisi teks, sementara jarak dalam 3px membuat baris
+               pertama dan terakhir menempel tepi — jarak atas-bawah yang
+               lebih kecil daripada jarak antar-barisnya sendiri terbaca
+               seperti teks yang kesempitan, bukan seperti kotak.
+
+               11px menyamai radius `.pd-catatan` di layar yang sama, jadi
+               dua kotak keterangan di satu halaman tidak membulat berbeda. */
+            border-radius: 11px; padding: 6px 8px;
+
+            /* 196px -> 212px: terukur pada bentuk terpanjang yang sungguh
+               muncul — baris nominalnya 174px, penjelasnya 167px. Kalimatnya
+               sengaja TIDAK disalin ke komentar ini: komentar di dalam
+               <style> ikut terkirim ke peramban, dan penjaga yang mencari
+               kalimat itu di HTML akan menemukannya di sini lalu merah atas
+               layar yang benar. Sudah terjadi, beberapa kali.
+               Pada 196px lebar dalamnya cuma 153px, jadi KEDUANYA
+               membungkus dan lencananya jadi empat baris dengan tepi kanan
+               compang-camping — persis yang dipersoalkan. Pada 212px lebar
+               dalamnya 180px dan masing-masing muat satu baris.
+
+               Yang menahan angka ini naik lagi bukan selera: kolom ini ikut
+               menentukan lebar tabel, dan tabel yang melebihi pembungkusnya
+               menggulir DI DALAM `.dsb-tabel-bungkus` — gulir yang tidak
+               tertangkap ketujuh angka. Diukur sesudah diubah: 1280px tetap
+               tanpa gulir dalam. */
             /* Ikon di kiri, SELURUH teks sebagai satu blok di kanannya.
 
                `.dsb-lencana` adalah inline-flex satu baris, jadi dua
@@ -1210,10 +1240,32 @@ Pendaftaran Trip || lemon
                baris di dalam blok teks, bukan anak lencana. */
             align-items: flex-start;
         }
-        .pd-lencana-titipan > i.bi { margin-top: .15em; }
-        .pd-titipan-isi { flex: 1 1 auto; min-width: 0; }
-        .pd-lencana-titipan i.bi { flex-shrink: 0; }
-        /* Penjelas "satu titipan untuk N pesanannya" — baris SENDIRI di dalam
+        /* Ikon SEBARIS di dalam blok teksnya, bukan kolom tersendiri.
+
+           Sebagai anak lencana ia memaksa seluruh teks menepi ke kanan
+           selebar dirinya + jaraknya (20px), dan karena kolom Keadaan cuma
+           memberi ±142px, 20px itu sepertujuh dari seluruh lebar yang ada —
+           terukur: dengan ikon sebagai kolom, kalimatnya memakan LIMA baris;
+           sebaris, tiga. Yang hilang bersamanya jalur kosong setinggi dua
+           baris di bawah ikon, yaitu lubang yang dipersoalkan.
+
+           Risikonya dulu nyata dan sekarang tidak ada lagi: sebagai anak
+           lencana (inline-flex) ikon berebut tempat dengan teks dan
+           penjelasnya. Di dalam blok teks ia benda sebaris biasa — ia ikut
+           baris pertama dan tidak pernah berdiri sendiri. */
+        .pd-lencana-titipan > i.bi,
+        .pd-titipan-isi > i.bi { margin-right: 5px; }
+        .pd-titipan-isi {
+            flex: 1 1 auto; min-width: 0;
+            /* `text-wrap: balance` sempat dipasang di sini dan DICABUT lagi
+               setelah dilihat hasilnya: pada lencana kelebihan bayar ia
+               membagi "kelebihan bayar Rp 325.000" jadi "kelebihan" +
+               "bayar Rp 325.000", menyisakan separuh baris pertama kosong di
+               sebelah ikon. Pembagian serakah bawaannya justru yang benar di
+               sini — ia mengisi baris pertama sampai penuh, dan yang tersisa
+               di baris kedua angkanya, yang memang pantas berdiri sendiri. */
+        }
+        /* Penjelas jumlah pesanan yang berbagi titipan — baris SENDIRI di dalam
            lencana, bukan sambungan kalimat.
 
            Lahir dari keluhan 29 Des 2026: tiga baris pesanan atas nama orang
@@ -1223,9 +1275,60 @@ Pendaftaran Trip || lemon
 
            Dibuat lebih kecil dan 85% opak: ia keterangan, bukan angka. Yang
            dicari mata di lencana ini tetap nominalnya. */
+        /* KALIMATNYA DIPENDEKKAN, 29 Des 2026 — ukurannya yang memutuskan,
+           bukan selera. Lebar dalam lencana ini 124px; bentuk panjangnya
+           selebar 171px dan karena itu SELALU dua baris, dengan baris
+           keduanya cuma dua kata. Bentuk pendeknya 122px — satu baris,
+           dan lencananya turun dari empat baris jadi tiga.
+
+           Yang dipotong kata sambungnya, bukan isinya: "satu titipan" tetap
+           di depan, dan justru itu yang menahan orang menjumlahkan angka yang
+           sama di beberapa baris. Kalimat utuhnya tetap ada di title lencana
+           ("…semuanya menunjuk titipan YANG SAMA — jangan dijumlahkan"), jadi
+           yang perlu keterangan lebih tetap mendapatkannya.
+
+           Angka pesanan dua digit membuatnya membungkus lagi jadi dua baris.
+           Itu kemunduran yang ditanggung, bukan yang diperbaiki dengan
+           memendekkannya lagi: satu pemesan dengan sepuluh pesanan di satu
+           halaman jarang, dan membungkus tetap terbaca. */
         .pd-titipan-bersama {
-            display: block; margin-top: 1px;
+            display: block;
+            /* Garis rambut menggantikan titik pemisah "·".
+
+               Titik itu peninggalan bentuk SEBARIS. Begitu penjelasnya jadi
+               baris sendiri, ia berdiri di awal baris tanpa ada apa pun di
+               kirinya untuk dipisahkan — terbaca sebagai butir daftar yang
+               cuma satu, atau sebagai salah ketik. Garisnya mengerjakan hal
+               yang sama (memisahkan angka dari keterangannya) dan sekaligus
+               menutup tepi kanan yang compang-camping: ia membentang selebar
+               blok teksnya, jadi mata punya tepi lurus untuk berhenti.
+
+               Warnanya diturunkan dari warna lencananya sendiri (24% atas
+               latar), bukan abu-abu tetap — satu garis abu di dalam kotak
+               teal akan terbaca sebagai bagian dari sesuatu yang lain. */
+            margin-top: 4px; padding-top: 4px;
+            border-top: 1px solid color-mix(in srgb, currentColor 24%, transparent);
             font-size: .92em; font-weight: 600; opacity: .85;
+
+            /* Renggang huruf .03em bawaan `.dsb-lencana` dicabut di sini, dan
+               itu bukan kerapian belaka: pada lebar dalam 124px ia yang
+               memutuskan keterangannya satu baris atau dua. "menunggu
+               dikembalikan" dengan renggang itu 129px — membungkus, dan
+               baris keduanya satu kata; tanpa renggang 122px — satu baris.
+
+               Renggang huruf memang untuk label pendek yang dibaca sekilas,
+               bukan untuk kalimat. Ukurannya tidak ikut dikecilkan justru
+               karena itu: keterangan 9px akan berhenti dibaca sama sekali. */
+            letter-spacing: 0;
+        }
+        /* Keterangan kedua menempel pada yang pertama tanpa garis lagi.
+
+           Dua garis di dalam satu lencana setinggi empat baris membaginya
+           jadi tiga petak dan membuatnya terbaca sebagai tabel kecil, bukan
+           sebagai satu catatan. Yang dipisahkan garis cuma satu hal: angka
+           di atasnya dari keterangan di bawahnya. */
+        .pd-titipan-bersama + .pd-titipan-bersama {
+            margin-top: 1px; padding-top: 0; border-top: 0;
         }
 
         .pd-catatan {

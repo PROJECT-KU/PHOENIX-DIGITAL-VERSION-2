@@ -314,7 +314,7 @@ test('beberapa baris milik orang yang SAMA menyebut bahwa titipannya satu', func
     // Ketiganya — bukan cuma yang pertama. Penjelas yang muncul sekali
     // justru memperkuat salah bacanya: dua baris sisanya lalu terlihat
     // seperti titipan yang LAIN.
-    expect(substr_count($html, 'satu titipan untuk 3 pesanannya'))->toBe(3);
+    expect(substr_count($html, 'satu titipan, 3 pesanan'))->toBe(3);
     expect(substr_count($html, 'class="pd-titipan-bersama"'))->toBe(3);
 
     /*
@@ -324,9 +324,28 @@ test('beberapa baris milik orang yang SAMA menyebut bahwa titipannya satu', func
      | nominalnya pecah tiga baris. Terlihat di tangkapan 1280px, dua kali,
      | sebelum pembungkus ini ada. Markahnya yang menahannya, jadi markahnya
      | yang dijaga.
+     |
+     | IKONNYA ikut dijaga di dalam pembungkus yang sama, 29 Des 2026.
+     | Sebagai anak lencana ia kolom tersendiri, dan kolom Keadaan cuma
+     | selebar ±142px — 20px yang diambilnya membuat kalimatnya memakan lima
+     | baris, dengan jalur kosong setinggi dua baris di bawah ikonnya.
+     | Mengembalikannya keluar tidak akan merahkan satu pun uji lain.
+     */
+    /*
+     | `[^<]*` di antara nominal dan penjelasnya, bukan `.*?`.
+     |
+     | Bentuk `.*?` yang dipakai sebelumnya menjaga URUTAN saja, bukan
+     | KEDUDUKAN: menyisipkan `</span>` sesudah nominal — persis cacat yang
+     | hendak dicegah, karena penjelasnya lalu jadi anak lencana lagi — tetap
+     | dicocokkannya. Terbukti lewat mutasi 29 Des 2026, dan mutan itu HIJAU.
+     |
+     | Gantinya BUKAN `[^<]*`: di antara keduanya ada penanda morph Livewire
+     | (`<!--[if BLOCK]><![endif]-->`) yang disisipkan @if, jadi `[^<]*`
+     | merah atas layar yang benar — sudah dicoba. Yang dilarang cuma satu
+     | hal, dan itu yang dituliskan: tidak boleh ada `</span>` di antaranya.
      */
     expect($html)->toMatch(
-        '/<span class="pd-titipan-isi">[^<]*Rp 3\.575\.000.*?<span class="pd-titipan-bersama">/s'
+        '/<span class="pd-titipan-isi"><i class="bi [^"]+"><\/i>[^<]*Rp 3\.575\.000(?:(?!<\/span>).)*?<span class="pd-titipan-bersama">/s'
     );
 });
 
@@ -457,7 +476,7 @@ test('penjelasnya bertahan sesudah daftarnya dimuat ulang Livewire', function ()
     $layar = Livewire::actingAs(otdAdmin())->test(OrchaPendaftaranList::class)
         ->set('cari', 'Joko');
 
-    expect($layar->html())->toContain('satu titipan untuk 2 pesanannya');
+    expect($layar->html())->toContain('satu titipan, 2 pesanan');
 });
 
 test('daftar sewa mendapat penjelas yang sama', function () {
@@ -475,7 +494,7 @@ test('daftar sewa mendapat penjelas yang sama', function () {
 
     $html = Livewire::actingAs(otdAdmin())->test(OrchaPenyewaanList::class)->html();
 
-    expect(substr_count($html, 'satu titipan untuk 2 pesanannya'))->toBe(2);
+    expect(substr_count($html, 'satu titipan, 2 pesanan'))->toBe(2);
     expect($html)->toContain('Pernah masuk Rp 900.000, Rp 500.000 sudah dipakai.');
 });
 
@@ -500,7 +519,7 @@ test('baris yang kelebihan bayarnya belum tercatat diberi lencana sendiri', func
     $html = Livewire::actingAs(otdAdmin())->test(OrchaPendaftaranList::class)->html();
 
     expect($html)->toContain('kelebihan bayar Rp 325.000')
-        ->toContain('belum dicatat jadi titipan');
+        ->toContain('belum jadi titipan');
 
     // SATU lencana dari dua baris. Lencana pada baris yang tidak punya
     // kelebihan membuat seluruh penandanya berhenti berarti dalam sehari.
@@ -516,7 +535,7 @@ test('kelebihan yang SUDAH tercatat tidak diberi lencana lagi', function () {
     otdPasang([otdBarisTrip(1, ['kelebihan' => otdKelebihan(325_000, dicatat: 325_000)])], 'pendaftaran');
 
     expect(Livewire::actingAs(otdAdmin())->test(OrchaPendaftaranList::class)->html())
-        ->not->toContain('belum dicatat jadi titipan');
+        ->not->toContain('belum jadi titipan');
 });
 
 test('lencana titipan TIDAK tergambar di baris yang sudah lunas', function () {
@@ -567,7 +586,7 @@ test('Orcha yang belum mengirim kelebihan dianggap MASIH bertagihan', function (
 
     expect(Livewire::actingAs(otdAdmin())->test(OrchaPendaftaranList::class)->html())
         ->toContain('titipan pemesan Rp 750.000')
-        ->not->toContain('belum dicatat jadi titipan');
+        ->not->toContain('belum jadi titipan');
 });
 
 test('pesanan yang sama diketik BEDA EJAAN tetap terhitung satu pemesan', function () {
@@ -590,7 +609,7 @@ test('pesanan yang sama diketik BEDA EJAAN tetap terhitung satu pemesan', functi
 
     $html = Livewire::actingAs(otdAdmin())->test(OrchaPendaftaranList::class)->html();
 
-    expect(substr_count($html, 'satu titipan untuk 2 pesanannya'))->toBe(2);
+    expect(substr_count($html, 'satu titipan, 2 pesanan'))->toBe(2);
 });
 
 test('baris yang LUNAS tidak ikut dihitung sebagai pesanan yang berbagi titipan', function () {
@@ -598,7 +617,7 @@ test('baris yang LUNAS tidak ikut dihitung sebagai pesanan yang berbagi titipan'
      | Dilaporkan pemilik proyek 29 Des 2026 dari layarnya sendiri, dan
      | laporannya tepat: tiga pesanan atas satu nomor, yang pertama LUNAS.
      | Lencana titipan sudah benar hilang di baris lunas itu — tetapi dua
-     | lencana yang tersisa tetap berkata "satu titipan untuk 3 pesanannya".
+     | lencana yang tersisa tetap berkata "satu titipan, 3 pesanan".
      |
      | Angka yang menyebut lebih banyak daripada yang terlihat menyuruh orang
      | mencari baris ketiga yang tidak ada di halaman itu, lalu membuka
@@ -621,15 +640,15 @@ test('baris yang LUNAS tidak ikut dihitung sebagai pesanan yang berbagi titipan'
     $html = Livewire::actingAs(otdAdmin())->test(OrchaPendaftaranList::class)->html();
 
     // Dua lencana titipan yang tersisa, dan keduanya menyebut DUA.
-    expect(substr_count($html, 'satu titipan untuk 2 pesanannya'))->toBe(2);
-    expect($html)->not->toContain('satu titipan untuk 3 pesanannya');
+    expect(substr_count($html, 'satu titipan, 2 pesanan'))->toBe(2);
+    expect($html)->not->toContain('satu titipan, 3 pesanan');
 });
 
 test('pemesan yang SATU-SATUNYA pesanan berlencana tidak diberi penjelas itu', function () {
     /*
      | Kebalikan dari penjaga di atas, dan ia yang menahannya dari terlalu
      | jauh. Dua pesanan satu orang, salah satunya lunas: yang tersisa cuma
-     | SATU lencana, dan "satu titipan untuk 1 pesanannya" adalah kalimat
+     | SATU lencana, dan "satu titipan, 1 pesanan" adalah kalimat
      | yang tidak menerangkan apa pun.
      */
     $joko = ['whatsapp' => '0812-3456-789', 'nama' => 'joko',
@@ -648,6 +667,57 @@ test('pemesan yang SATU-SATUNYA pesanan berlencana tidak diberi penjelas itu', f
     // ada juga di komentar aturan gayanya, dan komentar CSS ikut terkirim ke
     // peramban. Sudah tiga kali membuat uji merah atas layar yang benar.
     expect($html)->not->toContain('class="pd-titipan-bersama"');
+});
+
+test('penjelas titipan tidak diawali titik pemisah yang menggantung', function () {
+    /*
+     | Dipersoalkan pemilik proyek 29 Des 2026 dari tangkapan layarnya
+     | sendiri: lencana titipan di daftar trip membungkus jadi empat baris,
+     | dan baris penjelasnya diawali "·".
+     |
+     | Titik itu benar sewaktu penjelasnya masih menyambung kalimat di
+     | baris yang sama. Begitu ia jadi baris SENDIRI, tidak ada apa pun di
+     | kirinya untuk dipisahkan — yang membaca melihat butir daftar yang cuma
+     | satu, atau salah ketik. Dijaga di dua layar sekaligus karena markahnya
+     | memang diketik dua kali, di dua berkas: mutasi membuktikan bahwa
+     | memasangnya kembali di salah satunya saja lolos tanpa merah.
+     */
+    $pemesan = ['whatsapp' => '0812-3456-789',
+        'titipan' => otdTitipan(3_575_000, jumlah: 2) + ['kunci' => '08123456789']];
+
+    otdPasang([
+        otdBarisTrip(1, $pemesan),
+        otdBarisTrip(2, $pemesan),
+        otdBarisTrip(3, ['kelebihan' => otdKelebihan(325_000)]),
+    ], 'pendaftaran');
+    $trip = Livewire::actingAs(otdAdmin())->test(OrchaPendaftaranList::class)->html();
+
+    // Penjelasnya memang tergambar — tanpa ini penjaga di bawahnya lolos
+    // hampa pada halaman yang kebetulan tidak punya satu pun penjelas.
+    expect(substr_count($trip, 'class="pd-titipan-bersama"'))->toBeGreaterThanOrEqual(3);
+    expect($trip)->not->toContain('-bersama">·');
+});
+
+test('penjelas titipan di daftar sewa juga tanpa titik yang menggantung', function () {
+    // Layar sewa punya markahnya SENDIRI; mutasi membuktikan memasang titik
+    // itu kembali di salah satu layar saja lolos tanpa merah.
+    //
+    // Dipisah dari penjaga trip di atas, bukan digabung: Http::fake yang
+    // dipanggil dua kali MENUMPUK stub-nya, dan yang pertama tetap yang
+    // menjawab — daftar sewa lalu menerima baris pendaftaran, dan ujinya
+    // mati di kolom kendaraan yang tidak ada. Sudah terjadi.
+    $pemesan = ['whatsapp' => '0812-3456-789',
+        'titipan' => otdTitipan(3_575_000, jumlah: 2) + ['kunci' => '08123456789']];
+
+    otdPasang([
+        otdBarisSewa(1, $pemesan),
+        otdBarisSewa(2, $pemesan),
+        otdBarisSewa(3, ['kelebihan' => otdKelebihan(300_000)]),
+    ], 'penyewaan');
+    $sewa = Livewire::actingAs(otdAdmin())->test(OrchaPenyewaanList::class)->html();
+
+    expect(substr_count($sewa, 'class="sw-titipan-bersama"'))->toBeGreaterThanOrEqual(3);
+    expect($sewa)->not->toContain('-bersama">·');
 });
 
 test('lencana titipan di daftar sewa juga hilang saat barisnya lunas', function () {

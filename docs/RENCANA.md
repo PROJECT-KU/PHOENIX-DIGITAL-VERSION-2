@@ -7973,3 +7973,65 @@ lalu. Jarumnya kini `class="pd-titipan-bersama"`.
 merah**, dan mutan pertama adalah PERSIS kode sebelum perbaikan. Tiga
 pengukuran 390/768/1280 **BERSIH, 0 `TIDAK SAH`**; PNG 1280 dibuka dan dilihat
 — dua lencana, keduanya menyebut 2.
+
+## Lencana titipan: pil empat baris jadi kotak tiga baris — SELESAI 29 Des 2026
+
+Dilaporkan pemilik proyek dengan tangkapan layarnya: lencana titipan di daftar
+Pendaftaran Trip membungkus jadi empat baris di dalam pil, dengan titik pemisah
+"·" menggantung di awal baris ketiga dan tepi kanan compang-camping.
+
+**Yang salah bentuknya, bukan isinya.** `.dsb-lencana` membulat 999px dan
+berjarak dalam 3px — keduanya benar untuk lencana SATU BARIS. Pada kotak
+setinggi 81px, lengkung penuh menyisakan empat pojok kosong selebar ±18px yang
+tidak bisa diisi apa pun, dan jarak atas-bawah yang lebih kecil daripada jarak
+antar-barisnya sendiri membuat teksnya terbaca kesempitan.
+
+**Lima hal, semuanya diukur lebih dulu — kolom Keadaan cuma memberi 142px:**
+
+1. Pil 999px → kotak 11px, jarak dalam 6px 8px. Radiusnya menyamai `.pd-catatan`
+   di layar yang sama.
+2. Ikon pindah ke DALAM blok teks. Sebagai kolom tersendiri ia mengambil 20px
+   dari 142px yang ada — sepertujuh — dan menyisakan jalur kosong setinggi dua
+   baris di bawahnya.
+3. Titik pemisah "·" dicabut, diganti garis rambut selebar blok teksnya. Titik
+   itu peninggalan bentuk sebaris; di awal baris ia tidak memisahkan apa pun.
+   Garisnya sekaligus memberi tepi kanan yang lurus.
+4. Renggang huruf .03em dicabut dari baris keterangan. Itu yang memutuskan satu
+   baris atau dua: "menunggu dikembalikan" 129px dengan renggang, 122px tanpa,
+   melawan lebar dalam 124px. Ukurannya TIDAK ikut dikecilkan — keterangan 9px
+   berhenti dibaca sama sekali.
+5. Kalimat penjelasnya dipendekkan: "satu titipan untuk N pesanannya" (171px,
+   selalu dua baris) → "satu titipan, N pesanan" (122px). "satu titipan" tetap
+   di depan — itu yang menahan orang menjumlahkan. Kalimat utuhnya tetap ada di
+   `title` lencananya. Ikut dipendekkan "belum dicatat jadi titipan" → "belum
+   jadi titipan". Kedua layar memakai kalimat yang sama.
+
+Hasilnya keempat lencana **142×67, tiga baris, seragam** — sebelumnya 81px dan
+75px bercampur. Di 390px (kartu) jadi dua baris, 195×50.
+
+**`text-wrap: balance` dipasang lalu DICABUT lagi** setelah dilihat hasilnya:
+pada lencana kelebihan bayar ia membagi "kelebihan bayar Rp 325.000" jadi
+"kelebihan" + "bayar Rp 325.000", menyisakan separuh baris pertama kosong.
+Pembagian serakah bawaannya yang benar di sini. Angka nol tidak menangkap ini —
+hanya membuka PNG-nya yang menangkap.
+
+**Penjaga yang LOLOS HAMPA, ditemukan lewat mutasi.** `toMatch` yang menjaga
+kedudukan penjelas memakai `.*?` di antara nominal dan penjelasnya — itu
+menjaga URUTAN, bukan KEDUDUKAN, jadi menyisipkan `</span>` di antaranya (persis
+cacat yang hendak dicegah) tetap lolos. Diganti `(?:(?!<\/span>).)*?`. Bukan
+`[^<]*`: penanda morph Livewire berdiri di antaranya, dan bentuk itu merah atas
+layar yang benar — sudah dicoba. Ditambah dua penjaga baru atas titik yang
+menggantung, satu per layar.
+
+**Komentar bocor ke peramban lagi, keempat kalinya**, dan kali ini di komentar
+yang saya tulis sendiri untuk menjelaskan ukurannya: kalimat contoh di dalam
+`<style>` membuat `not->toContain('titipan pemesan Rp 3.575.000')` merah atas
+layar yang benar. Aturannya sekarang ditulis di komentar itu sendiri — jangan
+menyalin kalimat layar ke dalam komentar CSS.
+
+**Angka.** `pint` PASS 1090 berkas. `OrchaTitipanDiDaftarTest` 27 lulus /
+50 assertion (+2 pratinjau). Mutasi **5 dari 6 merah**; yang HIJAU membongkar
+penjaga `.*?` di atas, dan sesudah diperbaiki keenamnya merah. Pengukuran
+390/768/1280 untuk daftar trip DAN daftar sewa: **enam baris BERSIH, 0 `TIDAK
+SAH`**, pembungkus tabel 878/878 tanpa gulir dalam. PNG 1280 dan 390 dibuka dan
+dilihat.
