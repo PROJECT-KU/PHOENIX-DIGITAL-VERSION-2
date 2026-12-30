@@ -542,3 +542,144 @@ test('sel aksi baris yang sudah terpakai memakai penanda yang benar-benar terlih
         '.dsb-tabel-samar dipakai lagi — ia tersembunyi di ≥1200px dan di ≤767px'
     );
 });
+
+/*
+|--------------------------------------------------------------------------
+| Kedudukan tombol "Pakai titipan"
+|--------------------------------------------------------------------------
+|
+| Permintaan pemilik proyek 30 Des 2026 atas tangkapan blok titipan: tidak
+| boleh ada ruang kosong. Tombolnya dulu berdiri di baris SENDIRI di bawah
+| kepala — selebar isinya (±170px) di baris selebar kartu (±1900px di 1280),
+| jadi sisanya kosong. Satu-satunya pita kosong di kartu uang, dan di blok
+| yang jarang muncul lubang seperti itu terbaca sebagai "ada yang gagal
+| dimuat".
+|
+| Dijaga lewat KEDUDUKANNYA di markah, bukan lewat ada-tidaknya tombol:
+| tombol yang pindah kembali ke bawah kepala tetap lulus uji "tombolnya
+| ada", dan justru perpindahan itulah cacatnya.
+*/
+
+test('tombol Pakai titipan berdiri SEJAJAR judul, bukan di baris sendiri', function () {
+    fakeDetailBersaldo(pendaftaranBersaldo());
+
+    $html = Livewire::actingAs(adminSaldo())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->html();
+
+    /*
+     | Diperiksa lewat DOM, bukan regex.
+     |
+     | Versi pertama uji ini memakai regex "teks … lalu aksi" dan LOLOS saat
+     | tombolnya dikembalikan ke bawah kepala — urutannya memang tetap sama,
+     | yang berubah cuma kedalamannya, dan itu justru seluruh isi cacatnya.
+     | Hanya penelusuran induk-anak yang bisa membedakan keduanya.
+     */
+    $dom = new DOMDocument;
+    libxml_use_internal_errors(true);
+    $dom->loadHTML('<?xml encoding="utf-8" ?>'.$html);
+    libxml_clear_errors();
+
+    $cari = new DOMXPath($dom);
+
+    $diDalamKepala = $cari->query(
+        '//*[@id="pd-saldo-titipan"]'
+        .'//*[contains(concat(" ", @class, " "), " pd-saldo-kepala ")]'
+        .'//*[contains(concat(" ", @class, " "), " pd-saldo-aksi ")]'
+    );
+
+    $diManaPun = $cari->query(
+        '//*[@id="pd-saldo-titipan"]'
+        .'//*[contains(concat(" ", @class, " "), " pd-saldo-aksi ")]'
+    );
+
+    expect($diManaPun->length)->toBe(1, 'tombol Pakai titipan tidak tergambar')
+        ->and($diDalamKepala->length)->toBe(1);
+
+    // Dan kepalanya tidak lagi memberi jarak ke bawah saat tidak ada apa pun
+    // di bawahnya — jarak itu pita kosong kedua.
+    expect($html)->toContain('pd-saldo-kepala pd-saldo-rapat');
+});
+
+test('saat formulirnya terbuka, tombol pembuka hilang dan jaraknya kembali', function () {
+    /*
+     | Batas dari uji di atas. Kalau .pd-saldo-rapat ikut terpasang saat
+     | formulirnya terbuka, kotak nominal menempel pada judulnya — dan
+     | tombol pembuka yang tetap tinggal di sebelah judul menawarkan membuka
+     | hal yang sudah terbuka.
+     */
+    fakeDetailBersaldo(pendaftaranBersaldo());
+
+    $uji = Livewire::actingAs(adminSaldo())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->call('bukaPakaiSaldo');
+
+    $html = $uji->html();
+
+    expect($html)->toContain('id="pd-saldo-nominal"')
+        // Jarum MARKAH. Nama kelasnya juga ada di <style> yang memang ikut
+        // dirender, jadi jarum berupa nama kelas telanjang lolos hampa.
+        ->and($html)->not->toContain('orcha-btn-lembut pd-saldo-aksi')
+        ->and($html)->not->toContain('pd-saldo-kepala pd-saldo-rapat');
+});
+
+test('titipan yang tidak muat tidak menyisakan tempat tombol yang kosong', function () {
+    /*
+     | Keadaan ketiga, dan yang paling mudah terlewat: tidak ada tombol sama
+     | sekali. Kalau kepalanya tetap memberi jarak ke bawah, blok ini
+     | berakhir dengan pita kosong tanpa satu pun alasan — persis cacat yang
+     | dilaporkan, cuma tanpa tombolnya.
+     */
+    fakeDetailBersaldo(pendaftaranBersaldo([
+        'tagihan' => [
+            'total' => 8000000, 'total_teks' => 'Rp 8.000.000',
+            'sudah' => 8000000, 'sudah_teks' => 'Rp 8.000.000',
+            'sisa' => 0, 'sisa_teks' => 'Rp 0',
+            'dp' => 2400000, 'dp_teks' => 'Rp 2.400.000', 'dp_persen' => 30,
+            'lunas' => true, 'jenis_disarankan' => 'pelunasan',
+        ],
+        'saldo_pemesan' => [
+            'nominal' => 2000000, 'nominal_teks' => 'Rp 2.000.000', 'jumlah' => 1,
+            'bisa_dipakai' => 0, 'bisa_dipakai_teks' => 'Rp 0',
+        ],
+    ]));
+
+    $html = Livewire::actingAs(adminSaldo())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->html();
+
+    expect($html)->toContain('id="pd-saldo-titipan"')
+        ->and($html)->toContain('pd-saldo-kepala pd-saldo-rapat')
+        ->and($html)->not->toContain('orcha-btn-lembut pd-saldo-aksi');
+});
+
+test('tulis pratinjau blok titipan di kartu uang', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    fakeDetailBersaldo(pendaftaranBersaldo([
+        'saldo_pemesan' => [
+            'nominal' => 1730000, 'nominal_teks' => 'Rp 1.730.000', 'jumlah' => 2,
+            'bisa_dipakai' => 675000, 'bisa_dipakai_teks' => 'Rp 675.000',
+        ],
+    ]));
+
+    $html = $this->actingAs(adminSaldo())->get('/admin/orcha/pendaftaran/7')
+        ->assertOk()->getContent();
+
+    // Tanpa livewire.js, Alpine tidak jalan dan ketujuh angka keluar NOL —
+    // bukan karena rapi, melainkan karena tidak ada yang terukur.
+    expect($html)->toContain('livewire.js');
+
+    $dir = public_path('pratinjau');
+    is_dir($dir) || mkdir($dir, 0775, true);
+
+    file_put_contents($dir.'/detail-titipan-pemesan.html', str_replace(
+        'http://localhost/',
+        rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
+        $html,
+    ));
+
+    expect(file_exists($dir.'/detail-titipan-pemesan.html'))->toBeTrue();
+})->group('pratinjau');

@@ -691,6 +691,56 @@ Detail Pendaftaran || lemon
         color: var(--dsb-redup);
     }
 
+    /* ===== Titipan pemesan: kepala dan tombolnya SATU baris =====
+
+       Bentuk lamanya menumpuk tombol "Pakai titipan" di bawah kepala.
+       Terukur di 1280: bloknya 834px, tombolnya 146px — jadi 688px di
+       kanannya kosong. Pita kosong satu-satunya di kartu uang, dan di blok
+       yang jarang muncul lubang seperti itu terbaca sebagai "ada yang gagal
+       dimuat", bukan sebagai jarak.
+
+       Teksnya yang memuai, bukan tombolnya: tombol yang ikut melar jadi
+       tindakan utama palsu, padahal tindakan utama kartu ini mencatat
+       pembayaran.
+
+       flex-basis 0, BUKAN auto. Dengan auto, basis teksnya selebar isinya
+       sendiri — ia menuntut seluruh baris dan tombolnya terdorong membungkus
+       ke baris kedua, persis bentuk lama yang sedang dibereskan. Terukur
+       sebelum dibetulkan: kepala setinggi 89px (dua baris), tombolnya di
+       bawah. Dengan basis 0 teksnya mengambil SISA, dan tombolnya tinggal di
+       baris yang sama. flex-wrap tetap ada sebagai jaring: kalau suatu saat
+       labelnya memanjang sampai tidak muat, ia membungkus, bukan terpotong. */
+    .pd-saldo-kepala { flex-wrap: wrap; }
+    .pd-saldo-teks { flex: 1 1 0; min-width: 0; }
+
+    /* Rapat saat tertutup: tidak ada apa pun di bawah kepala, jadi jarak ke
+       bawah bawaan .orcha-bagian-kepala menyisakan pita kosong kedua. Saat
+       formulirnya terbuka jaraknya kembali — di situ memang ada isinya. */
+    .pd-saldo-rapat { margin-bottom: 0; }
+
+    .pd-saldo-aksi { flex: 0 0 auto; margin-left: auto; white-space: nowrap; }
+
+    /* Di ponsel tombolnya turun ke barisnya sendiri dan MENGISI lebar: 36px
+       tinggi tombol meja terlalu kecil untuk jempol, dan tombol sempit yang
+       menggantung di kanan baris kedua membuat lubang yang sama persis
+       dengan yang dibereskan di atas. */
+    @media (max-width: 575.98px) {
+        .pd-saldo-aksi {
+            width: 100%; margin-left: 0; margin-top: 4px;
+            min-height: 44px; justify-content: center;
+        }
+
+        /* Ikonnya naik ke ATAS teks, tidak lagi di tengahnya.
+
+           .orcha-bagian-kepala meratakan ke tengah, dan itu benar untuk
+           kepala sependek dua baris. Di 390px blok ini jadi enam baris
+           (judulnya saja sudah dua), jadi ikon 36px yang diratakan tengah
+           berdiri sendirian di tengah kolom kiri dengan ruang kosong di
+           atas DAN di bawahnya — dua lubang menggantikan satu. Diratakan
+           atas, ia sejajar judul yang memang dilabelinya. */
+        .pd-saldo-kepala { align-items: flex-start; }
+    }
+
     /* ===== Nota: penolakan yang masih bisa dilanjutkan =====
        Bukan toast. Toast hilang sendiri, dan satu-satunya penolakan yang
        menawarkan jalan keluar ("lanjutkan, lebihi kuota") tidak boleh hilang
@@ -2190,20 +2240,43 @@ Detail Pendaftaran || lemon
                             $saldoPemesan = $pendaftaran['saldo_pemesan'] ?? [];
                             $saldoAda = (int) ($saldoPemesan['nominal'] ?? 0);
                             $saldoBisa = (int) ($saldoPemesan['bisa_dipakai'] ?? 0);
+
+                            /*
+                             | Dihitung di sini, BUKAN sebagai kondisi di dalam
+                             | direktif. Tanda lebih-besar di dalam kondisi Blade
+                             | mematahkan penanda morph Livewire — lookahead di
+                             | SupportMorphAwareIfStatement menolak blok yang
+                             | memuatnya — dan akibatnya baru terlihat sebagai
+                             | bagian layar yang tidak ikut diperbarui.
+                             */
+                            $adaTitipan = $saldoAda > 0;
+                            $titipanBisaDipakai = $saldoBisa > 0;
+                            $tawariPakaiTitipan = $titipanBisaDipakai && ! $bukaSaldo;
                         @endphp
 
-                        @if ($saldoAda > 0)
+                        @if ($adaTitipan)
                             <div class="pt-3 mt-3 border-top pd-saldo" id="pd-saldo-titipan">
-                                <div class="orcha-bagian-kepala">
+                                {{-- Tombolnya SEJAJAR judul, bukan di baris sendiri.
+
+                                     Bentuk sebelumnya menaruh "Pakai titipan"
+                                     di bawah kepala: tombol selebar isinya
+                                     (±170px) sendirian di baris selebar kartu
+                                     (±1900px di 1280) meninggalkan pita kosong
+                                     sepanjang sisanya — satu-satunya pita kosong
+                                     di kartu uang, dan justru di blok yang paling
+                                     jarang muncul sehingga paling mencurigakan.
+                                     Sejajar judul, kepalanya juga tidak perlu
+                                     lagi memberi jarak ke bawah. --}}
+                                <div @class(['orcha-bagian-kepala pd-saldo-kepala', 'pd-saldo-rapat' => ! $bukaSaldo])>
                                     <div class="orcha-bagian-nomor"><i class="bi bi-wallet2"></i></div>
-                                    <div>
+                                    <div class="pd-saldo-teks">
                                         <div class="orcha-bagian-judul">
                                             Pemesan ini punya titipan {{ $saldoPemesan['nominal_teks'] ?? '' }}
                                         </div>
                                         <div class="orcha-bagian-sub">
                                             Uangnya sudah ada di kas kami dari pesanan sebelumnya
                                             ({{ $saldoPemesan['jumlah'] ?? 0 }} baris titipan).
-                                            @if ($saldoBisa > 0)
+                                            @if ($titipanBisaDipakai)
                                                 Yang muat di sisa tagihan pesanan ini
                                                 <strong>{{ $saldoPemesan['bisa_dipakai_teks'] ?? '' }}</strong>.
                                             @else
@@ -2216,16 +2289,18 @@ Detail Pendaftaran || lemon
                                             @endif
                                         </div>
                                     </div>
-                                </div>
 
-                                @if ($saldoBisa > 0)
-                                    @if (! $bukaSaldo)
+                                    @if ($tawariPakaiTitipan)
                                         <button type="button" wire:click="bukaPakaiSaldo"
-                                            class="orcha-btn orcha-btn-lembut">
+                                            class="orcha-btn orcha-btn-lembut pd-saldo-aksi">
                                             <i class="bi bi-wallet2"></i>
                                             Pakai titipan
                                         </button>
-                                    @else
+                                    @endif
+                                </div>
+
+                                @if ($titipanBisaDipakai)
+                                    @if ($bukaSaldo)
                                         <div class="row g-3 align-items-end">
                                             <div class="col-12 col-lg-4">
                                                 <label class="dsb-label" for="pd-saldo-nominal">
