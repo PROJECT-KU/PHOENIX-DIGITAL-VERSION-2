@@ -724,6 +724,59 @@ Detail Pendaftaran || lemon
        tinggi tombol meja terlalu kecil untuk jempol, dan tombol sempit yang
        menggantung di kanan baris kedua membuat lubang yang sama persis
        dengan yang dibereskan di atas. */
+    /* ===== Borang "pakai titipan": tiga bagian sebaris =====
+
+       Kotak isian seukuran angkanya (Rp 1.730.000 muat di 220px), keterangan
+       MEMUAI mengisi tengah, tombol di tepi kanan. Yang memuai keterangannya,
+       bukan kotak uangnya: kotak nominal selebar 600px membuat angka tujuh
+       digit terbaca seperti kolom catatan, dan kotak yang jauh lebih besar
+       daripada isinya adalah ruang kosong juga — cuma yang bertepi. */
+    .pd-saldo-borang {
+        display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 16px;
+    }
+    .pd-saldo-medan { flex: 0 1 220px; min-width: 0; }
+
+    /* padding-bottom menyejajarkan barisnya dengan tengah kotak isian, bukan
+       dengan alasnya: keterangan yang alasnya rata dengan alas kotak terbaca
+       seperti jatuh, karena kotak setinggi 48px dan kalimatnya 18px. */
+    .pd-saldo-petunjuk {
+        flex: 1 1 200px; min-width: 0; padding-bottom: 14px;
+    }
+    .pd-saldo-petunjuk .pd-bantu,
+    .pd-saldo-petunjuk .dsb-galat { margin-top: 0; }
+
+    .pd-saldo-tombol { flex: 0 0 auto; margin-left: auto; display: flex; gap: 8px; }
+
+    /* Dua tangga, bukan satu.
+
+       Di bawah lg ketiganya tidak muat sebaris (220 + 200 + 231 + dua celah
+       = 683px melawan kartu 647px di 768), jadi yang turun TOMBOLNYA saja —
+       ia membagi satu baris penuh, karena dua tombol seukuran isinya yang
+       menggantung di kanan meninggalkan lubang yang sama persis dengan yang
+       dibereskan di lebar meja.
+
+       Kotak isian dan keterangannya TETAP sebaris di sini. Menumpuk
+       ketiganya membuat kotak nominal melar jadi 647px — terukur — dan
+       kotak selebar itu untuk angka tujuh digit adalah ruang kosong juga,
+       cuma yang bertepi. Barulah di lebar ponsel keduanya ikut turun, karena
+       di 281px keterangan di sebelah kotak tinggal selebar kata. */
+    @media (max-width: 991.98px) {
+        .pd-saldo-tombol { flex: 1 1 100%; margin-left: 0; }
+        .pd-saldo-tombol > .orcha-btn { justify-content: center; min-height: 44px; }
+
+        /* Barisnya terisi habis, tetapi TIDAK dibagi rata: Batal seukuran
+           katanya, "Pakai titipan" mengambil sisanya. Dua tombol selebar
+           sama membuat keduanya terbaca sebagai pilihan yang setara,
+           padahal yang satu membatalkan dan yang satu memindahkan uang. */
+        .pd-saldo-tombol > .orcha-btn-lembut { flex: 0 0 auto; }
+        .pd-saldo-tombol > .orcha-btn-utama { flex: 1 1 auto; }
+    }
+
+    @media (max-width: 575.98px) {
+        .pd-saldo-medan { flex: 1 1 100%; }
+        .pd-saldo-petunjuk { flex: 1 1 100%; padding-bottom: 0; }
+    }
+
     @media (max-width: 575.98px) {
         .pd-saldo-aksi {
             width: 100%; margin-left: 0; margin-top: 4px;
@@ -2301,8 +2354,19 @@ Detail Pendaftaran || lemon
 
                                 @if ($titipanBisaDipakai)
                                     @if ($bukaSaldo)
-                                        <div class="row g-3 align-items-end">
-                                            <div class="col-12 col-lg-4">
+                                        {{-- TIGA bagian sebaris, bukan dua kolom 4/8.
+
+                                             Bentuk lamanya menaruh kotak isian di kolom
+                                             sepertiga dan tombolnya rata kanan di kolom
+                                             dua-pertiga yang isinya cuma tombol — jadi di
+                                             antara keduanya menganga ±377px kosong di 1280.
+                                             Keterangan "kosongkan untuk memakai …" yang
+                                             dulu menggantung di bawah kotak sekarang pindah
+                                             ke tengah: ia mengisi lubangnya dengan kalimat
+                                             yang memang perlu dibaca sebelum tombolnya
+                                             ditekan, bukan dengan jarak. --}}
+                                        <div class="pd-saldo-borang">
+                                            <div class="pd-saldo-medan">
                                                 <label class="dsb-label" for="pd-saldo-nominal">
                                                     Berapa yang dipakai
                                                     <span class="text-muted fw-normal">(opsional)</span>
@@ -2313,6 +2377,9 @@ Detail Pendaftaran || lemon
                                                         placeholder="{{ number_format($saldoBisa, 0, ',', '.') }}"
                                                         class="dsb-isian @error('saldoNominal') is-galat @enderror">
                                                 </div>
+                                            </div>
+
+                                            <div class="pd-saldo-petunjuk">
                                                 @error('saldoNominal')
                                                     <div class="dsb-galat">{{ $message }}</div>
                                                 @else
@@ -2328,7 +2395,7 @@ Detail Pendaftaran || lemon
                                                 @enderror
                                             </div>
 
-                                            <div class="col-12 col-lg-8 d-flex gap-2 justify-content-lg-end">
+                                            <div class="pd-saldo-tombol">
                                                 <button type="button" wire:click="tutupPakaiSaldo"
                                                     class="orcha-btn orcha-btn-lembut">Batal</button>
 

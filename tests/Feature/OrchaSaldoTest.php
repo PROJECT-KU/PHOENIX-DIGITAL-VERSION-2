@@ -653,6 +653,130 @@ test('titipan yang tidak muat tidak menyisakan tempat tombol yang kosong', funct
         ->and($html)->not->toContain('orcha-btn-lembut pd-saldo-aksi');
 });
 
+/*
+|--------------------------------------------------------------------------
+| Bentuk borang "pakai titipan" saat TERBUKA
+|--------------------------------------------------------------------------
+|
+| Permintaan pemilik proyek 30 Des 2026, putaran kedua atas blok yang sama:
+| sesudah tombolnya ditekan, borangnya dua kolom 4/8 — kotak isian di
+| sepertiga kiri, tombol rata kanan di dua-pertiga yang isinya cuma tombol.
+| Di antara keduanya menganga ±377px kosong di 1280.
+|
+| Dibereskan dengan memindahkan keterangan "kosongkan untuk memakai …" dari
+| bawah kotak ke TENGAH baris: lubangnya terisi kalimat yang memang perlu
+| dibaca sebelum tombolnya ditekan, bukan jarak.
+|
+| Dijaga lewat DOM, bukan regex: yang berubah kedudukan keterangannya, dan
+| urutannya di markah tetap sama sebelum maupun sesudah.
+*/
+function saldoDom(string $html): DOMXPath
+{
+    $dom = new DOMDocument;
+    libxml_use_internal_errors(true);
+    $dom->loadHTML('<?xml encoding="utf-8" ?>'.$html);
+    libxml_clear_errors();
+
+    return new DOMXPath($dom);
+}
+
+function saldoBorangTerbuka(): string
+{
+    fakeDetailBersaldo(pendaftaranBersaldo());
+
+    return Livewire::actingAs(adminSaldo())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->call('bukaPakaiSaldo')
+        ->html();
+}
+
+test('borangnya tiga bagian sebaris: kotak, keterangan, lalu tombolnya', function () {
+    $cari = saldoDom(saldoBorangTerbuka());
+
+    foreach (['pd-saldo-medan', 'pd-saldo-petunjuk', 'pd-saldo-tombol'] as $bagian) {
+        $ada = $cari->query(
+            '//*[contains(concat(" ", @class, " "), " pd-saldo-borang ")]'
+            .'/*[contains(concat(" ", @class, " "), " '.$bagian.' ")]'
+        );
+
+        // ANAK LANGSUNG, bukan keturunan: bagian yang terbungkus satu div
+        // lagi keluar dari barisnya dan turun sendiri — persis bentuk lama.
+        expect($ada->length)->toBe(1, $bagian.' bukan anak langsung .pd-saldo-borang');
+    }
+});
+
+test('keterangan pindah ke tengah baris, tidak lagi menggantung di bawah kotak', function () {
+    $cari = saldoDom(saldoBorangTerbuka());
+
+    // Di dalam bagian tengah: ada.
+    $diTengah = $cari->query(
+        '//*[contains(concat(" ", @class, " "), " pd-saldo-petunjuk ")]'
+        .'//*[contains(concat(" ", @class, " "), " pd-bantu ")]'
+    );
+
+    // Di dalam bagian kotak isian: TIDAK ada. Inilah tempat lamanya, dan
+    // di situlah ia meninggalkan lubang di sebelah kanan kotaknya.
+    $diKotak = $cari->query(
+        '//*[contains(concat(" ", @class, " "), " pd-saldo-medan ")]'
+        .'//*[contains(concat(" ", @class, " "), " pd-bantu ")]'
+    );
+
+    expect($diTengah->length)->toBe(1)
+        ->and($diKotak->length)->toBe(0);
+});
+
+test('pesan galat menempati tempat yang SAMA dengan keterangannya', function () {
+    /*
+     | Kalau galatnya terbit di tempat lain, barisnya berubah bentuk tepat
+     | saat admin sedang membetulkan angka uang — tombolnya berpindah di
+     | bawah kursor. Yang diuji: galatnya di bagian tengah, dan keterangan
+     | biasanya pergi (dua kalimat bertumpuk di satu tempat berarti dua
+     | tinggi baris yang berbeda antara keadaan benar dan salah).
+     */
+    fakeDetailBersaldo(pendaftaranBersaldo());
+
+    $html = Livewire::actingAs(adminSaldo())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->call('bukaPakaiSaldo')
+        ->set('saldoNominal', '9.000.000')
+        ->call('pakaiSaldo')
+        ->assertHasErrors('saldoNominal')
+        ->html();
+
+    $cari = saldoDom($html);
+
+    $galat = $cari->query(
+        '//*[contains(concat(" ", @class, " "), " pd-saldo-petunjuk ")]'
+        .'//*[contains(concat(" ", @class, " "), " dsb-galat ")]'
+    );
+
+    $bantu = $cari->query(
+        '//*[contains(concat(" ", @class, " "), " pd-saldo-petunjuk ")]'
+        .'//*[contains(concat(" ", @class, " "), " pd-bantu ")]'
+    );
+
+    expect($galat->length)->toBe(1)
+        ->and($bantu->length)->toBe(0);
+});
+
+test('bentuk dua kolom yang lama sudah tidak dipakai lagi di blok ini', function () {
+    /*
+     | Jarum MARKAH yang menyebut KELASNYA. Kolom 4/8 itulah yang membelah
+     | barisnya jadi "kotak" dan "sisa yang isinya cuma tombol", dan selama
+     | kelas itu masih ada di sini lubangnya bisa kembali tanpa satu pun uji
+     | lain berubah warna.
+     */
+    $cari = saldoDom(saldoBorangTerbuka());
+
+    $kolomLama = $cari->query(
+        '//*[@id="pd-saldo-titipan"]'
+        .'//*[contains(concat(" ", @class, " "), " col-lg-4 ")'
+        .' or contains(concat(" ", @class, " "), " col-lg-8 ")]'
+    );
+
+    expect($kolomLama->length)->toBe(0);
+});
+
 test('tulis pratinjau blok titipan di kartu uang', function () {
     if (! env('PRATINJAU')) {
         $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
@@ -682,4 +806,58 @@ test('tulis pratinjau blok titipan di kartu uang', function () {
     ));
 
     expect(file_exists($dir.'/detail-titipan-pemesan.html'))->toBeTrue();
+})->group('pratinjau');
+
+test('tulis pratinjau borang pakai titipan yang TERBUKA', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    /*
+     | Keadaan terbuka tidak bisa dipotret lewat GET biasa — bukaSaldo baru
+     | menyala sesudah tombolnya ditekan. Jadi halamannya diambil utuh (biar
+     | asetnya ikut), lalu isi komponennya DITUKAR dengan hasil render
+     | sesudah tombolnya ditekan. Tanpa itu, borang ini satu-satunya bagian
+     | kartu uang yang tidak pernah terukur — dan di situlah lubang ±377px
+     | antara kotak isian dan tombolnya hidup berminggu-minggu.
+     */
+    fakeDetailBersaldo(pendaftaranBersaldo([
+        'saldo_pemesan' => [
+            'nominal' => 1730000, 'nominal_teks' => 'Rp 1.730.000', 'jumlah' => 2,
+            'bisa_dipakai' => 675000, 'bisa_dipakai_teks' => 'Rp 675.000',
+        ],
+    ]));
+
+    $penuh = $this->actingAs(adminSaldo())->get('/admin/orcha/pendaftaran/7')
+        ->assertOk()->getContent();
+
+    expect($penuh)->toContain('livewire.js');
+
+    $tertutup = Livewire::actingAs(adminSaldo())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])->html();
+
+    $terbuka = Livewire::actingAs(adminSaldo())
+        ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+        ->call('bukaPakaiSaldo')->html();
+
+    // Jarum MARKAH: nama kelas telanjang juga ada di <style> yang dirender.
+    expect($terbuka)->toContain('id="pd-saldo-nominal"');
+
+    $isi = fn (string $html) => substr(trim($html), strpos(trim($html), '>') + 1, -strlen('</div>'));
+
+    $sebelum = $isi($tertutup);
+    expect(substr_count($penuh, $sebelum))->toBe(1);
+
+    $halaman = str_replace($sebelum, $isi($terbuka), $penuh);
+
+    $dir = public_path('pratinjau');
+    is_dir($dir) || mkdir($dir, 0775, true);
+
+    file_put_contents($dir.'/detail-titipan-terbuka.html', str_replace(
+        'http://localhost/',
+        rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
+        $halaman,
+    ));
+
+    expect(filesize($dir.'/detail-titipan-terbuka.html'))->toBeGreaterThan(20000);
 })->group('pratinjau');
