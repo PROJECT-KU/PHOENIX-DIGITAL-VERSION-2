@@ -487,6 +487,26 @@ Detail Sewa Kendaraan || lemon
             font-size: .95rem; font-weight: 600; color: #94a3b8; letter-spacing: 0;
         }
 
+        /* Keadaan uang di bawah ubin "Total tagihan".
+
+           Warnanya BUKAN hiasan: ini satu-satunya baris di deretan ubin yang
+           menjawab "beres atau belum", dan ia harus terbaca sebelum angkanya
+           dibaca. Keduanya diukur di atas latar ubin, yang memang #fff
+           (.dsb-stat di dasbor-gaya): hijau tua #047857 = 5,48:1, kuning tua
+           #b45309 = 5,02:1 — keduanya lewat 4,5:1, dan itu dihitung dengan
+           rumus WCAG, bukan dikira. Nada yang lebih terang gagal jauh
+           (#10b981 2,54:1, #f59e0b 2,15:1) dan pada teks sekecil 0,76rem
+           terbaca sebagai dekorasi, bukan sebagai jawaban. */
+        .sw-detail .dsb-stat-ket.sw-tagihan-lunas { color: #047857; font-weight: 600; }
+        .sw-detail .dsb-stat-ket.sw-tagihan-sisa { color: #b45309; font-weight: 600; }
+        .sw-detail .dsb-stat-ket.sw-tagihan-sisa strong { font-weight: 800; }
+/* Angka uang tidak boleh pecah dua baris.
+   Di 390px keterangannya memang membungkus — terukur dua baris, 223x46 —
+   dan tanpa ini titik pembungkusnya bisa jatuh di antara "Rp" dan
+   digitnya. Pembacanya lalu menduga digit yang hilang dan memakainya
+   memutuskan apakah pesanan ini perlu ditagih. */
+.sw-detail .dsb-stat-ket .sw-rp { white-space: nowrap; }
+
         /* Medan berkotak Orcha dipakai di dalam kartu dsb. Disamakan tingginya
            supaya baris yang isinya pendek tidak lebih cebol dari tetangganya. */
         .sw-detail .orcha-medan { height: 100%; }
@@ -1388,6 +1408,32 @@ Detail Sewa Kendaraan || lemon
             @php
                 $adaModal = ($sewa['modal'] ?? null) !== null;
                 $untung = $sewa['untung'] ?? null;
+
+                /*
+                 | Keadaan uangnya, untuk ubin "Total tagihan".
+                 |
+                 | Dilaporkan pemilik proyek 30 Des 2026 dengan satu kalimat:
+                 | "sudah bayar pakai titipan kenapa masih ada tagihan?" —
+                 | pada pesanan yang kartu Tagihan & Pembayaran di bawahnya
+                 | SUDAH menulis "Lunas".
+                 |
+                 | Sebabnya bukan uangnya, melainkan ubin ini: ia menampilkan
+                 | total_tagihan apa adanya dan tidak pernah menyebut berapa
+                 | yang sudah masuk. Jadi sesudah dibayar penuh pun ia tetap
+                 | berbunyi "Rp 400.000", dan di deretan ubin yang isinya
+                 | angka-angka terutang ia terbaca sebagai sisa. Dua tempat di
+                 | SATU layar yang saling membantah; yang dipercaya yang di
+                 | atas, karena itu yang terbaca lebih dulu.
+                 |
+                 | Layar Pendaftaran Trip tidak punya masalah ini sejak awal —
+                 | di sana ubinnya bertiga: total, sudah dibayar, belum
+                 | dibayar. Yang dikerjakan di sini membawa keterangan yang
+                 | sama ke ubin tunggalnya, bukan menambah dua ubin: enam ubin
+                 | k-4 jadi delapan akan menyisakan lubang di baris ketiga.
+                 */
+                $tg = is_array($sewa['tagihan'] ?? null) ? $sewa['tagihan'] : [];
+                $adaTagihan = ($tg['total'] ?? null) !== null;
+                $lunasSewa = $adaTagihan && ($tg['lunas'] ?? false);
             @endphp
             <div class="dsb-rak dsb-bagian">
                 @foreach ([
@@ -1411,7 +1457,16 @@ Detail Sewa Kendaraan || lemon
 
                     ['Total denda', $rp($sewa['total_denda'] ?? 0), 'bi-exclamation-triangle',
                         ($sewa['total_denda'] ?? 0) > 0 ? '#b45309' : '#64748b', false],
-                    ['Total tagihan', $rp($sewa['total_tagihan'] ?? 0), 'bi-receipt', '#4f46e5', false],
+                    /*
+                     | Warnanya IKUT keadaan uangnya, bukan tetap nila.
+                     |
+                     | Ubin yang warnanya tidak pernah berubah berhenti
+                     | memberi tahu apa pun; di deretan enam ubin, satu-satunya
+                     | yang dicari admin adalah "beres atau belum", dan itu
+                     | harus terbaca sebelum angkanya dibaca.
+                     */
+                    ['Total tagihan', $rp($sewa['total_tagihan'] ?? 0), 'bi-receipt',
+                        $lunasSewa ? '#047857' : '#4f46e5', false],
 
                     /*
                      | "Tepat waktu" TIDAK ditandai kosong, walaupun ia kata
@@ -1453,6 +1508,40 @@ Detail Sewa Kendaraan || lemon
                                 <span>
                                     {{ $selisih >= 0 ? '+' : '' }}{{ $selisih }} poin dari rata-rata
                                     ({{ $marginRataRata }}%)
+                                </span>
+                            </span>
+                        @endif
+
+                        {{-- Berapa yang SUDAH MASUK, di bawah totalnya.
+
+                             Tanpa baris ini ubin "Total tagihan" sama bunyinya
+                             sebelum dan sesudah dibayar — dan pemilik proyek
+                             membacanya sebagai tagihan yang belum beres pada
+                             pesanan yang sebenarnya lunas.
+
+                             Diam saat tagihannya belum bisa dihitung: "Rp 0
+                             sudah masuk" pada pesanan yang harganya belum ada
+                             adalah pernyataan yang tidak benar, dan ia tampil
+                             seperti hasil hitungan.
+
+                             Angkanya dirakit dengan $rp() dari nilai ANGKANYA,
+                             bukan dibaca dari sudah_teks/sisa_teks. Dua
+                             sebabnya: (1) kalau kunci teksnya absen — dan ada
+                             pemanggil yang mengirim tagihan tanpa kunci itu —
+                             barisnya tergambar "Sisa  · sudah masuk", lubang
+                             tepat di tempat angka uang; (2) totalnya di atas
+                             juga ditulis $rp(), jadi ketiga angka di satu ubin
+                             dipisah ribuan dengan cara yang sama. --}}
+                        @if ($label === 'Total tagihan' && $adaTagihan)
+                            <span class="dsb-stat-ket {{ $lunasSewa ? 'sw-tagihan-lunas' : 'sw-tagihan-sisa' }}">
+                                <i class="bi {{ $lunasSewa ? 'bi-check-circle-fill' : 'bi-hourglass-split' }}"></i>
+                                <span>
+                                    @if ($lunasSewa)
+                                        Lunas — <span class="sw-rp">{{ $rp($tg['sudah'] ?? 0) }}</span> sudah masuk
+                                    @else
+                                        Sisa <strong class="sw-rp">{{ $rp($tg['sisa'] ?? 0) }}</strong>
+                                        · sudah masuk <span class="sw-rp">{{ $rp($tg['sudah'] ?? 0) }}</span>
+                                    @endif
                                 </span>
                             </span>
                         @endif

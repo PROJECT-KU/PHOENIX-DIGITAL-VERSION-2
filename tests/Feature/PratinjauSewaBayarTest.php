@@ -87,7 +87,7 @@ function sdTukarKomponen(string $penuh, string $tutup, string $buka): string
     return str_replace($sebelum, $isi($buka), $penuh);
 }
 
-test('tulis pratinjau detail sewa', function (string $nama, string $tanya, bool $dokuAktif) {
+test('tulis pratinjau detail sewa', function (string $nama, string $tanya, bool $dokuAktif, bool $lunas = false) {
     if (! env('PRATINJAU')) {
         $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
     }
@@ -95,11 +95,25 @@ test('tulis pratinjau detail sewa', function (string $nama, string $tanya, bool 
     $sewa = sewaPratinjau([
         'vendor' => ['id' => 2, 'nama' => 'CV Rejeki Transport', 'whatsapp' => '0813'],
         'vendor_ditentukan' => true, 'modal' => 350000, 'untung_kotor' => 150000,
-        'tagihan' => [
+        /*
+         | Dua keadaan uang dipratinjau, karena ubin "Total tagihan" sekarang
+         | memuat KETERANGAN yang panjangnya berbeda di keduanya: "Lunas — Rp
+         | 500.000 sudah masuk" satu baris, sedangkan "Sisa Rp 350.000 · sudah
+         | masuk Rp 150.000" dua kali lebih panjang. Yang paling mungkin rusak
+         | dan tidak terlihat dari kode: baris itu melebarkan ubin di 390px
+         | sampai angka di ubin sebelahnya pecah.
+         */
+        'tagihan' => $lunas ? [
+            'total' => 500000, 'sudah' => 500000, 'sisa' => 0,
+            'dp' => 150000, 'lunas' => true, 'jenis_disarankan' => null,
+        ] : [
             'total' => 500000, 'sudah' => 150000, 'sisa' => 350000,
             'dp' => 150000, 'lunas' => false, 'jenis_disarankan' => 'pelunasan',
         ],
-        'pembayaran_diterima' => [
+        'pembayaran_diterima' => $lunas ? [
+            ['jenis' => 'dp', 'label' => 'DP', 'nominal' => 150000, 'berkas' => 1],
+            ['jenis' => 'pelunasan', 'label' => 'Pelunasan', 'nominal' => 350000, 'berkas' => 1],
+        ] : [
             ['jenis' => 'dp', 'label' => 'DP', 'nominal' => 150000, 'berkas' => 1],
         ],
     ]);
@@ -163,7 +177,7 @@ test('tulis pratinjau detail sewa', function (string $nama, string $tanya, bool 
      | seluruh baris ajakan bayar, jadi di situ tombolnya memang tidak ada
      | dan ketiadaannya tidak membuktikan apa pun tentang DOKU.
      */
-    if ($tanya === '') {
+    if ($tanya === '' && ! $lunas) {
         /*
          | Sejak 22 Des 2026 tombolnya membuka DUA jalur, jadi DOKU yang mati
          | tidak lagi menghilangkannya — fake ini mengirim rekening, dan
@@ -181,6 +195,7 @@ test('tulis pratinjau detail sewa', function (string $nama, string $tanya, bool 
     'borang tertutup' => ['tutup', '', true],
     'borang bayar terbuka' => ['bayar', '?bayar=1', true],
     'DOKU dimatikan di Orcha' => ['doku-mati', '', false],
+    'tagihannya sudah lunas' => ['lunas', '', true, true],
 ]);
 
 test('tulis pratinjau kartu vendor dengan pilihan vendornya', function (string $nama, array $pilihan) {

@@ -8428,3 +8428,79 @@ ikut terhitung tanpa satu baris pun ditambahkan. Yang rusak cuma uang mukanya.
   Satu mutasi Orcha yang pertama dicoba EKUIVALEN (`+ []` pada larik yang
   sudah memuat kuncinya) dan karena itu tetap hijau tanpa membuktikan apa
   pun; diganti dengan yang benar-benar mengubah angkanya.
+
+---
+
+## Ubin "Total tagihan" sewa membantah kartu di bawahnya — SELESAI 30 Des 2026
+
+Dilaporkan pemilik proyek dengan satu kalimat, dua tangkapan layar pesanan
+SK-2312-6WXXE9 atas nama joko: *"sudah bayar pakai titipan kenapa masih ada
+tagihan?"*
+
+### Uangnya BENAR — yang salah yang tertulis
+
+Diperiksa dulu, bukan diduga. Titipan Rp 400.000 masuk sebagai pembayaran
+penuh, `tagihan.sisa` nol, `tagihan.lunas` benar, dan `pakaiSaldoSewa()`
+memang memanggil `StatusPendaftaran::selaraskan()` sesudahnya. Kartu Tagihan
+& Pembayaran di bawah sudah menulis **Lunas**.
+
+```
+[SEDANG] penyewaan/detail.blade.php:1521 — ubin "Total tagihan" di kepala
+         halaman menampilkan total apa adanya dan tidak pernah menyebut
+         berapa yang sudah masuk
+  Munculkan: OrchaUbinTagihanSewaTest, dan pratinjau sewa-detail-lunas
+  Terjadi:   ubinnya berbunyi "Rp 400.000" — PERSIS sama sebelum dan
+             sesudah dibayar. Di deretan ubin yang isinya angka terutang,
+             itu terbaca sebagai SISA
+  Seharusnya: menyebut keadaan uangnya, seperti layar Pendaftaran Trip yang
+             memakai TIGA ubin (total / sudah dibayar / belum dibayar) dan
+             karena itu tidak pernah punya masalah ini
+  Rugi:      bukan uang yang salah hitung, tapi keputusan yang salah: admin
+             menagih orang yang sudah lunas. Dua tempat di SATU layar saling
+             membantah, dan yang dipercaya yang di atas — karena itu yang
+             terbaca lebih dulu
+```
+
+Yang dikerjakan: satu baris keterangan di bawah angkanya — **"Lunas — Rp
+400.000 sudah masuk"** atau **"Sisa Rp 250.000 · sudah masuk Rp 150.000"** —
+dan warna aksen ubinnya ikut keadaannya (hijau tua `#047857` saat lunas,
+`#b45309` saat masih ada sisa; terukur 5,48:1 dan 5,02:1 di atas putih).
+Diam total saat `tagihan` belum ada: *"Rp 0 sudah masuk"* pada pesanan yang
+harganya belum dihitung adalah pernyataan tidak benar yang tampil seperti
+hasil hitungan.
+
+### Terukur
+
+`OrchaUbinTagihanSewaTest` **6 uji baru**, berkasnya 88 lulus/303 assertion.
+Mutasi **6 dari 6 merah**. `sewa-detail-lunas` (pratinjau baru) dan
+`sewa-detail-tutup`: tujuh angka nol di 390/768/1280, tanpa `TIDAK SAH`.
+Geometri keterangan 328×28 di 1280 dan 223×46 di 390, `terpotong: false`,
+warna terbaca balik dari peramban `rgb(4,120,87)` / `rgb(180,83,9)`. Empat
+PNG dipotong dan DILIHAT. Suite lemon 4652 lulus; merah tetap 7 `Auth\*`
+(`users.role_id`) — patokan lama, bukan kemunduran.
+
+### Dua jebakan yang menggigit di putaran ini
+
+1. **`Http::fake()` MENUMPUK, dan yang cocok duluan yang menang.** Uji warna
+   memanggil helper rendernya dua kali — lunas lalu sisa — dan mendapat
+   jawaban PERTAMA dua-duanya. Jadi ia membandingkan satu keadaan dengan
+   dirinya sendiri, dan tetap hijau ketika kelas warnanya dipaku jadi satu.
+   Helper-nya sekarang melupakan stub lama (`Http::clearResolvedInstances()`
+   + `forgetInstance()`) sebelum memasang yang baru.
+2. **Nama kelas telanjang juga ada di LEMBAR GAYANYA.** `toContain('sw-tagihan-sisa')`
+   atas seluruh HTML lulus apa pun yang digambar markahnya, karena CSS-nya
+   inline di blade yang sama. Yang dipersoalkan letaknya, jadi yang diperiksa
+   harus letaknya: `DOMXPath` ke dalam ubinnya, lalu baca atribut `class`.
+
+### Masih terbuka
+
+- **Lencana statusnya tetap berbunyi "DP Masuk" pada sewa yang sudah lunas.**
+  Itu BUKAN cacat baru dan bukan kelalaian: `StatusPendaftaran::selaraskan()`
+  sengaja memuncaki sewa di `dp_masuk` — *"Sewa kendaraan tidak mengenal
+  status 'lunas': sesudah dibayar, yang berikutnya terjadi adalah unitnya
+  diserahkan"* — dan `config('orcha.status_penyewaan')` memang tidak punya
+  kunci `lunas`. Tetap saja "DP Masuk" pada pesanan yang lunas adalah kata
+  yang salah. Mengubahnya menyentuh enum, saringan daftar, dan penghitung
+  sidebar sekaligus, jadi **ditanyakan dulu ke pemilik proyek**, tidak
+  diubah diam-diam. Keterangan di ubin sekarang sudah menjawab pertanyaan
+  yang sebenarnya ("masih harus menagih atau tidak") tanpa menyentuh enumnya.
