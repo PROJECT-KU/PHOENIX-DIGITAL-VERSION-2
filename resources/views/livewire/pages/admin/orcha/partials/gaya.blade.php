@@ -5197,12 +5197,28 @@
 
     .orcha-lencana-keperluan { background: #f4f8fb; border-color: #dbe7f0; color: #46617c; }
 
-    .orcha-lencana-keperluan[data-keperluan="open_trip"]      { background: #e6f6f4; border-color: #bfe3dd; color: #0f6b60; }
-    .orcha-lencana-keperluan[data-keperluan="private_trip"]   { background: #f2edfd; border-color: #ddd0fa; color: #5b3fc4; }
-    .orcha-lencana-keperluan[data-keperluan="study_tour"]     { background: #fff2e2; border-color: #f5d9b2; color: #8a5209; }
-    .orcha-lencana-keperluan[data-keperluan="sewa_kendaraan"] { background: #eaeffb; border-color: #ccd8f5; color: #2a3f8f; }
-    .orcha-lencana-keperluan[data-keperluan="kerja_sama"]     { background: #fdecef; border-color: #f7ccd4; color: #9b2547; }
-    .orcha-lencana-keperluan[data-keperluan="lainnya"]        { background: #f1f4f7; border-color: #dde4ea; color: #5b7186; }
+    /* Dua bentuk, SATU daftar warna.
+
+       Kotak masuk pindah ke bahasa rupa dasbor 30 Des 2026 dan lencananya
+       sekarang .dsb-lencana; halaman detail pesan masih .orcha-lencana-keperluan.
+       Bentuknya boleh berbeda — yang tidak boleh warnanya, karena admin
+       berpindah dari daftar ke detail dalam satu tarikan dan warna yang
+       berganti di tengah jalan membuatnya mengira keperluannya ikut berganti.
+       Karena itu yang dibagi aturan di bawah ini, bukan disalin. */
+    .ps-keperluan { border: 1px solid transparent; }
+
+    .orcha-lencana-keperluan[data-keperluan="open_trip"],
+    .ps-keperluan[data-keperluan="open_trip"]      { background: #e6f6f4; border-color: #bfe3dd; color: #0f6b60; }
+    .orcha-lencana-keperluan[data-keperluan="private_trip"],
+    .ps-keperluan[data-keperluan="private_trip"]   { background: #f2edfd; border-color: #ddd0fa; color: #5b3fc4; }
+    .orcha-lencana-keperluan[data-keperluan="study_tour"],
+    .ps-keperluan[data-keperluan="study_tour"]     { background: #fff2e2; border-color: #f5d9b2; color: #8a5209; }
+    .orcha-lencana-keperluan[data-keperluan="sewa_kendaraan"],
+    .ps-keperluan[data-keperluan="sewa_kendaraan"] { background: #eaeffb; border-color: #ccd8f5; color: #2a3f8f; }
+    .orcha-lencana-keperluan[data-keperluan="kerja_sama"],
+    .ps-keperluan[data-keperluan="kerja_sama"]     { background: #fdecef; border-color: #f7ccd4; color: #9b2547; }
+    .orcha-lencana-keperluan[data-keperluan="lainnya"],
+    .ps-keperluan[data-keperluan="lainnya"]        { background: #f1f4f7; border-color: #dde4ea; color: #5b7186; }
 
     /* Yang belum dibaca dibuat PEKAT, satu-satunya lencana berlatar penuh di
        barisnya. Lencana keperluan di sebelahnya semuanya pucat, jadi mata

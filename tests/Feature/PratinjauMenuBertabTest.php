@@ -9,11 +9,14 @@
  |   PRATINJAU=1 php artisan test tests/Feature/PratinjauMenuBertabTest.php
  |   tests/browser/ukur-pratinjau.sh menu-pembatalan menu-titipan menu-calon
  |
- | Ketiganya, bukan satu: dua bentuk kerangka halaman yang berbeda memakai
- | bilah yang sama — Pembatalan dan Titipan Saldo sudah berbahasa rupa dsb-*,
- | sementara Pesan Kontak masih kartu Bootstrap dengan kepala Orcha. Bilah yang
- | rapi di satu kerangka belum tentu rapi di kerangka lainnya, dan yang
- | menandainya tidak akan ada galat apa pun.
+ | Ketiganya, bukan satu: bilah yang sama dipakai tiga layar, dan bilah yang
+ | rapi di satu kerangka belum tentu rapi di kerangka lainnya — tidak akan ada
+ | galat apa pun yang menandainya.
+ |
+ | (Pesan Kontak dulu satu-satunya yang masih kartu Bootstrap di bawah bilah
+ | ini; ia ikut dipindahkan ke bahasa rupa dsb-* pada 30 Des 2026 atas
+ | permintaan pemilik proyek, dan tangkapan menu-calon sejak itu sekaligus
+ | tangkapan ISI daftarnya, bukan bilahnya saja.)
  |
  | (Titipan Saldo ikut diporting 27 Des 2026; sebelum itu ia salah satu dari
  | dua kerangka Bootstrap di daftar ini. Tangkapan isinya ada di
@@ -118,13 +121,48 @@ function pmbPenanda(): void
                 'tersedia_jumlah' => 1, 'orang' => 1,
             ],
         ]]),
-        '*/pesan*' => Http::response(['data' => [[
-            'id' => 8, 'nama' => 'Pak Dedi Supriyadi', 'whatsapp' => '081298765432',
-            'email' => 'dedi@contoh.test', 'keperluan' => 'paket', 'keperluan_label' => 'Tanya paket',
-            'pesan' => 'Halo, untuk Open Trip Bromo tanggal 20 Januari masih ada kursi untuk 4 orang?',
-            'sudah_dibaca' => false,
-            'dibuat_pada' => '2026-12-26T19:30:00+07:00',
-        ]], 'meta' => ['halaman' => 1, 'per_halaman' => 10, 'total' => 1, 'halaman_terakhir' => 1]]),
+        /*
+         | TIGA baris, dan ketiganya berbeda dengan sengaja — sejak 30 Des
+         | 2026 tangkapan ini juga dipakai mengukur isi daftarnya, bukan
+         | bilah tabnya saja:
+         |
+         |   1. belum dibaca, pesan PANJANG — yang membuktikan cuplikannya
+         |      benar-benar berhenti di dua baris, bukan menumbuhkan barisnya
+         |   2. sudah dibaca, tanpa email — kolom pengirim yang isinya satu
+         |      keping lebih sedikit, tempat lubang paling mungkin muncul
+         |   3. belum dibaca, nama & keperluan PENDEK — supaya tabel yang
+         |      melebar sendiri mengikuti isi terpanjang ketahuan
+         */
+        '*/pesan*' => Http::response(['data' => [
+            [
+                'id' => 8, 'nama' => 'Pak Dedi Supriyadi', 'whatsapp' => '081298765432',
+                'email' => 'dedi@contoh.test', 'keperluan' => 'open_trip',
+                'keperluan_label' => 'Open Trip',
+                'pesan' => 'Halo, untuk Open Trip Bromo tanggal 20 Januari masih ada kursi untuk 4 orang? '
+                    .'Kami berangkat dari Semarang, jadi mohon info titik jemputnya juga. Kalau bisa sekalian '
+                    .'rincian biaya dan apa saja yang sudah termasuk, supaya bisa kami bandingkan dulu.',
+                'sudah_dibaca' => false,
+                'dibuat_pada' => '2026-12-26T19:30:00+07:00',
+            ],
+            [
+                'id' => 9, 'nama' => 'Ibu Sri Wahyuningsih', 'whatsapp' => '085799887766',
+                'email' => null, 'keperluan' => 'study_tour', 'keperluan_label' => 'Study Tour',
+                'pesan' => 'Minta penawaran study tour untuk 120 siswa.',
+                'sudah_dibaca' => true,
+                'dibuat_pada' => '2026-12-24T08:05:00+07:00',
+            ],
+            [
+                'id' => 10, 'nama' => 'Andi', 'whatsapp' => '081200001111',
+                'email' => 'andi@contoh.test', 'keperluan' => 'sewa_kendaraan',
+                'keperluan_label' => 'Sewa Kendaraan',
+                'pesan' => 'Hiace tanggal 3 ada?',
+                'sudah_dibaca' => false,
+                'dibuat_pada' => '2026-12-23T21:12:00+07:00',
+            ],
+        ], 'meta' => [
+            'halaman' => 1, 'per_halaman' => 10, 'total' => 23, 'halaman_terakhir' => 3,
+            'belum_dibaca' => 12,
+        ]]),
         '*' => Http::response(['data' => [], 'meta' => [
             'halaman' => 1, 'per_halaman' => 10, 'total' => 0, 'halaman_terakhir' => 1,
         ]]),
@@ -175,7 +213,13 @@ test('tulis pratinjau bilah tab Calon Pelanggan', function () {
      | dan "—". Itu yang dicari — kartu yang angkanya tiga digit sempat
      | melebarkan kolomnya sendiri di bilah tab Pesanan Masuk.
      */
-    expect($isi)->toContain('Pak Dedi Supriyadi');
+    expect($isi)->toContain('Pak Dedi Supriyadi')
+        // Ketiga barisnya benar-benar tergambar, termasuk yang sudah dibaca:
+        // tangkapan yang isinya separuh diukur dengan tenang lalu disimpulkan
+        // salah.
+        ->toContain('Ibu Sri Wahyuningsih')
+        ->toContain('Andi')
+        ->toContain('dsb-tabel ps-tabel');
 
     pmbTulis('menu-calon', $isi);
 });

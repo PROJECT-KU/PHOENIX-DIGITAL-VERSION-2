@@ -8566,3 +8566,107 @@ kalimat. Suite lemon 4664 lulus; merah tetap 7 `Auth\*`.
    itu TIDAK muncul di lembar serah terima langsung merah — di berkas yang
    tidak disentuh sama sekali. Jebakan ini sudah tercatat di repo ini
    sebelumnya dan tetap menggigit lagi.
+
+---
+
+## Pesan Kontak diseragamkan dengan Pendaftaran Trip — SELESAI 30 Des 2026
+
+Permintaan pemilik proyek, satu kalimat di atas tangkapan layarnya: *"perbaiki
+tampilan ini supaya seragam dengan pendaftaran trip"*.
+
+Layar ini satu-satunya di jalur Calon Pelanggan yang masih memakai kartu
+Bootstrap (`card rounded-4`, `row g-3`, `form-select`, `orcha-gulung`) di bawah
+pita tab yang SUDAH berbahasa rupa `dsb-*`. Dua bahasa rupa dalam satu halaman,
+dan sambungannya terlihat tepat di tengah layar.
+
+Yang dikerjakan: kerangka `dsb-hero` + `dsb-rak`/`dsb-kartu`, saringan
+`dsb-medan`/`dsb-label`/`dsb-isian` dengan kotak cari `rupa: dsb`, kepala
+daftar `pt-daftar-kepala`, tabel `dsb-tabel` di dalam `dsb-tabel-bungkus`
+dengan `dsb-tabel-utama`/`dsb-tabel-meta`/`dsb-tabel-samar`, lencana
+`dsb-lencana`, tombol baris `dsb-tabel-btn`, keadaan kosong `dsb-kosong`, dan
+penomoran di dalam `dsb-kartu-isi` — semuanya partial/kelas yang SUDAH dipakai
+Pendaftaran Trip, bukan tiruan yang kebetulan mirip.
+
+### Tiga cacat tata letak yang SEMUANYA lolos dari ketujuh angka
+
+Ini bagian yang perlu diingat: pada ketiganya `ukur-pratinjau` melaporkan
+**BERSIH** — tujuh angka nol di 390/768/1280 — dan ketiganya baru ketahuan
+setelah PNG-nya dibuka dan kolomnya diukur sendiri lewat probe DOM.
+
+```
+[SEDANG] pesan/index.blade.php — kolom "Isi pesan" tergencet jadi 30px
+  Munculkan: probe DOM atas lebar tiap <th> pada tangkapan menu-calon 1280
+  Terjadi:   11rem+12rem+8,5rem+9,5rem dipatok + pengirim 22% menyisakan 30px
+             untuk kolom yang dibiarkan `auto`; judulnya tergambar menimpa
+             "MASUK" dan cuplikan pesannya tinggal satu huruf
+  Seharusnya: lebar PERSEN semua, jumlahnya 100%
+  Rugi:      tampilan — tapi isi pesan itu satu-satunya hal di baris ini yang
+             memberi tahu admin perlu dibuka atau tidak
+```
+
+```
+[SEDANG] pesan/index.blade.php — kolom AKSI terdorong keluar layar di 768px
+  Munculkan: tangkapan menu-calon 768 dibuka dan dilihat
+  Terjadi:   .dsb-tabel menyembunyikan .k-lebar (<1200) dan .k-sedang (<992),
+             jadi enam kolom jadi tiga — tapi min-width tetap 870px sementara
+             isi kartunya terukur 681px. Pembungkusnya menggulir mendatar dan
+             tiga tombol aksinya di luar layar
+  Seharusnya: min-width bertingkat mengikuti jumlah kolom yang tergambar
+  Rugi:      alur macet. Tombol mata itu satu-satunya jalan membuka pesannya
+```
+
+```
+[BERAT] pesan/index.blade.php — seluruh isi baris hilang di 390px
+  Munculkan: tangkapan menu-calon 390 dibuka dan dilihat
+  Terjadi:   .dsb-tabel melepas min-width-nya di bawah 768px (barisnya jadi
+             kartu bertumpuk), tapi .ps-tabel punya kekhususan yang SAMA dan
+             ditulis belakangan — jadi menang. Tabel tetap 870px di layar
+             390px, isi tiap sel terdorong keluar kartu, dan yang tergambar
+             cuma deretan judul KEADAAN/PENGIRIM/KEPERLUAN tanpa satu pun
+             nilainya
+  Seharusnya: aturan lebar .ps-tabel dibatasi ke >=768px
+  Rugi:      data hilang dari layar. Di ponsel halaman ini praktis kosong
+```
+
+Pelajarannya bukan "alat ukurnya kurang": ketujuh angka memang tidak dirancang
+menjawab "apakah kolomnya proporsional". Yang kurang membuka PNG-nya. Sejak
+putaran ini probe lebar kolom disimpan di scratchpad dan dipakai untuk tiap
+tabel baru.
+
+### Terukur
+
+Tiga uji penjaga baru di `OrchaDashboardTest` (lebar persen 100%, min-width
+bertingkat menurun TEGAS, aturan tabel dibatasi >=768px) ditambah satu untuk
+warna lencana yang dibagi dua bentuk. Mutasi **12 dari 12 merah** — dua di
+antaranya HIJAU pada putaran pertama dan penjaganya diperbaiki:
+
+1. `rsort()` lalu dibandingkan LOLOS untuk tiga angka yang sama, padahal tiga
+   angka yang sama persis keadaan yang merusak. Diganti perbandingan tegas.
+2. Tidak ada yang menuntut `.ps-keperluan` ikut diwarnai, jadi menyalin daftar
+   warnanya ke satu layar tidak menghasilkan galat — dan uji lama "tiap
+   keperluan punya warnanya sendiri" tetap hijau karena ia hanya membaca
+   bentuk yang lama.
+
+Tangkapan `menu-calon` diperkaya jadi tiga baris (panjang/pendek, dibaca/belum,
+dengan dan tanpa email) dan kini mengukur ISI daftarnya, bukan bilah tabnya
+saja. Tujuh angka nol di 390/768/1280 tanpa `TIDAK SAH`; kolom terukur
+141/194/132/150/114/150 di 1280 dengan `gulung: false` dan `potong: []`, dan
+681px tiga kolom di 768 juga tanpa gulung. Tiga PNG dibuka dan dilihat.
+`pint` 1097 berkas lulus; suite lemon **4668 lulus**, merah tetap 7 `Auth\*`.
+
+### Masih terbuka
+
+- **Halaman DETAIL pesan belum ikut dipindahkan.** `pesan/detail.blade.php`
+  masih kartu Bootstrap dengan `partials/kepala`, jadi menekan tombol mata
+  memindahkan admin dari bahasa rupa dsb-* ke bahasa yang lama. Tidak
+  dikerjakan sekarang karena yang diminta layar daftarnya, dan satu putaran QA
+  per fitur.
+- Sisa 12 layar Orcha lain yang masih `partials/kepala` (armada, blog,
+  daftar-tunggu, etalase, keuntungan, pelanggan, promo, rujukan, dan
+  bagian-pemeriksaan).
+- `OrchaBersihkanCariTest > "tombol di bilah saringan sama lebarnya"` DICURIGAI
+  lolos hampa: ia memotong berkas pada kata `orcha-gulung`, dan Pendaftaran
+  Trip tidak lagi memuat kata itu — `strpos` memulangkan false, `substr($isi,
+  0, false)` memulangkan string kosong, dan tidak ada satu pun yang diperiksa.
+  Belum diperbaiki di putaran ini karena bukan bagian dari yang diminta;
+  dicatat supaya tidak terus hijau tanpa arti.

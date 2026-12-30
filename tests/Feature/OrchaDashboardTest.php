@@ -3133,16 +3133,22 @@ test('pesan kontak ditampilkan sebagai tabel, bukan kartu', function () {
         ->html());
 
     expect($isi)
-        ->toContain('orcha-tabel-pesan')
+        // Bahasa rupa dasbor, SAMA dengan Pendaftaran Trip — bukan tabel
+        // Bootstrap yang kebetulan juga berupa tabel. Permintaan pemilik
+        // proyek 30 Des 2026: "seragam dengan pendaftaran trip".
+        ->toContain('dsb-tabel ps-tabel')
         ->toContain('<thead>')
         // Judul kolomnya lengkap dan urut, seperti daftar Orcha yang lain
         ->toContain('Keadaan')
         ->toContain('Pengirim')
         ->toContain('Keperluan')
-        ->toContain('Isi Pesan')
+        ->toContain('Isi pesan')
         ->toContain('Masuk')
         // Kartu lamanya benar-benar ditinggalkan, bukan dibungkus tabel
-        ->not->toContain('orcha-pesan-kartu');
+        ->not->toContain('orcha-pesan-kartu')
+        // Dan kartu Bootstrap-nya juga: kerangka lama yang tertinggal membuat
+        // dua bahasa rupa hidup berdampingan di satu halaman.
+        ->not->toContain('card border-0 shadow-sm rounded-4');
 });
 
 test('baris yang belum dibaca dibedakan dari yang sudah', function () {
@@ -3156,9 +3162,11 @@ test('baris yang belum dibaca dibedakan dari yang sudah', function () {
         ->html());
 
     expect($isi)
-        // Penanda pada barisnya sendiri: garis tepi dan latar dipasang lewat kelas ini
-        ->toContain('orcha-baris-pesan belum')
-        ->toContain('orcha-baris-pesan sudah')
+        // Penanda pada barisnya sendiri: latar lewat .ps-baris.belum, dan pita
+        // tepi kiri lewat .is-tanda — aturan BERSAMA milik bahasa rupa dasbor,
+        // yang dipakai daftar lain untuk hal yang sama persis.
+        ->toContain('ps-baris belum is-tanda')
+        ->toContain('ps-baris sudah')
         // Dan penanda yang bisa DIBACA, bukan hanya dilihat warnanya
         ->toContain('Belum dibaca')
         ->toContain('Dibaca');
@@ -3267,16 +3275,28 @@ test('penyaring baca sebesar kotak cari dan pemilih keperluan di sebelahnya', fu
      | bawaan Bootstrap, dengan sudut jauh lebih bulat — terbaca seperti benda
      | lain yang kebetulan sebaris.
      */
-    preg_match('/\.orcha-saring-baca \{(.*?)\}/s', $isi, $kotak);
-    preg_match('/\.orcha-saring-baca > button \{(.*?)\}/s', $isi, $tombol);
+    /*
+     | Angkanya BERUBAH 30 Des 2026 bersama pindahnya layar ini ke bahasa rupa
+     | dasbor: .dsb-isian tingginya 40px dan sudutnya 10px, bukan 38px/4px
+     | milik .form-control Bootstrap. Yang dijaga tetap hal yang sama —
+     | penyaring ini seukuran tetangganya — hanya ukurannya yang mengikuti
+     | deret yang baru.
+     */
+    preg_match('/\.ps-saring-baca \{(.*?)\}/s', $isi, $kotak);
 
-    expect($kotak[1])->toContain('height: 38px')
-        ->and($kotak[1])->toContain('border-radius: 4px')
-        // Tinggi tombol dalamnya tidak boleh mendorong kotaknya melewati 38px
-        ->and($kotak[1])->toContain('padding: 3px')
-        // Sehuruf dengan pemilih keperluan; beda ukuran huruf membuat kotaknya
-        // tetap terlihat lebih kecil walau tingginya sudah sama
-        ->and($tombol[1])->toContain('font-size: 1rem');
+    expect($kotak[1] ?? '')->toContain('height: 40px')
+        ->toContain('border-radius: 11px')
+        // Tinggi tombol dalamnya tidak boleh mendorong kotaknya melewati 40px
+        ->toContain('padding: 3px');
+
+    // Tetangganya benar-benar setinggi itu, bukan diasumsikan: angka yang
+    // disalin dari ingatan adalah angka yang diam-diam jadi usang.
+    $gaya = file_get_contents(resource_path('views/livewire/pages/admin/partials/dasbor-gaya.blade.php'));
+
+    preg_match('/\.dsb-isian \{(.*?)\}/s', $gaya, $isian);
+
+    expect($isian[1] ?? '')->toContain('min-height: 40px')
+        ->toContain('border-radius: 11px');
 });
 
 test('balasan wa mengikuti keperluannya, bukan satu kalimat untuk semua', function () {
@@ -3390,16 +3410,148 @@ test('penomoran halaman pesan duduk di dalam kartu tabelnya, seperti daftar orch
      | pembatalan dan bukti pembayaran sudah memasukkannya ke dalam kartu.
      |
      | Yang dituntut susunannya, bukan sekadar keberadaannya: tabel, penutup
-     | pembungkus gulung, penomoran, baru dua penutup kartu.
+     | pembungkus gulung, lalu penomoran DI DALAM sebuah .dsb-kartu-isi —
+     | bentuk yang sama persis dengan kaki daftar Pendaftaran Trip, yang
+     | membawa jarak dari tepi kartu bersamanya. Penomoran yang ditempel
+     | langsung tanpa pembungkus itu menempel ke garis tabel.
      */
     expect($isi)->toMatch(
         '#</table>\s*</div>\s*(\{\{--.*?--\}\}\s*)?'
-        .'@include\([^)]*partials\.paginasi[^)]*\)\s*</div>\s*</div>#s'
+        .'<div class="dsb-kartu-isi [^"]*">\s*'
+        .'@include\([^)]*partials\.paginasi[^)]*\)\s*</div>#s'
     );
 
-    // Tabelnya diberi jarak dari tepi kartu, sebentuk dengan daftar pembatalan
-    expect($isi)->toContain('<div class="orcha-gulung">')
+    // Pembungkus gulungnya milik bahasa rupa dasbor, bukan .orcha-gulung yang
+    // lama — satu-satunya tempat gulung mendatar dibolehkan, dan aturannya
+    // hidup di dasbor-gaya bersama tabel yang dibungkusnya.
+    expect($isi)->toContain('<div class="dsb-tabel-bungkus">')
+        ->not->toContain('orcha-gulung')
         ->not->toContain('card-body p-0');
+});
+
+test('lebar kolom kotak masuk persen semua, jumlahnya seratus', function () {
+    $isi = file_get_contents(resource_path('views/livewire/pages/admin/orcha/pesan/index.blade.php'));
+
+    /*
+     | Lahir dari cacat nyata, 30 Des 2026, dan ketujuh angka alat ukur
+     | melaporkan BERSIH untuknya.
+     |
+     | Lebarnya sempat dicampur: 11rem + 12rem + 8,5rem + 9,5rem dipatok,
+     | pengirim 22%, dan "Isi pesan" dibiarkan `auto`. Di kartu selebar 880px
+     | yang tersisa untuk isi pesan TERUKUR 30px — judul kolomnya tergambar
+     | menimpa "MASUK", dan cuplikan pesannya tinggal satu huruf. Yang
+     | mustahil ketahuan dari kode: angkanya baru salah setelah dijumlahkan
+     | pada lebar kartu tertentu.
+     */
+    preg_match_all('/\.ps-tabel thead th:nth-child\(\d\) \{ width: ([^;]+); \}/', $isi, $cocok);
+
+    expect($cocok[1])->toHaveCount(6, 'keenam kolom harus dipatok lebarnya, tidak ada yang auto');
+
+    foreach ($cocok[1] as $lebar) {
+        expect($lebar)->toEndWith('%', "lebar kolom '{$lebar}' bukan persen");
+    }
+
+    $jumlah = array_sum(array_map(fn ($l) => (float) rtrim($l, '%'), $cocok[1]));
+
+    expect($jumlah)->toBe(100.0, 'jumlah lebar kolom '.$jumlah.'%, bukan 100%');
+});
+
+test('lebar minimum tabel kotak masuk menyusut bersama kolom yang disembunyikan', function () {
+    $isi = file_get_contents(resource_path('views/livewire/pages/admin/orcha/pesan/index.blade.php'));
+
+    /*
+     | Juga cacat nyata, dan juga lolos dari ketujuh angka: yang menggulung
+     | mendatar PEMBUNGKUS tabelnya, bukan halamannya, jadi gulirMendatar
+     | tetap nol.
+     |
+     | .dsb-tabel menyembunyikan .k-lebar di bawah 1200px dan .k-sedang di
+     | bawah 992px — enam kolom jadi lima, lalu tiga. Dengan satu min-width
+     | 870px untuk ketiganya, tabel tiga kolom di layar 768 (isi kartu
+     | terukur 681px) tetap dipaksa 870px dan kolom AKSI terdorong keluar
+     | layar. Aksi itu satu-satunya jalan membuka pesannya.
+     */
+    foreach (['min-width: 1200px', 'min-width: 992px', 'min-width: 768px'] as $ambang) {
+        expect($isi)->toContain($ambang);
+    }
+
+    preg_match_all('/\.ps-tabel \{ min-width: (\d+)px; \}/', $isi, $cocok);
+
+    $lebar = array_map('intval', $cocok[1]);
+
+    expect($lebar)->toHaveCount(3, 'harus ada tiga tingkat lebar minimum');
+
+    /*
+     | MENURUN TEGAS, bukan "tidak menaik".
+     |
+     | Versi pertama uji ini memakai rsort() dan membandingkannya — dan tiga
+     | angka yang SAMA lolos dari situ, padahal tiga angka yang sama persis
+     | keadaan yang merusaknya: satu min-width untuk tiga jumlah kolom. Mutasi
+     | yang menyeragamkan ketiganya jadi 870px tetap hijau.
+     */
+    foreach ([[0, 1], [1, 2]] as [$a, $b]) {
+        expect($lebar[$a])->toBeGreaterThan(
+            $lebar[$b],
+            "tingkat ke-{$a} ({$lebar[$a]}px) tidak lebih lebar daripada tingkat ke-{$b} ({$lebar[$b]}px)"
+        );
+    }
+});
+
+test('warna keperluan dibagi dua bentuk lencana, bukan disalin', function () {
+    /*
+     | Kotak masuk pindah ke bahasa rupa dasbor 30 Des 2026 dan lencananya
+     | jadi .dsb-lencana; halaman detail pesan masih .orcha-lencana-keperluan.
+     | Bentuknya boleh berbeda — WARNANYA tidak, karena admin berpindah dari
+     | daftar ke detail dalam satu tarikan, dan warna yang berganti di tengah
+     | jalan membuatnya mengira keperluannya ikut berganti.
+     |
+     | Yang dijaga: satu aturan melayani KEDUA bentuk. Tanpa ini, menyalin
+     | daftar warnanya ke salah satu layar tidak menghasilkan galat apa pun —
+     | dan uji "tiap keperluan punya warnanya sendiri" di atas tetap hijau
+     | karena ia hanya membaca bentuk yang lama.
+     */
+    $isi = file_get_contents(resource_path('views/livewire/pages/admin/orcha/partials/gaya.blade.php'));
+
+    foreach (['open_trip', 'private_trip', 'study_tour', 'sewa_kendaraan', 'kerja_sama', 'lainnya'] as $kode) {
+        $pola = '/\.orcha-lencana-keperluan\[data-keperluan="'.$kode.'"\],\s*'
+            .'\.ps-keperluan\[data-keperluan="'.$kode.'"\]\s*\{/';
+
+        expect($isi)->toMatch($pola,
+            "warna keperluan '{$kode}' tidak dibagi ke lencana kotak masuk");
+    }
+
+    // Dan layarnya memang memasang penandanya — aturan yang tidak pernah
+    // tersentuh markah mana pun sama saja dengan tidak ada.
+    $layar = file_get_contents(resource_path('views/livewire/pages/admin/orcha/pesan/index.blade.php'));
+
+    expect($layar)->toContain('class="dsb-lencana ps-keperluan" data-keperluan=');
+});
+
+test('aturan tabel kotak masuk tidak menimpa bentuk kartu di ponsel', function () {
+    $isi = file_get_contents(resource_path('views/livewire/pages/admin/orcha/pesan/index.blade.php'));
+
+    /*
+     | .dsb-tabel melepas min-width-nya sendiri di bawah 768px karena di sana
+     | barisnya berhenti jadi baris tabel dan menjadi kartu bertumpuk.
+     | .ps-tabel punya kekhususan yang SAMA dan ditulis belakangan, jadi ia
+     | menang — dan sempat memaksa tabelnya 870px di layar 390px. Yang
+     | tergambar cuma deretan judul KEADAAN/PENGIRIM/KEPERLUAN tanpa satu pun
+     | nilainya, dan ketujuh angka melaporkan BERSIH.
+     |
+     | Yang dijaga: tiap aturan yang mematok lebar .ps-tabel duduk di dalam
+     | @media yang punya batas bawah >= 768px.
+     */
+    preg_match_all(
+        '/@media ([^{]*)\{\s*(?:\/\*.*?\*\/\s*)?\.ps-tabel \{[^}]*(?:min-width|table-layout)[^}]*\}/s',
+        $isi,
+        $cocok
+    );
+
+    expect($cocok[1])->not->toBeEmpty('aturan lebar .ps-tabel tidak ketemu di dalam @media mana pun');
+
+    foreach ($cocok[1] as $syarat) {
+        expect($syarat)->toMatch('/min-width:\s*(76[89]|7[7-9]\d|[89]\d{2}|1\d{3})px/',
+            "aturan .ps-tabel di '@media {$syarat}' berlaku juga di bawah 768px");
+    }
 });
 
 test('kotak masuk yang muat satu halaman tidak menumbuhkan tombol halaman', function () {
