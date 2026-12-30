@@ -2131,62 +2131,75 @@ test('detail pesan menunjukkan pesanan pengirim dan riwayat pesannya', function 
         ->assertSee('jadwal open trip')
         ->assertSee('OT-1508-A7K3')
         ->assertSee('DP Masuk')
-        ->assertSee('Pesan Lain dari Pengirim Ini')
+        ->assertSee('Pesan Lain')
         ->assertSee('Balas via WA');
 });
 
-test('detail pesan dibagi jadi bagian, sebentuk dengan lembar serah terima', function () {
+test('detail pesan dibagi jadi kartu, sebentuk dengan Detail Pendaftaran', function () {
     Http::fake(['*/pesan/4' => Http::response(balasanPesan())]);
 
     /*
-     | Sebelumnya dua kolom dengan judul kecil bergaya sendiri: kolom kanan
-     | memanjang jauh melewati isi pesannya begitu pengirimnya sudah delapan
-     | kali memesan, dan halamannya berat sebelah tanpa satu pun keterangan
-     | tambahan. Sekarang bagian bertumpuk selebar halaman, memakai kepala
-     | bagian yang sama dengan lembar serah terima dan detail pembatalan.
+     | Riwayatnya dua langkah. Mula-mula dua kolom dengan judul kecil bergaya
+     | sendiri: kolom kanan memanjang jauh melewati isi pesannya begitu
+     | pengirimnya sudah delapan kali memesan. Lalu bagian bertumpuk bergaya
+     | .orcha-bagian-*, yang membetulkan itu tetapi meninggalkan layar ini
+     | sebagai kartu Bootstrap di bawah menu yang sudah ber-dsb.
+     |
+     | Sejak 31 Des 2026 keempatnya kartu .dsb-kartu dengan kepala berikon,
+     | sama dengan Detail Pendaftaran — admin berpindah dari daftar ke detail
+     | dalam satu tarikan, dan rupa yang berganti di tengah jalan terbaca
+     | sebagai pindah aplikasi.
      */
     $isi = tanpaGaya($this->actingAs(adminOrcha())
         ->get('/admin/orcha/pesan/4')->assertOk()->getContent());
 
     expect($isi)
-        ->toContain('orcha-bagian-kepala')
-        ->toContain('orcha-bagian-nomor')
-        // Keempat bagiannya bernama, berurutan seperti yang dibaca admin
+        ->toContain('<div class="dsb-kartu-kepala">')
+        ->toContain('<h2 class="dsb-kartu-judul">')
+        // Keempat kartunya bernama, berurutan seperti yang dibaca admin
         ->toContain('Isi Pesan')
         ->toContain('Pengirim')
         ->toContain('Pesanan Pengirim')
-        ->toContain('Pesan Lain dari Pengirim Ini')
-        // Keterangan kontak berkotak, sama dengan medan di lembar serah terima
-        ->toContain('orcha-medan')
-        // Kolom lamanya benar-benar ditinggalkan
-        ->not->toContain('col-12 col-lg-7');
+        ->toContain('Pesan Lain')
+        // Keterangan kontak berupa daftar label–nilai dasbor
+        ->toContain('dsb-data-label')
+        ->toContain('dsb-data-nilai')
+        // Kerangka lamanya benar-benar ditinggalkan, keduanya
+        ->not->toContain('col-12 col-lg-7')
+        ->not->toContain('<div class="orcha-bagian-kepala">');
 });
 
-test('tiga perbuatan di detail pesan punya kartunya sendiri, seukuran satu sama lain', function () {
+test('perbuatan di detail pesan berdiri di bilah bersama, seukuran satu sama lain', function () {
     Http::fake(['*/pesan/4' => Http::response(balasanPesan())]);
 
     /*
      | Menandai dibaca, menyalin balasan, dan membuka WhatsApp bukan keterangan
      | melainkan perbuatan. Berdesakan di pojok kanan nama pengirim, ketiganya
-     | terbaca sebagai hiasan judul. Tingginya 34px lewat .orcha-aksi-sewa —
-     | sama dengan kartu Tindakan di detail sewa dan detail pembatalan.
+     | terbaca sebagai hiasan judul.
+     |
+     | Sejak 31 Des 2026 wadahnya .orcha-bilah — bilah yang sama dengan Detail
+     | Pendaftaran dan Detail Sewa, beserta aturan "empat sebaris / dua-dua"
+     | yang ambangnya sudah DIUKUR di partials/gaya. Satu layar yang menulis
+     | lebar tombolnya sendiri berarti satu layar lagi yang harus diukur ulang
+     | tiap kali tombolnya bertambah.
      */
     $isi = tanpaGaya($this->actingAs(adminOrcha())
         ->get('/admin/orcha/pesan/4')->assertOk()->getContent());
 
     expect($isi)
-        ->toContain('orcha-kartu-tindakan')
+        ->toContain('orcha-bilah ps-bilah')
+        ->toContain('Kotak masuk')
         ->toContain('Tandai Dibaca')
         ->toContain('Salin Balasan')
         ->toContain('Balas via WA')
-        // Ketiganya seukuran
-        ->and(substr_count($isi, 'orcha-aksi-sewa'))->toBe(3);
+        // Keempatnya .dsb-tombol, jadi tingginya satu — 44px dari dasbor-gaya
+        ->and(substr_count($isi, 'class="dsb-tombol'))->toBe(4);
 
     // Pita emas di tepi kiri selama masih ada yang harus dikerjakan
-    expect($isi)->toContain('orcha-kartu-tindakan ada');
+    expect($isi)->toContain('ps-bilah ada');
 });
 
-test('pesan yang sudah dibaca tidak lagi memasang pita emas di kartu tindakan', function () {
+test('pesan yang sudah dibaca tidak lagi memasang pita emas di bilah', function () {
     Http::fake(['*/pesan/4' => Http::response(balasanPesan([
         'sudah_dibaca' => true, 'dibaca_pada' => '2026-08-16T11:00:00+07:00',
     ]))]);
@@ -2194,9 +2207,9 @@ test('pesan yang sudah dibaca tidak lagi memasang pita emas di kartu tindakan', 
     $isi = tanpaGaya($this->actingAs(adminOrcha())
         ->get('/admin/orcha/pesan/4')->assertOk()->getContent());
 
-    // Tinggal dua perbuatan: menandai dibaca sudah tidak berlaku
-    expect($isi)->not->toContain('orcha-kartu-tindakan ada')
-        ->and(substr_count($isi, 'orcha-aksi-sewa'))->toBe(2);
+    // Tinggal tiga tombol: menandai dibaca sudah tidak berlaku
+    expect($isi)->not->toContain('ps-bilah ada')
+        ->and(substr_count($isi, 'class="dsb-tombol'))->toBe(3);
 });
 
 test('pengirim yang belum pernah memesan disebut apa adanya', function () {
@@ -2210,7 +2223,11 @@ test('pengirim yang belum pernah memesan disebut apa adanya', function () {
         ->get('/admin/orcha/pesan/4')
         ->assertOk()
         ->assertSee('Belum pernah memesan')
-        ->assertDontSee('Pesan Lain dari Pengirim Ini');
+        // Kartu Pesan Lain TETAP tergambar, dengan keadaan kosongnya sendiri.
+        // Dulu ia hilang sama sekali dan meninggalkan kartu Pesanan sendirian
+        // selebar setengah rak — petak kosong selebar enam kolom.
+        ->assertSee('Pesan Lain')
+        ->assertSee('Baru pertama kali menulis');
 });
 
 test('pesan yang sudah dibaca tidak menawarkan tombol tandai dibaca', function () {
@@ -3237,7 +3254,7 @@ test('tiap keperluan punya warnanya sendiri, bukan satu warna untuk semua', func
         'open_trip' => null, 'private_trip' => null, 'study_tour' => null,
         'sewa_kendaraan' => null, 'kerja_sama' => null, 'lainnya' => null,
     ]) as $kode => $abaikan) {
-        $pola = '/\.orcha-lencana-keperluan\[data-keperluan="'.preg_quote($kode, '/').'"\][^{]*\{([^}]*)\}/';
+        $pola = '/\.ps-keperluan\[data-keperluan="'.preg_quote($kode, '/').'"\][^{]*\{([^}]*)\}/';
 
         expect($isi)->toMatch($pola);
 
@@ -3496,34 +3513,45 @@ test('lebar minimum tabel kotak masuk menyusut bersama kolom yang disembunyikan'
     }
 });
 
-test('warna keperluan dibagi dua bentuk lencana, bukan disalin', function () {
+test('warna keperluan dibagi dua layar, bukan disalin', function () {
     /*
-     | Kotak masuk pindah ke bahasa rupa dasbor 30 Des 2026 dan lencananya
-     | jadi .dsb-lencana; halaman detail pesan masih .orcha-lencana-keperluan.
-     | Bentuknya boleh berbeda — WARNANYA tidak, karena admin berpindah dari
-     | daftar ke detail dalam satu tarikan, dan warna yang berganti di tengah
-     | jalan membuatnya mengira keperluannya ikut berganti.
+     | Kotak masuk pindah ke bahasa rupa dasbor 30 Des 2026, halaman detailnya
+     | menyusul 31 Des. Keduanya kini memakai .ps-keperluan dari SATU daftar
+     | warna di partials/gaya — admin berpindah dari daftar ke detail dalam
+     | satu tarikan, dan warna yang berganti di tengah jalan membuatnya
+     | mengira keperluannya ikut berganti.
      |
-     | Yang dijaga: satu aturan melayani KEDUA bentuk. Tanpa ini, menyalin
-     | daftar warnanya ke salah satu layar tidak menghasilkan galat apa pun —
-     | dan uji "tiap keperluan punya warnanya sendiri" di atas tetap hijau
-     | karena ia hanya membaca bentuk yang lama.
+     | Yang dijaga: KEDUA layar benar-benar memasang penandanya. Aturan warna
+     | yang tidak pernah tersentuh satu pun markah sama saja dengan tidak ada,
+     | dan layar yang menuliskan warnanya sendiri tidak menghasilkan galat apa
+     | pun — uji "tiap keperluan punya warnanya sendiri" di atas tetap hijau
+     | karena ia hanya membaca lembar gaya bersamanya.
      */
-    $isi = file_get_contents(resource_path('views/livewire/pages/admin/orcha/partials/gaya.blade.php'));
+    foreach (['pesan/index.blade.php', 'pesan/detail.blade.php'] as $berkas) {
+        $layar = file_get_contents(resource_path('views/livewire/pages/admin/orcha/'.$berkas));
 
-    foreach (['open_trip', 'private_trip', 'study_tour', 'sewa_kendaraan', 'kerja_sama', 'lainnya'] as $kode) {
-        $pola = '/\.orcha-lencana-keperluan\[data-keperluan="'.$kode.'"\],\s*'
-            .'\.ps-keperluan\[data-keperluan="'.$kode.'"\]\s*\{/';
+        /*
+         | assertStringContainsString, BUKAN expect()->toContain($jarum, $pesan):
+         | toContain menerima BANYAK jarum, jadi pesannya ikut dicari sebagai
+         | jarum kedua. Yang positif karenanya merah selamanya, dan yang
+         | ->not jadi lolos hampa — "tidak memuat pesan galatnya" selalu
+         | benar. Sudah dua kali menggigit di repo ini.
+         */
+        $this->assertStringContainsString(
+            'class="dsb-lencana ps-keperluan" data-keperluan=', $layar,
+            "layar {$berkas} tidak memasang penanda keperluan bersama"
+        );
 
-        expect($isi)->toMatch($pola,
-            "warna keperluan '{$kode}' tidak dibagi ke lencana kotak masuk");
+        // Dan ia tidak diam-diam menuliskan warnanya sendiri.
+        $gaya = \Illuminate\Support\Str::between($layar, '<style>', '</style>');
+        // Jarumnya PEMILIH "[data-keperluan=", bukan kata telanjang: kedua
+        // lembar gaya menyebut kata itu di dalam komentarnya sendiri, dan
+        // jarum telanjang merah selamanya tanpa ada warna yang disalin.
+        $this->assertStringNotContainsString(
+            '[data-keperluan=', $gaya,
+            "layar {$berkas} menyalin daftar warna keperluan ke lembar gayanya sendiri"
+        );
     }
-
-    // Dan layarnya memang memasang penandanya — aturan yang tidak pernah
-    // tersentuh markah mana pun sama saja dengan tidak ada.
-    $layar = file_get_contents(resource_path('views/livewire/pages/admin/orcha/pesan/index.blade.php'));
-
-    expect($layar)->toContain('class="dsb-lencana ps-keperluan" data-keperluan=');
 });
 
 test('aturan tabel kotak masuk tidak menimpa bentuk kartu di ponsel', function () {

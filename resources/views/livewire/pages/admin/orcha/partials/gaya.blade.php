@@ -5179,53 +5179,29 @@
 
        Sengaja dijauhkan dari biru penanda "belum dibaca": biru di layar ini
        sudah dipakai untuk keadaan baca, bukan untuk kategori. */
-    .orcha-lencana-keperluan,
-    .orcha-status-pesan {
-        display: inline-flex;
-        align-items: center;
-        gap: .3rem;
-        font-size: .72rem;
-        font-weight: 700;
-        border-radius: 99px;
-        padding: .22rem .6rem;
-        border: 1px solid transparent;
-        white-space: nowrap;
-    }
+    /* BENTUKNYA tidak lagi di sini: kedua layar yang memakai lencana ini —
+       kotak masuk sejak 30 Des 2026, halaman detailnya sejak 31 Des — kini
+       memakai .dsb-lencana, yang sudah menentukan tinggi, radius, dan jarak
+       ikonnya. Blok bentuk yang lama beserta kelas lamanya DIHAPUS, bukan
+       dibiarkan sebagai cadangan: pemilih yang tidak lagi tersentuh satu pun
+       markah membuat pembaca berikutnya mengira masih ada layar yang
+       memakainya, dan menambahkan .ps-keperluan ke dalamnya justru akan
+       MENIMPA ukuran .dsb-lencana di kedua layar sekaligus.
 
-    .orcha-lencana-keperluan i,
-    .orcha-status-pesan i { display: flex; align-items: center; line-height: 1; font-size: .95em; }
-
-    .orcha-lencana-keperluan { background: #f4f8fb; border-color: #dbe7f0; color: #46617c; }
-
-    /* Dua bentuk, SATU daftar warna.
-
-       Kotak masuk pindah ke bahasa rupa dasbor 30 Des 2026 dan lencananya
-       sekarang .dsb-lencana; halaman detail pesan masih .orcha-lencana-keperluan.
-       Bentuknya boleh berbeda — yang tidak boleh warnanya, karena admin
-       berpindah dari daftar ke detail dalam satu tarikan dan warna yang
-       berganti di tengah jalan membuatnya mengira keperluannya ikut berganti.
-       Karena itu yang dibagi aturan di bawah ini, bukan disalin. */
+       Yang tinggal di sini cuma warnanya, dan itu memang yang harus dibagi. */
     .ps-keperluan { border: 1px solid transparent; }
 
-    .orcha-lencana-keperluan[data-keperluan="open_trip"],
     .ps-keperluan[data-keperluan="open_trip"]      { background: #e6f6f4; border-color: #bfe3dd; color: #0f6b60; }
-    .orcha-lencana-keperluan[data-keperluan="private_trip"],
     .ps-keperluan[data-keperluan="private_trip"]   { background: #f2edfd; border-color: #ddd0fa; color: #5b3fc4; }
-    .orcha-lencana-keperluan[data-keperluan="study_tour"],
     .ps-keperluan[data-keperluan="study_tour"]     { background: #fff2e2; border-color: #f5d9b2; color: #8a5209; }
-    .orcha-lencana-keperluan[data-keperluan="sewa_kendaraan"],
     .ps-keperluan[data-keperluan="sewa_kendaraan"] { background: #eaeffb; border-color: #ccd8f5; color: #2a3f8f; }
-    .orcha-lencana-keperluan[data-keperluan="kerja_sama"],
     .ps-keperluan[data-keperluan="kerja_sama"]     { background: #fdecef; border-color: #f7ccd4; color: #9b2547; }
-    .orcha-lencana-keperluan[data-keperluan="lainnya"],
     .ps-keperluan[data-keperluan="lainnya"]        { background: #f1f4f7; border-color: #dde4ea; color: #5b7186; }
 
-    /* Yang belum dibaca dibuat PEKAT, satu-satunya lencana berlatar penuh di
-       barisnya. Lencana keperluan di sebelahnya semuanya pucat, jadi mata
-       menemukan keadaan bacanya lebih dulu — bukan tenggelam di antara enam
-       warna kategori. */
-    .orcha-status-pesan[data-baca="belum"] { background: var(--orc-primer); border-color: var(--orc-primer); color: #fff; }
-    .orcha-status-pesan[data-baca="sudah"] { background: #f1f4f7; border-color: #dde4ea; color: #5b7186; }
+    /* Keadaan baca tidak lagi punya lencananya sendiri: kedua layar memakai
+       .dsb-lencana is-biru (belum) dan is-hijau (sudah dibaca), kosakata
+       warna yang sama dengan seluruh menu. Aturan lamanya ikut dihapus
+       bersama kelasnya. */
 
 
     /* ============ TOMBOL UTAMA FORMULIR ============

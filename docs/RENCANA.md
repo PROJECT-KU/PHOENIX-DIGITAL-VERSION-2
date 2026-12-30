@@ -8656,11 +8656,9 @@ saja. Tujuh angka nol di 390/768/1280 tanpa `TIDAK SAH`; kolom terukur
 
 ### Masih terbuka
 
-- **Halaman DETAIL pesan belum ikut dipindahkan.** `pesan/detail.blade.php`
-  masih kartu Bootstrap dengan `partials/kepala`, jadi menekan tombol mata
-  memindahkan admin dari bahasa rupa dsb-* ke bahasa yang lama. Tidak
-  dikerjakan sekarang karena yang diminta layar daftarnya, dan satu putaran QA
-  per fitur.
+- ~~**Halaman DETAIL pesan belum ikut dipindahkan.**~~ Dikerjakan 31 Des 2026
+  atas permintaan "ya lanjutkan ke halaman detail pesan" — lihat bagian di
+  bawah.
 - Sisa 12 layar Orcha lain yang masih `partials/kepala` (armada, blog,
   daftar-tunggu, etalase, keuntungan, pelanggan, promo, rujukan, dan
   bagian-pemeriksaan).
@@ -8670,3 +8668,84 @@ saja. Tujuh angka nol di 390/768/1280 tanpa `TIDAK SAH`; kolom terukur
   0, false)` memulangkan string kosong, dan tidak ada satu pun yang diperiksa.
   Belum diperbaiki di putaran ini karena bukan bagian dari yang diminta;
   dicatat supaya tidak terus hijau tanpa arti.
+
+
+## Detail Pesan Kontak ikut dipindahkan ke dsb-* — SELESAI 31 Des 2026
+
+Lanjutan permintaan sebelumnya ("ya lanjutkan ke halaman detail pesan").
+`pesan/detail.blade.php` ditulis ulang: `dsb-hero` untuk kepala, `.orcha-bilah`
+bersama untuk empat tombolnya, `dsb-rak` + `dsb-kartu k-8/k-4` untuk Isi Pesan
+& Pengirim, dan `dsb-kartu k-6` berpasangan untuk Pesanan Pengirim & Pesan
+Lain. Keadaan kosong memakai `dsb-kosong`, pita galat memakai `galat-dsb`.
+Perbuatannya tidak disentuh: `tandaiDibaca`, `pesanWa()`, `tautanWa()`,
+`data-wa-pesan`, dan `partials/salin-wa` tetap apa adanya.
+
+Yang SENGAJA tidak dibangun: bilah tab Calon Pelanggan tidak dibawa ke halaman
+detail (detail pendaftaran juga tidak punya), dan tidak ada satu pun perubahan
+di sisi Orcha.
+
+### Empat cacat yang ditemukan sendiri sesudah selesai — tiga tidak terlihat dari tujuh angka
+
+1. **`wire:loading` tidak pernah tersembunyi.** Livewire menyembunyikannya
+   lewat `[wire\:loading][wire\:loading] { display: none }` yang disuntik di
+   kepala halaman — kekhususan 0,2,0. `.ps-rinci .ps-tombol-isi { display:
+   inline-flex }` juga 0,2,0 dan ditulis belakangan, jadi MENANG: tombolnya
+   berbunyi "Tandai Dibaca ⟳ Menyimpan…" sekaligus, selamanya, di produksi.
+   Tujuh angkanya tetap nol. Ketahuan dari PNG-nya. Kelas tata letaknya
+   dipindah ke anak, dan penjaganya UMUM: ia mengumpulkan kelas mana saja yang
+   diberi `display` oleh lembar gaya layar ini lalu menuntut tak satu pun
+   menempel pada simpul ber-`wire:loading`.
+2. **Petak putih di bawah baris terakhir.** Kartu berdampingan direntangkan
+   sama tinggi, dan daftar yang barisnya lebih sedikit menyisakan ±120px putih
+   di kartu Pesan Lain (terukur di 1280), ±100px di kartu Pengirim. Barisnya
+   dibuat ikut memanjang (`flex: 1 1 auto`), jadi tinggi kartu habis terpakai.
+3. **Titik pemisah "·" mendarat sendirian di satu baris** di 390px, di antara
+   nama paket dan tanggal mulainya. Dijadikan `::before` milik butir
+   berikutnya, ia cuma berpindah jadi titik yang MENGAWALI baris — salah
+   dengan cara yang sama. Lebar mana yang membungkus tidak bisa ditebak
+   (kartunya ±430px di 1280, ±300px di 390), jadi yang diperbaiki bentuknya:
+   dua keterangan, dua baris, tanpa pemisah, di lebar berapa pun.
+4. **Kartu Pesan Lain dulu di balik `@if ($lain)`** dan hilang sama sekali
+   untuk pengirim yang baru pertama menulis — meninggalkan kartu Pesanan
+   sendirian selebar setengah rak. Sekarang ia selalu tergambar dengan
+   keadaan kosong "Baru pertama kali menulis", yang juga keterangan berguna.
+
+### Yang dijalankan
+
+`tests/Feature/OrchaPesanRinciTest.php` BARU, 11 uji — layar ini sebelumnya
+tidak punya satu pun. Mutasi **14 dari 14 merah**, dua di antaranya hijau pada
+putaran pertama:
+
+1. Mutasi "kartu Pesan Lain hilang saat kosong" cuma menambah kelas tanpa
+   menyembunyikan apa pun — mutasi yang setara tidak membuktikan apa-apa.
+   Diganti mutasi yang benar-benar membungkus kartunya dengan `@if ($lain)`.
+2. Jarum `'<div class="dsb-daftar">'` apa adanya LOLOS saat daftar pesanan
+   dibalikkan jadi `row g-3`, karena kartu Pesan Lain di sebelahnya masih
+   daftar baris. Penjaganya diganti dua kueri XPath yang masing-masing
+   menuntut ISI daftarnya.
+
+Lima uji lama di `OrchaDashboardTest` ikut dibetulkan — empat MERAH karena
+masih menuntut markah Bootstrap (`orcha-bagian-kepala`, `orcha-kartu-tindakan`,
+`orcha-aksi-sewa`, judul "Pesan Lain dari Pengirim Ini"), satu hijau tetapi
+premisnya sudah salah (ia menuntut kartu Pesan Lain HILANG saat kosong).
+Keduanya ditulis ulang menuntut bentuk yang baru.
+
+`.orcha-lencana-keperluan` dan `.orcha-status-pesan` DIHAPUS dari
+`partials/gaya`: sesudah layar terakhir yang memakainya pindah, tidak ada satu
+pun markah yang menyentuhnya. Menambahkan `.ps-keperluan` ke blok bentuk lama
+sempat dicoba dan DIBATALKAN — blok itu menetapkan `font-size: .72rem` dan
+`padding: .22rem .6rem`, yang akan MENIMPA ukuran `.dsb-lencana` di kedua layar
+sekaligus karena `partials/gaya` dimuat sesudah `dasbor-gaya`.
+
+Dua jebakan penulisan uji menggigit lagi di putaran ini dan ditandai di
+tempatnya: `expect()->toContain($jarum, $pesan)` memperlakukan pesannya sebagai
+jarum KEDUA (yang positif merah selamanya, yang `->not` lolos hampa — dipakai
+`assertStringContainsString` sebagai gantinya), dan jarum berupa nama kelas
+telanjang ikut cocok dengan KOMENTAR di lembar gaya bersama; jarumnya diganti
+markah atau pemilih.
+
+Tangkapan baru `pesan-rinci` (belum dibaca, empat tombol, riwayat penuh) dan
+`pesan-rinci-sepi` (sudah dibaca, tiga tombol, dua kartu riwayat kosong
+berdampingan) di `PratinjauPesanRinciTest`. Tujuh angka **nol** di 390/768/1280
+untuk keduanya, tanpa `TIDAK SAH`; empat PNG dibuka dan dilihat. Tombol terukur
+206px seragam di 1280 dan dua-dua di 390, `potong: []`.

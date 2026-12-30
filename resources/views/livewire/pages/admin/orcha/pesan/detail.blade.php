@@ -2,321 +2,393 @@
 Detail Pesan Kontak || lemon
 @stop
 
-@php
-    $terkait = $pesan['pesanan_terkait'] ?? [];
-    $lain = $pesan['pesan_lain'] ?? [];
-    $sudahDibaca = $pesan['sudah_dibaca'] ?? false;
-
-    // Ikon per keperluan, sama dengan yang dipakai di kotak masuk.
-    $ikonKeperluan = [
-        'open_trip' => 'bi-signpost-split',
-        'private_trip' => 'bi-people',
-        'study_tour' => 'bi-mortarboard',
-        'sewa_kendaraan' => 'bi-truck',
-        'kerja_sama' => 'bi-briefcase',
-        'lainnya' => 'bi-chat-dots',
-    ];
-    $keperluan = $pesan['keperluan'] ?? 'lainnya';
-@endphp
-
 <div>
+    {{-- Kerangka mengikuti kotak masuknya sendiri dan Detail Pendaftaran
+         (bahasa rupa dsb-*) — permintaan pemilik proyek 30 Des 2026, lanjutan
+         dari "perbaiki tampilan ini supaya seragam dengan pendaftaran trip".
+
+         Sampai hari ini daftarnya sudah memakai bahasa rupa baru sedangkan
+         halaman INI masih kartu Bootstrap: menekan tombol mata memindahkan
+         admin ke rupa yang lama, dan sambungan dua bahasa itu terlihat tepat
+         pada perpindahan halamannya. --}}
+    @include('livewire.pages.admin.partials.dasbor-gaya')
     @include('livewire.pages.admin.orcha.partials.gaya')
 
-    <div class="container-fluid">
+    @php
+        $terkait = $pesan['pesanan_terkait'] ?? [];
+        $lain = $pesan['pesan_lain'] ?? [];
+        $sudahDibaca = $pesan['sudah_dibaca'] ?? false;
 
-        @if ($galat)
-            <div class="alert alert-warning border-0 rounded-4">{{ $galat }}</div>
-        @endif
+        /* IKONNYA saja yang ditulis di sini — warnanya datang dari
+           .ps-keperluan[data-keperluan] di partials/gaya, aturan yang sama
+           yang mewarnai lencana di kotak masuk. Salinan kedua yang sejajar
+           untuk hal yang sama lambat laun berbeda sendiri, dan yang terlihat
+           adalah dua warna untuk satu keperluan di dua layar bersebelahan. */
+        $ikonKeperluan = [
+            'open_trip' => 'bi-signpost-split',
+            'private_trip' => 'bi-people',
+            'study_tour' => 'bi-mortarboard',
+            'sewa_kendaraan' => 'bi-truck',
+            'kerja_sama' => 'bi-briefcase',
+            'lainnya' => 'bi-chat-dots',
+        ];
+        $keperluan = $pesan['keperluan'] ?? 'lainnya';
+
+        /* Ikon & nada per JENIS pesanan, dipakai di daftar pesanan pengirim.
+           Dua jenis saja karena PesanResource memang hanya mencocokkan dua:
+           pendaftaran open trip dan penyewaan kendaraan. */
+        $rupaJenis = [
+            'open_trip' => ['bi-signpost-split', '#0f766e'],
+            'sewa_kendaraan' => ['bi-truck', '#2a3f8f'],
+        ];
+    @endphp
+
+    <div class="dsb ps-rinci">
+
+        @include('livewire.pages.admin.orcha.partials.galat-dsb')
 
         @if (empty($pesan))
-            <div class="card border-0 shadow-sm rounded-4">
-                <div class="card-body text-center py-5">
-                    <div class="empty-state-icon-wrapper mx-auto mb-2"><i class="bi bi-inbox"></i></div>
-                    <p class="text-muted mb-3">Pesan tidak bisa ditampilkan.</p>
-                    <a href="{{ route('admin.orcha.pesan') }}" class="orcha-btn orcha-btn-utama">
-                        <i class="bi bi-arrow-left"></i> Kembali ke kotak masuk
+            <div class="dsb-kartu">
+                <div class="dsb-kartu-isi dsb-kosong">
+                    <span class="dsb-kosong-ikon"><i class="bi bi-inbox"></i></span>
+                    <p class="dsb-kosong-judul">Pesan ini belum bisa ditampilkan</p>
+                    <p class="dsb-kosong-ket">
+                        Sambungan ke Orcha sedang tidak bisa dipakai, atau pesannya sudah dihapus.
+                    </p>
+                    <a href="{{ route('admin.orcha.pesan') }}" class="dsb-tombol is-lembut mt-3"
+                        style="--ikon: #64748b">
+                        <i class="bi bi-arrow-left"></i><span>Kembali ke kotak masuk</span>
                     </a>
                 </div>
             </div>
         @else
 
-            {{-- ============ KEPALA ============
-                 Bentuknya menyalin lembar serah terima: judul, satu baris
-                 keterangan, dan tombol pindah halaman di kanan. Yang berupa
-                 PERBUATAN — menandai dibaca, menyalin, membalas — turun ke
-                 kartu Tindakan di bawahnya, karena berdesakan di pojok kanan
-                 nama pengirim membuat ketiganya terbaca sebagai hiasan judul. --}}
-            <div class="card border-0 shadow-sm rounded-4 mb-4">
-                <div class="card-body p-3 p-lg-4">
-                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
-                        <div>
-                            <h4 class="gradient-text fw-bold mb-1">{{ $pesan['nama'] }}</h4>
-                            <div class="d-flex flex-wrap align-items-center gap-2">
-                                <span class="orcha-lencana-keperluan" data-keperluan="{{ $keperluan }}">
-                                    <i class="bi {{ $ikonKeperluan[$keperluan] ?? 'bi-chat-dots' }}"></i>
-                                    {{ $pesan['keperluan_label'] }}
+            {{-- ================== KEPALA ==================
+                 Nama besar, satu baris waktu, lalu deret lencana keadaan —
+                 bentuk yang sama dengan Detail Pendaftaran. Yang berupa
+                 PERBUATAN turun ke bilah di bawahnya: berdesakan di pojok
+                 kanan nama pengirim, ketiganya terbaca sebagai hiasan judul.
+                 (Keberatan itu sudah pernah dicatat pada bentuk Bootstrap-nya
+                 dan tetap berlaku di bentuk ini.) --}}
+            <header class="dsb-hero">
+                <div class="dsb-hero-teks">
+                    <h1 class="dsb-salam">{{ $pesan['nama'] ?? '—' }}</h1>
+                    <p class="dsb-hero-ket">
+                        <span class="d-block">
+                            <i class="bi bi-calendar3 me-1"></i>Masuk
+                            {{ \Carbon\Carbon::parse($pesan['dibuat_pada'])->locale('id')->translatedFormat('l, j F Y · H:i') }}
+                        </span>
+                        <span class="d-block ps-lencana-kepala">
+                            <span class="dsb-lencana ps-keperluan" data-keperluan="{{ $keperluan }}">
+                                <i class="bi {{ $ikonKeperluan[$keperluan] ?? 'bi-chat-dots' }}"></i>
+                                {{ $pesan['keperluan_label'] ?? 'Lainnya' }}
+                            </span>
+
+                            @if ($sudahDibaca)
+                                <span class="dsb-lencana is-hijau">
+                                    <i class="bi bi-check2-all"></i>
+                                    @if ($pesan['dibaca_pada'] ?? null)
+                                        Dibaca
+                                        {{ \Carbon\Carbon::parse($pesan['dibaca_pada'])->locale('id')->translatedFormat('j M, H:i') }}
+                                    @else
+                                        Sudah dibaca
+                                    @endif
                                 </span>
-
-                                @if ($sudahDibaca)
-                                    <span class="orcha-status-pesan" data-baca="sudah">
-                                        <i class="bi bi-check2-all"></i>
-                                        Dibaca {{ \Carbon\Carbon::parse($pesan['dibaca_pada'])->locale('id')->translatedFormat('j M, H:i') }}
-                                    </span>
-                                @else
-                                    <span class="orcha-status-pesan" data-baca="belum">
-                                        <i class="bi bi-envelope-fill"></i> Belum dibaca
-                                    </span>
-                                @endif
-
-                                <span class="text-muted small">
-                                    masuk
-                                    {{ \Carbon\Carbon::parse($pesan['dibuat_pada'])->locale('id')->translatedFormat('j F Y, H:i') }}
+                            @else
+                                <span class="dsb-lencana is-biru">
+                                    <i class="bi bi-envelope-fill"></i>Belum dibaca
                                 </span>
-                            </div>
-                        </div>
-
-                        <a href="{{ route('admin.orcha.pesan') }}" wire:navigate
-                            class="orcha-btn orcha-btn-lembut">
-                            <i class="bi bi-arrow-left"></i> Kotak masuk
-                        </a>
-                    </div>
-                </div>
-            </div>
-
-            {{-- ============ TINDAKAN ============
-                 Berdiri sendiri, sebentuk dengan kartu Tindakan di detail sewa
-                 dan detail pembatalan. Pita emas di tepi kiri muncul selama
-                 pesannya belum dibaca — penanda bahwa masih ada yang harus
-                 dikerjakan, bukan bahwa ada yang salah. --}}
-            <div class="card border-0 shadow-sm rounded-4 mb-4 orcha-kartu-tindakan {{ $sudahDibaca ? '' : 'ada' }}">
-                <div class="card-body p-3 p-lg-4">
-                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
-                        <div>
-                            <div class="orcha-label-kecil">
-                                <i class="bi bi-lightning-charge"></i> Tindakan
-                            </div>
-                            <div class="text-muted" style="font-size:.8rem">
-                                Balasannya sudah disiapkan lengkap dengan pertanyaan lanjutan
-                                yang biasa ditanyakan untuk keperluan ini.
-                            </div>
-                        </div>
-
-                        {{-- Tingginya 34px lewat .orcha-aksi-sewa, sama dengan kartu
-                             Tindakan di detail sewa dan pembatalan. --}}
-                        <div class="d-flex flex-wrap align-items-center gap-2">
-                            @unless ($sudahDibaca)
-                                <button type="button" class="orcha-btn orcha-btn-lembut orcha-aksi-sewa"
-                                    wire:click="tandaiDibaca" wire:target="tandaiDibaca"
-                                    wire:loading.attr="disabled">
-                                    <span wire:loading.remove wire:target="tandaiDibaca">
-                                        <i class="bi bi-check2"></i> Tandai Dibaca
-                                    </span>
-                                    <span wire:loading wire:target="tandaiDibaca">
-                                        <span class="spinner-border spinner-border-sm me-2"
-                                            role="status" aria-hidden="true"></span>Menyimpan...
-                                    </span>
-                                </button>
-                            @endunless
-
-                            @if ($this->tautanWa())
-                                <button type="button" class="orcha-btn orcha-btn-lembut orcha-aksi-sewa"
-                                    data-wa-pesan="{{ $this->pesanWa() }}"
-                                    title="Salin teks balasannya untuk ditempel di WhatsApp">
-                                    <i class="bi bi-clipboard"></i> Salin Balasan
-                                </button>
-
-                                <a href="{{ $this->tautanWa() }}" target="_blank" rel="noopener"
-                                    class="orcha-btn orcha-btn-wa orcha-aksi-sewa"
-                                    data-wa-pesan="{{ $this->pesanWa() }}">
-                                    <i class="bi bi-whatsapp"></i> Balas via WA
-                                </a>
                             @endif
-                        </div>
-                    </div>
+                        </span>
+                    </p>
                 </div>
-            </div>
+            </header>
 
-            {{-- ============ ISI PESAN ============ --}}
-            <div class="card border-0 shadow-sm rounded-4 mb-4">
-                <div class="card-body p-3 p-lg-4">
-                    <div class="orcha-bagian-kepala">
-                        <div class="orcha-bagian-nomor"><i class="bi bi-chat-left-quote"></i></div>
-                        <div>
-                            <div class="orcha-bagian-judul">Isi Pesan</div>
-                            <div class="orcha-bagian-sub">
-                                Ditulis sendiri oleh pengirim lewat formulir kontak, apa adanya.
-                            </div>
-                        </div>
-                    </div>
+            {{-- ================== BILAH PERBUATAN ==================
+                 .orcha-bilah — bilah bersama yang sudah dipakai Detail
+                 Pendaftaran dan Detail Sewa, lengkap dengan aturan "empat
+                 sebaris / dua-dua" yang tinggal di partials/gaya.
 
-                    <div class="orcha-pesan-isi">{{ $pesan['pesan'] }}</div>
-                </div>
-            </div>
+                 Pita emas di tepi kiri muncul selama pesannya belum dibaca:
+                 penanda bahwa masih ada yang harus dikerjakan, bukan bahwa ada
+                 yang salah. Dipasang lewat box-shadow inset, idiom yang sama
+                 dengan penanda baris di kotak masuk — border kiri akan
+                 menggeser isi bilahnya 3px dan membuat tombol Kembali tidak
+                 lagi segaris dengan kartu di bawahnya. --}}
+            <div class="dsb-kartu orcha-bilah ps-bilah {{ $sudahDibaca ? '' : 'ada' }}">
+                <div class="orcha-bilah-isi">
+                    <a href="{{ route('admin.orcha.pesan') }}" wire:navigate
+                        class="dsb-tombol is-lembut" style="--ikon: #64748b">
+                        <i class="bi bi-arrow-left"></i>
+                        <span class="ps-teks-panjang">Kotak masuk</span>
+                        <span class="ps-teks-pendek">Kembali</span>
+                    </a>
 
-            {{-- ============ PENGIRIM ============
-                 Medan berkotak, sama dengan lembar serah terima: bacaan, bukan
-                 isian, tetapi tetap berbingkai supaya batas tiap keterangan
-                 jelas dan tidak menyatu jadi satu paragraf. --}}
-            <div class="card border-0 shadow-sm rounded-4 mb-4">
-                <div class="card-body p-3 p-lg-4">
-                    <div class="orcha-bagian-kepala">
-                        <div class="orcha-bagian-nomor"><i class="bi bi-person-lines-fill"></i></div>
-                        <div>
-                            <div class="orcha-bagian-judul">Pengirim</div>
-                            <div class="orcha-bagian-sub">Ke mana balasannya dikirim.</div>
-                        </div>
-                    </div>
+                    @unless ($sudahDibaca)
+                        <button type="button" class="dsb-tombol is-telaah"
+                            wire:click="tandaiDibaca" wire:target="tandaiDibaca"
+                            wire:loading.attr="disabled">
+                            <span wire:loading.remove wire:target="tandaiDibaca" class="ps-tombol-isi">
+                                <i class="bi bi-check2"></i><span>Tandai Dibaca</span>
+                            </span>
 
-                    <div class="row g-3">
-                        <div class="col-12 col-md-4">
-                            @include('livewire.pages.admin.orcha.partials.medan', [
-                                'label' => 'Nama',
-                                'nilai' => $pesan['nama'],
-                            ])
-                        </div>
-                        <div class="col-12 col-md-4">
-                            @include('livewire.pages.admin.orcha.partials.medan', [
-                                'label' => 'WhatsApp',
-                                'nilai' => $pesan['whatsapp'] ?: null,
-                                'tautan' => \App\Support\TautanWa::kirim($pesan['whatsapp'] ?? null, '') ?: null,
-                            ])
-                        </div>
-                        <div class="col-12 col-md-4">
-                            @include('livewire.pages.admin.orcha.partials.medan', [
-                                'label' => 'Email',
-                                'nilai' => $pesan['email'] ?: null,
-                                'tautan' => $pesan['email'] ? 'mailto:' . $pesan['email'] : null,
-                            ])
-                        </div>
-                    </div>
-                </div>
-            </div>
+                            {{-- Kelas tata letaknya di anak, BUKAN di simpul
+                                 wire:loading — dan itu bukan selera.
 
-            {{-- ============ PESANAN PENGIRIM ============
-                 Inilah yang menentukan nada balasan: calon pelanggan ditawari,
-                 pemesan ditenangkan.
+                                 Livewire menyembunyikan keadaan "sedang
+                                 memuat" lewat satu aturan CSS yang disuntik
+                                 di kepala halaman:
+                                 [wire\:loading][wire\:loading] { display: none }.
+                                 Pemilihnya dua atribut, jadi kekhususannya
+                                 0,2,0 — persis sama dengan ".ps-rinci
+                                 .ps-tombol-isi", yang ditulis BELAKANGAN dan
+                                 karena itu MENANG. Akibatnya tombolnya
+                                 berbunyi "Tandai Dibaca ⟳ Menyimpan…"
+                                 sekaligus, selamanya, tanpa satu pun galat.
+                                 Terpotret dalam putaran ini. --}}
+                            <span wire:loading wire:target="tandaiDibaca">
+                                <span class="ps-tombol-isi">
+                                    <span class="spinner-border spinner-border-sm" role="status"
+                                        aria-hidden="true"></span><span>Menyimpan…</span>
+                                </span>
+                            </span>
+                        </button>
+                    @endunless
 
-                 Dijajar mendatar, bukan ditumpuk di kolom sempit di kanan.
-                 Pengirim yang sudah delapan kali memesan membuat kolom itu
-                 memanjang jauh melewati isi pesannya, dan halamannya jadi
-                 berat sebelah tanpa satu pun keterangan tambahan. --}}
-            <div class="card border-0 shadow-sm rounded-4 mb-4">
-                <div class="card-body p-3 p-lg-4">
-                    <div class="orcha-bagian-kepala">
-                        <div class="orcha-bagian-nomor"><i class="bi bi-bag-check"></i></div>
-                        <div>
-                            <div class="orcha-bagian-judul">
-                                Pesanan Pengirim
-                                @if ($terkait)
-                                    <span class="badge orcha-lencana-catat ms-1">{{ count($terkait) }}</span>
-                                @endif
-                            </div>
-                            {{-- Pendek satu baris: keterangan yang mengular sampai tiga
-                                 baris di layar kecil membuat ikon bagiannya melayang di
-                                 tengah-tengahnya, dan kepala bagiannya berhenti terbaca
-                                 sebagai satu judul. Peringatannya turun ke bawah daftar. --}}
-                            <div class="orcha-bagian-sub">Dicocokkan dari nomor WhatsApp dan emailnya.</div>
-                        </div>
-                    </div>
+                    @if ($this->tautanWa())
+                        <button type="button" class="dsb-tombol is-lembut"
+                            style="--ikon: #475569"
+                            data-wa-pesan="{{ $this->pesanWa() }}"
+                            title="Salin teks balasannya untuk ditempel di WhatsApp">
+                            <i class="bi bi-clipboard"></i><span>Salin Balasan</span>
+                        </button>
 
-                    <div class="row g-3">
-                        @forelse ($terkait as $satu)
-                            <div class="col-12 col-md-6 col-xl-4">
-                                <div class="orcha-pesanan-kartu">
-                                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                                        <span class="orcha-kode">{{ $satu['kode'] }}</span>
-                                        <span class="badge orcha-lencana-bayar-{{ $satu['status'] === 'batal' ? 'ditolak' : 'diterima' }}">
-                                            {{ $satu['status_label'] }}
-                                        </span>
-                                    </div>
-                                    <div class="fw-bold mt-1" style="font-size:.9rem">
-                                        {{ $satu['keterangan'] ?: '—' }}
-                                    </div>
-                                    <div class="text-muted" style="font-size:.78rem">
-                                        {{ $satu['jenis_label'] }}
-                                        @if ($satu['mulai'])
-                                            · mulai {{ \Carbon\Carbon::parse($satu['mulai'])->locale('id')->translatedFormat('j M Y') }}
-                                        @endif
-                                    </div>
-                                </div>
-                            </div>
-                        @empty
-                            {{-- Bukan kekurangan data, melainkan keterangan yang berguna:
-                                 orang ini belum pernah memesan, jadi pesannya pertanyaan
-                                 calon pelanggan. --}}
-                            <div class="col-12">
-                                <div class="orcha-alasan orcha-alasan-tenang">
-                                    <span class="orcha-label-kecil orcha-ikon-teks mb-0">
-                                        <i class="bi bi-person-plus"></i> Belum pernah memesan
-                                    </span>
-                                    <div class="mt-1">
-                                        Nomor dan email ini belum tercatat pada pesanan mana pun.
-                                        Perlakukan sebagai pertanyaan calon pelanggan.
-                                    </div>
-                                </div>
-                            </div>
-                        @endforelse
-                    </div>
-
-                    @if ($terkait)
-                        <div class="text-muted mt-3" style="font-size:.78rem">
-                            Kode yang dipesan dengan nomor atau email berbeda tidak ikut muncul di sini.
-                        </div>
+                        <a href="{{ $this->tautanWa() }}" target="_blank" rel="noopener"
+                            class="dsb-tombol is-aman" data-wa-pesan="{{ $this->pesanWa() }}">
+                            <i class="bi bi-whatsapp"></i><span>Balas via WA</span>
+                        </a>
                     @endif
                 </div>
             </div>
 
-            {{-- ============ PESAN LAIN ============
-                 Yang sudah tiga kali bertanya dan belum dibalas perlu
-                 diperlakukan berbeda dari yang baru pertama menulis. --}}
-            @if ($lain)
-                <div class="card border-0 shadow-sm rounded-4 mb-4">
-                    <div class="card-body p-3 p-lg-4">
-                        <div class="orcha-bagian-kepala">
-                            <div class="orcha-bagian-nomor"><i class="bi bi-clock-history"></i></div>
-                            <div>
-                                <div class="orcha-bagian-judul">
-                                    Pesan Lain dari Pengirim Ini
-                                    <span class="badge orcha-lencana-catat ms-1">{{ count($lain) }}</span>
-                                </div>
-                                <div class="orcha-bagian-sub">
-                                    Riwayat pertanyaan dari orang yang sama, terbaru lebih dulu.
+            {{-- ================== ISI PESAN & PENGIRIM ================== --}}
+            <section class="dsb-bagian">
+                <div class="dsb-rak">
+
+                    <div class="dsb-kartu k-8">
+                        <div class="dsb-kartu-kepala">
+                            <div class="dsb-kartu-kepala-kiri">
+                                <span class="dsb-ikon is-kecil" style="--c: #0f766e">
+                                    <i class="bi bi-chat-left-quote"></i>
+                                </span>
+                                <div>
+                                    <h2 class="dsb-kartu-judul">Isi Pesan</h2>
+                                    <span class="dsb-kartu-sub">
+                                        Ditulis sendiri oleh pengirim lewat formulir kontak, apa adanya
+                                    </span>
                                 </div>
                             </div>
                         </div>
 
-                        <div class="row g-3">
-                            @foreach ($lain as $satu)
-                                <div class="col-12 col-lg-6">
-                                    <div class="orcha-pesanan-kartu {{ $satu['sudah_dibaca'] ? '' : 'belum' }} h-100">
-                                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                                            <span class="orcha-label-kecil mb-0">{{ $satu['keperluan_label'] }}</span>
-                                            <span class="text-muted" style="font-size:.76rem">
-                                                {{ \Carbon\Carbon::parse($satu['dibuat_pada'])->locale('id')->translatedFormat('j M Y, H:i') }}
-                                            </span>
-                                        </div>
+                        {{-- is-tegak + .ps-isi yang melar: kartu ini berdampingan
+                             dengan kartu Pengirim dan direntangkan setinggi
+                             tetangganya. Pesan kontak kebanyakan satu-dua
+                             kalimat, jadi tanpa ini petak putih setinggi
+                             separuh kartu menganga di bawah kutipannya. --}}
+                        <div class="dsb-kartu-isi is-tegak">
+                            <div class="ps-isi">{{ $pesan['pesan'] ?? '—' }}</div>
+                        </div>
+                    </div>
 
-                                        @unless ($satu['sudah_dibaca'])
-                                            <span class="orcha-status-pesan mt-2" data-baca="belum">
-                                                <i class="bi bi-envelope-fill"></i> Belum dibaca
-                                            </span>
-                                        @endunless
-
-                                        <div class="mt-1" style="font-size:.86rem">
-                                            {{ \Illuminate\Support\Str::limit($satu['pesan'], 180) }}
-                                        </div>
-
-                                        <a href="{{ route('admin.orcha.pesan.detail', $satu['id']) }}" wire:navigate
-                                            class="orcha-tautan-balik mt-2" style="font-size:.8rem">
-                                            Buka pesan ini <i class="bi bi-arrow-right"></i>
-                                        </a>
-                                    </div>
+                    <div class="dsb-kartu k-4">
+                        <div class="dsb-kartu-kepala">
+                            <div class="dsb-kartu-kepala-kiri">
+                                <span class="dsb-ikon is-kecil" style="--c: #2563eb">
+                                    <i class="bi bi-person-lines-fill"></i>
+                                </span>
+                                <div>
+                                    <h2 class="dsb-kartu-judul">Pengirim</h2>
+                                    <span class="dsb-kartu-sub">Ke mana balasannya dikirim</span>
                                 </div>
-                            @endforeach
+                            </div>
+                        </div>
+
+                        <div class="dsb-kartu-isi ps-kirim-isi">
+                            <div class="dsb-data">
+                                <div class="dsb-data-baris">
+                                    <span class="dsb-data-label">
+                                        <i class="bi bi-person"></i>Nama
+                                    </span>
+                                    <span class="dsb-data-nilai">{{ $pesan['nama'] ?: '—' }}</span>
+                                </div>
+                                <div class="dsb-data-baris">
+                                    <span class="dsb-data-label">
+                                        <i class="bi bi-whatsapp"></i>WhatsApp
+                                    </span>
+                                    <span class="dsb-data-nilai">
+                                        @php($waNomor = $pesan['whatsapp'] ?? null)
+                                        @php($waTautan = \App\Support\TautanWa::kirim($waNomor, '') ?: null)
+                                        @if ($waTautan)
+                                            <a href="{{ $waTautan }}" target="_blank" rel="noopener">{{ $waNomor }}</a>
+                                        @else
+                                            {{ $waNomor ?: '—' }}
+                                        @endif
+                                    </span>
+                                </div>
+                                <div class="dsb-data-baris">
+                                    <span class="dsb-data-label">
+                                        <i class="bi bi-envelope"></i>Email
+                                    </span>
+                                    <span class="dsb-data-nilai">
+                                        @if ($pesan['email'] ?? null)
+                                            <a href="mailto:{{ $pesan['email'] }}">{{ $pesan['email'] }}</a>
+                                        @else
+                                            —
+                                        @endif
+                                    </span>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
-            @endif
+            </section>
+
+            {{-- ================== RIWAYAT PENGIRIM ==================
+                 Inilah yang menentukan nada balasan: calon pelanggan ditawari,
+                 pemesan ditenangkan.
+
+                 Keduanya berupa DAFTAR BARIS (.dsb-daftar), bukan kisi kartu.
+                 Kisi kartu meninggalkan petak kosong begitu isinya tidak habis
+                 dibagi jumlah kolomnya — satu pesanan di kisi bertiga berarti
+                 dua pertiga lebar menganga — dan baris daftar menampung isi
+                 yang sama tanpa pernah menyisakan lubang.
+
+                 Kartu "Pesan Lain" SELALU tergambar, juga saat kosong. Dulu ia
+                 di balik @if dan hilang sama sekali; hilangnya meninggalkan
+                 kartu Pesanan sendirian selebar setengah rak dengan petak
+                 kosong di sebelahnya. Dan "ini satu-satunya pesan dari orang
+                 ini" adalah keterangan yang berguna, bukan ketiadaan data —
+                 alasan yang sama dengan "Belum pernah memesan" di sebelahnya. --}}
+            <section class="dsb-bagian">
+                <div class="dsb-rak">
+
+                    <div class="dsb-kartu k-6">
+                        <div class="dsb-kartu-kepala">
+                            <div class="dsb-kartu-kepala-kiri">
+                                <span class="dsb-ikon is-kecil" style="--c: #7c3aed">
+                                    <i class="bi bi-bag-check"></i>
+                                </span>
+                                <div>
+                                    <h2 class="dsb-kartu-judul">Pesanan Pengirim</h2>
+                                    <span class="dsb-kartu-sub">Dicocokkan dari nomor WhatsApp dan emailnya</span>
+                                </div>
+                            </div>
+                            @if ($terkait)
+                                <span class="dsb-lencana is-ungu">{{ count($terkait) }} pesanan</span>
+                            @endif
+                        </div>
+
+                        @if ($terkait)
+                            <div class="dsb-daftar">
+                                @foreach ($terkait as $satu)
+                                    @php($rupa = $rupaJenis[$satu['jenis'] ?? ''] ?? ['bi-bag', '#64748b'])
+                                    <div class="dsb-baris">
+                                        <span class="dsb-ikon is-kecil" style="--c: {{ $rupa[1] }}">
+                                            <i class="bi {{ $rupa[0] }}"></i>
+                                        </span>
+                                        <span class="dsb-baris-isi">
+                                            <span class="dsb-baris-judul">{{ $satu['kode'] }}</span>
+                                            <span class="dsb-baris-meta ps-meta-tumpuk">
+                                                <span>{{ $satu['keterangan'] ?: $satu['jenis_label'] }}</span>
+                                                @if ($satu['mulai'] ?? null)
+                                                    <span>mulai
+                                                        {{ \Carbon\Carbon::parse($satu['mulai'])->locale('id')->translatedFormat('j M Y') }}</span>
+                                                @endif
+                                            </span>
+                                        </span>
+                                        <span class="dsb-baris-kanan">
+                                            <span class="dsb-lencana {{ ($satu['status'] ?? '') === 'batal' ? 'is-merah' : ((($satu['status'] ?? '') === 'selesai') ? 'is-hijau' : 'is-biru') }}">
+                                                {{ $satu['status_label'] ?? '—' }}
+                                            </span>
+                                        </span>
+                                    </div>
+                                @endforeach
+                            </div>
+
+                            <div class="dsb-kartu-isi ps-kaki">
+                                <span class="ps-catatan">
+                                    Kode yang dipesan dengan nomor atau email berbeda tidak ikut muncul di sini.
+                                </span>
+                            </div>
+                        @else
+                            {{-- Bukan kekurangan data, melainkan keterangan yang
+                                 berguna: orang ini belum pernah memesan, jadi
+                                 pesannya pertanyaan calon pelanggan. --}}
+                            <div class="dsb-kartu-isi dsb-kosong">
+                                <span class="dsb-kosong-ikon"><i class="bi bi-person-plus"></i></span>
+                                <p class="dsb-kosong-judul">Belum pernah memesan</p>
+                                <p class="dsb-kosong-ket">
+                                    Nomor dan email ini belum tercatat pada pesanan mana pun.
+                                    Perlakukan sebagai pertanyaan calon pelanggan.
+                                </p>
+                            </div>
+                        @endif
+                    </div>
+
+                    <div class="dsb-kartu k-6">
+                        <div class="dsb-kartu-kepala">
+                            <div class="dsb-kartu-kepala-kiri">
+                                <span class="dsb-ikon is-kecil" style="--c: #b45309">
+                                    <i class="bi bi-clock-history"></i>
+                                </span>
+                                <div>
+                                    <h2 class="dsb-kartu-judul">Pesan Lain</h2>
+                                    <span class="dsb-kartu-sub">Dari pengirim yang sama, terbaru lebih dulu</span>
+                                </div>
+                            </div>
+                            @if ($lain)
+                                <span class="dsb-lencana is-kuning">{{ count($lain) }} pesan</span>
+                            @endif
+                        </div>
+
+                        @if ($lain)
+                            <div class="dsb-daftar">
+                                @foreach ($lain as $satu)
+                                    <a href="{{ route('admin.orcha.pesan.detail', $satu['id']) }}" wire:navigate
+                                        class="dsb-baris ps-baris-lain">
+                                        <span class="dsb-baris-isi">
+                                            <span class="dsb-baris-judul">{{ $satu['keperluan_label'] }}</span>
+                                            <span class="dsb-baris-meta">
+                                                <span>{{ \Carbon\Carbon::parse($satu['dibuat_pada'])->locale('id')->translatedFormat('j M Y, H:i') }}</span>
+                                                @unless ($satu['sudah_dibaca'])
+                                                    <span class="dsb-lencana is-biru">
+                                                        <i class="bi bi-envelope-fill"></i>Belum dibaca
+                                                    </span>
+                                                @endunless
+                                            </span>
+                                            <span class="ps-cuplikan">
+                                                {{ \Illuminate\Support\Str::limit($satu['pesan'], 160) }}
+                                            </span>
+                                        </span>
+                                        <span class="dsb-baris-kanan">
+                                            <i class="bi bi-arrow-right ps-panah"></i>
+                                        </span>
+                                    </a>
+                                @endforeach
+                            </div>
+                        @else
+                            <div class="dsb-kartu-isi dsb-kosong">
+                                <span class="dsb-kosong-ikon"><i class="bi bi-chat-square-text"></i></span>
+                                <p class="dsb-kosong-judul">Baru pertama kali menulis</p>
+                                <p class="dsb-kosong-ket">
+                                    Belum ada pesan lain dari nomor atau email ini, jadi yang di layar
+                                    ini satu-satunya yang perlu dibalas.
+                                </p>
+                            </div>
+                        @endif
+                    </div>
+                </div>
+            </section>
         @endif
     </div>
 
@@ -324,6 +396,24 @@ Detail Pesan Kontak || lemon
     @include('livewire.pages.admin.orcha.partials.skrip')
 
     <style>
+        /* Pita emas selama pesannya belum dibaca. Inset, bukan border:
+           border kiri menggeser seluruh isi bilah 3px dan tombol Kembali
+           berhenti segaris dengan kartu di bawahnya. */
+        .ps-rinci .ps-bilah.ada { box-shadow: inset 3px 0 0 #d97706; }
+
+        /* Deret lencana di kepala: jaraknya sendiri, karena .dsb-hero-ket
+           mengatur baris teks dan bukan deret kotak. */
+        .ps-rinci .ps-lencana-kepala {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 7px;
+            margin-top: 8px;
+        }
+
+        /* Isi tombol: ikon & teks sebaris.
+           Pembungkus wire:loading adalah SATU anak .dsb-tombol, jadi gap tombol
+           tidak berlaku di dalamnya — tanpa ini ikonnya menempel ke hurufnya. */
+        .ps-rinci .ps-tombol-isi { display: inline-flex; align-items: center; gap: 8px; }
+        .ps-rinci .ps-teks-pendek { display: none; }
+
         /* Isi pesan dibaca utuh, jadi diberi ruang dan jarak baris yang lega —
            bukan diperlakukan seperti keterangan kecil di sekitarnya.
 
@@ -331,7 +421,8 @@ Detail Pesan Kontak || lemon
            panjang, tetapi pesan kontak kebanyakan pendek — satu-dua kalimat —
            sehingga yang terlihat justru separuh kartu menganga kosong di
            sebelah kanannya. Yang panjang pun lebih baik muat utuh. */
-        .orcha-pesan-isi {
+        .ps-rinci .ps-isi {
+            flex: 1 1 auto;
             white-space: pre-line;
             font-size: .95rem;
             line-height: 1.7;
@@ -343,22 +434,66 @@ Detail Pesan Kontak || lemon
             padding: 1rem 1.15rem;
         }
 
-        /* Kartu pesanan dan kartu pesan lain: satu bentuk untuk keduanya,
-           sekeluarga dengan .orcha-medan di lembar serah terima — bingkai tipis,
-           sudut membulat, latar sedikit lebih terang daripada kartunya. */
-        .orcha-pesanan-kartu {
-            height: 100%;
-            padding: .7rem .85rem .75rem;
-            border: 1px solid #eaf1f7;
-            border-radius: 12px;
-            background: #fafdff;
+        /* Tautan di dalam nilai: biru, tanpa garis bawah — sebentuk dengan
+           .dsb-tautan tanpa menjadi tombol. */
+        .ps-rinci .dsb-data-nilai a { color: #1d4ed8; text-decoration: none; }
+        @media (hover: hover) and (pointer: fine) {
+            .ps-rinci .dsb-data-nilai a:hover { text-decoration: underline; }
         }
 
-        /* Yang belum dibaca diberi tepi kiri, penanda yang sama dengan barisnya
-           di kotak masuk. */
-        .orcha-pesanan-kartu.belum {
-            border-left: 4px solid var(--orc-primer);
+        /* Kaki kartu: catatan kecil di bawah daftar, bukan baris daftar lagi. */
+        .ps-rinci .ps-kaki { padding-top: 12px; }
+        .ps-rinci .ps-catatan { display: block; color: var(--dsb-redup); font-size: .76rem; }
+
+        /* Kartu yang berdampingan direntangkan sama tinggi, dan daftar yang
+           barisnya lebih sedikit meninggalkan petak putih di bawah baris
+           terakhirnya — terukur 120px pada kartu Pesan Lain di 1280.
+           Barisnya ikut memanjang, jadi tinggi kartu habis terpakai dan
+           garis pemisahnya berjarak rata. Isi tiap baris tetap di tengah
+           (.dsb-baris sudah align-items: center), bukan menggantung di atas
+           ruang kosongnya sendiri. */
+        .ps-rinci .dsb-daftar { flex: 1 1 auto; }
+        .ps-rinci .dsb-daftar > .dsb-baris { flex: 1 1 auto; }
+
+        /* Alasan yang sama pada kartu Pengirim: tiga baris keterangan di
+           kartu setinggi kartu Isi Pesan di sebelahnya menyisakan sepertiga
+           kartu kosong di bawah Email. */
+        .ps-rinci .ps-kirim-isi { display: flex; }
+        .ps-rinci .ps-kirim-isi > .dsb-data { flex: 1 1 auto; }
+        .ps-rinci .ps-kirim-isi .dsb-data-baris { flex: 1 1 auto; align-content: center; }
+
+        /* Nama paket & tanggal mulai: DUA BARIS, tanpa pemisah "·".
+
+           Sebaris dengan titik pemisah, keduanya ikut dibungkus flex-wrap
+           milik .dsb-baris-meta — dan nama paket jarang pendek. Terpotret
+           dalam putaran ini: di 390px titiknya mendarat SENDIRIAN di satu
+           baris, dan sesudah titiknya dijadikan ::before milik butir
+           berikutnya ia cuma berpindah jadi titik yang MENGAWALI baris.
+           Keduanya salah dengan cara yang sama.
+
+           Lebar mana yang membungkus tidak bisa ditebak — kartunya ±430px di
+           1280 dan ±300px di 390 — jadi yang diperbaiki bukan ambangnya,
+           melainkan bentuknya: dua keterangan, dua baris, di lebar berapa
+           pun. Pemisah antarbaris tidak pernah dibutuhkan. */
+        .ps-rinci .ps-meta-tumpuk { flex-direction: column; align-items: flex-start; gap: 2px; }
+
+        /* Baris pesan lain: isinya tiga tingkat (judul, meta, cuplikan). */
+        .ps-rinci .ps-baris-lain .dsb-baris-kanan { align-self: center; }
+        .ps-rinci .ps-panah { color: #94a3b8; font-size: .9rem; line-height: 1; }
+        .ps-rinci .ps-cuplikan {
+            display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+            overflow: hidden;
+            margin-top: 4px;
+            font-size: .82rem; line-height: 1.45; color: #64748b;
         }
 
+        /* Di bawah 576px tombol Kembali memakai nama pendeknya: separuh baris
+           di 390px tinggal ±171px, dan "Kotak masuk" beserta panahnya meluber
+           keluar tombolnya tanpa menambah tingginya (white-space: nowrap),
+           jadi luberan itu tidak terlihat — hanya terukur. */
+        @media (max-width: 575.98px) {
+            .ps-rinci .ps-teks-panjang { display: none; }
+            .ps-rinci .ps-teks-pendek { display: inline; }
+        }
     </style>
 </div>
