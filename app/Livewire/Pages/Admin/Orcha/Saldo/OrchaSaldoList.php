@@ -6,6 +6,7 @@ use App\Livewire\Pages\Admin\Orcha\Concerns\IsianRupiah;
 use App\Livewire\Pages\Admin\Orcha\Concerns\MemanggilOrcha;
 use Livewire\Attributes\Url;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 /**
  * Titipan saldo pelanggan: uang yang sudah di kas kami tetapi belum terpakai.
@@ -36,6 +37,7 @@ class OrchaSaldoList extends Component
 {
     use IsianRupiah;
     use MemanggilOrcha;
+    use WithFileUploads;
 
     /*
      | Keadaan yang sedang dilihat ikut ke alamat, sama seperti saringan lain.
@@ -456,6 +458,185 @@ class OrchaSaldoList extends Component
 
         if ($terkirim) {
             $this->tutupKembalikan();
+            $this->halaman = 1;
+        }
+    }
+
+    // ———————————————————— PELIMPAHAN ————————————————————
+    //
+    // Joko punya titipan, saudaranya Biwi punya pesanan SENDIRI, dan Joko
+    // memperbolehkan titipannya dipakai Biwi. Titipan terikat ke nomor
+    // WhatsApp, jadi tanpa jalur ini pesanan Biwi dijawab "tidak ada titipan
+    // atas nomor pemesan ini" — dan admin memilih salah satu dari dua jalan
+    // pintas yang merusak: menulis nomor Joko sebagai kontak Biwi, atau
+    // mencatat titipan kedua tanpa menutup yang pertama.
+
+    public ?int $limpahId = null;
+
+    /** @var array<string, string> */
+    public array $limpah = ['ke_whatsapp' => '', 'ke_nama' => '', 'catatan' => ''];
+
+    public string $limpahNominal = '';
+
+    /** Baris yang sedang dilimpahkan, untuk dibacakan di borangnya. */
+    public array $limpahBaris = [];
+
+    /**
+     * Bukti izin pemiliknya — WAJIB.
+     *
+     * Inilah pengamannya, bukan dialog konfirmasinya. Pertanyaan yang
+     * benar-benar datang setengah tahun kemudian bukan "nominalnya benar
+     * atau tidak", melainkan "SIAPA yang mengizinkan" — dan yang menjawabnya
+     * cuma berkas ini.
+     */
+    public $limpahBukti = null;
+
+    public function updatedLimpahNominal(): void
+    {
+        $this->limpahNominal = trim($this->limpahNominal) === ''
+            ? ''
+            : number_format($this->angkaDari($this->limpahNominal), 0, ',', '.');
+    }
+
+    public function buangLimpahBukti(): void
+    {
+        $this->limpahBukti = null;
+        $this->resetValidation('limpahBukti');
+    }
+
+    public function bukaLimpahkan(int $id): void
+    {
+        $baris = collect($this->barisTerakhir)->firstWhere('id', $id);
+
+        if ($baris === null) {
+            $this->dispatch('toast-error', message: 'Barisnya tidak ketemu. Muat ulang halamannya.');
+
+            return;
+        }
+
+        $this->limpahId = $id;
+        $this->limpahBaris = $baris;
+
+        /*
+         | Nominalnya DIISI PENUH lebih dulu, sama seperti borang
+         | pengembalian: hampir semua pelimpahan melimpahkan seluruhnya, dan
+         | kolom kosong pada angka uang memaksa admin mengetik ulang angka
+         | yang sudah terbaca di barisnya — setiap pengetikan ulang angka
+         | uang adalah peluang salah ketik yang tidak perlu ada.
+         */
+        $this->limpahNominal = number_format((int) ($baris['nominal'] ?? 0), 0, ',', '.');
+
+        // Penerimanya SENGAJA dibiarkan kosong, termasuk namanya. Ini
+        // satu-satunya medan yang tidak boleh ditebak: menebaknya berarti
+        // menebak kepada siapa uang orang berpindah.
+        $this->limpah = ['ke_whatsapp' => '', 'ke_nama' => '', 'catatan' => ''];
+        $this->limpahBukti = null;
+
+        $this->resetValidation();
+    }
+
+    public function tutupLimpahkan(): void
+    {
+        $this->limpahId = null;
+        $this->limpahBaris = [];
+        $this->limpahBukti = null;
+        $this->resetValidation();
+    }
+
+    public function limpahkan(): void
+    {
+        if ($this->limpahId === null) {
+            return;
+        }
+
+        $this->validate([
+            'limpah.ke_whatsapp' => ['required', 'string', 'max:32'],
+            'limpah.ke_nama' => ['required', 'string', 'max:120'],
+            'limpah.catatan' => ['nullable', 'string', 'max:120'],
+            // PDF ikut diterima: yang dikirim admin hampir selalu tangkapan
+            // percakapan, tetapi izin tertulis di atas kertas juga datang.
+            'limpahBukti' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
+        ], [], [
+            'limpah.ke_whatsapp' => 'nomor WhatsApp penerima',
+            'limpah.ke_nama' => 'nama penerima',
+            'limpahBukti' => 'bukti izin',
+        ]);
+
+        $angka = $this->angkaDari($this->limpahNominal);
+        $isiBaris = (int) ($this->limpahBaris['nominal'] ?? 0);
+
+        if ($angka < 1000) {
+            $this->addError('limpahNominal', 'Sebutkan berapa yang dilimpahkan, minimal Rp 1.000.');
+
+            return;
+        }
+
+        /*
+         | Dipagari di layar JUGA, dan itu bukan penggandaan yang sia-sia:
+         | tanpanya admin menunggu satu perjalanan ke server untuk
+         | mengetahui angka yang sudah terbaca di barisnya sendiri. Yang
+         | MENENTUKAN tetap pagar di Orcha; muatan Livewire bisa dikirim
+         | tanpa pernah melewati borang ini.
+         */
+        if ($isiBaris > 0 && $angka > $isiBaris) {
+            $this->addError('limpahNominal',
+                'Titipan ini cuma Rp '.number_format($isiBaris, 0, ',', '.')
+                .' — yang dilimpahkan jangan lebih dari itu.');
+
+            return;
+        }
+
+        /*
+         | Nomor penerima yang sama dengan pemiliknya ditahan DI SINI juga.
+         |
+         | Bukan kecerewetan: pelimpahan ke diri sendiri menutup satu baris
+         | dan membuka satu baris yang isinya sama persis, jadi admin yang
+         | salah ketik satu digit tidak akan pernah tahu bahwa ia salah.
+         | Dibandingkan sebagai ANGKA saja, karena "0812-3456-7890" dan
+         | "081234567890" orang yang sama.
+         */
+        $angkaSaja = fn (string $n) => preg_replace('/\D+/', '', $n);
+
+        if ($angkaSaja($this->limpah['ke_whatsapp']) === $angkaSaja((string) ($this->limpahBaris['whatsapp'] ?? ''))) {
+            $this->addError('limpah.ke_whatsapp',
+                'Nomor penerimanya sama dengan nomor pemilik titipan ini — '
+                .'periksa lagi, kemungkinan ada satu digit yang keliru.');
+
+            return;
+        }
+
+        $terkirim = $this->kirimData(
+            '/saldo/'.$this->limpahId.'/limpahkan',
+            [
+                'ke_whatsapp' => $this->limpah['ke_whatsapp'],
+                'ke_nama' => $this->limpah['ke_nama'],
+                'nominal' => $angka,
+                'catatan' => $this->limpah['catatan'] ?: null,
+            ],
+            'Rp '.number_format($angka, 0, ',', '.').' dilimpahkan ke '.$this->limpah['ke_nama'].'.',
+            $this->limpahBukti,
+            null,
+            [],
+            'bukti',
+        );
+
+        if ($terkirim) {
+            $this->tutupLimpahkan();
+            $this->halaman = 1;
+        }
+    }
+
+    /**
+     * Memulangkan titipan limpahan ke pemberinya.
+     *
+     * Yang dikirim baris PENERIMA — baris yang sedang ditatap admin saat ia
+     * memutuskan bahwa titipan ini tidak seharusnya ada di sana. Buktinya
+     * tidak diminta: yang perlu dibuktikan adalah uang orang BERPINDAH, dan
+     * ini justru mengembalikannya ke tempat semula.
+     */
+    public function batalLimpahan(int $id): void
+    {
+        if ($this->kirimData('/saldo/'.$id.'/batal-limpahan', [], 'Pelimpahan dibatalkan.')) {
             $this->halaman = 1;
         }
     }

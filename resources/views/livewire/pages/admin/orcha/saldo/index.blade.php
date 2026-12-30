@@ -620,6 +620,15 @@ Titipan Saldo || lemon
                                          janjinya sudah dibuat. --}}
                                     <option value="minta_kembali" @selected($keadaan === 'minta_kembali')>Masih bisa dipakai — menunggu dikembalikan</option>
                                     <option value="dikembalikan" @selected($keadaan === 'dikembalikan')>Sudah dikembalikan</option>
+                                    {{-- Keadaan KEEMPAT, dan seperti yang ketiga ia tidak bisa
+                                         diturunkan dari yang lain: titipan yang dilimpahkan ke
+                                         orang lain bukan terpakai (tidak ada pesanan yang
+                                         memakainya), bukan dikembalikan (tidak ada uang keluar
+                                         rekening), dan jelas bukan tersedia. Tanpa pilihan ini
+                                         barisnya tidak bisa ditemukan sama sekali kecuali dengan
+                                         mengosongkan saringan — padahal justru inilah yang dicari
+                                         saat pemiliknya bertanya "titipan saya ke mana". --}}
+                                    <option value="dilimpahkan" @selected($keadaan === 'dilimpahkan')>Sudah dilimpahkan</option>
                                     <option value="semua" @selected($keadaan === 'semua')>Semuanya</option>
                                 </select>
                             </div>
@@ -892,8 +901,32 @@ Titipan Saldo || lemon
                                                         @endif
                                                     </span>
                                                     <span class="dsb-tabel-meta">{{ $baris['dikembalikan_ke'] ?: '—' }}</span>
+                                                @elseif ($baris['dilimpahkan'] ?? false)
+                                                    {{-- Dibacakan nominal YANG PINDAH, bukan nominal
+                                                         barisnya — pada pelimpahan sebagian keduanya
+                                                         berbeda. Dan KEPADA SIAPA disebut di baris
+                                                         sendiri: itu satu-satunya hal yang membedakan
+                                                         keadaan ini dari "terpakai" di mata admin yang
+                                                         sedang mencari ke mana uang seseorang pergi. --}}
+                                                    <span class="dsb-lencana is-ungu">Dilimpahkan</span>
+                                                    <span class="dsb-tabel-meta">
+                                                        {{ $baris['dilimpahkan_nominal_teks'] ?: '—' }}
+                                                        @if ($tglSl($baris['dilimpahkan_pada'] ?? null))
+                                                            · {{ $tglSl($baris['dilimpahkan_pada']) }}
+                                                        @endif
+                                                    </span>
+                                                    <span class="dsb-tabel-meta">
+                                                        ke {{ $baris['dilimpahkan_ke_nama'] ?: ($baris['dilimpahkan_ke'] ?: '—') }}
+                                                    </span>
                                                 @else
                                                     <span class="dsb-lencana is-hijau">Bisa dipakai</span>
+                                                    {{-- Titipan atas nama orang yang tidak pernah
+                                                         memesan apa pun selalu memancing pertanyaan
+                                                         yang sama: "uang ini dari siapa". Dijawab di
+                                                         barisnya, bukan ditinggalkan untuk dicari. --}}
+                                                    @if ($baris['dari_limpahan'] ?? false)
+                                                        <span class="dsb-lencana is-nila">Limpahan</span>
+                                                    @endif
                                                     {{-- Umurnya datang DARI SERVER, tidak dihitung di sini
                                                          dari dibuat_pada: dua tempat yang menghitung umur
                                                          yang sama akan menghitungnya berbeda begitu salah
@@ -919,6 +952,11 @@ Titipan Saldo || lemon
                                                     <span class="dsb-tabel-meta">
                                                         sejak {{ $tglSl($baris['dibuat_pada'] ?? null) ?: '—' }}
                                                     </span>
+                                                    @if ($baris['dari_limpahan'] ?? false)
+                                                        <span class="dsb-tabel-meta">
+                                                            dari {{ $baris['limpahan_dari_nama'] ?: ($baris['limpahan_dari'] ?: '—') }}
+                                                        </span>
+                                                    @endif
                                                 @endif
                                             </td>
 
@@ -946,6 +984,13 @@ Titipan Saldo || lemon
                                                          BENAR-BENAR keluar dari rekening kantor.
                                                          Barisnya satu-satunya yang menjelaskan transfer
                                                          keluar itu saat mutasi bank dicocokkan. --}}
+                                                    <span class="dsb-tabel-meta sl-tanpa-aksi">—</span>
+                                                @elseif ($baris['dilimpahkan'] ?? false)
+                                                    {{-- Dan tidak ada tombol di sini karena uangnya
+                                                         sudah berdiri sebagai titipan ORANG LAIN.
+                                                         Yang membatalkannya ada di baris penerima —
+                                                         baris yang benar-benar memegang uangnya —
+                                                         bukan di sini. --}}
                                                     <span class="dsb-tabel-meta sl-tanpa-aksi">—</span>
                                                 @else
                                                     {{-- Konfirmasi memakai bentuk yang sama dengan halaman
@@ -982,6 +1027,44 @@ Titipan Saldo || lemon
                                                         aria-label="Kembalikan titipan {{ $baris['nominal_teks'] }} jadi uang">
                                                         <i class="bi bi-arrow-counterclockwise"></i>
                                                     </button>
+
+                                                    {{-- Melimpahkan ke orang lain. Keadaannya: pemiliknya
+                                                         punya titipan, saudaranya punya pesanan SENDIRI,
+                                                         dan pemiliknya memperbolehkan. Titipan terikat ke
+                                                         nomor WhatsApp, jadi tanpa tombol ini admin memilih
+                                                         salah satu dari dua jalan pintas yang merusak:
+                                                         menulis nomor pemiliknya sebagai kontak pesanan
+                                                         orang lain (semua kabar salah alamat), atau
+                                                         mencatat titipan kedua tanpa menutup yang pertama
+                                                         (uang yang cuma ada sekali tercatat dua kali).
+
+                                                         Warnanya bukan bahaya: ini memindahkan, bukan
+                                                         merusak — dan bisa dibatalkan selama penerimanya
+                                                         belum memakainya. --}}
+                                                    <button type="button" class="dsb-tabel-btn"
+                                                        wire:click="bukaLimpahkan({{ $baris['id'] }})"
+                                                        title="Limpahkan ke orang lain"
+                                                        aria-label="Limpahkan titipan {{ $baris['nominal_teks'] }} ke orang lain">
+                                                        <i class="bi bi-arrow-left-right"></i>
+                                                    </button>
+
+                                                    {{-- Hanya pada baris yang LAHIR dari pelimpahan.
+                                                         Dialognya menyebut kepada siapa uangnya pulang,
+                                                         bukan "apakah Anda yakin": yang dibatalkan di
+                                                         sini perpindahan uang orang, dan admin harus
+                                                         bisa membaca nama yang benar sebelum menekan. --}}
+                                                    @if ($baris['dari_limpahan'] ?? false)
+                                                        <button type="button"
+                                                            class="dsb-tabel-btn pcek-konfirmasi"
+                                                            data-action="batalLimpahan" data-arg="{{ $baris['id'] }}"
+                                                            data-title="Pulangkan {{ $baris['nominal_teks'] }} ke {{ addslashes($baris['limpahan_dari_nama'] ?: $baris['limpahan_dari']) }}?"
+                                                            data-text="Titipan ini akan kembali jadi titipan {{ addslashes($baris['limpahan_dari_nama'] ?: $baris['limpahan_dari']) }}, dan {{ addslashes($baris['nama'] ?: $baris['whatsapp']) }} tidak lagi bisa memakainya. Tidak ada uang yang berpindah rekening."
+                                                            data-confirm="Ya, pulangkan" data-icon="question"
+                                                            title="Batalkan pelimpahannya"
+                                                            aria-label="Batalkan pelimpahan {{ $baris['nominal_teks'] }}">
+                                                            <i class="bi bi-arrow-return-left"></i>
+                                                        </button>
+                                                    @endif
 
                                                     <button type="button"
                                                         class="dsb-tabel-btn is-bahaya pcek-konfirmasi"
@@ -1484,6 +1567,174 @@ Titipan Saldo || lemon
                                 <i class="bi bi-check-lg"></i> Catat pengembalian
                             </span>
                             <span wire:loading wire:target="kembalikan">
+                                <span class="dsb-putar is-kecil" role="status" aria-hidden="true"></span>Menyimpan…
+                            </span>
+                        </button>
+                    </span>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    @if ($limpahId !== null)
+        <div class="ts-modal-back" wire:click="tutupLimpahkan"></div>
+        <div class="ts-modal">
+            <div class="ts-modal-card dsb" role="dialog" aria-modal="true" aria-label="Limpahkan titipan"
+                x-on:keydown.escape.window="$wire.tutupLimpahkan()">
+                <div class="dsb-jendela-kepala">
+                    <span class="dsb-ikon is-kecil" style="--c: #7c3aed">
+                        <i class="bi bi-arrow-left-right"></i>
+                    </span>
+                    <span class="dsb-jendela-teks">
+                        <h5 class="dsb-jendela-judul">
+                            Limpahkan {{ $limpahBaris['nominal_teks'] ?? '' }}
+                        </h5>
+                        <span class="dsb-kartu-sub">
+                            Titipan {{ $limpahBaris['nama'] ?: ($limpahBaris['whatsapp'] ?? '') }}
+                            dari {{ $limpahBaris['asal_kode'] ?? '—' }}.
+                        </span>
+                    </span>
+
+                    <button type="button" class="dsb-jendela-tutup" wire:click="tutupLimpahkan"
+                        title="Tutup" aria-label="Tutup">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+
+                <div class="dsb-jendela-isi">
+                    <div class="sl-jendela-medan">
+                        <div class="dsb-medan">
+                            <label class="dsb-label" for="sl-lp-nominal">
+                                Yang dilimpahkan <span class="dsb-wajib">*</span>
+                            </label>
+                            <div class="orcha-rupiah">
+                                {{-- `value` DITULIS, sama alasannya dengan borang
+                                     pengembalian: Livewire tidak membubuhkan value sendiri
+                                     di render pertama, jadi kolom yang nilainya sudah
+                                     disiapkan di server tetap terbit KOSONG di layar. --}}
+                                <input id="sl-lp-nominal" type="text" inputmode="numeric"
+                                    wire:model.blur="limpahNominal"
+                                    value="{{ $limpahNominal }}"
+                                    class="dsb-isian @error('limpahNominal') is-galat @enderror">
+                            </div>
+                            {{-- Boleh kurang dari isinya. Kalau kurang, sisanya TETAP
+                                 jadi titipan pemiliknya sebagai baris baru. --}}
+                            <div class="ob-ket">
+                                <i class="bi bi-cash-coin"></i>
+                                <span>Sisanya <strong>tetap jadi titipan pemiliknya</strong>.</span>
+                            </div>
+                            @error('limpahNominal')<span class="dsb-galat">{{ $message }}</span>@enderror
+                        </div>
+
+                        <div class="dsb-medan">
+                            <label class="dsb-label" for="sl-lp-nama">
+                                Nama penerima <span class="dsb-wajib">*</span>
+                            </label>
+                            <input id="sl-lp-nama" type="text" wire:model="limpah.ke_nama"
+                                value="{{ $limpah['ke_nama'] ?? '' }}"
+                                class="dsb-isian @error('limpah.ke_nama') is-galat @enderror"
+                                placeholder="Biwi">
+                            {{-- Dibiarkan KOSONG saat panelnya dibuka, tidak ditebak dari
+                                 mana pun. Ini satu-satunya medan yang tidak boleh ditebak:
+                                 menebaknya berarti menebak kepada siapa uang orang pindah. --}}
+                            <div class="ob-ket">
+                                <i class="bi bi-person"></i>
+                                <span>Yang akan memakai uangnya.</span>
+                            </div>
+                            @error('limpah.ke_nama')<span class="dsb-galat">{{ $message }}</span>@enderror
+                        </div>
+
+                        <div class="dsb-medan">
+                            <label class="dsb-label" for="sl-lp-wa">
+                                Nomor WhatsApp penerima <span class="dsb-wajib">*</span>
+                            </label>
+                            <input id="sl-lp-wa" type="text" inputmode="numeric"
+                                wire:model="limpah.ke_whatsapp"
+                                value="{{ $limpah['ke_whatsapp'] ?? '' }}"
+                                class="dsb-isian @error('limpah.ke_whatsapp') is-galat @enderror"
+                                placeholder="081299990000">
+                            {{-- Nomor INILAH yang menentukan, bukan namanya: titipan dicari
+                                 lewat nomor pemesan di pesanannya. Satu digit meleset berarti
+                                 uangnya menempel pada orang yang tidak pernah dijanjikan
+                                 apa-apa, dan penerima yang benar dianggap tidak punya
+                                 titipan. --}}
+                            <div class="ob-ket">
+                                <i class="bi bi-whatsapp"></i>
+                                <span>Harus <strong>sama persis</strong> dengan nomor di pesanannya.</span>
+                            </div>
+                            @error('limpah.ke_whatsapp')<span class="dsb-galat">{{ $message }}</span>@enderror
+                        </div>
+
+                        <div class="dsb-medan" data-medan="catatan">
+                            <label class="dsb-label" for="sl-lp-catatan">Catatan</label>
+                            <input id="sl-lp-catatan" type="text" wire:model="limpah.catatan"
+                                value="{{ $limpah['catatan'] ?? '' }}"
+                                class="dsb-isian @error('limpah.catatan') is-galat @enderror"
+                                placeholder="Kakak-adik, diizinkan lewat WhatsApp 30 Des">
+                            <div class="ob-ket">
+                                <i class="bi bi-chat-left-text"></i>
+                                <span>Dibaca saat ditanyakan lagi.</span>
+                            </div>
+                            @error('limpah.catatan')<span class="dsb-galat">{{ $message }}</span>@enderror
+                        </div>
+
+                        {{-- Selebar penuh, dan letaknya PALING BAWAH — ia yang paling
+                             besar dan yang paling lama dikerjakan admin. Kotak unggah
+                             setengah lebar di tengah borang meninggalkan lubang di
+                             sebelahnya pada setiap lebar layar. --}}
+                        <div class="dsb-medan is-penuh">
+                            <label class="dsb-label" for="sl-lp-bukti">
+                                Bukti izin pemiliknya <span class="dsb-wajib">*</span>
+                            </label>
+                            <x-unggah
+                                medan="limpahBukti"
+                                :berkas="$limpahBukti"
+                                buang="buangLimpahBukti"
+                                terima=".jpg,.jpeg,.png,.webp,.pdf"
+                                sebutan="berkas"
+                                ajakan="Pilih bukti izin" />
+                            {{-- INILAH pengamannya, bukan dialog konfirmasinya.
+
+                                 Pertanyaan yang benar-benar datang setengah tahun kemudian
+                                 bukan "nominalnya benar atau tidak", melainkan SIAPA yang
+                                 mengizinkan — dan yang menjawabnya cuma berkas ini. --}}
+                            <div class="ob-ket">
+                                <i class="bi bi-shield-check"></i>
+                                <span>
+                                    Tangkapan percakapan atau surat izinnya. JPG, PNG, WEBP,
+                                    atau PDF — paling besar 5 MB.
+                                </span>
+                            </div>
+                            @error('limpahBukti')<span class="dsb-galat">{{ $message }}</span>@enderror
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dsb-jendela-kaki">
+                    {{-- Dua hal yang HARUS terbaca sebelum tombolnya ditekan, dan
+                         keduanya menenangkan: tidak ada uang yang berpindah rekening,
+                         dan ini masih bisa dibatalkan. Peringatan yang lebih menakutkan
+                         daripada kenyataannya membuat orang berhenti memercayai
+                         peringatan berikutnya. --}}
+                    <div class="ob-ket sl-kaki-ket">
+                        <i class="bi bi-info-circle"></i>
+                        <span>
+                            Tidak ada uang berpindah rekening. Bisa dibatalkan selama
+                            penerimanya belum memakainya.
+                        </span>
+                    </div>
+
+                    <span class="dsb-jendela-aksi">
+                        <button type="button" wire:click="tutupLimpahkan" class="dsb-tombol is-lembut">
+                            Batal
+                        </button>
+
+                        <button type="button" wire:click="limpahkan" wire:loading.attr="disabled"
+                            wire:target="limpahkan,limpahBukti" class="dsb-tombol is-utama">
+                            <span wire:loading.remove wire:target="limpahkan,limpahBukti">
+                                <i class="bi bi-check-lg"></i> Limpahkan
+                            </span>
+                            <span wire:loading wire:target="limpahkan,limpahBukti">
                                 <span class="dsb-putar is-kecil" role="status" aria-hidden="true"></span>Menyimpan…
                             </span>
                         </button>

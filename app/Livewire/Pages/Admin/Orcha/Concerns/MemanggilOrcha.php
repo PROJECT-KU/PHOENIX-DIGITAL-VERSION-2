@@ -763,10 +763,18 @@ trait MemanggilOrcha
      *
      * @param  \Illuminate\Http\UploadedFile|null  $gambar
      */
-    protected function kirimData(string $jalur, array $data, string $pesanSukses, $gambar = null, ?string $tujuan = null, array $berkasLain = []): bool
+    /**
+     * @param  string  $namaBerkas  nama medan berkasnya di sisi Orcha.
+     *                              Bawaannya 'gambar' — yang menerima
+     *                              berkas dengan nama lain ('bukti', mis.)
+     *                              menyebutnya, dan tanpa itu Orcha menolak
+     *                              dengan "bukti izin wajib diisi" untuk
+     *                              berkas yang jelas-jelas terkirim.
+     */
+    protected function kirimData(string $jalur, array $data, string $pesanSukses, $gambar = null, ?string $tujuan = null, array $berkasLain = [], string $namaBerkas = 'gambar'): bool
     {
         try {
-            $this->orcha()->kirim($jalur, $data, $gambar, $berkasLain);
+            $this->orcha()->kirim($jalur, $data, $gambar, $berkasLain, $namaBerkas);
 
             $tujuan
                 ? $this->dispatch('orcha-sukses-pindah', message: $pesanSukses, url: $tujuan)

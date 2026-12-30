@@ -8253,6 +8253,97 @@ ikut terhitung tanpa satu baris pun ditambahkan. Yang rusak cuma uang mukanya.
   Keadaan "punya titipan tetapi tidak ada yang muat" ikut disebut, bukan
   dihilangkan: pita yang lenyap tanpa sebab membuat admin mengira titipannya
   sudah terpakai.
+- **Titipan bisa DILIMPAHKAN ke orang lain** — **SELESAI** 30 Des 2026.
+  Pertanyaan pemilik proyek: *"bagaimana jika Joko punya titipan tetapi
+  saudaranya Biwi ingin memakainya dan Joko memperbolehkan? untuk klaimnya
+  pakai kode atau bagaimana?"*
+
+  **Jawabannya bukan kode**, dan itu keputusan yang perlu dicatat supaya tidak
+  diperdebatkan ulang. Kode adalah surat bawa: siapa pun yang membacanya
+  membelanjakan uang Joko, ia hidup di screenshot dan di grup keluarga, dan
+  tidak bisa dicabut setelah terlihat. Pertanyaan yang benar-benar datang
+  setengah tahun kemudian juga bukan "kodenya benar atau tidak" melainkan
+  **siapa yang mengizinkan** — dan kode menjawabnya dengan "siapa pun yang
+  mengetiknya", yaitu tidak menjawab. Kode baru berguna kalau pelanggan
+  mengklaim SENDIRI tanpa admin; Orcha tidak punya login pelanggan, admin
+  selalu di tengah.
+
+  Yang dibangun: **pelimpahan bernama** — admin mencatat dari siapa ke siapa,
+  berapa, dengan **bukti izin WAJIB** (tangkapan percakapan atau surat), dan
+  pemiliknya dikabari lewat surat supaya bisa membantah selagi uangnya masih
+  bisa dipulangkan. Bisa dibatalkan selama penerimanya belum memakainya.
+
+  Barisnya tidak dipindah: baris pemberi ditutup, baris penerima lahir baru,
+  sisa pemberi berdiri sebagai baris ketiga — doktrin yang sama dengan dipakai
+  dan dikembalikan. Pembatalannya pelimpahan BALIK lewat jalur yang sama
+  persis, bukan membuka kembali baris yang sudah ditutup: sekali ada keadaan
+  di mana kolom penutup kembali null, tidak satu pun kolom di tabel itu bisa
+  dipercaya sebagai final.
+
+  **EMPAT CACAT UANG ikut ketahuan**, dan semuanya satu bentuk — aturan
+  "titipan yang masih bisa dipakai" ternyata dieja di EMPAT tempat, jadi
+  menambah akhir keempat ke `scopeTersedia()` saja meninggalkan tiga tempat
+  lain yang masih mengeja aturan lama:
+
+  ```
+  [BERAT] SaldoController::kembalikan — titipan yang sudah dilimpahkan masih
+          bisa dikembalikan jadi uang
+    Terjadi:   uangnya sudah berdiri sebagai titipan Biwi, tetapi transfer ke
+               Joko tetap dicatat — kas berkurang untuk uang yang sudah bukan
+               miliknya, sementara Biwi tetap bisa memakainya
+    Rugi:      UANG SUNGGUHAN keluar rekening, dua kali atas satu uang
+
+  [BERAT] PakaiSaldo::perNomor — SQL mentah ringkasan per orang mengeja
+          "tersedia" sendiri, tanpa akhir keempat
+    Terjadi:   lencana di daftar pesanan menjanjikan titipan yang sudah pindah
+    Rugi:      admin membacakan angka itu ke pelanggan di telepon
+
+  [SEDANG] SaldoController::destroy — baris yang sudah dilimpahkan bisa
+          dihapus, meninggalkan baris penerima yatim (limpahan_dari_id
+          menunjuk ke baris yang tidak ada) dan pembatalannya ikut mati
+
+  [SEDANG] riwayat per orang tidak menyebut yang dilimpahkan, jadi "pernah
+          dititipkan" tidak lagi sama dengan jumlah akhir-akhirnya — persis
+          selisih tak terjelaskan yang sudah dipersoalkan 29 Des 2026
+  ```
+
+  Diperbaiki dengan satu sumber: `SaldoPelanggan::KOLOM_AKHIR` +
+  `sqlTersedia()`. Akhir kelima nanti cukup ditambahkan di sana.
+
+  **Satu kebocoran data nyaris lolos**: folder `limpahan` belum terdaftar di
+  `BerkasRahasia::FOLDER`. Jalur PDF menyebut disk `rahasia` apa adanya,
+  tetapi jalur GAMBAR memilih disknya lewat kelas itu — jadi justru bentuk
+  yang paling sering dikirim admin (tangkapan percakapan WhatsApp, lengkap
+  dengan nama, nomor, dan kalimat pribadi dua orang) yang akan mendarat di
+  `/storage` dengan alamat permanen.
+
+  Angkanya: `LimpahanTitipanTest` 22 lulus/92 assertion,
+  `OrchaLimpahkanTitipanTest` 14 lulus/34 assertion, mutasi **12 dari 12
+  merah** di Orcha, **12 dari 12 merah** di lemon, ditambah **4 dari 5 merah**
+  untuk keempat lubang di atas. Tampilan: `titipan-limpahan` dan
+  `titipan-limpahkan-jendela` tujuh angka nol di 390/768/1280, PNG dibuka dan
+  dilihat.
+
+  **Satu pagar yang TIDAK terjaga uji, dan itu disengaja**: pembacaan ulang di
+  dalam kunci pada `kembalikan()`. Pagar di luar kunci menolak lebih dulu,
+  jadi tidak ada muatan HTTP yang bisa mencapainya — mutasinya tetap hijau.
+  Yang dijaganya BALAPAN, bukan muatan: dua permintaan yang tiba dalam
+  milidetik yang sama sama-sama lolos pagar luar. Dicatat di komentar
+  kodenya supaya tidak dihapus suatu hari karena "tidak ada uji yang merah".
+
+- **Yang BELUM dibangun untuk pelimpahan, dan sengaja:**
+  - **OTP ke nomor pemberi.** Lebih kuat daripada bukti chat, tetapi butuh
+    gateway WA dan alur kedaluwarsa. Kalau nanti ada sengketa nyata, yang
+    ditambahkan kode SEKALI PAKAI yang mati dalam 15 menit — bukan kode
+    permanen, yang justru bentuk yang sudah ditolak di atas.
+  - **Penerima tidak dikabari.** Emailnya diturunkan dari pesanan yang
+    melahirkan uangnya, yaitu pesanan PEMBERI; penerima belum tentu punya
+    pesanan saat pelimpahannya dicatat. Yang dikabari pemberinya, dan memang
+    dialah yang bisa dirugikan.
+  - **Pelimpahan berantai tidak dibatasi.** Biwi boleh melimpahkan lagi ke
+    orang ketiga. Jejaknya tetap utuh satu demi satu, tetapi tidak ada layar
+    yang menggambar rantainya sebagai rantai.
+
 - **Titipan tidak dipakaikan OTOMATIS saat tagihan dibuat.** Sengaja: memakai
   titipan orang tanpa ia tahu adalah keputusan uang yang harus terlihat, dan
   `PakaiSaldo` sudah meninggalkan jejak atas nama siapa yang memakainya.
