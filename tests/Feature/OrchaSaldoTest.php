@@ -711,14 +711,14 @@ test('keterangan pindah ke tengah baris, tidak lagi menggantung di bawah kotak',
     // Di dalam bagian tengah: ada.
     $diTengah = $cari->query(
         '//*[contains(concat(" ", @class, " "), " pd-saldo-petunjuk ")]'
-        .'//*[contains(concat(" ", @class, " "), " pd-bantu ")]'
+        .'//*[contains(concat(" ", @class, " "), " is-petunjuk ")]'
     );
 
     // Di dalam bagian kotak isian: TIDAK ada. Inilah tempat lamanya, dan
     // di situlah ia meninggalkan lubang di sebelah kanan kotaknya.
     $diKotak = $cari->query(
         '//*[contains(concat(" ", @class, " "), " pd-saldo-medan ")]'
-        .'//*[contains(concat(" ", @class, " "), " pd-bantu ")]'
+        .'//*[contains(concat(" ", @class, " "), " pd-saldo-pita ")]'
     );
 
     expect($diTengah->length)->toBe(1)
@@ -747,12 +747,12 @@ test('pesan galat menempati tempat yang SAMA dengan keterangannya', function () 
 
     $galat = $cari->query(
         '//*[contains(concat(" ", @class, " "), " pd-saldo-petunjuk ")]'
-        .'//*[contains(concat(" ", @class, " "), " dsb-galat ")]'
+        .'//*[contains(concat(" ", @class, " "), " is-galat ")]'
     );
 
     $bantu = $cari->query(
         '//*[contains(concat(" ", @class, " "), " pd-saldo-petunjuk ")]'
-        .'//*[contains(concat(" ", @class, " "), " pd-bantu ")]'
+        .'//*[contains(concat(" ", @class, " "), " is-petunjuk ")]'
     );
 
     expect($galat->length)->toBe(1)
@@ -861,3 +861,70 @@ test('tulis pratinjau borang pakai titipan yang TERBUKA', function () {
 
     expect(filesize($dir.'/detail-titipan-terbuka.html'))->toBeGreaterThan(20000);
 })->group('pratinjau');
+
+test('keterangan dan galatnya berbentuk PITA, bukan baris telanjang', function () {
+    /*
+     | Permintaan pemilik proyek 30 Des 2026, berlaku untuk seluruh layar:
+     | teks di bawah isian diberi span — bertepi, bertint, berikon.
+     |
+     | Bukan soal hiasan. Kalimat abu-abu yang berdiri sejajar kotak isian
+     | terbaca sebagai sisa tata letak, dan yang membacanya melewatinya —
+     | padahal kalimat inilah yang menjawab "angka apa yang terkirim kalau
+     | saya tekan tombol ini". Pada layar uang, keterangan yang terlewat
+     | berakhir sebagai angka yang salah.
+     |
+     | Yang dijaga: BENTUKNYA — ikon, pembungkus span, dan angka uang yang
+     | tidak boleh patah dua baris — untuk keadaan benar MAUPUN salah.
+     | Pita yang cuma dipasang di satu keadaan membuat barisnya berubah
+     | bentuk tepat saat admin membetulkan angka.
+     */
+    foreach (['is-petunjuk' => false, 'is-galat' => true] as $jenis => $pakaiGalat) {
+        fakeDetailBersaldo(pendaftaranBersaldo());
+
+        $uji = Livewire::actingAs(adminSaldo())
+            ->test(OrchaPendaftaranDetail::class, ['pendaftaran' => 7])
+            ->call('bukaPakaiSaldo');
+
+        if ($pakaiGalat) {
+            $uji->set('saldoNominal', '9.000.000')->call('pakaiSaldo');
+        }
+
+        $cari = saldoDom($uji->html());
+
+        $pita = $cari->query(
+            '//*[contains(concat(" ", @class, " "), " pd-saldo-pita ")'
+            .' and contains(concat(" ", @class, " "), " '.$jenis.' ")]'
+        );
+
+        expect($pita->length)->toBe(1, $jenis.' tidak berbentuk pita');
+
+        $ikon = $cari->query(
+            '//*[contains(concat(" ", @class, " "), " pd-saldo-pita ")]/i[contains(@class, "bi-")]'
+        );
+
+        $teks = $cari->query(
+            '//*[contains(concat(" ", @class, " "), " pd-saldo-pita ")]'
+            .'/*[contains(concat(" ", @class, " "), " pd-saldo-pita-teks ")]'
+        );
+
+        expect($ikon->length)->toBe(1)
+            ->and($teks->length)->toBe(1)
+            // SPAN, bukan div: pembungkusnya harus sebaris supaya ikon dan
+            // kalimatnya satu blok yang bisa dibungkus bersama.
+            ->and($teks->item(0)->nodeName)->toBe('span');
+    }
+});
+
+test('angka uang di dalam pita tidak boleh patah dua baris', function () {
+    // Yang membacanya menduga digit yang berpindah baris, lalu
+    // menyebutkannya lewat telepon. Ditebalkan di markah supaya aturan
+    // white-space: nowrap punya sasaran.
+    $cari = saldoDom(saldoBorangTerbuka());
+
+    $angka = $cari->query(
+        '//*[contains(concat(" ", @class, " "), " pd-saldo-pita ")]//strong'
+    );
+
+    expect($angka->length)->toBe(1)
+        ->and(trim($angka->item(0)->textContent))->toBe('Rp 2.000.000');
+});

@@ -736,14 +736,51 @@ Detail Pendaftaran || lemon
     }
     .pd-saldo-medan { flex: 0 1 220px; min-width: 0; }
 
-    /* padding-bottom menyejajarkan barisnya dengan tengah kotak isian, bukan
-       dengan alasnya: keterangan yang alasnya rata dengan alas kotak terbaca
-       seperti jatuh, karena kotak setinggi 48px dan kalimatnya 18px. */
-    .pd-saldo-petunjuk {
-        flex: 1 1 200px; min-width: 0; padding-bottom: 14px;
-    }
+    /* Tanpa padding-bottom. Dulu ada 14px untuk menaikkan kalimat telanjang
+       ke tengah kotak isian — kalimat 18px yang alasnya rata dengan alas
+       kotak 41px terbaca seperti jatuh. Sejak keterangannya jadi PITA
+       setinggi 39px, dorongan itu justru yang membuatnya tidak sejajar:
+       terukur, atasnya 12px di atas atas kotaknya. Dua kotak setinggi
+       hampir sama tinggal dirapatkan alasnya. */
+    .pd-saldo-petunjuk { flex: 1 1 200px; min-width: 0; }
     .pd-saldo-petunjuk .pd-bantu,
     .pd-saldo-petunjuk .dsb-galat { margin-top: 0; }
+
+    /* Pita keterangan di bawah isian — bentuknya sama dengan pita di Bantu
+       Bayar (.pb-pita), disalin ke sini karena keduanya menjawab pertanyaan
+       yang sama di tempat yang sama: "angka apa yang akan terkirim kalau
+       saya tekan tombol ini".
+
+       Kontras diukur, bukan dikira. Petunjuk: teks #075985 7,09:1 dan angka
+       tebal #0c4a6e 8,87:1 di atas #f0f9ff. Galat: #991b1b 7,60:1 di atas
+       #fef2f2. Ikonnya 3,84:1 dan 4,41:1 — di bawah 4,5:1 yang dituntut
+       HURUF, tetapi di atas 3:1 yang dituntut bentuk, dan ikon di sini
+       memang cuma penanda jenis: kalimatnya sendiri tidak bergantung padanya. */
+    .pd-saldo-pita {
+        display: flex; align-items: flex-start; gap: 8px;
+        margin: 0; padding: 9px 12px; border-radius: 12px;
+        border: 1px solid transparent;
+        font-size: .78rem; line-height: 1.5;
+    }
+    .pd-saldo-pita > i.bi { flex: 0 0 auto; font-size: .9rem; margin-top: .1em; }
+    .pd-saldo-pita-teks { flex: 1 1 auto; min-width: 0; }
+
+    /* Angka uang TIDAK boleh patah dua baris: yang membacanya menduga digit
+       yang berpindah baris, lalu menyebutkannya lewat telepon. */
+    .pd-saldo-pita strong {
+        font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap;
+    }
+
+    .pd-saldo-pita.is-petunjuk {
+        border-color: #bae6fd; background: #f0f9ff; color: #075985;
+    }
+    .pd-saldo-pita.is-petunjuk > i.bi { color: #0284c7; }
+    .pd-saldo-pita.is-petunjuk strong { color: #0c4a6e; }
+
+    .pd-saldo-pita.is-galat {
+        border-color: #fecaca; background: #fef2f2; color: #991b1b;
+    }
+    .pd-saldo-pita.is-galat > i.bi { color: #dc2626; }
 
     .pd-saldo-tombol { flex: 0 0 auto; margin-left: auto; display: flex; gap: 8px; }
 
@@ -774,7 +811,7 @@ Detail Pendaftaran || lemon
 
     @media (max-width: 575.98px) {
         .pd-saldo-medan { flex: 1 1 100%; }
-        .pd-saldo-petunjuk { flex: 1 1 100%; padding-bottom: 0; }
+        .pd-saldo-petunjuk { flex: 1 1 100%; }
     }
 
     @media (max-width: 575.98px) {
@@ -2379,19 +2416,40 @@ Detail Pendaftaran || lemon
                                                 </div>
                                             </div>
 
+                                            {{-- PITA, bukan baris telanjang.
+
+                                                 Permintaan pemilik proyek, berlaku untuk
+                                                 seluruh layar: teks di bawah isian diberi
+                                                 span — bertepi, bertint, berikon. Bentuknya
+                                                 menyalin pita di Bantu Bayar supaya satu
+                                                 aplikasi punya satu bentuk, bukan satu
+                                                 bentuk per layar.
+
+                                                 Yang didapat bukan hiasan: kalimat abu-abu
+                                                 sejajar kotak isian terbaca sebagai sisa
+                                                 tata letak, dan yang membacanya melewatinya.
+                                                 Bertepi, ia terbaca sebagai keterangan yang
+                                                 memang ditaruh di situ. --}}
                                             <div class="pd-saldo-petunjuk">
                                                 @error('saldoNominal')
-                                                    <div class="dsb-galat">{{ $message }}</div>
+                                                    <p class="pd-saldo-pita is-galat">
+                                                        <i class="bi bi-exclamation-triangle-fill"></i>
+                                                        <span class="pd-saldo-pita-teks">{{ $message }}</span>
+                                                    </p>
                                                 @else
                                                     {{-- Kosong = sebanyak yang muat. Itu yang
                                                          diminta hampir selalu, dan memaksa admin
                                                          mengetik angka yang bisa dihitung sendiri
                                                          cuma menambah peluang salah ketik pada
                                                          angka uang. --}}
-                                                    <div class="pd-bantu">
-                                                        Kosongkan untuk memakai
-                                                        {{ $saldoPemesan['bisa_dipakai_teks'] ?? '' }} sekaligus.
-                                                    </div>
+                                                    <p class="pd-saldo-pita is-petunjuk">
+                                                        <i class="bi bi-info-circle-fill"></i>
+                                                        <span class="pd-saldo-pita-teks">
+                                                            Kosongkan untuk memakai
+                                                            <strong>{{ $saldoPemesan['bisa_dipakai_teks'] ?? '' }}</strong>
+                                                            sekaligus
+                                                        </span>
+                                                    </p>
                                                 @enderror
                                             </div>
 
