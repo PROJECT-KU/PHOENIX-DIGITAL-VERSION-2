@@ -4,6 +4,7 @@ namespace App\Livewire\Pages\Admin\Orcha\Pendaftaran;
 
 use App\Exceptions\OrchaTidakTerjangkau;
 use App\Livewire\Pages\Admin\Orcha\Concerns\IsianRupiah;
+use App\Livewire\Pages\Admin\Orcha\Concerns\MemakaiTitipanPemesan;
 use App\Livewire\Pages\Admin\Orcha\Concerns\MemanggilOrcha;
 use App\Livewire\Pages\Admin\Orcha\Concerns\MembacaDaftarPeserta;
 use App\Livewire\Pages\Admin\Orcha\Concerns\MembacaRekeningTransfer;
@@ -46,7 +47,7 @@ use Livewire\WithFileUploads;
  */
 class OrchaDaftarkanRombongan extends Component
 {
-    use IsianRupiah, MemanggilOrcha, MembacaDaftarPeserta, MembacaRekeningTransfer, WithFileUploads;
+    use IsianRupiah, MemakaiTitipanPemesan, MemanggilOrcha, MembacaDaftarPeserta, MembacaRekeningTransfer, WithFileUploads;
 
     public string $paketId = '';
 
@@ -2605,9 +2606,10 @@ class OrchaDaftarkanRombongan extends Component
      * rombongan yang sudah ada. Pelajaran yang sama sudah ditulis di
      * OrchaSewaBaru::cicilan().
      */
-    private function muatTagihanHasil(): void
+    private function muatTagihanHasil(bool $pilihkanJenis = true): void
     {
         $this->tagihanHasil = [];
+        $this->titipanHasil = [];
 
         if (empty($this->hasil['id'])) {
             return;
@@ -2621,6 +2623,19 @@ class OrchaDaftarkanRombongan extends Component
 
         $this->tagihanHasil = (array) ($data['tagihan'] ?? []);
 
+        /*
+         | Titipan pemesannya menumpang permintaan yang SAMA.
+         |
+         | GET /pendaftaran/{id} sudah memuatnya; meminta lagi lewat jalur
+         | sendiri berarti dua perjalanan jaringan untuk satu layar yang baru
+         | saja menyimpan sesuatu — di saat admin masih memegang telepon.
+         */
+        $this->titipanHasil = (array) ($data['saldo_pemesan'] ?? []);
+
+        if (! $pilihkanJenis) {
+            return;
+        }
+
         // Jenis yang disarankan Orcha, bukan selalu 'dp'. Rombongan yang
         // DP-nya sudah masuk lewat layar lain semenit lalu ditagih
         // pelunasan — dan memutuskannya ulang di sini berarti dua aplikasi
@@ -2630,6 +2645,70 @@ class OrchaDaftarkanRombongan extends Component
         if (in_array($jenis, ['dp', 'pelunasan', 'sebagian'], true)) {
             $this->bantuJenis = $jenis;
         }
+    }
+
+    /**
+     * Titipan saldo pemesannya, dari permintaan yang sama dengan tagihannya.
+     *
+     * @var array<string, mixed>
+     */
+    public array $titipanHasil = [];
+
+    /*
+     |--------------------------------------------------------------------------
+     | Titipan saldo pemesan, di layar yang mencatat rombongannya
+     |--------------------------------------------------------------------------
+     |
+     | Diminta pemilik proyek 30 Des 2026 ("pasang juga di catat sewa dan
+     | daftarkan"), sesudah pitanya terpasang di kedua halaman Bantu Bayar.
+     |
+     | Di sini rombongannya BARU SAJA tersimpan, dan justru itu saatnya: kartu
+     | "Yang ditagih" dan pesan WhatsApp-nya terbit di layar yang sama, admin
+     | masih memegang telepon, dan angka yang ia sebut di detik itu yang
+     | dipegang pemesan. Pita yang baru muncul di halaman Bantu Bayar berarti
+     | admin harus pindah layar dulu untuk tahu — dan kalau ia tidak pindah,
+     | yang tersebut uang muka penuh atas orang yang uangnya sudah ada di kas.
+     |
+     | Pita, kalimat, dan tombolnya di MemakaiTitipanPemesan, satu berkas
+     | bersama tiga layar lain.
+     */
+
+    protected function jalurPakaiTitipan(): string
+    {
+        return "/pendaftaran/{$this->hasil['id']}/pakai-saldo";
+    }
+
+    protected function jenisDitagihSekarang(): string
+    {
+        return $this->bantuJenis;
+    }
+
+    /** @return array<string, mixed> */
+    public function titipanPemesan(): array
+    {
+        return $this->titipanHasil;
+    }
+
+    /** @return array<string, mixed> */
+    protected function tagihanSekarang(): array
+    {
+        return $this->tagihanHasil;
+    }
+
+    /**
+     * Angka di layar ikut maju sesudah titipannya dipakai.
+     *
+     * Dibaca ulang lewat jalan yang sudah ada, dan dengan satu bedanya:
+     * jenisnya TIDAK dipilihkan lagi. Saat menyimpan, memilihkan jenis dari
+     * saran Orcha benar — admin belum menyentuh apa pun. Sesudah itu ia
+     * mungkin sudah memilih "sebagian" dan mengetik nominalnya, dan saran
+     * yang menimpanya menagihkan angka itu sebagai hal lain. Yang berwenang
+     * memperbarui jenis cuma saranJenisSesudahTitipan(), yang memang
+     * menghormati pilihan admin.
+     */
+    protected function sesudahTitipanDipakai(): void
+    {
+        $this->muatTagihanHasil(pilihkanJenis: false);
     }
 
     /** @return array<string, mixed> */
@@ -2819,10 +2898,11 @@ class OrchaDaftarkanRombongan extends Component
         // satu tidak bisa diperiksa tanpa yang lain. Study tour memakai
         // persen yang berbeda (dp_persen_study_tour) — itu sebabnya angkanya
         // dibaca dari jawaban Orcha, bukan dipatok 30 di sini.
-        $dpKet = collect([
-            isset($tagihan['dp_persen']) ? $tagihan['dp_persen'].'%' : null,
-            isset($tagihan['dp']) ? $rupiah((int) $tagihan['dp']) : null,
-        ])->filter()->implode(' — ');
+        //
+        // Dirakit MemakaiTitipanPemesan::ketUangMuka(): sejak titipan bisa
+        // dipakai dari layar ini, "25% — Rp 2.500.000" bisa membantah kartu
+        // nominal di sebelahnya yang menyebut kekurangannya.
+        $dpKet = $this->ketUangMuka();
 
         $pilihan = [
             [
@@ -2868,7 +2948,16 @@ class OrchaDaftarkanRombongan extends Component
         $tagihan = $this->tagihan();
 
         return match ($this->bantuJenis) {
-            'dp' => isset($tagihan['dp']) ? (int) $tagihan['dp'] : null,
+            /*
+             | Lewat SATU PINTU bersama ketiga layar lain
+             | (MemanggilOrcha::nominalUangMuka). Bentuk lamanya menagih uang
+             | muka PENUH, dan itu benar selama belum ada uang masuk — yang
+             | berhenti selalu benar sejak titipan bisa dipakai dari layar ini:
+             | uang muka Rp 2.500.000 yang terbantu titipan Rp 1.000.000 tinggal
+             | kurang Rp 1.500.000, dan menagih angka penuh melahirkan kelebihan
+             | bayar baru, yaitu titipan baru.
+             */
+            'dp' => $this->nominalUangMuka($tagihan),
             'pelunasan' => isset($tagihan['sisa']) ? (int) $tagihan['sisa'] : null,
             // Termin PERTAMA rencana yang berlaku — uang mukanya. Selama
             // rencananya belum dibuat angkanya belum ada, dan tanda pisah
@@ -2965,15 +3054,20 @@ class OrchaDaftarkanRombongan extends Component
         $ditagih = $this->nominalDitagih();
 
         if ($ditagih !== null) {
-            $tagihan = $this->tagihan();
-
             $baris[] = '';
+            /*
+             | Uang muka dan pelunasan lewat kalimat BERSAMA empat layar
+             | (MemakaiTitipanPemesan), cicilan tetap di sini karena di layar
+             | ini rencananya baru dibuat — yang disebut termin PERTAMA.
+             |
+             | Yang dibetulkan kalimat uang mukanya: "Uang mukanya 30% =
+             | Rp 1.000.000" salah begitu titipan ikut membantu, karena angka
+             | itu KEKURANGAN uang mukanya, bukan 30% dari apa pun. Yang
+             | membacanya pemesan, dan ia tidak punya cara memeriksanya.
+             */
             $baris[] = KabarWa::e('1F4B0').match ($this->bantuJenis) {
-                'dp' => 'Uang mukanya '.($tagihan['dp_persen'] ?? 30).'% = '
-                    .$this->nominalDitagihTeks().'.',
-                'pelunasan' => 'Yang ditransfer '.$this->nominalDitagihTeks().' — seluruh sisanya.',
                 'cicilan' => 'Cicilan pertamanya '.$this->nominalDitagihTeks().'.',
-                default => 'Yang ditransfer '.$this->nominalDitagihTeks().'.',
+                default => $this->kalimatNominalDitransfer($this->nominalDitagihTeks()),
             };
         }
 
@@ -3142,7 +3236,7 @@ class OrchaDaftarkanRombongan extends Component
             // sebelumnya yang tertinggal di layar adalah tautan hidup milik
             // orang lain, dan yang mengirimkannya tidak punya cara tahu.
             'bantuCara', 'bantuJenis', 'bantuNominal', 'bantuMetode',
-            'tagihanBantu', 'tagihanHasil', 'cicilanTermin']);
+            'tagihanBantu', 'tagihanHasil', 'titipanHasil', 'cicilanTermin']);
 
         /*
          | Jawaban /angsuran TIDAK perlu dikosongkan di sini, dan baris yang
@@ -3183,6 +3277,13 @@ class OrchaDaftarkanRombongan extends Component
 
     public function render()
     {
+        // Saran jenis dibaca ULANG kalau titipan baru saja dipakai; penandanya
+        // dipasang MemakaiTitipanPemesan::pakaiTitipan(), dan ia tidak pernah
+        // menyala kalau admin sudah memilih jenisnya sendiri.
+        if ($saran = $this->saranJenisSesudahTitipan()) {
+            $this->bantuJenis = $saran;
+        }
+
         return view('livewire.pages.admin.orcha.pendaftaran.daftarkan', [
             'pilihanPaket' => $this->rujukan('paket_wisata'),
             'pilihanRab' => $this->pilihanRab(),

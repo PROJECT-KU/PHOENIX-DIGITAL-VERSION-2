@@ -1803,3 +1803,124 @@ test('tulis pratinjau pita titipan di halaman Bantu bayar sewa', function () {
         // Dan angka yang DITAGIH tetap uang mukanya, bukan titipannya.
         ->toContain('Rp 1.500.000');
 });
+
+test('tulis pratinjau pita titipan di kartu tuntas Catat Sewa', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    /*
+     | Pita "Pakai titipan" di kartu tuntas layar Catat Sewa, dipasang
+     | 30 Des 2026 atas permintaan pemilik proyek ("pasang juga di catat sewa
+     | dan daftarkan").
+     |
+     | Berkasnya SENDIRI, bukan menumpang enam tangkapan sewa-tuntas-* yang
+     | sudah ada: pitanya cuma terbit kalau penyewanya memang punya titipan,
+     | dan menambahkan saldo_pemesan ke fake yang dipakai keenam berkas itu
+     | berarti keenamnya ikut berubah tinggi tanpa ada yang memintanya.
+     |
+     | Angkanya SAMA dengan pratinjau trip dan Bantu bayar sewa
+     | (Rp 1.750.000, seluruhnya muat pada sewa Rp 5.000.000), supaya ketiga
+     | tangkapan bisa ditumpuk dan bedanya terlihat.
+     */
+    Http::fake([
+        '*/penyewaan/cek-bentrok*' => Http::response(['data' => ['bentrok' => false]]),
+        '*/kendaraan*' => Http::response(['data' => [
+            ['id' => 1, 'nama' => 'Toyota Avanza', 'sebutan' => 'Avanza (matic)', 'kapasitas' => 6,
+                'jenis_label' => 'Mobil keluarga', 'lepas_kunci' => true,
+                'lepas_kunci_label' => 'Boleh lepas kunci', 'sopir_label' => 'Sopir opsional',
+                'transmisi_tersedia' => ['Manual', 'Matic'],
+                'tarif' => ['jam' => 55000, '12jam' => 280000, 'hari' => 350000,
+                    'luar_kota' => 500000, 'sopir_per_hari' => 150000]],
+        ]]),
+        '*/rujukan*' => Http::response(['data' => [
+            'status_penyewaan' => ['baru' => 'Baru', 'dp_masuk' => 'DP masuk'],
+            'satuan_sewa' => [
+                'jam' => ['label' => 'Per jam', 'satuan' => 'jam', 'maks' => 23],
+                'hari' => ['label' => 'Per hari (24 jam)', 'satuan' => 'hari', 'maks' => 30],
+            ],
+            'doku' => ['aktif' => true, 'metode' => [
+                ['kode' => 'VIRTUAL_ACCOUNT_BANK_MANDIRI', 'label' => 'Virtual Account Mandiri'],
+                ['kode' => 'QRIS', 'label' => 'QRIS (semua e-wallet & m-banking)'],
+            ]],
+            'pembayaran' => [
+                'atas_nama' => 'PT ASTHANA CIPTA MANDIRI',
+                'rekening_admin' => ['bank' => 'Bank Mandiri', 'nomor' => '1370027110804', 'atas_nama' => null],
+            ],
+        ]]),
+        // Cicilannya ditolak: yang diukur di sini pitanya, dan blok cicilan
+        // tiga termin akan mendorongnya keluar layar 844px tanpa menambah
+        // satu pun hal yang belum terukur di sewa-tuntas-cicilan.
+        '*/penyewaan/31/angsuran' => Http::response(['data' => [
+            'boleh_diangsur' => false, 'lunas' => false, 'maks_termin' => 0,
+            'total' => 5000000, 'total_teks' => 'Rp 5.000.000', 'pilihan' => [], 'rencana' => null,
+            'alasan' => 'Sewanya mulai 10 Maret 2027, tinggal 1 hari. '
+                .'Waktunya cuma cukup untuk 1 cicilan, sedangkan paling sedikit 2.',
+        ]]),
+        // Titipannya DIBALAS oleh POST pembuatan pesanan — itu perubahan
+        // Orcha 30 Des 2026 (PenyewaanController::store), dan tanpa itu layar
+        // ini tidak akan pernah tahu penyewanya punya titipan.
+        '*/penyewaan' => Http::response(['data' => [
+            'id' => 31, 'kode' => 'SK-2612-ABC123', 'nama' => 'Bu Sari',
+            'nama_kendaraan' => 'Avanza (matic)', 'whatsapp' => '0812-3456-7890',
+            'estimasi_biaya' => 5000000, 'jadwal_selesai' => '2027-03-12T08:00:00+07:00',
+            'tagihan' => [
+                'total' => 5000000, 'total_teks' => 'Rp 5.000.000',
+                'sudah' => 0, 'sudah_teks' => 'Rp 0',
+                'sisa' => 5000000, 'sisa_teks' => 'Rp 5.000.000',
+                'dp' => 1500000, 'dp_teks' => 'Rp 1.500.000', 'dp_persen' => 30,
+                'lunas' => false, 'jenis_disarankan' => 'dp',
+            ],
+            'saldo_pemesan' => [
+                'nominal' => 1750000, 'nominal_teks' => 'Rp 1.750.000', 'jumlah' => 1,
+                'bisa_dipakai' => 1750000, 'bisa_dipakai_teks' => 'Rp 1.750.000',
+            ],
+        ]], 201),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $isi = fn () => Livewire::actingAs(adminPeserta())
+        ->test(\App\Livewire\Pages\Admin\Orcha\Penyewaan\OrchaSewaBaru::class);
+
+    $tutup = $isi();
+
+    $buka = $isi()
+        ->set('unitId', '1')
+        ->set('nama', 'Bu Sari')
+        ->set('whatsapp', '0812-3456-7890')
+        ->set('lokasiAntar', 'Bandara YIA')
+        ->set('tujuan', 'Borobudur')
+        ->set('tanggalMulai', '2027-03-10')
+        ->call('simpan')
+        ->call('pilihCara', 'transfer');
+
+    $penuh = $this->actingAs(adminPeserta())
+        ->get('/admin/orcha/penyewaan/baru')->assertOk()->getContent();
+
+    expect($penuh)->toContain('livewire.js');
+
+    $dir = public_path('pratinjau');
+    is_dir($dir) || mkdir($dir, 0775, true);
+
+    file_put_contents(
+        $dir.'/sewa-catat-pita-titipan.html',
+        str_replace(
+            'http://localhost/',
+            rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
+            sdTukarKomponen($penuh, $tutup->html(), $buka->html())
+        )
+    );
+
+    /*
+     | Pitanya BENAR-BENAR tergambar di berkasnya.
+     |
+     | Tangkapan yang kehilangan pitanya tetap terukur "bersih" — bukan karena
+     | rapi, melainkan karena tidak ada apa pun untuk diukur.
+     */
+    expect(file_get_contents($dir.'/sewa-catat-pita-titipan.html'))
+        ->toContain('Penyewa ini punya titipan')
+        ->toContain('Rp 1.750.000')
+        ->toContain('Pakai titipan')
+        // Dan angka yang DITAGIH tetap uang mukanya, bukan titipannya.
+        ->toContain('Rp 1.500.000');
+});

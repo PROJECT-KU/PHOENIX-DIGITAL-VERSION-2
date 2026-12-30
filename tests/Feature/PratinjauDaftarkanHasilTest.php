@@ -141,13 +141,24 @@ beforeEach(function () {
         }
 
         if (preg_match('#/pendaftaran/\d+$#', $permintaan->url()) && $permintaan->method() === 'GET') {
-            return Http::response(['data' => ['tagihan' => [
-                'total' => 31_500_000, 'total_teks' => 'Rp 31.500.000',
-                'sudah' => 0, 'sudah_teks' => 'Rp 0',
-                'sisa' => 31_500_000, 'sisa_teks' => 'Rp 31.500.000',
-                'dp' => 7_875_000, 'dp_teks' => 'Rp 7.875.000', 'dp_persen' => 25,
-                'lunas' => false, 'jenis_disarankan' => 'dp',
-            ]]]);
+            return Http::response(['data' => [
+                'tagihan' => [
+                    'total' => 31_500_000, 'total_teks' => 'Rp 31.500.000',
+                    'sudah' => 0, 'sudah_teks' => 'Rp 0',
+                    'sisa' => 31_500_000, 'sisa_teks' => 'Rp 31.500.000',
+                    'dp' => 7_875_000, 'dp_teks' => 'Rp 7.875.000', 'dp_persen' => 25,
+                    'lunas' => false, 'jenis_disarankan' => 'dp',
+                ],
+                /*
+                 | Titipan pemesannya, dinyalakan per pratinjau.
+                 |
+                 | Bawaannya KOSONG: pita titipan yang ikut terbit di keenam
+                 | tangkapan lain mengubah tinggi kartu "Yang ditagih" di
+                 | semuanya, dan angka yang berubah tanpa ada yang memintanya
+                 | membuat tangkapan lama tidak bisa dibandingkan lagi.
+                 */
+                'saldo_pemesan' => config('uji.saldo_pemesan', []),
+            ]]);
         }
 
         if (str_contains($permintaan->url(), '/pendaftaran') && $permintaan->method() === 'POST') {
@@ -746,6 +757,81 @@ test('tulis pratinjau keterangan berikon di bawah isian', function () {
         'http://localhost/',
         rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
         $halaman
+    ));
+
+    expect(filesize($berkas))->toBeGreaterThan(20000);
+});
+
+test('tulis pratinjau pita titipan di lembar serah Rombongan', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    /*
+     | Pita "Pakai titipan", dipasang 30 Des 2026 atas permintaan pemilik
+     | proyek ("pasang juga di catat sewa dan daftarkan").
+     |
+     | Berkasnya SENDIRI, bukan menumpang keenam tangkapan lembar serah yang
+     | sudah ada: pitanya cuma terbit kalau pemesannya memang punya titipan,
+     | dan menambahkannya ke fake bersama berarti keenamnya ikut berubah
+     | tinggi tanpa ada yang memintanya.
+     |
+     | Angkanya SAMA dengan pratinjau trip & sewa (Rp 1.750.000, seluruhnya
+     | muat), supaya ketiga tangkapan bisa ditumpuk dan bedanya terlihat.
+     */
+    config()->set('uji.saldo_pemesan', [
+        'nominal' => 1_750_000, 'nominal_teks' => 'Rp 1.750.000', 'jumlah' => 1,
+        'bisa_dipakai' => 1_750_000, 'bisa_dipakai_teks' => 'Rp 1.750.000',
+    ]);
+
+    $penuh = $this->actingAs(adminPratinjauRombongan())
+        ->get('/admin/orcha/pendaftaran/daftarkan')->assertOk()->getContent();
+
+    expect($penuh)->toContain('livewire.js');
+
+    $tertutup = Livewire::actingAs(adminPratinjauRombongan())
+        ->test(OrchaDaftarkanRombongan::class)->html();
+
+    $terbuka = Livewire::actingAs(adminPratinjauRombongan())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->set('tanpaRab', true)
+        ->set('paketId', '5')
+        ->set('nama', 'Panitia SMA 3 Yogyakarta')
+        ->set('whatsapp', '081234567890')
+        ->set('jumlahPeserta', 3)
+        ->set('peserta', [
+            ['nama' => 'Budi', 'titik_jemput' => 'Sekolah'],
+            ['nama' => 'Sari', 'titik_jemput' => 'Sekolah'],
+            ['nama' => 'Rian', 'titik_jemput' => 'Sekolah'],
+        ])
+        ->call('simpan')
+        ->html();
+
+    /*
+     | Pitanya BENAR-BENAR tergambar. Tangkapan yang kehilangannya tetap
+     | terukur "bersih" — bukan karena rapi, melainkan karena tidak ada apa
+     | pun untuk diukur.
+     */
+    expect($terbuka)->toContain('Pemesan ini punya titipan')
+        ->toContain('class="sw-ditagih-ket pb-pita pb-titipan"')
+        ->toContain('Rp 1.750.000')
+        // Dan angka yang DITAGIH tetap uang mukanya, bukan titipannya.
+        ->toContain('Rp 7.875.000');
+
+    $isi = fn (string $html) => substr(trim($html), strpos(trim($html), '>') + 1, -strlen('</div>'));
+
+    $sebelum = $isi($tertutup);
+    expect(substr_count($penuh, $sebelum))->toBe(1);
+
+    $dir = public_path('pratinjau');
+    is_dir($dir) || mkdir($dir, 0775, true);
+
+    $berkas = $dir.'/daftarkan-pita-titipan.html';
+
+    file_put_contents($berkas, str_replace(
+        'http://localhost/',
+        rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
+        str_replace($sebelum, $isi($terbuka), $penuh)
     ));
 
     expect(filesize($berkas))->toBeGreaterThan(20000);

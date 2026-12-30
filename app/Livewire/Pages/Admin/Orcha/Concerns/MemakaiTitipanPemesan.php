@@ -71,11 +71,43 @@ trait MemakaiTitipanPemesan
         return 'Pemesan';
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * Titipan pemiliknya, apa adanya dari Orcha.
+     *
+     * Bisa ditimpa: dua layar membacanya dari $this->data (pesanan yang
+     * dibuka), dua lagi dari jawaban POST yang baru saja menyimpannya.
+     *
+     * @return array<string, mixed>
+     */
     public function titipanPemesan(): array
     {
         return $this->data['saldo_pemesan'] ?? [];
     }
+
+    /**
+     * Posisi tagihan pesanan yang sedang ditagih — SUMBER satu-satunya.
+     *
+     * Bisa ditimpa, dengan alasan yang sama: Catat Sewa menyimpannya di
+     * $this->hasil['tagihan'], Daftarkan di $this->tagihanHasil.
+     *
+     * @return array<string, mixed>
+     */
+    protected function tagihanSekarang(): array
+    {
+        return $this->data['tagihan'] ?? [];
+    }
+
+    /**
+     * Dipanggil sesudah Orcha menerima titipannya — SEBELUM toast terbit.
+     *
+     * Halaman Bantu Bayar tidak memerlukannya: render()-nya memuat ulang
+     * pesanannya sendiri pada tiap perbuatan. Catat Sewa dan Daftarkan tidak
+     * pernah memuat ulang apa pun — pesanannya baru saja mereka simpan, dan
+     * angka di layar berasal dari jawaban penyimpanan itu. Tanpa kait ini,
+     * tombolnya bekerja di server sementara layarnya tetap menampilkan
+     * tagihan dari sebelum titipan masuk, dan admin membacakan angka lama.
+     */
+    protected function sesudahTitipanDipakai(): void {}
 
     /**
      * Pita titipan ditawarkan?
@@ -163,6 +195,11 @@ trait MemakaiTitipanPemesan
             cache()->forget('orcha.perlu-ditindak');
             \App\Support\HitunganOrcha::lupakanSemua();
 
+            // Angka di layar ikut maju. Layar yang tombolnya berhasil tetapi
+            // angkanya tidak bergerak terbaca sebagai tombol yang gagal, dan
+            // yang ditekan berikutnya tombol yang sama.
+            $this->sesudahTitipanDipakai();
+
             /*
              | Jenis yang ditagih DIHITUNG ULANG sesudah titipannya masuk.
              |
@@ -206,7 +243,7 @@ trait MemakaiTitipanPemesan
      */
     public function kalimatNominalDitransfer(string $ditagih): string
     {
-        $tagihan = $this->data['tagihan'] ?? [];
+        $tagihan = $this->tagihanSekarang();
 
         return match ($this->jenisDitagihSekarang()) {
             'dp' => match (true) {
@@ -240,7 +277,42 @@ trait MemakaiTitipanPemesan
 
         $this->sarankanJenisLagi = false;
 
-        return (string) ($this->data['tagihan']['jenis_disarankan'] ?? '');
+        return (string) ($this->tagihanSekarang()['jenis_disarankan'] ?? '');
+    }
+
+    /**
+     * Keterangan pil "Uang muka" di layar yang MENCATAT pesanan baru.
+     *
+     * Bentuknya "25% — Rp 2.500.000" selama belum ada uang masuk, dan itu
+     * benar di layar yang pesanannya baru lahir. Sejak titipan bisa dipakai
+     * dari layar yang sama, "belum ada uang masuk" berhenti selalu benar:
+     * sesudah tombolnya ditekan, uang muka Rp 2.500.000 bisa tinggal kurang
+     * Rp 1.500.000 — dan pil yang tetap berbunyi "25% — Rp 2.500.000" di
+     * sebelah kartu yang menyebut Rp 1.500.000 adalah dua angka yang saling
+     * membantah di satu baris. Admin lalu membacakan yang salah satunya,
+     * dan yang mana tergantung mana yang lebih dulu ia lihat.
+     *
+     * Persennya dibaca dari Orcha, tidak dipatok: study tour memakai
+     * dp_persen_study_tour yang berbeda dari trip biasa.
+     */
+    public function ketUangMuka(): string
+    {
+        $tagihan = $this->tagihanSekarang();
+        $dp = $this->nominalUangMuka($tagihan);
+        $rp = fn ($n) => 'Rp '.number_format((int) $n, 0, ',', '.');
+
+        if ($dp === null) {
+            return 'dibayar di muka';
+        }
+
+        return match (true) {
+            $this->uangMukaTertutup($tagihan) => $rp($dp).' — sisa tagihannya',
+            (int) ($tagihan['sudah'] ?? 0) > 0 => $rp($dp).' — sisa uang mukanya',
+            default => collect([
+                isset($tagihan['dp_persen']) ? $tagihan['dp_persen'].'%' : null,
+                $rp($dp),
+            ])->filter()->implode(' — '),
+        };
     }
 
     /**
@@ -258,7 +330,7 @@ trait MemakaiTitipanPemesan
      */
     public function asalNominal(): ?string
     {
-        $tagihan = $this->data['tagihan'] ?? [];
+        $tagihan = $this->tagihanSekarang();
         $jenis = $this->jenisDitagihSekarang();
         $rp = fn ($n) => 'Rp '.number_format((int) $n, 0, ',', '.');
 

@@ -40,6 +40,10 @@ function adminRombongan(): User
 beforeEach(function () {
     config()->set('orcha.url', 'https://orcha.test/api/v1');
     config()->set('orcha.kunci', 'kunci-uji');
+    // Bawaannya KOSONG dan TIDAK menolak: pita titipan yang terbit di tiap uji
+    // lain membuat jarum "tidak ada" di uji mana pun berhenti berarti.
+    config()->set('uji.saldo_pemesan', []);
+    config()->set('uji.tolak_saldo', false);
     cache()->forget('orcha.rujukan');
     cache()->forget('orcha.rab.siap-pendaftaran');
 
@@ -99,8 +103,28 @@ beforeEach(function () {
          | menjawab pertanyaan tambahan ini, dan uji yang selalu mendapat
          | angka tidak pernah membuktikannya.
          */
+        /*
+         | "Pakai titipan" — DI ATAS cabang POST /pendaftaran di bawahnya.
+         |
+         | Alamatnya memuat "/pendaftaran" juga, dan Http::fake memulangkan
+         | cabang yang cocok LEBIH DULU. Ditaruh di bawah, permintaan titipan
+         | dijawab dengan muatan pendaftaran — jawaban yang bentuknya sah,
+         | jadi ujinya hijau tanpa pernah memanggil yang dimaksud.
+         */
+        if (str_contains($permintaan->url(), '/pakai-saldo')) {
+            return config('uji.tolak_saldo')
+                ? Http::response(['message' => 'Tidak ada titipan yang bisa dipakai.'], 422)
+                : Http::response(['pesan' => 'Titipan dipakai.', 'data' => []], 201);
+        }
+
         if (preg_match('#/pendaftaran/\d+$#', $permintaan->url()) && $permintaan->method() === 'GET') {
-            return Http::response(['data' => ['tagihan' => config('uji.tagihan', [])]]);
+            return Http::response(['data' => [
+                'tagihan' => config('uji.tagihan', []),
+                // Titipan pemesannya menumpang permintaan yang sama — begitu
+                // juga di Orcha, dan itu yang membuat layar Daftarkan tidak
+                // perlu satu perjalanan jaringan lagi.
+                'saldo_pemesan' => config('uji.saldo_pemesan', []),
+            ]]);
         }
 
         if (str_contains($permintaan->url(), '/pendaftaran') && $permintaan->method() === 'POST') {
@@ -1577,4 +1601,204 @@ test('tombol di dalam kotak peringatan tidak menonjol keluar kotaknya', function
         $berkas,
         'Tombol terpanjang butuh bentuk pendek di ponsel, dan teksnya satu item flex.'
     );
+});
+
+/*
+ |--------------------------------------------------------------------------
+ | Pita "Pakai titipan" di layar Daftarkan Rombongan
+ |--------------------------------------------------------------------------
+ |
+ | Diminta pemilik proyek 30 Des 2026: "pasang juga di catat sewa dan
+ | daftarkan", sesudah pitanya terpasang di kedua halaman Bantu Bayar.
+ |
+ | Kenapa di SINI dan bukan cukup di Bantu Bayar: rombongannya baru saja
+ | tersimpan, kartu "Yang ditagih" dan pesan WhatsApp-nya terbit di layar yang
+ | sama, dan teleponnya masih tersambung. Angka yang admin sebut di detik itu
+ | yang dipegang pemesan — dan kalau ia tidak pindah layar dulu, yang tersebut
+ | uang muka PENUH atas orang yang uangnya sudah ada di kas kami.
+ |
+ | Angkanya: total Rp 10.000.000, uang muka 25% = Rp 2.500.000.
+ */
+
+/** Rombongan tersimpan yang pemesannya punya titipan. */
+function rombonganBertitipan(int $punya, ?int $muat = null, int $sudah = 0): \Livewire\Features\SupportTesting\Testable
+{
+    $muat ??= $punya;
+    $rp = fn (int $n) => 'Rp '.number_format($n, 0, ',', '.');
+
+    hidupkanJalurBayar();
+
+    config()->set('uji.tagihan', [
+        'total' => 10_000_000, 'total_teks' => 'Rp 10.000.000',
+        'sudah' => $sudah, 'sudah_teks' => $rp($sudah),
+        'sisa' => 10_000_000 - $sudah, 'sisa_teks' => $rp(10_000_000 - $sudah),
+        'dp' => 2_500_000, 'dp_teks' => 'Rp 2.500.000', 'dp_persen' => 25,
+        'lunas' => false, 'jenis_disarankan' => $sudah < 2_500_000 ? 'dp' : 'pelunasan',
+    ]);
+
+    config()->set('uji.saldo_pemesan', [
+        'nominal' => $punya, 'nominal_teks' => $rp($punya),
+        'jumlah' => $punya > 0 ? 1 : 0,
+        'bisa_dipakai' => $muat, 'bisa_dipakai_teks' => $rp($muat),
+    ]);
+
+    return isiRombongan(Livewire::actingAs(adminRombongan())->test(OrchaDaftarkanRombongan::class))
+        ->call('simpan');
+}
+
+test('pita titipan terbit di lembar serah, lengkap dengan kedua angkanya', function () {
+    /*
+     | DUA angka, dan bedanya menentukan: yang ia PUNYA dan yang MUAT di
+     | pesanan ini. Titipan Rp 12 juta pada rombongan yang tagihannya
+     | Rp 10 juta cuma bisa dipakai Rp 10 juta, dan kalimat yang menyebut
+     | angka pertama saja membuat admin menjanjikan potongan yang akan
+     | ditolak server.
+     */
+    $html = rombonganBertitipan(12_000_000, 10_000_000)->html();
+
+    expect($html)->toContain('Pemesan ini punya titipan')
+        ->toContain('Rp 12.000.000')
+        ->toContain('Rp 10.000.000')
+        ->toContain('data-action="pakaiTitipan"')
+        ->toContain('data-confirm="Ya, pakai titipan"')
+        // Dialognya menyebut apa yang dipakai DAN apa yang tidak terjadi.
+        ->toContain('Rp 10.000.000 dari titipan')
+        ->toContain('Tidak ada uang yang berpindah rekening');
+});
+
+test('tanpa titipan, lembar serah tidak menyebut titipan sama sekali', function () {
+    // Pita kosong "tidak ada titipan" adalah satu baris yang harus dibaca
+    // setiap kali untuk menyimpulkan tidak ada apa-apa.
+    $html = rombonganBertitipan(0)->html();
+
+    expect($html)->not->toContain('punya titipan')
+        ->not->toContain('data-action="pakaiTitipan"');
+});
+
+test('titipan rombongan yang tidak muat tetap DISEBUT, tanpa tombolnya', function () {
+    // Pita yang lenyap tanpa sebab membuat admin mengira titipannya sudah
+    // terpakai, lalu ia menjanjikan potongan yang tidak ada.
+    $html = rombonganBertitipan(1_200_000, 0)->html();
+
+    expect($html)->toContain('Pemesan punya titipan')
+        ->toContain('tidak ada yang bisa dipakai di pesanan ini')
+        ->not->toContain('data-action="pakaiTitipan"');
+});
+
+test('menekan tombolnya menyuruh Orcha memakai titipan rombongan ini', function () {
+    /*
+     | Badannya KOSONG: Orcha membaca nominal yang tidak dikirim sebagai
+     | "sebanyak yang muat", dan itu satu-satunya bentuk yang ditawarkan di
+     | sini. Mengirim angkanya sendiri berarti lemon ikut menghitung uang.
+     */
+    rombonganBertitipan(2_500_000)
+        ->call('pakaiTitipan')
+        ->assertDispatched('order-updated');
+
+    Http::assertSent(fn ($r) => $r->method() === 'POST'
+        && str_contains($r->url(), '/pendaftaran/12/pakai-saldo')
+        && $r->data() === []);
+});
+
+test('angka di lembar serah IKUT MAJU sesudah titipannya dipakai', function () {
+    /*
+     | Inilah yang membedakan layar ini dari Bantu Bayar, dan kenapa kait
+     | sesudahTitipanDipakai() ada: render() di sini TIDAK memuat ulang apa
+     | pun — seluruh angkanya berasal dari jawaban penyimpanan tadi.
+     |
+     | Tanpa pembacaan ulang, tombolnya bekerja di server sementara kartu
+     | "Yang ditagih" tetap menyebut uang muka penuh. Layar yang tombolnya
+     | berhasil tetapi angkanya tidak bergerak terbaca sebagai tombol yang
+     | gagal — dan yang ditekan berikutnya tombol yang sama.
+     */
+    $halaman = rombonganBertitipan(2_500_000);
+
+    expect($halaman->html())->toContain('Rp 2.500.000');
+
+    // Orcha menjawab berbeda sesudah titipannya masuk: uang mukanya tertutup,
+    // dan titipannya habis.
+    config()->set('uji.tagihan', [
+        'total' => 10_000_000, 'total_teks' => 'Rp 10.000.000',
+        'sudah' => 2_500_000, 'sudah_teks' => 'Rp 2.500.000',
+        'sisa' => 7_500_000, 'sisa_teks' => 'Rp 7.500.000',
+        'dp' => 2_500_000, 'dp_teks' => 'Rp 2.500.000', 'dp_persen' => 25,
+        'lunas' => false, 'jenis_disarankan' => 'pelunasan',
+    ]);
+    config()->set('uji.saldo_pemesan', [
+        'nominal' => 0, 'nominal_teks' => 'Rp 0', 'jumlah' => 0,
+        'bisa_dipakai' => 0, 'bisa_dipakai_teks' => 'Rp 0',
+    ]);
+
+    $html = $halaman->call('pakaiTitipan')
+        // Jenis yang ditagih ikut dihitung ULANG: uang mukanya sudah tertutup.
+        ->assertSet('bantuJenis', 'pelunasan')
+        ->html();
+
+    // Yang ditagih kini sisanya, dan pitanya sudah tidak menawarkan apa pun.
+    expect($html)->toContain('Rp 7.500.000')
+        ->not->toContain('data-action="pakaiTitipan"');
+});
+
+test('jenis yang DIPILIH admin tidak ditimpa sesudah titipan rombongan dipakai', function () {
+    // 'sebagian' keputusan admin, bukan saran. Menimpanya berarti nominal yang
+    // baru saja ia ketik ditagihkan sebagai hal lain.
+    rombonganBertitipan(2_500_000)
+        ->set('bantuJenis', 'sebagian')
+        ->set('bantuNominal', '500.000')
+        ->call('pakaiTitipan')
+        ->assertDispatched('order-updated')
+        ->assertSet('bantuJenis', 'sebagian')
+        ->assertSet('bantuNominal', '500.000');
+});
+
+test('pakai titipan di lembar serah diperiksa ULANG di server', function () {
+    // Dialog bukan pengaman dan tombol yang hilang juga bukan: muatan Livewire
+    // bisa dikirim tanpa pernah melewati pita apa pun.
+    rombonganBertitipan(0)
+        ->call('pakaiTitipan')
+        ->assertDispatched('toast-error');
+
+    Http::assertNotSent(fn ($r) => str_contains($r->url(), 'pakai-saldo'));
+});
+
+test('penolakan Orcha atas titipan rombongan sampai sebagai kalimat', function () {
+    config()->set('uji.tolak_saldo', true);
+
+    rombonganBertitipan(2_500_000)
+        ->call('pakaiTitipan')
+        ->assertDispatched('toast-error')
+        ->assertNotDispatched('order-updated');
+});
+
+test('uang muka rombongan yang terbantu titipan menyebut ASAL angkanya', function () {
+    /*
+     | Baris kecil di bawah angka yang ditagih dulu satu kalimat untuk semua
+     | keadaan uang muka — "dari Rp 10.000.000", yaitu totalnya. Benar selama
+     | angkanya memang persentase dari total; salah begitu yang ditagih
+     | KEKURANGAN uang muka, karena Rp 1.500.000 bukan bagian dari
+     | Rp 10.000.000 melainkan sisa dari Rp 2.500.000.
+     |
+     | Keadaan ini BISA terjadi di layar ini sejak titipan bisa dipakai dari
+     | sini: sesudah tombolnya ditekan, tagihannya dibaca ulang.
+     */
+    $html = rombonganBertitipan(0, 0, sudah: 1_000_000)->html();
+
+    expect($html)->toContain('Rp 1.500.000')
+        ->toContain('uang mukanya Rp 2.500.000, sudah masuk Rp 1.000.000')
+        ->not->toContain('dari Rp 10.000.000');
+});
+
+test('pesan WhatsApp rombongan menyebut kekurangan uang muka, bukan persen', function () {
+    /*
+     | Yang membaca pesan ini PEMESAN, dan ia tidak punya cara memeriksanya.
+     | Bentuk lamanya "Uang mukanya 25% = Rp 1.500.000" — dan Rp 1.500.000
+     | bukan 25% dari apa pun; ia kekurangan uang muka sesudah titipan
+     | membantu.
+     */
+    $pesan = rombonganBertitipan(0, 0, sudah: 1_000_000)
+        ->instance()
+        ->pesanTransfer();
+
+    expect($pesan)->toContain('Uang mukanya Rp 2.500.000, sudah masuk Rp 1.000.000, jadi yang ditransfer Rp 1.500.000.')
+        ->and($pesan)->not->toContain('25% = Rp 1.500.000');
 });

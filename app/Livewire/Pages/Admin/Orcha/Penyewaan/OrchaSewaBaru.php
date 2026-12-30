@@ -3,6 +3,7 @@
 namespace App\Livewire\Pages\Admin\Orcha\Penyewaan;
 
 use App\Exceptions\OrchaTidakTerjangkau;
+use App\Livewire\Pages\Admin\Orcha\Concerns\MemakaiTitipanPemesan;
 use App\Livewire\Pages\Admin\Orcha\Concerns\MemanggilOrcha;
 use App\Livewire\Pages\Admin\Orcha\Concerns\MembacaRekeningTransfer;
 use App\Support\NomorWa;
@@ -33,6 +34,7 @@ use Livewire\Component;
  */
 class OrchaSewaBaru extends Component
 {
+    use MemakaiTitipanPemesan;
     use MemanggilOrcha;
     use MembacaRekeningTransfer;
 
@@ -599,6 +601,98 @@ class OrchaSewaBaru extends Component
         $this->resetValidation();
     }
 
+    /*
+     |--------------------------------------------------------------------------
+     | Titipan saldo penyewa, di layar yang mencatat pesanannya
+     |--------------------------------------------------------------------------
+     |
+     | Diminta pemilik proyek 30 Des 2026 ("pasang juga di catat sewa dan
+     | daftarkan"), sesudah pitanya terpasang di kedua halaman Bantu Bayar.
+     |
+     | Di sini pesanannya BARU SAJA tersimpan, dan justru itu saatnya: kartu
+     | "Yang ditagih" dan pesan WhatsApp-nya terbit di layar yang sama, admin
+     | masih memegang telepon, dan angka yang ia sebut di detik itu yang
+     | dipegang penyewa. Pita yang baru muncul di halaman Bantu Bayar berarti
+     | admin harus pindah layar dulu untuk tahu — dan kalau ia tidak pindah,
+     | yang tersebut uang muka penuh atas orang yang uangnya sudah ada di kas.
+     |
+     | Pita, kalimat, dan tombolnya di MemakaiTitipanPemesan, satu berkas
+     | bersama tiga layar lain. Yang tinggal di sini cuma dari mana angkanya
+     | dibaca, dan apa yang dikerjakan sesudah titipannya dipakai.
+     */
+
+    protected function jalurPakaiTitipan(): string
+    {
+        return "/penyewaan/{$this->hasil['id']}/pakai-saldo";
+    }
+
+    protected function jenisDitagihSekarang(): string
+    {
+        return $this->bantuJenis;
+    }
+
+    /** Orang yang membayar di layar ini MENYEWA, dan sisa halamannya menyebutnya begitu. */
+    public function sebutanPemilikTitipan(): string
+    {
+        return 'Penyewa';
+    }
+
+    /**
+     * Titipannya datang dari jawaban POST /penyewaan — bukan dari GET susulan.
+     *
+     * Orcha membalasnya di situ sejak 30 Des 2026 justru supaya layar ini
+     * tidak perlu satu perjalanan jaringan lagi: pertanyaannya lahir dari
+     * perbuatan yang baru saja selesai, dan satu jeda tambahan di layar yang
+     * dipakai sambil menelepon adalah jeda yang terlihat.
+     *
+     * @return array<string, mixed>
+     */
+    public function titipanPemesan(): array
+    {
+        return (array) ($this->hasil['saldo_pemesan'] ?? []);
+    }
+
+    /** @return array<string, mixed> */
+    protected function tagihanSekarang(): array
+    {
+        return $this->tagihan();
+    }
+
+    /**
+     * Angka di layar ikut maju sesudah titipannya dipakai.
+     *
+     * Layar ini tidak pernah memuat ulang apa pun — seluruh angkanya berasal
+     * dari jawaban penyimpanan tadi. Tanpa pembacaan ulang ini tombolnya
+     * bekerja di server sementara kartu "Yang ditagih" tetap menyebut uang
+     * muka penuh, dan admin membacakan angka yang sudah tidak berlaku.
+     *
+     * Kegagalannya DIAM, seperti cicilan(): titipannya sudah terpakai di
+     * Orcha, dan pita merah di kepala layar ini berarti "pesanannya gagal
+     * disimpan" — kalimat yang membuat admin mencatat ulang pesanan yang
+     * sudah ada.
+     */
+    protected function sesudahTitipanDipakai(): void
+    {
+        if (empty($this->hasil['id'])) {
+            return;
+        }
+
+        try {
+            $baru = (array) ($this->orcha()->ambil("/penyewaan/{$this->hasil['id']}")['data'] ?? []);
+        } catch (OrchaTidakTerjangkau) {
+            return;
+        }
+
+        // Ditimpa per kunci, bukan diganti seluruhnya: jawaban penyimpanan
+        // membawa hal yang show() tidak punya, dan membuangnya berarti
+        // peringatan bentrok unit lenyap karena sebuah tombol titipan.
+        $this->hasil = $baru + $this->hasil;
+
+        // Cicilan ikut berubah artinya: titipan yang menutup seluruh tagihan
+        // membuat pesanan ini tidak bisa diangsur lagi.
+        $this->cicilanTersimpan = null;
+    }
+
     /**
      * Posisi tagihan pesanan yang baru tercatat, APA ADANYA dari Orcha.
      *
@@ -778,10 +872,10 @@ class OrchaSewaBaru extends Component
          | lain. Kalau Orcha tidak mengirim salah satunya, yang ada saja yang
          | disebut — keterangan kosong membuat pilnya tinggi sendiri.
          */
-        $dpKet = collect([
-            isset($tagihan['dp_persen']) ? $tagihan['dp_persen'].'%' : null,
-            isset($tagihan['dp']) ? $rupiah((int) $tagihan['dp']) : null,
-        ])->filter()->implode(' — ');
+        // Dirakit MemakaiTitipanPemesan::ketUangMuka(): sejak titipan bisa
+        // dipakai dari layar ini, "30% — Rp 1.500.000" bisa membantah kartu
+        // nominal di sebelahnya, yang menyebut kekurangannya.
+        $dpKet = $this->ketUangMuka();
 
         $pilihan = [
             [
@@ -951,16 +1045,23 @@ class OrchaSewaBaru extends Component
         $ditagih = $this->nominalDitagih();
 
         if ($ditagih !== null) {
-            $tagihan = $this->tagihan();
-
             $baris[] = '';
+            /*
+             | Uang muka dan pelunasan lewat kalimat BERSAMA empat layar
+             | (MemakaiTitipanPemesan), cicilan tetap di sini.
+             |
+             | Yang dibetulkan kalimat uang mukanya. Bentuk lamanya satu
+             | kalimat — "Uang mukanya 30% = Rp 1.000.000" — dan itu salah
+             | begitu titipan ikut membantu: angkanya memang benar, tetapi ia
+             | KEKURANGAN uang muka, bukan 30% dari apa pun. Yang membacanya
+             | penyewa, dan ia tidak punya cara memeriksanya.
+             |
+             | Cicilan tidak ikut karena kalimatnya memang beda di sini:
+             | rencananya baru dibuat, jadi yang disebut termin PERTAMA.
+             */
             $baris[] = match ($this->bantuJenis) {
-                'dp' => 'Uang mukanya '.($tagihan['dp_persen'] ?? 30).'% = '
-                    .$this->nominalDitagihTeks().'.',
-                'pelunasan' => 'Yang ditransfer '.$this->nominalDitagihTeks()
-                    .' — seluruh sisanya.',
                 'cicilan' => 'Cicilan pertamanya '.$this->nominalDitagihTeks().'.',
-                default => 'Yang ditransfer '.$this->nominalDitagihTeks().'.',
+                default => $this->kalimatNominalDitransfer($this->nominalDitagihTeks()),
             };
         }
 
@@ -1087,6 +1188,17 @@ class OrchaSewaBaru extends Component
 
     public function render()
     {
+        /*
+         | Saran jenis dibaca ULANG kalau titipan baru saja dipakai —
+         | penandanya dipasang MemakaiTitipanPemesan::pakaiTitipan().
+         |
+         | jenis_disarankan dari Orcha cuma pernah berisi 'dp' atau
+         | 'pelunasan', dan keduanya nama pil yang sah di layar ini.
+         */
+        if ($saran = $this->saranJenisSesudahTitipan()) {
+            $this->bantuJenis = $saran;
+        }
+
         return view('livewire.pages.admin.orcha.penyewaan.sewa-baru', [
             'daftarUnit' => $this->daftarUnit(),
             'unit' => $this->unitTerpilih(),

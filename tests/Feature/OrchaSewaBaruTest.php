@@ -2878,3 +2878,212 @@ test('jalur DOKU memakai dua kartu bersebelahan, seperti jalur transfer', functi
      */
     expect($gaya)->toContain('gap: 6px; align-content: start;');
 });
+
+/*
+ |--------------------------------------------------------------------------
+ | Pita "Pakai titipan" di layar Catat Sewa
+ |--------------------------------------------------------------------------
+ |
+ | Diminta pemilik proyek 30 Des 2026: "pasang juga di catat sewa dan
+ | daftarkan", sesudah pitanya terpasang di kedua halaman Bantu Bayar.
+ |
+ | Kenapa di SINI dan bukan cukup di Bantu Bayar: pesanannya baru saja
+ | tersimpan, kartu "Yang ditagih" dan pesan WhatsApp-nya terbit di layar yang
+ | sama, dan teleponnya masih tersambung. Angka yang admin sebut di detik itu
+ | yang dipegang penyewa — dan kalau ia tidak pindah layar dulu, yang tersebut
+ | uang muka PENUH atas orang yang uangnya sudah ada di kas kami.
+ |
+ | Titipannya datang dari jawaban POST /penyewaan: Orcha membalasnya di situ
+ | sejak 30 Des 2026 justru supaya layar ini tidak perlu satu perjalanan
+ | jaringan lagi (lihat ApiCatatSewaTest).
+ |
+ | Angkanya pesanan contoh berkas ini: total Rp 350.000, uang muka 30% =
+ | Rp 105.000.
+ */
+
+/** Jawaban POST /penyewaan berikut titipan penyewanya. */
+function sewaBaruTitipan(int $punya, ?int $muat = null, int $sudah = 0): array
+{
+    $muat ??= $punya;
+    $rp = fn (int $n) => 'Rp '.number_format($n, 0, ',', '.');
+
+    return ['*/api/v1/penyewaan' => Http::response(['data' => [
+        'id' => 31, 'kode' => 'SK-2612-ABC123', 'nama' => 'Pak Budi',
+        'nama_kendaraan' => 'Avanza Uji', 'whatsapp' => '0812-3456-7890',
+        'estimasi_biaya' => 350000,
+        'tagihan' => [
+            'total' => 350_000, 'total_teks' => 'Rp 350.000',
+            'sudah' => $sudah, 'sudah_teks' => $rp($sudah),
+            'sisa' => 350_000 - $sudah, 'sisa_teks' => $rp(350_000 - $sudah),
+            'dp' => 105_000, 'dp_teks' => 'Rp 105.000', 'dp_persen' => 30,
+            'lunas' => false, 'jenis_disarankan' => $sudah < 105_000 ? 'dp' : 'pelunasan',
+        ],
+        'saldo_pemesan' => [
+            'nominal' => $punya, 'nominal_teks' => $rp($punya),
+            'jumlah' => $punya > 0 ? 1 : 0,
+            'bisa_dipakai' => $muat, 'bisa_dipakai_teks' => $rp($muat),
+        ],
+    ]], 201)];
+}
+
+/**
+ * Jawaban GET /penyewaan/31 — dibaca ULANG sesudah titipannya dipakai.
+ *
+ * Polanya TANPA bintang di ujung: dengan bintang ia ikut menelan
+ * /penyewaan/31/angsuran dan /penyewaan/31/pakai-saldo, dan Http::fake
+ * memulangkan yang cocok lebih dulu.
+ */
+function sewaBaruSesudahTitipan(int $sudah): array
+{
+    $rp = fn (int $n) => 'Rp '.number_format($n, 0, ',', '.');
+
+    return [
+        '*/api/v1/penyewaan/31/pakai-saldo' => Http::response(
+            ['pesan' => 'Titipan dipakai.', 'data' => []], 201),
+        '*/api/v1/penyewaan/31' => Http::response(['data' => [
+            'id' => 31, 'kode' => 'SK-2612-ABC123', 'nama' => 'Pak Budi',
+            'nama_kendaraan' => 'Avanza Uji', 'whatsapp' => '0812-3456-7890',
+            'estimasi_biaya' => 350000,
+            'tagihan' => [
+                'total' => 350_000, 'total_teks' => 'Rp 350.000',
+                'sudah' => $sudah, 'sudah_teks' => $rp($sudah),
+                'sisa' => 350_000 - $sudah, 'sisa_teks' => $rp(350_000 - $sudah),
+                'dp' => 105_000, 'dp_teks' => 'Rp 105.000', 'dp_persen' => 30,
+                'lunas' => false, 'jenis_disarankan' => $sudah < 105_000 ? 'dp' : 'pelunasan',
+            ],
+            'saldo_pemesan' => [
+                'nominal' => 0, 'nominal_teks' => 'Rp 0', 'jumlah' => 0,
+                'bisa_dipakai' => 0, 'bisa_dipakai_teks' => 'Rp 0',
+            ],
+        ]]),
+    ];
+}
+
+test('pita titipan terbit di Catat Sewa, lengkap dengan kedua angkanya', function () {
+    /*
+     | DUA angka, dan bedanya menentukan: yang ia PUNYA dan yang MUAT di
+     | pesanan ini. Titipan Rp 900.000 pada sewa Rp 350.000 cuma bisa dipakai
+     | Rp 350.000, dan kalimat yang menyebut angka pertama saja membuat admin
+     | menjanjikan potongan yang akan ditolak server.
+     |
+     | "Penyewa", bukan "Pemesan": kata yang sama dengan sisa halamannya.
+     */
+    $html = sewaBaruTersimpan([], sewaBaruTitipan(900_000, 350_000))->html();
+
+    expect($html)->toContain('Penyewa ini punya titipan')
+        ->not->toContain('Pemesan ini punya titipan');
+
+    expect($html)->toContain('Rp 900.000')
+        ->toContain('Rp 350.000')
+        ->toContain('data-action="pakaiTitipan"')
+        ->toContain('data-confirm="Ya, pakai titipan"')
+        ->toContain('Tidak ada uang yang berpindah rekening');
+});
+
+test('tanpa titipan, Catat Sewa tidak menyebut titipan sama sekali', function () {
+    $html = sewaBaruTersimpan([], sewaBaruTitipan(0))->html();
+
+    expect($html)->not->toContain('punya titipan')
+        ->not->toContain('data-action="pakaiTitipan"');
+});
+
+test('titipan penyewa yang tidak muat tetap DISEBUT di Catat Sewa, tanpa tombolnya', function () {
+    // Pita yang lenyap tanpa sebab membuat admin mengira titipannya sudah
+    // terpakai, lalu ia menjanjikan potongan yang tidak ada.
+    $html = sewaBaruTersimpan([], sewaBaruTitipan(600_000, 0))->html();
+
+    expect($html)->toContain('Penyewa punya titipan')
+        ->toContain('tidak ada yang bisa dipakai di pesanan ini')
+        ->not->toContain('data-action="pakaiTitipan"');
+});
+
+test('menekan tombolnya di Catat Sewa menembak jalur sewa, dengan badan kosong', function () {
+    /*
+     | Badannya KOSONG: Orcha membaca nominal yang tidak dikirim sebagai
+     | "sebanyak yang muat". Mengirim angkanya sendiri berarti lemon ikut
+     | menghitung uang.
+     */
+    sewaBaruTersimpan([], sewaBaruTitipan(105_000) + sewaBaruSesudahTitipan(105_000))
+        ->call('pakaiTitipan')
+        ->assertDispatched('order-updated');
+
+    Http::assertSent(fn ($r) => $r->method() === 'POST'
+        && str_contains($r->url(), '/penyewaan/31/pakai-saldo')
+        && $r->data() === []);
+});
+
+test('angka di Catat Sewa IKUT MAJU sesudah titipannya dipakai', function () {
+    /*
+     | Inilah yang membedakan layar ini dari Bantu Bayar, dan kenapa kait
+     | sesudahTitipanDipakai() ada: render() di sini TIDAK memuat ulang apa
+     | pun — seluruh angkanya berasal dari jawaban penyimpanan tadi.
+     |
+     | Tanpa pembacaan ulang, tombolnya bekerja di server sementara kartu
+     | "Yang ditagih" tetap menyebut uang muka penuh. Layar yang tombolnya
+     | berhasil tetapi angkanya tidak bergerak terbaca sebagai tombol yang
+     | gagal — dan yang ditekan berikutnya tombol yang sama.
+     */
+    $halaman = sewaBaruTersimpan([], sewaBaruTitipan(105_000) + sewaBaruSesudahTitipan(105_000));
+
+    expect($halaman->html())->toContain('Rp 105.000');
+
+    $html = $halaman->call('pakaiTitipan')
+        // Uang mukanya tertutup penuh, jadi sarannya berpindah ke pelunasan.
+        ->assertSet('bantuJenis', 'pelunasan')
+        ->html();
+
+    // Yang ditagih kini sisanya, dan pitanya sudah tidak menawarkan apa pun.
+    expect($html)->toContain('Rp 245.000')
+        ->not->toContain('data-action="pakaiTitipan"');
+});
+
+test('jenis yang DIPILIH admin tidak ditimpa sesudah titipan sewa baru dipakai', function () {
+    // 'sebagian' keputusan admin, bukan saran.
+    sewaBaruTersimpan([], sewaBaruTitipan(105_000) + sewaBaruSesudahTitipan(105_000))
+        ->set('bantuJenis', 'sebagian')
+        ->set('bantuNominal', '50.000')
+        ->call('pakaiTitipan')
+        ->assertDispatched('order-updated')
+        ->assertSet('bantuJenis', 'sebagian');
+});
+
+test('pakai titipan di Catat Sewa diperiksa ULANG di server', function () {
+    // Dialog bukan pengaman dan tombol yang hilang juga bukan: muatan Livewire
+    // bisa dikirim tanpa pernah melewati pita apa pun.
+    sewaBaruTersimpan([], sewaBaruTitipan(0))
+        ->call('pakaiTitipan')
+        ->assertDispatched('toast-error');
+
+    Http::assertNotSent(fn ($r) => str_contains($r->url(), 'pakai-saldo'));
+});
+
+test('uang muka Catat Sewa yang terbantu titipan menyebut kekurangannya, bukan persen', function () {
+    /*
+     | Dua hal yang saling membantah kalau cuma salah satunya dibetulkan: pil
+     | "Uang muka" dan kartu "Nominalnya" di sebelahnya. Sebelum ini pilnya
+     | berbunyi "30% — Rp 105.000" sementara yang ditagih kekurangannya
+     | Rp 45.000 — dan admin membacakan yang mana saja yang lebih dulu ia
+     | lihat.
+     */
+    $html = sewaBaruTersimpan([], sewaBaruTitipan(0, 0, sudah: 60_000))->html();
+
+    expect($html)->toContain('Rp 45.000')
+        ->toContain('sisa uang mukanya')
+        ->toContain('uang mukanya Rp 105.000, sudah masuk Rp 60.000')
+        // Angka uang muka PENUH tidak boleh lagi tergambar sebagai yang ditagih.
+        ->not->toContain('30% — Rp 105.000');
+});
+
+test('pesan transfer Catat Sewa menyebut kekurangan uang muka, bukan persen', function () {
+    /*
+     | Yang membaca pesan ini PENYEWA, dan ia tidak punya cara memeriksanya.
+     | Bentuk lamanya "Uang mukanya 30% = Rp 45.000" — angka yang bukan 30%
+     | dari apa pun.
+     */
+    $pesan = sewaBaruTersimpan([], sewaBaruTitipan(0, 0, sudah: 60_000))
+        ->instance()
+        ->pesanTransfer();
+
+    expect($pesan)->toContain('Uang mukanya Rp 105.000, sudah masuk Rp 60.000, jadi yang ditransfer Rp 45.000.')
+        ->and($pesan)->not->toContain('30% = Rp 45.000');
+});

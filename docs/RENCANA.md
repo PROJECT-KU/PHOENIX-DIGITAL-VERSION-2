@@ -8285,7 +8285,55 @@ ikut terhitung tanpa satu baris pun ditambahkan. Yang rusak cuma uang mukanya.
   tercatat di komentar berkas ujinya: `Http::sequence` yang habis sebelum
   tombolnya ditekan, dan `toContain('.pb-pita.pb-titipan')` yang ikut lolos
   atas `.pb-pita.pb-titipan-X`.
-- **Pita titipan belum ada di layar Catat Sewa / Daftarkan.** Di sana pesanannya
-  belum tersimpan, jadi tidak ada yang bisa dibayari titipan — tetapi "pemesan
-  ini punya titipan Rp 2 juta" tetap kabar yang berguna sebelum admin menyebut
-  angka di telepon. Belum diminta; belum dikerjakan.
+- ~~**Pita titipan belum ada di layar Catat Sewa / Daftarkan.**~~ **SELESAI**
+  30 Des 2026 ("pasang juga di catat sewa dan daftarkan"). Dugaan lama di
+  butir ini — "di sana pesanannya belum tersimpan, jadi tidak ada yang bisa
+  dibayari titipan" — ternyata SALAH, dan itu yang membuat pekerjaannya kecil:
+  pitanya tidak terbit di formulir, melainkan di **kartu tuntas** yang muncul
+  SESUDAH Simpan. Di situ pesanannya sudah punya id, dan `pakai-saldo` bisa
+  dipanggil persis seperti di Bantu bayar.
+
+  Tidak ada salinan keempat: kedua layar memakai trait yang sama,
+  `Concerns\MemakaiTitipanPemesan`, yang untuk keperluan ini tumbuh tiga kait
+  — `tagihanSekarang()`, `sesudahTitipanDipakai()`, dan `ketUangMuka()` untuk
+  label pil DP. Yang berbeda cuma jalur Orcha-nya, dari mana titipannya
+  dibaca, dan satu kata ("Penyewa"/"Pemesan").
+
+  **Orcha** ikut berubah satu baris: `PenyewaanController::store()` kini
+  membalas `saldo_pemesan` bersama pesanannya. Tanpa itu Catat Sewa harus
+  menembak satu permintaan lagi hanya untuk tahu penyewanya punya titipan —
+  Daftarkan tidak butuh itu karena ia memang sudah `GET /pendaftaran/{id}`.
+
+  **Satu cacat uang ikut ketahuan dan dibetulkan**, dan ini yang paling
+  berharga dari putaran ini:
+
+  ```
+  [BERAT] OrchaDaftarkanRombongan.php — uang muka rombongan DITAGIH PENUH
+          walau titipannya sudah menutup sebagiannya
+    Munculkan: OrchaDaftarkanRombonganTest > "uang muka rombongan yang
+               terbantu titipan"
+    Terjadi:   nominalDitagih() memakai $tagihan['dp'] mentah, jadi tagihan
+               Rp 7.875.000 tetap diminta penuh walau Rp 1.750.000 sudah masuk
+               lewat titipan
+    Seharusnya: lewat nominalUangMuka() — satu pintu yang sama dengan layar
+               trip dan sewa, yang memotong apa yang sudah masuk
+    Rugi:      uang. Pelanggan diminta membayar Rp 1.750.000 yang sudah ia
+               bayar
+  ```
+
+  Layar ini memang tidak pernah dilewatkan rumus pintu-tunggal itu — bukan
+  kemunduran, melainkan lubang yang sudah ada sejak uang mukanya dihitung di
+  sana, dan baru terlihat ketika titipan membuat `sudah > 0` mungkin terjadi
+  sebelum pembayaran pertama.
+
+  Angkanya: `OrchaSewaBaruTest` 100 lulus/329 assertion (9 uji baru),
+  `OrchaDaftarkanRombonganTest` 72 lulus/228 assertion (10 uji baru),
+  `ApiCatatSewaTest` (Orcha) 12 lulus/36 assertion (3 uji baru), mutasi
+  **13 dari 13 merah** di lemon dan **2 dari 2 merah** di Orcha.
+  `sewa-catat-pita-titipan` dan `daftarkan-pita-titipan` tujuh angka nol di
+  390/768/1280, geometri pita 834×66 dan 830×66 di 1280 (tombol 145×44,
+  sisa kanan 1px) — sama dengan dua layar sebelumnya.
+
+  Satu mutasi Orcha yang pertama dicoba EKUIVALEN (`+ []` pada larik yang
+  sudah memuat kuncinya) dan karena itu tetap hijau tanpa membuktikan apa
+  pun; diganti dengan yang benar-benar mengubah angkanya.

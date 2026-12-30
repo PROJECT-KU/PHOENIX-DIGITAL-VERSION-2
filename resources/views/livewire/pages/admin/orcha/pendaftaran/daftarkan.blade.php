@@ -2047,11 +2047,74 @@ Daftarkan Rombongan || lemon
                                             @error('bantuNominal')<span class="dsb-galat">{{ $message }}</span>@enderror
                                         @else
                                             <b>{{ $this->nominalDitagihTeks() }}</b>
-                                            @if ($bantuJenis === 'dp' && ($tagihan['total_teks'] ?? null))
-                                                <small>dari {{ $tagihan['total_teks'] }}</small>
+                                            {{-- Dari mana angka itu — TIGA keadaan, bukan satu.
+
+                                                 Bentuk lamanya satu kalimat "dari <total>", dan itu benar
+                                                 selama angkanya memang persentase dari total. Salah begitu
+                                                 yang ditagih KEKURANGAN uang muka — yang bisa terjadi di
+                                                 layar ini sejak titipan bisa dipakai dari sini. Kalimatnya
+                                                 di MemakaiTitipanPemesan, bersama ketiga layar lain. --}}
+                                            @if ($asal = $this->asalNominal())
+                                                <small>{{ $asal }}</small>
                                             @endif
                                         @endif
                                     </div>
+
+                                    {{-- ===== Titipan saldo pemesan =====
+
+                                         DI SINI, bukan cuma di halaman Bantu Bayar: rombongannya baru
+                                         saja tersimpan, kartu "Yang ditagih" dan pesan WhatsApp-nya
+                                         terbit di layar yang sama, dan admin masih memegang telepon.
+                                         Angka yang ia sebut di detik itu yang dipegang pemesannya.
+
+                                         Selebar kedua kolom, tepat di bawah angka yang ia ubah: tawaran
+                                         yang tergambar jauh dari angkanya dibaca sebagai catatan kaki,
+                                         bukan sebagai sesuatu yang bisa ditekan.
+
+                                         Markup dan gayanya sama persis dengan ketiga layar lain — satu
+                                         berkas gaya, satu trait. --}}
+                                    @php
+                                        $titipan = $this->titipanPemesan();
+                                        [$awal, $tengah, $akhir] = $this->kalimatTitipan();
+                                    @endphp
+
+                                    @if ($this->tawariPakaiTitipan())
+                                        <div class="sw-ditagih-ket pb-pita pb-titipan">
+                                            <i class="bi bi-wallet2"></i>
+                                            <span class="pb-pita-utama">
+                                                {{ $awal }}
+                                                <strong>{{ $titipan['nominal_teks'] ?? '' }}</strong>
+                                                @if ($tengah !== '')
+                                                    {{ $tengah }}
+                                                    <strong>{{ $titipan['bisa_dipakai_teks'] ?? '' }}</strong>
+                                                @endif
+                                                {{ $akhir }}
+                                            </span>
+                                            <button type="button"
+                                                class="dsb-tombol is-lembut pb-titipan-aksi pcek-konfirmasi"
+                                                data-action="pakaiTitipan"
+                                                data-title="Pakai titipan untuk pesanan ini?"
+                                                data-text="{{ $titipan['bisa_dipakai_teks'] ?? '' }} dari titipan {{ addslashes($this->hasil['nama'] ?? '') }} akan dicatat sebagai pembayaran pesanan ini, dan tagihan yang Anda buat sesudah ini tinggal kekurangannya. Tidak ada uang yang berpindah rekening."
+                                                data-confirm="Ya, pakai titipan" data-icon="question">
+                                                <i class="bi bi-check2-circle"></i>
+                                                Pakai titipan
+                                            </button>
+                                        </div>
+                                    @elseif ($this->titipanTakTerpakai())
+                                        {{-- Punya titipan, tidak ada yang muat. Disebut, bukan
+                                             dihilangkan: pita yang lenyap tanpa sebab membuat admin
+                                             mengira titipannya sudah terpakai, lalu ia menjanjikan
+                                             potongan yang tidak ada. --}}
+                                        <p class="sw-ditagih-ket pb-pita pb-titipan is-mati">
+                                            <i class="bi bi-wallet2"></i>
+                                            <span class="pb-pita-utama">
+                                                {{ $this->sebutanPemilikTitipan() }} punya titipan
+                                                <strong>{{ $titipan['nominal_teks'] ?? '' }}</strong>,
+                                                tetapi tidak ada yang bisa dipakai di pesanan ini.
+                                            </span>
+                                            <span class="pb-pita-sisi">pesanan lunas atau dibatalkan</span>
+                                        </p>
+                                    @endif
 
                                     {{-- Keadaan yang paling membingungkan kalau dibiarkan diam:
                                          Orcha tidak menjawab saat tagihannya diminta. Tanpa
