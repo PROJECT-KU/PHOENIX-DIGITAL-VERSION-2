@@ -450,6 +450,58 @@ trait MemanggilOrcha
     }
 
     /**
+     * Penanda jenis paket — open trip / private trip / study tour.
+     *
+     * Dipindah ke sini dari Blade daftar pendaftaran, 30 Des 2026, saat
+     * pemilik proyek menanyakan apakah kode private trip juga "OT-".
+     *
+     * Jawabannya ya, dan itu benar: awalan `OT-` berarti "pendaftaran trip",
+     * bukan "open trip". Jenisnya ditentukan KATEGORI PAKETNYA, dan kodenya
+     * tidak pernah menyebutnya — juga tidak berubah saat pendaftaran dipindah
+     * dari open trip ke private trip, karena kode itu sudah ada di email,
+     * kwitansi, dan percakapan pelanggan.
+     *
+     * Akibatnya satu-satunya cara mengetahui jenisnya adalah MEMBACANYA di
+     * layar, dan sebelum ini penandanya cuma ada di daftar. Yang membuka
+     * halaman detail dari tautan atau dari jejak audit tidak pernah
+     * melihatnya. Sekarang keduanya memakai tabel yang sama — tabel
+     * terjemahan yang digandakan akan menyimpang begitu kategori keempat
+     * lahir, dan yang menyimpang tidak bersuara.
+     *
+     * @param  array<string, mixed>  $paket  isi kunci `paket` dari Orcha
+     * @return array{ikon: string, warna: string, label: string}|null
+     */
+    public function jenisPaket(array $paket): ?array
+    {
+        [$ikon, $warna] = match ($paket['kategori'] ?? null) {
+            'private_trip' => ['bi-lock-fill', '#5b21b6'],
+            'study_tour' => ['bi-mortarboard-fill', '#92400e'],
+            'open_trip' => ['bi-people-fill', '#115e59'],
+            default => [null, null],
+        };
+
+        if ($ikon === null) {
+            return null;
+        }
+
+        /*
+         | Labelnya dari Orcha, tidak diterjemahkan di sini. Tapi ia bisa
+         | kosong pada bentuk lama, dan lencana tanpa tulisan cuma ikon yang
+         | menggantung — jadi ada penggantinya, diturunkan dari kuncinya
+         | sendiri supaya tetap benar untuk kategori yang belum ada di sini.
+         */
+        $label = trim((string) ($paket['kategori_label'] ?? ''));
+
+        return [
+            'ikon' => $ikon,
+            'warna' => $warna,
+            'label' => $label !== ''
+                ? $label
+                : ucwords(str_replace('_', ' ', (string) $paket['kategori'])),
+        ];
+    }
+
+    /**
      * Kunci pengelompokan satu baris: nomor yang sudah dinormalkan Orcha.
      *
      * Dipakai Blade supaya pagarnya ditulis SEKALI. Blade yang menyalin

@@ -733,19 +733,11 @@ Pendaftaran Trip || lemon
                                                      sini — tabel terjemahan yang digandakan akan
                                                      ketinggalan begitu kategori keempat lahir, dan
                                                      yang ketinggalan tidak bersuara. --}}
-                                                @php
-                                                    $jenis = $baris['paket']['kategori'] ?? null;
-                                                    [$ikonJenis, $warnaJenis] = match ($jenis) {
-                                                        'private_trip' => ['bi-lock-fill', '#5b21b6'],
-                                                        'study_tour' => ['bi-mortarboard-fill', '#92400e'],
-                                                        'open_trip' => ['bi-people-fill', '#115e59'],
-                                                        default => [null, null],
-                                                    };
-                                                @endphp
+                                                @php($jenisPaket = $this->jenisPaket($baris['paket'] ?? []))
 
-                                                @if ($ikonJenis)
-                                                    <span class="dsb-lencana pd-jenis" style="--c: {{ $warnaJenis }}">
-                                                        <i class="bi {{ $ikonJenis }}"></i>{{ $baris['paket']['kategori_label'] }}
+                                                @if ($jenisPaket)
+                                                    <span class="dsb-lencana pd-jenis" style="--c: {{ $jenisPaket['warna'] }}">
+                                                        <i class="bi {{ $jenisPaket['ikon'] }}"></i>{{ $jenisPaket['label'] }}
                                                     </span>
                                                 @endif
 

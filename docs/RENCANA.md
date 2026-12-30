@@ -8035,3 +8035,84 @@ penjaga `.*?` di atas, dan sesudah diperbaiki keenamnya merah. Pengukuran
 390/768/1280 untuk daftar trip DAN daftar sewa: **enam baris BERSIH, 0 `TIDAK
 SAH`**, pembungkus tabel 878/878 tanpa gulir dalam. PNG 1280 dan 390 dibuka dan
 dilihat.
+
+## Kode pesanan: jenis trip terbaca di layar, kodenya dikunci — SELESAI 30 Des 2026
+
+Dari pertanyaan pemilik proyek: "kode private trip apa, apakah OT juga? Lalu
+bagaimana kalau dari awalnya open trip lalu pindah private trip, dan
+sebaliknya?"
+
+**Jawabannya, dibaca dari kode dan dari basis data lokal:** ya, `OT-` juga.
+Hanya ada dua pembangkit kode pesanan — `KodePesanan::untuk('OT')` di
+`PendaftaranOpenTrip` dan `'SK'` di `PenyewaanKendaraan`. "Open trip" dan
+"private trip" bukan sifat pesanannya melainkan `category` milik PAKETNYA, dan
+pendaftarannya satu tabel, satu layar, satu awalan. Terhitung di DB lokal: 23
+pendaftaran di paket `open_trip`, **3 di paket `private_trip`, ketiganya
+ber-kode `OT-`**. Yang punya kode sendiri cuma RAB (`RAB-ymm-XXXX`), dan begitu
+disetujui ia melahirkan pendaftaran ber-kode `OT-` (contoh nyata:
+`RAB-2610-TUSA` → `OT-0612-BUMXEC`).
+
+Pindah dua arah lewat `pindahPaket()` **tidak mengubah kode**, dan itu memang
+benar: kode sudah ada di email, kwitansi, dan WhatsApp pelanggan, dan
+`KonfirmasiPembayaran`, `Angsuran`, `RiwayatKesehatan`, `TautanPendek`,
+`SaldoPelanggan.asal_kode`, serta `JejakAudit.kode` semuanya menaut lewat KODE.
+
+Tiga konsekuensinya dikerjakan sekaligus:
+
+**(a) Jenisnya sekarang terbaca di tempat kodenya muncul.** Lencana jenis sudah
+ada di DAFTAR tetapi tidak pernah diuji, dan di DETAIL tidak ada sama sekali —
+padahal di situlah keputusan diambil, dan ke situlah tautan jejak audit
+mendarat. Tabel ikon-dan-warnanya pindah ke `MemanggilOrcha::jenisPaket()` dan
+dipakai dua layar; dua tabel sejajar akan menyimpang begitu kategori keempat
+lahir.
+
+**(b) Rombongan privat yang ditinggalkan kosong ditutup sendiri.** Pindah masuk
+ke private membuat paket + tanggal sendiri (kuota dipatok sejumlah rombongan
+itu); pindah keluar lagi meninggalkan tanggal itu berdiri tanpa penghuni, dan
+ia tetap muncul di pemilih tanggal — mengundang orang berikutnya masuk ke
+rombongan keluarga lain. `RombonganPrivatKosong::tutup()` menonaktifkannya,
+BUKAN menghapusnya, hanya untuk paket `private_trip`, hanya bila tidak ada lagi
+satu pun pendaftaran, di DALAM transaksi, dan tercatat di jejak audit.
+
+**(c) Kode yang sudah terbit tidak bisa lagi diganti.** `static::updating` di
+kedua model melempar `KodePesananTidakBolehBerubah`. `kode` sengaja dibiarkan
+fillable — hampir dua ratus pemanggil `create()` di uji dan seeder menetapkan
+kodenya sendiri, dan yang berbahaya bukan menetapkannya saat lahir melainkan
+menggantinya sesudah beredar.
+
+### Empat jebakan yang menggigit, dan tiga di antaranya DIAM
+
+1. **Duplikat `" 2.php"` di folder migrasi merahkan SELURUH suite Orcha.**
+   Finder/iCloud meninggalkan salinan byte-demi-byte, `.gitignore` menampisnya
+   (`* [0-9].php`) sehingga ia tidak pernah muncul di `git status` — tetapi
+   migrator memindai DIREKTORI, bukan git. Migrasinya jalan dua kali dan
+   galatnya menunjuk baris migrasi, bukan sebabnya. Pohon kerjanya bersih, dan
+   itu yang membuatnya sulit dipercaya. Berkas duplikatnya dibuang, dan
+   `MigrasiTanpaSalinanGandaTest` berdiri supaya ia bersuara lain kali.
+2. **Nama direktif berawalan at DI DALAM komentar Blade bertindak seperti
+   kode.** Komentar yang saya tulis untuk menjelaskan pilihan bentuk blok
+   menyebut nama direktifnya dan menuliskan tag PHP sebagai contoh. Penyusun
+   Blade mencari blok kode SEBELUM komentar dibuang, dan tokenisasinya memakai
+   `token_get_all` — jadi contoh di dalam komentar menelan belasan baris di
+   bawahnya, termasuk lencana yang baru dipasang. Gejalanya "Undefined variable
+   `$tabDetail`" enam ratus baris di bawah, dan 16 uji halaman detail merah
+   sekaligus.
+3. **Bentuk sebaris berkurung untuk blok kode GAGAL di
+   `pendaftaran/detail.blade.php`** — tersusun jadi tag pembuka PHP tanpa
+   penutup. Bentuk yang sama berhasil di `pendaftaran/index.blade.php`, jadi
+   bukan ekspresinya. Pakai bentuk blok di berkas detail.
+4. **`Http::fake()` yang dipanggil dua kali MENUMPUK stub**, dan yang pertama
+   tetap yang menjawab. Uji tiga-kategori memanggilnya tiga kali dan ketiga
+   render mendapat kategori yang sama — lolos sambil tidak menguji apa pun.
+   Closure yang membaca keadaan terbaru menutupnya. Bentuk yang sama persis
+   menggigit di Orcha dua putaran lalu.
+
+**Angka.** Orcha: `pint` PASS, **2750 lulus / 10.794 assertion / 0 merah**;
+mutasi **8 dari 8 merah** — yang kesembilan HIJAU dan membongkar satu syarat
+MATI di `pindahPaket` (`$rombonganAsal !== keberangkatan_id`, yang sudah
+diperiksa `tutup()` dengan lebih benar), syarat itu dicabut. lemon: `pint` PASS
+1091 berkas, **4565 lulus / 15.948 assertion / 7 merah `Auth\*`** (patokan;
+`tests/Feature/Auth` sendirian juga 7 merah). Mutasi lemon **7 dari 7 merah** —
+yang pertama HIJAU dan membongkar jarum `toContain('Private Trip')` yang juga
+cocok dengan NAMA paketnya. Pengukuran kepala detail 390/768/1280 **BERSIH, 0
+`TIDAK SAH`**; PNG 1280 dan 390 dibuka dan dilihat.

@@ -1156,6 +1156,69 @@ Detail Pendaftaran || lemon
                         <span class="d-block pd-lencana-kepala">
                             <span class="orcha-kode">{{ $pendaftaran['kode'] }}</span>
 
+                            {{-- Jenis paketnya, TEPAT di sebelah kodenya.
+
+                                 Dipasang 30 Des 2026 karena pemilik proyek
+                                 menanyakan apakah kode private trip juga
+                                 "OT-". Ya — dan itu memang benar: `OT-`
+                                 berarti "pendaftaran trip", bukan "open
+                                 trip". Jenisnya ditentukan kategori paket,
+                                 dan kodenya tidak menyebutnya; ia juga tidak
+                                 berubah saat pendaftaran dipindah dari open
+                                 trip ke private trip, sebab kode itu sudah
+                                 ada di email, kwitansi, dan WhatsApp
+                                 pelanggan.
+
+                                 Konsekuensinya kode tidak bisa dipakai
+                                 menebak jenis, dan sampai hari ini penanda
+                                 jenisnya cuma ada di DAFTAR. Yang membuka
+                                 halaman ini dari tautan, dari jejak audit,
+                                 atau dari hasil pencarian tidak pernah
+                                 melihatnya — padahal di sinilah keputusan
+                                 diambil. Letaknya menempel pada kode supaya
+                                 pertanyaannya terjawab di tempat ia muncul.
+
+                                 Tabelnya milik trait, bukan diketik di sini:
+                                 dua tabel terjemahan yang sejajar akan
+                                 menyimpang begitu kategori keempat lahir. --}}
+                            {{-- Blok, bukan bentuk sebaris berkurung.
+
+                                 Dua jebakan kena berturut-turut di sini
+                                 30 Des 2026, dan KEDUANYA DIAM — tidak ada
+                                 galat sintaksis, hanya "Undefined variable
+                                 $tabDetail" enam ratus baris di bawah, dan
+                                 enam belas uji halaman ini merah sekaligus.
+
+                                 Satu: di berkas INI bentuk sebarisnya
+                                 tersusun jadi tag pembuka PHP tanpa
+                                 penutup, sehingga sisa templatnya terbaca
+                                 sebagai kode. Bentuk yang sama BERHASIL di
+                                 pendaftaran/index.blade.php, jadi bukan
+                                 ekspresinya yang salah.
+
+                                 Dua, dan ini yang paling mahal waktunya:
+                                 komentar ini sendiri sempat menyebut nama
+                                 direktifnya dan menuliskan tag PHP sebagai
+                                 contoh. Penyusun Blade MEMBACA ISI KOMENTAR
+                                 — blok kode dicari sebelum komentar dibuang,
+                                 dan tokenisasinya memakai token_get_all —
+                                 jadi contoh di dalam komentar bertindak
+                                 seperti kode sungguhan dan menelan belasan
+                                 baris di bawahnya tanpa bersuara. Jadi:
+                                 jangan tulis nama direktif berawalan at,
+                                 dan jangan tulis tag PHP, di dalam komentar
+                                 Blade. Sebutkan saja maksudnya. --}}
+                            @php
+                                $jenisPaket = $this->jenisPaket($pendaftaran['paket'] ?? []);
+                            @endphp
+
+                            @if ($jenisPaket)
+                                <span class="dsb-lencana pd-jenis-kepala" style="--c: {{ $jenisPaket['warna'] }}"
+                                    title="Jenis paketnya. Kode pesanan tidak menyebutkannya — awalan OT- berarti pendaftaran trip, bukan open trip, dan kode itu tetap sama walaupun pendaftarannya pernah dipindah antar jenis.">
+                                    <i class="bi {{ $jenisPaket['ikon'] }}"></i>{{ $jenisPaket['label'] }}
+                                </span>
+                            @endif
+
                             @if ($berangkat)
                                 <span class="dsb-lencana {{ $sisaHari !== null && $sisaHari < 0 ? 'is-abu' : ($sisaHari !== null && $sisaHari <= $hariPelunasan ? 'is-merah' : 'is-biru') }}">
                                     <i class="bi bi-calendar-event"></i>
