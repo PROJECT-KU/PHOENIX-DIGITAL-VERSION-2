@@ -396,7 +396,7 @@ test('tombol bersihkan ikut mengosongkan saringan milik layar ini', function () 
         ->assertSet('halaman', 1);
 });
 
-test('pilihan jenisnya memuat keempat jenis yang dikenal Orcha', function () {
+test('pilihan jenisnya memuat setiap jenis yang dikenal Orcha', function () {
     psDaftarFake();
 
     $pilihan = Livewire::actingAs(psAdmin())
@@ -406,7 +406,7 @@ test('pilihan jenisnya memuat keempat jenis yang dikenal Orcha', function () {
     // Kuncinya harus SAMA PERSIS dengan yang dikenali Orcha; kunci yang
     // meleset menyaring nol baris tanpa satu pun galat.
     expect(array_keys($pilihan))
-        ->toBe(['sewa_kendaraan', 'open_trip', 'private_trip', 'study_tour']);
+        ->toBe(['sewa_kendaraan', 'open_trip', 'private_trip', 'study_tour', 'event_kantor']);
 });
 
 test('Orcha yang tidak terjangkau menghilangkan kartunya, bukan menggagalkan daftarnya', function () {

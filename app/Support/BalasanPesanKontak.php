@@ -40,6 +40,7 @@ class BalasanPesanKontak
         'open_trip' => 'Open Trip',
         'private_trip' => 'Private Trip',
         'study_tour' => 'Study Tour',
+        'event_kantor' => 'Event Kantor',
         'sewa_kendaraan' => 'sewa kendaraan',
         'kerja_sama' => 'kerja sama',
         'lainnya' => null,
@@ -60,6 +61,11 @@ class BalasanPesanKontak
             'Untuk study tour, penawarannya kami susun per rombongan. Boleh dibantu:',
             ['Nama sekolah atau instansi', 'Jumlah siswa dan pendamping', 'Tanggal rencana keberangkatan', 'Tujuan atau tema kunjungan'],
             'Nanti kami kirimkan penawaran lengkap: rincian biaya per siswa, fasilitas, dan susunan acaranya.',
+        ],
+        'event_kantor' => [
+            'Untuk event kantor, penawarannya kami susun per rombongan. Boleh dibantu:',
+            ['Nama perusahaan atau instansi', 'Jumlah peserta', 'Tanggal rencana acara', 'Bentuk acaranya — gathering, outing, atau family day'],
+            'Nanti kami kirimkan penawaran lengkap beserta rincian biayanya, dan kwitansinya bisa kami terbitkan atas nama kantor.',
         ],
         'sewa_kendaraan' => [
             'Supaya bisa kami cek ketersediaan unitnya, boleh dibantu:',

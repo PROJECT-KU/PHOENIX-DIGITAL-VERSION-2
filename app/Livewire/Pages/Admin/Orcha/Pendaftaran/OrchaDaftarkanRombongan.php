@@ -1621,17 +1621,18 @@ class OrchaDaftarkanRombongan extends Component
      * sudah dijadwalkan tetap boleh ditaruh di paket itu.
      */
     /**
-     * Urutan dan nama ketiga jenis rombongan, sekali tulis.
+     * Urutan dan nama jenis rombongan, sekali tulis.
      *
-     * Private trip dan study tour didahulukan: merekalah yang mengisi layar
-     * ini. Open trip tetap ada — sebagian pemesanannya pun datang lewat
-     * telepon, dan itulah justru alasan layar ini dibuat.
+     * Private trip, study tour, dan event kantor didahulukan: merekalah yang
+     * mengisi layar ini. Open trip tetap ada — sebagian pemesanannya pun
+     * datang lewat telepon, dan itulah justru alasan layar ini dibuat.
      */
     public function labelKategori(): array
     {
         return [
             'private_trip' => 'Private Trip',
             'study_tour' => 'Study Tour',
+            'event_kantor' => 'Event Kantor',
             'open_trip' => 'Open Trip',
         ];
     }
@@ -1954,6 +1955,7 @@ class OrchaDaftarkanRombongan extends Component
     {
         return match ($this->jenisRombongan()) {
             'study_tour' => 'Halaman sekolah',
+            'event_kantor' => 'Halaman kantor',
             'open_trip' => 'Titik di luar daftar paket',
             default => 'Titik jemput yang disepakati',
         };
@@ -1962,9 +1964,14 @@ class OrchaDaftarkanRombongan extends Component
     /** Contoh nama pemesan yang masuk akal untuk jenis ini. */
     public function contohPemesan(): string
     {
-        return $this->jenisRombongan() === 'study_tour'
-            ? 'SMA Negeri 1 Klaten'
-            : 'Nama lengkap pemesan';
+        return match ($this->jenisRombongan()) {
+            'study_tour' => 'SMA Negeri 1 Klaten',
+            // Yang memesan event kantor hampir selalu bagian umum atau HRD,
+            // bukan pesertanya. Contoh berupa nama orang menuntun admin
+            // mengetik nama PIC, lalu kwitansinya terbit atas nama orang.
+            'event_kantor' => 'PT Sumber Rejeki (Bagian Umum)',
+            default => 'Nama lengkap pemesan',
+        };
     }
 
     /**
@@ -1982,7 +1989,17 @@ class OrchaDaftarkanRombongan extends Component
             return $this->caraPeserta;
         }
 
-        return $this->jenisRombongan() === 'study_tour' ? 'tempel' : 'ketik';
+        /*
+         | Event kantor ikut bawaan TEMPEL, alasannya sama persis dengan study
+         | tour: daftar tiga puluh nama karyawan datang sebagai satu blok dari
+         | WhatsApp atau satu kolom Excel dari bagian umum, tidak pernah
+         | diketik satu-satu. Tab Ketik yang tergelar lebih dulu untuk
+         | rombongan sebesar itu membuat admin menyimpulkan memang begitu
+         | caranya, lalu mengetik tiga puluh baris dengan tangan.
+         */
+        return in_array($this->jenisRombongan(), ['study_tour', 'event_kantor'], true)
+            ? 'tempel'
+            : 'ketik';
     }
 
     public function pilihCara(string $kunci): void

@@ -8116,3 +8116,85 @@ diperiksa `tutup()` dengan lebih benar), syarat itu dicabut. lemon: `pint` PASS
 yang pertama HIJAU dan membongkar jarum `toContain('Private Trip')` yang juga
 cocok dengan NAMA paketnya. Pengukuran kepala detail 390/768/1280 **BERSIH, 0
 `TIDAK SAH`**; PNG 1280 dan 390 dibuka dan dilihat.
+
+## Kategori keempat: Event Kantor — SELESAI 30 Des 2026
+
+Gathering, outing, dan family day kantor sudah lama dijual tetapi dicatat
+sebagai open trip atau private trip. Bentuk perjalanannya memang mirip private
+trip; yang membedakan siapa yang membayar — kantor minta kwitansi atas nama
+perusahaan, dan laporannya ditanya per tahun anggaran. Tanpa kategorinya
+sendiri, tidak ada satu layar pun yang bisa menjawab "tahun ini berapa
+rombongan kantor".
+
+`tbl_travel_package.category` sudah `varchar(30)`, bukan enum — **tidak ada
+migrasi**. Hampir seluruh aplikasi membaca `config('orcha.kategori_paket')`,
+jadi yang perlu dikerjakan justru tempat yang MENGETIK daftarnya sendiri.
+
+Orcha (`7672aae`):
+
+- `config/orcha.php` — `kategori_paket` + `keperluan_kontak`.
+- `PembatalanResource::jenisPesanan()` — daftar putih yang diketik diganti
+  pembacaan config. Sebelumnya pembatalan event kantor jatuh ke `open_trip`
+  tanpa galat, jadi saringan "open trip" menghitungnya sebagai open trip.
+- Dua `#[Rule('required|in:…')]` di formulir paket.
+- Keterangan kategori di katalog publik + `lang/en.json`.
+- `data-hero-subtitle` pada `x-page-hero`: pegangan uji yang tidak ikut
+  berubah saat kelas Tailwind-nya disetel ulang.
+
+lemon:
+
+- `MemanggilOrcha::jenisPaket()` — `bi-building-fill` + `#1d4ed8` (5,56:1 di
+  atas tint 12%-nya sendiri; biru-800 `#1e40af` kontrasnya lebih tinggi tetapi
+  sedarah dengan ungu private trip, dan justru kedua jenis itu yang paling
+  mudah tertukar).
+- `OrchaDaftarkanRombongan`: tab keempat, bawaan cara isi peserta **Tempel**
+  (tiga puluh nama karyawan datang sebagai satu blok, sama seperti study
+  tour), contoh pemesan berupa nama kantor, contoh titik jemput "Halaman
+  kantor". Pendamping gratis TETAP milik study tour — kantor membayar seluruh
+  pesertanya.
+- `OrchaPembatalanList::pilihanJenis()` cadangan, `BalasanPesanKontak`
+  perihal + balasan terpandu.
+- `OrchaKategoriSeragamTest` baru: keempat tabel kategori di lemon diperiksa
+  dari SATU sumber (daftar tab), jadi kategori kelima tidak bisa ditambahkan
+  setengah-setengah.
+
+Terukur: tab empat ruas 208px di 1280, 161px di 768 (sebaris, tidak ada yang
+terpotong, angka di tiap ruas terlihat), ditumpuk 277×44px di 390. Tujuh angka
+nol di ketiga lebar untuk `daftarkan-event-kantor` dan
+`detail-jenis-event-kantor`. Mutasi: 5/5 merah di Orcha, 8/8 merah di lemon.
+
+### Yang SENGAJA tidak dikerjakan
+
+- **Kodenya tetap `OT-`.** Lihat butir di bawah.
+- **DP-nya memakai persen standar**, bukan persen sendiri seperti study tour
+  (`dp_persen_study_tour`). Belum ada yang meminta, dan persen keempat berarti
+  satu angka lagi yang harus dijaga sinkron di dua repo.
+- **Paket event kantor yang sudah terlanjur dicatat sebagai private trip tidak
+  dipindahkan.** Memindahkannya mengubah angka laporan lama tanpa jejak;
+  kalau memang diinginkan, itu pekerjaan tersendiri dengan daftar yang
+  diperiksa satu per satu lebih dulu.
+
+## Awalan kode per jenis (`ST-`, `EK-`) — BELUM diputuskan
+
+Pertanyaan pemilik proyek 30 Des 2026, menyusul penambahan Event Kantor.
+
+Keadaan sekarang: hanya ada DUA pembangkit kode pesanan —
+`KodePesanan::untuk('OT')` untuk semua pendaftaran trip (jenis apa pun) dan
+`KodePesanan::untuk('SK')` untuk sewa kendaraan. Kodenya dibekukan saat lahir
+dan sejak `c006b1a` tidak bisa berubah sama sekali.
+
+Yang membuatnya bukan keputusan sepele:
+
+1. **`pindahPaket()` memindahkan pendaftaran antar jenis**, dan kodenya tidak
+   ikut. Awalan per-jenis akan jadi BOHONG begitu ada satu yang dipindah —
+   `ST-…` yang sekarang event kantor. Penanda yang kadang benar lebih
+   merugikan daripada penanda netral, karena orang berhenti memeriksanya.
+2. **Pesanan lama tetap `OT-`.** Dua study tour yang sudah ada tidak bisa
+   diganti kodenya (ada di email, kwitansi, dan percakapan pelanggan; beberapa
+   tabel menaut lewat kode). Jadi selamanya ada dua populasi, dan mencari
+   "ST-" tidak menemukan yang lama.
+3. Beberapa tempat merutekan lewat awalan `OT-`/`SK-`
+   (mis. `PembatalanResource::jenisPesanan()`); semuanya perlu diperiksa.
+
+Yang sudah dikerjakan sebagai gantinya: jenisnya terbaca sebagai lencana di
+daftar DAN di halaman detail, tepat di sebelah kodenya.

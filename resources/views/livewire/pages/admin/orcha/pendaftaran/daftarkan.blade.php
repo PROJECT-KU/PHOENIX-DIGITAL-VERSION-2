@@ -959,12 +959,15 @@ Daftarkan Rombongan || lemon
             box-shadow: inset 0 -2px 0 #7c3aed;
         }
         @media (max-width: 575.98px) {
-            /* Tiga ruas dibagi 277px tinggal 92px masing-masing, dan "Private
+            /* Empat ruas dibagi 277px tinggal 69px masing-masing, dan "Private
                Trip" + angkanya butuh ±100px — dibagi rata di ponsel berarti
                namanya terpotong. Jadi di sini ditumpuk, satu ruas satu baris
                PENUH: tetap tidak ada sisa di kanan, dan tidak ada yang
                terpotong. Sama seperti yang sudah dilakukan .dk-tab di lebar
-               ini untuk pita Ketik/Tempel/Unggah. */
+               ini untuk pita Ketik/Tempel/Unggah.
+
+               Terukur di 390px: 4 baris, 277×44px, tidak ada yang terpotong
+               dan angka di tiap ruas tetap terlihat. */
             .dk-tab-jenis { flex-direction: column; }
             .dk-tab-jenis button {
                 flex: 0 0 auto; min-height: 44px;
@@ -2949,7 +2952,13 @@ Daftarkan Rombongan || lemon
                          milik ruasnya sendiri.
 
                          Selebar kartu, ruasnya ~280px — muat utuh — dan kedua pemilih
-                         kembali sebaris. --}}
+                         kembali sebaris.
+
+                         Diukur ulang sesudah jenis KEEMPAT ("Event Kantor") lahir, karena
+                         ruasnya membagi lebar yang sama: 208px di 1280 dan 161px di 768,
+                         sebaris, tanpa satu pun label terpotong dan angkanya tetap
+                         terlihat. Di 390 keempatnya ditumpuk 277×44px. Jenis KELIMA tidak
+                         akan muat sebaris di 768 — ukur lagi, jangan pakai angka ini. --}}
                     <div class="dk-tab dk-tab-jenis" role="tablist" aria-label="Jenis rombongan">
                         @foreach ($this->tabKategori() as $tab)
                             <button type="button" role="tab"

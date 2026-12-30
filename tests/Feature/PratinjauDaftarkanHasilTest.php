@@ -228,6 +228,8 @@ beforeEach(function () {
                         'status_label' => 'Disetujui', 'per_keberangkatan' => true]],
                 ['id' => 7, 'nama' => 'Private Trip Premium', 'kategori' => 'private_trip',
                     'tanggal_berangkat' => null],
+                ['id' => 12, 'nama' => 'Gathering Kaliurang 2H1M', 'kategori' => 'event_kantor',
+                    'tanggal_berangkat' => null],
                 /*
                  | Keadaan yang terpotret 23 Des 2026, dan yang sebelum ini
                  | tidak ditirukan satu pun pratinjau: paket BERTANGGAL BANYAK
@@ -557,7 +559,7 @@ test('tulis pratinjau formulir per jenis rombongan', function (string $nama, str
     }
 
     /*
-     | Tiga berkas, satu per jenis — karena yang berubah justru JUMLAH isian
+     | Satu berkas per jenis — karena yang berubah justru JUMLAH isian
      | yang tergelar, dan itulah yang paling mungkin meninggalkan lubang.
      |
      | Kartu 4 yang paling rawan: tiga kolom col-lg-4 di study tour (jumlah,
@@ -616,6 +618,10 @@ test('tulis pratinjau formulir per jenis rombongan', function (string $nama, str
     'study tour' => ['study-tour', 'study_tour', '5'],
     'private trip' => ['private-trip', 'private_trip', '7'],
     'open trip' => ['open-trip', 'open_trip', '6'],
+    // Jenis keempat: pita tabnya yang paling rawan di sini. Tiga ruas
+    // membagi lebar kartu masing-masing ~280px; empat ruas memangkasnya
+    // jadi ~210px, dan "Event Kantor" beserta angkanya butuh ±110px.
+    'event kantor' => ['event-kantor', 'event_kantor', '12'],
     // Dua kolom + paket tanpa RAB: susunan yang melahirkan lubangnya.
     'open trip bertanggal' => ['open-trip-tanggal', 'open_trip', '10'],
 ]);

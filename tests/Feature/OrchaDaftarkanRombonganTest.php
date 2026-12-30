@@ -214,6 +214,11 @@ test('kategori yang belum punya paket TETAP ditulis', function () {
     expect($k->instance()->tabKategori())->toBe([
         ['kunci' => 'private_trip', 'label' => 'Private Trip', 'jumlah' => 0],
         ['kunci' => 'study_tour', 'label' => 'Study Tour', 'jumlah' => 0],
+        // Jenis keempat sejak 30 Des 2026. Didaftarkan APA ADANYA di sini,
+        // bukan diturunkan dari labelKategori(): yang diuji justru bahwa
+        // tabnya tergambar lengkap dengan urutannya, dan uji yang membaca
+        // tabel yang sama dengan kode yang diujinya tidak membuktikan apa pun.
+        ['kunci' => 'event_kantor', 'label' => 'Event Kantor', 'jumlah' => 0],
         ['kunci' => 'open_trip', 'label' => 'Open Trip', 'jumlah' => 1],
     ]);
 

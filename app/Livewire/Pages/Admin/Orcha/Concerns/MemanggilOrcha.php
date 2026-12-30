@@ -476,6 +476,7 @@ trait MemanggilOrcha
         [$ikon, $warna] = match ($paket['kategori'] ?? null) {
             'private_trip' => ['bi-lock-fill', '#5b21b6'],
             'study_tour' => ['bi-mortarboard-fill', '#92400e'],
+            'event_kantor' => ['bi-building-fill', '#1d4ed8'],
             'open_trip' => ['bi-people-fill', '#115e59'],
             default => [null, null],
         };

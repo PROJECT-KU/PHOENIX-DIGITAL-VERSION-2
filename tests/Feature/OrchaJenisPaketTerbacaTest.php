@@ -160,18 +160,29 @@ test('halaman detail menyebut jenisnya juga, tepat di sebelah kodenya', function
         ->toContain('Private Trip');
 });
 
-test('tiga kategori punya ikon dan warnanya sendiri, tidak cuma tulisannya', function () {
+test('setiap kategori punya ikon dan warnanya sendiri, tidak cuma tulisannya', function () {
     /*
      | Warna sendirian tidak cukup — layar ini sudah memakai kuning untuk
      | "perlu dikerjakan" dan merah untuk "batal" — jadi IKON dulu, baru
-     | warna. Dan ketiganya harus BERBEDA: dua kategori berikon sama membuat
+     | warna. Dan semuanya harus BERBEDA: dua kategori berikon sama membuat
      | penandanya berhenti menjawab pertanyaannya.
+     |
+     | Daftarnya tumbuh — "Event Kantor" menyusul tiga yang pertama — dan
+     | tiap yang baru WAJIB ikut di sini. Kategori yang tidak punya barisnya
+     | sendiri di jenisPaket() tidak menggambar lencana sama sekali: barisnya
+     | hilang diam-diam, bukan salah warna.
      */
+    $jenis = [
+        'open_trip' => 'Open Trip',
+        'private_trip' => 'Private Trip',
+        'study_tour' => 'Study Tour',
+        'event_kantor' => 'Event Kantor',
+    ];
+
     $ikon = [];
     $warna = [];
 
-    foreach (['open_trip' => 'Open Trip', 'private_trip' => 'Private Trip',
-        'study_tour' => 'Study Tour'] as $kunci => $label) {
+    foreach ($jenis as $kunci => $label) {
         $html = jptDaftar(['id' => 4, 'nama' => $label, 'titik_jemput' => [],
             'kategori' => $kunci, 'kategori_label' => $label]);
 
@@ -183,8 +194,26 @@ test('tiga kategori punya ikon dan warnanya sendiri, tidak cuma tulisannya', fun
         $ikon[$kunci] = $c[2];
     }
 
-    expect(array_unique($ikon))->toHaveCount(3)
-        ->and(array_unique($warna))->toHaveCount(3);
+    expect(array_unique($ikon))->toHaveCount(count($jenis))
+        ->and(array_unique($warna))->toHaveCount(count($jenis));
+});
+
+test('event kantor terbaca sebagai jenisnya sendiri, bukan rombongan privat', function () {
+    /*
+     | Sebelum kategori ini ada, gathering kantor dicatat sebagai private
+     | trip — rombongan tertutup, memang mirip. Yang membedakan bukan
+     | bentuk perjalanannya melainkan siapa yang membayar: kantor butuh
+     | kwitansi atas nama perusahaan, dan laporannya ditanya per tahun
+     | anggaran. Kalau lencananya tetap "Private Trip", tidak ada satu layar
+     | pun yang bisa menjawab berapa rombongan kantor tahun ini.
+     */
+    $html = jptDaftar(['id' => 7, 'nama' => 'Gathering Kaliurang', 'titik_jemput' => [],
+        'kategori' => 'event_kantor', 'kategori_label' => 'Event Kantor']);
+
+    expect($html)->toContain('Event Kantor')
+        ->and($html)->toMatch('/pd-jenis" style="--c: #1d4ed8"[^>]*>\s*<i class="bi bi-building-fill"/')
+        // Dan BUKAN ikon gembok milik private trip.
+        ->and($html)->not->toMatch('/pd-jenis"[^>]*>\s*<i class="bi bi-lock-fill"/');
 });
 
 test('kategori yang belum dikenal tidak menggambar lencana kosong', function () {
@@ -257,13 +286,13 @@ test('daftar dan detail memakai tabel yang SAMA', function () {
 
 /* -------------------------------------------------------- Pratinjau */
 
-test('tulis pratinjau kepala detail dengan lencana jenis', function () {
+test('tulis pratinjau kepala detail dengan lencana jenis', function (string $berkas, string $kunci, string $label, string $nama) {
     if (! env('PRATINJAU')) {
         $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
     }
 
-    jptSetel(['id' => 4, 'nama' => 'Dieng Eksklusif 2H1M', 'titik_jemput' => [],
-        'kategori' => 'private_trip', 'kategori_label' => 'Private Trip']);
+    jptSetel(['id' => 4, 'nama' => $nama, 'titik_jemput' => [],
+        'kategori' => $kunci, 'kategori_label' => $label]);
 
     $html = $this->actingAs(jptAdmin())->get('/admin/orcha/pendaftaran/11')
         ->assertOk()->getContent();
@@ -275,11 +304,17 @@ test('tulis pratinjau kepala detail dengan lencana jenis', function () {
     $dir = public_path('pratinjau');
     is_dir($dir) || mkdir($dir, 0775, true);
 
-    file_put_contents($dir.'/detail-jenis-paket.html', str_replace(
+    file_put_contents($dir.'/'.$berkas.'.html', str_replace(
         'http://localhost/',
         rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
         $html,
     ));
 
-    expect(file_exists($dir.'/detail-jenis-paket.html'))->toBeTrue();
-})->group('pratinjau');
+    expect(file_exists($dir.'/'.$berkas.'.html'))->toBeTrue();
+})->with([
+    'private trip' => ['detail-jenis-paket', 'private_trip', 'Private Trip', 'Dieng Eksklusif 2H1M'],
+    // Jenis keempat dipotret sendiri: birunya yang menentukan apakah ia
+    // terbaca terpisah dari ungu private trip, dan itu tidak bisa dijawab
+    // oleh angka kontras saja.
+    'event kantor' => ['detail-jenis-event-kantor', 'event_kantor', 'Event Kantor', 'Gathering Kaliurang 2H1M'],
+])->group('pratinjau');

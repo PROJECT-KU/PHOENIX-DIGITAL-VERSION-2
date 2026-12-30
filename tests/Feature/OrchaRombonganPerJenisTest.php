@@ -922,3 +922,107 @@ test('yang sudah berisi TIDAK bisa disembunyikan, dan study tour tidak pernah', 
         'kotak study tour ikut tertutup — di sana ia memang selalu ditanyakan',
     );
 });
+
+/*
+|--------------------------------------------------------------------------
+| Kartu 5 — Event Kantor, jenis keempat
+|--------------------------------------------------------------------------
+|
+| Gathering, outing, dan family day kantor sudah lama dijual, tetapi dicatat
+| sebagai private trip karena bentuk perjalanannya memang mirip. Yang
+| membedakan bukan bentuknya melainkan siapa yang membayar: kantor meminta
+| kwitansi atas nama perusahaan, dan laporannya ditanya per tahun anggaran.
+| Sejak kategorinya berdiri sendiri, layar ini harus ikut mengenalinya —
+| kalau tidak, tabnya tidak pernah ada dan jenisnya tidak bisa dipilih sama
+| sekali dari layar pendaftaran manual.
+*/
+
+test('event kantor punya tabnya sendiri di layar daftarkan rombongan', function () {
+    $uji = Livewire::actingAs(adminJenis())->test(OrchaDaftarkanRombongan::class);
+
+    expect($uji->instance()->labelKategori())->toHaveKey('event_kantor')
+        ->and($uji->instance()->labelKategori()['event_kantor'])->toBe('Event Kantor');
+
+    $uji->call('pilihKategori', 'event_kantor');
+
+    expect($uji->instance()->jenisRombongan())->toBe('event_kantor');
+
+    // Tabnya sungguh tergambar, bukan cuma ada di tabelnya.
+    test()->assertStringContainsString('Event Kantor', $uji->html());
+});
+
+test('event kantor ikut ditanyai RAB, sama seperti rombongan tertutup lainnya', function () {
+    /*
+     | rabDitanya() berbunyi "bukan open trip", jadi event kantor ikut
+     | sendirinya. Yang dijaga di sini bahwa bunyinya TIDAK diubah jadi
+     | daftar putih berisi private_trip dan study_tour — tanpa RAB, event
+     | kantor tidak punya angka modal di layar mana pun, dan marginnya
+     | terbaca sebagai keuntungan penuh.
+     */
+    $uji = Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->call('pilihKategori', 'event_kantor');
+
+    expect($uji->instance()->rabDitanya())->toBeTrue();
+    test()->assertStringContainsString('RAB-2612-ABCD', $uji->html());
+});
+
+test('daftar peserta event kantor terbuka di Tempel, bukan tiga puluh kotak kosong', function () {
+    /*
+     | Alasannya persis sama dengan study tour, dan cacatnya pun sama: daftar
+     | nama karyawan datang sebagai satu blok dari WhatsApp atau satu kolom
+     | Excel dari bagian umum. Tab Ketik yang tergelar lebih dulu membuat
+     | admin menyimpulkan memang begitu caranya, lalu mengetik tiga puluh
+     | baris dengan tangan.
+     */
+    $uji = Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->call('pilihKategori', 'event_kantor');
+
+    expect($uji->instance()->caraAktif())->toBe('tempel');
+
+    // Dan pilihan admin tetap MENANG: bawaan bukan kuncian.
+    $uji->call('pilihCara', 'ketik');
+    expect($uji->instance()->caraAktif())->toBe('ketik');
+});
+
+test('contoh pemesan event kantor berupa nama kantor, bukan nama orang', function () {
+    /*
+     | Yang memesan hampir selalu bagian umum atau HRD, bukan pesertanya.
+     | Contoh berupa nama orang menuntun admin mengetik nama PIC — lalu
+     | kwitansinya terbit atas nama orang, dan kantor memintanya diganti.
+     */
+    $uji = Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->call('pilihKategori', 'event_kantor');
+
+    $contoh = $uji->instance()->contohPemesan();
+
+    expect($contoh)->not->toBe('Nama lengkap pemesan')
+        ->and($contoh)->not->toBe('SMA Negeri 1 Klaten')
+        ->and($contoh)->toContain('PT ');
+
+    // Dan jenis lain TIDAK ikut berubah gara-gara match baru ini.
+    $uji->call('pilihKategori', 'study_tour');
+    expect($uji->instance()->contohPemesan())->toBe('SMA Negeri 1 Klaten');
+
+    $uji->call('pilihKategori', 'open_trip');
+    expect($uji->instance()->contohPemesan())->toBe('Nama lengkap pemesan');
+});
+
+test('pendamping gratis TETAP milik study tour saja', function () {
+    /*
+     | Batas yang gampang dilanggar saat menambah jenis: "guru pendamping
+     | gratis" adalah kebiasaan sekolah, bukan kebiasaan kantor. Kantor
+     | membayar seluruh pesertanya. Menggelar kotaknya untuk event kantor
+     | berarti menawarkan potongan yang tidak pernah dijanjikan.
+     */
+    $uji = Livewire::actingAs(adminJenis())
+        ->test(OrchaDaftarkanRombongan::class)
+        ->call('pilihKategori', 'event_kantor');
+
+    expect($uji->instance()->pendampingDitanya())->toBeFalse();
+
+    $uji->call('pilihKategori', 'study_tour');
+    expect($uji->instance()->pendampingDitanya())->toBeTrue();
+});

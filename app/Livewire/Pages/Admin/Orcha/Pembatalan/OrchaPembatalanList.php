@@ -39,6 +39,7 @@ class OrchaPembatalanList extends Component
                 'open_trip' => 'Open Trip',
                 'private_trip' => 'Private Trip',
                 'study_tour' => 'Study Tour',
+                'event_kantor' => 'Event Kantor',
             ]),
         );
     }

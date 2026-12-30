@@ -1166,10 +1166,17 @@ Pendaftaran Trip || lemon
            lencana status, yang tidak bergaris.
 
            Kontras teksnya diukur, bukan dikira: teal #115e59 6,29:1, ungu
-           #5b21b6 7,25:1, amber #92400e 5,88:1 di atas tint-nya sendiri.
-           Amber-700 yang lebih terang cuma 4,25:1 dan karena itu TIDAK
-           dipakai — lencana yang perlu dibaca sambil lalu justru yang paling
-           tidak boleh samar. */
+           #5b21b6 7,28:1, amber #92400e 5,88:1, biru #1d4ed8 5,56:1 di atas
+           tint-nya sendiri. Amber-700 yang lebih terang cuma 4,25:1 dan
+           karena itu TIDAK dipakai — lencana yang perlu dibaca sambil lalu
+           justru yang paling tidak boleh samar.
+
+           Biru event kantor sengaja yang CERAH, bukan biru-800 #1e40af yang
+           kontrasnya lebih tinggi (7,13:1). Biru-800 sedarah dengan ungu
+           private trip di ukuran lencana, dan dua jenis yang paling mudah
+           tertukar justru kedua itu — gathering kantor dulu dicatat sebagai
+           private trip. 5,56:1 sudah di atas 4,5:1 yang disyaratkan; yang
+           tidak boleh dikorbankan di sini keterbedaannya. */
         .pd-jenis { align-self: flex-start; margin-bottom: 3px; }
 
         /* Lencana titipan: satu-satunya lencana di layar ini yang BOLEH
