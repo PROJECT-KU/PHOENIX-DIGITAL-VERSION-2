@@ -894,8 +894,16 @@ Detail Sewa Kendaraan || lemon
                              benda yang sama. --}}
                         <select class="dsb-isian sw-status orcha-status-ringkas"
                             data-status="{{ $sewa['status'] }}"
+                            data-lunas="{{ App\Support\LabelKeadaanSewa::tertutup($sewa) ? '1' : '0' }}"
                             wire:change="ubahStatus($event.target.value)">
-                            @foreach ($pilihanStatus as $kunci => $label)
+                            {{-- "DP Masuk" dibacakan "Sudah dibayar" kalau tagihannya
+                                 sudah tertutup — permintaan pemilik proyek, lanjutan
+                                 dari "sudah bayar pakai titipan kenapa masih ada
+                                 tagihan?". KUNCINYA tetap dp_masuk, jadi memilihnya
+                                 mengirim keadaan yang sama seperti sebelumnya; yang
+                                 berubah cuma katanya. Aturannya di satu tempat supaya
+                                 layar ini dan daftar sewa tidak bercabang. --}}
+                            @foreach (App\Support\LabelKeadaanSewa::pilihan($pilihanStatus, $sewa) as $kunci => $label)
                                 <option value="{{ $kunci }}" @selected($sewa['status'] === $kunci)>{{ $label }}</option>
                             @endforeach
                         </select>
@@ -1430,9 +1438,18 @@ Detail Sewa Kendaraan || lemon
                  | dibayar. Yang dikerjakan di sini membawa keterangan yang
                  | sama ke ubin tunggalnya, bukan menambah dua ubin: enam ubin
                  | k-4 jadi delapan akan menyisakan lubang di baris ketiga.
+                 |
+                 | Totalnya harus LEBIH DARI NOL, bukan sekadar ada. `lunas`
+                 | bernilai benar juga saat totalnya nol — yaitu saat harganya
+                 | belum ditentukan karena vendornya belum dipilih — dan di
+                 | situ "Lunas — Rp 0 sudah masuk" adalah pernyataan tentang
+                 | peristiwa yang tidak pernah terjadi, yang tampil seperti
+                 | hasil hitungan. Pagar yang sama dipakai LabelKeadaanSewa,
+                 | supaya ubin dan lencana keadaannya tidak pernah berkata
+                 | lain tentang pesanan yang sama.
                  */
                 $tg = is_array($sewa['tagihan'] ?? null) ? $sewa['tagihan'] : [];
-                $adaTagihan = ($tg['total'] ?? null) !== null;
+                $adaTagihan = (int) ($tg['total'] ?? 0) > 0;
                 $lunasSewa = $adaTagihan && ($tg['lunas'] ?? false);
             @endphp
             <div class="dsb-rak dsb-bagian">

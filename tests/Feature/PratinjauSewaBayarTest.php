@@ -110,6 +110,14 @@ test('tulis pratinjau detail sewa', function (string $nama, string $tanya, bool 
             'total' => 500000, 'sudah' => 150000, 'sisa' => 350000,
             'dp' => 150000, 'lunas' => false, 'jenis_disarankan' => 'pelunasan',
         ],
+        /*
+         | Keadaannya dp_masuk pada pratinjau yang lunas — di situlah lencana
+         | keadaan dibacakan "Sudah dibayar", dan itu yang perlu dilihat:
+         | katanya dua kata lebih panjang daripada "DP masuk", dan kotak pilih
+         | di sudut kanan kepala punya lebar yang terbatas.
+         */
+        'status' => $lunas ? 'dp_masuk' : 'baru',
+        'status_label' => $lunas ? 'DP masuk' : 'Baru',
         'pembayaran_diterima' => $lunas ? [
             ['jenis' => 'dp', 'label' => 'DP', 'nominal' => 150000, 'berkas' => 1],
             ['jenis' => 'pelunasan', 'label' => 'Pelunasan', 'nominal' => 350000, 'berkas' => 1],

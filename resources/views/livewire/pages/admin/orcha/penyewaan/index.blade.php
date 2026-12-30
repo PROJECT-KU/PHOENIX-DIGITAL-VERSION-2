@@ -1262,7 +1262,7 @@ Sewa Kendaraan Masuk || lemon
                                                     <span class="orcha-status-diam" data-status="{{ $baris['status'] }}"
                                                         title="Daftar status belum bisa diambil dari Orcha, jadi statusnya belum bisa diubah dari sini.">
                                                         <i class="bi bi-wifi-off"></i>
-                                                        {{ $baris['status_label'] ?? $baris['status'] }}
+                                                        {{ App\Support\LabelKeadaanSewa::label($baris) }}
                                                     </span>
                                                 @else
                                                     {{-- Konfirmasi dulu.
@@ -1281,6 +1281,7 @@ Sewa Kendaraan Masuk || lemon
                                                          Pendaftaran Trip. --}}
                                                     <select class="dsb-isian sw-isian-ringkas orcha-status-ringkas"
                                                         data-status="{{ $baris['status'] }}"
+                                                        data-lunas="{{ App\Support\LabelKeadaanSewa::tertutup($baris) ? '1' : '0' }}"
                                                         aria-label="Ubah keadaan {{ $baris['kode'] }}"
                                                         x-data="{ semula: @js($baris['status']) }"
                                                         x-on:change="
@@ -1293,7 +1294,15 @@ Sewa Kendaraan Masuk || lemon
                                                                 pilih.value = semula;
                                                             }
                                                         ">
-                                                        @foreach ($pilihanStatus as $kunci => $label)
+                                                        {{-- Dirakit PER BARIS, bukan sekali untuk
+                                                             seluruh tabel: "DP Masuk" dibacakan
+                                                             "Sudah dibayar" hanya pada pesanan yang
+                                                             tagihannya memang sudah tertutup, dan satu
+                                                             daftar bersama akan mengatakannya pada
+                                                             baris yang belum lunas juga. Kuncinya
+                                                             tetap dp_masuk — yang terkirim saat
+                                                             dipilih tidak berubah. --}}
+                                                        @foreach (App\Support\LabelKeadaanSewa::pilihan($pilihanStatus, $baris) as $kunci => $label)
                                                             <option value="{{ $kunci }}" @selected($baris['status'] === $kunci)>
                                                                 {{ $label }}
                                                             </option>

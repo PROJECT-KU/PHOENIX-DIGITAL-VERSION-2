@@ -4354,6 +4354,30 @@
         color: #8a5a09;
     }
 
+    /* Amber dicabut saat tagihannya sudah tertutup.
+
+       Keadaannya tetap dp_masuk — Orcha tidak punya status "lunas" untuk
+       sewa, dan menambahkannya menyentuh saringan serta penghitung tab. Yang
+       diganti katanya (lihat App\Support\LabelKeadaanSewa) dan nadanya,
+       karena amber berarti "masih ditunggu": kotak yang menyatakan tagihannya
+       beres sambil berwarna menunggu membantah dirinya sendiri, dan itu cacat
+       yang sama dengan yang dilaporkan pemilik proyek.
+
+       Nada yang dipakai SALINAN PERSIS milik "selesai", bukan hijau baru:
+       satu aplikasi dengan dua hijau yang berdekatan membuat keduanya
+       berhenti berarti.
+
+       KATANYA SENDIRI TIDAK DITULIS DI SINI. Komentar CSS sampai utuh ke
+       peramban, jadi kalimatnya akan ketemu oleh pencarian atas seluruh HTML
+       di SETIAP halaman Orcha — dan satu uji lama yang menuntut kata itu
+       TIDAK muncul di lembar serah terima langsung merah karenanya. Sudah
+       terjadi, 30 Des 2026. */
+    .orcha-status-ringkas[data-status="dp_masuk"][data-lunas="1"] {
+        border-color: #cbe8d4 !important;
+        background-color: #e6f4ea;
+        color: #1f7a44;
+    }
+
     /* Teal — unitnya sedang di luar. */
     .orcha-status-ringkas[data-status="berjalan"] {
         border-color: #bfe3dd !important;

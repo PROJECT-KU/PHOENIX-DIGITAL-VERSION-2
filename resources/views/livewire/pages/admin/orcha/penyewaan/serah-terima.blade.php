@@ -615,7 +615,9 @@ Serah Terima Kendaraan || lemon
                                             <i class="bi bi-tag"></i> Status pesanan
                                         </div>
                                         <div class="angka" style="font-size:1.05rem">
-                                            {{ $sewa['status_label'] ?? '—' }}
+                                            {{-- Satu kata dengan daftar & rincian sewa: lunas
+                                                 dibacakan "Sudah dibayar", bukan "DP Masuk". --}}
+                                            {{ App\Support\LabelKeadaanSewa::label($sewa) }}
                                         </div>
                                     </div>
                                 </div>

@@ -1106,3 +1106,96 @@ test('lebar kolom dipatok lewat KELAS, bukan lewat urutan kolomnya', function ()
         ->toContain('<th class="k-penyewa">')
         ->toContain('<td class="k-penyewa">');
 });
+
+/*
+ |--------------------------------------------------------------------------
+ | "DP Masuk" dibacakan "Sudah dibayar" — 30 Des 2026
+ |--------------------------------------------------------------------------
+ |
+ | Permintaan pemilik proyek, lanjutan dari "sudah bayar pakai titipan kenapa
+ | masih ada tagihan?". Aturannya di App\Support\LabelKeadaanSewa dan diuji
+ | tersendiri di OrchaLabelSudahDibayarTest; yang dijaga DI SINI hanya satu
+ | hal yang cuma bisa dibuktikan di daftar: lariknya dirakit PER BARIS.
+ */
+
+test('di daftar sewa hanya baris yang lunas yang berganti kata', function () {
+    /*
+     | Dua baris sekaligus dalam SATU render, dan itu bukan kelebihan.
+     | $pilihanStatus satu larik untuk seluruh tabel; kalau dibacakan ulang
+     | sekali di komponen, baris yang BELUM lunas ikut berbunyi "Sudah
+     | dibayar" — persis kebohongan yang perubahan ini mau hilangkan, cuma
+     | pindah baris. Uji yang merender satu baris saja tetap hijau di situ.
+     */
+    config()->set('uji.sewa.daftar', [
+        swBaris(1, ['nama' => 'Joko', 'status' => 'dp_masuk', 'status_label' => 'DP Masuk',
+            'tagihan' => ['total' => 400_000, 'sudah' => 400_000, 'sisa' => 0,
+                'sisa_teks' => 'Rp 0', 'lunas' => true]]),
+        swBaris(2, ['nama' => 'Biwi', 'status' => 'dp_masuk', 'status_label' => 'DP Masuk',
+            'tagihan' => ['total' => 400_000, 'sudah' => 150_000, 'sisa' => 250_000,
+                'sisa_teks' => 'Rp 250.000', 'lunas' => false]]),
+    ]);
+
+    $dom = new DOMDocument;
+    @$dom->loadHTML('<?xml encoding="utf-8" ?>'
+        .Livewire::actingAs(swAdmin())->test(OrchaPenyewaanList::class)->html());
+
+    $xp = new DOMXPath($dom);
+
+    /** Kata pada butir dp_masuk di kotak pilih baris yang namanya disebut. */
+    $kata = function (string $nama) use ($xp): string {
+        $baris = $xp->query("//tr[.//*[normalize-space(text())='{$nama}']]");
+        expect($baris->length)->toBeGreaterThan(0, "baris {$nama} tidak ketemu");
+
+        $butir = $xp->query(".//select//option[@value='dp_masuk']", $baris->item(0));
+        expect($butir->length)->toBe(1, "kotak pilih di baris {$nama} tidak ketemu");
+
+        return trim($butir->item(0)->textContent);
+    };
+
+    expect($kata('Joko'))->toBe('Sudah dibayar')
+        ->and($kata('Biwi'))->toBe('DP Masuk');
+
+    /*
+     | Penandanya juga per baris. Nadanya amber untuk dp_masuk, dan amber
+     | berarti "masih ditunggu" — kalau penandanya dipaku '1', baris Biwi yang
+     | masih punya sisa Rp 250.000 tergambar hijau seperti yang sudah beres.
+     | Di daftar, warna baris itulah yang dipindai admin sebelum satu pun
+     | angkanya dibaca.
+     */
+    $tanda = function (string $nama) use ($xp): string {
+        $baris = $xp->query("//tr[.//*[normalize-space(text())='{$nama}']]");
+        $pilih = $xp->query('.//select', $baris->item(0));
+
+        expect($pilih->length)->toBe(1, "kotak pilih di baris {$nama} tidak ketemu");
+
+        return $pilih->item(0)->getAttribute('data-lunas');
+    };
+
+    expect($tanda('Joko'))->toBe('1')
+        ->and($tanda('Biwi'))->toBe('0');
+});
+
+test('kotak pilih di daftar tetap mengirim dp_masuk, bukan kata barunya', function () {
+    /*
+     | Dijalankan sebagai PERBUATAN, bukan dibaca dari HTML: nilai yang
+     | dikirim adalah hal yang paling mudah ikut tertukar saat labelnya
+     | diganti, dan akibatnya baru terasa di saringan daftar — jauh dari
+     | tempat perubahannya.
+     */
+    config()->set('uji.sewa.daftar', [swBaris(1, [
+        'status' => 'dp_masuk', 'status_label' => 'DP Masuk',
+        'tagihan' => ['total' => 400_000, 'sudah' => 400_000, 'sisa' => 0,
+            'sisa_teks' => 'Rp 0', 'lunas' => true],
+    ])]);
+
+    Livewire::actingAs(swAdmin())->test(OrchaPenyewaanList::class)
+        ->call('ubahStatus', 1, 'dp_masuk')
+        ->assertHasNoErrors();
+
+    $dikirim = collect(Http::recorded())->map(fn ($pasang) => $pasang[0])
+        ->first(fn ($p) => in_array($p->method(), ['PATCH', 'PUT', 'POST'], true));
+
+    expect($dikirim)->not->toBeNull('tidak ada permintaan perubahan keadaan yang terkirim');
+    expect(json_encode($dikirim->data()))->toContain('dp_masuk')
+        ->not->toContain('Sudah dibayar');
+});

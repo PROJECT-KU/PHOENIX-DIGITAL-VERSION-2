@@ -88,7 +88,21 @@ function utsLayar(array $sewa): string
     Http::clearResolvedInstances();
     app()->forgetInstance(Illuminate\Http\Client\Factory::class);
 
+    // Rujukan disimpan sebentar; tanpa ini render kedua memakai salinan lama.
+    cache()->forget('orcha.rujukan');
+
     Http::fake([
+        /*
+         | Rujukan ikut di-fake, dan itu bukan kelengkapan belaka: tanpa
+         | status_penyewaan kotak pilih keadaan di kepala halaman tergambar
+         | TANPA SATU PUN butir, dan uji yang mencari kata di situ lulus dari
+         | tempat lain di halaman tanpa pernah menyentuh kotaknya. Sudah
+         | terjadi sekali di sini.
+         */
+        '*/rujukan*' => Http::response(['data' => ['status_penyewaan' => [
+            'baru' => 'Baru', 'dikonfirmasi' => 'Dikonfirmasi', 'dp_masuk' => 'DP Masuk',
+            'berjalan' => 'Sedang Berjalan', 'selesai' => 'Selesai', 'batal' => 'Batal',
+        ]]]),
         '*/penyewaan*' => Http::response(['data' => $sewa]),
         '*' => Http::response(['data' => [], 'meta' => []]),
     ]);
@@ -224,6 +238,30 @@ test('angkanya tetap tergambar walau tagihannya datang tanpa kunci teks', functi
     expect(utsUbin(utsLayar($sewa)))
         ->toContain('Rp 250.000')
         ->toContain('Rp 150.000');
+});
+
+test('ubin DIAM saat tagihannya nol — lunas di situ pernyataan kosong', function () {
+    /*
+     | `tagihan.lunas` bernilai BENAR juga saat totalnya nol, yaitu saat
+     | harganya belum ditentukan karena vendornya belum dipilih. "Lunas — Rp 0
+     | sudah masuk" di situ adalah pernyataan tentang peristiwa yang tidak
+     | pernah terjadi, dan ia tampil seperti hasil hitungan — admin lalu
+     | berhenti menagih pesanan yang belum pernah dibayar sepeser pun.
+     |
+     | Pagar yang sama dipakai LabelKeadaanSewa untuk lencana keadaannya,
+     | supaya ubin dan lencana tidak pernah berkata lain tentang pesanan yang
+     | sama.
+     */
+    $dom = new DOMDocument;
+    @$dom->loadHTML('<?xml encoding="utf-8" ?>'.utsLayar(utsSewa(0, 0)));
+
+    $xp = new DOMXPath($dom);
+    $ket = $xp->query(
+        "//span[contains(@class,'dsb-stat-label')][normalize-space()='Total tagihan']"
+        ."/../span[contains(@class,'sw-tagihan-lunas') or contains(@class,'sw-tagihan-sisa')]"
+    );
+
+    expect($ket->length)->toBe(0, 'ubinnya berbicara padahal harganya belum ada');
 });
 
 test('kedua warnanya lewat 4,5:1 di atas latar ubin', function () {

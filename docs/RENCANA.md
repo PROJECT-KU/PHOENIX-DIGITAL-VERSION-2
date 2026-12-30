@@ -8494,13 +8494,75 @@ PNG dipotong dan DILIHAT. Suite lemon 4652 lulus; merah tetap 7 `Auth\*`
 
 ### Masih terbuka
 
-- **Lencana statusnya tetap berbunyi "DP Masuk" pada sewa yang sudah lunas.**
-  Itu BUKAN cacat baru dan bukan kelalaian: `StatusPendaftaran::selaraskan()`
-  sengaja memuncaki sewa di `dp_masuk` — *"Sewa kendaraan tidak mengenal
-  status 'lunas': sesudah dibayar, yang berikutnya terjadi adalah unitnya
-  diserahkan"* — dan `config('orcha.status_penyewaan')` memang tidak punya
-  kunci `lunas`. Tetap saja "DP Masuk" pada pesanan yang lunas adalah kata
-  yang salah. Mengubahnya menyentuh enum, saringan daftar, dan penghitung
-  sidebar sekaligus, jadi **ditanyakan dulu ke pemilik proyek**, tidak
-  diubah diam-diam. Keterangan di ubin sekarang sudah menjawab pertanyaan
-  yang sebenarnya ("masih harus menagih atau tidak") tanpa menyentuh enumnya.
+- ~~Lencana statusnya tetap berbunyi "DP Masuk" pada sewa yang sudah lunas.~~
+  **DIPUTUSKAN & SELESAI** 30 Des 2026 — lihat bagian berikutnya.
+
+---
+
+## "DP Masuk" dibacakan "Sudah dibayar" saat sisanya nol — SELESAI 30 Des 2026
+
+Keputusan pemilik proyek atas pertanyaan yang ditinggalkan putaran sebelumnya:
+*"ganti labelnya jadi Sudah dibayar saat sisanya nol"* — bukan menambah status
+`lunas` ke Orcha.
+
+Itu keputusan yang tepat dan perlu dicatat alasannya. Enum `status_penyewaan`
+dipakai saringan daftar, penghitung tab, dan alur serah terima; menambah satu
+kunci di sana menyentuh ketiganya sekaligus demi satu kata. Keadaannya di basis
+data tetap `dp_masuk`, dan memilih "Sudah dibayar" di kotak pilih mengirim
+`dp_masuk` seperti sebelumnya.
+
+### Aturannya di SATU tempat
+
+`app/Support/LabelKeadaanSewa.php`. Tiga layar memakainya — rincian sewa,
+daftar sewa, lembar serah terima — dan tiga salinan akan bercabang pada
+perubahan pertama.
+
+Tiga pagar, masing-masing karena kalimat yang salah lebih merugikan daripada
+kalimat yang kurang:
+
+1. **Hanya `dp_masuk`.** Sewa yang sudah `berjalan` atau `selesai` lebih tepat
+   disebut begitu daripada disebut menurut uangnya.
+2. **Totalnya harus lebih dari nol.** `lunas` bernilai BENAR juga saat totalnya
+   nol — yaitu saat harganya belum ditentukan karena vendornya belum dipilih.
+   "Sudah dibayar" di situ pernyataan tentang peristiwa yang tidak pernah
+   terjadi. Pagar yang sama dirapatkan di ubin Total tagihan, yang sebelumnya
+   akan berbunyi "Lunas — Rp 0 sudah masuk".
+3. **Dirakit PER BARIS, bukan sekali untuk seluruh tabel.** Di daftar sewa satu
+   larik `$pilihanStatus` melayani semua baris; dibacakan ulang sekali, baris
+   yang belum lunas ikut berbunyi "Sudah dibayar" — kebohongan yang sama, cuma
+   pindah baris.
+
+### Nadanya ikut, dan itu bagian dari cacat yang sama
+
+Amber berarti "masih ditunggu". Kotak yang menyatakan tagihannya beres sambil
+berwarna menunggu membantah dirinya sendiri — persis keluhan yang memulai
+putaran ini. Nada yang dipakai **salinan persis** milik `selesai`
+(`#1f7a44` di atas `#e6f4ea`), bukan hijau baru: dua hijau berdekatan membuat
+keduanya berhenti berarti. Aturannya dipaku pada `[data-status="dp_masuk"]`,
+bukan pada `[data-lunas="1"]` sendirian — `data-lunas` dipasang di setiap kotak
+pilih, dan aturan yang longgar akan menghijaukan pesanan BATAL yang tagihannya
+nol.
+
+### Terukur
+
+`OrchaLabelSudahDibayarTest` **9 uji baru**, `OrchaSewaDaftarTest` 2 uji baru
+(42 lulus/170 assertion), `OrchaUbinTagihanSewaTest` 1 uji baru (89 lulus/304
+assertion). Mutasi **11 dari 11 merah**. Kotak pilih terukur 150×44 di 1280 dan
+390, `terpotong: false`, kata terpilih "Sudah dibayar". `sewa-detail-lunas`
+tujuh angka nol di 390/768/1280, PNG dilihat: kepala hijau, ubin hijau, satu
+kalimat. Suite lemon 4664 lulus; merah tetap 7 `Auth\*`.
+
+### Tiga jebakan yang menggigit, semuanya membuat penjaga lolos hampa
+
+1. **`beforeEach()` Pest berlaku per BERKAS dan panggilan kedua MENGGANTI yang
+   pertama.** Me-`require` dua berkas uji sekaligus mematikan penyiapan salah
+   satunya: 15 merah berjamaah, tidak satu pun tentang hal yang diuji.
+2. **Rujukan yang tidak di-fake membuat kotak pilih tergambar TANPA satu pun
+   butir** — dan `toContain('Sudah dibayar')` tetap lulus dari tempat lain di
+   halaman. Sekarang butirnya dibaca lewat `DOMXPath`, dan `utsLayar()`
+   mem-fake `/rujukan`.
+3. **Komentar CSS sampai utuh ke peramban.** Kalimat penjelas yang memuat kata
+   "Sudah dibayar" di `gaya.blade.php` membuat satu uji lama yang menuntut kata
+   itu TIDAK muncul di lembar serah terima langsung merah — di berkas yang
+   tidak disentuh sama sekali. Jebakan ini sudah tercatat di repo ini
+   sebelumnya dan tetap menggigit lagi.
