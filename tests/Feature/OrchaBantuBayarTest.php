@@ -78,6 +78,29 @@ function barisBantu(array $ubah = []): array
         'pembayaran' => [], 'pembatalan' => null,
 
         /*
+         | Titipan pemesan, sebagaimana PakaiSaldo::ringkas() di Orcha
+         | mengirimkannya. Dua angka yang BERBEDA dan sering dikira satu:
+         | `nominal` yang ia punya, `bisa_dipakai` yang muat di pesanan ini.
+         | Bawaannya nol di keduanya — keadaan yang dipakai hampir seluruh
+         | uji di berkas ini.
+         */
+        'saldo_pemesan' => [
+            'nominal' => (int) config('uji.bantu.titipan', 0),
+            'nominal_teks' => 'Rp '.number_format((int) config('uji.bantu.titipan', 0), 0, ',', '.'),
+            'jumlah' => (int) config('uji.bantu.titipan', 0) > 0 ? 1 : 0,
+            /*
+             | ?? , BUKAN argumen kedua config(). beforeEach menyetel kunci
+             | ini ke null, dan null adalah nilai yang ADA — jadi bawaan
+             | config() tidak pernah dipakai dan seluruh titipan terbaca
+             | "tidak ada yang muat". Sudah terjadi: tiga uji hijau karena
+             | sebab yang salah sebelum ini ketahuan.
+             */
+            'bisa_dipakai' => (int) (config('uji.bantu.titipan_muat') ?? config('uji.bantu.titipan', 0)),
+            'bisa_dipakai_teks' => 'Rp '.number_format(
+                (int) (config('uji.bantu.titipan_muat') ?? config('uji.bantu.titipan', 0)), 0, ',', '.'),
+        ],
+
+        /*
          | Tagihan DOKU yang masih hidup, kalau Orcha punya.
          |
          | null adalah keadaan BIASA, bukan keadaan kosong darurat: tagihan
@@ -104,6 +127,7 @@ beforeEach(function () {
     config()->set('uji.bantu.lunas', false);
     config()->set('uji.bantu.aktif', true);
     config()->set('uji.bantu.tolak', null);
+    config()->set('uji.bantu.tolak_saldo', null);
     config()->set('uji.bantu.jenis', 'dp');
     config()->set('uji.bantu.sudah', 0);
     config()->set('uji.bantu.persen', 25);
@@ -112,6 +136,8 @@ beforeEach(function () {
     config()->set('uji.bantu.angsuran_mati', false);
     config()->set('uji.bantu.status', 'baru');
     config()->set('uji.bantu.rekening', null);
+    config()->set('uji.bantu.titipan', 0);
+    config()->set('uji.bantu.titipan_muat', null);
     cache()->forget('orcha.rujukan');
 
     Http::fake(function ($permintaan) {
@@ -135,6 +161,20 @@ beforeEach(function () {
                     ],
                 ],
             ]]);
+        }
+
+        /*
+         | Endpoint "pakai titipan". Dijawab SENDIRI, bukan jatuh ke cabang
+         | terakhir: cabang itu memulangkan baris pendaftaran, dan layar
+         | membacanya sebagai jawaban sukses tanpa pesan — jadi uji yang
+         | memeriksa kalimatnya hijau tanpa pernah menyentuh apa pun.
+         */
+        if (str_contains($permintaan->url(), '/pakai-saldo')) {
+            if ($tolak = config('uji.bantu.tolak_saldo')) {
+                return Http::response(['pesan' => $tolak], 422);
+            }
+
+            return Http::response(['pesan' => 'Titipan Rp 500.000 dipakai.', 'data' => []]);
         }
 
         if (str_contains($permintaan->url(), '/bayar-doku')) {
@@ -2270,4 +2310,216 @@ test('rumus uang muka hidup di SATU tempat, dipakai bersama layar sewa', functio
         ->and($bantu->nominalUangMuka([]))->toBeNull()
         ->and($bantu->uangMukaTertutup($tagihan(500_000)))->toBeFalse()
         ->and($bantu->uangMukaTertutup($tagihan(2_000_000)))->toBeTrue();
+});
+
+/*
+|--------------------------------------------------------------------------
+| Pita "Pakai titipan" DI HALAMAN INI
+|--------------------------------------------------------------------------
+|
+| Diminta pemilik proyek 30 Des 2026, menutup butir yang baru saja dicatat
+| sendiri di docs/RENCANA.md: "ya pasang pita pakai titipan di bantu bayar".
+|
+| Tombolnya sudah ada sejak 29 Des — tetapi HANYA di halaman rincian. Jadi
+| halaman inilah satu-satunya tempat tagihan dibuat, dan satu-satunya yang
+| tidak pernah menyebut bahwa pemesannya punya uang menganggur di sana.
+| Admin yang lupa membuka rinciannya lebih dulu menerbitkan tagihan sebesar
+| uang muka PENUH — dan pemesan membayar uang yang sudah ia serahkan.
+|
+| Angkanya: total Rp 8.000.000, uang muka 25% = Rp 2.000.000, titipan
+| Rp 500.000 yang seluruhnya muat.
+*/
+
+test('pita titipan terbit dengan kedua angkanya dan tombolnya', function () {
+    /*
+     | DUA angka, dan bedanya bukan tata kata: `nominal` yang ia punya,
+     | `bisa_dipakai` yang muat di pesanan ini. Titipan Rp 5 juta pada
+     | pesanan yang sisanya Rp 800 ribu cuma bisa dipakai Rp 800 ribu, dan
+     | pita yang menyebut angka pertama saja membuat admin menjanjikan
+     | potongan yang akan ditolak server.
+     */
+    config()->set('uji.bantu.titipan', 5_000_000);
+    config()->set('uji.bantu.titipan_muat', 800_000);
+
+    $html = Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->assertSee('Pemesan ini punya titipan')
+        ->assertSee('Rp 5.000.000')
+        ->assertSee('Rp 800.000')
+        ->assertSee('muat di pesanan ini')
+        ->html();
+
+    // Tombolnya memanggil aksinya lewat dialog bersama, bukan wire:click
+    // telanjang: ini keputusan uang, dan dialognya menyebut angkanya.
+    expect($html)->toContain('data-action="pakaiTitipan"')
+        ->and($html)->toContain('data-confirm="Ya, pakai titipan"')
+        // Angka yang DIPAKAI, bukan yang dimiliki, yang disebut dialognya.
+        ->and($html)->toContain('Rp 800.000 dari titipan');
+});
+
+test('tanpa titipan, pitanya tidak ada sama sekali', function () {
+    // Bukan pita kosong, bukan "Rp 0": halaman ini sudah penuh, dan baris
+    // yang tidak menjawab apa pun cuma mendorong isinya ke bawah layar.
+    Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->assertDontSee('Pemesan ini punya titipan')
+        ->assertDontSee('punya titipan');
+});
+
+test('titipan yang ADA tetapi tidak muat tetap DISEBUT, bukan dihilangkan', function () {
+    /*
+     | Pita yang lenyap tanpa sebab membuat admin mengira titipannya sudah
+     | terpakai — lalu ia menjanjikan potongan yang tidak ada. Keadaan ini
+     | nyata: pesanan yang sudah lunas atau dibatalkan memulangkan
+     | bisa_dipakai = 0 walaupun titipannya utuh.
+     */
+    config()->set('uji.bantu.titipan', 1_200_000);
+    config()->set('uji.bantu.titipan_muat', 0);
+
+    Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->assertSee('Pemesan punya titipan')
+        ->assertSee('Rp 1.200.000')
+        ->assertSee('tidak ada yang bisa dipakai di pesanan ini')
+        // Dan TIDAK ada tombolnya: tawaran yang pasti ditolak server adalah
+        // tombol yang hanya bisa gagal.
+        ->assertDontSeeHtml('data-action="pakaiTitipan"');
+});
+
+test('titipan receh di bawah Rp 1.000 tidak ditawarkan', function () {
+    // Ambang yang sama dengan yang ditolak Orcha. Dua ambang berbeda berarti
+    // tombol yang terbit di sini lalu ditolak di sana.
+    config()->set('uji.bantu.titipan', 900);
+
+    Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->assertDontSeeHtml('data-action="pakaiTitipan"')
+        // Tetap disebut, lewat kalimat keadaan "tidak ada yang muat".
+        ->assertSee('Pemesan punya titipan');
+});
+
+test('menekan tombolnya benar-benar menyuruh Orcha memakai titipannya', function () {
+    config()->set('uji.bantu.titipan', 500_000);
+
+    Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->call('pakaiTitipan')
+        ->assertDispatched('order-updated');
+
+    $permintaan = collect(Http::recorded())
+        ->map(fn ($pasang) => $pasang[0])
+        ->first(fn ($p) => str_contains($p->url(), '/pakai-saldo'));
+
+    expect($permintaan)->not->toBeNull()
+        ->and($permintaan->url())->toContain('/pendaftaran/7/pakai-saldo')
+        /*
+         | Badannya KOSONG, dan itu bentuk yang disengaja: Orcha membacanya
+         | sebagai "sebanyak yang muat". Mengirim nominal dari lemon berarti
+         | dua tempat menghitung angka yang sama, dan yang di sini memakai
+         | data yang sudah berumur sepanjang halaman terbuka.
+         */
+        ->and($permintaan->data())->toBe([]);
+});
+
+test('aksinya diperiksa ulang di server — dialog BUKAN pengamannya', function () {
+    /*
+     | Muatan Livewire bisa dikirim tanpa pernah melewati pita apa pun.
+     | Pendaftaran tanpa titipan yang tetap menerima panggilan ini harus
+     | ditolak di komponennya, bukan cuma tidak digambar tombolnya.
+     */
+    Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->call('pakaiTitipan')
+        ->assertDispatched('toast-error')
+        ->assertNotDispatched('order-updated');
+
+    expect(collect(Http::recorded())
+        ->map(fn ($pasang) => $pasang[0])
+        ->filter(fn ($p) => str_contains($p->url(), '/pakai-saldo'))
+        ->count())->toBe(0);
+});
+
+test('penolakan Orcha atas titipan sampai ke admin sebagai kalimat', function () {
+    config()->set('uji.bantu.titipan', 500_000);
+    config()->set('uji.bantu.tolak_saldo', 'Titipan ini sudah dipakai pesanan lain.');
+
+    Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->call('pakaiTitipan')
+        ->assertDispatched('toast-error')
+        ->assertNotDispatched('order-updated');
+});
+
+test('sesudah titipan dipakai, jenis yang ditagih dihitung ULANG', function () {
+    /*
+     | siapkanJalur() hanya jalan sekali seumur halaman — benar untuk jalur
+     | bayarnya, salah untuk jenisnya. Tanpa penanda sarankanJenisLagi,
+     | pilihan admin tertinggal di saran yang dibuat SEBELUM titipannya
+     | masuk. Yang paling merugikan: titipan menutup seluruh uang muka,
+     | saran Orcha berpindah ke pelunasan, dan pil yang masih menunjuk
+     | "uang muka" menagih angka untuk keadaan yang sudah lewat.
+     */
+    config()->set('uji.bantu.titipan', 500_000);
+    config()->set('uji.bantu.jenis', 'dp');
+
+    $komponen = Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->assertSet('bantuJenis', 'dp');
+
+    // Orcha menjawab berbeda sesudah titipannya masuk: uang mukanya tertutup.
+    config()->set('uji.bantu.jenis', 'pelunasan');
+
+    $komponen->call('pakaiTitipan')->assertSet('bantuJenis', 'pelunasan');
+});
+
+test('jenis yang DIPILIH admin sendiri tidak ditimpa saran', function () {
+    // 'sebagian' dan 'angsuran' keputusannya, bukan saran. Menimpanya
+    // membuat angka yang baru saja ia ketik hilang tanpa ia menekan apa pun.
+    config()->set('uji.bantu.titipan', 500_000);
+
+    $komponen = Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->set('bantuJenis', 'sebagian')
+        ->set('bantuNominal', '250.000');
+
+    config()->set('uji.bantu.jenis', 'pelunasan');
+
+    $komponen->call('pakaiTitipan')
+        ->assertSet('bantuJenis', 'sebagian')
+        ->assertSet('bantuNominal', '250.000');
+});
+
+test('kalau seluruh titipannya muat, angkanya disebut SEKALI', function () {
+    /*
+     | Terpotret di pratinjau 1280px: "punya titipan Rp 1.750.000 yang belum
+     | dipakai — Rp 1.750.000 muat di pesanan ini". Satu angka uang yang sama
+     | dua kali dalam satu kalimat membuat pembacanya berhenti mencari
+     | bedanya — dan di kalimat ini memang tidak ada bedanya.
+     |
+     | Dihitung lewat jumlah kemunculannya, bukan assertSee: assertSee hijau
+     | untuk satu kali MAUPUN dua kali.
+     |
+     | Dan dihitung DI DALAM kalimatnya, bukan di seluruh halaman: angka yang
+     | sama juga ada di teks dialog konfirmasi dan di wire:snapshot — lima
+     | kali, terukur — jadi substr_count atas seluruh HTML tidak pernah bisa
+     | menjawab pertanyaan ini.
+     */
+    config()->set('uji.bantu.titipan', 1_750_000);
+
+    $html = Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->assertSee('seluruhnya muat di pesanan ini')
+        ->html();
+
+    $dom = new DOMDocument;
+    libxml_use_internal_errors(true);
+    $dom->loadHTML('<?xml encoding="utf-8" ?>'.$html);
+    libxml_clear_errors();
+
+    $kalimat = (new DOMXPath($dom))->query(
+        '//*[contains(@class, "pb-titipan")]//*[contains(@class, "pb-pita-utama")]'
+    );
+
+    expect($kalimat->length)->toBe(1)
+        ->and(substr_count($kalimat->item(0)->textContent, 'Rp 1.750.000'))->toBe(1);
 });

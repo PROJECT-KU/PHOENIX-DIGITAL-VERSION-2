@@ -91,6 +91,16 @@ function pendaftaranPratinjauBb(array $ubah = []): array
             ];
         })(),
         'pembayaran' => [], 'pembatalan' => null, 'tagihan_doku' => null,
+
+        // Titipan pemesan, bentuk yang sama dengan PakaiSaldo::ringkas().
+        // Bawaannya nol di keduanya; pratinjau titipan menyalakannya.
+        'saldo_pemesan' => [
+            'nominal' => (int) config('uji.pratinjau.titipan', 0),
+            'nominal_teks' => 'Rp '.number_format((int) config('uji.pratinjau.titipan', 0), 0, ',', '.'),
+            'jumlah' => (int) config('uji.pratinjau.titipan', 0) > 0 ? 1 : 0,
+            'bisa_dipakai' => (int) config('uji.pratinjau.titipan', 0),
+            'bisa_dipakai_teks' => 'Rp '.number_format((int) config('uji.pratinjau.titipan', 0), 0, ',', '.'),
+        ],
     ], $ubah);
 }
 
@@ -130,6 +140,7 @@ beforeEach(function () {
     config()->set('uji.pratinjau.tagihan_doku', null);
     config()->set('uji.pratinjau.rencana', null);
     config()->set('uji.pratinjau.sudah', 0);
+    config()->set('uji.pratinjau.titipan', 0);
     cache()->forget('orcha.rujukan');
 
     Http::fake([
@@ -471,4 +482,43 @@ test('tulis pratinjau uang muka yang terbantu titipan', function () {
     // cuma keadaan bawaan sekali lagi.
     expect($tertulis)->toContain('sisa uang mukanya, dari Rp 2.000.000')
         ->toContain('Rp 1.500.000');
+});
+
+test('tulis pratinjau pita titipan yang belum dipakai', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    /*
+     | Keadaan kesembilan: pemesan punya titipan Rp 1.750.000 yang BELUM
+     | dipakai, di halaman tempat tagihannya dibuat.
+     |
+     | Diukur sendiri karena pita ini satu-satunya di halaman ini yang
+     | memuat TOMBOL di dalam pitanya — kedelapan tangkapan lain hanya punya
+     | pita berisi kalimat. Tombol di ujung kanan baris adalah bentuk yang
+     | sudah dua kali dilaporkan pemilik proyek meninggalkan lubang di layar
+     | ini, jadi tempatnya harus diukur, bukan dikira.
+     */
+    config()->set('uji.pratinjau.titipan', 1750000);
+
+    $komponen = fn () => Livewire::actingAs(adminPratinjauBb())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7]);
+
+    $tutup = $komponen();
+    $buka = $komponen()->set('bantuJenis', 'dp')->call('pilihCara', 'doku');
+
+    $penuh = $this->actingAs(adminPratinjauBb())
+        ->get('/admin/orcha/pendaftaran/7/bantu-bayar')->assertOk()->getContent();
+
+    expect($penuh)->toContain('livewire.js');
+
+    pbbTulis('pendaftaran-bb-pita-titipan', pbbTukarIsi($penuh, $tutup->html(), $buka->html()));
+
+    $tertulis = file_get_contents(public_path('pratinjau/pendaftaran-bb-pita-titipan.html'));
+
+    // Pitanya BENAR-BENAR tergambar beserta tombolnya; yang tidak ada tetap
+    // terukur "bersih" karena tidak ada apa pun untuk ditimpa.
+    expect($tertulis)->toContain('Pemesan ini punya titipan')
+        ->toContain('data-action="pakaiTitipan"')
+        ->toContain('Rp 1.750.000');
 });

@@ -8243,17 +8243,25 @@ ikut terhitung tanpa satu baris pun ditambahkan. Yang rusak cuma uang mukanya.
 
 **Yang BELUM, dan sengaja ditunda:**
 
-- **Layar Bantu Bayar tidak pernah menyebut titipan.** Tombol "Pakai titipan"
-  hanya ada di halaman detail, jadi admin harus ingat sendiri menekannya lebih
-  dulu; kalau lupa, tagihan yang terbit tetap sebesar uang muka penuh
-  walaupun titipannya menganggur di sana. Yang pantas: pita di kartu "Yang
-  ditagih" — "Pemesan ini punya titipan Rp 300.000, pakai dulu?" dengan satu
-  tombol yang memanggil endpoint yang sama.
+- ~~**Layar Bantu Bayar tidak pernah menyebut titipan.**~~ **SELESAI**
+  30 Des 2026, atas permintaan pemilik proyek hari itu juga ("ya pasang pita
+  pakai titipan di bantu bayar"). Pita hijau-teal di kartu "Yang ditagih", DI
+  ATAS pita "yang akan ditagihkan" — urutannya menentukan, karena tawarannya
+  mengubah angka di bawahnya. Satu tombol, satu arti: pakai sebanyak yang
+  muat, lewat dialog yang menyebut angkanya. Nominal sebagian tetap di
+  halaman rincian, tempat kotak isian dan riwayat titipannya ada.
+  Keadaan "punya titipan tetapi tidak ada yang muat" ikut disebut, bukan
+  dihilangkan: pita yang lenyap tanpa sebab membuat admin mengira titipannya
+  sudah terpakai.
 - **Titipan tidak dipakaikan OTOMATIS saat tagihan dibuat.** Sengaja: memakai
   titipan orang tanpa ia tahu adalah keputusan uang yang harus terlihat, dan
   `PakaiSaldo` sudah meninggalkan jejak atas nama siapa yang memakainya.
   Kalau pemilik proyek memintanya otomatis, yang perlu diputuskan lebih dulu:
   dipakai saat tagihan terbit, atau saat pembayarannya masuk.
-- **Sewa kendaraan belum diukur** untuk kasus yang sama. Rumus lemon-nya sudah
-  ikut lewat satu pintu, tetapi angka sungguhan dari Orcha untuk penyewaan
-  beruang muka + bertitipan belum pernah dipotret.
+- **Sewa kendaraan belum diukur** untuk kasus yang sama, dan **pitanya belum
+  dipasang di Bantu Bayar sewa**. Rumus uang mukanya sudah ikut lewat satu
+  pintu, tetapi angka sungguhan dari Orcha untuk penyewaan beruang muka +
+  bertitipan belum pernah dipotret, dan `saldo_pemesan` di sana belum
+  pernah dibaca satu layar pun. Pola yang dipakai pendaftaran bisa disalin
+  apa adanya — endpoint-nya sudah ada
+  (`POST /penyewaan/{p}/pakai-saldo`).
