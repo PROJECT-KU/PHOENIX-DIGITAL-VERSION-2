@@ -306,10 +306,12 @@ Bantu Bayar Pendaftaran || lemon
                                  terbaca sebagai tagihan nol rupiah, dan admin yang
                                  membacakannya lewat telepon menyebut angka itu. --}}
                             <b>{{ $this->nominalDitagih() ?? '—' }}</b>
-                            @if ($bantuJenis === 'dp' && ($pendaftaran['tagihan']['total_teks'] ?? null))
-                                <small>dari {{ $pendaftaran['tagihan']['total_teks'] }}</small>
-                            @elseif ($bantuJenis === 'angsuran')
-                                <small>mengikuti rencana cicilannya</small>
+                            {{-- Satu pintu di komponennya: tiga keadaan uang
+                                 muka punya angka pembanding yang berbeda, dan
+                                 @if berantai di Blade hanya pernah tahu dua.
+                                 Lihat asalNominal(). --}}
+                            @if ($asal = $this->asalNominal())
+                                <small>{{ $asal }}</small>
                             @endif
                         @endif
                     </div>

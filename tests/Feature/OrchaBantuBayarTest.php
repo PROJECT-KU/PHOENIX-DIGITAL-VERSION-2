@@ -2145,3 +2145,129 @@ test('petak bukti yang gagal dimuat berganti jadi ikon, bukan gambar rusak', fun
         // Dan ia benar-benar tertumpuk, bukan berdampingan.
         ->toMatch('/\.ub-gambar\s*\{[^}]*position:\s*absolute/');
 });
+
+/*
+|--------------------------------------------------------------------------
+| Uang muka yang TERBANTU TITIPAN
+|--------------------------------------------------------------------------
+|
+| Pertanyaan pemilik proyek 30 Des 2026: "bagaimana jika pembayaran dp atau
+| pelunasan atau cicilan di bantu dengan biaya titipan? misal dp 500 ada
+| titipan 300 maka cust tinggal melakukan pembayaran transfer atau doku 200".
+|
+| Titipan dibayarkan lewat kanal 'saldo', jadi ia menaikkan `sudah` tanpa
+| pelanggan menekan apa pun. Aturan lama di kedua sisi — "ada uang masuk
+| berarti uang mukanya sudah lewat" — karena itu melompat ke SELURUH SISA
+| untuk orang yang sebenarnya tinggal menggenapi uang mukanya.
+|
+| Orcha sudah dibetulkan lebih dulu (TagihanPesanan::nominalUntukJenis +
+| jenis_disarankan, commit a2453dc). Berkas ini menjaga sisi lemon: yang
+| DIBACAKAN admin harus angka yang sama dengan yang akan ditagihkan di sana.
+| Kalau keduanya berselisih, admin menyebut satu angka lewat telepon dan
+| pelanggan membuka halaman bayar berangka lain.
+|
+| Angkanya: total Rp 8.000.000, uang muka 25% = Rp 2.000.000, titipan
+| Rp 500.000 sudah dipakaikan admin → yang kurang Rp 1.500.000.
+*/
+
+test('uang muka yang terbantu titipan dibacakan KEKURANGANNYA, bukan seluruh sisa', function () {
+    config()->set('uji.bantu.sudah', 500_000);
+
+    Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        // Inilah angka yang dulu Rp 7.500.000.
+        ->assertSee('Rp 1.500.000')
+        // Dan sebabnya ikut disebut, supaya tidak terbaca sebagai uang muka
+        // yang tiba-tiba mengecil sendiri.
+        ->assertSee('sisa uang mukanya, dari Rp 2.000.000')
+        // Bukan kalimat untuk keadaan "uang mukanya sudah lewat".
+        ->assertDontSee('Rp 7.500.000 · sisa tagihannya')
+        /*
+         | Dan baris kecil di bawah angkanya menyebut PEMBANDING YANG BENAR.
+         | "dari Rp 8.000.000" di sini keliru: Rp 1.500.000 bukan bagian dari
+         | total tagihan, melainkan sisa dari uang mukanya. Admin yang
+         | membacakannya menjelaskan asal-usul yang salah.
+         */
+        ->assertSee('uang mukanya Rp 2.000.000, sudah masuk Rp 500.000')
+        ->assertDontSee('dari Rp 8.000.000');
+});
+
+test('pelunasan tidak ikut berubah — sisanya memang seluruh sisanya', function () {
+    // Yang diperbaiki cuma uang mukanya. Penjaga ini ada supaya perbaikannya
+    // tidak merembet ke angka yang sudah benar sejak awal.
+    config()->set('uji.bantu.sudah', 500_000);
+
+    Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->assertSee('seluruh sisanya Rp 7.500.000');
+});
+
+test('pesan WhatsApp-nya menyebut uang muka DAN yang sudah masuk, bukan "sisa tagihannya"', function () {
+    /*
+     | Kalimat yang salah di sini terbaca pelanggan apa adanya: "yang
+     | ditransfer Rp 1.500.000 — sisa tagihannya" membuatnya mengira sesudah
+     | transfer itu pesanannya lunas, padahal masih kurang Rp 6.000.000.
+     */
+    config()->set('uji.bantu.sudah', 500_000);
+    config()->set('uji.bantu.rekening', rekeningBantu());
+
+    $komponen = Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->set('bantuJenis', 'dp');
+
+    $pesan = $komponen->instance()->pesanTransfer();
+
+    expect($pesan)->toContain('Uang mukanya Rp 2.000.000')
+        ->and($pesan)->toContain('sudah masuk Rp 500.000')
+        ->and($pesan)->toContain('yang ditransfer Rp 1.500.000')
+        ->and($pesan)->not->toContain('sisa tagihannya');
+});
+
+test('uang muka yang sudah tertutup penuh tetap berarti sisanya', function () {
+    /*
+     | Alasan bentuk lamanya masih berlaku dan tidak boleh ikut tercabut:
+     | menyebut "25%" kepada orang yang sudah membayar uang mukanya membuat
+     | admin menjanjikan angka yang tidak akan muncul di halaman bayarnya.
+     | Yang berubah hanya SYARATNYA — tertutup, bukan sekadar ada uang masuk.
+     */
+    config()->set('uji.bantu.sudah', 2_000_000);
+
+    Livewire::actingAs(adminBantu())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7])
+        ->assertSee('Rp 6.000.000 · sisa tagihannya')
+        ->assertDontSee('sisa uang mukanya')
+        // Pembandingnya tetap totalnya — di keadaan ini angka itu memang
+        // benar, dan mencabutnya berarti baris kecilnya kosong.
+        ->assertSee('sisa dari Rp 8.000.000');
+});
+
+test('rumus uang muka hidup di SATU tempat, dipakai bersama layar sewa', function () {
+    /*
+     | Penjaga atas percabangan rumus. Sebelum ini angkanya dihitung ulang di
+     | empat tempat — pil "Yang ditagih", nominal yang dibacakan, pesan
+     | WhatsApp pendaftaran, dan dua layar sewa — dan tiga di antaranya masih
+     | memakai bentuk lama saat yang satu diperbaiki. Rumus yang bercabang
+     | tidak bersuara ketika menyimpang.
+     |
+     | Yang diperiksa PERILAKUNYA lewat satu pintu, bukan nama metodenya di
+     | berkas lain: nama bisa benar sambil isinya salah.
+     */
+    $bantu = new OrchaPendaftaranBantuBayar;
+
+    $tagihan = fn (int $sudah) => [
+        'total' => 8_000_000, 'dp' => 2_000_000, 'sudah' => $sudah,
+        'sisa' => 8_000_000 - $sudah, 'lunas' => $sudah >= 8_000_000,
+    ];
+
+    expect($bantu->nominalUangMuka($tagihan(0)))->toBe(2_000_000)
+        ->and($bantu->nominalUangMuka($tagihan(500_000)))->toBe(1_500_000)
+        // Tertutup pas → yang tersisa pelunasannya, bukan nol.
+        ->and($bantu->nominalUangMuka($tagihan(2_000_000)))->toBe(6_000_000)
+        ->and($bantu->nominalUangMuka($tagihan(5_000_000)))->toBe(3_000_000)
+        // Lunas → diam soal angka, bukan menyebut Rp 0.
+        ->and($bantu->nominalUangMuka($tagihan(8_000_000)))->toBeNull()
+        // Tagihan yang belum terkirim dari Orcha juga diam.
+        ->and($bantu->nominalUangMuka([]))->toBeNull()
+        ->and($bantu->uangMukaTertutup($tagihan(500_000)))->toBeFalse()
+        ->and($bantu->uangMukaTertutup($tagihan(2_000_000)))->toBeTrue();
+});

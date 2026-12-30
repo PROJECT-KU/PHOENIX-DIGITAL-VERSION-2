@@ -459,7 +459,12 @@ class OrchaSewaBantuBayar extends Component
         $tagihan = $this->data['tagihan'] ?? [];
 
         return match ($this->tautanJenis) {
-            'dp' => $tagihan['dp_teks'] ?? null,
+            // Kekurangan uang mukanya, bukan uang muka penuh: penyewa yang
+            // terbantu titipan dibacakan angka yang sudah ia bayar sebagian.
+            // Rumusnya di MemanggilOrcha::nominalUangMuka().
+            'dp' => ($dp = $this->nominalUangMuka($tagihan)) !== null
+                ? 'Rp '.number_format($dp, 0, ',', '.')
+                : null,
             'pelunasan' => $tagihan['sisa_teks'] ?? null,
             'sebagian' => ($angka = $this->angkaDari($this->tautanNominal)) > 0
                 ? 'Rp '.number_format($angka, 0, ',', '.')

@@ -450,6 +450,52 @@ trait MemanggilOrcha
     }
 
     /**
+     * Berapa yang ditagih kalau yang dipilih UANG MUKA.
+     *
+     * Satu pintu untuk ketiga layar Bantu Bayar — pendaftaran, sewa, dan
+     * formulir sewa baru. Angkanya dipakai untuk DIBACAKAN, bukan dihitung:
+     * yang menagih sebenarnya tetap Orcha, dan rumus di sini mencerminkan
+     * TagihanPesanan::nominalUntukJenis() di sana. Dua rumus yang berbeda
+     * berarti admin menyebut satu angka di telepon sementara tagihan yang
+     * terbit berangka lain.
+     *
+     * Rumusnya diperbaiki 30 Des 2026, di Orcha lebih dulu: uang muka yang
+     * sudah sebagian tertutup ditagih KEKURANGANNYA, bukan seluruh sisa
+     * tagihan. Bentuk lama "sudah > 0 ? sisa : dp" benar selama satu-satunya
+     * cara uang masuk adalah pelanggan membayar uang muka penuh — dan
+     * titipan saldo mematahkannya: titipan dibayarkan lewat kanal 'saldo',
+     * jadi ia menaikkan "sudah" tanpa pelanggan menekan apa pun. Pesanan
+     * dengan uang muka Rp 500.000 yang terbantu titipan Rp 300.000 jadi
+     * dibacakan Rp 700.000, padahal yang kurang Rp 200.000.
+     *
+     * null berarti "tidak bisa disebut angkanya", dan pemanggilnya wajib
+     * diam soal angka alih-alih menebak.
+     *
+     * @param  array<string, mixed>  $tagihan  isi kunci `tagihan` dari Orcha
+     */
+    public function nominalUangMuka(array $tagihan): ?int
+    {
+        if (($tagihan['lunas'] ?? false) || ! isset($tagihan['dp'])) {
+            return null;
+        }
+
+        $dp = (int) $tagihan['dp'];
+        $sudah = (int) ($tagihan['sudah'] ?? 0);
+        $sisa = (int) ($tagihan['sisa'] ?? $dp);
+
+        // Uang mukanya sudah tertutup → yang tersisa memang pelunasannya.
+        // Dibatasi sisa tagihan supaya angka yang dibacakan tidak pernah
+        // lebih besar daripada yang Orcha sendiri mau terima.
+        return min(max(0, $dp - $sudah), $sisa) ?: $sisa;
+    }
+
+    /** Uang mukanya sudah tertutup penuh? Menentukan KALIMAT, bukan angka. */
+    public function uangMukaTertutup(array $tagihan): bool
+    {
+        return (int) ($tagihan['sudah'] ?? 0) >= (int) ($tagihan['dp'] ?? 0);
+    }
+
+    /**
      * Penanda jenis paket — open trip / private trip / study tour.
      *
      * Dipindah ke sini dari Blade daftar pendaftaran, 30 Des 2026, saat

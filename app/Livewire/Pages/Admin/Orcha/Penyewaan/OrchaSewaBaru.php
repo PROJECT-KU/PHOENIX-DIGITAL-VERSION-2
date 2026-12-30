@@ -692,7 +692,11 @@ class OrchaSewaBaru extends Component
         $tagihan = $this->tagihan();
 
         return match ($this->bantuJenis) {
-            'dp' => isset($tagihan['dp']) ? (int) $tagihan['dp'] : null,
+            // Lewat satu pintu bersama kedua layar Bantu Bayar. Untuk sewa
+            // yang BARU angkanya sama saja — belum ada uang masuk — dan itu
+            // justru gunanya: rumus yang bercabang per layar menyimpang
+            // begitu salah satunya diperbaiki.
+            'dp' => $this->nominalUangMuka($tagihan),
             'pelunasan' => isset($tagihan['sisa']) ? (int) $tagihan['sisa'] : null,
             'cicilan' => isset($this->rencanaCicilan()['termin'][0]['nominal'])
                 ? (int) $this->rencanaCicilan()['termin'][0]['nominal']

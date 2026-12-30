@@ -71,13 +71,25 @@ function pendaftaranPratinjauBb(array $ubah = []): array
         'riwayat_penggantian' => [], 'surat_penggantian' => null, 'surat_penggantian_pada' => null,
         'tautan_kesehatan' => 'https://orchajourney.com/riwayat-kesehatan?kode=OT-0309-BANTU1',
         'dibuat_pada' => '2026-12-20T09:00:00+07:00',
-        'tagihan' => [
-            'total' => 8000000, 'total_teks' => 'Rp 8.000.000',
-            'sudah' => 0, 'sudah_teks' => 'Rp 0',
-            'sisa' => 8000000, 'sisa_teks' => 'Rp 8.000.000',
-            'dp' => 2000000, 'dp_teks' => 'Rp 2.000.000', 'dp_persen' => 25,
-            'lunas' => false, 'jenis_disarankan' => 'dp',
-        ],
+        /*
+         | `sudah` bisa disetel per-pratinjau. Bawaannya nol — keadaan yang
+         | dipakai kelima pratinjau lama — tetapi keterangan pil "Yang
+         | ditagih" punya bentuk TERPANJANGNYA justru saat uang mukanya
+         | terbantu sebagian ("sisa uang mukanya, dari Rp 2.000.000"), dan
+         | bentuk itu tidak muncul sama sekali pada tangkapan bawaan.
+         */
+        'tagihan' => (function () {
+            $sudah = (int) config('uji.pratinjau.sudah', 0);
+            $rp = fn (int $n) => 'Rp '.number_format($n, 0, ',', '.');
+
+            return [
+                'total' => 8000000, 'total_teks' => 'Rp 8.000.000',
+                'sudah' => $sudah, 'sudah_teks' => $rp($sudah),
+                'sisa' => 8000000 - $sudah, 'sisa_teks' => $rp(8000000 - $sudah),
+                'dp' => 2000000, 'dp_teks' => 'Rp 2.000.000', 'dp_persen' => 25,
+                'lunas' => false, 'jenis_disarankan' => $sudah < 2000000 ? 'dp' : 'pelunasan',
+            ];
+        })(),
         'pembayaran' => [], 'pembatalan' => null, 'tagihan_doku' => null,
     ], $ubah);
 }
@@ -117,6 +129,7 @@ beforeEach(function () {
     config()->set('orcha.kunci', 'kunci-uji');
     config()->set('uji.pratinjau.tagihan_doku', null);
     config()->set('uji.pratinjau.rencana', null);
+    config()->set('uji.pratinjau.sudah', 0);
     cache()->forget('orcha.rujukan');
 
     Http::fake([
@@ -420,4 +433,42 @@ test('tulis pratinjau borang dengan bukti yang sudah terpilih', function () {
     expect($tertulis)->toContain('mutasi-bca-25-desember-2026.jpg')
         ->toContain('buangBuktiBayar')
         ->not->toContain('Pilih gambar');
+});
+
+test('tulis pratinjau uang muka yang terbantu titipan', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    /*
+     | Keadaan kedelapan: pemesan yang sudah dibantu titipan Rp 500.000 atas
+     | uang muka Rp 2.000.000.
+     |
+     | Diukur sendiri karena di sinilah keterangan pil "Yang ditagih" mencapai
+     | bentuk TERPANJANGNYA — "Rp 1.500.000 · sisa uang mukanya, dari
+     | Rp 2.000.000" — dan pil itu duduk tiga sebaris di kartu yang sama.
+     | Kelima pratinjau lama berhenti di keadaan "belum ada uang masuk", jadi
+     | tidak satu pun dari mereka menyebut apa pun tentang bentuk ini.
+     */
+    config()->set('uji.pratinjau.sudah', 500000);
+
+    $komponen = fn () => Livewire::actingAs(adminPratinjauBb())
+        ->test(OrchaPendaftaranBantuBayar::class, ['pendaftaran' => 7]);
+
+    $tutup = $komponen();
+    $buka = $komponen()->set('bantuJenis', 'dp')->call('pilihCara', 'doku');
+
+    $penuh = $this->actingAs(adminPratinjauBb())
+        ->get('/admin/orcha/pendaftaran/7/bantu-bayar')->assertOk()->getContent();
+
+    expect($penuh)->toContain('livewire.js');
+
+    pbbTulis('pendaftaran-bb-titipan', pbbTukarIsi($penuh, $tutup->html(), $buka->html()));
+
+    $tertulis = file_get_contents(public_path('pratinjau/pendaftaran-bb-titipan.html'));
+
+    // Keterangan panjangnya BENAR-BENAR tergambar; tanpa itu yang terukur
+    // cuma keadaan bawaan sekali lagi.
+    expect($tertulis)->toContain('sisa uang mukanya, dari Rp 2.000.000')
+        ->toContain('Rp 1.500.000');
 });

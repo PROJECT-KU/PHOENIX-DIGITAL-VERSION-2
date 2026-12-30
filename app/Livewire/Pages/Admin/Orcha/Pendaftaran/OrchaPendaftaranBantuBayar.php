@@ -355,19 +355,31 @@ class OrchaPendaftaranBantuBayar extends Component
         $sisa = (int) ($tagihan['sisa'] ?? 0);
 
         /*
-         | Begitu ada uang yang masuk, "uang muka" berarti SISANYA — bukan 30%
-         | lagi. Itu aturan Orcha, dan menyebutnya 30% di sini akan membuat
-         | admin menjanjikan angka yang tidak akan muncul di halaman bayarnya.
+         | Tiga keadaan uang muka, dan yang di TENGAH dulu tidak ada.
+         |
+         | Bentuk lamanya dua: belum ada uang masuk → persentasenya; ada →
+         | sisa tagihannya. Benar selama satu-satunya cara uang masuk adalah
+         | pelanggan membayar uang muka penuh — dan titipan saldo
+         | mematahkannya. Pendaftaran beruang muka Rp 2.000.000 yang terbantu
+         | titipan Rp 500.000 terbaca "Rp 7.500.000 · sisa tagihannya",
+         | padahal yang kurang Rp 1.500.000, dan admin membacakan angka itu
+         | lewat telepon.
+         |
+         | Rumus angkanya satu pintu di MemanggilOrcha::nominalUangMuka(),
+         | dipakai bersama kedua layar sewa; diperbaiki di Orcha lebih dulu
+         | (TagihanPesanan::nominalUntukJenis, 30 Des 2026).
          */
-        $dp = $sudah > 0 ? $sisa : (int) ($tagihan['dp'] ?? 0);
+        $dp = $this->nominalUangMuka($tagihan) ?? 0;
 
         $pilihan = [
             [
                 'nilai' => 'dp',
                 'judul' => 'Uang muka (DP)',
-                'ket' => $rp($dp).($sudah > 0
-                    ? ' · sisa tagihannya'
-                    : ' · '.(int) ($tagihan['dp_persen'] ?? 0).'% dari '.$rp($tagihan['total'] ?? 0)),
+                'ket' => $rp($dp).match (true) {
+                    $this->uangMukaTertutup($tagihan) => ' · sisa tagihannya',
+                    $sudah > 0 => ' · sisa uang mukanya, dari '.$rp($tagihan['dp'] ?? 0),
+                    default => ' · '.(int) ($tagihan['dp_persen'] ?? 0).'% dari '.$rp($tagihan['total'] ?? 0),
+                },
             ],
             [
                 'nilai' => 'pelunasan',
@@ -517,15 +529,50 @@ class OrchaPendaftaranBantuBayar extends Component
         $tagihan = $this->data['tagihan'] ?? [];
         $rp = fn ($n) => 'Rp '.number_format((int) $n, 0, ',', '.');
 
-        $sudah = (int) ($tagihan['sudah'] ?? 0);
         $sisa = (int) ($tagihan['sisa'] ?? 0);
 
         return match ($this->bantuJenis) {
-            'dp' => $rp($sudah > 0 ? $sisa : (int) ($tagihan['dp'] ?? 0)),
+            // Rumusnya di MemanggilOrcha, satu pintu bersama layar sewa —
+            // lihat alasannya di nominalUangMuka().
+            'dp' => ($dp = $this->nominalUangMuka($tagihan)) !== null ? $rp($dp) : null,
             'pelunasan' => $rp($sisa),
             'angsuran' => ($t = $this->terminBerikutnya()) ? $rp($t['kurang'] ?? 0) : null,
             'sebagian' => 0 < ($angka = $this->angkaDari($this->bantuNominal)) ? $rp($angka) : null,
             default => null,
+        };
+    }
+
+    /**
+     * Baris kecil di bawah angka yang ditagih: DARI MANA angka itu.
+     *
+     * Dulu satu kalimat untuk semua keadaan uang muka — "dari Rp 8.000.000",
+     * yaitu total tagihannya. Benar selama angkanya memang persentase dari
+     * total; salah begitu yang ditagih KEKURANGAN uang muka, karena
+     * Rp 1.500.000 bukan bagian dari Rp 8.000.000 melainkan sisa dari
+     * Rp 2.000.000. Angka pembanding yang salah membuat admin menjelaskan
+     * asal-usul yang keliru ke orang yang sedang menunggu di telepon.
+     *
+     * null berarti tidak ada yang perlu disebut; pemanggilnya tidak menggambar
+     * barisnya sama sekali, bukan menggambar baris kosong.
+     */
+    public function asalNominal(): ?string
+    {
+        $tagihan = $this->data['tagihan'] ?? [];
+        $rp = fn ($n) => 'Rp '.number_format((int) $n, 0, ',', '.');
+
+        if ($this->bantuJenis === 'angsuran') {
+            return 'mengikuti rencana cicilannya';
+        }
+
+        if ($this->bantuJenis !== 'dp' || ! isset($tagihan['total'])) {
+            return null;
+        }
+
+        return match (true) {
+            $this->uangMukaTertutup($tagihan) => 'sisa dari '.$rp($tagihan['total'] ?? 0),
+            (int) ($tagihan['sudah'] ?? 0) > 0 => 'uang mukanya '.$rp($tagihan['dp'] ?? 0)
+                .', sudah masuk '.$rp($tagihan['sudah'] ?? 0),
+            default => 'dari '.$rp($tagihan['total'] ?? 0),
         };
     }
 
@@ -755,9 +802,20 @@ class OrchaPendaftaranBantuBayar extends Component
 
             $baris[] = '';
             $baris[] = match ($this->bantuJenis) {
-                'dp' => (int) ($tagihan['sudah'] ?? 0) > 0
-                    ? 'Yang ditransfer '.$ditagih.' — sisa tagihannya.'
-                    : 'Uang mukanya '.($tagihan['dp_persen'] ?? 30).'% = '.$ditagih.'.',
+                /*
+                 | Tiga keadaan, tiga kalimat — dan yang di tengah dulu tidak
+                 | ada. Pemesan yang uang mukanya terbantu titipan dibacakan
+                 | "sisa tagihannya", padahal yang ditransfer cuma kekurangan
+                 | uang mukanya. Kalimat yang salah di sini terbaca pelanggan
+                 | apa adanya: ia mengira sesudah transfer itu lunas.
+                 */
+                'dp' => match (true) {
+                    $this->uangMukaTertutup($tagihan) => 'Yang ditransfer '.$ditagih.' — sisa tagihannya.',
+                    (int) ($tagihan['sudah'] ?? 0) > 0 => 'Uang mukanya '.($tagihan['dp_teks'] ?? '')
+                        .', sudah masuk '.($tagihan['sudah_teks'] ?? '')
+                        .', jadi yang ditransfer '.$ditagih.'.',
+                    default => 'Uang mukanya '.($tagihan['dp_persen'] ?? 30).'% = '.$ditagih.'.',
+                },
                 'pelunasan' => 'Yang ditransfer '.$ditagih.' — seluruh sisanya.',
                 default => 'Yang ditransfer '.$ditagih.'.',
             };

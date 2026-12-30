@@ -8209,3 +8209,51 @@ Yang membuatnya bukan keputusan sepele:
 
 Yang sudah dikerjakan sebagai gantinya: jenisnya terbaca sebagai lencana di
 daftar DAN di halaman detail, tepat di sebelah kodenya.
+
+## Titipan membantu DP/pelunasan/cicilan — SELESAI sebagian, sisanya di bawah
+
+Pertanyaan pemilik proyek 30 Des 2026: *"bagaimana jika pembayaran dp atau
+pelunasan atau cicilan di bantu dengan biaya titipan? misal dp 500 ada titipan
+300 maka cust tinggal melakukan pembayaran transfer atau doku 200"*.
+
+Dibuktikan dulu dengan uji sekali-pakai, bukan diduga. Total Rp 1.000.000,
+uang muka Rp 500.000, titipan Rp 300.000 dipakaikan admin:
+
+| yang dipilih | sebelum | seharusnya |
+|---|---|---|
+| DP | Rp 700.000 | **Rp 200.000** |
+| Pelunasan | Rp 700.000 | Rp 700.000 (sudah benar) |
+| Cicilan termin 1 | kurang Rp 200.000 | sudah benar sejak awal |
+
+Jadi pelunasan dan cicilan tidak pernah salah — `RencanaAngsuran::posisi()`
+menurunkan kekurangan tiap termin dari uang yang sudah masuk, jadi titipan
+ikut terhitung tanpa satu baris pun ditambahkan. Yang rusak cuma uang mukanya.
+
+**Sudah dikerjakan** (Orcha `a2453dc`, lemon commit ini):
+
+- Orcha `TagihanPesanan::nominalUntukJenis()` — uang muka yang sudah sebagian
+  tertutup ditagih KEKURANGANNYA, dibatasi sisa tagihan.
+- Orcha `jenis_disarankan` — "sudah < dp", bukan "sudah <= 0". Ini yang dibaca
+  `SuratTagihan` dan Bantu Bayar saat admin tidak memilih jenisnya sendiri.
+- Orcha halaman bayar pelanggan — pilihan "Uang Muka" tidak lagi HILANG begitu
+  ada uang masuk; labelnya jadi "Sisa Uang Muka" dengan angka pembantunya.
+- lemon — rumusnya dipindah ke satu pintu `MemanggilOrcha::nominalUangMuka()`,
+  dipakai pil "Yang ditagih", nominal yang dibacakan, pesan WhatsApp, dan
+  kedua layar sewa. Sebelumnya dihitung ulang di empat tempat.
+
+**Yang BELUM, dan sengaja ditunda:**
+
+- **Layar Bantu Bayar tidak pernah menyebut titipan.** Tombol "Pakai titipan"
+  hanya ada di halaman detail, jadi admin harus ingat sendiri menekannya lebih
+  dulu; kalau lupa, tagihan yang terbit tetap sebesar uang muka penuh
+  walaupun titipannya menganggur di sana. Yang pantas: pita di kartu "Yang
+  ditagih" — "Pemesan ini punya titipan Rp 300.000, pakai dulu?" dengan satu
+  tombol yang memanggil endpoint yang sama.
+- **Titipan tidak dipakaikan OTOMATIS saat tagihan dibuat.** Sengaja: memakai
+  titipan orang tanpa ia tahu adalah keputusan uang yang harus terlihat, dan
+  `PakaiSaldo` sudah meninggalkan jejak atas nama siapa yang memakainya.
+  Kalau pemilik proyek memintanya otomatis, yang perlu diputuskan lebih dulu:
+  dipakai saat tagihan terbit, atau saat pembayarannya masuk.
+- **Sewa kendaraan belum diukur** untuk kasus yang sama. Rumus lemon-nya sudah
+  ikut lewat satu pintu, tetapi angka sungguhan dari Orcha untuk penyewaan
+  beruang muka + bertitipan belum pernah dipotret.
