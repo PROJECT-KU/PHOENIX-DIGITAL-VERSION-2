@@ -8174,9 +8174,20 @@ nol di ketiga lebar untuk `daftarkan-event-kantor` dan
   kalau memang diinginkan, itu pekerjaan tersendiri dengan daftar yang
   diperiksa satu per satu lebih dulu.
 
-## Awalan kode per jenis (`ST-`, `EK-`) — BELUM diputuskan
+## Awalan kode per jenis (`ST-`, `EK-`) — DIPUTUSKAN: TIDAK, tetap `OT-`
 
-Pertanyaan pemilik proyek 30 Des 2026, menyusul penambahan Event Kantor.
+Pertanyaan pemilik proyek 30 Des 2026, menyusul penambahan Event Kantor, dan
+dijawabnya hari itu juga: **"jangan, biarkan kodenya tetap OT-"**. Jadi butir
+ini tertutup, bukan tertunda — jangan dibuka lagi tanpa permintaan baru.
+
+Keputusannya direkam sebagai UJI, bukan hanya di sini: `KodePesananTetapTest`
+("kode pendaftaran dibuat dengan awalan OT, apa pun kategori paketnya")
+sekarang memutari seluruh kategori di config, jadi kategori berikutnya ikut
+terjaga sejak baris pertama ia ada. Mutasi "awalan EK- untuk event kantor"
+membuatnya merah — dibuktikan, bukan diduga.
+
+Alasannya disalin ke komentar uji itu supaya terbaca di tempat orang akan
+tergoda mengubahnya. Yang tercatat di bawah ini bahan pertimbangannya.
 
 Keadaan sekarang: hanya ada DUA pembangkit kode pesanan —
 `KodePesanan::untuk('OT')` untuk semua pendaftaran trip (jenis apa pun) dan
