@@ -1718,3 +1718,88 @@ test('tulis pratinjau kartu Uang Masuk di detail sewa', function () {
         ->toContain('Buka ceknya')
         ->and(substr_count($hasil, 'class="orcha-bayar-baris"'))->toBe(3);
 });
+
+test('tulis pratinjau pita titipan di halaman Bantu bayar sewa', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    /*
+     | Pita "Pakai titipan", dipasang 30 Des 2026 atas permintaan pemilik
+     | proyek ("pasang juga di bantu bayar sewa").
+     |
+     | Berkasnya SENDIRI, bukan menumpang tiga tangkapan Bantu bayar yang
+     | sudah ada: pitanya cuma terbit kalau penyewanya memang punya titipan,
+     | dan menambahkannya ke fake yang dipakai tiga berkas lain berarti
+     | ketiganya ikut berubah tanpa ada yang memintanya.
+     |
+     | Angkanya SAMA dengan pratinjau trip (Rp 1.750.000, seluruhnya muat),
+     | supaya kedua tangkapan bisa ditumpuk dan bedanya terlihat. Sewanya
+     | dibesarkan ke Rp 5.000.000 — titipan Rp 1.750.000 pada sewa Rp 500.000
+     | tidak akan pernah "seluruhnya muat".
+     */
+    Http::fake([
+        '*/angsuran' => Http::response(['data' => [
+            'boleh_diangsur' => false, 'lunas' => false, 'maks_termin' => 0,
+            'total' => 5000000, 'total_teks' => 'Rp 5.000.000', 'pilihan' => [], 'rencana' => null,
+            'alasan' => 'Sewanya mulai 24 Desember 2026, tinggal 1 hari. '
+                .'Waktunya cuma cukup untuk 1 cicilan, sedangkan paling sedikit 2.',
+        ]]),
+        '*/penyewaan/5*' => Http::response(['data' => sewaPratinjau([
+            'nama' => 'Budi Santoso', 'whatsapp' => '081234567890',
+            'estimasi_biaya' => 5000000, 'total_tagihan' => 5000000,
+            'tagihan' => [
+                'total' => 5000000, 'total_teks' => 'Rp 5.000.000',
+                'sudah' => 0, 'sudah_teks' => 'Rp 0',
+                'sisa' => 5000000, 'sisa_teks' => 'Rp 5.000.000',
+                'dp' => 1500000, 'dp_teks' => 'Rp 1.500.000', 'dp_persen' => 30,
+                'lunas' => false, 'jenis_disarankan' => 'dp',
+            ],
+            'saldo_pemesan' => [
+                'nominal' => 1750000, 'nominal_teks' => 'Rp 1.750.000', 'jumlah' => 1,
+                'bisa_dipakai' => 1750000, 'bisa_dipakai_teks' => 'Rp 1.750.000',
+            ],
+        ])]),
+        '*/rujukan*' => Http::response(['data' => [
+            'jenis_pembayaran' => ['dp' => 'DP', 'pelunasan' => 'Pelunasan'],
+            'status_penyewaan' => ['baru' => 'Baru', 'berjalan' => 'Berjalan'],
+            'doku' => ['aktif' => true, 'metode' => [
+                ['kode' => 'VIRTUAL_ACCOUNT_BANK_MANDIRI', 'label' => 'Virtual Account Mandiri'],
+                ['kode' => 'QRIS', 'label' => 'QRIS (semua e-wallet & m-banking)'],
+            ]],
+            'pembayaran' => [
+                'atas_nama' => 'PT ASTHANA CIPTA MANDIRI',
+                'rekening_admin' => ['bank' => 'Bank Mandiri', 'nomor' => '1370027110804', 'atas_nama' => null],
+            ],
+        ]]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $penuh = $this->actingAs(adminPeserta())
+        ->get('/admin/orcha/penyewaan/5/bantu-bayar')->assertOk()->getContent();
+
+    expect($penuh)->toContain('livewire.js');
+
+    $dir = public_path('pratinjau');
+    is_dir($dir) || mkdir($dir, 0775, true);
+
+    file_put_contents($dir.'/sewa-bantu-pita-titipan.html', str_replace(
+        'http://localhost/',
+        rtrim(env('PRATINJAU_ASAL', 'http://localhost:8000'), '/').'/',
+        $penuh
+    ));
+
+    /*
+     | Pitanya BENAR-BENAR tergambar di berkasnya.
+     |
+     | Tangkapan yang kehilangan pitanya tetap terukur "bersih" — bukan karena
+     | rapi, melainkan karena tidak ada apa pun untuk diukur. Sudah terjadi di
+     | berkas ini untuk kalimat penolakan cicilan.
+     */
+    expect(file_get_contents($dir.'/sewa-bantu-pita-titipan.html'))
+        ->toContain('Penyewa ini punya titipan')
+        ->toContain('Rp 1.750.000')
+        ->toContain('Pakai titipan')
+        // Dan angka yang DITAGIH tetap uang mukanya, bukan titipannya.
+        ->toContain('Rp 1.500.000');
+});

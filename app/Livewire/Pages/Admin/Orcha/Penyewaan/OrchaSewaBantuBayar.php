@@ -4,6 +4,7 @@ namespace App\Livewire\Pages\Admin\Orcha\Penyewaan;
 
 use App\Exceptions\OrchaTidakTerjangkau;
 use App\Livewire\Pages\Admin\Orcha\Concerns\IsianRupiah;
+use App\Livewire\Pages\Admin\Orcha\Concerns\MemakaiTitipanPemesan;
 use App\Livewire\Pages\Admin\Orcha\Concerns\MemanggilOrcha;
 use App\Livewire\Pages\Admin\Orcha\Concerns\MembacaRekeningTransfer;
 use App\Livewire\Pages\Admin\Orcha\Concerns\MencatatPembayaranSewa;
@@ -28,6 +29,7 @@ use Livewire\WithFileUploads;
 class OrchaSewaBantuBayar extends Component
 {
     use IsianRupiah;
+    use MemakaiTitipanPemesan;
     use MemanggilOrcha;
     use MembacaRekeningTransfer;
     use MencatatPembayaranSewa;
@@ -136,6 +138,19 @@ class OrchaSewaBantuBayar extends Component
         $this->data = $hasil['data'] ?? [];
 
         $this->siapkanJalur();
+
+        /*
+         | Saran jenis dibaca ULANG kalau titipan baru saja dipakai —
+         | penandanya dipasang MemakaiTitipanPemesan::pakaiTitipan().
+         |
+         | jenis_disarankan dari Orcha cuma pernah berisi 'dp' atau
+         | 'pelunasan' (TagihanPesanan), dan keduanya nama pil yang sah di
+         | layar ini. Nama 'angsuran' tidak pernah sampai ke sini, jadi tidak
+         | ada penerjemahan ke 'cicilan' yang perlu dilakukan.
+         */
+        if ($saran = $this->saranJenisSesudahTitipan()) {
+            $this->tautanJenis = $saran;
+        }
 
         return view('livewire.pages.admin.orcha.penyewaan.bantu-bayar', [
             'sewa' => $this->data,
@@ -446,6 +461,40 @@ class OrchaSewaBantuBayar extends Component
         );
     }
 
+    /*
+     |--------------------------------------------------------------------------
+     | Titipan saldo penyewa, di tempat tagihannya dibuat
+     |--------------------------------------------------------------------------
+     |
+     | Pitanya, kalimatnya, dan tombolnya hidup di MemakaiTitipanPemesan —
+     | SATU berkas yang dipakai halaman ini bersama Bantu Bayar pendaftaran
+     | trip. Yang tinggal di sini cuma yang memang berbeda antara dua jenis
+     | pesanan: jalur Orcha-nya, nama properti jenis yang dipilih admin, dan
+     | satu kata sebutan.
+     |
+     | Titipan tidak mengenal jenis pesanan — ia uang pelanggan yang sudah ada
+     | di kas kami, dikenali lewat nomor WhatsApp-nya saja. Orcha sudah
+     | melayani keduanya sejak 28 Des 2026 (PakaiSaldo menerima PenyewaanKendaraan
+     | lewat TagihanPesanan yang memang polimorfik), dan endpoint penyewaan
+     | sudah mengirim saldo_pemesan — yang belum ada cuma pintunya di layar ini.
+     */
+
+    protected function jalurPakaiTitipan(): string
+    {
+        return "/penyewaan/{$this->penyewaanId}/pakai-saldo";
+    }
+
+    protected function jenisDitagihSekarang(): string
+    {
+        return $this->tautanJenis;
+    }
+
+    /** Orang yang membayar di layar ini MENYEWA, dan sisa halamannya menyebutnya begitu. */
+    public function sebutanPemilikTitipan(): string
+    {
+        return 'Penyewa';
+    }
+
     /**
      * Teks nominal yang sedang ditagih, untuk DIBACAKAN — bukan untuk dihitung.
      *
@@ -557,14 +606,18 @@ class OrchaSewaBantuBayar extends Component
         $ditagih = $this->nominalDitagihTautan();
 
         if ($ditagih !== null) {
-            $tagihan = $this->data['tagihan'] ?? [];
-
             $baris[] = '';
-            $baris[] = match ($this->tautanJenis) {
-                'dp' => 'Uang mukanya '.($tagihan['dp_persen'] ?? 30).'% = '.$ditagih.'.',
-                'pelunasan' => 'Yang ditransfer '.$ditagih.' — seluruh sisanya.',
-                default => 'Yang ditransfer '.$ditagih.'.',
-            };
+            /*
+             | Kalimatnya di MemakaiTitipanPemesan, satu pintu bersama layar
+             | pendaftaran trip.
+             |
+             | Bentuk lamanya di sini SATU kalimat untuk uang muka — "Uang
+             | mukanya 30% = Rp 1.000.000" — dan itu salah begitu titipan ikut
+             | membantu: yang ditransfer Rp 1.000.000 memang benar, tetapi ia
+             | KEKURANGAN uang mukanya, bukan 30% dari apa pun. Pesan ini
+             | dibaca penyewa apa adanya, dan ia tidak punya cara memeriksanya.
+             */
+            $baris[] = $this->kalimatNominalDitransfer($ditagih);
         }
 
         $baris[] = '';

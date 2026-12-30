@@ -133,33 +133,10 @@ Bantu Bayar Pendaftaran || lemon
         .pb-bantu-halaman .sw-ditagih-ket.pb-pita.is-isi > i.bi { color: #64748b; }
         .pb-bantu-halaman .sw-ditagih-ket.pb-pita.is-isi .pb-pita-sisi { color: #475569; }
 
-        /* Titipan yang bisa dipakai: TAWARAN, bukan peringatan dan bukan
-           angka yang sudah pasti.
-
-           Hijau-teal, satu-satunya di halaman ini, dan itu disengaja: biru
-           sudah dipakai "angkanya sudah pasti" dan kuning "ada yang
-           menahan". Tawaran yang berwarna sama dengan salah satunya akan
-           dilewati — yang biru dibaca sebagai angka final, yang kuning
-           sebagai masalah.
-
-           Terukur, bukan dikira: #115e59 di atas #f0fdfa = 7,27:1, ikonnya
-           #0f766e = 5,25:1, dan angka tebalnya #134e4a = 9,09:1. Ketiganya
-           lolos sebagai HURUF, jadi tidak ada bagian pita ini yang
-           bersandar pada pengecualian "cukup untuk bentuk". */
-        .pb-bantu-halaman .sw-ditagih-ket.pb-pita.pb-titipan {
-            border-color: #99f6e4; background: #f0fdfa; color: #115e59;
-            align-items: center;
-        }
-        .pb-bantu-halaman .sw-ditagih-ket.pb-pita.pb-titipan > i.bi { color: #0f766e; }
-        .pb-bantu-halaman .sw-ditagih-ket.pb-pita.pb-titipan strong { color: #134e4a; }
-
-        /* Tombolnya SEJAJAR kalimatnya, di ujung kanan — tempat yang sama
-           dengan .pb-pita-sisi pada pita lain. Tombol yang turun ke barisnya
-           sendiri meninggalkan separuh baris kosong di kanan kalimat, cacat
-           yang sudah dua kali dilaporkan pemilik proyek di layar ini. */
-        .pb-bantu-halaman .pb-titipan-aksi {
-            flex: 0 0 auto; margin-left: auto; white-space: nowrap;
-        }
+        /* Pita titipan — gayanya di penyewaan/partials/bayar-gaya, dipakai
+           bersama halaman Bantu Bayar sewa sejak 30 Des 2026. Disalin ke sini
+           berarti dua teal yang suatu hari berbeda, dan warnanyalah yang
+           memberi tahu admin bahwa pita itu sebuah TAWARAN. */
 
         /* Menahan: aturan Orcha, atau Orcha yang tidak menjawab. Kuning
            sama dengan pita "tagihan yang sudah dibuat" di bawah — keduanya
@@ -199,20 +176,6 @@ Bantu Bayar Pendaftaran || lemon
             .pb-bantu-halaman .pb-masuk-kepala > .dsb-tombol {
                 width: 100%; margin-left: 0; justify-content: center;
             }
-        }
-
-        @media (max-width: 575.98px) {
-            /* Tombolnya selebar pita, dan tingginya 44px — di ponsel ia
-               ditekan dengan jempol, dan tombol yang memeluk labelnya di
-               ujung kanan baris menyisakan kalimat yang separuh kosong. */
-            .pb-bantu-halaman .pb-titipan-aksi {
-                width: 100%; margin-left: 0; margin-top: 2px;
-                min-height: 44px; justify-content: center;
-            }
-            /* Ikonnya kembali rata ATAS: dengan tombol yang turun, pitanya
-               setinggi empat baris dan ikon yang di tengah mengambang jauh
-               dari kalimat yang ia tandai. */
-            .pb-bantu-halaman .sw-ditagih-ket.pb-pita.pb-titipan { align-items: flex-start; }
         }
 
         @media (max-width: 767.98px) {
@@ -433,10 +396,11 @@ Bantu Bayar Pendaftaran || lemon
                              dihilangkan: pita yang lenyap tanpa sebab membuat
                              admin mengira titipannya sudah terpakai, lalu ia
                              menjanjikan potongan yang tidak ada. --}}
-                        <p class="sw-ditagih-ket pb-pita is-isi">
+                        <p class="sw-ditagih-ket pb-pita pb-titipan is-mati">
                             <i class="bi bi-wallet2"></i>
                             <span class="pb-pita-utama">
-                                Pemesan punya titipan <strong>{{ $titipan['nominal_teks'] ?? '' }}</strong>,
+                                {{ $this->sebutanPemilikTitipan() }} punya titipan
+                                <strong>{{ $titipan['nominal_teks'] ?? '' }}</strong>,
                                 tetapi tidak ada yang bisa dipakai di pesanan ini.
                             </span>
                             <span class="pb-pita-sisi">pesanan lunas atau dibatalkan</span>

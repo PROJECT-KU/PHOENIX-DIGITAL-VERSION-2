@@ -198,13 +198,90 @@ Bantu Bayar Sewa || lemon
                             @error('tautanNominal')<span class="dsb-galat">{{ $message }}</span>@enderror
                         @else
                             <b>{{ $this->nominalDitagihTautan() ?? '—' }}</b>
-                            @if ($tautanJenis === 'dp' && ($sewa['tagihan']['total_teks'] ?? null))
-                                <small>dari {{ $sewa['tagihan']['total_teks'] }}</small>
-                            @elseif ($tautanJenis === 'cicilan')
-                                <small>mengikuti rencana cicilannya</small>
+                            {{-- Dari mana angka itu — TIGA keadaan, bukan satu.
+
+                                 Bentuk lamanya "dari {total}" untuk semua uang
+                                 muka, dan itu benar selama angkanya memang
+                                 persentase dari total. Salah begitu yang
+                                 ditagih KEKURANGAN uang muka: Rp 1.000.000
+                                 bukan bagian dari Rp 5.000.000 melainkan sisa
+                                 dari Rp 1.500.000. Kalimatnya di
+                                 MemakaiTitipanPemesan, bersama layar trip. --}}
+                            @if ($asal = $this->asalNominal())
+                                <small>{{ $asal }}</small>
                             @endif
                         @endif
                     </div>
+
+                    {{-- ===== Titipan saldo penyewa =====
+
+                         DI SINI, bukan cuma di halaman rincian: halaman inilah
+                         tempat tagihannya dibuat. Admin yang lupa membuka
+                         rinciannya lebih dulu menerbitkan tagihan sebesar uang
+                         muka penuh walaupun titipannya cukup — dan penyewa
+                         membayar uang yang sebenarnya sudah ia serahkan.
+
+                         Selebar kedua kolom (.sw-ditagih-ket mengisi grid-nya),
+                         tepat di bawah angka yang ia ubah: tawaran yang
+                         tergambar jauh dari angkanya dibaca sebagai catatan
+                         kaki, bukan sebagai sesuatu yang bisa ditekan.
+
+                         Markupnya sama persis dengan Bantu Bayar trip, dan
+                         gayanya satu berkas — bukan dua salinan. --}}
+                    @php
+                        $titipan = $this->titipanPemesan();
+                        [$awal, $tengah, $akhir] = $this->kalimatTitipan();
+                    @endphp
+
+                    @if ($this->tawariPakaiTitipan())
+                        <div class="sw-ditagih-ket pb-pita pb-titipan">
+                            <i class="bi bi-wallet2"></i>
+                            {{-- Dua bentuk kalimat, dirakit di komponennya:
+                                 kalau seluruh titipannya muat, angkanya
+                                 disebut SEKALI. Bentuk yang mengulangnya
+                                 terpotret di 1280px — satu angka uang yang
+                                 sama dua kali dalam satu kalimat membuat
+                                 pembacanya berhenti mencari bedanya. --}}
+                            <span class="pb-pita-utama">
+                                {{ $awal }}
+                                <strong>{{ $titipan['nominal_teks'] ?? '' }}</strong>
+                                @if ($tengah !== '')
+                                    {{ $tengah }}
+                                    <strong>{{ $titipan['bisa_dipakai_teks'] ?? '' }}</strong>
+                                @endif
+                                {{ $akhir }}
+                            </span>
+                            {{-- Satu tombol, satu arti: pakai sebanyak yang
+                                 muat. Nominal sebagian tetap di halaman
+                                 rincian, tempat kotak isian dan riwayat
+                                 titipannya ada — tiga hal yang tidak muat di
+                                 sebuah pita, dan yang dibutuhkan justru saat
+                                 admin sedang TIDAK di telepon. --}}
+                            <button type="button"
+                                class="dsb-tombol is-lembut pb-titipan-aksi pcek-konfirmasi"
+                                data-action="pakaiTitipan"
+                                data-title="Pakai titipan untuk pesanan ini?"
+                                data-text="{{ $titipan['bisa_dipakai_teks'] ?? '' }} dari titipan {{ addslashes($sewa['nama'] ?? '') }} akan dicatat sebagai pembayaran sewa ini, dan tagihan yang Anda buat sesudah ini tinggal kekurangannya. Tidak ada uang yang berpindah rekening."
+                                data-confirm="Ya, pakai titipan" data-icon="question">
+                                <i class="bi bi-check2-circle"></i>
+                                Pakai titipan
+                            </button>
+                        </div>
+                    @elseif ($this->titipanTakTerpakai())
+                        {{-- Punya titipan, tidak ada yang muat. Disebut, bukan
+                             dihilangkan: pita yang lenyap tanpa sebab membuat
+                             admin mengira titipannya sudah terpakai, lalu ia
+                             menjanjikan potongan yang tidak ada. --}}
+                        <p class="sw-ditagih-ket pb-pita pb-titipan is-mati">
+                            <i class="bi bi-wallet2"></i>
+                            <span class="pb-pita-utama">
+                                {{ $this->sebutanPemilikTitipan() }} punya titipan
+                                <strong>{{ $titipan['nominal_teks'] ?? '' }}</strong>,
+                                tetapi tidak ada yang bisa dipakai di pesanan ini.
+                            </span>
+                            <span class="pb-pita-sisi">pesanan lunas atau dibatalkan</span>
+                        </p>
+                    @endif
 
                     @if ($cicilan['gagal'] ?? false)
                         {{-- Keadaan KETIGA, dan ia yang paling membingungkan kalau

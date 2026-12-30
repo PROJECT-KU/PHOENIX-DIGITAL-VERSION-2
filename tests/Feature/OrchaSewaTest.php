@@ -5152,3 +5152,365 @@ test('gaya rencana cicilan ADA di halaman Bantu bayar, dan di dalam <style>', fu
 
     expect($halaman)->toContain('partials.bayar-gaya');
 });
+
+/*
+ |--------------------------------------------------------------------------
+ | Pita "Pakai titipan" di halaman Bantu Bayar SEWA
+ |--------------------------------------------------------------------------
+ |
+ | Diminta pemilik proyek 30 Des 2026: "pasang juga di bantu bayar sewa",
+ | sesudah pitanya terpasang di Bantu Bayar pendaftaran trip pada hari yang
+ | sama. Sebelum ini `saldo_pemesan` tidak pernah dibaca satu layar sewa pun,
+ | padahal Orcha sudah mengirimkannya sejak 28 Des dan endpoint
+ | POST /penyewaan/{p}/pakai-saldo sudah ada.
+ |
+ | Yang dirugikan admin yang lupa membuka rincian sewanya lebih dulu: tagihan
+ | terbit sebesar uang muka penuh walaupun titipan penyewa cukup, dan penyewa
+ | membayar uang yang sebenarnya sudah ia serahkan.
+ |
+ | Angkanya: sewa Rp 5.000.000, uang muka 30% = Rp 1.500.000.
+ */
+
+/** Sewa lima juta yang penyewanya punya titipan. */
+function sewaTitipanUji(int $punya, ?int $muat = null): array
+{
+    $muat ??= $punya;
+    $rp = fn (int $n) => 'Rp '.number_format($n, 0, ',', '.');
+
+    return sewaBesarUji() + ['saldo_pemesan' => [
+        'nominal' => $punya, 'nominal_teks' => $rp($punya),
+        'jumlah' => $punya > 0 ? 1 : 0,
+        'bisa_dipakai' => $muat, 'bisa_dipakai_teks' => $rp($muat),
+    ]];
+}
+
+/**
+ * Fake lengkap halaman Bantu Bayar sewa.
+ *
+ * Cabang /pakai-saldo DI ATAS cabang /penyewaan/5*: pola kedua ikut mencocok
+ * jalur pertama, dan Http::fake memenangkan yang PERTAMA cocok. Terbalik,
+ * uji "tombolnya menembak jalur sewa" lulus atas jawaban halaman detail.
+ *
+ * @param  array<string, mixed>  $sewa
+ */
+function fakeBantuSewa(array $sewa, ?int $tolak = null, ?array $sesudah = null): void
+{
+    Http::fake([
+        '*/penyewaan/5/pakai-saldo' => $tolak
+            ? Http::response(['message' => 'Tidak ada titipan yang bisa dipakai.'], $tolak)
+            : Http::response(['pesan' => 'Titipan Rp 800.000 dipakai.', 'data' => []], 201),
+        '*/penyewaan/5/angsuran*' => Http::response(angsuranSewaBoleh()),
+        '*/penyewaan/5*' => $sesudah
+            ? Http::sequence()
+                ->push(['data' => $sewa])
+                ->push(['data' => $sesudah])
+                ->whenEmpty(Http::response(['data' => $sesudah]))
+            : Http::response(['data' => $sewa]),
+        '*/rujukan*' => Http::response(rujukanSewa()),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+}
+
+test('pita titipan di Bantu Bayar sewa menyebut kedua angkanya dan menawarkan tombolnya', function () {
+    /*
+     | DUA angka, dan bedanya menentukan: yang ia PUNYA dan yang MUAT di
+     | pesanan ini. Titipan Rp 5 juta pada sisa Rp 800 ribu cuma bisa dipakai
+     | Rp 800 ribu, dan kalimat yang menyebut angka pertama saja membuat admin
+     | menjanjikan potongan yang akan ditolak server.
+     |
+     | "Penyewa", bukan "Pemesan": kata yang sama dengan sisa halamannya.
+     */
+    fakeBantuSewa(sewaTitipanUji(5_000_000, 800_000));
+
+    $html = Livewire::actingAs(adminPeserta())
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
+        ->assertSee('Penyewa ini punya titipan')
+        ->assertDontSee('Pemesan ini punya titipan')
+        ->html();
+
+    expect($html)->toContain('Rp 5.000.000')
+        ->and($html)->toContain('Rp 800.000')
+        // Tombolnya lewat pembungkus konfirmasi bersama, bukan wire:click
+        // telanjang: titipan yang terpakai ke pesanan yang salah harus
+        // dibatalkan satu per satu di Orcha.
+        ->and($html)->toContain('data-action="pakaiTitipan"')
+        ->and($html)->toContain('data-confirm="Ya, pakai titipan"')
+        // Dialognya menyebut APA yang dipakai dan apa yang TIDAK terjadi.
+        ->and($html)->toContain('Rp 800.000 dari titipan')
+        ->and($html)->toContain('Tidak ada uang yang berpindah rekening');
+});
+
+test('tanpa titipan, pita di Bantu Bayar sewa tidak ada sama sekali', function () {
+    // Pita kosong "tidak ada titipan" adalah satu baris yang harus dibaca
+    // setiap kali untuk menyimpulkan tidak ada apa-apa.
+    fakeBantuSewa(sewaTitipanUji(0));
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
+        ->assertDontSee('punya titipan')
+        ->assertDontSee('data-action="pakaiTitipan"');
+});
+
+test('titipan sewa yang ADA tetapi tidak muat tetap DISEBUT, tanpa tombol', function () {
+    /*
+     | Pita yang lenyap tanpa sebab membuat admin mengira titipannya sudah
+     | terpakai, lalu ia menjanjikan potongan yang tidak ada. Keadaan ini nyata:
+     | sewa yang lunas atau dibatalkan memulangkan bisa_dipakai = 0 walaupun
+     | titipannya utuh.
+     */
+    fakeBantuSewa(sewaTitipanUji(1_200_000, 0));
+
+    $html = Livewire::actingAs(adminPeserta())
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
+        ->assertSee('Penyewa punya titipan')
+        ->assertSee('tidak ada yang bisa dipakai di pesanan ini')
+        ->html();
+
+    expect($html)->toContain('Rp 1.200.000')
+        ->and($html)->not->toContain('data-action="pakaiTitipan"');
+});
+
+test('titipan sewa receh di bawah Rp 1.000 tidak ditawarkan', function () {
+    // Ambang yang SAMA dengan yang menolak di Orcha. Tombol yang pasti gagal
+    // membuat yang menekannya menyimpulkan layarnya rusak.
+    fakeBantuSewa(sewaTitipanUji(900));
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
+        ->assertDontSee('data-action="pakaiTitipan"')
+        // Tetap disebut: uangnya memang ada.
+        ->assertSee('Penyewa punya titipan');
+});
+
+test('menekan tombolnya menembak jalur SEWA, bukan jalur pendaftaran', function () {
+    /*
+     | Satu-satunya hal yang berbeda antara pita ini dan kembarannya di trip.
+     | Salah jalur berarti 404 — atau, lebih buruk, titipan yang terpakai ke
+     | pendaftaran bernomor sama.
+     |
+     | Badannya KOSONG: Orcha membaca nominal yang tidak dikirim sebagai
+     | "sebanyak yang muat", dan itu satu-satunya bentuk yang ditawarkan di
+     | sini. Mengirim angkanya sendiri berarti lemon ikut menghitung uang.
+     */
+    fakeBantuSewa(sewaTitipanUji(800_000));
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
+        ->call('pakaiTitipan')
+        ->assertDispatched('order-updated');
+
+    Http::assertSent(fn ($r) => $r->method() === 'POST'
+        && str_contains($r->url(), '/penyewaan/5/pakai-saldo')
+        && $r->data() === []);
+});
+
+test('pakai titipan sewa diperiksa ULANG di server, bukan cuma disembunyikan tombolnya', function () {
+    /*
+     | Dialog bukan pengaman dan tombol yang hilang juga bukan: muatan Livewire
+     | bisa dikirim tanpa pernah melewati pita apa pun — dan titipannya bisa
+     | habis terpakai dari layar lain semenit lalu.
+     */
+    fakeBantuSewa(sewaTitipanUji(0));
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
+        ->call('pakaiTitipan')
+        ->assertDispatched('toast-error');
+
+    Http::assertNotSent(fn ($r) => str_contains($r->url(), 'pakai-saldo'));
+});
+
+test('penolakan Orcha atas titipan sewa sampai ke admin sebagai kalimat', function () {
+    // Layar yang diam sesudah tombol ditekan membuat admin menekannya lagi.
+    fakeBantuSewa(sewaTitipanUji(800_000), tolak: 422);
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
+        ->call('pakaiTitipan')
+        ->assertDispatched('toast-error')
+        ->assertNotDispatched('order-updated');
+});
+
+test('sesudah titipan sewa dipakai, jenis yang ditagih dihitung ULANG', function () {
+    /*
+     | siapkanJalur() hanya jalan sekali seumur halaman. Tanpa penanda
+     | sarankanJenisLagi, pilihan admin tertinggal di saran yang dibuat SEBELUM
+     | titipannya masuk — dan yang paling merugikan: titipan menutup seluruh
+     | uang muka, sarannya berubah jadi pelunasan, dan pil yang masih menunjuk
+     | "uang muka" menagih angka untuk keadaan yang sudah lewat.
+     */
+    $sesudah = sewaTitipanUji(0);
+    $sesudah['tagihan']['sudah'] = 1_500_000;
+    $sesudah['tagihan']['sudah_teks'] = 'Rp 1.500.000';
+    $sesudah['tagihan']['sisa'] = 3_500_000;
+    $sesudah['tagihan']['sisa_teks'] = 'Rp 3.500.000';
+    $sesudah['tagihan']['jenis_disarankan'] = 'pelunasan';
+
+    fakeBantuSewa(sewaTitipanUji(1_500_000), sesudah: $sesudah);
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
+        ->assertSet('tautanJenis', 'dp')
+        ->call('pakaiTitipan')
+        ->assertSet('tautanJenis', 'pelunasan');
+});
+
+test('jenis yang DIPILIH admin tidak ditimpa saran sesudah titipan sewa dipakai', function () {
+    /*
+     | 'sebagian' dan 'cicilan' keputusan admin, bukan saran. Menimpanya berarti
+     | nominal yang baru saja ia ketik ditagihkan sebagai hal lain.
+     */
+    /*
+     | TANPA Http::sequence, dan itu bukan kemalasan: set() memicu satu render
+     | sendiri, jadi jawaban "sesudah" sudah habis sebelum tombolnya ditekan —
+     | pakaiTitipan() lalu ditolak penjaganya sendiri dan ujinya hijau tanpa
+     | pernah menyentuh yang dijaga. Terbukti 30 Des 2026: menambahkan
+     | 'sebagian' ke daftar saran TIDAK memerahkan bentuk lama uji ini.
+     |
+     | Sarannya 'pelunasan' sepanjang waktu; yang diuji bahwa saran itu TIDAK
+     | dipakai karena admin sudah memilih sendiri.
+     */
+    $sewa = sewaTitipanUji(1_500_000);
+    $sewa['tagihan']['jenis_disarankan'] = 'pelunasan';
+
+    fakeBantuSewa($sewa);
+
+    Livewire::actingAs(adminPeserta())
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
+        ->set('tautanJenis', 'sebagian')
+        ->call('pakaiTitipan')
+        ->assertDispatched('order-updated')
+        ->assertSet('tautanJenis', 'sebagian');
+});
+
+test('kalau seluruh titipan sewanya muat, angkanya disebut SEKALI', function () {
+    /*
+     | Terpotret di pratinjau 1280px halaman trip: "punya titipan Rp 1.750.000
+     | yang belum dipakai — Rp 1.750.000 muat di pesanan ini". Satu angka uang
+     | yang sama dua kali dalam satu kalimat membuat pembacanya berhenti
+     | mencari bedanya.
+     |
+     | Dihitung DI DALAM kalimatnya lewat DOMXPath, bukan atas seluruh HTML:
+     | angkanya juga ada di data-text dialog dan di wire:snapshot, jadi
+     | substr_count atas halaman penuh tidak bisa menjawab pertanyaan ini.
+     */
+    fakeBantuSewa(sewaTitipanUji(1_750_000));
+
+    $html = Livewire::actingAs(adminPeserta())
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
+        ->html();
+
+    $dom = new DOMDocument;
+    libxml_use_internal_errors(true);
+    $dom->loadHTML('<?xml encoding="utf-8" ?>'.$html);
+    libxml_clear_errors();
+
+    $kalimat = (new DOMXPath($dom))->query(
+        '//*[contains(@class, "pb-titipan")]//*[contains(@class, "pb-pita-utama")]'
+    );
+
+    expect($kalimat->length)->toBe(1);
+    expect(substr_count($kalimat->item(0)->textContent, 'Rp 1.750.000'))->toBe(1);
+});
+
+test('uang muka sewa yang terbantu titipan menyebut ASAL angkanya, bukan total sewanya', function () {
+    /*
+     | Baris kecil di bawah angka yang ditagih dulu satu kalimat untuk semua
+     | keadaan uang muka — "dari Rp 5.000.000", yaitu total sewanya. Benar
+     | selama angkanya memang persentase dari total; salah begitu yang ditagih
+     | KEKURANGAN uang muka, karena Rp 800.000 bukan bagian dari Rp 5.000.000
+     | melainkan sisa dari Rp 1.500.000.
+     |
+     | Angka pembanding yang salah membuat admin menjelaskan asal-usul yang
+     | keliru ke penyewa yang sedang menunggu di telepon.
+     */
+    $sewa = sewaTitipanUji(0);
+    $sewa['tagihan']['sudah'] = 700_000;
+    $sewa['tagihan']['sudah_teks'] = 'Rp 700.000';
+    $sewa['tagihan']['sisa'] = 4_300_000;
+    $sewa['tagihan']['sisa_teks'] = 'Rp 4.300.000';
+
+    fakeBantuSewa($sewa);
+
+    $html = Livewire::actingAs(adminPeserta())
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
+        ->html();
+
+    // Kekurangan uang mukanya: 1.500.000 − 700.000.
+    expect($html)->toContain('Rp 800.000')
+        ->and($html)->toContain('uang mukanya Rp 1.500.000, sudah masuk Rp 700.000')
+        ->and($html)->not->toContain('dari Rp 5.000.000');
+});
+
+test('pesan transfer sewa menyebut kekurangan uang muka sebagai kekurangan, bukan persen', function () {
+    /*
+     | Yang membaca pesan ini PENYEWA, dan ia tidak punya cara memeriksanya.
+     | Bentuk lamanya "Uang mukanya 30% = Rp 800.000" — dan Rp 800.000 bukan
+     | 30% dari apa pun; ia kekurangan uang muka sesudah titipan membantu.
+     */
+    $sewa = sewaTitipanUji(0);
+    $sewa['tagihan']['sudah'] = 700_000;
+    $sewa['tagihan']['sudah_teks'] = 'Rp 700.000';
+    $sewa['tagihan']['sisa'] = 4_300_000;
+    $sewa['tagihan']['sisa_teks'] = 'Rp 4.300.000';
+
+    fakeBantuSewa($sewa);
+
+    $pesan = Livewire::actingAs(adminPeserta())
+        ->test(OrchaSewaBantuBayar::class, ['penyewaan' => 5])
+        ->instance()
+        ->pesanTransferTautan();
+
+    expect($pesan)->toContain('Uang mukanya Rp 1.500.000, sudah masuk Rp 700.000, jadi yang ditransfer Rp 800.000.')
+        ->and($pesan)->not->toContain('30% = Rp 800.000');
+});
+
+test('pita titipan dan kalimatnya SATU sumber untuk dua layar, bukan dua salinan', function () {
+    /*
+     | Pita yang sama dipasang di Bantu Bayar trip dan sewa pada hari yang
+     | sama. Dua salinan yang lahir berjarak sehari sudah cukup untuk berbeda,
+     | dan yang berbeda di sini WARNANYA — satu-satunya hal yang memberi tahu
+     | admin bahwa pita itu sebuah tawaran, bukan angka final (biru) dan bukan
+     | penahan (kuning).
+     |
+     | Diperiksa dari SUMBERNYA, karena yang dijaga susunan berkasnya: logika
+     | di satu trait, gaya di satu berkas gaya bersama.
+     */
+    $sewa = file_get_contents(app_path(
+        'Livewire/Pages/Admin/Orcha/Penyewaan/OrchaSewaBantuBayar.php'
+    ));
+    $trip = file_get_contents(app_path(
+        'Livewire/Pages/Admin/Orcha/Pendaftaran/OrchaPendaftaranBantuBayar.php'
+    ));
+
+    // Keduanya MEMAKAI traitnya, dan tidak satu pun menulis ulang kalimatnya.
+    expect($sewa)->toContain('use MemakaiTitipanPemesan;')
+        ->and($trip)->toContain('use MemakaiTitipanPemesan;')
+        ->and($sewa)->not->toContain('punya titipan')
+        ->and($trip)->not->toContain('punya titipan');
+
+    // Gayanya di berkas gaya BERSAMA, bukan di salah satu halaman.
+    $gaya = file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/penyewaan/partials/bayar-gaya.blade.php'
+    ));
+    $halamanTrip = file_get_contents(resource_path(
+        'views/livewire/pages/admin/orcha/pendaftaran/bantu-bayar.blade.php'
+    ));
+
+    /*
+     | Jarumnya menyertakan KARAKTER SESUDAH nama kelasnya — '{', ' .', '.is-'.
+     | Tanpa itu toContain lolos atas '.pb-pita.pb-titipan-X', yaitu persis
+     | bentuk yang dipakai untuk membuktikan penjaga ini menggigit; terukur
+     | 30 Des 2026: mengganti seluruh 'pb-titipan' jadi 'pb-titipan-X' di
+     | berkas gayanya TIDAK memerahkan bentuk pertama uji ini.
+     */
+    expect($gaya)->toContain('.sw-ditagih-ket.pb-pita.pb-titipan {')
+        ->and($gaya)->toContain('.pb-pita.pb-titipan .pb-titipan-aksi {')
+        ->and($gaya)->toContain('.pb-pita.pb-titipan.is-mati')
+        // Tanpa awalan layar: .pb-bantu-halaman tidak ada di halaman sewa.
+        ->and($gaya)->not->toContain('.pb-bantu-halaman .sw-ditagih-ket.pb-pita.pb-titipan')
+        ->and($halamanTrip)->not->toContain('background: #f0fdfa');
+
+    expect(strpos($gaya, '.sw-ditagih-ket.pb-pita.pb-titipan {'))
+        ->toBeLessThan(strpos($gaya, '</style>'));
+});

@@ -734,4 +734,92 @@
             background: rgba(220, 38, 38, .1); color: #991b1b; --ikon: #991b1b;
         }
 
+
+        /* ===== Pita "Pakai titipan" — SATU aturan untuk DUA layar =====
+
+           Dipasang di Bantu Bayar pendaftaran trip 30 Des 2026, lalu diminta
+           pemilik proyek untuk sewa pada hari yang sama. Aturannya DIPINDAH ke
+           berkas ini alih-alih disalin: dua salinan yang lahir berjarak sehari
+           sudah cukup untuk berbeda, dan yang berbeda di sini warnanya — yaitu
+           satu-satunya hal yang memberi tahu admin bahwa pita ini sebuah
+           TAWARAN, bukan angka final (biru) dan bukan penahan (kuning).
+
+           Tanpa awalan layar, dengan sengaja: .pb-bantu-halaman tidak ada di
+           halaman sewa, dan selektor yang menyebut layarnya adalah selektor
+           yang akan disalin. Spesifisitasnya (0,3,0) pada aturan yang bentrok
+           dengan .sw-bayar-blok .sw-ditagih-ket (0,2,0) di atas, dan blok ini
+           ditulis PALING AKHIR — jadi yang sederajat pun kalah urutan.
+
+           Terukur, bukan dikira: #115e59 di atas #f0fdfa = 7,27:1, ikonnya
+           #0f766e = 5,25:1, dan angka tebalnya #134e4a = 9,09:1. Ketiganya
+           lolos sebagai HURUF, jadi tidak ada bagian pita ini yang bersandar
+           pada pengecualian "cukup untuk bentuk". */
+        .sw-ditagih-ket.pb-pita.pb-titipan {
+            display: flex; align-items: center; gap: 4px 14px;
+            margin: 0; padding: 10px 13px; border-radius: 12px;
+            border: 1px solid #99f6e4; background: #f0fdfa; color: #115e59;
+            font-size: .82rem; line-height: 1.55;
+        }
+        .pb-pita.pb-titipan > i.bi {
+            flex: 0 0 auto; font-size: .95rem; margin-top: .06em; color: #0f766e;
+        }
+        .pb-pita.pb-titipan .pb-pita-utama { flex: 1 1 auto; min-width: 0; }
+        /* Angka uang TIDAK boleh patah dua baris: yang membacanya menduga
+           digit yang berpindah baris, lalu menyebutkannya lewat telepon. */
+        .pb-pita.pb-titipan strong {
+            font-weight: 800; font-variant-numeric: tabular-nums;
+            white-space: nowrap; color: #134e4a;
+        }
+        .pb-pita.pb-titipan .pb-pita-sisi {
+            flex: 0 0 auto; margin-left: auto; font-size: .78rem;
+        }
+        /* Tombolnya SEJAJAR kalimatnya, di ujung kanan — tempat yang sama
+           dengan .pb-pita-sisi. Tombol yang turun ke barisnya sendiri
+           meninggalkan separuh baris kosong di kanan kalimat, cacat yang sudah
+           dua kali dilaporkan pemilik proyek di layar Bantu Bayar. */
+        .pb-pita.pb-titipan .pb-titipan-aksi {
+            flex: 0 0 auto; margin-left: auto; white-space: nowrap;
+        }
+
+        /* Punya titipan, tetapi tidak ada yang bisa dipakai di pesanan ini.
+
+           Abu-abu, bukan teal: tidak ada yang ditawarkan, jadi tidak ada yang
+           perlu ditekan. Kalimatnya TETAP ada — pita yang lenyap tanpa sebab
+           membuat admin mengira titipannya sudah terpakai.
+
+           #475569, bukan --dsb-redup: redup di atas tint ini lolos tipis
+           (4,62:1 terukur) dan tint yang sedikit lebih gelap sudah
+           menjatuhkannya. 7,24:1 tidak bergantung pada satu digit latar. */
+        .sw-ditagih-ket.pb-pita.pb-titipan.is-mati {
+            border-color: var(--dsb-tepi); background: #f8fafc; color: #475569;
+            align-items: flex-start;
+        }
+        .pb-pita.pb-titipan.is-mati > i.bi { color: #64748b; }
+        .pb-pita.pb-titipan.is-mati strong { color: #334155; }
+        .pb-pita.pb-titipan.is-mati .pb-pita-sisi { color: #475569; }
+
+        @media (max-width: 767.98px) {
+            /* flex: 1 1 0, BUKAN basis mendekati 100%: basis sebesar itu tidak
+               muat sebaris dengan ikonnya, jadi ikonnya terdorong ke barisnya
+               sendiri dan berdiri sendirian di atas kalimatnya — terpotret
+               begitu di 390px. Dengan basis nol ia mengambil sisa baris
+               pertama, tepat di sebelah ikonnya. */
+            .pb-pita.pb-titipan { flex-wrap: wrap; }
+            .pb-pita.pb-titipan .pb-pita-utama { flex: 1 1 0; }
+            .pb-pita.pb-titipan .pb-pita-sisi { flex-basis: 100%; margin-left: 0; }
+        }
+
+        @media (max-width: 575.98px) {
+            /* Tombolnya selebar pita, dan tingginya 44px — di ponsel ia
+               ditekan dengan jempol, dan tombol yang memeluk labelnya di ujung
+               kanan baris menyisakan kalimat yang separuh kosong. */
+            .pb-pita.pb-titipan .pb-titipan-aksi {
+                width: 100%; margin-left: 0; margin-top: 2px;
+                min-height: 44px; justify-content: center;
+            }
+            /* Ikonnya kembali rata ATAS: dengan tombol yang turun, pitanya
+               setinggi empat baris dan ikon yang di tengah mengambang jauh
+               dari kalimat yang ia tandai. */
+            .sw-ditagih-ket.pb-pita.pb-titipan { align-items: flex-start; }
+        }
 </style>

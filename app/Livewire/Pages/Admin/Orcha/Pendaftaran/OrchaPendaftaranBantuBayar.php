@@ -4,6 +4,7 @@ namespace App\Livewire\Pages\Admin\Orcha\Pendaftaran;
 
 use App\Exceptions\OrchaTidakTerjangkau;
 use App\Livewire\Pages\Admin\Orcha\Concerns\IsianRupiah;
+use App\Livewire\Pages\Admin\Orcha\Concerns\MemakaiTitipanPemesan;
 use App\Livewire\Pages\Admin\Orcha\Concerns\MemanggilOrcha;
 use App\Livewire\Pages\Admin\Orcha\Concerns\MembacaRekeningTransfer;
 use App\Livewire\Pages\Admin\Orcha\Concerns\MencatatPembayaranPendaftaran;
@@ -31,6 +32,7 @@ use Livewire\WithFileUploads;
 class OrchaPendaftaranBantuBayar extends Component
 {
     use IsianRupiah;
+    use MemakaiTitipanPemesan;
     use MemanggilOrcha;
     use MembacaRekeningTransfer;
 
@@ -86,16 +88,6 @@ class OrchaPendaftaranBantuBayar extends Component
     public string $caraBayar = '';
 
     /**
-     * Saran jenis dibaca ULANG pada render berikutnya.
-     *
-     * Dinyalakan sesudah titipan dipakai: angka tagihannya berubah, jadi
-     * saran Orcha bisa berpindah dari uang muka ke pelunasan. siapkanJalur()
-     * sendiri hanya jalan sekali seumur halaman, dan itu memang benar untuk
-     * jalur bayarnya — yang perlu diperbarui cuma jenisnya.
-     */
-    public bool $sarankanJenisLagi = false;
-
-    /**
      * Berapa TERMIN rencana cicilan yang sedang dipilih admin — 0 = belum.
      *
      * Termin, bukan cicilan: uang muka ikut bertermin tetapi bukan cicilan,
@@ -136,9 +128,8 @@ class OrchaPendaftaranBantuBayar extends Component
 
         $this->siapkanJalur();
 
-        if ($this->sarankanJenisLagi) {
-            $this->sarankanJenisLagi = false;
-            $this->bantuJenis = (string) ($this->data['tagihan']['jenis_disarankan'] ?? $this->bantuJenis);
+        if ($saran = $this->saranJenisSesudahTitipan()) {
+            $this->bantuJenis = $saran;
         }
 
         return view('livewire.pages.admin.orcha.pendaftaran.bantu-bayar', [
@@ -562,173 +553,20 @@ class OrchaPendaftaranBantuBayar extends Component
      | Titipan saldo pemesan, di tempat tagihannya dibuat
      |--------------------------------------------------------------------------
      |
-     | Tombol "Pakai titipan" sudah ada sejak 29 Des 2026, tetapi HANYA di
-     | halaman rincian. Akibatnya halaman inilah satu-satunya tempat admin
-     | membuat tagihan, dan satu-satunya tempat yang tidak pernah menyebut
-     | bahwa pemesannya punya uang menganggur di sana. Kalau ia lupa membuka
-     | rinciannya lebih dulu, tagihan terbit sebesar uang muka penuh walaupun
-     | titipannya cukup — dan pemesan membayar uang yang sebenarnya sudah ia
-     | serahkan.
-     |
-     | Yang DITAWARKAN hanya "pakai sebanyak yang muat". Nominal sebagian tetap
-     | tinggal di halaman rincian: di sana ada kotak isiannya, penjelasnya, dan
-     | riwayat titipannya — tiga hal yang tidak muat di sebuah pita, dan yang
-     | dibutuhkan justru saat admin sedang TIDAK terburu-buru. Di sini ia
-     | sedang di telepon.
-     |
-     | Yang MENENTUKAN tetap Orcha: ia yang mengunci baris titipannya, memakai
-     | yang tertua lebih dulu, dan tidak pernah melebihi sisa tagihan.
+     | Pitanya, kalimatnya, dan tombolnya hidup di MemakaiTitipanPemesan —
+     | SATU berkas yang dipakai halaman ini bersama Bantu Bayar sewa. Yang
+     | tinggal di sini cuma dua hal yang memang berbeda antara dua jenis
+     | pesanan: jalur Orcha-nya, dan nama properti jenis yang dipilih admin.
      */
 
-    /** @return array<string, mixed> */
-    public function titipanPemesan(): array
+    protected function jalurPakaiTitipan(): string
     {
-        return $this->data['saldo_pemesan'] ?? [];
+        return "/pendaftaran/{$this->pendaftaranId}/pakai-saldo";
     }
 
-    /**
-     * Pita titipan ditawarkan?
-     *
-     * Ambangnya Rp 1.000, sama dengan yang ditolak Orcha. Menawarkan angka
-     * yang pasti ditolak adalah tombol yang hanya bisa gagal.
-     */
-    public function tawariPakaiTitipan(): bool
+    protected function jenisDitagihSekarang(): string
     {
-        return (int) ($this->titipanPemesan()['bisa_dipakai'] ?? 0) >= 1000;
-    }
-
-    /**
-     * Titipan yang ADA tetapi tidak bisa dipakai di pesanan ini.
-     *
-     * Dibedakan dari yang di atas dengan sengaja: "punya titipan Rp 5 juta,
-     * tidak ada yang bisa dipakai di sini" adalah kalimat yang harus terbaca,
-     * bukan pita yang menghilang. Yang hilang tanpa sebab membuat admin
-     * mengira titipannya sudah terpakai.
-     */
-    public function titipanTakTerpakai(): bool
-    {
-        $titipan = $this->titipanPemesan();
-
-        return (int) ($titipan['nominal'] ?? 0) > 0
-            && (int) ($titipan['bisa_dipakai'] ?? 0) < 1000;
-    }
-
-    /**
-     * Kalimat pita titipan — DUA bentuk, karena dua keadaan yang berbeda.
-     *
-     * Seluruhnya muat: angkanya disebut SEKALI. Bentuk pertama menyebutnya
-     * dua kali ("punya titipan Rp 1.750.000 … — Rp 1.750.000 muat di pesanan
-     * ini") dan itu terpotret pada pratinjau 1280px; angka uang yang sama
-     * diulang dalam satu kalimat membuat pembacanya berhenti mencari bedanya.
-     *
-     * Hanya sebagian yang muat: keduanya WAJIB disebut, dan di situlah
-     * pengulangan tadi sebenarnya berguna. Titipan Rp 5 juta pada pesanan
-     * yang sisanya Rp 800 ribu cuma bisa dipakai Rp 800 ribu, dan kalimat
-     * yang menyebut angka pertama saja membuat admin menjanjikan potongan
-     * yang akan ditolak server.
-     *
-     * Kalimatnya dirakit DI SINI, bukan di Blade: @if berantai di sana sudah
-     * pernah mematahkan penanda morph Livewire karena tanda ">" di dalam
-     * kondisinya.
-     *
-     * @return array{0: string, 1: string, 2: string} potongan sebelum angka
-     *                                                pertama, di antara, dan
-     *                                                sesudah angka kedua
-     */
-    public function kalimatTitipan(): array
-    {
-        $titipan = $this->titipanPemesan();
-        $seluruhnya = (int) ($titipan['bisa_dipakai'] ?? 0) >= (int) ($titipan['nominal'] ?? 0);
-
-        return $seluruhnya
-            ? ['Pemesan ini punya titipan', '', 'yang belum dipakai, dan seluruhnya muat di pesanan ini.']
-            : ['Pemesan ini punya titipan', 'yang belum dipakai —', 'muat di pesanan ini.'];
-    }
-
-    /**
-     * Pakai titipan pemesan untuk pesanan ini, sebanyak yang muat.
-     *
-     * Tanpa badan 'nominal': Orcha membacanya sebagai "sebanyak yang muat",
-     * dan itu memang satu-satunya bentuk yang ditawarkan di sini.
-     *
-     * Penjagaan di lemon cuma supaya penolakan yang sudah bisa diketahui dari
-     * angka yang tertera di layar ini tidak perlu menempuh perjalanan ke
-     * server dulu — bukan pengganti penjagaan di sana. Muatan Livewire bisa
-     * dikirim tanpa pernah melewati pita apa pun.
-     */
-    public function pakaiTitipan(): void
-    {
-        if (! $this->tawariPakaiTitipan()) {
-            $this->dispatch('toast-error',
-                message: 'Tidak ada titipan yang bisa dipakai untuk pesanan ini.');
-
-            return;
-        }
-
-        try {
-            $hasil = $this->orcha()->kirim("/pendaftaran/{$this->pendaftaranId}/pakai-saldo", []);
-
-            cache()->forget('orcha.perlu-ditindak');
-            \App\Support\HitunganOrcha::lupakanSemua();
-
-            /*
-             | Jenis yang ditagih DIHITUNG ULANG sesudah titipannya masuk.
-             |
-             | siapkanJalur() hanya jalan sekali per halaman, jadi tanpa baris
-             | ini pilihan admin tertinggal di saran yang dibuat SEBELUM
-             | titipannya dipakai. Yang paling merugikan: titipan menutup
-             | seluruh uang muka, sarannya berubah jadi pelunasan, dan pil
-             | yang masih menunjuk "uang muka" menagih angka untuk keadaan
-             | yang sudah lewat.
-             |
-             | Hanya kalau admin belum memilih sendiri jenis yang khusus:
-             | 'sebagian' dan 'angsuran' adalah keputusannya, bukan saran.
-             |
-             | DITANDAI, bukan dikerjakan di sini: render() sudah memuat ulang
-             | pendaftarannya sesudah tiap perbuatan, dan memanggil Orcha
-             | sekali lagi dari sini berarti dua permintaan untuk satu tekan
-             | tombol — di layar yang dipakai sambil menelepon.
-             */
-            $this->sarankanJenisLagi = in_array($this->bantuJenis, ['dp', 'pelunasan'], true);
-
-            $this->dispatch('order-updated', message: $hasil['pesan'] ?? 'Titipan dipakai.');
-        } catch (OrchaTidakTerjangkau $e) {
-            $this->dispatch('toast-error', message: $e->getMessage());
-        }
-    }
-
-    /**
-     * Baris kecil di bawah angka yang ditagih: DARI MANA angka itu.
-     *
-     * Dulu satu kalimat untuk semua keadaan uang muka — "dari Rp 8.000.000",
-     * yaitu total tagihannya. Benar selama angkanya memang persentase dari
-     * total; salah begitu yang ditagih KEKURANGAN uang muka, karena
-     * Rp 1.500.000 bukan bagian dari Rp 8.000.000 melainkan sisa dari
-     * Rp 2.000.000. Angka pembanding yang salah membuat admin menjelaskan
-     * asal-usul yang keliru ke orang yang sedang menunggu di telepon.
-     *
-     * null berarti tidak ada yang perlu disebut; pemanggilnya tidak menggambar
-     * barisnya sama sekali, bukan menggambar baris kosong.
-     */
-    public function asalNominal(): ?string
-    {
-        $tagihan = $this->data['tagihan'] ?? [];
-        $rp = fn ($n) => 'Rp '.number_format((int) $n, 0, ',', '.');
-
-        if ($this->bantuJenis === 'angsuran') {
-            return 'mengikuti rencana cicilannya';
-        }
-
-        if ($this->bantuJenis !== 'dp' || ! isset($tagihan['total'])) {
-            return null;
-        }
-
-        return match (true) {
-            $this->uangMukaTertutup($tagihan) => 'sisa dari '.$rp($tagihan['total'] ?? 0),
-            (int) ($tagihan['sudah'] ?? 0) > 0 => 'uang mukanya '.$rp($tagihan['dp'] ?? 0)
-                .', sudah masuk '.$rp($tagihan['sudah'] ?? 0),
-            default => 'dari '.$rp($tagihan['total'] ?? 0),
-        };
+        return $this->bantuJenis;
     }
 
     /**
@@ -953,27 +791,11 @@ class OrchaPendaftaranBantuBayar extends Component
         ];
 
         if (($ditagih = $this->nominalDitagih()) !== null) {
-            $tagihan = $this->data['tagihan'] ?? [];
-
             $baris[] = '';
-            $baris[] = match ($this->bantuJenis) {
-                /*
-                 | Tiga keadaan, tiga kalimat — dan yang di tengah dulu tidak
-                 | ada. Pemesan yang uang mukanya terbantu titipan dibacakan
-                 | "sisa tagihannya", padahal yang ditransfer cuma kekurangan
-                 | uang mukanya. Kalimat yang salah di sini terbaca pelanggan
-                 | apa adanya: ia mengira sesudah transfer itu lunas.
-                 */
-                'dp' => match (true) {
-                    $this->uangMukaTertutup($tagihan) => 'Yang ditransfer '.$ditagih.' — sisa tagihannya.',
-                    (int) ($tagihan['sudah'] ?? 0) > 0 => 'Uang mukanya '.($tagihan['dp_teks'] ?? '')
-                        .', sudah masuk '.($tagihan['sudah_teks'] ?? '')
-                        .', jadi yang ditransfer '.$ditagih.'.',
-                    default => 'Uang mukanya '.($tagihan['dp_persen'] ?? 30).'% = '.$ditagih.'.',
-                },
-                'pelunasan' => 'Yang ditransfer '.$ditagih.' — seluruh sisanya.',
-                default => 'Yang ditransfer '.$ditagih.'.',
-            };
+            // Kalimatnya di MemakaiTitipanPemesan, satu pintu bersama layar
+            // sewa: yang membacanya pelanggan, dan susunannya tidak boleh
+            // berbeda hanya karena yang dipesan trip alih-alih mobil.
+            $baris[] = $this->kalimatNominalDitransfer($ditagih);
         }
 
         $baris[] = '';

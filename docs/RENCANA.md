@@ -8258,10 +8258,34 @@ ikut terhitung tanpa satu baris pun ditambahkan. Yang rusak cuma uang mukanya.
   `PakaiSaldo` sudah meninggalkan jejak atas nama siapa yang memakainya.
   Kalau pemilik proyek memintanya otomatis, yang perlu diputuskan lebih dulu:
   dipakai saat tagihan terbit, atau saat pembayarannya masuk.
-- **Sewa kendaraan belum diukur** untuk kasus yang sama, dan **pitanya belum
-  dipasang di Bantu Bayar sewa**. Rumus uang mukanya sudah ikut lewat satu
-  pintu, tetapi angka sungguhan dari Orcha untuk penyewaan beruang muka +
-  bertitipan belum pernah dipotret, dan `saldo_pemesan` di sana belum
-  pernah dibaca satu layar pun. Pola yang dipakai pendaftaran bisa disalin
-  apa adanya — endpoint-nya sudah ada
-  (`POST /penyewaan/{p}/pakai-saldo`).
+- ~~**Sewa kendaraan belum diukur**, dan **pitanya belum dipasang di Bantu
+  Bayar sewa**.~~ **SELESAI** 30 Des 2026 ("pasang juga di bantu bayar sewa").
+  Dan bukan disalin: logikanya dipindah ke satu trait bersama,
+  `Concerns\MemakaiTitipanPemesan`, gayanya ke `penyewaan/partials/bayar-gaya`
+  yang memang sudah dipakai kedua halaman. Yang tinggal berbeda tiga hal —
+  jalur Orcha-nya, nama properti jenis yang dipilih admin, dan satu kata
+  ("Penyewa" alih-alih "Pemesan"). Dua salinan yang lahir berjarak sehari
+  sudah cukup untuk berbeda, dan yang berbeda di sini WARNANYA: satu-satunya
+  hal yang memberi tahu admin bahwa pita itu tawaran, bukan angka final.
+
+  Satu cacat ikut ketahuan dan dibetulkan di jalan: baris kecil di bawah angka
+  yang ditagih berbunyi "dari Rp 5.000.000" (total sewanya) untuk SEMUA
+  keadaan uang muka. Salah begitu yang ditagih kekurangan uang muka —
+  Rp 800.000 bukan bagian dari Rp 5.000.000 melainkan sisa dari Rp 1.500.000 —
+  dan pesan WhatsApp-nya ikut salah: "Uang mukanya 30% = Rp 800.000", angka
+  yang bukan 30% dari apa pun. Keduanya kini lewat `asalNominal()` dan
+  `kalimatNominalDitransfer()` yang sama dengan layar trip.
+
+  Angkanya: `OrchaSewaTest` 179 lulus/736 assertion (13 uji baru), mutasi
+  **12 dari 12 merah**, `sewa-bantu-pita-titipan` tujuh angka nol di
+  390/768/1280 dengan geometri pita yang SAMA PERSIS dengan layar trip
+  (834×66, tombol 145×44, sisa kanan 1px) — bukti bahwa gayanya memang satu.
+
+  Dua uji sempat hijau karena sebab yang salah dan sudah dibetulkan, keduanya
+  tercatat di komentar berkas ujinya: `Http::sequence` yang habis sebelum
+  tombolnya ditekan, dan `toContain('.pb-pita.pb-titipan')` yang ikut lolos
+  atas `.pb-pita.pb-titipan-X`.
+- **Pita titipan belum ada di layar Catat Sewa / Daftarkan.** Di sana pesanannya
+  belum tersimpan, jadi tidak ada yang bisa dibayari titipan — tetapi "pemesan
+  ini punya titipan Rp 2 juta" tetap kabar yang berguna sebelum admin menyebut
+  angka di telepon. Belum diminta; belum dikerjakan.
