@@ -937,17 +937,24 @@ test('pesan belum dibaca dihitung di bilah samping dan lonceng', function () {
         '*/pembayaran/menunggu' => Http::response(['data' => ['jumlah' => 0, 'nominal' => 0]]),
         '*/penyewaan/perhatian' => Http::response(['data' => ['baru' => 0, 'telat' => 0, 'denda' => 0]]),
         '*/pembatalan/perhatian' => Http::response(['data' => ['diajukan' => 0, 'diproses' => 0, 'disetujui' => 0]]),
-        '*/pesan/perhatian' => Http::response(['data' => ['belum_dibaca' => 5, 'baru' => 2, 'lama' => 3]]),
+        '*/pesan/perhatian' => Http::response(['data' => [
+            'belum_dibaca' => 5, 'baru' => 2, 'lama' => 3, 'belum_dibalas' => 7, 'arsip' => 4,
+        ]]),
         '*/rujukan' => Http::response(['data' => ['keperluan_kontak' => ['open_trip' => 'Tanya Open Trip']]]),
         '*' => Http::response(['data' => [], 'meta' => []]),
     ]);
 
     /*
-     | Dihitung dari yang BELUM DIBACA, bukan yang belum dibalas: balasannya
-     | dikirim lewat WhatsApp, di luar sistem, jadi Orcha tidak pernah tahu
-     | sebuah pesan sudah dijawab atau belum. Kalimatnya menyebut itu apa
-     | adanya — menulis "belum ditindaklanjuti" akan menjanjikan sesuatu yang
-     | angkanya tidak bisa menepatinya.
+     | Dihitung dari yang BELUM DIBALAS — berubah 31 Des 2026.
+     |
+     | Sampai hari itu yang dihitung "belum dibaca", karena balasannya dikirim
+     | lewat WhatsApp dan Orcha tidak pernah tahu sebuah pesan sudah dijawab
+     | atau belum. Sekarang penandanya ada, dan yang dipakai yang benar-benar
+     | menyisakan pekerjaan: pesan yang dibuka pagi-pagi untuk dilihat isinya
+     | hilang dari hitungan LAMA tanpa pernah dibalas siapa pun.
+     |
+     | Angka fikstur sengaja berbeda (5 belum dibaca, 7 belum dibalas): dengan
+     | angka yang sama, uji ini tetap hijau walau hitungannya tertukar.
      */
     $isi = tanpaGaya($this->actingAs(adminOrcha())
         ->get('/admin/orcha/dashboard')->assertOk()->getContent());
@@ -961,19 +968,28 @@ test('pesan belum dibaca dihitung di bilah samping dan lonceng', function () {
          | jadi judul tempelnya merangkai kalimat dari ketiganya. "2 baru
          | masuk · 3 kursinya terbuka" tidak memberi tahu dua yang baru itu
          | pesan atau peminat.
+         |
+         | "belum DIBUKA", bukan "belum dibaca": sejak ada penanda dibalas,
+         | kedua kata itu menunjuk dua hal yang berbeda dan dipakai bersamaan
+         | di layar yang sama.
          */
-        ->toContain('2 pesan baru masuk · 3 belum dibaca lewat sehari')
-        // Lonceng: yang baru dan yang menganggur dipisah, karena yang
-        // didahulukan admin memang berbeda
+        ->toContain('2 pesan baru masuk · 3 belum dibuka lewat sehari')
+        // Lonceng: yang baru, yang menganggur, dan yang sudah dibuka tetapi
+        // belum dijawab — ketiganya dipisah karena perbuatannya berbeda
         ->toContain('2 pesan kontak baru masuk')
-        ->toContain('3 pesan belum dibaca lewat sehari')
+        ->toContain('3 pesan belum dibuka lewat sehari')
         ->toContain('Baca sekarang')
+        // 7 belum dibalas − 5 belum dibaca = 2 yang sudah dibuka lalu
+        // didiamkan. Dikurangi supaya dua butir lonceng tidak menghitung
+        // pesan yang sama dua kali.
+        ->toContain('2 pesan sudah dibuka tetapi belum dibalas')
         // Tautannya mendarat di kotak masuk yang SUDAH tersaring
-        ->toContain('belumDibaca=1')
+        ->toContain('tampil=belum_dibaca')
+        ->toContain('tampil=belum_dibalas')
         // Lencana emasnya menghitung tiap pesan SEKALI. "baru" dan "lama"
         // pecahan dari angka yang sama, jadi ikut menjumlahkan ketiganya
-        // membuat lima pesan terbaca sepuluh.
-        ->toContain('5 hal di Orcha menunggu ditindak');
+        // membuat tujuh pesan terbaca empat belas.
+        ->toContain('7 hal di Orcha menunggu ditindak');
 });
 
 test('kotak masuk yang sudah dibaca semua tidak menumbuhkan penanda', function () {
@@ -1008,13 +1024,38 @@ test('tautan lonceng mendarat di kotak masuk yang sudah tersaring', function () 
     // penyaringnya sendiri setelah sampai — persis yang sudah dijanjikan
     // kalimat di loncengnya.
     Livewire::actingAs(adminOrcha())
-        ->withUrlParams(['belumDibaca' => true])
+        ->withUrlParams(['tampil' => 'belum_dibaca'])
         ->test(\App\Livewire\Pages\Admin\Orcha\Pesan\OrchaPesanList::class)
-        ->assertSet('hanyaBelumDibaca', true);
+        ->assertSet('tampilkan', 'belum_dibaca');
 
     // Dituntut cocok, bukan sekadar "tidak ada yang salah": penjagaan berbentuk
     // "kalau URL-nya /pesan maka harus belum_dibaca=1" lolos dengan sendirinya
     // bila permintaannya tidak pernah berangkat.
+    Http::assertSent(fn ($permintaan) => str_contains($permintaan->url(), '/pesan?')
+        && str_contains($permintaan->url(), 'belum_dibaca=1'));
+});
+
+test('alamat lama ?belumDibaca=1 tetap mendarat di saringan yang benar', function () {
+    /*
+     | Penyaringnya berganti nama jadi ?tampil= pada 31 Des 2026, saat dua
+     | pilihan jadi empat. Lonceng sudah diperbarui, tetapi alamat yang
+     | terlanjur dibagikan lewat WhatsApp atau tersimpan sebagai penanda buku
+     | tidak bisa diperbarui siapa pun.
+     |
+     | Tanpa jembatan ini alamat itu membuka SELURUH daftar tanpa satu pun
+     | tanda bahwa saringannya tidak terpasang — dan admin menyimpulkan angka
+     | di loncengnya yang salah, bukan tautannya.
+     */
+    Http::fake([
+        '*/rujukan' => Http::response(['data' => ['keperluan_kontak' => ['open_trip' => 'Tanya Open Trip']]]),
+        '*' => Http::response(balasanDaftarPesan()),
+    ]);
+
+    Livewire::actingAs(adminOrcha())
+        ->withUrlParams(['belumDibaca' => true])
+        ->test(\App\Livewire\Pages\Admin\Orcha\Pesan\OrchaPesanList::class)
+        ->assertSet('tampilkan', 'belum_dibaca');
+
     Http::assertSent(fn ($permintaan) => str_contains($permintaan->url(), '/pesan?')
         && str_contains($permintaan->url(), 'belum_dibaca=1'));
 });
@@ -3181,6 +3222,14 @@ function balasanDaftarPesan(): array
                 'pesan' => 'Bromo 12 September masih ada kursi?',
                 'sudah_dibaca' => false,
                 'dibaca_pada' => null,
+                // Tindak lanjut ikut di fikstur sejak 31 Des 2026: muatan
+                // separuh membuat bagian yang diperiksa DIAM karena datanya
+                // tidak ada, bukan karena kodenya benar.
+                'sudah_dibalas' => false,
+                'diarsip' => false,
+                'catatan' => null,
+                'ditangani_oleh' => null,
+                'menganggur' => true,
                 'dibuat_pada' => '2026-08-25T08:14:00+07:00',
             ],
             [
@@ -3193,6 +3242,14 @@ function balasanDaftarPesan(): array
                 'pesan' => 'Minta penawaran study tour Yogyakarta.',
                 'sudah_dibaca' => true,
                 'dibaca_pada' => '2026-08-23T12:00:00+07:00',
+                // Yang satu ini SUDAH DIBALAS: tanpa satu baris yang sudah
+                // selesai, penjaga "tombolnya cuma untuk yang belum" tidak
+                // pernah benar-benar diuji.
+                'sudah_dibalas' => true,
+                'diarsip' => false,
+                'catatan' => 'Sudah ditelepon, minta penawaran dikirim email.',
+                'ditangani_oleh' => 'Rina',
+                'menganggur' => false,
                 'dibuat_pada' => '2026-08-23T11:40:00+07:00',
             ],
         ],
@@ -3256,7 +3313,7 @@ test('baris yang belum dibaca dibedakan dari yang sudah', function () {
         ->toContain('Dibaca');
 });
 
-test('hanya pesan yang belum dibaca menawarkan tombol tandai dibaca', function () {
+test('hanya pesan yang belum dibalas menawarkan tombol tandainya', function () {
     Http::fake([
         '*/rujukan' => Http::response(['data' => ['keperluan_kontak' => ['open_trip' => 'Open Trip']]]),
         '*' => Http::response(balasanDaftarPesan()),
@@ -3266,10 +3323,23 @@ test('hanya pesan yang belum dibaca menawarkan tombol tandai dibaca', function (
         ->test(\App\Livewire\Pages\Admin\Orcha\Pesan\OrchaPesanList::class)
         ->html());
 
-    // Satu tombol untuk satu pesan yang belum dibaca — bukan dua.
-    expect(substr_count($isi, 'tandaiDibaca('))->toBe(1)
-        ->and($isi)->toContain('tandaiDibaca(91)')
-        ->and($isi)->not->toContain('tandaiDibaca(89)');
+    /*
+     | Tombol ketiga di baris menandai sudah DIBALAS, bukan sudah dibaca —
+     | berubah 31 Des 2026.
+     |
+     | "Tandai dibaca" per baris dilepas karena membuka pesannya sekarang
+     | menandainya sendiri, dan yang mau menandai tanpa membuka punya
+     | perbuatan massal di kepala daftar. Yang tersisa sebagai pekerjaan
+     | nyata sesudah menekan tombol WhatsApp di sebelahnya: mencatat bahwa
+     | balasannya sudah terkirim.
+     |
+     | Satu tombol untuk satu pesan yang belum dibalas — bukan dua, dan bukan
+     | nol.
+     */
+    expect(substr_count($isi, 'tandaiDibalas('))->toBe(1)
+        ->and($isi)->toContain('tandaiDibalas(91)')
+        ->and($isi)->not->toContain('tandaiDibalas(89)')
+        ->and($isi)->not->toContain('tandaiDibaca(');
 });
 
 test('tombol simpan dan batal armada seukuran tombol simpan paket wisata', function () {
@@ -3540,7 +3610,13 @@ test('lebar kolom kotak masuk persen semua, jumlahnya seratus', function () {
      */
     preg_match_all('/\.ps-tabel thead th:nth-child\(\d\) \{ width: ([^;]+); \}/', $isi, $cocok);
 
-    expect($cocok[1])->toHaveCount(6, 'keenam kolom harus dipatok lebarnya, tidak ada yang auto');
+    /*
+     | TUJUH sejak kolom centang ditambahkan 31 Des 2026. Angkanya dinaikkan
+     | di sini dengan sengaja: menyisipkan satu kolom sambil membiarkan enam
+     | persen yang lama berarti jumlahnya lewat 100 — dan dengan table-fixed,
+     | yang lewat itu dipotong dari kolom TERAKHIR, yaitu kolom Aksi.
+     */
+    expect($cocok[1])->toHaveCount(7, 'ketujuh kolom harus dipatok lebarnya, tidak ada yang auto');
 
     foreach ($cocok[1] as $lebar) {
         expect($lebar)->toEndWith('%', "lebar kolom '{$lebar}' bukan persen");

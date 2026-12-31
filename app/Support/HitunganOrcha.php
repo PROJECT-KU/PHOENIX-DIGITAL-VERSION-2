@@ -39,6 +39,27 @@ abstract class HitunganOrcha
      */
     abstract protected static function bawaan(): array;
 
+    /**
+     * Bentuk kosongnya, untuk yang tidak boleh menanyakannya ke Orcha.
+     *
+     * Admin tanpa izin Orcha tidak dibebani permintaan jaringan untuk penanda
+     * yang toh tidak akan dilihatnya — tetapi yang memanggilnya tetap butuh
+     * larik yang BENTUKNYA sama, kalau tidak ia harus memeriksa dua
+     * kemungkinan di tiap pemakaian.
+     *
+     * Ada supaya bentuk itu tidak diketik ulang di tempat pemanggilan. Sudah
+     * menggigit: lonceng menyalin bentuknya sendiri, lalu sebuah kunci baru
+     * ditambahkan di sini dan TIDAK di sana — dan halaman profil (yang tidak
+     * ada hubungannya dengan Orcha) jadi galat 500 bagi admin tanpa izin
+     * Orcha, dengan pesan "Undefined array key".
+     *
+     * @return array<string, int>
+     */
+    public static function kosong(): array
+    {
+        return static::bawaan();
+    }
+
     /** @return array<string, int> */
     public static function ambil(): array
     {

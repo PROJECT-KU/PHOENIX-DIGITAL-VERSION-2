@@ -21,17 +21,24 @@ class OrchaCalonPerhatian extends PerhatianBertab
 
         return [
             /*
-             | Pesan kontak dihitung dari yang BELUM DIBACA, bukan yang belum
-             | dibalas: balasannya dikirim lewat WhatsApp, di luar sistem,
-             | jadi Orcha tidak pernah tahu sebuah pesan sudah dijawab atau
-             | belum. Labelnya menyebutnya apa adanya supaya angkanya tidak
-             | dibaca sebagai janji yang tidak bisa ditepati.
+             | Dihitung dari yang BELUM DIBALAS — berubah 31 Des 2026.
+             |
+             | Sampai hari itu yang dihitung "belum dibaca", karena balasannya
+             | dikirim lewat WhatsApp dan Orcha tidak pernah tahu sebuah pesan
+             | sudah dijawab atau belum. Sekarang penandanya ada, dan yang
+             | dipakai yang benar-benar menyisakan pekerjaan: pesan yang dibuka
+             | pagi-pagi untuk dilihat isinya hilang dari hitungan lama tanpa
+             | pernah dibalas siapa pun.
+             |
+             | Pecahannya tetap menyebut yang belum DIBUKA, karena nada
+             | pekerjaannya berbeda: yang belum dibuka mungkin sudah terjawab
+             | sendiri, yang sudah dibuka dan didiamkan tidak.
              */
             'admin.orcha.pesan' => [
-                'jumlah' => $pesan['belum_dibaca'],
+                'jumlah' => $pesan['belum_dibalas'],
                 'judul' => self::rangkai([
                     [$pesan['baru'], 'pesan baru masuk'],
-                    [$pesan['lama'], 'belum dibaca lewat sehari'],
+                    [$pesan['lama'], 'belum dibuka lewat sehari'],
                 ]),
             ],
 

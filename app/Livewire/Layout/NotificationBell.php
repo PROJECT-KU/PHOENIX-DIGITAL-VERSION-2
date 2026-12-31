@@ -93,9 +93,15 @@ class NotificationBell extends Component
             ? \App\Support\OrchaPembatalanPerhatian::ambil()
             : ['diajukan' => 0, 'diproses' => 0, 'disetujui' => 0];
 
+        /* ::kosong(), bukan bentuk yang diketik ulang di sini.
+
+           Salinan tangan di tempat ini sudah menggigit: kunci baru
+           ditambahkan di OrchaPesanPerhatian dan TIDAK di sini, lalu halaman
+           profil — yang tidak ada hubungannya dengan Orcha — jadi galat 500
+           bagi admin tanpa izin Orcha. */
         $pesan = $punyaOrcha
             ? \App\Support\OrchaPesanPerhatian::ambil()
-            : ['belum_dibaca' => 0, 'baru' => 0, 'lama' => 0];
+            : \App\Support\OrchaPesanPerhatian::kosong();
 
         $trip = $punyaOrcha
             ? \App\Support\OrchaPendaftaranPerhatian::ambil()
@@ -195,19 +201,21 @@ class NotificationBell extends Component
             /*
              | Pesan kontak dihitung dari yang BELUM DIBACA, bukan yang belum
              | dibalas. Balasannya dikirim lewat WhatsApp, di luar sistem, jadi
-             | Orcha tidak pernah tahu sebuah pesan sudah dijawab atau belum —
-             | satu-satunya penutup yang tercatat adalah "sudah dibaca".
+             | Sejak 31 Des 2026 Orcha punya penanda "sudah dibalas"
+             | tersendiri, jadi dua hal yang dulu tertumpuk bisa dipisah:
+             | belum DIBUKA siapa pun, dan sudah dibuka tetapi belum DIJAWAB.
              |
-             | Kalimatnya menyebut itu apa adanya. Menulis "belum ditindak
-             | lanjuti" akan menjanjikan sesuatu yang tidak bisa ditepati
-             | angkanya: pesan yang sudah dibalas panjang lebar lewat WhatsApp
-             | tetap terhitung selama admin lupa menandainya dibaca.
+             | Keberatan lama ("kalimatnya jangan menjanjikan yang tidak bisa
+             | ditepati angkanya") tetap berlaku dengan isi yang berbeda:
+             | penanda dibalas dipasang TANGAN, jadi pesan yang sudah dijawab
+             | panjang lebar lewat WhatsApp tetap terhitung selama admin lupa
+             | menandainya. Kalimatnya menyebut penandanya, bukan jawabannya.
              */
             $pesan['baru'] > 0 ? [
                 'ikon' => 'bi-envelope-exclamation',
                 'judul' => $pesan['baru'].' pesan kontak baru masuk',
                 'isi' => 'Belum dibuka siapa pun. Yang bertanya sedang menunggu dibalas.',
-                'tautan' => route('admin.orcha.pesan').'?belumDibaca=1',
+                'tautan' => route('admin.orcha.pesan').'?tampil=belum_dibaca',
                 'aksi' => 'Buka kotak masuk',
             ] : null,
             // Yang menyakiti. Orang yang bertanya sudah menunggu semalaman
@@ -215,10 +223,27 @@ class NotificationBell extends Component
             // biasanya bukan pertanyaan lagi.
             $pesan['lama'] > 0 ? [
                 'ikon' => 'bi-hourglass-bottom',
-                'judul' => $pesan['lama'].' pesan belum dibaca lewat sehari',
+                'judul' => $pesan['lama'].' pesan belum dibuka lewat sehari',
                 'isi' => 'Masuk lebih dari 24 jam lalu dan belum dibuka sama sekali.',
-                'tautan' => route('admin.orcha.pesan').'?belumDibaca=1',
+                'tautan' => route('admin.orcha.pesan').'?tampil=belum_dibaca',
                 'aksi' => 'Baca sekarang',
+            ] : null,
+            /*
+             | Sudah dibuka, belum ditandai dibalas.
+             |
+             | Inilah yang dulu tidak terlihat di mana pun: begitu sebuah pesan
+             | dibuka, ia hilang dari seluruh penanda — padahal yang baru
+             | terjadi cuma seseorang membacanya. Angkanya dikurangi yang belum
+             | dibuka supaya dua butir di lonceng ini tidak menghitung pesan
+             | yang sama dua kali.
+             */
+            max(0, $pesan['belum_dibalas'] - $pesan['belum_dibaca']) > 0 ? [
+                'ikon' => 'bi-reply',
+                'judul' => ($pesan['belum_dibalas'] - $pesan['belum_dibaca'])
+                    .' pesan sudah dibuka tetapi belum dibalas',
+                'isi' => 'Sudah dibaca orang kantor, tetapi belum ada yang menandainya dibalas.',
+                'tautan' => route('admin.orcha.pesan').'?tampil=belum_dibalas',
+                'aksi' => 'Lihat yang menunggu',
             ] : null,
         ])->filter()->values();
 
@@ -226,13 +251,15 @@ class NotificationBell extends Component
             'items' => $user ? $this->bulanIni($user->notifications())->latest()->take(15)->get() : collect(),
             'unread' => $user ? $this->bulanIni($user->unreadNotifications())->count() : 0,
             'orcha' => $orcha,
-            // Yang belum dibaca dijumlahkan sekali lewat 'belum_dibaca', bukan
-            // baru + lama: keduanya pecahan dari angka yang sama, dan
-            // menjumlahkannya di sini membuat lencananya bisa meleset diam-diam
-            // bila suatu saat pemecahannya berubah.
+            // Pesan dijumlahkan sekali lewat 'belum_dibalas', bukan baru +
+            // lama + belum_dibaca: keempatnya pecahan dari himpunan yang
+            // bersarang — yang belum dibaca SELALU juga belum dibalas — dan
+            // menjumlahkannya di sini membuat satu pesan terhitung tiga kali.
+            // Yang dipakai yang terluar, karena itulah seluruh pekerjaan yang
+            // tersisa di kotak masuk.
             'orchaJumlah' => $bayar['jumlah'] + $sewa['baru'] + $sewa['telat'] + $sewa['denda']
                 + $batal['diajukan'] + $batal['diproses'] + $batal['disetujui']
-                + $pesan['belum_dibaca']
+                + $pesan['belum_dibalas']
                 + $trip['baru'] + $trip['dihubungi'] + $trip['telat_lunas'],
         ]);
     }

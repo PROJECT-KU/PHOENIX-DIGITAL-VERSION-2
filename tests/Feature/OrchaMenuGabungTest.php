@@ -67,7 +67,8 @@ beforeEach(function () {
             'diajukan' => 2, 'diproses' => 1, 'disetujui' => 0,
         ]]),
         '*/pesan/perhatian*' => Http::response(['data' => [
-            'belum_dibaca' => 5, 'baru' => 4, 'lama' => 1,
+            'belum_dibaca' => 5, 'belum_dibalas' => 7, 'arsip' => 2,
+            'baru' => 4, 'lama' => 1,
         ]]),
         '*/daftar-tunggu/perhatian*' => Http::response(['data' => [
             'perlu_dihubungi' => 3, 'menunggu' => 12, 'dikabari' => 40,
@@ -210,10 +211,20 @@ test('angka di menu sama dengan jumlah angka di tabnya', function () {
         ->toContain('2 diajukan')
         ->toContain('1 sedang diproses');
 
-    // 5 belum dibaca + 3 perlu dihubungi, dan peserta kuis tanpa hitungan.
-    expect(OrchaCalonPerhatian::jumlah())->toBe(8);
+    /*
+     | 7 belum DIBALAS + 3 perlu dihubungi, dan peserta kuis tanpa hitungan.
+     |
+     | Dulu 5 belum DIBACA. Berubah 31 Des 2026 bersama penanda "sudah
+     | dibalas" di Orcha: pesan yang dibuka pagi-pagi untuk dilihat isinya
+     | lalu didiamkan hilang dari hitungan yang lama, padahal justru itu
+     | pekerjaan yang tersisa. Angkanya memang jadi lebih besar daripada yang
+     | belum dibuka, dan itu benar — yang sudah dibuka tanpa dijawab ikut
+     | terhitung.
+     */
+    expect(OrchaCalonPerhatian::jumlah())->toBe(10);
     expect(OrchaCalonPerhatian::judul())
         ->toContain('4 pesan baru masuk')
+        ->toContain('1 belum dibuka lewat sehari')
         ->toContain('3 kursinya terbuka');
 
     // Totalnya tidak dihitung ulang di bilah samping: ia memanggil kelas yang

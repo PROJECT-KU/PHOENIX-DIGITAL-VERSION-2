@@ -8749,3 +8749,73 @@ Tangkapan baru `pesan-rinci` (belum dibaca, empat tombol, riwayat penuh) dan
 berdampingan) di `PratinjauPesanRinciTest`. Tujuh angka **nol** di 390/768/1280
 untuk keduanya, tanpa `TIDAK SAH`; empat PNG dibuka dan dilihat. Tombol terukur
 206px seragam di 1280 dan dua-dua di 390, `potong: []`.
+
+---
+
+## Pesan Kontak — kotak masuknya (31 Des 2026)
+
+Lanjutan dari halaman detail. Yang dikerjakan di putaran ini SEMUANYA sisi
+daftar, memakai penanda tindak lanjut yang baru ada di Orcha hari itu.
+
+### Yang jadi
+
+- **Penyaring tampilan jadi empat**: Semua / Belum dibaca / Belum dibalas /
+  Arsip, masing-masing berangka dari `meta` Orcha. Alamat lama
+  `?belumDibaca=1` tetap mendarat di saringan yang benar (`mount()`), supaya
+  tautan yang sudah tersebar di notifikasi lama tidak jadi halaman kosong.
+- **Perbuatan massal**: centang per baris + centang-semua-yang-tampil, lalu
+  Tandai dibaca / Jadikan belum dibaca / Arsipkan (atau Pulihkan di tab
+  arsip), lewat `POST /pesan/massal`. Centang-semua sengaja hanya memilih yang
+  SEDANG tampil — satu tekanan yang memilih 300 pesan tak terlihat adalah
+  pilihan yang tidak bisa diperiksa sebelum bertindak.
+- **Angka per keperluan menempel pada labelnya** di daftar pilihan
+  ("Tanya Open Trip (6)"), dihitung hanya dari yang belum dibalas dan belum
+  diarsip. Keperluan tanpa antrean tidak berangka — bukan "(0)".
+- **Kata yang dicari disorot** di nama dan cuplikan. `e()` DULU, sorot
+  belakangan: isinya ditulis orang luar lewat formulir kontak.
+- Keadaan tiap baris memuat dibalas / umur pesan yang belum dijawab /
+  pemegangnya, dan catatan tindak lanjut ikut terbaca tanpa membuka pesannya.
+- Lonceng dan bilah samping ikut berpindah ke "belum dibalas": pesan yang
+  dibuka pagi-pagi untuk dilihat isinya lalu didiamkan dulu HILANG dari
+  hitungan yang lama, padahal justru itu pekerjaan yang tersisa.
+
+### Dua cacat yang ditemukan potret, bukan alat ukur
+
+Ketujuh angka melaporkan **BERSIH** untuk keduanya:
+
+1. `index.blade.php` — penyaring tampilan berbagi baris bertiga kebagian
+   219px, dan keempat tombolnya tergambar "S.", "B..", "B.." di layar 1280.
+   Angkanya terbaca, kata yang menerangkannya tidak. Sekarang ia memakai satu
+   baris penuh untuk dirinya sendiri, dan membungkus — tidak memeras — di
+   lebar ponsel.
+2. `index.blade.php` — lencana "Sewa Kendaraan" (118px) di kolom Keperluan
+   116px menindih kolom Isi Pesan di sebelahnya. Perpotongan kotak tidak
+   menangkapnya karena keduanya sel yang BERSEBELAHAN. Kolomnya 16% sekarang,
+   dan lencananya membungkus.
+
+Satu lagi yang lebih kecil: nama pemegang dipotong di PHP pada 14 huruf, jadi
+"Rina Puspitasari" tergambar terpotong DI MANA PUN — termasuk di lebar ponsel,
+tempat barisnya jadi kartu dan namanya sebenarnya muat utuh. Sekarang yang
+memotongnya lebar kolom.
+
+### Yang diukur
+
+Tangkapan baru `pesan-kotak` (tab Semua, kata pencarian terpasang, tiga baris
+yang keadaannya sengaja berbeda-beda) dan `pesan-kotak-arsip` di
+`PratinjauPesanKotakTest`. Tujuh angka **nol** di 390/768/1280 untuk yang
+pertama dan 390/1280 untuk yang kedua, tanpa `TIDAK SAH`; PNG-nya dibuka dan
+dilihat — dua cacat di atas dari situ.
+
+### Yang SENGAJA tidak dibangun
+
+- **Ekspor CSV pesan** dan **"jadikan pesan ini entri Daftar Tunggu / draf
+  pesanan"**: keduanya butuh titik akhir Orcha yang belum ada. Menambalnya
+  dari sisi lemon berarti lemon menulis langsung ke tabel Orcha.
+- **Bilah perbuatan massal belum pernah diukur di peramban.** Ia baru
+  tergambar sesudah ada baris yang dicentang, dan centangan itu tidak bisa
+  dipasang lewat satu GET — tangkapannya dibuat dengan GET supaya aset dan
+  tata letak layoutnya ikut. Bentuknya dijaga `OrchaPesanKotakTest`;
+  geometrinya belum.
+- **Tombol Pulihkan per baris di tab arsip**: pemulihannya lewat perbuatan
+  massal atau halaman detail. Baris arsip sudah punya dua tombol, dan yang
+  ketiga di sana dipakai sangat jarang.
