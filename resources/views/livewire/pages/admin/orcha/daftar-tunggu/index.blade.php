@@ -930,12 +930,28 @@ Daftar Tunggu || lemon
         }
         .dt-saring > .dsb-medan { flex: 1 1 100%; min-width: 0; }
 
-        /* Kotak cari dua kali lebih lebar daripada kotak pilih: yang diketik
-           di sana nama orang atau sepenggal nomor, bukan pilihan dari
-           daftar. */
+        /* DUA baris, bukan tiga.
+           Kotak cari sebaris penuh — yang diketik di sana nama orang atau
+           sepenggal nomor, dan kotak sempit memotong keduanya di tengah.
+           Pil saringan dan kotak trip BERBAGI baris kedua: dipasang
+           bertumpuk, pil yang cuma dua butir meninggalkan lubang selebar
+           separuh kartu di sebelah kanannya, dan kotak trip turun sendirian
+           ke baris ketiga. Terpotret 31 Des 2026 — lubangnya tidak tersentuh
+           ketujuh angka karena tidak ada apa pun di sana untuk ditimpa. */
         @container saring-tunggu (min-width: 34rem) {
-            .dt-saring > .dsb-medan { flex: 1 1 12rem; }
-            .dt-saring > .dsb-medan:first-child { flex: 2 1 18rem; }
+            .dt-saring > .dsb-medan { flex: 1 1 14rem; }
+            .dt-saring > .dsb-medan:first-child { flex: 1 1 100%; }
+            .dt-saring > .dt-medan-pil { flex: 2 1 20rem; }
+
+            /* Pilnya MELEBAR mengisi jatahnya. Hanya aman karena jumlahnya
+               dua: tujuh pil yang dibagi rata menyisakan ±50px masing-masing
+               dan angka di sebelah namanya hilang — padahal angka itu isi
+               utamanya. */
+            /* Di kartu lebar keduanya dibuat SAMA lebar, bukan sekadar
+               mengisi: dua pil yang lebarnya berbeda-beda membuat tepi
+               kanannya bergerak tiap kali angkanya berubah dari 9 ke 10. */
+            .dt-pil-btn { flex: 1 1 0; justify-content: center; min-width: 0; }
+            .dt-pil-btn > span { overflow: hidden; text-overflow: ellipsis; }
         }
 
         /* ===== Dua pekerjaan manusia di kartu pembuka ===== */
@@ -1047,6 +1063,32 @@ Daftar Tunggu || lemon
            yang justru isi utamanya, hilang lebih dulu. */
         .dt-pil { display: flex; flex-wrap: wrap; gap: 8px; }
 
+        /* Pilnya MENGISI baris yang ditempatinya, juga saat membungkus.
+           Di 390px keduanya berjumlah 326px pada kartu 326px — pas tidak
+           muat, jadi yang kedua turun dan meninggalkan lubang selebar
+           separuh kartu di sebelah yang pertama.
+
+           flex: 1 0 auto, BUKAN flex-1 (1 1 0). Yang kedua memangkas lebar
+           dasarnya jadi nol: tujuh pil dibagi 390px menyisakan ±50px
+           masing-masing dan ANGKA di sebelah namanya hilang — padahal angka
+           itu isi utamanya. Yang dipakai di sini cuma TUMBUH, tidak pernah
+           menyusut di bawah isinya. */
+        .dt-pil-btn { flex: 1 0 auto; }
+
+        /* Pil selebar kartu: angkanya ke tepi kanan, seperti baris daftar.
+           Dibiarkan menempel pada namanya, sisa lebarnya menganggur di
+           belakang angka dan pilnya terbaca seperti tombol yang kebetulan
+           kepanjangan.
+
+           Dibatasi @container max-width, BUKAN ditimpa aturan di blok lebar.
+           Blok lebarnya ditulis lebih AWAL di lembar ini (di bagian
+           Saringan), jadi aturan tak bersyarat di sini menang di semua
+           lebar — angkanya tetap terlempar ke tepi kanan pil 143px dan
+           terbaca sebagai milik kotak di sebelahnya. Terpotret sekali. */
+        @container saring-tunggu (max-width: 33.99rem) {
+            .dt-pil-btn > small { margin-left: auto; }
+        }
+
         .dt-pil-btn {
             display: inline-flex; align-items: center; gap: 7px;
             min-height: 40px; padding: 0 13px;
@@ -1072,9 +1114,6 @@ Daftar Tunggu || lemon
         .dt-pil-btn.is-awas.aktif { border-color: #b91c1c; background: #b91c1c; }
         .dt-pil-btn.is-awas:not(.aktif) > i.bi { color: #b91c1c; }
 
-        /* Pilnya sebaris penuh: ia menentukan APA yang tampil, dan kendali
-           seperti itu tidak dibagi sebaris dengan kotak pilih. */
-        .dt-saring > .dt-medan-pil { flex: 1 1 100% !important; }
 
         /* ===== Borang tambah =====
            DUA kolom tepat di ≥768px, bukan "sebanyak yang muat".
