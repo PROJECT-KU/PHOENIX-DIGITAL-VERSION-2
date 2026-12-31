@@ -265,7 +265,22 @@ class OrchaPenandaDaftarTungguTest extends TestCase
         $this->assertStringContainsString('partials.cari', $layar,
             'Kotak cari tidak memakai partial bersama.');
 
-        $this->assertStringNotContainsString('bi-search', $layar,
+        /*
+         | Pil keterangan .ob-ket DIKECUALIKAN sebelum diperiksa.
+         |
+         | Yang dilarang di sini ikon kaca pembesar yang DITEMPELKAN pada
+         | kotak isian — itulah yang menindih tulisan petunjuknya. Keterangan
+         | yang kebetulan berbunyi "ikut tercari di kotak pencarian di atas"
+         | juga memakai ikon yang sama, dan tidak menempel pada apa pun.
+         |
+         | Pencocokan apa adanya menandainya sebagai pelanggaran, dan sudah
+         | sekali: penyunting catatan ditolak karena satu ikon di dalam pil
+         | keterangan. Penjaga yang merah untuk hal yang benar mengajari orang
+         | mengubah hal yang benar.
+         */
+        $tanpaPil = preg_replace('/<div class="ob-ket">.*?<\/div>/s', '', $layar);
+
+        $this->assertStringNotContainsString('bi-search', $tanpaPil,
             'Ikon cari dipasang sendiri; ia akan menindih tulisan petunjuknya.');
     }
 

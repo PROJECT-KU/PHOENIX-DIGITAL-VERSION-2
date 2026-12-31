@@ -8928,3 +8928,76 @@ tidak bisa dijadikan tab seperti di Pesan Kontak: titik akhir
 Menyaringnya di sisi lemon berarti menyaring satu halaman saja, dan daftar
 berhalaman yang disaring separuh berbohong tentang jumlahnya. Butuh satu
 saringan baru di Orcha lebih dulu.
+
+> **SUDAH DIKERJAKAN 31 Des 2026** — saringannya dibuat di Orcha
+> (`?perlu_dihubungi=1`, `scopePerluDihubungi`), dan pilnya sekarang bisa
+> ditekan. Lihat bagian di bawah.
+
+## Daftar Tunggu: lima lubang ditutup (31 Des 2026)
+
+Permintaan pemilik proyek sesudah telaah "apa yang kurang dari fitur daftar
+tunggu, dan desainnya kurang bagaimana": **"kerjakan semua nya"**.
+
+### Yang diperbaiki di Orcha
+
+1. **Emailnya tidak pernah diminta.** Kolomnya sudah ada, pelepas kursi sudah
+   menyiapkan suratnya, dan layar lemon sudah berkata "mereka dikabari
+   otomatis" — yang tidak ada cuma alamatnya, jadi NOL surat pernah terkirim.
+   Borang publik sekarang memintanya (opsional) dan kedua janji "lewat
+   WhatsApp" diganti kalimat yang benar.
+2. **Tanggal yang ditunggu tidak pernah ditanyakan**, jadi paket bertanggal
+   enam mengabari orang yang cuma bisa Februari untuk kursi Januari.
+   `DaftarTunggu::untukRombongan` menyaringnya; "tanggal mana saja" tetap ikut.
+3. **Jalur manual tidak memeriksa apa pun yang diperiksa jalur otomatis** —
+   rombongan yang sudah berangkat, yang sudah ditutup, dan yang sisanya dua
+   untuk rombongan enam orang. Ketiganya 422 dengan kalimat yang menyebut
+   angkanya.
+4. **Menahan kursi ikut menandai "sudah dihubungi"**, sehingga yang belum
+   sempat menelepon melihat barisnya hijau dan penanda di menu ikut turun.
+   Sekarang `dihubungi()` saja yang memasangnya.
+5. **Orang yang sudah mendaftar tetap duduk di antrean.**
+   `KeluarkanDariDaftarTunggu` mengeluarkannya saat pendaftaran dibuat.
+
+Ditambah: `POST /daftar-tunggu` (jalan masuk manual), `PATCH .../catatan`,
+`?perlu_dihubungi=1`, `antrean_ke`/`antrean_dari`/`paket_uuid` di muatan, dan
+`orcha:bersihkan-antrean` harian.
+
+### Yang diperbaiki di lemon
+
+Kalimat pembuka yang jujur · pil saringan "Perlu dihubungi" yang bisa ditekan ·
+tanggal yang diminta peminatnya di kolom Trip · catatan di baris + penyunting
+baris-tambahan · tombol "Daftarkan" yang menyerahkan isiannya lewat SIMPANAN
+(bukan alamat — nama & nomor di query string masuk log peladen) · borang
+"Tambah ke antrean" · nomor antrean per trip · label pada tombol aksi di
+≤991,98px · tanggal mutlak di sebelah "6 hari yang lalu" · jumlah peserta jadi
+keping tersendiri.
+
+### Tiga cacat di kode baru, ditangkap sebelum terbit
+
+- `exists:tbl_paket_wisata` — tabel yang tidak pernah ada. Ditangkap uji Orcha.
+- `simpanCatatan()` membaca `$catatTeks` SESUDAH `tutupCatatan()`
+  mengosongkannya: setiap penyimpanan justru MENGHAPUS catatannya, tanpa satu
+  pun galat. Ditangkap uji lemon.
+- `<textarea wire:model>` tanpa isi di dalam elemennya: membuka catatan yang
+  sudah ada memajang kotak kosong, dan menekan simpan di situ menghapusnya.
+  **Ketujuh angka melaporkan BERSIH** — terlihat hanya dari PNG-nya.
+
+### Yang diukur
+
+`daftar-tunggu` 390/768/1280, `daftar-tunggu-borang` (borang tambah + penyunting
+catatan TERBUKA) 390/1280, `daftar-tunggu-sepi` 1280 — tujuh angka **nol**,
+tanpa `TIDAK SAH`. PNG-nya dibuka: menemukan tombol "Keluarkan" terpangkas
+pembungkus tabel di 1280 (lima tombol 36px butuh 212px, kolomnya 193px), yang
+ketujuh angka tidak lihat karena yang menggulung pembungkusnya. Kolom Aksi
+dilebarkan ke 25% dan tombolnya dibuat membungkus.
+
+### Yang SENGAJA tidak dibangun sekarang
+
+**Perbuatan massal** (centang beberapa baris lalu keluarkan / tandai dihubungi
+sekaligus). Butuh titik akhir massal di Orcha yang belum ada — mengulang
+permintaan satu per satu dari lemon berarti N permintaan untuk satu tekanan,
+dan setengah yang gagal di tengah meninggalkan keadaan yang tidak bisa
+dijelaskan ke admin. Lagi pula pita perbuatan massal di layar Pesan Kontak
+SAMPAI SEKARANG belum pernah terukur di peramban (ia cuma terbit sesudah ada
+baris yang dicentang, dan GET tidak bisa mencentangnya) — membangun yang kedua
+sebelum yang pertama terukur berarti menyalin bentuk yang belum terbukti.

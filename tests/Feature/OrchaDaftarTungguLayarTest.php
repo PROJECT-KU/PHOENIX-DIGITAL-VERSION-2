@@ -38,6 +38,12 @@ function dtlBaris(array $ganti = []): array
         'ditawarkan_pada' => null,
         'ditahan_sampai' => null,
         'keadaan_tawaran' => 'belum',
+        'catatan' => null,
+        'keberangkatan_diminati_id' => null,
+        'diminati' => null,
+        'paket_uuid' => 'uuid-bromo',
+        'antrean_ke' => 3,
+        'antrean_dari' => 12,
     ], $ganti);
 }
 
@@ -153,10 +159,36 @@ test('lebar kolom tabelnya berjumlah 100 persen', function () {
      */
     $html = dtlUji()->html();
 
-    preg_match_all('/\.dt-tabel thead th:nth-child\(\d\) \{ width: (\d+)%/', $html, $cocok);
+    /*
+     | Dibaca PER BLOK media, dan yang dijumlah hanya kolom yang BLOK ITU
+     | sebutkan.
+     |
+     | Sejak 768–991px punya lebarnya sendiri, menjumlah semua angka width di
+     | berkas ini menghasilkan 130 — bukan karena ada yang salah, melainkan
+     | karena di pita itu dua kolom (.k-sedang dan .k-lebar) memang TIDAK
+     | tergambar dan lebarnya tidak ikut dihitung peramban. Blok yang menambal
+     | sebagian kolom karena itu dijumlah sendiri, dan jumlahnya juga 100.
+     */
+    preg_match_all('/@media[^{]+\{(?:[^{}]|\{[^{}]*\})*\}/', $html, $blok);
 
-    expect($cocok[1])->toHaveCount(5);
-    expect(array_sum(array_map('intval', $cocok[1])))->toBe(100);
+    $diukur = 0;
+
+    foreach ($blok[0] as $satu) {
+        if (! str_contains($satu, '.dt-tabel thead th:nth-child')) {
+            continue;
+        }
+
+        preg_match_all('/\.dt-tabel thead th:nth-child\(\d\) \{ width: (\d+)%/', $satu, $cocok);
+
+        expect(count($cocok[1]))->toBeGreaterThanOrEqual(3);
+        expect(array_sum(array_map('intval', $cocok[1])))->toBe(100);
+
+        $diukur++;
+    }
+
+    // Penjaga yang lolos hampa: tanpa ini ia tetap hijau pada berkas yang
+    // kehilangan SELURUH lebar kolomnya.
+    expect($diukur)->toBeGreaterThanOrEqual(2);
 });
 
 test('baris yang perlu ditelepon ditandai barisnya, bukan cuma lencananya', function () {
@@ -280,4 +312,292 @@ test('lencana kabar boleh membungkus, supaya tidak menindih kolom di sebelahnya'
     // bersyarat yang menempel pada kata sebelumnya — jebakan yang membuat
     // SELURUH berkas gagal dikompilasi, dan sudah menggigit dua kali.
     expect($html)->toContain('Kursi 20–22 Jan 2027 ditahan sampai 31 Des, 18:00');
+});
+
+/*
+ |==============================================================================
+ | Yang ditambahkan 31 Des 2026 sesudah telaah "apa yang kurang"
+ |==============================================================================
+ |
+ | Tujuh kekurangan dikerjakan sekaligus. Tiap uji di bawah menjaga satu
+ | di antaranya, dan masing-masing menyebut apa yang terjadi sebelumnya.
+ */
+
+test('kalimat pembukanya tidak lagi menjanjikan email untuk semua orang', function () {
+    /*
+     | Judulnya dulu "Mereka dikabari otomatis", dan itu TIDAK BENAR.
+     |
+     | Sampai hari ini borang antrean di situs tidak pernah menanyakan email,
+     | jadi seluruh antrean tidak punya alamat dan nol surat pernah terkirim —
+     | sementara layar ini mengatakan mereka sudah dikabari. Admin yang
+     | memercayainya tidak menelepon siapa pun, tepat untuk orang-orang yang
+     | hanya bisa dijangkau lewat telepon.
+     */
+    $html = dtlUji()->html();
+
+    expect($html)->not->toContain('<h2 class="dsb-kartu-judul">Mereka dikabari otomatis</h2>');
+    $this->assertStringContainsString('Yang punya email dikabari otomatis', $html);
+    $this->assertStringContainsString('Yang tidak mencantumkan email hanya ditandai di sini', $html);
+});
+
+test('saringan perlu dihubungi dikirim ke Orcha, bukan disaring sehalaman', function () {
+    /*
+     | Angkanya sudah lama tampil di dua tempat tanpa pernah mengantar ke
+     | pekerjaannya. Menyaringnya di sisi lemon tidak bisa: daftarnya
+     | berhalaman, jadi "3 dari 7" akan tampil seolah itu seluruhnya.
+     */
+    $uji = dtlUji();
+
+    $uji->call('saringPerlu', true)
+        ->assertSet('perluSaja', true)
+        ->assertSet('halaman', 1);
+
+    Http::assertSent(fn ($r) => str_contains($r->url(), '/daftar-tunggu')
+        && str_contains($r->url(), 'perlu_dihubungi=1'));
+
+    // Dan ia terhitung sebagai saringan: keadaan kosong yang berbunyi "belum
+    // ada yang menunggu" di layar yang SEDANG disaring menyuruh admin pergi,
+    // padahal yang benar menyuruhnya melebarkan saringan.
+    expect($uji->instance()->adaSaringan())->toBeTrue();
+
+    $uji->call('bersihkanSaringan')->assertSet('perluSaja', false);
+});
+
+test('pil saringan membawa angkanya dan bisa ditekan', function () {
+    $x = dtlXpath(dtlUji(null, ['total' => 20, 'perlu_dihubungi' => 7])->html());
+
+    $pil = $x->query('//button[contains(concat(" ", normalize-space(@class), " "), " dt-pil-btn ")]');
+
+    expect($pil->length)->toBe(2);
+    expect($pil->item(0)->textContent)->toContain('Semua')->toContain('20');
+    expect($pil->item(1)->textContent)->toContain('Perlu dihubungi')->toContain('7');
+
+    // Angka pada pil AKTIF wajib kontras — putih tembus pandang di atas warna
+    // pekat menghilang, dan angka itulah isi utamanya.
+    $this->assertStringContainsString('.dt-pil-btn.aktif > small { background: rgba(255, 255, 255, .22); color: #fff; }',
+        dtlUji()->html());
+});
+
+test('tanggal yang diminta peminatnya ikut tampil', function () {
+    /*
+     | Sejak kabar kursi terbuka disaring memakainya, inilah yang menentukan
+     | apakah orang ini ikut dikabari saat satu rombongan kehilangan kursinya.
+     | Tanpa ditampilkan, admin menahan kursi tanggal yang justru sudah ia
+     | tolak lewat borang.
+     */
+    $html = dtlUji([dtlBaris(['diminati' => '14–16 Feb 2027'])])->html();
+    $this->assertStringContainsString('14–16 Feb 2027', $html);
+
+    // Yang tidak menyebut tanggal berbunyi "Tanggal mana saja", bukan "—":
+    // tanda pisah di sini terbaca "datanya hilang", padahal itu jawaban yang
+    // sah dan menentukan — ia ikut dikabari untuk tanggal mana pun.
+    $sepi = dtlXpath(dtlUji([dtlBaris(['diminati' => null])])->html());
+    $diminati = $sepi->query('//*[contains(concat(" ", normalize-space(@class), " "), " dt-diminati ")]');
+
+    expect($diminati->length)->toBe(1);
+    expect(trim($diminati->item(0)->textContent))->toContain('Tanggal mana saja');
+});
+
+test('catatan tampil di barisnya dan bisa disunting tanpa lembar melayang', function () {
+    /*
+     | Catatan yang harus dibuka dulu untuk dibaca adalah catatan yang tidak
+     | dibaca: yang menelepon dua puluh orang tidak membuka dua puluh panel
+     | lebih dulu. Jadi isinya tampil di barisnya.
+     |
+     | Penyuntingnya BARIS TAMBAHAN, bukan popover: lembar popover tertutup
+     | sendiri setiap kali Livewire menggambar ulang, dan yang mengetik kalimat
+     | panjang kehilangannya di tengah jalan.
+     */
+    $catatan = 'Minta dikabari Februari saja, rombongan kantor.';
+
+    $uji = dtlUji([dtlBaris(['catatan' => $catatan])]);
+    $this->assertStringContainsString($catatan, $uji->html());
+
+    $uji->call('bukaCatatan', 51, $catatan)
+        ->assertSet('catatId', 51)
+        ->assertSet('catatTeks', $catatan);
+
+    $x = dtlXpath($uji->html());
+    expect($x->query('//tr[contains(@class, "dt-baris-catat")]')->length)->toBe(1);
+
+    /*
+     | Isinya harus ADA DI DALAM elemennya.
+     |
+     | wire:model tanpa .live tidak mengisi textarea dari sisi klien: yang
+     | tergambar isi elemennya, dan elemen kosong tetap kosong walau
+     | propertinya berisi. Membuka catatan yang SUDAH ADA memajang kotak
+     | kosong, dan menekan simpan di situ menghapus catatannya — tanpa satu
+     | pun galat. Terlihat pertama kali dari PNG, bukan dari ketujuh angka.
+     */
+    $kotak = $x->query('//textarea[@id="dt-catat-51"]');
+    expect($kotak->length)->toBe(1);
+    expect(trim($kotak->item(0)->textContent))->toBe($catatan);
+
+    $uji->set('catatTeks', 'Nomornya ganti ke 0813.')->call('simpanCatatan')
+        ->assertSet('catatId', null);
+
+    Http::assertSent(fn ($r) => str_contains($r->url(), '/daftar-tunggu/51/catatan')
+        && $r->method() === 'PATCH'
+        && ($r->data()['catatan'] ?? null) === 'Nomornya ganti ke 0813.');
+});
+
+test('nomor antrean dan jumlah peserta tampil sebagai keping tersendiri', function () {
+    /*
+     | "Saya nomor berapa" adalah pertanyaan pertama orang yang menelepon, dan
+     | sebelum ini tidak ada jawabannya di layar mana pun.
+     |
+     | Jumlah pesertanya dulu ditulis sebagai ekor nomor telepon sesudah titik
+     | tengah — angka yang dibandingkan dengan "sisa 2" pada setiap penahanan
+     | kursi, terbaca paling belakangan.
+     */
+    $x = dtlXpath(dtlUji([dtlBaris(['antrean_ke' => 3, 'antrean_dari' => 12])])->html());
+
+    $urut = $x->query('//*[contains(concat(" ", normalize-space(@class), " "), " dt-urut ")]');
+    expect($urut->length)->toBe(1);
+    expect(trim($urut->item(0)->textContent))->toBe('3');
+    expect($urut->item(0)->getAttribute('title'))->toContain('ke-3 dari 12');
+
+    $orang = $x->query('//*[contains(concat(" ", normalize-space(@class), " "), " dt-orang ")]');
+    expect($orang->length)->toBe(1);
+    expect(trim($orang->item(0)->textContent))->toBe('4 orang');
+});
+
+test('lamanya menunggu disertai tanggal mutlaknya', function () {
+    /*
+     | "6 hari yang lalu" tidak bisa dibacakan di telepon dan tidak bisa
+     | dicocokkan dengan catatan siapa pun — yang ditanyakan orang yang
+     | menelepon justru "sejak kapan", dan admin menjawabnya dengan menghitung
+     | mundur di kepalanya.
+     */
+    $x = dtlXpath(dtlUji([dtlBaris(['menunggu_sejak' => '2026-12-20T09:00:00+07:00'])])->html());
+
+    $tgl = $x->query('//*[contains(concat(" ", normalize-space(@class), " "), " dt-tanggal ")]');
+
+    expect($tgl->length)->toBe(1);
+    expect(trim($tgl->item(0)->textContent))->toBe('20 Des 2026');
+});
+
+test('tombol aksi punya label, bukan hanya title yang menunggu disorot', function () {
+    /*
+     | Ikon tanpa label cuma bisa dibaca dari title, dan title muncul saat
+     | DISOROT — hover yang tidak ada di tablet maupun ponsel, tepat di tempat
+     | salah-tekan paling mungkin. Lencana bookmark tidak mengatakan "tahan
+     | kursi" kepada siapa pun yang belum pernah diberitahu.
+     */
+    $html = dtlUji()->html();
+    $x = dtlXpath($html);
+
+    $label = [];
+
+    foreach ($x->query('//*[contains(concat(" ", normalize-space(@class), " "), " dt-btn-teks ")]') as $el) {
+        $label[] = trim($el->textContent);
+    }
+
+    expect($label)->toContain('Tahan kursi')
+        ->toContain('WhatsApp')
+        ->toContain('Catatan')
+        ->toContain('Daftarkan')
+        ->toContain('Keluarkan');
+
+    // Dan labelnya BENAR-BENAR tergambar di bawah 992px. Tanpa aturan ini ia
+    // cuma kelas yang tidak pernah terlihat di mana pun — penjaga yang lolos
+    // hampa sambil tetap hijau.
+    $this->assertStringContainsString('.dt-btn-teks { display: none; }', $html);
+    $this->assertStringContainsString('@media (max-width: 991.98px) {', $html);
+    $this->assertStringContainsString('.dt-tabel .dt-btn-teks {', $html);
+});
+
+test('tombol daftarkan menitipkan isiannya lewat simpanan, bukan lewat alamat', function () {
+    /*
+     | Nama dan nomor WhatsApp di query string ikut tercatat di log peladen,
+     | dan data pelanggan tidak boleh masuk log.
+     */
+    $uji = dtlUji([dtlBaris(['keberangkatan_id' => 301])]);
+
+    $uji->call('daftarkanOrang', 51)
+        ->assertRedirect(route('admin.orcha.pendaftaran.daftarkan', ['antrean' => 51]));
+
+    $titipan = cache()->get(OrchaDaftarTungguList::kunciSerahTerima(51));
+
+    expect($titipan['nama'])->toBe('Bu Yanti Kusumawardani');
+    expect($titipan['whatsapp'])->toBe('081233344455');
+    expect($titipan['jumlah_peserta'])->toBe(4);
+    expect($titipan['paket_id'])->toBe(7);
+    expect($titipan['keberangkatan_id'])->toBe(301);
+});
+
+test('tombol daftarkan memakai tanggal yang DIMINTA kalau kursinya belum ditahan', function () {
+    // Rombongan yang kursinya sedang ditahan lebih dulu; kalau belum ditahan,
+    // tanggal yang ia minta sendiri. Tanpa cabang kedua, borangnya terbuka
+    // dengan kotak tanggal kosong untuk orang yang sudah menyebutkan
+    // tanggalnya di borang publik.
+    dtlUji([dtlBaris(['keberangkatan_id' => null, 'keberangkatan_diminati_id' => 302])])
+        ->call('daftarkanOrang', 51);
+
+    expect(cache()->get(OrchaDaftarTungguList::kunciSerahTerima(51))['keberangkatan_id'])->toBe(302);
+});
+
+test('borang tambah antrean mengirim seluruh isiannya ke Orcha', function () {
+    /*
+     | Borang publiknya hanya terbuka pada paket yang kuotanya habis, dan hanya
+     | bisa dipakai orang yang membuka halamannya sendiri. Yang MENELEPON
+     | kantor — sebagian besar peminat — tidak punya jalan masuk sama sekali,
+     | jadi antrean yang dipakai memutuskan "layakkah dibuka keberangkatan
+     | tambahan" cuma memuat sebagian dari permintaan yang tertahan.
+     */
+    $uji = dtlUji();
+
+    $uji->assertDontSee('Masukkan ke antrean')
+        ->call('bukaBorangTambah')
+        ->assertSet('borangTambah', true)
+        ->assertSee('Masukkan ke antrean');
+
+    $uji->set('tNama', 'Pak Bambang Sutejo')
+        ->set('tWa', '0812-7777-8888')
+        ->set('tEmail', 'bambang@contoh.test')
+        ->set('tJumlah', 6)
+        ->set('tPaket', '7')
+        ->set('tTanggal', '302')
+        ->set('tCatatan', 'Menelepon kantor.')
+        ->call('simpanAntreBaru')
+        ->assertHasNoErrors()
+        ->assertSet('borangTambah', false);
+
+    Http::assertSent(function ($r) {
+        if ($r->method() !== 'POST' || ! str_ends_with($r->url(), '/daftar-tunggu')) {
+            return false;
+        }
+
+        return $r->data()['nama'] === 'Pak Bambang Sutejo'
+            && $r->data()['whatsapp'] === '0812-7777-8888'
+            && $r->data()['email'] === 'bambang@contoh.test'
+            && $r->data()['jumlah_peserta'] === 6
+            && $r->data()['travel_package_id'] === 7
+            && $r->data()['keberangkatan_diminati_id'] === 302;
+    });
+});
+
+test('borang tambah menolak isian yang tidak masuk akal sebelum menembak Orcha', function () {
+    /*
+     | Jumlah peserta nol atau nama satu huruf ditolak Orcha juga — tetapi
+     | ditolak DI SINI berarti admin melihat medan mana yang salah, bukan satu
+     | pita merah di atas borang yang tidak menunjuk ke mana pun.
+     */
+    $uji = dtlUji()->call('bukaBorangTambah');
+
+    $uji->set('tNama', 'Bu')->set('tWa', '')->set('tJumlah', 0)->set('tPaket', '')
+        ->call('simpanAntreBaru')
+        ->assertHasErrors(['tNama', 'tWa', 'tJumlah', 'tPaket']);
+
+    Http::assertNotSent(fn ($r) => $r->method() === 'POST' && str_ends_with($r->url(), '/daftar-tunggu'));
+});
+
+test('mengganti trip mengosongkan tanggal yang sudah terpilih', function () {
+    // Tanggalnya milik trip yang lama; dibiarkan, Orcha menolak dengan
+    // "Tanggal itu bukan milik trip yang dipilih" — penolakan untuk sesuatu
+    // yang tidak pernah dipilih admin, dan itu terbaca sebagai galat sistem.
+    dtlUji()->call('bukaBorangTambah')
+        ->set('tTanggal', '301')
+        ->set('tPaket', '9')
+        ->assertSet('tTanggal', '');
 });

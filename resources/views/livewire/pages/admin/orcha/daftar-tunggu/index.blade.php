@@ -75,11 +75,24 @@ Daftar Tunggu || lemon
                             <i class="bi bi-broadcast"></i>
                         </span>
                         <div>
-                            <h2 class="dsb-kartu-judul">Mereka dikabari otomatis</h2>
+                            <h2 class="dsb-kartu-judul">Yang punya email dikabari otomatis</h2>
+                            {{-- Judulnya dulu "Mereka dikabari otomatis", dan itu tidak benar.
+
+                                 Sampai 31 Des 2026 borang antrean di situs TIDAK PERNAH
+                                 menanyakan email, jadi seluruh antrean tidak punya alamat
+                                 dan nol surat pernah terkirim — sementara layar ini
+                                 mengatakan mereka sudah dikabari. Admin yang
+                                 memercayainya tidak menelepon siapa pun.
+
+                                 Borangnya sekarang menanyakannya (opsional), jadi
+                                 kalimatnya harus menyebut SYARATNYA, bukan menjanjikan
+                                 sesuatu untuk semua orang. --}}
                             <span class="dsb-kartu-sub">
                                 Begitu ada kursi yang dilepas — biasanya karena pendaftar lain
                                 tidak membayar — yang paling lama menunggu langsung dikabari
                                 lewat email, sebanyak kursi yang terbuka saja.
+                                <strong>Yang tidak mencantumkan email hanya ditandai di sini</strong>,
+                                dan merekalah yang perlu Anda telepon.
                             </span>
                         </div>
                     </div>
@@ -132,6 +145,40 @@ Daftar Tunggu || lemon
                             ])
                         </div>
 
+                        {{-- ===== Pil saringan: angka yang akhirnya BISA DITEKAN =====
+
+                             Angka "perlu dihubungi" sudah lama tampil di dua tempat —
+                             penanda di menu dan lencana merah di kepala kartu — tanpa
+                             pernah mengantar ke pekerjaannya. Ia menyebut ada tujuh orang
+                             yang perlu ditelepon lalu membiarkan admin mencari sendiri
+                             yang mana di antara dua puluh baris, dan di halaman kedua
+                             tidak ada yang mencarinya sama sekali.
+
+                             Disaring di SERVER. Menyaring baris yang kebetulan sedang
+                             tampil akan menampilkan "3 dari 7" seolah itu seluruhnya.
+
+                             Wadahnya mengisi lebar penuh dan MEMBUNGKUS, tidak digulir
+                             mendatar: pil yang harus dicari dengan menggeser sama saja
+                             tidak ada. --}}
+                        <div class="dsb-medan dt-medan-pil">
+                            <label class="dsb-label">Yang ditampilkan</label>
+                            <div class="dt-pil">
+                                <button type="button" wire:click="saringPerlu(false)"
+                                    class="dt-pil-btn @if (! $perluSaja) aktif @endif">
+                                    <i class="bi bi-list-ul"></i>
+                                    <span>Semua</span>
+                                    <small>{{ $jumlahAntre }}</small>
+                                </button>
+
+                                <button type="button" wire:click="saringPerlu(true)"
+                                    class="dt-pil-btn is-awas @if ($perluSaja) aktif @endif">
+                                    <i class="bi bi-telephone-outbound"></i>
+                                    <span>Perlu dihubungi</span>
+                                    <small>{{ $perluDihubungi }}</small>
+                                </button>
+                            </div>
+                        </div>
+
                         <div class="dsb-medan">
                             <label class="dsb-label" for="dt-paket">Trip</label>
                             <select id="dt-paket" wire:model.live="filterPaket" class="dsb-isian">
@@ -153,6 +200,180 @@ Daftar Tunggu || lemon
             </div>
         </div>
 
+        {{-- ================== TAMBAH KE ANTREAN ==================
+
+             Borang publiknya hanya terbuka pada paket yang kuotanya HABIS, dan
+             hanya bisa dipakai orang yang membuka halaman itu sendiri. Yang
+             MENELEPON kantor — sebagian besar peminat — tidak punya jalan masuk
+             sama sekali, jadi antrean yang dipakai memutuskan "layakkah dibuka
+             keberangkatan tambahan" selama ini cuma memuat sebagian dari
+             permintaan yang sebenarnya tertahan.
+
+             Tertutup secara bawaan: layar ini dibuka untuk MEMBACA antrean,
+             bukan untuk mengisinya, dan borang sembilan isian yang selalu
+             terbentang mendorong daftarnya ke bawah lipatan. --}}
+        @if ($borangTambah)
+            <div class="dsb-rak dsb-bagian">
+                <div class="dsb-kartu k-12">
+                    <div class="dsb-kartu-kepala">
+                        <div class="dsb-kartu-kepala-kiri">
+                            <span class="dsb-ikon is-kecil" style="--c: #0f766e">
+                                <i class="bi bi-person-plus"></i>
+                            </span>
+                            <div>
+                                <h2 class="dsb-kartu-judul">Tambah ke antrean</h2>
+                                <span class="dsb-kartu-sub">
+                                    Untuk yang menelepon atau datang langsung — mereka tidak punya
+                                    borang sendiri.
+                                </span>
+                            </div>
+                        </div>
+
+                        <button type="button" class="dsb-tombol is-lembut" wire:click="tutupBorangTambah">
+                            <i class="bi bi-x-lg"></i>
+                            <span>Tutup</span>
+                        </button>
+                    </div>
+
+                    <div class="dsb-kartu-isi">
+                        <div class="dt-borang">
+                            <div class="dsb-medan dt-m-lebar">
+                                <label class="dsb-label" for="dt-t-paket">
+                                    Trip yang ditunggu <span class="dsb-wajib" aria-hidden="true">*</span><span class="visually-hidden">wajib diisi</span>
+                                </label>
+                                <select id="dt-t-paket" wire:model.live="tPaket"
+                                    class="dsb-isian @error('tPaket') is-galat @enderror">
+                                    {{-- @selected ditulis juga pada pilihan kosongnya:
+                                         tanpa itu markup dari server tidak menandai apa pun,
+                                         dan kotaknya memajang trip pertama seolah sudah
+                                         dipilih. Dijaga SelectCariOrchaTest. --}}
+                                    <option value="" @selected((string) $this->tPaket === '')>Pilih trip...</option>
+                                    @foreach ($this->rujukan('paket_wisata') as $paket)
+                                        <option value="{{ $paket['id'] }}"
+                                            @selected((string) $this->tPaket === (string) $paket['id'])>
+                                            {{ $paket['name'] ?? $paket['nama'] ?? '—' }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                @error('tPaket')
+                                    <div class="ob-galat"><i class="bi bi-exclamation-circle"></i><span>{{ $message }}</span></div>
+                                @enderror
+                            </div>
+
+                            @php
+                                /* Tanggalnya hanya ditanyakan kalau tripnya PUNYA lebih
+                                   dari satu — satu tanggal berarti pertanyaan yang
+                                   jawabannya cuma satu, dan isian seperti itu melatih
+                                   orang menekan lanjut tanpa membaca. */
+                                $tgl = $this->tPaket !== '' ? $this->rombonganPaket((int) $this->tPaket) : [];
+                            @endphp
+
+                            @if (count($tgl) > 1)
+                                <div class="dsb-medan dt-m-lebar">
+                                    <label class="dsb-label" for="dt-t-tanggal">Tanggal yang ditunggu</label>
+                                    <select id="dt-t-tanggal" wire:model.live="tTanggal" class="dsb-isian">
+                                        <option value="" @selected((string) $this->tTanggal === '')>Tanggal mana saja</option>
+                                        @foreach ($tgl as $kb)
+                                            <option value="{{ $kb['id'] }}"
+                                                @selected((string) $this->tTanggal === (string) $kb['id'])>
+                                                {{ $kb['rentang_tanggal'] ?? '—' }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                    <div class="ob-ket">
+                                        <i class="bi bi-info-circle"></i>
+                                        <span>
+                                            Isi hanya kalau ia memang cuma bisa di tanggal tertentu —
+                                            kabar kursi terbuka disaring memakai ini.
+                                        </span>
+                                    </div>
+                                </div>
+                            @endif
+
+                            <div class="dsb-medan">
+                                <label class="dsb-label" for="dt-t-nama">Nama <span class="dsb-wajib" aria-hidden="true">*</span><span class="visually-hidden">wajib diisi</span></label>
+                                <input id="dt-t-nama" type="text" wire:model="tNama"
+                                    class="dsb-isian @error('tNama') is-galat @enderror"
+                                    placeholder="Nama yang menelepon">
+                                @error('tNama')
+                                    <div class="ob-galat"><i class="bi bi-exclamation-circle"></i><span>{{ $message }}</span></div>
+                                @enderror
+                            </div>
+
+                            <div class="dsb-medan">
+                                <label class="dsb-label" for="dt-t-wa">Nomor WhatsApp <span class="dsb-wajib" aria-hidden="true">*</span><span class="visually-hidden">wajib diisi</span></label>
+                                <input id="dt-t-wa" type="text" inputmode="tel" wire:model="tWa"
+                                    class="dsb-isian @error('tWa') is-galat @enderror"
+                                    placeholder="0812…">
+                                @error('tWa')
+                                    <div class="ob-galat"><i class="bi bi-exclamation-circle"></i><span>{{ $message }}</span></div>
+                                @enderror
+                            </div>
+
+                            <div class="dsb-medan">
+                                <label class="dsb-label" for="dt-t-email">Email</label>
+                                <input id="dt-t-email" type="email" wire:model="tEmail"
+                                    class="dsb-isian @error('tEmail') is-galat @enderror"
+                                    placeholder="boleh dikosongkan">
+                                @error('tEmail')
+                                    <div class="ob-galat"><i class="bi bi-exclamation-circle"></i><span>{{ $message }}</span></div>
+                                @enderror
+                                {{-- Ditanyakan, dan alasannya disebut: inilah satu-satunya
+                                     keterangan yang membedakan antrean yang dikabari
+                                     sendiri oleh sistem dari antrean yang harus ditelepon
+                                     admin satu per satu. --}}
+                                <div class="ob-ket">
+                                    <i class="bi bi-envelope"></i>
+                                    <span>Kalau diisi, kabar kursi terbuka terkirim sendiri — tidak perlu ditelepon.</span>
+                                </div>
+                            </div>
+
+                            <div class="dsb-medan">
+                                <label class="dsb-label" for="dt-t-jumlah">Jumlah peserta <span class="dsb-wajib" aria-hidden="true">*</span><span class="visually-hidden">wajib diisi</span></label>
+                                <input id="dt-t-jumlah" type="number" min="1" max="60" inputmode="numeric"
+                                    wire:model="tJumlah"
+                                    class="dsb-isian @error('tJumlah') is-galat @enderror">
+                                @error('tJumlah')
+                                    <div class="ob-galat"><i class="bi bi-exclamation-circle"></i><span>{{ $message }}</span></div>
+                                @enderror
+                                {{-- Alasannya disebut: inilah angka yang dibandingkan dengan
+                                     kursi yang terbuka, dan yang terlalu besar membuat ia
+                                     dilewati tanpa kabar sama sekali. --}}
+                                <div class="ob-ket">
+                                    <i class="bi bi-people"></i>
+                                    <span>Dibandingkan dengan kursi yang terbuka — yang tidak muat dilewati.</span>
+                                </div>
+                            </div>
+
+                            <div class="dsb-medan dt-m-lebar">
+                                <label class="dsb-label" for="dt-t-catatan">Catatan</label>
+                                {{-- Sama seperti penyunting catatan di tabel: isinya ditulis
+                                     di dalam elemennya, kalau tidak kalimat yang sudah diketik
+                                     hilang begitu borangnya digambar ulang oleh galat
+                                     validasi medan lain. --}}
+                                <textarea id="dt-t-catatan" rows="2" wire:model="tCatatan"
+                                    class="dsb-isian @error('tCatatan') is-galat @enderror"
+                                    placeholder="Yang ia sebutkan di telepon">{{ $tCatatan }}</textarea>
+                                @error('tCatatan')
+                                    <div class="ob-galat"><i class="bi bi-exclamation-circle"></i><span>{{ $message }}</span></div>
+                                @enderror
+                            </div>
+                        </div>
+
+                        <div class="dt-borang-kaki">
+                            <button type="button" class="dsb-tombol is-utama"
+                                wire:click="simpanAntreBaru" wire:loading.attr="disabled"
+                                wire:target="simpanAntreBaru">
+                                <i class="bi bi-check2"></i>
+                                <span wire:loading.remove wire:target="simpanAntreBaru">Masukkan ke antrean</span>
+                                <span wire:loading wire:target="simpanAntreBaru">Menyimpan…</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        @endif
+
         {{-- ================== ANTREAN ================== --}}
         <div class="dsb-rak dsb-bagian">
             <div class="dsb-kartu k-12" wire:loading.class="dsb-memuat"
@@ -171,36 +392,25 @@ Daftar Tunggu || lemon
                         </div>
                     </div>
 
-                    {{-- DUA angka, berdampingan, dan itu yang menghilangkan
-                         kebingungannya.
+                    {{-- Dua angka yang dulu berdiri di sini sekarang ada di PIL
+                         saringan di atas, lengkap dengan angkanya.
 
-                         Sebelumnya layar cuma menyebut "1 menunggu kursi"
-                         sementara penanda di menu kosong — dan yang melihatnya
-                         menyimpulkan keduanya tidak sinkron. Padahal keduanya
-                         menjawab pertanyaan yang berbeda: yang satu seberapa
-                         besar antreannya, yang satu berapa yang menunggu
-                         ditelepon.
+                         Dipajang di dua tempat sekaligus, keduanya berhenti
+                         berarti: yang membaca harus memeriksa apakah kedua
+                         angka itu sama, dan kalau berbeda ia tidak tahu mana
+                         yang benar. Yang di pil bisa DITEKAN, jadi itu yang
+                         tinggal.
 
-                         Angka merah di sini SAMA PERSIS dengan yang di menu.
-                         Menaruhnya berdampingan membuat hubungan keduanya
-                         terlihat sendiri, tanpa satu kalimat penjelasan pun.
-
-                         Yang ungu bukan keadaan baik maupun buruk, cuma ukuran
-                         — karena itu warnanya berbeda dari lencana keadaan di
-                         dalam tabel yang memakai hijau dan merah. --}}
-                    <div class="dt-angka">
-                        <span class="dsb-lencana is-ungu"
-                            title="Seluruh peminat yang masih menunggu kursi terbuka">
-                            <i class="bi bi-people"></i>{{ $jumlahAntre }} menunggu kursi
-                        </span>
-
-                        @if ($perluDihubungi > 0)
-                            <span class="dsb-lencana is-merah"
-                                title="Kursinya sudah terbuka tetapi mereka tanpa email — angka inilah yang tampil di menu">
-                                <i class="bi bi-telephone-outbound"></i>{{ $perluDihubungi }} perlu dihubungi
-                            </span>
-                        @endif
-                    </div>
+                         Tempatnya diisi tombol tambah — satu tindakan utama per
+                         layar, dan tindakan itu ada di kartu yang isinya
+                         ditambahi. --}}
+                    @unless ($borangTambah)
+                        <button type="button" class="dsb-tombol is-utama" wire:click="bukaBorangTambah">
+                            <i class="bi bi-person-plus"></i>
+                            <span class="d-none d-sm-inline">Tambah ke antrean</span>
+                            <span class="d-sm-none">Tambah</span>
+                        </button>
+                    @endunless
                 </div>
 
                 @if (count($daftar) === 0)
@@ -303,22 +513,97 @@ Daftar Tunggu || lemon
 
                                         <td data-judul="Peminat">
                                             <span class="dsb-tabel-teks">
-                                                <span class="dsb-tabel-judul">{{ $baris['nama'] }}</span>
-                                                <span class="dsb-tabel-ket">
-                                                    {{ $baris['whatsapp'] }} · {{ $baris['jumlah_peserta'] }} orang
+                                                <span class="dt-nama">
+                                                    {{-- Nomor antreannya, dari Orcha.
+
+                                                         "Saya nomor berapa" adalah pertanyaan pertama
+                                                         orang yang menelepon, dan sebelum ini tidak ada
+                                                         jawabannya di layar mana pun — admin menghitung
+                                                         baris dengan jari, pada daftar yang berhalaman
+                                                         dan bisa disaring, jadi hitungannya salah begitu
+                                                         halamannya bukan yang pertama.
+
+                                                         Dihitung per TRIP di sisi Orcha, bukan nomor urut
+                                                         baris di layar: yang kedua menjawab pertanyaan
+                                                         yang tidak pernah ditanyakan siapa pun. --}}
+                                                    @if ($baris['antrean_ke'] ?? null)
+                                                        <span class="dt-urut"
+                                                            title="Antrean ke-{{ $baris['antrean_ke'] }} dari {{ $baris['antrean_dari'] }} yang menunggu trip ini">
+                                                            {{ $baris['antrean_ke'] }}
+                                                        </span>
+                                                    @endif
+                                                    <span class="dsb-tabel-judul">{{ $baris['nama'] }}</span>
                                                 </span>
+
+                                                <span class="dsb-tabel-ket dt-baris2">
+                                                    <span>{{ $baris['whatsapp'] }}</span>
+                                                    {{-- Jumlah pesertanya KEPING tersendiri, bukan
+                                                         lanjutan kalimat sesudah titik tengah.
+
+                                                         Inilah angka yang menentukan apakah kursi yang
+                                                         terbuka cukup untuk orang ini — dibandingkan
+                                                         dengan "sisa 2" di lembar penahan kursi, pada
+                                                         setiap penahanan. Ditulis sebagai ekor nomor
+                                                         telepon, ia terbaca belakangan, dan sudah pernah
+                                                         menghasilkan kursi yang ditahan untuk rombongan
+                                                         yang tidak muat. --}}
+                                                    <span class="dt-orang">
+                                                        <i class="bi bi-people-fill"></i>{{ $baris['jumlah_peserta'] }} orang
+                                                    </span>
+                                                </span>
+
+                                                {{-- Catatan ditampilkan DI BARISNYA, bukan hanya di
+                                                     penyuntingnya.
+
+                                                     Catatan yang harus dibuka dulu untuk dibaca adalah
+                                                     catatan yang tidak dibaca: yang menelepon dua puluh
+                                                     orang tidak membuka dua puluh panel lebih dulu. --}}
+                                                @if (filled($baris['catatan'] ?? null))
+                                                    <span class="dt-catatan" title="{{ $baris['catatan'] }}">
+                                                        <i class="bi bi-sticky"></i>{{ $baris['catatan'] }}
+                                                    </span>
+                                                @endif
                                             </span>
                                         </td>
 
                                         <td class="k-sedang" data-judul="Trip">
-                                            <span class="dsb-tabel-ket">{{ $baris['paket'] ?? '—' }}</span>
+                                            <span class="dsb-tabel-teks">
+                                                <span class="dsb-tabel-ket">{{ $baris['paket'] ?? '—' }}</span>
+
+                                                {{-- Tanggal yang DIA minta sendiri — bukan tawaran admin
+                                                     di kolom Kabar.
+
+                                                     Sejak kabar kursi terbuka disaring memakainya, ini
+                                                     yang menentukan apakah orang ini ikut dikabari saat
+                                                     satu rombongan kehilangan kursinya. Tanpa
+                                                     ditampilkan, admin menahan kursi tanggal yang justru
+                                                     sudah ia tolak lewat borang. --}}
+                                                <span class="dsb-tabel-ket dt-diminati">
+                                                    <i class="bi bi-calendar-check"></i>
+                                                    {{ ($baris['diminati'] ?? null) ?: 'Tanggal mana saja' }}
+                                                </span>
+                                            </span>
                                         </td>
 
                                         <td class="k-lebar" data-judul="Menunggu">
-                                            <span class="dsb-tabel-ket">
-                                                {{ $baris['menunggu_sejak']
-                                                    ? \Carbon\Carbon::parse($baris['menunggu_sejak'])->locale('id')->diffForHumans()
-                                                    : '—' }}
+                                            <span class="dsb-tabel-teks">
+                                                <span class="dsb-tabel-ket">
+                                                    {{ $baris['menunggu_sejak']
+                                                        ? \Carbon\Carbon::parse($baris['menunggu_sejak'])->locale('id')->diffForHumans()
+                                                        : '—' }}
+                                                </span>
+                                                {{-- Tanggal mutlaknya menyertai yang nisbi.
+
+                                                     "6 hari yang lalu" tidak bisa dibacakan di telepon
+                                                     dan tidak bisa dicocokkan dengan catatan siapa pun —
+                                                     yang ditanyakan orang yang menelepon justru "sejak
+                                                     kapan", dan admin menjawabnya dengan menghitung
+                                                     mundur di kepalanya. --}}
+                                                @if ($baris['menunggu_sejak'] ?? null)
+                                                    <span class="dsb-tabel-ket dt-tanggal">
+                                                        {{ $this->tanggalSaja($baris['menunggu_sejak']) }}
+                                                    </span>
+                                                @endif
                                             </span>
                                         </td>
 
@@ -412,6 +697,7 @@ Daftar Tunggu || lemon
                                                         wire:loading.attr="disabled"
                                                         title="Lepas tahanannya supaya kursinya boleh ditawarkan ke orang lain">
                                                         <i class="bi bi-bookmark-x"></i>
+                                                        <span class="dt-btn-teks">Lepas</span>
                                                     </button>
                                                 @elseif (count($rombonganBisa) === 1)
                                                     {{-- Satu tanggal: langsung, tanpa memilih. --}}
@@ -420,6 +706,7 @@ Daftar Tunggu || lemon
                                                         wire:loading.attr="disabled"
                                                         title="Tahan kursi {{ $rombonganBisa[0]['rentang_tanggal'] }} untuk {{ $baris['nama'] }} selama 6 jam">
                                                         <i class="bi bi-bookmark-plus"></i>
+                                                        <span class="dt-btn-teks">Tahan kursi</span>
                                                     </button>
                                                 @elseif (count($rombonganBisa) > 1)
                                                     {{-- ===== Pemilih rombongan: LEMBAR, bukan laci =====
@@ -454,6 +741,7 @@ Daftar Tunggu || lemon
                                                         popovertarget="{{ $idLembar }}"
                                                         title="Tahan kursi salah satu rombongan untuk {{ $baris['nama'] }}">
                                                         <i class="bi bi-bookmark-plus"></i>
+                                                        <span class="dt-btn-teks">Tahan kursi</span>
                                                     </button>
 
                                                     <div id="{{ $idLembar }}" popover class="dt-lembar">
@@ -504,7 +792,40 @@ Daftar Tunggu || lemon
                                                     x-on:click="$wire.tandaiDihubungi({{ $baris['id'] }})"
                                                     title="Hubungi {{ $baris['nama'] }} lewat WhatsApp — sekaligus menandainya sudah dihubungi">
                                                     <i class="bi bi-whatsapp"></i>
+                                                    <span class="dt-btn-teks">WhatsApp</span>
                                                 </a>
+
+                                                {{-- Catatan: apa yang ia ucapkan di telepon.
+
+                                                     Sebelum ini tidak punya tempat sama sekali — "minta
+                                                     dikabari Februari saja", "rombongan kantor, kalau
+                                                     bisa bus sendiri", "nomornya ganti". Admin
+                                                     menuliskannya di buku sendiri, dan admin BERIKUTNYA
+                                                     yang menelepon orang yang sama memulai dari nol. --}}
+                                                <button type="button" class="dsb-tabel-btn" style="--c: #0f766e"
+                                                    wire:click="bukaCatatan({{ $baris['id'] }}, @js($baris['catatan'] ?? ''))"
+                                                    title="Catatan tentang {{ $baris['nama'] }}">
+                                                    <i class="bi {{ filled($baris['catatan'] ?? null) ? 'bi-sticky-fill' : 'bi-sticky' }}"></i>
+                                                    <span class="dt-btn-teks">Catatan</span>
+                                                </button>
+
+                                                {{-- Jadi mendaftar: borangnya terbuka SUDAH TERISI.
+
+                                                     Inilah yang paling sering dikerjakan sesudah
+                                                     menelepon. Tanpa tombol ini admin membuka layar
+                                                     pendaftaran lalu mengetik ulang nama, nomor, dan
+                                                     jumlah peserta yang baru saja ada di layarnya — dan
+                                                     nomor WhatsApp yang diketik ulang adalah nomor yang
+                                                     bisa salah satu digit, pada satu-satunya keterangan
+                                                     yang dipakai menghubungi orangnya. --}}
+                                                <button type="button" class="dsb-tabel-btn" style="--c: #2563eb"
+                                                    wire:click="daftarkanOrang({{ $baris['id'] }})"
+                                                    wire:loading.attr="disabled"
+                                                    wire:target="daftarkanOrang({{ $baris['id'] }})"
+                                                    title="Buka borang pendaftaran yang sudah terisi untuk {{ $baris['nama'] }}">
+                                                    <i class="bi bi-clipboard-plus"></i>
+                                                    <span class="dt-btn-teks">Daftarkan</span>
+                                                </button>
 
                                                 {{-- Konfirmasinya lewat SweetAlert, bukan wire:confirm.
 
@@ -519,10 +840,69 @@ Daftar Tunggu || lemon
                                                     data-confirm="Ya, keluarkan" data-icon="warning"
                                                     title="Keluarkan {{ $baris['nama'] }} dari antrean">
                                                     <i class="bi bi-x-lg"></i>
+                                                    <span class="dt-btn-teks">Keluarkan</span>
                                                 </button>
                                             </span>
                                         </td>
                                     </tr>
+
+                                    {{-- ===== Penyunting catatan: BARIS TAMBAHAN, bukan lembar melayang
+
+                                         Lembar popover tertutup sendiri setiap kali Livewire
+                                         menggambar ulang, dan yang mengetik kalimat panjang
+                                         kehilangannya di tengah jalan. Baris tambahan tetap
+                                         terbuka, dan tempatnya tepat di bawah orang yang
+                                         dicatat — tidak ada kebingungan catatan ini milik
+                                         siapa.
+
+                                         colspan 5: di <768px tabel ini jadi kartu bertumpuk
+                                         dan colspan diabaikan sendiri oleh aturan yang
+                                         menjadikan tiap td satu baris. --}}
+                                    @if ($catatId === (int) $baris['id'])
+                                        <tr wire:key="catat-{{ $baris['id'] }}" class="dt-baris-catat">
+                                            <td colspan="5" data-judul="Catatan">
+                                                <div class="dt-catat-kotak">
+                                                    <label class="dsb-label" for="dt-catat-{{ $baris['id'] }}">
+                                                        Catatan tentang {{ $baris['nama'] }}
+                                                    </label>
+                                                    {{-- Isinya DITULIS di dalam elemennya.
+
+                                                         wire:model tanpa .live tidak mengisi textarea dari
+                                                         sisi klien: yang tergambar isi elemennya, dan
+                                                         elemen kosong tetap kosong walau propertinya
+                                                         berisi. Akibatnya membuka catatan yang SUDAH ADA
+                                                         memajang kotak kosong, dan menekan simpan di situ
+                                                         menghapus catatannya — tanpa satu pun galat.
+                                                         Terlihat hanya dengan membuka PNG-nya. --}}
+                                                    <textarea id="dt-catat-{{ $baris['id'] }}" rows="2"
+                                                        wire:model="catatTeks"
+                                                        class="dsb-isian @error('catatTeks') is-galat @enderror"
+                                                        placeholder="Yang ia sebutkan di telepon — mis. hanya bisa Februari">{{ $catatTeks }}</textarea>
+                                                    @error('catatTeks')
+                                                        <div class="ob-galat"><i class="bi bi-exclamation-circle"></i><span>{{ $message }}</span></div>
+                                                    @enderror
+                                                    <div class="ob-ket">
+                                                        <i class="bi bi-search"></i>
+                                                        <span>Ikut tercari di kotak pencarian di atas.</span>
+                                                    </div>
+
+                                                    <div class="dt-catat-aksi">
+                                                        <button type="button" class="dsb-tombol is-utama"
+                                                            wire:click="simpanCatatan" wire:loading.attr="disabled"
+                                                            wire:target="simpanCatatan">
+                                                            <i class="bi bi-check2"></i>
+                                                            <span>Simpan catatan</span>
+                                                        </button>
+                                                        <button type="button" class="dsb-tombol is-lembut"
+                                                            wire:click="tutupCatatan">
+                                                            <i class="bi bi-x-lg"></i>
+                                                            <span>Batal</span>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    @endif
                                 @endforeach
                             </tbody>
                         </table>
@@ -583,11 +963,28 @@ Daftar Tunggu || lemon
             .dt-tabel thead th,
             .dt-tabel tbody td { padding-left: 10px; padding-right: 10px; }
 
-            .dt-tabel thead th:nth-child(1) { width: 26%; }
-            .dt-tabel thead th:nth-child(2) { width: 20%; }
-            .dt-tabel thead th:nth-child(3) { width: 12%; }
-            .dt-tabel thead th:nth-child(4) { width: 26%; }
-            .dt-tabel thead th:nth-child(5) { width: 16%; }
+            .dt-tabel thead th:nth-child(1) { width: 24%; }
+            .dt-tabel thead th:nth-child(2) { width: 16%; }
+            .dt-tabel thead th:nth-child(3) { width: 13%; }
+            .dt-tabel thead th:nth-child(4) { width: 22%; }
+            /* 25%: LIMA tombol ikon 36px dengan jarak 8px butuh 212px, dan di
+               1280 kolom 22% cuma 193px. Yang terpotong tombol TERAKHIR —
+               "Keluarkan" — terpangkas pembungkus tabel, yang menggulir
+               mendatar sendiri. Ketujuh angka melaporkan BERSIH: yang
+               menggulung pembungkusnya, bukan halamannya. Terlihat hanya
+               dengan membuka PNG-nya. */
+            .dt-tabel thead th:nth-child(5) { width: 25%; }
+        }
+
+        /* Di 768–991px hanya TIGA kolom yang tergambar — .dsb-tabel
+           menyembunyikan .k-sedang dan .k-lebar. Persen yang sama membuat
+           kolom Aksi tinggal 22% dari tabel 620px = 136px, dan di lebar itu
+           tombol berlabel bertumpuk satu per baris: barisnya setinggi lima
+           tombol. */
+        @media (min-width: 768px) and (max-width: 991.98px) {
+            .dt-tabel thead th:nth-child(1) { width: 34%; }
+            .dt-tabel thead th:nth-child(4) { width: 32%; }
+            .dt-tabel thead th:nth-child(5) { width: 34%; }
         }
 
         /* Lebar minimumnya BERTINGKAT, mengikuti berapa kolom yang
@@ -606,7 +1003,9 @@ Daftar Tunggu || lemon
             .dt-tabel { min-width: 660px; }
         }
         @media (min-width: 768px) and (max-width: 991.98px) {
-            .dt-tabel { min-width: 440px; }
+            /* 620px, bukan 440: di pita ini tombol aksinya BERLABEL, dan
+               kolomnya butuh ruang untuk dua tombol sebaris. */
+            .dt-tabel { min-width: 620px; }
         }
 
         /* Lencana keadaan bertumpuk, rata kiri. Satu baris bisa membawa dua:
@@ -636,6 +1035,151 @@ Daftar Tunggu || lemon
            yang masih terlihat di atas putih, dan tintanya tidak diubah:
            baris yang ikut berganti warna huruf terbaca sebagai nonaktif. */
         .dt-baris.perlu > td { background: #fff5f5; }
+
+
+        /* ===== Pil saringan =====
+           Wadahnya mengisi lebar penuh dan MEMBUNGKUS ke baris berikutnya,
+           tidak digulir mendatar: pil yang harus dicari dengan menggeser sama
+           saja tidak ada.
+
+           Tanpa flex-1: dua pil dibagi 390px masih muat, tetapi aturan yang
+           sama dipakai layar lain dengan tujuh pil — dan di sana angkanya,
+           yang justru isi utamanya, hilang lebih dulu. */
+        .dt-pil { display: flex; flex-wrap: wrap; gap: 8px; }
+
+        .dt-pil-btn {
+            display: inline-flex; align-items: center; gap: 7px;
+            min-height: 40px; padding: 0 13px;
+            border: 1px solid var(--dsb-tepi); border-radius: 999px; cursor: pointer;
+            background: #fff; color: #475569;
+            font-size: .82rem; font-weight: 600; white-space: nowrap;
+        }
+        .dt-pil-btn > i.bi { font-size: .95rem; }
+        .dt-pil-btn > small {
+            padding: 1px 7px; border-radius: 999px;
+            background: #f1f5f9; color: #475569;
+            font-size: .74rem; font-weight: 700;
+        }
+        .dt-pil-btn:hover { background: #f8fafc; }
+
+        .dt-pil-btn.aktif {
+            border-color: #7c3aed; background: #7c3aed; color: #fff;
+        }
+        /* Angkanya pada pil aktif WAJIB kontras — putih tembus pandang di atas
+           warna pekat menghilang, dan angka itulah isi utamanya. */
+        .dt-pil-btn.aktif > small { background: rgba(255, 255, 255, .22); color: #fff; }
+
+        .dt-pil-btn.is-awas.aktif { border-color: #b91c1c; background: #b91c1c; }
+        .dt-pil-btn.is-awas:not(.aktif) > i.bi { color: #b91c1c; }
+
+        /* Pilnya sebaris penuh: ia menentukan APA yang tampil, dan kendali
+           seperti itu tidak dibagi sebaris dengan kotak pilih. */
+        .dt-saring > .dt-medan-pil { flex: 1 1 100% !important; }
+
+        /* ===== Borang tambah =====
+           DUA kolom tepat di ≥768px, bukan "sebanyak yang muat".
+
+           Dengan flex-basis seukuran isinya, empat medan sempit menghasilkan
+           baris 3 + 1: medan keempat berdiri sendiri selebar kartu, dan kotak
+           angka sepanjang 830px terbaca seperti medan yang salah pasang.
+           Dipasang tepat dua, tiap baris selalu penuh. */
+        .dt-borang { display: flex; flex-wrap: wrap; gap: 12px; }
+        .dt-borang > .dsb-medan { flex: 1 1 100%; min-width: 0; }
+
+        @media (min-width: 768px) {
+            .dt-borang > .dsb-medan { flex: 1 1 calc(50% - 6px); }
+            /* Kotak pilih yang menentukan ke mana datanya TERSIMPAN tetap
+               selebar penuh — salah pilih di sini berarti antrean yang
+               menunggu trip yang tidak pernah ia sebut. */
+            .dt-borang > .dt-m-lebar { flex: 1 1 100%; }
+        }
+        .dt-borang-kaki { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+
+        /* ===== Nama + nomor antrean ===== */
+        .dt-nama { display: flex; align-items: center; gap: 7px; min-width: 0; }
+        .dt-nama > .dsb-tabel-judul { min-width: 0; }
+
+        .dt-urut {
+            display: inline-flex; align-items: center; justify-content: center;
+            flex: 0 0 auto; min-width: 22px; height: 22px; padding: 0 5px;
+            border-radius: 7px; background: #ede9fe; color: #5b21b6;
+            font-size: .72rem; font-weight: 700; font-variant-numeric: tabular-nums;
+        }
+
+        .dt-baris2 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+        /* Jumlah peserta: keping tersendiri. Inilah angka yang dibandingkan
+           dengan "sisa 2" di lembar penahan kursi, pada setiap penahanan. */
+        .dt-orang {
+            display: inline-flex; align-items: center; gap: 4px;
+            padding: 1px 7px; border-radius: 7px;
+            background: #f1f5f9; color: #334155;
+            font-size: .74rem; font-weight: 700; white-space: nowrap;
+        }
+        .dt-orang > i.bi { font-size: .78rem; }
+
+        /* Catatan di baris: dipangkas dua baris, bukan satu — kalimat
+           "minta dikabari Februari saja, rombongan kantor" terpotong di kata
+           kedua tidak menyampaikan apa pun. */
+        .dt-catatan {
+            display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+            overflow: hidden; margin-top: 4px;
+            font-size: .76rem; line-height: 1.35; color: #0f766e;
+        }
+        .dt-catatan > i.bi { margin-right: 4px; }
+
+        .dt-diminati { margin-top: 2px; font-size: .74rem; color: var(--dsb-redup); }
+        .dt-diminati > i.bi { margin-right: 4px; }
+
+        /* Tanggal mutlak di bawah yang nisbi, sedikit lebih redup: yang dibaca
+           lebih dulu tetap "6 hari yang lalu". */
+        .dt-tanggal { margin-top: 2px; font-size: .72rem; color: var(--dsb-redup); }
+
+        /* ===== Tombol aksi BERLABEL =====
+
+           Ikon tanpa label cuma bisa dibaca dari title, dan title muncul saat
+           disorot — hover yang TIDAK ADA di tablet maupun ponsel, tepat di
+           tempat salah-tekan paling mungkin. Lencana bookmark tidak
+           mengatakan "tahan kursi" kepada siapa pun yang belum pernah
+           diberitahu.
+
+           Labelnya tampil sampai 991.98px, dan disembunyikan di atasnya:
+           ≥992px tabel ini memajang lima kolom dan pola ikonnya sama dengan
+           layar Pendaftaran Trip — satu layar yang memilih bentuk tombol
+           sendiri membuat ikon yang sama berarti dua hal di dua layar. */
+        .dt-btn-teks { display: none; }
+
+        /* Tombol aksinya MEMBUNGKUS, di lebar berapa pun.
+           Tanpa ini, tombol yang tidak muat tidak pindah baris melainkan
+           terpangkas diam-diam oleh .dsb-tabel-bungkus — dan yang hilang
+           selalu tombol terakhir, yang di sini "Keluarkan". */
+        .dt-tabel .dsb-tabel-aksi { flex-wrap: wrap; justify-content: flex-end; }
+
+        @media (max-width: 991.98px) {
+            .dt-tabel .dsb-tabel-aksi { flex-wrap: wrap; justify-content: flex-start; gap: 6px; }
+
+            /* DUA tombol sebaris, sama lebar.
+
+               Dibiarkan seukuran isinya, lima tombol berlabel membungkus jadi
+               1–2–2 dengan tepi kiri yang berbeda di tiap baris — tergambar
+               sebagai tumpukan yang tidak disengaja. Lebarnya disamakan supaya
+               barisnya rata, dan supaya tombol yang sama ada di tempat yang
+               sama pada setiap baris tabel: yang menekan dua puluh kali
+               berhenti membaca labelnya dan mulai menghafal letaknya. */
+            .dt-tabel .dsb-tabel-btn {
+                flex: 0 1 calc(50% - 3px);
+                width: auto; padding: 0 10px; gap: 6px;
+                justify-content: flex-start;
+            }
+            .dt-tabel .dt-btn-teks {
+                display: inline; font-size: .76rem; font-weight: 600; white-space: nowrap;
+            }
+        }
+
+        /* ===== Penyunting catatan ===== */
+        .dt-baris-catat > td { background: #f8fafc; }
+        .dt-catat-kotak { display: flex; flex-direction: column; gap: 0; padding: 4px 0 8px; }
+        .dt-catat-aksi { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
         .dt-kaki { padding-top: 14px; }
 

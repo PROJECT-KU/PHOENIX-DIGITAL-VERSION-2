@@ -14,6 +14,10 @@ Daftarkan Rombongan || lemon
     @include('livewire.pages.admin.partials.dasbor-gaya')
     {{-- Masih dibutuhkan: awalan "Rp" di isian harga dan penanda WhatsApp. --}}
     @include('livewire.pages.admin.orcha.partials.gaya')
+    {{-- Pil keterangan .ob-ket: dipakai pita "datang dari daftar tunggu" di
+         bawah. Partialnya dibungkus @once, jadi layar yang sudah memuatnya
+         lewat jalan lain tidak memuat dua kali. --}}
+    @include('livewire.pages.admin.orcha.partials.borang-gaya')
 
     <style>
         /* .dsb-kartu tidak membawa jarak dalam sendiri — yang memberi jarak
@@ -1547,6 +1551,35 @@ Daftarkan Rombongan || lemon
         </header>
 
         @include('livewire.pages.admin.orcha.partials.galat-dsb')
+
+        {{-- Datang dari daftar tunggu: DISEBUTKAN, bukan diisi diam-diam.
+
+             Borang yang tiba-tiba sudah terisi tanpa menyebut dari mana membuat
+             admin mengira ia salah membuka draf orang lain, lalu mengosonginya
+             satu per satu — persis pekerjaan yang hendak dihemat tombolnya.
+
+             Isiannya tetap bisa diubah semuanya: yang datang dari antrean cuma
+             titik mulai, dan orang yang menelepon sering mengubah jumlah
+             pesertanya di percakapan yang sama. --}}
+        @if ($dariAntreanNama !== '' && ! $hasil)
+            <div class="dsb-bagian">
+                <div class="dsb-rak">
+                    <div class="dsb-kartu k-12 dk-kartu">
+                        <div class="dsb-kartu-isi">
+                            <div class="ob-ket" style="width: 100%;">
+                                <i class="bi bi-hourglass-split"></i>
+                                <span>
+                                    Isian ini diambil dari <strong>daftar tunggu</strong> —
+                                    {{ $dariAntreanNama }}. Periksa dulu jumlah pesertanya dan
+                                    tanggalnya sebelum menyimpan; keduanya bisa berubah sejak ia
+                                    masuk antrean.
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        @endif
 
         {{-- Draf yang tertinggal: DIBERITAHUKAN, tidak dipulihkan sendiri.
 

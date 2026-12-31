@@ -338,11 +338,32 @@ class OrchaDaftarkanRombongan extends Component
     #[\Livewire\Attributes\Url(as: 'tanggal', except: '')]
     public string $tanggalDiklik = '';
 
+    /**
+     * Peminat daftar tunggu yang diserahkan ke borang ini, lewat ?antrean=<id>.
+     *
+     | Yang lewat alamat cuma NOMOR barisnya. Isiannya sendiri dititipkan lewat
+     | simpanan oleh layar daftar tunggu — nama dan nomor WhatsApp di query
+     | string ikut tercatat di log peladen, dan data pelanggan tidak boleh
+     | masuk log.
+     */
+    #[\Livewire\Attributes\Url(as: 'antrean', except: '')]
+    public string $dariAntrean = '';
+
+    /**
+     * Nama orang yang isiannya datang dari antrean.
+     *
+     * Disebut di layar, bukan disimpan diam-diam: borang yang tiba-tiba sudah
+     * terisi tanpa menyebut dari mana membuat admin mengira ia salah membuka
+     * draf orang lain, lalu mengosonginya satu per satu.
+     */
+    public string $dariAntreanNama = '';
+
     public function mount(): void
     {
         $this->peserta = [$this->barisKosong()];
 
         $this->pilihkanDariTanggal();
+        $this->isikanDariAntrean();
 
         /*
          | Draf TIDAK dipulihkan sendiri — keberadaannya cuma diberitahukan.
@@ -358,6 +379,76 @@ class OrchaDaftarkanRombongan extends Component
         $draf = cache()->get($this->kunciDraf());
 
         $this->drafPada = $draf['pada'] ?? '';
+    }
+
+    /**
+     * Mengisi borang dari peminat daftar tunggu yang diserahkan.
+     *
+     * Satu tombol di layar daftar tunggu menggantikan mengetik ulang nama,
+     * nomor, dan jumlah peserta yang BARU SAJA ada di layar sebelahnya — dan
+     * nomor WhatsApp yang diketik ulang adalah nomor yang bisa salah satu
+     * digit, pada satu-satunya keterangan yang dipakai menghubungi orangnya.
+     *
+     * Titipannya DIHAPUS sesudah dipakai. Dibiarkan, admin yang membuka layar
+     * ini lagi dari menu — untuk rombongan yang sama sekali lain — mendapati
+     * nama orang tadi sudah terisi, dan yang paling mungkin terjadi ia
+     * menimpanya tanpa menyadari satu baris tertinggal di bawah.
+     */
+    private function isikanDariAntrean(): void
+    {
+        if ($this->dariAntrean === '') {
+            return;
+        }
+
+        $kunci = \App\Livewire\Pages\Admin\Orcha\DaftarTunggu\OrchaDaftarTungguList::kunciSerahTerima(
+            (int) $this->dariAntrean
+        );
+
+        $titipan = cache()->pull($kunci);
+
+        if (! is_array($titipan)) {
+            return;
+        }
+
+        $this->dariAntreanNama = (string) ($titipan['nama'] ?? '');
+
+        $this->nama = (string) ($titipan['nama'] ?? '');
+        $this->whatsapp = (string) ($titipan['whatsapp'] ?? '');
+        $this->email = (string) ($titipan['email'] ?? '');
+        $this->jumlahPeserta = max(1, (int) ($titipan['jumlah_peserta'] ?? 1));
+
+        if (! empty($titipan['paket_id'])) {
+            $this->paketId = (string) $titipan['paket_id'];
+
+            /*
+             | Rombongannya hanya dipakai kalau benar-benar MILIK paket itu dan
+             | masih bisa dipesan.
+             |
+             | Titipannya bisa membawa tanggal yang sudah berangkat atau sudah
+             | ditutup sejak admin menekan tombolnya — dan borang yang terbuka
+             | dengan rombongan yang tidak ada di kotak pilihannya memajang
+             | kotak kosong yang terbaca "admin lupa memilih", bukan "pilihannya
+             | sudah tidak berlaku".
+             */
+            $sah = collect($this->keberangkatanPaket())
+                ->pluck('id')
+                ->map(fn ($id) => (string) $id)
+                ->contains((string) ($titipan['keberangkatan_id'] ?? ''));
+
+            if ($sah) {
+                $this->keberangkatanId = (string) $titipan['keberangkatan_id'];
+            }
+
+            // Ketiga kotak uangnya ikut terisi sekarang: jalur ini menyetel
+            // paketId langsung, tanpa melewati updatedPaketId().
+            $this->isiAngkaOtomatis();
+        }
+
+        // Baris peserta pertama memakai nama pemesannya, seperti saat admin
+        // mengetiknya sendiri.
+        if (($this->peserta[0]['nama'] ?? '') === '') {
+            $this->peserta[0]['nama'] = $this->nama;
+        }
     }
 
     /** Kunci draf per pengguna: dua admin di satu kantor tidak saling menimpa. */

@@ -84,6 +84,12 @@ function pdtBaris(array $ganti = []): array
         'ditawarkan_pada' => null,
         'ditahan_sampai' => null,
         'keadaan_tawaran' => 'belum',
+        'catatan' => null,
+        'keberangkatan_diminati_id' => null,
+        'diminati' => null,
+        'paket_uuid' => 'uuid-bromo',
+        'antrean_ke' => 3,
+        'antrean_dari' => 12,
     ], $ganti);
 }
 
@@ -127,7 +133,16 @@ test('tulis pratinjau daftar tunggu dengan empat keadaan berbeda', function () {
 
     pdtPalsukan([
         // Perlu ditelepon: kursinya terbuka, tanpa email, belum dihubungi.
-        pdtBaris(),
+        // Catatannya SENGAJA panjang dan tanggal yang diminta diisi — keduanya
+        // isi baru, dan keduanya yang paling mungkin meluber ke kolom sebelah.
+        pdtBaris([
+            'catatan' => 'Minta dikabari Februari saja, rombongan kantor — kalau bisa bus sendiri '
+                .'dan titik jemput di Terminal Giwangan, bukan di kantor.',
+            'diminati' => '14–16 Feb 2027',
+            'keberangkatan_diminati_id' => 302,
+            'antrean_ke' => 1,
+            'antrean_dari' => 12,
+        ]),
 
         // Kursi ditahan — sel Kabar yang paling tinggi, dan yang paling mudah
         // meluber menindih kolom di sebelahnya.
@@ -140,6 +155,8 @@ test('tulis pratinjau daftar tunggu dengan empat keadaan berbeda', function () {
             'rombongan' => '20–22 Jan 2027',
             'ditahan_sampai' => now()->addHours(5)->toIso8601String(),
             'menunggu_sejak' => now()->subDays(6)->toIso8601String(),
+            'antrean_ke' => 2,
+            'antrean_dari' => 12,
         ]),
 
         // Tahanan sudah lewat, dan orangnya sudah pernah ditelepon: DUA
@@ -156,6 +173,9 @@ test('tulis pratinjau daftar tunggu dengan empat keadaan berbeda', function () {
             'dihubungi_pada' => now()->subHours(20)->toIso8601String(),
             'dihubungi_oleh' => 'Rina Puspitasari',
             'menunggu_sejak' => now()->subDays(3)->toIso8601String(),
+            'catatan' => 'Nomornya ganti.',
+            'antrean_ke' => 1,
+            'antrean_dari' => 3,
         ]),
 
         // Baru menunggu, kursinya belum terbuka.
@@ -166,6 +186,8 @@ test('tulis pratinjau daftar tunggu dengan empat keadaan berbeda', function () {
             'jumlah_peserta' => 1,
             'dikabari_pada' => null,
             'menunggu_sejak' => now()->subHours(9)->toIso8601String(),
+            'antrean_ke' => 12,
+            'antrean_dari' => 12,
         ]),
     ]);
 
@@ -177,9 +199,74 @@ test('tulis pratinjau daftar tunggu dengan empat keadaan berbeda', function () {
     expect($isi)->toContain('Kursi terbuka — belum bisa dikabari')
         ->toContain('Kursi 20–22 Jan 2027 ditahan sampai')
         ->toContain('Tahanan kursi 3–4 Jan 2027 sudah lewat')
-        ->toContain('2 perlu dihubungi');
+        // Isi yang ditambahkan 31 Des 2026 ikut diperiksa ADA sebelum diukur:
+        // tangkapan yang kehilangan salah satunya terukur rapi karena memang
+        // tidak ada apa pun untuk diukur.
+        ->toContain('Perlu dihubungi')
+        ->toContain('Tanggal mana saja')
+        ->toContain('14–16 Feb 2027')
+        ->toContain('rombongan kantor')
+        ->toContain('Tahan kursi')
+        ->toContain('Daftarkan');
 
     pdtTulis('daftar-tunggu', $isi);
+});
+
+test('tulis pratinjau borang tambah antrean yang terbuka', function () {
+    /*
+     | Borangnya TIDAK pernah tergambar pada tangkapan biasa — ia tertutup
+     | secara bawaan, dan permintaan GET tidak bisa menekan tombolnya. Tanpa
+     | tangkapan tersendiri, sembilan isian barunya tidak pernah terukur sama
+     | sekali; itu persis cacat yang masih tercatat untuk pita perbuatan massal
+     | di layar Pesan Kontak.
+     |
+     | Dibuka lewat Livewire, lalu HTML-nya ditulis apa adanya.
+     */
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    pdtPalsukan([pdtBaris()]);
+
+    $admin = pdtAdmin();
+    $this->actingAs($admin);
+
+    $isi = \Livewire\Livewire::actingAs($admin)
+        ->test(\App\Livewire\Pages\Admin\Orcha\DaftarTunggu\OrchaDaftarTungguList::class)
+        ->call('bukaBorangTambah')
+        ->set('tPaket', '7')
+        ->call('bukaCatatan', 51, 'Minta dikabari Februari saja.')
+        ->html();
+
+    expect($isi)->toContain('Masukkan ke antrean')
+        ->toContain('Tanggal yang ditunggu')
+        ->toContain('dt-catat-51');
+
+    /*
+     | HTML komponen Livewire BUKAN halaman: tanpa pembungkus, lembar gayanya
+     | ada (ditulis di dalam komponen) tetapi Bootstrap, ikon, dan livewire.js
+     | tidak — dan pengukur menandainya TIDAK SAH karena berkas yang gagal
+     | dimuat. Jadi dibungkus halaman penuh di sini.
+     */
+    $rangka = $this->get('/admin/orcha/daftar-tunggu')->assertOk()->getContent();
+
+    $potong = static function (string $html, string $awal, string $akhir): string {
+        $a = strpos($html, $awal);
+        $b = strrpos($html, $akhir);
+
+        return $a !== false && $b !== false ? substr($html, $a, $b - $a + strlen($akhir)) : '';
+    };
+
+    // Isi <div class="dsb dt-daftar"> … </div> milik rangka ditukar dengan isi
+    // komponen yang borangnya terbuka. Keduanya komponen yang SAMA, jadi
+    // markahnya sepadan.
+    $dariRangka = $potong($rangka, '<div class="dsb dt-daftar">', '</style>');
+    $dariUji = $potong($isi, '<div class="dsb dt-daftar">', '</style>');
+
+    expect($dariRangka)->not->toBe('');
+    expect($dariUji)->not->toBe('');
+
+    pdtTulis('daftar-tunggu-borang', str_replace($dariRangka, $dariUji, $rangka));
 });
 
 test('tulis pratinjau daftar tunggu yang kosong', function () {
