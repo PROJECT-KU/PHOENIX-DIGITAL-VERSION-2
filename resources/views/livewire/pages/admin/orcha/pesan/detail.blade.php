@@ -19,6 +19,34 @@ Detail Pesan Kontak || lemon
         $lain = $pesan['pesan_lain'] ?? [];
         $sudahDibaca = $pesan['sudah_dibaca'] ?? false;
 
+        /* Keadaan tindak lanjut — empat hal yang sampai hari ini tidak punya
+           tempat di mana pun, dan karena itu hidup di kepala satu orang:
+           sudah dijawab atau belum, siapa yang memegangnya, apa yang sudah
+           dikerjakan, dan apakah pesannya masih perlu muncul di kotak masuk. */
+        $sudahDibalas = $pesan['sudah_dibalas'] ?? false;
+        $ditangani = trim((string) ($pesan['ditangani_oleh'] ?? ''));
+        $diarsip = $pesan['diarsip'] ?? false;
+
+        /* Umurnya dihitung dari BELUM DIBALAS, bukan dari 'menganggur'.
+
+           Orcha menghitung menganggur = belum dibaca DAN sudah lewat sehari.
+           Di DAFTAR itu tepat; di sini tidak pernah menyala: membuka halaman
+           ini menandai pesannya dibaca sendiri, jadi pada render pertama
+           menganggur sudah false dan lencananya tidak akan pernah terlihat
+           siapa pun. Terbukti di putaran ini — lencananya dipasang, lalu tidak
+           muncul di uji maupun di potret.
+
+           Yang benar-benar tersisa sesudah pesan dibuka adalah BALASANNYA,
+           jadi itulah yang dihitung umurnya di layar ini.
+
+           startOfDay di kedua sisi supaya angkanya bilangan bulat hari
+           kalender — "terlantar 0 hari" pada pesan yang masuk tadi pagi adalah
+           kalimat yang tidak berarti apa-apa, dan pecahan hari di belakang
+           koma lebih buruk lagi. */
+        $umurHari = (int) \Carbon\Carbon::parse($pesan['dibuat_pada'] ?? now())
+            ->startOfDay()->diffInDays(now()->startOfDay());
+        $terlantar = ! $sudahDibalas && $umurHari >= 1;
+
         /* Ikon per keperluan datang dari App\Support\KeperluanKontak —
            SATU daftar untuk kotak masuk dan halaman detailnya.
 
@@ -95,6 +123,64 @@ Detail Pesan Kontak || lemon
                                     <i class="bi bi-envelope-fill"></i>Belum dibaca
                                 </span>
                             @endif
+
+                            {{-- "Sudah dibalas" berdiri sendiri di sebelah
+                                 "Dibaca", bukan menggantikannya.
+
+                                 Keduanya memang dua hal: pesan yang dibuka
+                                 pagi-pagi untuk dilihat isinya sudah DIBACA
+                                 tetapi belum DIJAWAB, dan selama hanya ada
+                                 satu lencana, pesan seperti itu hilang dari
+                                 kotak masuk tanpa pernah dibalas siapa pun. --}}
+                            {{-- WAKTUNYA, bukan namanya.
+
+                                 Namanya sempat ikut di sini dan hasilnya
+                                 terpotret: "Dibalas oleh Rina Puspitasari"
+                                 berdampingan dengan lencana penanggung jawab
+                                 "Rina Puspitasari" — nama yang sama dua kali
+                                 dalam satu baris, dan yang membacanya mencari
+                                 beda di antara keduanya padahal tidak ada.
+
+                                 Deret lencana ini menjawab "sudah sampai
+                                 mana", dan untuk itu jamnya yang menentukan:
+                                 dibaca 07:15, dibalas 08:05. Siapa yang
+                                 membalas tetap tertulis lengkap di kartu
+                                 Tindak Lanjut. --}}
+                            @if ($sudahDibalas)
+                                <span class="dsb-lencana is-ungu">
+                                    <i class="bi bi-reply-fill"></i>
+                                    @if ($pesan['dibalas_pada'] ?? null)
+                                        Dibalas
+                                        {{ \Carbon\Carbon::parse($pesan['dibalas_pada'])->locale('id')->translatedFormat('j M, H:i') }}
+                                    @else
+                                        Sudah dibalas
+                                    @endif
+                                </span>
+                            @endif
+
+                            @if ($ditangani !== '')
+                                <span class="dsb-lencana is-biru">
+                                    <i class="bi bi-person-check"></i>{{ $ditangani }}
+                                </span>
+                            @endif
+
+                            @if ($diarsip)
+                                <span class="dsb-lencana is-abu">
+                                    <i class="bi bi-archive"></i>Diarsipkan
+                                </span>
+                            @endif
+
+                            {{-- Umurnya disebut dengan ANGKA HARI, bukan cuma
+                                 kata "terlantar": "sudah 1 hari" dan "sudah 9
+                                 hari" menuntut dua nada balasan yang sama
+                                 sekali berbeda, dan yang sembilan hari
+                                 sebaiknya dibuka dengan permintaan maaf. --}}
+                            @if ($terlantar)
+                                <span class="dsb-lencana is-merah">
+                                    <i class="bi bi-exclamation-triangle"></i>
+                                    Terlantar {{ $umurHari }} hari
+                                </span>
+                            @endif
                         </span>
                     </p>
                 </div>
@@ -105,13 +191,19 @@ Detail Pesan Kontak || lemon
                  Pendaftaran dan Detail Sewa, lengkap dengan aturan "empat
                  sebaris / dua-dua" yang tinggal di partials/gaya.
 
-                 Pita emas di tepi kiri muncul selama pesannya belum dibaca:
+                 Pita emas di tepi kiri muncul selama pesannya belum DIBALAS:
                  penanda bahwa masih ada yang harus dikerjakan, bukan bahwa ada
                  yang salah. Dipasang lewat box-shadow inset, idiom yang sama
                  dengan penanda baris di kotak masuk — border kiri akan
                  menggeser isi bilahnya 3px dan membuat tombol Kembali tidak
-                 lagi segaris dengan kartu di bawahnya. --}}
-            <div class="dsb-kartu orcha-bilah ps-bilah {{ $sudahDibaca ? '' : 'ada' }}">
+                 lagi segaris dengan kartu di bawahnya.
+
+                 Dulu yang diikutinya "belum dibaca", dan sejak membuka pesan
+                 berarti membacanya, pita itu TIDAK AKAN PERNAH terlihat lagi:
+                 pada render pertama pesannya sudah tertandai dibaca. Penanda
+                 yang tidak pernah muncul sama saja tidak ada — sementara
+                 pekerjaan yang sebenarnya tersisa justru balasannya. --}}
+            <div class="dsb-kartu orcha-bilah ps-bilah {{ $sudahDibalas ? '' : 'ada' }}">
                 <div class="orcha-bilah-isi">
                     <a href="{{ route('admin.orcha.pesan') }}" wire:navigate
                         class="dsb-tombol is-lembut" style="--ikon: #64748b">
@@ -120,7 +212,42 @@ Detail Pesan Kontak || lemon
                         <span class="ps-teks-pendek">Kembali</span>
                     </a>
 
-                    @unless ($sudahDibaca)
+                    {{-- Dua arah dari satu tempat, dan tombolnya SELALU ada.
+
+                         Sejak putaran ini membuka pesan sudah berarti
+                         membacanya (OrchaPesanDetail::bacaOtomatis), jadi yang
+                         dibutuhkan admin di bilah ini bukan lagi "tandai
+                         dibaca" melainkan jalan pulangnya: pesan yang terbuka
+                         tak sengaja — dari tautan lonceng, atau tombol kembali
+                         peramban — harus bisa dikembalikan ke kotak masuk,
+                         kalau tidak penandaan otomatis itu justru
+                         MENGHILANGKAN pekerjaan.
+
+                         Bentuk "Tandai Dibaca" tetap disediakan untuk satu
+                         keadaan yang nyata: penandaan otomatisnya gagal karena
+                         Orcha sedang tidak terjangkau. Halamannya tetap
+                         terbaca (datanya sudah di tangan), dan tombol ini yang
+                         menyelesaikannya begitu sambungannya pulih. --}}
+                    @if ($sudahDibaca)
+                        <button type="button" class="dsb-tombol is-lembut"
+                            style="--ikon: #2563eb"
+                            wire:click="tandaiBelumDibaca" wire:target="tandaiBelumDibaca"
+                            wire:loading.attr="disabled"
+                            title="Kembalikan pesan ini ke kotak masuk sebagai belum dibaca">
+                            <span wire:loading.remove wire:target="tandaiBelumDibaca" class="ps-tombol-isi">
+                                <i class="bi bi-envelope"></i>
+                                <span class="ps-teks-panjang">Tandai Belum Dibaca</span>
+                                <span class="ps-teks-pendek">Belum dibaca</span>
+                            </span>
+
+                            <span wire:loading wire:target="tandaiBelumDibaca">
+                                <span class="ps-tombol-isi">
+                                    <span class="spinner-border spinner-border-sm" role="status"
+                                        aria-hidden="true"></span><span>Menyimpan…</span>
+                                </span>
+                            </span>
+                        </button>
+                    @else
                         <button type="button" class="dsb-tombol is-telaah"
                             wire:click="tandaiDibaca" wire:target="tandaiDibaca"
                             wire:loading.attr="disabled">
@@ -149,7 +276,7 @@ Detail Pesan Kontak || lemon
                                 </span>
                             </span>
                         </button>
-                    @endunless
+                    @endif
 
                     @if ($this->tautanWa())
                         <button type="button" class="dsb-tombol is-lembut"
@@ -224,10 +351,30 @@ Detail Pesan Kontak || lemon
                                     <span class="dsb-data-nilai">
                                         @php($waNomor = $pesan['whatsapp'] ?? null)
                                         @php($waTautan = \App\Support\TautanWa::kirim($waNomor, '') ?: null)
+                                        @php($waAngka = \App\Support\NomorWa::angka($waNomor))
                                         @if ($waTautan)
                                             <a href="{{ $waTautan }}" target="_blank" rel="noopener">{{ $waNomor }}</a>
                                         @else
                                             {{ $waNomor ?: '—' }}
+                                        @endif
+
+                                        {{-- Ditelepon, bukan cuma di-WhatsApp.
+
+                                             Sebagian pengirim tidak membalas
+                                             pesan berhari-hari lalu mengangkat
+                                             telepon pada dering kedua —
+                                             terutama rombongan kantor dan
+                                             sekolah, yang justru pesanan
+                                             terbesarnya. Selama hanya ada
+                                             tautan WA, nomornya disalin tangan
+                                             ke aplikasi telepon, dan nomor
+                                             yang disalin tangan adalah nomor
+                                             yang bisa salah satu digit. --}}
+                                        @if ($waAngka !== '')
+                                            <a href="tel:{{ $waAngka }}" class="ps-telepon"
+                                                title="Telepon {{ $pesan['nama'] ?? 'pengirim' }} di {{ $waNomor }}">
+                                                <i class="bi bi-telephone"></i><span>Telepon</span>
+                                            </a>
                                         @endif
                                     </span>
                                 </div>
@@ -242,6 +389,215 @@ Detail Pesan Kontak || lemon
                                             —
                                         @endif
                                     </span>
+                                </div>
+
+                                {{-- Alamat IP-nya, untuk satu pertanyaan yang
+                                     memang muncul: "ini orang atau robot".
+
+                                     Kiriman sampah datang berkelompok dari IP
+                                     yang sama dalam hitungan menit, dan tanpa
+                                     angka ini admin hanya bisa menebaknya dari
+                                     gaya tulisan — lalu mengarsipkan pesan
+                                     sungguhan yang kebetulan pendek. Formulir
+                                     kontaknya sudah menyimpan IP sejak awal;
+                                     yang belum ada cuma tempat melihatnya. --}}
+                                <div class="dsb-data-baris">
+                                    <span class="dsb-data-label">
+                                        <i class="bi bi-hdd-network"></i>Dikirim dari
+                                    </span>
+                                    <span class="dsb-data-nilai">
+                                        {{-- ?? null, bukan akses langsung: lemon dan Orcha terbit
+                                             terpisah, jadi layar ini harus tetap tergambar
+                                             pada versi Orcha yang belum memulangkan kuncinya.
+                                             Terbukti di putaran ini — dua belas uji merah
+                                             dengan "Undefined array key" begitu kuncinya
+                                             diakses apa adanya. --}}
+                                        <span class="ps-ip">{{ ($pesan['ip'] ?? null) ?: '—' }}</span>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            {{-- ================== TINDAK LANJUT ==================
+                 Empat keterangan yang sampai 31 Des 2026 tidak punya tempat di
+                 mana pun — sudah dijawab atau belum, siapa yang memegangnya,
+                 apa yang sudah dikerjakan, dan apakah pesannya masih perlu
+                 muncul di kotak masuk — jadi keempatnya hidup di kepala satu
+                 orang dan ikut hilang saat orang itu libur.
+
+                 SATU kartu, bukan empat kartu k-3 berderet. Keempatnya memang
+                 satu pekerjaan yang sama, dan empat kartu terpisah berarti
+                 empat kepala kartu yang mengambil tinggi dua kali isinya.
+
+                 Dan BUKAN di bilah perbuatan: bilah itu sudah memegang empat
+                 tombol, dan yang di sini sebagian butuh diketik (catatan,
+                 alasan arsip) — bilah bukan tempat mengetik. --}}
+            <section class="dsb-bagian">
+                <div class="dsb-rak">
+                    <div class="dsb-kartu k-12">
+                        <div class="dsb-kartu-kepala">
+                            <div class="dsb-kartu-kepala-kiri">
+                                <span class="dsb-ikon is-kecil" style="--c: #d97706">
+                                    <i class="bi bi-list-check"></i>
+                                </span>
+                                <div>
+                                    <h2 class="dsb-kartu-judul">Tindak Lanjut</h2>
+                                    <span class="dsb-kartu-sub">
+                                        Sudah dijawab atau belum, siapa yang memegang, dan apa yang sudah dikerjakan
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="dsb-kartu-isi ps-lanjut-bungkus">
+                            <div class="ps-lanjut">
+
+                                {{-- ---------- Keadaan balasan ---------- --}}
+                                <div class="ps-lanjut-kotak">
+                                    <span class="ps-lanjut-judul">
+                                        <i class="bi bi-reply-fill"></i>Balasan
+                                    </span>
+
+                                    @if ($sudahDibalas)
+                                        <span class="dsb-lencana is-hijau">
+                                            <i class="bi bi-check2-circle"></i>Sudah dibalas
+                                        </span>
+                                        <span class="ps-lanjut-ket">
+                                            {{ ($pesan['dibalas_oleh'] ?? '') !== '' ? $pesan['dibalas_oleh'] : 'Tidak tercatat siapa' }}@if ($pesan['dibalas_pada'] ?? null),
+                                                {{ \Carbon\Carbon::parse($pesan['dibalas_pada'])->locale('id')->translatedFormat('j M Y, H:i') }}
+                                            @endif
+                                        </span>
+                                        <button type="button" class="dsb-tombol is-lembut"
+                                            style="--ikon: #64748b"
+                                            wire:click="tandaiBelumDibalas" wire:target="tandaiBelumDibalas"
+                                            wire:loading.attr="disabled">
+                                            <i class="bi bi-arrow-counterclockwise"></i><span>Ternyata belum</span>
+                                        </button>
+                                    @else
+                                        <span class="dsb-lencana is-kuning">
+                                            <i class="bi bi-hourglass-split"></i>Belum dibalas
+                                        </span>
+                                        {{-- Disebut "sesudah terkirim", bukan "sesudah
+                                             dibuka": penanda yang dipasang saat balasan
+                                             baru diketik akan menandai pesan yang WhatsApp-nya
+                                             gagal terkirim sebagai selesai. --}}
+                                        <span class="ps-lanjut-ket">
+                                            Tekan sesudah balasannya benar-benar terkirim. Nama Anda ikut tercatat.
+                                        </span>
+                                        <button type="button" class="dsb-tombol is-aman"
+                                            wire:click="tandaiDibalas" wire:target="tandaiDibalas"
+                                            wire:loading.attr="disabled">
+                                            <i class="bi bi-check2-circle"></i><span>Tandai sudah dibalas</span>
+                                        </button>
+                                    @endif
+                                </div>
+
+                                {{-- ---------- Penanggung jawab ---------- --}}
+                                <div class="ps-lanjut-kotak">
+                                    <span class="ps-lanjut-judul">
+                                        <i class="bi bi-person-check"></i>Penanggung jawab
+                                    </span>
+
+                                    @if ($ditangani !== '')
+                                        <span class="dsb-lencana is-biru">
+                                            <i class="bi bi-person-fill"></i>{{ $ditangani }}
+                                        </span>
+                                        <span class="ps-lanjut-ket">
+                                            Admin lain melihat nama ini juga, jadi pesan ini tidak dibalas dua kali.
+                                        </span>
+                                        <button type="button" class="dsb-tombol is-lembut"
+                                            style="--ikon: #64748b"
+                                            wire:click="lepasTangani" wire:target="lepasTangani"
+                                            wire:loading.attr="disabled">
+                                            <i class="bi bi-person-dash"></i><span>Lepas</span>
+                                        </button>
+                                    @else
+                                        <span class="dsb-lencana is-abu">
+                                            <i class="bi bi-person"></i>Belum ada yang memegang
+                                        </span>
+                                        <span class="ps-lanjut-ket">
+                                            Dua orang membalas pesan yang sama adalah dua jawaban berbeda
+                                            ke satu pelanggan.
+                                        </span>
+                                        <button type="button" class="dsb-tombol is-telaah"
+                                            wire:click="tanganiSaya" wire:target="tanganiSaya"
+                                            wire:loading.attr="disabled">
+                                            <i class="bi bi-hand-index-thumb"></i><span>Saya yang tangani</span>
+                                        </button>
+                                    @endif
+                                </div>
+
+                                {{-- ---------- Arsip ----------
+                                     Arsip, BUKAN hapus — dan dialognya menyebut itu.
+                                     Peringatan yang lebih menakutkan daripada
+                                     kenyataannya membuat orang berhenti memercayai
+                                     peringatan berikutnya. Warnanya pun bukan merah:
+                                     merah di aplikasi ini berarti merusak, dan yang
+                                     ini bisa dipulihkan kapan saja. --}}
+                                <div class="ps-lanjut-kotak">
+                                    <span class="ps-lanjut-judul">
+                                        <i class="bi bi-archive"></i>Arsip
+                                    </span>
+
+                                    @if ($diarsip)
+                                        <span class="dsb-lencana is-abu">
+                                            <i class="bi bi-archive-fill"></i>
+                                            Diarsipkan{{ ($pesan['diarsip_pada'] ?? null) ? ' '.\Carbon\Carbon::parse($pesan['diarsip_pada'])->locale('id')->translatedFormat('j M Y') : '' }}
+                                        </span>
+                                        <span class="ps-lanjut-ket">
+                                            {{ ($pesan['arsip_alasan'] ?? '') !== '' ? 'Alasannya: '.$pesan['arsip_alasan'] : 'Tanpa alasan tertulis.' }}
+                                        </span>
+                                        <button type="button" class="dsb-tombol is-telaah"
+                                            wire:click="pulihkan" wire:target="pulihkan"
+                                            wire:loading.attr="disabled">
+                                            <i class="bi bi-arrow-counterclockwise"></i><span>Pulihkan</span>
+                                        </button>
+                                    @else
+                                        <label class="dsb-label" for="ps-alasan-arsip">
+                                            Kenapa diarsip
+                                        </label>
+                                        <input type="text" id="ps-alasan-arsip" class="dsb-isian"
+                                            maxlength="160" wire:model="alasanArsip"
+                                            placeholder="Mis. kiriman sampah">
+                                        <span class="ps-bantu">
+                                            Boleh dikosongkan. Pesannya tetap tersimpan dan bisa dipulihkan kapan saja.
+                                        </span>
+                                        <button type="button" class="dsb-tombol is-awas pcek-konfirmasi"
+                                            data-action="arsipkan"
+                                            data-title="Arsipkan pesan dari {{ addslashes($pesan['nama'] ?? 'pengirim ini') }}?"
+                                            data-text="Pesannya keluar dari kotak masuk tetapi TIDAK dihapus — isinya, riwayatnya, dan catatannya tetap tersimpan, dan tombol Pulihkan mengembalikannya kapan saja."
+                                            data-confirm="Ya, arsipkan" data-icon="question">
+                                            <i class="bi bi-archive"></i><span>Arsipkan</span>
+                                        </button>
+                                    @endif
+                                </div>
+                            </div>
+
+                            {{-- ---------- Catatan ----------
+                                 Selebar kartu, di bawah ketiga kotak: yang ditulis di
+                                 sini kalimat, bukan satu nilai, dan kolom selebar
+                                 sepertiga memaksa kalimatnya dipenggal tiap empat kata. --}}
+                            <div class="ps-catat">
+                                <label class="dsb-label" for="ps-catatan">
+                                    Catatan untuk tim
+                                </label>
+                                <textarea id="ps-catatan" class="dsb-isian ps-catatan-isian" rows="3"
+                                    maxlength="2000" wire:model="catatan"
+                                    placeholder="Mis. sudah ditelepon dua kali tidak diangkat, penawaran dikirim lewat WA 2 Jan."></textarea>
+                                <span class="ps-bantu">
+                                    Ikut tercari dari kotak pencarian kotak masuk, jadi tulis kata yang
+                                    akan Anda cari nanti — nama paket, tanggal, atau "menunggu balasan".
+                                </span>
+
+                                <div class="ps-catat-aksi">
+                                    <button type="button" class="dsb-tombol is-utama"
+                                        wire:click="simpanCatatan" wire:target="simpanCatatan"
+                                        wire:loading.attr="disabled">
+                                        <i class="bi bi-save"></i><span>Simpan catatan</span>
+                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -541,6 +897,80 @@ Detail Pesan Kontak || lemon
            di 390px tinggal ±171px, dan "Kotak masuk" beserta panahnya meluber
            keluar tombolnya tanpa menambah tingginya (white-space: nowrap),
            jadi luberan itu tidak terlihat — hanya terukur. */
+        /* ===== Tindak lanjut =====
+           Tiga kotak sejajar, dan @container — BUKAN @media.
+
+           Alasannya sama dengan .ps-saring di kotak masuk, dan sudah terukur
+           di sana: yang menentukan di sini lebar KARTUNYA, dan kartu ini
+           menyempit sampai 834px saat bilah samping terbuka walau layarnya
+           tetap 1280. Dengan @media, ketiga kotak tetap dipaksa sebaris di
+           lebar itu dan tombol "Saya yang tangani" tergambar dua baris. */
+        .ps-rinci .ps-lanjut-bungkus {
+            container-type: inline-size;
+            container-name: lanjut-pesan;
+        }
+
+        .ps-rinci .ps-lanjut { display: grid; gap: 12px; grid-template-columns: 1fr; }
+
+        @container lanjut-pesan (min-width: 42rem) {
+            /* minmax(0, 1fr), bukan 1fr: anak grid berlebar auto tidak boleh
+               menyusut di bawah isinya, jadi alamat IP atau nama panjang satu
+               kotak akan MELEBARKAN seluruh halaman — gulir mendatar yang
+               sumbernya tidak kelihatan dari tampilannya. */
+            .ps-rinci .ps-lanjut { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        }
+
+        .ps-rinci .ps-lanjut-kotak {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 8px;
+            min-width: 0;
+            padding: 14px;
+            border: 1px solid var(--dsb-tepi);
+            border-radius: 14px;
+            background: #fbfdfe;
+        }
+
+        /* Tombolnya didorong ke dasar kotak: ketiga keterangannya beda
+           panjang, dan tanpa ini ketiga tombolnya berdiri di tiga ketinggian
+           berbeda — tepat jenis ketidakrapian yang dihitung tombolTakSeragam. */
+        .ps-rinci .ps-lanjut-kotak > .dsb-tombol { margin-top: auto; }
+
+        .ps-rinci .ps-lanjut-judul {
+            display: inline-flex; align-items: center; gap: 6px;
+            font-size: .74rem; font-weight: 700; letter-spacing: .04em;
+            text-transform: uppercase; color: var(--dsb-redup);
+        }
+
+        .ps-rinci .ps-lanjut-ket { font-size: .8rem; line-height: 1.5; color: var(--dsb-redup); }
+
+        .ps-rinci .ps-lanjut-kotak .dsb-label,
+        .ps-rinci .ps-lanjut-kotak .dsb-isian { width: 100%; }
+
+        /* ===== Catatan ===== */
+        .ps-rinci .ps-catat { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+        .ps-rinci .ps-catatan-isian { width: 100%; min-height: 92px; resize: vertical; }
+        .ps-rinci .ps-catat-aksi { display: flex; justify-content: flex-end; margin-top: 4px; }
+
+        /* Keterangan di bawah isian dibungkus span dan digaya di satu tempat —
+           permintaan pemilik proyek, berlaku untuk seluruh borang di aplikasi
+           ini: "untuk teks di bawah inputan atau pita teks berikan span". */
+        .ps-rinci .ps-bantu {
+            display: block; font-size: .78rem; line-height: 1.45; color: var(--dsb-redup);
+        }
+
+        /* ===== Pengirim: telepon & IP ===== */
+        .ps-rinci .ps-telepon {
+            display: inline-flex; align-items: center; gap: 5px; margin-left: 8px;
+            font-size: .78rem; color: #0f766e; text-decoration: none; white-space: nowrap;
+        }
+        .ps-rinci .ps-telepon:hover { text-decoration: underline; }
+        .ps-rinci .ps-ip {
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: .82rem; color: var(--dsb-redup);
+        }
+
         @media (max-width: 575.98px) {
             .ps-rinci .ps-teks-panjang { display: none; }
             .ps-rinci .ps-teks-pendek { display: inline; }

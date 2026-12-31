@@ -2169,8 +2169,44 @@ test('detail pesan dibagi jadi kartu, sebentuk dengan Detail Pendaftaran', funct
         ->not->toContain('<div class="orcha-bagian-kepala">');
 });
 
+/**
+ * Jumlah tombol yang benar-benar berdiri DI DALAM bilah perbuatan.
+ *
+ * Aturan "empat sebaris / dua-dua" di partials/gaya berlaku untuk anak
+ * langsung .orcha-bilah-isi, jadi yang ditanyakan memang hanya yang di situ —
+ * bukan setiap .dsb-tombol di halaman.
+ */
+function psJumlahTombolBilah(string $html): int
+{
+    $dom = new DOMDocument;
+    $sebelum = libxml_use_internal_errors(true);
+    $dom->loadHTML('<?xml encoding="utf-8" ?>'.$html);
+    libxml_clear_errors();
+    libxml_use_internal_errors($sebelum);
+
+    $simpul = (new DOMXPath($dom))->query(
+        "//div[contains(@class,'ps-bilah')]"
+        ."//div[contains(@class,'orcha-bilah-isi')]"
+        ."/*[contains(concat(' ', normalize-space(@class), ' '), ' dsb-tombol ')]"
+    );
+
+    return $simpul === false ? -1 : $simpul->length;
+}
+
 test('perbuatan di detail pesan berdiri di bilah bersama, seukuran satu sama lain', function () {
-    Http::fake(['*/pesan/4' => Http::response(balasanPesan())]);
+    /*
+     | '*' ikut dipalsukan, dan itu BUKAN kelebihan.
+     |
+     | Membuka halaman ini menandai pesannya dibaca sendiri — satu PATCH ke
+     | /pesan/4/dibaca, yang TIDAK tercocok oleh pola '*\/pesan/4'. Tanpa
+     | penadah ini permintaan itu benar-benar keluar ke jaringan, gagal,
+     | dan halamannya jatuh ke jalur cadangan: pesannya tetap "belum dibaca".
+     | Ujinya lalu merah karena hal yang tidak ada hubungannya dengan bilah.
+     */
+    Http::fake([
+        '*/pesan/4' => Http::response(balasanPesan()),
+        '*' => Http::response([], 200),
+    ]);
 
     /*
      | Menandai dibaca, menyalin balasan, dan membuka WhatsApp bukan keterangan
@@ -2189,27 +2225,58 @@ test('perbuatan di detail pesan berdiri di bilah bersama, seukuran satu sama lai
     expect($isi)
         ->toContain('orcha-bilah ps-bilah')
         ->toContain('Kotak masuk')
-        ->toContain('Tandai Dibaca')
         ->toContain('Salin Balasan')
-        ->toContain('Balas via WA')
-        // Keempatnya .dsb-tombol, jadi tingginya satu — 44px dari dasbor-gaya
-        ->and(substr_count($isi, 'class="dsb-tombol'))->toBe(4);
+        ->toContain('Balas via WA');
 
-    // Pita emas di tepi kiri selama masih ada yang harus dikerjakan
+    /*
+     | Dihitung DI DALAM bilahnya, bukan dengan substr_count seluruh halaman.
+     |
+     | Sempat begitu, dan sejak kartu Tindak Lanjut punya tombolnya sendiri
+     | angkanya jadi 8 — ujinya merah bukan karena bilahnya berubah. Yang lebih
+     | berbahaya kebalikannya: pertanyaan "berapa tombol SEBARIS di bilah" tidak
+     | pernah bisa dijawab angka yang mencakup seluruh halaman, jadi suatu saat
+     | ia akan tetap 4 sambil bilahnya sudah berisi dua.
+     */
+    expect(psJumlahTombolBilah($isi))->toBe(4);
+
+    /*
+     | Tombol ketiga JALAN PULANGNYA, bukan "Tandai Dibaca".
+     |
+     | Muatannya menyebut sudah_dibaca=false, tetapi membuka halaman ini
+     | menandainya dibaca sendiri (bacaOtomatis) — jadi yang masih dibutuhkan
+     | admin bukan lagi menandai, melainkan mengembalikan pesan yang terbuka
+     | tak sengaja ke kotak masuk. Jumlah tombolnya tetap empat: yang satu
+     | berganti arah, bukan hilang.
+     */
+    expect($isi)->toContain('Tandai Belum Dibaca')
+        ->not->toContain('>Tandai Dibaca<');
+
+    // Pita emas di tepi kiri selama masih ada yang harus dikerjakan —
+    // dan yang tersisa sesudah pesannya dibaca adalah BALASANNYA.
     expect($isi)->toContain('ps-bilah ada');
 });
 
-test('pesan yang sudah dibaca tidak lagi memasang pita emas di bilah', function () {
+test('pesan yang sudah dibalas tidak lagi memasang pita emas di bilah', function () {
+    /*
+     | Dulu yang menentukan "sudah dibaca", dan sejak membuka pesan berarti
+     | membacanya, pitanya tidak akan pernah terlihat siapa pun: pada render
+     | pertama pesannya sudah tertandai dibaca. Yang benar-benar tersisa
+     | sesudah itu balasannya.
+     */
     Http::fake(['*/pesan/4' => Http::response(balasanPesan([
-        'sudah_dibaca' => true, 'dibaca_pada' => '2026-08-16T11:00:00+07:00',
+        'sudah_dibaca' => true,
+        'dibaca_pada' => '2026-08-16T11:00:00+07:00',
+        'sudah_dibalas' => true,
+        'dibalas_pada' => '2026-08-16T11:40:00+07:00',
+        'dibalas_oleh' => 'Rina',
     ]))]);
 
     $isi = tanpaGaya($this->actingAs(adminOrcha())
         ->get('/admin/orcha/pesan/4')->assertOk()->getContent());
 
-    // Tinggal tiga tombol: menandai dibaca sudah tidak berlaku
-    expect($isi)->not->toContain('ps-bilah ada')
-        ->and(substr_count($isi, 'class="dsb-tombol'))->toBe(3);
+    // Tetap empat tombol di bilahnya; yang berubah cuma pitanya.
+    expect($isi)->not->toContain('ps-bilah ada');
+    expect(psJumlahTombolBilah($isi))->toBe(4);
 });
 
 test('pengirim yang belum pernah memesan disebut apa adanya', function () {

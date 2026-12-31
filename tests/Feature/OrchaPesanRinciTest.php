@@ -197,26 +197,64 @@ test('riwayat pengirim berupa daftar baris, bukan kisi kartu yang menyisakan pet
     ))->not->toBeNull();
 });
 
-test('pita emas di bilah hanya selama pesannya belum dibaca', function () {
+test('pita emas di bilah mengikuti BELUM DIBALAS, bukan belum dibaca', function () {
     /*
-     | Penanda "masih ada yang harus dikerjakan". Kalau ia menyala juga pada
-     | pesan yang SUDAH dibaca, ia berhenti berarti apa pun — dan sesudah dua
-     | kali begitu admin berhenti melihatnya.
+     | Penanda "masih ada yang harus dikerjakan".
+     |
+     | Dulu ia mengikuti "belum dibaca", dan sejak 31 Des 2026 membuka pesan
+     | berarti membacanya — jadi pada render PERTAMA pesannya sudah tertandai
+     | dibaca dan pitanya tidak akan pernah terlihat oleh siapa pun. Penanda
+     | yang tidak pernah muncul sama saja tidak ada.
+     |
+     | Yang benar-benar tersisa sesudah pesan dibuka adalah BALASANNYA, dan
+     | itulah yang ditandai sekarang. Uji ini merah kalau ada yang
+     | mengembalikannya ke sudah_dibaca "supaya seperti dulu".
      */
-    $belum = prnLayar(prnPesan(['sudah_dibaca' => false]));
+    $belum = prnLayar(prnPesan(['sudah_dibaca' => true, 'sudah_dibalas' => false]));
     $sudah = prnLayar(prnPesan([
-        'sudah_dibaca' => true, 'dibaca_pada' => '2026-12-27T07:15:00+07:00',
+        'sudah_dibaca' => true,
+        'sudah_dibalas' => true,
+        'dibalas_pada' => '2026-12-27T07:15:00+07:00',
+        'dibalas_oleh' => 'Rina',
     ]));
+
+    /*
+     | Lencana "Dibalas" menyebut JAMNYA, bukan namanya.
+     |
+     | Namanya sempat ikut dan hasilnya terpotret: "Dibalas oleh Rina
+     | Puspitasari" berdampingan dengan lencana penanggung jawab "Rina
+     | Puspitasari" — nama yang sama dua kali dalam satu baris, dan yang
+     | membacanya mencari beda di antara keduanya padahal tidak ada.
+     */
+    expect(prnSimpul($sudah,
+        "//span[contains(@class,'ps-lencana-kepala')]"
+        // normalize-space: teksnya tergambar "Dibalas\n  27 Des, 07:15" —
+        // baris baru dan lekukan Blade ikut masuk ke simpul teksnya, jadi
+        // contains(.) apa adanya TIDAK pernah cocok walau layarnya benar.
+        ."/span[contains(@class,'is-ungu')][contains(normalize-space(.),'Dibalas 27 Des')]"
+    ))->not->toBeNull();
+
+    expect(prnSimpul($sudah,
+        "//span[contains(@class,'ps-lencana-kepala')]/span[contains(.,'Dibalas oleh')]"
+    ))->toBeNull();
 
     $kelas = fn (string $html) => prnSimpul($html, "//div[contains(@class,'ps-bilah')]")?->getAttribute('class');
 
     expect($kelas($belum))->toContain('ada');
     expect($kelas($sudah))->not->toContain('ada');
 
-    // Tombol Tandai Dibaca ikut hilang begitu sudah dibaca: tindakan yang
-    // tidak melakukan apa pun tetap terbaca sebagai tindakan yang tersedia.
-    expect($belum)->toContain('Tandai Dibaca');
-    expect($sudah)->not->toContain('Tandai Dibaca');
+    /*
+     | Dan tombolnya DUA ARAH, satu per keadaan.
+     |
+     | Yang sudah dibalas tidak lagi ditawari "tandai sudah dibalas" —
+     | tindakan yang tidak mengubah apa pun tetap terbaca sebagai tindakan
+     | yang tersedia — tetapi tetap bisa dibatalkan ("Ternyata belum"), karena
+     | tombol ini pasti pernah tertekan di pesan yang salah.
+     */
+    expect($belum)->toContain('Tandai sudah dibalas');
+    expect($belum)->not->toContain('Ternyata belum');
+    expect($sudah)->toContain('Ternyata belum');
+    expect($sudah)->not->toContain('Tandai sudah dibalas');
 });
 
 test('"Dibaca" tidak mengarang jam saat Orcha tidak mengirim waktunya', function () {
@@ -461,4 +499,85 @@ test('daftar yang dipotong Orcha mengatakannya, tidak diam-diam', function () {
     expect($sedikit)
         ->not->toContain('pesanan terbaru saja')
         ->not->toContain('pesan terbaru saja');
+});
+
+test('membuka pesan menandainya dibaca sendiri, tanpa menunggu tombol', function () {
+    /*
+     | Keterangan tandaiDibaca() SUDAH menjanjikan ini sejak layar ini dibuat —
+     | "ditandai sendiri, bukan lewat tombol terpisah" — tetapi kodenya tidak
+     | pernah memanggilnya dari mana pun selain tombol. Janji di satu tempat,
+     | kenyataan di tempat lain, dan yang membacanya percaya pada janjinya.
+     |
+     | Akibatnya nyata, bukan soal kerapian: pesan yang sudah dibuka, dibaca,
+     | dan dibalas lewat WhatsApp tetap terhitung "belum dibaca" di lonceng dan
+     | di pita tab. Angka yang tidak pernah turun adalah angka yang berhenti
+     | dipercaya — dan sesudah itu pesan yang BENAR-BENAR baru ikut tidak
+     | terlihat.
+     */
+    $html = prnLayar(prnPesan(['sudah_dibaca' => false]));
+
+    Http::assertSent(function ($permintaan) {
+        return $permintaan->method() === 'PATCH'
+            && str_contains($permintaan->url(), '/pesan/8/dibaca');
+    });
+
+    /*
+     | Dan layarnya tidak menunggu satu putaran lagi untuk mengatakannya:
+     | lencana "Belum dibaca" yang masih terpasang sesudah penandaannya
+     | berhasil membuat admin menekan tombolnya sekali lagi.
+     |
+     | Diperiksa lewat XPath pada lencana DI KEPALA, bukan dengan mencari
+     | kalimatnya di seluruh halaman: kata "Belum dibaca" juga tertulis pada
+     | tombol jalan-pulang di bilah ("Tandai Belum Dibaca") dan pada lencana
+     | pesan lain dari pengirim yang sama. Jarum seluruh halaman tidak bisa
+     | membedakan ketiganya.
+     */
+    expect(prnSimpul($html,
+        "//span[contains(@class,'ps-lencana-kepala')]"
+        ."/span[contains(@class,'is-biru')][contains(.,'Belum dibaca')]"
+    ))->toBeNull();
+
+    expect(prnSimpul($html,
+        "//span[contains(@class,'ps-lencana-kepala')]"
+        ."/span[contains(@class,'is-hijau')][contains(.,'Dibaca')]"
+    ))->not->toBeNull();
+});
+
+test('penandaan otomatis yang gagal tidak menyulap halaman jadi pesan galat', function () {
+    /*
+     | Orcha sedang tidak terjangkau SESUDAH isi pesannya terlanjur dimuat.
+     |
+     | Yang gagal cuma penandanya; pesannya sendiri ada di tangan dan terbaca
+     | di layar. Pita merah "tidak bisa dihubungi" di atas halaman yang isinya
+     | lengkap akan dibaca sebagai "pesan ini tidak bisa ditampilkan" — padahal
+     | ditampilkan, dan yang ditunggu admin (isi pertanyaannya) sudah ada.
+     |
+     | Gantinya: tombol "Tandai Dibaca" tetap tersedia, jadi penandanya bisa
+     | diselesaikan begitu sambungannya pulih. Itulah satu-satunya keadaan yang
+     | masih memerlukan tombol itu.
+     */
+    Http::clearResolvedInstances();
+    app()->forgetInstance(Illuminate\Http\Client\Factory::class);
+
+    $pesan = prnPesan(['sudah_dibaca' => false]);
+
+    // Urutannya menentukan: yang lebih khusus lebih dulu, kalau tidak
+    // '*/pesan/*' ikut menelan jalur /dibaca dan kegagalannya tidak pernah
+    // terjadi — ujinya hijau tanpa pernah menguji apa pun.
+    Http::fake([
+        '*/pesan/8/dibaca' => Http::response(['pesan' => 'Server kacau'], 500),
+        '*/pesan/*' => Http::response(['data' => $pesan]),
+        '*' => Http::response(['data' => [], 'meta' => []]),
+    ]);
+
+    $html = Livewire::test(OrchaPesanDetail::class, ['id' => 8])->html();
+
+    expect($html)
+        ->toContain('masih ada kursi untuk 4 orang')   // isinya tetap tergambar
+        ->toContain('Tandai Dibaca')                   // jalan menyelesaikannya
+        // Pita galatnya .og-galat di partials/galat-dsb. Jarumnya MARKUP, bukan
+        // nama kelas telanjang: kelas itu ikut tertulis di lembar gayanya
+        // sendiri yang selalu ikut terkirim, jadi jarum telanjang akan cocok
+        // selamanya dan penjaganya lolos hampa.
+        ->not->toContain('<div class="dsb-kartu k-12 og-galat">');
 });

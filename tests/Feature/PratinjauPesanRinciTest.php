@@ -11,12 +11,16 @@
  |
  | DUA tangkapan, dan keduanya perlu:
  |
- |   pesan-rinci       — belum dibaca, EMPAT tombol di bilah, riwayat terisi.
- |                       Jumlah tombol terbanyak dan daftar terpanjang.
- |   pesan-rinci-sepi  — sudah dibaca, tiga tombol, DUA kartu riwayat kosong
- |                       berdampingan. Bentuk inilah yang dulu menyisakan
- |                       petak kosong selebar setengah rak, jadi justru yang
- |                       paling perlu diukur — bukan yang terisi penuh.
+ |   pesan-rinci       — belum ditindaklanjuti sama sekali: kartu Tindak Lanjut
+ |                       dalam bentuk TERTINGGINYA (kotak alasan arsip terbuka,
+ |                       tiga keterangan panjang), riwayat terisi, empat tombol
+ |                       di bilah. Jumlah tombol terbanyak, daftar terpanjang.
+ |   pesan-rinci-sepi  — sudah dibalas, sudah ditangani, sudah diarsip, ada
+ |                       catatan: sisi SEBALIKNYA dari kartu Tindak Lanjut,
+ |                       beserta DUA kartu riwayat kosong berdampingan. Bentuk
+ |                       inilah yang dulu menyisakan petak kosong selebar
+ |                       setengah rak, jadi justru yang paling perlu diukur —
+ |                       bukan yang terisi penuh.
  |
  | Alamat aset ditulis ulang DI SINI, ke porta server: @vite dan Livewire
  | menulis URL absolut dari APP_URL (http://localhost, tanpa porta), dan tanpa
@@ -95,6 +99,21 @@ test('tulis pratinjau detail pesan yang riwayatnya terisi', function () {
             .'kami bandingkan dulu dengan penawaran lain sebelum memutuskan.',
         'sudah_dibaca' => false,
         'dibaca_pada' => null,
+
+        // Belum ditindaklanjuti sama sekali: inilah bentuk TERTINGGI kartu
+        // Tindak Lanjut — kotak alasan arsip terbuka, dan ketiga keterangannya
+        // kalimat penuh. Yang terisi justru lebih pendek.
+        'sudah_dibalas' => false,
+        'dibalas_pada' => null,
+        'dibalas_oleh' => null,
+        'ditangani_oleh' => null,
+        'catatan' => null,
+        'diarsip' => false,
+        'diarsip_pada' => null,
+        'arsip_alasan' => null,
+        'menganggur' => true,
+        'ip' => '103.76.24.117',
+
         'dibuat_pada' => '2026-12-26T19:30:00+07:00',
         'pesanan_terkait' => [
             [
@@ -132,9 +151,20 @@ test('tulis pratinjau detail pesan yang riwayatnya terisi', function () {
 
     // Isinya memang yang dikira: tangkapan separuh diukur dengan tenang lalu
     // disimpulkan salah.
+    /*
+     | Isinya memang yang dikira: tangkapan separuh diukur dengan tenang lalu
+     | disimpulkan salah.
+     |
+     | 'Tandai Belum Dibaca', bukan 'Tandai Dibaca': membuka halaman ini
+     | menandai pesannya dibaca sendiri, jadi yang tergambar di bilah justru
+     | jalan pulangnya. Jarum lama akan hijau selamanya kalau dibiarkan — ia
+     | tercakup oleh yang baru.
+     */
     expect($isi)->toContain('Pak Dedi Supriyadi')
         ->toContain('OT-1225-ABC123')
-        ->toContain('Tandai Dibaca');
+        ->toContain('Tandai Belum Dibaca')
+        ->toContain('Tindak Lanjut')
+        ->toContain('id="ps-alasan-arsip"');
 
     pprTulis('pesan-rinci', $isi);
 });
@@ -157,6 +187,23 @@ test('tulis pratinjau detail pesan yang riwayatnya kosong', function () {
         'pesan' => 'Kami mau outing kantor 60 orang, Februari.',
         'sudah_dibaca' => true,
         'dibaca_pada' => '2026-12-27T07:15:00+07:00',
+
+        // Sisi sebaliknya: keempat keadaan tindak lanjut TERISI. Tanpa
+        // tangkapan ini, bentuk "sudah dibalas / sudah ditangani / sudah
+        // diarsip" tidak pernah terpotret sama sekali — dan justru di situ
+        // lencana dan tombolnya berganti semua.
+        'sudah_dibalas' => true,
+        'dibalas_pada' => '2026-12-27T08:05:00+07:00',
+        'dibalas_oleh' => 'Rina Puspitasari',
+        'ditangani_oleh' => 'Rina Puspitasari',
+        'catatan' => 'Sudah dikirim penawaran 60 pax lewat WA. Menunggu konfirmasi tanggal '
+            .'dari HRD-nya, katanya paling lambat 5 Januari.',
+        'diarsip' => true,
+        'diarsip_pada' => '2026-12-28T09:00:00+07:00',
+        'arsip_alasan' => 'Sudah tuntas lewat telepon',
+        'menganggur' => false,
+        'ip' => '140.213.8.42',
+
         'dibuat_pada' => '2026-12-23T21:12:00+07:00',
         'pesanan_terkait' => [],
         'pesan_lain' => [],
@@ -167,7 +214,10 @@ test('tulis pratinjau detail pesan yang riwayatnya kosong', function () {
     expect($isi)->toContain('Belum pernah memesan')
         ->toContain('Baru pertama kali menulis')
         ->toContain('data-keperluan="event_kantor"')
-        ->toContain('bi-building');
+        ->toContain('bi-building')
+        ->toContain('Rina Puspitasari')
+        ->toContain('Sudah tuntas lewat telepon')
+        ->toContain('wire:click="pulihkan"');
 
     pprTulis('pesan-rinci-sepi', $isi);
 });
