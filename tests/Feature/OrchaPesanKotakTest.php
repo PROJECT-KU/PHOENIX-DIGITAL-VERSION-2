@@ -349,3 +349,36 @@ test('berganti penyaring mengosongkan centangan dan kembali ke halaman satu', fu
     expect($uji->get('dipilih'))->toBe([])
         ->and($uji->get('halaman'))->toBe(1);
 });
+
+test('pita perbuatan massal memakai pil bersama, bukan teks abu yang menggantung', function () {
+    /*
+     | Permintaan pemilik proyek yang berlaku untuk seluruh aplikasi:
+     | keterangan di bawah isian DAN pita teks memakai satu bentuk — pil
+     | berwarna .ob-ket dari partials/borang-gaya, bukan gaya yang dikarang
+     | ulang tiap layar.
+     |
+     | Yang dijaga di sini bukan "kelasnya tertulis". Tanpa @include
+     | borang-gaya, kelasnya ikut tertulis apa adanya dan tidak satu pun
+     | aturan menggayainya — hasilnya teks telanjang, persis seperti sebelum
+     | diperbaiki, tanpa satu pun galat.
+     */
+    $html = pktUji()->set('dipilih', ['91', '89'])->html();
+
+    $this->assertStringContainsString('.ob-ket {', $html,
+        'Lembar gaya pil bersama tidak ikut dimuat.');
+
+    $doc = new DOMDocument;
+    @$doc->loadHTML('<?xml encoding="utf-8"?>'.$html);
+    $x = new DOMXPath($doc);
+
+    // Dicari DI DALAM pitanya, bukan di seluruh halaman: pil .ob-ket yang
+    // kebetulan ada di tempat lain akan membuat penjaganya lolos hampa.
+    $pil = $x->query(
+        '//*[contains(concat(" ", normalize-space(@class), " "), " ps-massal-teks ")]'
+        .'//*[contains(concat(" ", normalize-space(@class), " "), " ob-ket ")]'
+    );
+
+    expect($pil->length)->toBe(1);
+    expect($x->query('.//i[contains(@class, "bi")]', $pil->item(0))->length)->toBe(1);
+    expect(trim($pil->item(0)->textContent))->toContain('halaman ini');
+});

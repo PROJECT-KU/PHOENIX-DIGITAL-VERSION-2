@@ -13,6 +13,13 @@ Detail Pesan Kontak || lemon
          pada perpindahan halamannya. --}}
     @include('livewire.pages.admin.partials.dasbor-gaya')
     @include('livewire.pages.admin.orcha.partials.gaya')
+    {{-- Pil keterangan .ob-ket. Keterangan di bawah isian dan pita teks
+         memakai SATU bentuk di seluruh Orcha — permintaan pemilik proyek,
+         dan yang dimintanya bukan elemen pembungkus melainkan bentuk
+         berwarna seperti lencana. Rupanya yang sudah disetujui di borang
+         "Catat pembayaran"; @include-nya WAJIB, tanpa berkas ini kelasnya
+         tertulis tanpa satu pun aturan yang menggayainya. --}}
+    @include('livewire.pages.admin.orcha.partials.borang-gaya')
 
     @php
         $terkait = $pesan['pesanan_terkait'] ?? [];
@@ -465,11 +472,14 @@ Detail Pesan Kontak || lemon
                                         <span class="dsb-lencana is-hijau">
                                             <i class="bi bi-check2-circle"></i>Sudah dibalas
                                         </span>
-                                        <span class="ps-lanjut-ket">
-                                            {{ ($pesan['dibalas_oleh'] ?? '') !== '' ? $pesan['dibalas_oleh'] : 'Tidak tercatat siapa' }}@if ($pesan['dibalas_pada'] ?? null),
-                                                {{ \Carbon\Carbon::parse($pesan['dibalas_pada'])->locale('id')->translatedFormat('j M Y, H:i') }}
-                                            @endif
-                                        </span>
+                                        <div class="ob-ket">
+                                            <i class="bi bi-clock-history"></i>
+                                            <span>
+                                                {{ ($pesan['dibalas_oleh'] ?? '') !== '' ? $pesan['dibalas_oleh'] : 'Tidak tercatat siapa' }}@if ($pesan['dibalas_pada'] ?? null),
+                                                    {{ \Carbon\Carbon::parse($pesan['dibalas_pada'])->locale('id')->translatedFormat('j M Y, H:i') }}
+                                                @endif
+                                            </span>
+                                        </div>
                                         <button type="button" class="dsb-tombol is-lembut"
                                             style="--ikon: #64748b"
                                             wire:click="tandaiBelumDibalas" wire:target="tandaiBelumDibalas"
@@ -484,9 +494,10 @@ Detail Pesan Kontak || lemon
                                              dibuka": penanda yang dipasang saat balasan
                                              baru diketik akan menandai pesan yang WhatsApp-nya
                                              gagal terkirim sebagai selesai. --}}
-                                        <span class="ps-lanjut-ket">
-                                            Tekan sesudah balasannya benar-benar terkirim. Nama Anda ikut tercatat.
-                                        </span>
+                                        <div class="ob-ket">
+                                            <i class="bi bi-info-circle"></i>
+                                            <span>Tekan sesudah balasannya benar-benar terkirim. Nama Anda ikut tercatat.</span>
+                                        </div>
                                         <button type="button" class="dsb-tombol is-aman"
                                             wire:click="tandaiDibalas" wire:target="tandaiDibalas"
                                             wire:loading.attr="disabled">
@@ -505,9 +516,10 @@ Detail Pesan Kontak || lemon
                                         <span class="dsb-lencana is-biru">
                                             <i class="bi bi-person-fill"></i>{{ $ditangani }}
                                         </span>
-                                        <span class="ps-lanjut-ket">
-                                            Admin lain melihat nama ini juga, jadi pesan ini tidak dibalas dua kali.
-                                        </span>
+                                        <div class="ob-ket">
+                                            <i class="bi bi-eye"></i>
+                                            <span>Admin lain melihat nama ini juga, jadi pesan ini tidak dibalas dua kali.</span>
+                                        </div>
                                         <button type="button" class="dsb-tombol is-lembut"
                                             style="--ikon: #64748b"
                                             wire:click="lepasTangani" wire:target="lepasTangani"
@@ -518,10 +530,11 @@ Detail Pesan Kontak || lemon
                                         <span class="dsb-lencana is-abu">
                                             <i class="bi bi-person"></i>Belum ada yang memegang
                                         </span>
-                                        <span class="ps-lanjut-ket">
-                                            Dua orang membalas pesan yang sama adalah dua jawaban berbeda
-                                            ke satu pelanggan.
-                                        </span>
+                                        <div class="ob-ket">
+                                            <i class="bi bi-exclamation-triangle"></i>
+                                            <span>Dua orang membalas pesan yang sama adalah dua jawaban berbeda
+                                                ke satu pelanggan.</span>
+                                        </div>
                                         <button type="button" class="dsb-tombol is-telaah"
                                             wire:click="tanganiSaya" wire:target="tanganiSaya"
                                             wire:loading.attr="disabled">
@@ -547,9 +560,10 @@ Detail Pesan Kontak || lemon
                                             <i class="bi bi-archive-fill"></i>
                                             Diarsipkan{{ ($pesan['diarsip_pada'] ?? null) ? ' '.\Carbon\Carbon::parse($pesan['diarsip_pada'])->locale('id')->translatedFormat('j M Y') : '' }}
                                         </span>
-                                        <span class="ps-lanjut-ket">
-                                            {{ ($pesan['arsip_alasan'] ?? '') !== '' ? 'Alasannya: '.$pesan['arsip_alasan'] : 'Tanpa alasan tertulis.' }}
-                                        </span>
+                                        <div class="ob-ket">
+                                            <i class="bi bi-card-text"></i>
+                                            <span>{{ ($pesan['arsip_alasan'] ?? '') !== '' ? 'Alasannya: '.$pesan['arsip_alasan'] : 'Tanpa alasan tertulis.' }}</span>
+                                        </div>
                                         <button type="button" class="dsb-tombol is-telaah"
                                             wire:click="pulihkan" wire:target="pulihkan"
                                             wire:loading.attr="disabled">
@@ -562,9 +576,10 @@ Detail Pesan Kontak || lemon
                                         <input type="text" id="ps-alasan-arsip" class="dsb-isian"
                                             maxlength="160" wire:model="alasanArsip"
                                             placeholder="Mis. kiriman sampah">
-                                        <span class="ps-bantu">
-                                            Boleh dikosongkan. Pesannya tetap tersimpan dan bisa dipulihkan kapan saja.
-                                        </span>
+                                        <div class="ob-ket">
+                                            <i class="bi bi-info-circle"></i>
+                                            <span>Boleh dikosongkan. Pesannya tetap tersimpan dan bisa dipulihkan kapan saja.</span>
+                                        </div>
                                         <button type="button" class="dsb-tombol is-awas pcek-konfirmasi"
                                             data-action="arsipkan"
                                             data-title="Arsipkan pesan dari {{ addslashes($pesan['nama'] ?? 'pengirim ini') }}?"
@@ -587,10 +602,11 @@ Detail Pesan Kontak || lemon
                                 <textarea id="ps-catatan" class="dsb-isian ps-catatan-isian" rows="3"
                                     maxlength="2000" wire:model="catatan"
                                     placeholder="Mis. sudah ditelepon dua kali tidak diangkat, penawaran dikirim lewat WA 2 Jan."></textarea>
-                                <span class="ps-bantu">
-                                    Ikut tercari dari kotak pencarian kotak masuk, jadi tulis kata yang
-                                    akan Anda cari nanti — nama paket, tanggal, atau "menunggu balasan".
-                                </span>
+                                <div class="ob-ket">
+                                    <i class="bi bi-search"></i>
+                                    <span>Ikut tercari dari kotak pencarian kotak masuk, jadi tulis kata yang
+                                        akan Anda cari nanti — nama paket, tanggal, atau "menunggu balasan".</span>
+                                </div>
 
                                 <div class="ps-catat-aksi">
                                     <button type="button" class="dsb-tombol is-utama"
@@ -943,8 +959,6 @@ Detail Pesan Kontak || lemon
             text-transform: uppercase; color: var(--dsb-redup);
         }
 
-        .ps-rinci .ps-lanjut-ket { font-size: .8rem; line-height: 1.5; color: var(--dsb-redup); }
-
         .ps-rinci .ps-lanjut-kotak .dsb-label,
         .ps-rinci .ps-lanjut-kotak .dsb-isian { width: 100%; }
 
@@ -953,12 +967,25 @@ Detail Pesan Kontak || lemon
         .ps-rinci .ps-catatan-isian { width: 100%; min-height: 92px; resize: vertical; }
         .ps-rinci .ps-catat-aksi { display: flex; justify-content: flex-end; margin-top: 4px; }
 
-        /* Keterangan di bawah isian dibungkus span dan digaya di satu tempat —
-           permintaan pemilik proyek, berlaku untuk seluruh borang di aplikasi
-           ini: "untuk teks di bawah inputan atau pita teks berikan span". */
-        .ps-rinci .ps-bantu {
-            display: block; font-size: .78rem; line-height: 1.45; color: var(--dsb-redup);
-        }
+        /* Keterangan di kartu ini memakai pil bersama .ob-ket, bukan gaya
+           sendiri.
+
+           Dua putaran sebelumnya ia cuma span abu yang menggantung, dengan
+           komentar yang mengutip permintaan pemilik proyek seolah sudah
+           dipenuhi. Yang dimintanya bentuk BERWARNA seperti lencana, dan
+           bentuk itu sudah ada di partials/borang-gaya — dipakai borang catat
+           pembayaran, jendela titipan saldo, dan sekarang kartu ini.
+
+           margin-top: 0 karena wadahnya sudah memberi jarak lewat gap;
+           6px bawaan pil menambahinya jadi dua jarak yang berbeda di satu
+           kolom. */
+        .ps-rinci .ps-lanjut-kotak > .ob-ket,
+        .ps-rinci .ps-catat > .ob-ket { margin-top: 0; }
+
+        /* Di kotak selebar sepertiga kartu, pil yang mengecil mengikuti
+           isinya justru membuat tiga kotak bertepi kanan berbeda-beda.
+           Di sini ia selebar kotaknya. */
+        .ps-rinci .ps-lanjut-kotak > .ob-ket { width: 100%; }
 
         /* ===== Pengirim: telepon & IP ===== */
         .ps-rinci .ps-telepon {

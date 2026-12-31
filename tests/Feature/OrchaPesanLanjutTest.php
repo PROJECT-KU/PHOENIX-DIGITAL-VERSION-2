@@ -293,3 +293,54 @@ test('layar tetap tergambar pada versi Orcha yang belum memulangkan kunci baruny
         ->toContain('Tindak Lanjut')
         ->toContain('Belum ada yang memegang');
 });
+
+test('keterangan di kartu tindak lanjut memakai pil bersama, bukan teks abu yang menggantung', function () {
+    /*
+     | Permintaan pemilik proyek, dan ini kali KETIGA ia harus mengatakannya:
+     | "untuk teks di bawah inputan atau pita teks berikan span". Dua putaran
+     | pertama ditafsirkan sebagai elemen pembungkus — span abu yang
+     | menggantung, yang persis seperti sebelumnya. Yang dimintanya bentuk
+     | BERWARNA seperti lencana, dan bentuk itu sudah ada di
+     | partials/borang-gaya sebagai .ob-ket.
+     |
+     | Cacat yang diselesaikannya nyata: teks abu di bawah kotak isian tidak
+     | punya batas, jadi ia berdiri sejajar dengan label medan berikutnya
+     | dengan ukuran huruf yang hampir sama — mata tidak punya tanda mana
+     | keterangan dan mana label.
+     |
+     | Dijaga dengan XPath, bukan str_contains: jarum berupa nama kelas
+     | telanjang ikut cocok dengan KOMENTAR di lembar gayanya sendiri, dan
+     | ujinya lolos hampa.
+     */
+    $html = plnUji(plnPesan())->html();
+
+    $doc = new DOMDocument;
+    @$doc->loadHTML('<?xml encoding="utf-8"?>'.$html);
+    $x = new DOMXPath($doc);
+
+    // Lembar gayanya BENAR-BENAR ikut: tanpa @include borang-gaya, kelasnya
+    // tertulis di markah tanpa satu pun aturan yang menggayainya — dan
+    // hasilnya teks telanjang tanpa pil, tepat seperti sebelum diperbaiki.
+    $this->assertStringContainsString('.ob-ket {', $html,
+        'Lembar gaya pil bersama tidak ikut dimuat.');
+
+    foreach ([
+        'Tekan sesudah balasannya benar-benar terkirim',   // di bawah lencana Balasan
+        'Dua orang membalas pesan yang sama',              // di bawah lencana Penanggung jawab
+        'Boleh dikosongkan',                               // di bawah isian alasan arsip
+        'Ikut tercari dari kotak pencarian',               // di bawah isian catatan
+    ] as $kalimat) {
+        $pil = $x->query(
+            '//*[contains(concat(" ", normalize-space(@class), " "), " ob-ket ")]'
+            .'[contains(normalize-space(.), "'.$kalimat.'")]'
+        );
+
+        expect($pil->length)->toBe(1, "Keterangan \"{$kalimat}\" bukan pil .ob-ket");
+
+        // Dan pilnya berikon. Pil tanpa ikon tingginya berbeda dari pil
+        // berikon di sebelahnya, dan deret yang tingginya tidak sama
+        // berhenti terbaca sebagai satu jenis benda.
+        expect($x->query('.//i[contains(@class, "bi")]', $pil->item(0))->length)
+            ->toBeGreaterThan(0, "Pil \"{$kalimat}\" tanpa ikon");
+    }
+});

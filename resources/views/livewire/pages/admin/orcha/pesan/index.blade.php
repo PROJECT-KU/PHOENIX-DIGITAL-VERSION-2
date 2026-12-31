@@ -14,6 +14,11 @@ Pesan Kontak Orcha || lemon
     @include('livewire.pages.admin.partials.dasbor-gaya')
     @include('livewire.pages.admin.partials.kartu-tab-gaya')
     @include('livewire.pages.admin.orcha.partials.gaya')
+    {{-- Pil keterangan .ob-ket, dipakai pita perbuatan massal. Bentuk yang
+         sama dengan keterangan di bawah isian di seluruh Orcha — permintaan
+         pemilik proyek, dan yang dimintanya bentuk berwarna seperti lencana,
+         bukan sekadar elemen pembungkus. --}}
+    @include('livewire.pages.admin.orcha.partials.borang-gaya')
 
     @php
         /* Ikon per keperluan datang dari App\Support\KeperluanKontak —
@@ -279,15 +284,18 @@ Pesan Kontak Orcha || lemon
                                     $diHalamanIni = count(array_intersect($dipilih, $idTampil));
                                 @endphp
 
-                                <span>
-                                    @if ($diHalamanIni < count($dipilih))
-                                        {{ $diHalamanIni }} di halaman ini,
-                                        {{ count($dipilih) - $diHalamanIni }} lagi di halaman lain —
-                                        semuanya ikut terkena.
-                                    @else
-                                        Semuanya ada di halaman ini.
-                                    @endif
-                                </span>
+                                <div class="ob-ket">
+                                    <i class="bi bi-info-circle"></i>
+                                    <span>
+                                        @if ($diHalamanIni < count($dipilih))
+                                            {{ $diHalamanIni }} di halaman ini,
+                                            {{ count($dipilih) - $diHalamanIni }} lagi di halaman lain —
+                                            semuanya ikut terkena.
+                                        @else
+                                            Semuanya ada di halaman ini.
+                                        @endif
+                                    </span>
+                                </div>
                             </div>
 
                             <div class="ps-massal-aksi">
@@ -901,12 +909,16 @@ Pesan Kontak Orcha || lemon
         .ps-massal-teks { flex: 1 1 14rem; min-width: 0; line-height: 1.45; }
         .ps-massal-teks > strong { display: block; font-size: .9rem; color: var(--dsb-tinta); }
 
-        /* Keterangan di bawah/di samping isian dan pita teks dibungkus span
-           dan digaya di satu tempat — permintaan pemilik proyek, berlaku
-           untuk seluruh borang di aplikasi ini. */
-        .ps-massal-teks > span {
-            display: block; font-size: .78rem; color: var(--dsb-redup);
-        }
+        /* Pita teksnya memakai pil bersama .ob-ket, bukan gaya sendiri —
+           bentuk yang sama dengan keterangan di bawah isian di seluruh
+           Orcha. Latarnya #f1f5f9 di atas #faf5ff: terbaca sebagai benda
+           yang menempel pada pitanya, bukan tulisan yang mengambang di
+           dalamnya.
+
+           margin-top: 4px, bukan 6px bawaan — barisnya tepat di bawah
+           "N pesan dicentang" yang bukan medan isian, jadi jaraknya
+           mengikuti irama teks, bukan irama borang. */
+        .ps-massal-teks > .ob-ket { margin-top: 4px; }
 
         .ps-massal-aksi { display: flex; flex-wrap: wrap; gap: 8px; }
 

@@ -8819,3 +8819,26 @@ dilihat — dua cacat di atas dari situ.
 - **Tombol Pulihkan per baris di tab arsip**: pemulihannya lewat perbuatan
   massal atau halaman detail. Baris arsip sudah punya dua tombol, dan yang
   ketiga di sana dipakai sangat jarang.
+
+### Keterangan & pita teks: pil bersama, bukan span abu (31 Des 2026, lanjutan)
+
+Permintaan pemilik proyek yang berlaku untuk seluruh aplikasi, dan ini kali
+ketiga ia harus mengatakannya: "untuk teks di bawah inputan atau pita teks
+berikan span". Dua putaran pertama ditafsirkan sebagai elemen PEMBUNGKUS —
+`<span>` abu yang menggantung, yang tergambar persis seperti sebelumnya, lengkap
+dengan komentar di kode yang mengutip permintaannya seolah sudah dipenuhi.
+
+Yang dimintanya bentuk BERWARNA seperti lencana, dan bentuk itu sudah ada:
+`.ob-ket` di `orcha/partials/borang-gaya`, dipakai borang catat pembayaran dan
+jendela titipan saldo. Delapan keterangan di dua layar Pesan Kontak dipindah ke
+sana — enam di kartu Tindak Lanjut, satu di bawah isian catatan, satu di pita
+perbuatan massal — dan gaya buatan sendiri `.ps-lanjut-ket` serta `.ps-bantu`
+DIHAPUS, bukan dibiarkan menganggur.
+
+Dijaga `OrchaPesanLanjutTest` dan `OrchaPesanKotakTest` dengan XPath, bukan
+`str_contains`: jarum berupa nama kelas telanjang ikut cocok dengan komentar di
+lembar gayanya sendiri. Keduanya juga menuntut lembar gayanya BENAR-BENAR ikut
+dimuat (`.ob-ket {`) — tanpa `@include` borang-gaya kelasnya tetap tertulis di
+markah tanpa satu pun aturan yang menggayainya, dan hasilnya teks telanjang
+tanpa satu pun galat. Mutasi: satu pil dikembalikan jadi span abu → penjaganya
+merah; dipulihkan + `view:clear` → hijau.
