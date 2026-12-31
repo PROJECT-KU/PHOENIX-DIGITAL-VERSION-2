@@ -178,12 +178,25 @@ class OrchaPenandaDaftarTungguTest extends TestCase
             'views/livewire/pages/admin/orcha/daftar-tunggu/index.blade.php'
         ));
 
-        $this->assertStringContainsString(
-            "\$baris['dikabari_pada'] && blank(\$baris['email'])",
-            $layar,
-            'Keadaan "kursi terbuka tetapi tanpa email" tidak lagi dibedakan — '
-            .'orang yang tidak bisa dijangkau akan tergambar sebagai sudah dikabari.',
-        );
+        /*
+         | Syaratnya DITIGANYA, dan ketiganya diperiksa terpisah.
+         |
+         | Sejak layar ini pindah ke bahasa rupa dsb-* (31 Des 2026) ketiganya
+         | dirangkai sekali ke dalam $perluTelepon lalu dipakai dua kali — oleh
+         | lencananya DAN oleh latar barisnya. Jarum lama berupa satu potongan
+         | ungkapan apa adanya jadi merah atas sesuatu yang justru membaik;
+         | yang dijaga syaratnya, bukan ejaannya.
+         |
+         | Perilakunya sendiri — barisnya benar-benar bertanda, dan yang punya
+         | email TIDAK ikut bertanda — dibuktikan dengan menggambar layarnya
+         | di OrchaDaftarTungguLayarTest. Yang di sini pagar murahnya.
+         */
+        foreach (["empty(\$baris['dihubungi_pada'])", "empty(\$baris['dikabari_pada'])",
+            "blank(\$baris['email']"] as $syarat) {
+            $this->assertStringContainsString($syarat, $layar,
+                'Keadaan "kursi terbuka tetapi tanpa email" tidak lagi dibedakan — '
+                .'orang yang tidak bisa dijangkau akan tergambar sebagai sudah dikabari.');
+        }
 
         $this->assertStringContainsString('Kursi terbuka — belum bisa dikabari', $layar);
     }

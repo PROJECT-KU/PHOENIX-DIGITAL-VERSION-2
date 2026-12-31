@@ -31,6 +31,33 @@ class OrchaDaftarTungguList extends Component
         $this->halaman = 1;
     }
 
+    /*
+     |--------------------------------------------------------------------------
+     | Saringan layar ini: cari + PAKET, bukan cari + status
+     |--------------------------------------------------------------------------
+     |
+     | Keduanya ditimpa karena bentuk bawaan trait menghitung $filterStatus,
+     | dan layar ini tidak punya penyaring status — ia menyaring per trip.
+     |
+     | Dipakai bentuk bawaannya, trip yang sedang dipilih TIDAK terhitung
+     | sebagai saringan: tombol pengosong tidak pernah muncul, dan keadaan
+     | kosong berbunyi "Belum ada yang menunggu" padahal yang benar "tidak ada
+     | yang cocok pada trip ini" — dua kalimat yang menuntut perbuatan berbeda.
+     | Yang pertama menyuruh admin pergi, yang kedua menyuruhnya melebarkan
+     | saringan.
+     */
+    public function bersihkanSaringan(): void
+    {
+        $this->cari = '';
+        $this->filterPaket = '';
+        $this->halaman = 1;
+    }
+
+    public function adaSaringan(): bool
+    {
+        return $this->cari !== '' || $this->filterPaket !== '';
+    }
+
     /**
      * Mengeluarkan satu orang dari antrean.
      *

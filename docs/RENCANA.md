@@ -8842,3 +8842,89 @@ dimuat (`.ob-ket {`) — tanpa `@include` borang-gaya kelasnya tetap tertulis di
 markah tanpa satu pun aturan yang menggayainya, dan hasilnya teks telanjang
 tanpa satu pun galat. Mutasi: satu pil dikembalikan jadi span abu → penjaganya
 merah; dipulihkan + `view:clear` → hijau.
+
+---
+
+## Daftar Tunggu pindah ke bahasa rupa dsb-* (31 Des 2026)
+
+Permintaan pemilik proyek: "perbaiki tampilan untuk fitur daftar tunggu nya
+seperti pendaftaran trip". Sesudah Pesan Kontak pindah, layar ini satu-satunya
+yang tersisa di jalur Calon Pelanggan yang masih memakai kartu Bootstrap di
+bawah pita tab yang SUDAH memakai bahasa rupa baru.
+
+Yang dipindah RUPANYA. Perilakunya tidak disentuh: tawaran kursi lewat lembar
+popover, penanda "sudah dihubungi" yang menempel pada tombol WhatsApp, dan
+urutan pemeriksaan kabar tetap sama persis — ketiganya lahir dari cacat nyata,
+dan alasannya ikut dibawa ke markah yang baru.
+
+### Yang berubah
+
+- `partials/kepala` → `dsb-hero`; kartu Bootstrap → `dsb-kartu` + `dsb-rak`;
+  `form-select` → `dsb-isian`; `badge bg-*-subtle` → `dsb-lencana`;
+  `orcha-aksi` → `dsb-tabel-btn`; `orcha-gulung`/`orcha-tabel` →
+  `dsb-tabel-bungkus`/`dsb-tabel` dengan lebar kolom persen berjumlah 100 dan
+  lebar minimum BERTINGKAT mengikuti berapa kolom yang benar-benar tergambar.
+- Keadaan kosong `dsb-kosong`, kalimatnya mengikuti SEBAB kosongnya.
+- Dua kalimat "yang perlu Anda kerjakan sendiri" jadi pil `.ob-ket` — bentuk
+  yang sama dengan keterangan di bawah isian di seluruh Orcha.
+- **Baris yang perlu ditelepon diberi latar**, bukan hanya lencana merah: di
+  layar penuh dua puluh baris, lencana selebar 220px di kolom keempat tidak
+  cukup menarik mata, padahal baris itulah yang dicari admin saat membuka
+  layar ini. Terukur `rgb(255,245,245)` lawan transparan.
+
+### Satu cacat perilaku yang ikut ketemu dan diperbaiki
+
+`adaSaringan()` dan `bersihkanSaringan()` bawaan trait menghitung
+`$filterStatus`, dan layar ini menyaring per TRIP. Dipakai apa adanya, trip
+yang sedang dipilih tidak terhitung sebagai saringan: keadaan kosongnya
+berbunyi "Belum ada yang menunggu" padahal yang benar "tidak ada yang cocok
+pada trip ini" — dua kalimat yang menuntut perbuatan berbeda. Keduanya
+ditimpa.
+
+### Dua cacat yang ditemukan potret & probe, bukan tujuh angka
+
+Keduanya BERSIH menurut alat ukur:
+
+1. Judul kolom "Menunggu sejak" 130px di kolom 123px. Judul tabel ini
+   `white-space: nowrap` dengan `overflow: visible`, jadi kelebihannya TIDAK
+   terpotong melainkan MELUBER ke judul sebelahnya — terbaca "MENUNGGU SEJAK
+   KABAR", satu judul untuk dua kolom. Diganti "Menunggu"; isinya sendiri
+   sudah berbunyi "6 hari yang lalu".
+2. `.dsb-lencana` memakai `white-space: nowrap` — benar untuk "Dibalas", salah
+   untuk "Kursi 20–22 Jan 2027 ditahan sampai 31 Des, 16:09" di kolom 26%.
+   Cacat yang sama persis dengan kolom Keperluan di Pesan Kontak sehari
+   sebelumnya.
+
+### Dua penjaga lama yang ikut dibetulkan
+
+Keduanya merah karena perubahan ini, dan keduanya BENAR merah:
+
+- `OrchaMenuGabungTest > glif ikon bilah tab…` membuka satu layar yang tidak
+  memuat `dasbor-gaya`, dan berpagar: kalau layar buktinya ikut diporting, ia
+  merah dan menyuruh dirinya dipindah. Pagarnya menyala untuk KEDUA kalinya,
+  dan kali ini tidak ada tempat pindah — setiap layar Orcha yang memasang
+  bilah tab kini memuat `dasbor-gaya`. Sekarang ia membaca berkas
+  `kartu-tab-gaya` langsung, dan ITU LEBIH KETAT: memagari aturannya dengan
+  `.dsb` membuatnya merah seketika. Dimutasi untuk membuktikannya.
+- `OrchaPenandaDaftarTungguTest > layar tidak menyebut dikabari…` mencocokkan
+  satu potongan ungkapan apa adanya; ketiga syaratnya sekarang dirangkai
+  sekali ke `$perluTelepon` lalu dipakai dua kali. Jarumnya diganti ketiga
+  syaratnya terpisah, dan perilakunya sendiri dibuktikan dengan menggambar
+  layarnya di uji baru.
+
+### Yang diukur
+
+`PratinjauDaftarTungguTest` (BARU): `daftar-tunggu` (empat baris berkeadaan
+berbeda-beda: perlu ditelepon, kursi ditahan, tahanan lewat + sudah dihubungi,
+baru menunggu) dan `daftar-tunggu-sepi`. Tujuh angka **nol** di 390/768/1280
+dan 1280, tanpa `TIDAK SAH`; PNG-nya dibuka, dan probe DOM memastikan tidak
+ada judul kolom maupun sel yang terpotong (`scrollWidth > clientWidth`).
+
+### Yang SENGAJA tidak dibangun
+
+**Penyaring "perlu dihubungi"** — angkanya sudah tampil di kepala kartu, tetapi
+tidak bisa dijadikan tab seperti di Pesan Kontak: titik akhir
+`GET /daftar-tunggu` di Orcha hanya menyaring `paket_id` dan `cari`.
+Menyaringnya di sisi lemon berarti menyaring satu halaman saja, dan daftar
+berhalaman yang disaring separuh berbohong tentang jumlahnya. Butuh satu
+saringan baru di Orcha lebih dulu.

@@ -283,32 +283,47 @@ test('glif ikon bilah tab ditengahkan oleh lembar gaya bilahnya sendiri, bukan o
      | TIDAK memuat dasbor-gaya. Kalau suatu saat dipindah ke lembar gaya
      | milik layar, uji ini merah di layar berikutnya yang tidak memuatnya.
      |
-     | Layarnya Daftar Tunggu, bukan Titipan Saldo. Titipan dulu memang
-     | layar buktinya — dan penjaga ini sendiri yang memberi tahu bahwa ia
-     | berhenti membuktikan apa pun, begitu Titipan ikut diporting ke
-     | bahasa rupa dasbor beberapa jam kemudian. Pagar di bawah ini yang
-     | menangkapnya; jangan dibuang.
+     | Dibaca dari LEMBAR GAYANYA, bukan dari satu layar yang kebetulan
+     | belum diporting — dan itu perubahan 31 Des 2026, bukan pelonggaran.
+     |
+     | Penjaga ini dulu membuka satu layar yang TIDAK memuat dasbor-gaya,
+     | mula-mula Titipan Saldo lalu Daftar Tunggu, dan berpagar: kalau layar
+     | buktinya ikut diporting, ia merah dan menyuruh dirinya dipindah.
+     | Pagarnya menyala dua kali, dan pada kali kedua tidak ada lagi tempat
+     | pindah — SETIAP layar Orcha yang memasang bilah tab kini memuat
+     | dasbor-gaya. Syarat yang dijaga tidak berubah sedikit pun; yang habis
+     | cuma layar yang bisa membuktikannya dari halaman jadi.
+     |
+     | Jadi yang dibaca sekarang berkas aturannya sendiri. Ini LEBIH ketat
+     | daripada yang digantikannya: memindahkan aturannya ke dasbor-gaya
+     | membuat uji ini merah seketika, tanpa menunggu ada layar tak terporting
+     | yang kebetulan membukanya.
      */
-    $isi = $this->actingAs(adminMenuGabung())
-        ->get(route('admin.orcha.daftar-tunggu'))->assertOk()->getContent();
-
-    // Layar ini memang BUKAN yang memuat pembatal milik dasbor — kalau suatu
-    // hari ia memuatnya, penjaga ini berhenti membuktikan apa pun dan harus
-    // dipindah ke layar lain yang masih bersih.
-    expect(str_contains($isi, '.bt-panel i.bi'))->toBeFalse(
-        'layar ini kini memuat dasbor-gaya, jadi penjaga ini tidak lagi membuktikan '
-        .'bahwa bilah tab berdiri sendiri — pindahkan ke layar yang tidak memuatnya'
-    );
+    $bilah = file_get_contents(resource_path(
+        'views/livewire/pages/admin/partials/kartu-tab-gaya.blade.php'
+    ));
 
     // Kotak <i>-nya dibuat menyusut sepas glifnya…
-    expect(preg_match('/\.pt-kartu-ikon i\.bi\s*\{[^}]*display:\s*flex/', $isi))->toBe(
+    expect(preg_match('/\.pt-kartu-ikon i\.bi\s*\{[^}]*display:\s*flex/', $bilah))->toBe(
         1,
         'tanpa ini yang ditengahkan adalah kotak baris si <i>, bukan glifnya'
     );
 
     // …dan vertical-align: sub milik template dibatalkan di tempatnya.
-    expect(preg_match('/\.pt-kartu-ikon i\.bi::before\s*\{[^}]*vertical-align:\s*baseline/', $isi))->toBe(
+    expect(preg_match('/\.pt-kartu-ikon i\.bi::before\s*\{[^}]*vertical-align:\s*baseline/', $bilah))->toBe(
         1,
         'vertical-align: sub milik kerangka template masih berlaku — glifnya melorot'
     );
+
+    /*
+     | Dan keduanya BERDIRI SENDIRI: tidak berpagar .dsb maupun .bt-panel.
+     |
+     | Inilah inti cacatnya. Aturan yang benar tetapi berpagar kelas milik
+     | dasbor tidak pernah sampai ke layar yang memuat bilah tab tanpa
+     | dasbor-gaya, dan satu bilah yang sama tergambar dua rupa tergantung
+     | layar mana yang membukanya. Diperiksa di berkas bilahnya: kalau
+     | aturannya suatu hari dipagari, dua pemeriksaan di atas tetap hijau.
+     */
+    expect($bilah)->not->toContain('.dsb .pt-kartu-ikon i.bi')
+        ->not->toContain('.bt-panel .pt-kartu-ikon i.bi');
 });
