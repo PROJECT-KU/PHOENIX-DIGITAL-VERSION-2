@@ -19,27 +19,23 @@ Detail Pesan Kontak || lemon
         $lain = $pesan['pesan_lain'] ?? [];
         $sudahDibaca = $pesan['sudah_dibaca'] ?? false;
 
-        /* IKONNYA saja yang ditulis di sini — warnanya datang dari
-           .ps-keperluan[data-keperluan] di partials/gaya, aturan yang sama
-           yang mewarnai lencana di kotak masuk. Salinan kedua yang sejajar
-           untuk hal yang sama lambat laun berbeda sendiri, dan yang terlihat
-           adalah dua warna untuk satu keperluan di dua layar bersebelahan. */
-        $ikonKeperluan = [
-            'open_trip' => 'bi-signpost-split',
-            'private_trip' => 'bi-people',
-            'study_tour' => 'bi-mortarboard',
-            'sewa_kendaraan' => 'bi-truck',
-            'kerja_sama' => 'bi-briefcase',
-            'lainnya' => 'bi-chat-dots',
-        ];
+        /* Ikon per keperluan datang dari App\Support\KeperluanKontak —
+           SATU daftar untuk kotak masuk dan halaman detailnya.
+
+           Dulu diketik dua kali. Saat Orcha menambah keperluan ketujuh
+           ("Tanya Event Kantor") pada Des 2026, kedua salinan ketinggalan
+           tanpa satu pun galat: saringannya tetap punya tujuh pilihan karena
+           diambil dari API, tetapi lencananya jatuh ke ikon cadangan dan
+           warna abu dasar — "Event Kantor" tampak persis seperti "Lainnya".
+           WARNANYA tetap di partials/gaya lewat data-keperluan. */
         $keperluan = $pesan['keperluan'] ?? 'lainnya';
 
-        /* Ikon & nada per JENIS pesanan, dipakai di daftar pesanan pengirim.
+        /* Ikon, nada, dan RUTE per jenis pesanan.
            Dua jenis saja karena PesanResource memang hanya mencocokkan dua:
            pendaftaran open trip dan penyewaan kendaraan. */
         $rupaJenis = [
-            'open_trip' => ['bi-signpost-split', '#0f766e'],
-            'sewa_kendaraan' => ['bi-truck', '#2a3f8f'],
+            'open_trip' => ['bi-signpost-split', '#0f766e', 'admin.orcha.pendaftaran'],
+            'sewa_kendaraan' => ['bi-truck', '#2a3f8f', 'admin.orcha.penyewaan'],
         ];
     @endphp
 
@@ -80,7 +76,7 @@ Detail Pesan Kontak || lemon
                         </span>
                         <span class="d-block ps-lencana-kepala">
                             <span class="dsb-lencana ps-keperluan" data-keperluan="{{ $keperluan }}">
-                                <i class="bi {{ $ikonKeperluan[$keperluan] ?? 'bi-chat-dots' }}"></i>
+                                <i class="bi {{ \App\Support\KeperluanKontak::ikon($keperluan) }}"></i>
                                 {{ $pesan['keperluan_label'] ?? 'Lainnya' }}
                             </span>
 
@@ -291,13 +287,38 @@ Detail Pesan Kontak || lemon
                         @if ($terkait)
                             <div class="dsb-daftar">
                                 @foreach ($terkait as $satu)
-                                    @php($rupa = $rupaJenis[$satu['jenis'] ?? ''] ?? ['bi-bag', '#64748b'])
+                                    @php($rupa = $rupaJenis[$satu['jenis'] ?? ''] ?? ['bi-bag', '#64748b', null])
                                     <div class="dsb-baris">
                                         <span class="dsb-ikon is-kecil" style="--c: {{ $rupa[1] }}">
                                             <i class="bi {{ $rupa[0] }}"></i>
                                         </span>
                                         <span class="dsb-baris-isi">
-                                            <span class="dsb-baris-judul">{{ $satu['kode'] }}</span>
+                                            {{-- Kodenya TAUTAN, bukan tulisan.
+
+                                                 Sebagai tulisan ia memaksa admin
+                                                 pindah layar lalu mengetik ulang
+                                                 kode yang baru saja dilihatnya —
+                                                 dan kode pesanan panjang serta
+                                                 mudah salah ketik. Daftar
+                                                 Pendaftaran dan Sewa sudah
+                                                 menerima ?cari=, jadi ini tidak
+                                                 menuntut apa pun dari Orcha.
+
+                                                 Jenis yang belum dikenal tetap
+                                                 tampil sebagai tulisan: tautan
+                                                 yang mendarat di tempat salah
+                                                 lebih buruk daripada tidak ada
+                                                 tautan. --}}
+                                            @if ($rupa[2])
+                                                <a class="dsb-baris-judul ps-kode"
+                                                    href="{{ route($rupa[2], ['cari' => $satu['kode']]) }}"
+                                                    wire:navigate
+                                                    title="Buka {{ $satu['kode'] }} di daftar {{ $satu['jenis_label'] }}">
+                                                    {{ $satu['kode'] }}<i class="bi bi-box-arrow-up-right"></i>
+                                                </a>
+                                            @else
+                                                <span class="dsb-baris-judul">{{ $satu['kode'] }}</span>
+                                            @endif
                                             <span class="dsb-baris-meta ps-meta-tumpuk">
                                                 <span>{{ $satu['keterangan'] ?: $satu['jenis_label'] }}</span>
                                                 @if ($satu['mulai'] ?? null)
@@ -318,6 +339,13 @@ Detail Pesan Kontak || lemon
                             <div class="dsb-kartu-isi ps-kaki">
                                 <span class="ps-catatan">
                                     Kode yang dipesan dengan nomor atau email berbeda tidak ikut muncul di sini.
+                                    {{-- Orcha memulangkan paling banyak lima trip dan lima sewa.
+                                         Tanpa kalimat ini, pemesan yang sudah dua belas kali
+                                         memesan terlihat sepuluh kali — dan tidak ada apa pun di
+                                         layar yang memberi tahu bahwa daftarnya dipotong. --}}
+                                    @if (count($terkait) >= 5)
+                                        Yang ditampilkan {{ count($terkait) }} pesanan terbaru saja.
+                                    @endif
                                 </span>
                             </div>
                         @else
@@ -376,6 +404,14 @@ Detail Pesan Kontak || lemon
                                     </a>
                                 @endforeach
                             </div>
+
+                            @if (count($lain) >= 5)
+                                <div class="dsb-kartu-isi ps-kaki">
+                                    <span class="ps-catatan">
+                                        Yang ditampilkan {{ count($lain) }} pesan terbaru saja.
+                                    </span>
+                                </div>
+                            @endif
                         @else
                             <div class="dsb-kartu-isi dsb-kosong">
                                 <span class="dsb-kosong-ikon"><i class="bi bi-chat-square-text"></i></span>
@@ -439,6 +475,20 @@ Detail Pesan Kontak || lemon
         .ps-rinci .dsb-data-nilai a { color: #1d4ed8; text-decoration: none; }
         @media (hover: hover) and (pointer: fine) {
             .ps-rinci .dsb-data-nilai a:hover { text-decoration: underline; }
+        }
+
+        /* Kode pesanan yang bisa dibuka: tetap sebesar judul baris, dengan
+           panah kecil yang menyebut bahwa ia memindahkan halaman. Warnanya
+           ikut tinta judul, bukan biru tautan — sederet biru di kolom judul
+           membuat kodenya terbaca sebagai hiasan, bukan sebagai identitas. */
+        .ps-rinci .ps-kode {
+            display: inline-flex; align-items: center; gap: 6px;
+            color: var(--dsb-tinta); text-decoration: none;
+        }
+        .ps-rinci .ps-kode i.bi { font-size: .72rem; color: #94a3b8; line-height: 1; }
+        @media (hover: hover) and (pointer: fine) {
+            .ps-rinci .ps-kode:hover { color: #1d4ed8; }
+            .ps-rinci .ps-kode:hover i.bi { color: #1d4ed8; }
         }
 
         /* Kaki kartu: catatan kecil di bawah daftar, bukan baris daftar lagi. */

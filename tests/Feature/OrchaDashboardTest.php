@@ -3250,10 +3250,21 @@ test('tiap keperluan punya warnanya sendiri, bukan satu warna untuk semua', func
      */
     $warna = [];
 
-    foreach (config('orcha.keperluan_kontak', [
-        'open_trip' => null, 'private_trip' => null, 'study_tour' => null,
-        'sewa_kendaraan' => null, 'kerja_sama' => null, 'lainnya' => null,
-    ]) as $kode => $abaikan) {
+    /*
+     | Daftarnya dari config, TANPA cadangan.
+     |
+     | Cadangannya dulu enam kode yang diketik di sini — dan karena lemon
+     | belum punya kunci config itu sama sekali, uji ini memutari daftar
+     | karangannya sendiri. Keperluan ketujuh ("event_kantor") karena itu
+     | tidak pernah tersentuh dan lolos ke produksi tanpa ikon maupun warna.
+     | Penjaga yang daftarnya ikut mengecil bersama cacatnya bukan penjaga.
+     |
+     | Yang lebih lengkap sekarang ada di PenjagaKeperluanKontakTest; yang di
+     | sini tinggal memastikan warnanya memang berbeda-beda.
+     */
+    expect(\App\Support\KeperluanKontak::kode())->toHaveCount(7);
+
+    foreach (\App\Support\KeperluanKontak::kode() as $kode) {
         $pola = '/\.ps-keperluan\[data-keperluan="'.preg_quote($kode, '/').'"\][^{]*\{([^}]*)\}/';
 
         expect($isi)->toMatch($pola);

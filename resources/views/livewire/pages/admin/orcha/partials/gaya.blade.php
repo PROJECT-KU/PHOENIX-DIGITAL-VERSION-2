@@ -5194,6 +5194,11 @@
     .ps-keperluan[data-keperluan="open_trip"]      { background: #e6f6f4; border-color: #bfe3dd; color: #0f6b60; }
     .ps-keperluan[data-keperluan="private_trip"]   { background: #f2edfd; border-color: #ddd0fa; color: #5b3fc4; }
     .ps-keperluan[data-keperluan="study_tour"]     { background: #fff2e2; border-color: #f5d9b2; color: #8a5209; }
+    /* Keperluan KETUJUH, menyusul Des 2026. Nadanya sengaja biru-hijau tua:
+       enam yang lain sudah memakai tosca, ungu, jingga, biru tua, marun, dan
+       kelabu — dan yang ketujuh sempat tidak punya aturan sama sekali, jadi
+       ia tampil kelabu dasar alias kembar dengan "Lainnya". */
+    .ps-keperluan[data-keperluan="event_kantor"]   { background: #e4f4fb; border-color: #bfe0ef; color: #0b5f7d; }
     .ps-keperluan[data-keperluan="sewa_kendaraan"] { background: #eaeffb; border-color: #ccd8f5; color: #2a3f8f; }
     .ps-keperluan[data-keperluan="kerja_sama"]     { background: #fdecef; border-color: #f7ccd4; color: #9b2547; }
     .ps-keperluan[data-keperluan="lainnya"]        { background: #f1f4f7; border-color: #dde4ea; color: #5b7186; }

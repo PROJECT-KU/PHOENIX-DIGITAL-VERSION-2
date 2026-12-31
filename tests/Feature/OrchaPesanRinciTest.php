@@ -185,8 +185,11 @@ test('riwayat pengirim berupa daftar baris, bukan kisi kartu yang menyisakan pet
      | pesanan dibalikkan jadi row g-3 dan penjaganya tetap hijau karena
      | kartu Pesan Lain di sebelahnya masih daftar baris.
      */
+    // Kodenya sekarang TAUTAN, bukan tulisan — lihat penjaga tersendiri di
+    // bawah. Yang diperiksa di sini tetap sama: ia duduk di dalam daftar
+    // baris, bukan di dalam kisi kartu.
     expect(prnSimpul($html,
-        "//div[@class='dsb-daftar']//span[contains(@class,'dsb-baris-judul') and text()='OT-1225-ABC123']"
+        "//div[@class='dsb-daftar']//a[contains(@class,'dsb-baris-judul')][contains(.,'OT-1225-ABC123')]"
     ))->not->toBeNull();
 
     expect(prnSimpul($html,
@@ -375,4 +378,87 @@ test('tidak ada kelas berdisplay yang menempel pada simpul wire:loading', functi
         $kelas = preg_split('/\s+/', trim($simpul->getAttribute('class')), -1, PREG_SPLIT_NO_EMPTY);
         expect(array_intersect($kelas, $berdisplay))->toBe([]);
     }
+});
+
+test('kode pesanan bisa dibuka, tidak memaksa admin mengetik ulang', function () {
+    /*
+     | Sebagai tulisan, kodenya memaksa admin pindah layar lalu mengetik ulang
+     | kode yang baru saja dilihatnya — dan kode pesanan panjang serta mudah
+     | salah ketik. Daftar Pendaftaran dan Sewa sudah menerima ?cari=, jadi
+     | tautannya tidak menuntut apa pun dari Orcha.
+     |
+     | Dua jenis diperiksa sekaligus: open trip mendarat di daftar
+     | Pendaftaran, sewa kendaraan di daftar Sewa. Satu peta yang tertukar
+     | memulangkan halaman yang SAH tetapi kosong — gagal dengan cara yang
+     | terlihat seperti "datanya tidak ada".
+     */
+    $html = prnLayar(prnPesan(['pesanan_terkait' => [
+        [
+            'kode' => 'OT-1225-ABC123', 'jenis' => 'open_trip', 'jenis_label' => 'Open Trip',
+            'keterangan' => 'Open Trip Bromo', 'status' => 'dp_masuk',
+            'status_label' => 'DP Masuk', 'mulai' => '2027-01-20',
+        ],
+        [
+            'kode' => 'SK-1124-ZZ0099', 'jenis' => 'sewa_kendaraan',
+            'jenis_label' => 'Sewa Kendaraan', 'keterangan' => 'Hiace Premio',
+            'status' => 'selesai', 'status_label' => 'Selesai', 'mulai' => '2026-11-02',
+        ],
+        // Jenis yang belum dikenal lemon: tetap tulisan, bukan tautan yang
+        // mendarat di tempat salah.
+        [
+            'kode' => 'XX-0101-NNNN', 'jenis' => 'entah', 'jenis_label' => 'Entah',
+            'keterangan' => 'Sesuatu', 'status' => 'baru',
+            'status_label' => 'Baru', 'mulai' => null,
+        ],
+    ]]));
+
+    $tautan = fn (string $kode) => prnSimpul($html, "//a[contains(.,'{$kode}')]")?->getAttribute('href');
+
+    expect($tautan('OT-1225-ABC123'))
+        ->toContain('/admin/orcha/pendaftaran')
+        ->toContain('cari=OT-1225-ABC123');
+
+    expect($tautan('SK-1124-ZZ0099'))
+        ->toContain('/admin/orcha/penyewaan')
+        ->toContain('cari=SK-1124-ZZ0099');
+
+    expect($tautan('XX-0101-NNNN'))->toBeNull();
+    expect($html)->toContain('XX-0101-NNNN');
+});
+
+test('daftar yang dipotong Orcha mengatakannya, tidak diam-diam', function () {
+    /*
+     | PesanResource memulangkan paling banyak lima trip, lima sewa, dan lima
+     | pesan lain. Tanpa kalimatnya, pemesan yang sudah dua belas kali memesan
+     | terlihat sepuluh kali — dan tidak ada apa pun di layar yang memberi
+     | tahu bahwa daftarnya dipotong. Aturan yang sama dengan "limit(n) tanpa
+     | penunjuk halaman adalah pemotongan diam-diam".
+     */
+    $lima = fn (int $n) => array_map(fn ($i) => [
+        'kode' => 'OT-1225-A'.$i, 'jenis' => 'open_trip', 'jenis_label' => 'Open Trip',
+        'keterangan' => 'Trip '.$i, 'status' => 'selesai', 'status_label' => 'Selesai',
+        'mulai' => '2026-0'.(($i % 9) + 1).'-01',
+    ], range(1, $n));
+
+    $limaPesan = fn (int $n) => array_map(fn ($i) => [
+        'id' => 100 + $i, 'keperluan_label' => 'Lainnya', 'pesan' => 'Pesan ke-'.$i,
+        'sudah_dibaca' => true, 'dibuat_pada' => '2026-10-0'.(($i % 9) + 1).'T08:00:00+07:00',
+    ], range(1, $n));
+
+    // Penuh: kalimatnya muncul.
+    $penuh = prnLayar(prnPesan([
+        'pesanan_terkait' => $lima(5), 'pesan_lain' => $limaPesan(5),
+    ]));
+    expect($penuh)
+        ->toContain('Yang ditampilkan 5 pesanan terbaru saja')
+        ->toContain('Yang ditampilkan 5 pesan terbaru saja');
+
+    // Belum penuh: kalimatnya TIDAK muncul. Tanpa sisi ini, penjaganya lolos
+    // untuk layar yang selalu mengaku terpotong.
+    $sedikit = prnLayar(prnPesan([
+        'pesanan_terkait' => $lima(2), 'pesan_lain' => $limaPesan(1),
+    ]));
+    expect($sedikit)
+        ->not->toContain('pesanan terbaru saja')
+        ->not->toContain('pesan terbaru saja');
 });

@@ -16,23 +16,15 @@ Pesan Kontak Orcha || lemon
     @include('livewire.pages.admin.orcha.partials.gaya')
 
     @php
-        /* Ikonnya menyalin daftar pembatalan, yang sudah memakai lambang yang
-           sama untuk keempat jenis pesanan. Ikon + warna: dua penanda, supaya
-           jenis keperluan tetap terbaca oleh yang sulit membedakan warna. */
-        /* IKONNYA saja yang ditulis di sini. WARNANYA tetap di partials/gaya,
-           dipasang lewat data-keperluan — halaman detail pesan memakai nada
-           yang sama dari aturan yang sama, dan dua salinan sejajar untuk hal
-           yang sama lambat laun berbeda sendiri. Sudah ada uji yang menuntut
-           keenamnya berbeda warna; salinan kedua di sini akan membuatnya
-           lulus sementara layarnya sendiri sudah tidak cocok. */
-        $ikonKeperluan = [
-            'open_trip' => 'bi-signpost-split',
-            'private_trip' => 'bi-people',
-            'study_tour' => 'bi-mortarboard',
-            'sewa_kendaraan' => 'bi-truck',
-            'kerja_sama' => 'bi-briefcase',
-            'lainnya' => 'bi-chat-dots',
-        ];
+        /* Ikon per keperluan datang dari App\Support\KeperluanKontak —
+           SATU daftar untuk kotak masuk dan halaman detailnya.
+
+           Dulu diketik dua kali. Saat Orcha menambah keperluan ketujuh
+           ("Tanya Event Kantor") pada Des 2026, kedua salinan ketinggalan
+           tanpa satu pun galat: saringannya tetap punya tujuh pilihan karena
+           diambil dari API, tetapi lencananya jatuh ke ikon cadangan dan
+           warna abu dasar — "Event Kantor" tampak persis seperti "Lainnya".
+           WARNANYA tetap di partials/gaya lewat data-keperluan. */
 
         $belumDibaca = (int) ($meta['belum_dibaca'] ?? 0);
 
@@ -180,7 +172,7 @@ Pesan Kontak Orcha || lemon
                                     @php
                                         $masuk = \Carbon\Carbon::parse($baris['dibuat_pada']);
                                         $keperluan = $baris['keperluan'] ?? 'lainnya';
-                                        $ikonKep = $ikonKeperluan[$keperluan] ?? 'bi-chat-dots';
+                                        $ikonKep = \App\Support\KeperluanKontak::ikon($keperluan);
                                         $sudah = (bool) $baris['sudah_dibaca'];
                                     @endphp
 

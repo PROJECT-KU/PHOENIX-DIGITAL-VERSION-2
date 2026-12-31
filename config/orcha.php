@@ -72,4 +72,36 @@ return [
 
     'emoji_wa' => filter_var(env('ORCHA_WA_EMOJI', true), FILTER_VALIDATE_BOOL),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Keperluan pesan kontak
+    |--------------------------------------------------------------------------
+    |
+    | Cerminan config('orcha.keperluan_kontak') milik Orcha. LABELnya tidak
+    | dipakai lemon — tiap pesan membawa keperluan_label sendiri dari API, dan
+    | saringannya mengambil daftar hidup lewat rujukan('keperluan_kontak').
+    | Yang dipakai daftar KODEnya, sebagai patokan penjaga: tiap kode wajib
+    | punya ikon di App\Support\KeperluanKontak dan warna di partials/gaya.
+    |
+    | Kenapa dicerminkan, bukan diambil dari API: penjaganya berjalan tanpa
+    | jaringan. Sebelum ini penjaga warna memutari config yang TIDAK ADA di
+    | lemon, jatuh ke daftar cadangan berisi enam yang diketik di dalam ujinya
+    | sendiri, dan karena itu hijau sambil tidak pernah memeriksa keperluan
+    | ketujuh. Keperluan ketujuh itu lolos ke produksi.
+    |
+    | Kalau Orcha menambah keperluan lagi, DI SINI tempat pertama yang
+    | diperbarui — dan dua penjaga akan menuntut ikon serta warnanya menyusul.
+    |
+    */
+
+    'keperluan_kontak' => [
+        'open_trip' => 'Tanya Open Trip',
+        'private_trip' => 'Tanya Private Trip',
+        'study_tour' => 'Tanya Study Tour',
+        'event_kantor' => 'Tanya Event Kantor',
+        'sewa_kendaraan' => 'Sewa Kendaraan',
+        'kerja_sama' => 'Kerja Sama / Partner',
+        'lainnya' => 'Lainnya',
+    ],
+
 ];

@@ -149,9 +149,12 @@ test('tulis pratinjau detail pesan yang riwayatnya kosong', function () {
         'nama' => 'Andi',
         'whatsapp' => '081200001111',
         'email' => null,
-        'keperluan' => 'sewa_kendaraan',
-        'keperluan_label' => 'Sewa Kendaraan',
-        'pesan' => 'Hiace tanggal 3 ada?',
+        // Keperluan KETUJUH dengan sengaja: ia yang paling lama tidak punya
+        // ikon maupun warna di lemon, jadi tangkapan inilah tempatnya
+        // benar-benar dilihat — bukan cuma lulus penjaga.
+        'keperluan' => 'event_kantor',
+        'keperluan_label' => 'Tanya Event Kantor',
+        'pesan' => 'Kami mau outing kantor 60 orang, Februari.',
         'sudah_dibaca' => true,
         'dibaca_pada' => '2026-12-27T07:15:00+07:00',
         'dibuat_pada' => '2026-12-23T21:12:00+07:00',
@@ -162,7 +165,9 @@ test('tulis pratinjau detail pesan yang riwayatnya kosong', function () {
     $isi = $this->actingAs(pprAdmin())->get('/admin/orcha/pesan/10')->assertOk()->getContent();
 
     expect($isi)->toContain('Belum pernah memesan')
-        ->toContain('Baru pertama kali menulis');
+        ->toContain('Baru pertama kali menulis')
+        ->toContain('data-keperluan="event_kantor"')
+        ->toContain('bi-building');
 
     pprTulis('pesan-rinci-sepi', $isi);
 });
