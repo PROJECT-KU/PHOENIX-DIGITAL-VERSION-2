@@ -13,11 +13,13 @@ Peserta Find Your Journey || lemon
          jadi menuntut dipelajari dua kali: kotak carinya berbeda, tombolnya
          berbeda, dan keadaan kosongnya berbeda. --}}
     @include('livewire.pages.admin.partials.dasbor-gaya')
+    @include('livewire.pages.admin.partials.kartu-tab-gaya')
     @include('livewire.pages.admin.orcha.partials.gaya')
 
     @php
         $adaSaringan = $this->adaSaringan();
-        $targetMuat = 'cari,filterStatus,filterRencana,bersihkanSaringan,keHalaman';
+        $tabAktif = $this->tabAktif();
+        $targetMuat = 'cari,filterStatus,filterRencana,setTab,bersihkanSaringan,keHalaman';
     @endphp
 
     <div class="dsb fyj-daftar">
@@ -54,28 +56,54 @@ Peserta Find Your Journey || lemon
 
         @include('livewire.pages.admin.orcha.partials.galat-dsb')
 
-        {{-- ================== ANGKA RINGKASAN ==================
+        {{-- ================== TAB ==================
              Ketiganya menghitung KESELURUHAN, bukan halaman yang tampil.
              Yang dipakai menilai hasil pameran adalah totalnya; angka yang
              ikut berubah tiap kali saringan ditekan tidak bisa dipakai
-             menjawab apa pun. --}}
+             menjawab apa pun.
+
+             Bentuknya kartu tab yang BISA DITEKAN — sama dengan Pendaftaran
+             Trip, Pesan Kontak, Daftar Tunggu, Sewa Kendaraan, dan setiap
+             daftar Orcha yang lain. Sebelumnya kartu ringkasan mati: layar
+             menyebut ada 27 prospek gathering lalu membiarkan orangnya
+             menebak sendiri bahwa untuk melihat ke-27 itu ia harus membuka
+             pemilih "Gathering kantor" dan memilih jawaban yang bunyinya
+             persis "Ya, sedang direncanakan". --}}
         <div class="dsb-rak dsb-bagian">
-            @foreach ([
-                ['Peserta', $meta['total_peserta'] ?? null, 'bi-people-fill', '#7c3aed', 'Semua yang pernah mengisi kuis'],
-                ['Prospek gathering kantor', $meta['prospek_gathering'] ?? null, 'bi-building', '#16a34a', 'Menjawab "Ya, sedang direncanakan"'],
-                ['Mau trip < 3 bulan', $meta['trip_dekat'] ?? null, 'bi-calendar-event', '#0284c7', 'Yang paling pantas ditelepon lebih dulu'],
-            ] as [$label, $angka, $ikon, $warna, $ket])
-                <article class="dsb-stat k-4" style="--c: {{ $warna }}">
-                    <span class="dsb-ikon"><i class="bi {{ $ikon }}"></i></span>
-                    <p class="dsb-stat-label">{{ $label }}</p>
-                    {{-- Angkanya hilang jadi "–", bukan "0", bila Orcha belum
-                         mengirimnya: nol yang keliru lebih buruk daripada
-                         tidak ada angka sama sekali — ia terbaca sebagai
-                         "pameran kemarin tidak menghasilkan siapa pun". --}}
-                    <p class="dsb-stat-nilai">{{ $angka === null ? '–' : number_format($angka, 0, ',', '.') }}</p>
-                    <p class="dsb-stat-ket"><i class="bi bi-info-circle"></i><span>{{ $ket }}</span></p>
-                </article>
-            @endforeach
+            <div class="k-12">
+                <div class="pt-grup-deret">
+                    <nav class="pt-grup" aria-label="Cara melihat daftar">
+                        <div class="pt-grup-kepala">
+                            <span class="pt-grup-judul">Cara melihat daftar</span>
+                            <span class="pt-grup-ket">Menghitung seluruh peserta, bukan halaman ini</span>
+                        </div>
+                        <div class="pt-kartu-deret" style="--n: 3">
+                            @foreach ([
+                                ['semua', 'Semua peserta', $meta['total_peserta'] ?? null, 'bi-people-fill', '#7c3aed'],
+                                ['gathering', 'Prospek gathering kantor', $meta['prospek_gathering'] ?? null, 'bi-building', '#16a34a'],
+                                ['dekat', 'Mau trip < 3 bulan', $meta['trip_dekat'] ?? null, 'bi-calendar-event', '#0284c7'],
+                            ] as [$kunci, $label, $angka, $ikon, $warna])
+                                @php $iniAktif = $tabAktif === $kunci; @endphp
+                                <button type="button" wire:click="setTab('{{ $kunci }}')" style="--c: {{ $warna }}"
+                                    class="pt-kartu-tab {{ $iniAktif ? 'is-aktif' : '' }} {{ $angka === 0 ? 'is-nol' : '' }}"
+                                    aria-pressed="{{ $iniAktif ? 'true' : 'false' }}">
+                                    <span class="pt-kartu-ikon"><i class="bi {{ $ikon }}"></i></span>
+                                    <span class="pt-kartu-teks">
+                                        {{-- Angkanya hilang jadi "–", bukan "0", bila Orcha belum
+                                             mengirimnya: nol yang keliru lebih buruk daripada
+                                             tidak ada angka sama sekali — ia terbaca sebagai
+                                             "pameran kemarin tidak menghasilkan siapa pun". --}}
+                                        <span class="pt-kartu-angka">
+                                            {{ $angka === null ? '–' : (999 < $angka ? '999+' : number_format($angka, 0, ',', '.')) }}
+                                        </span>
+                                        <span class="pt-kartu-label">{{ $label }}</span>
+                                    </span>
+                                </button>
+                            @endforeach
+                        </div>
+                    </nav>
+                </div>
+            </div>
         </div>
 
         {{-- ================== SARINGAN ================== --}}
@@ -150,8 +178,17 @@ Peserta Find Your Journey || lemon
                             <thead>
                                 <tr>
                                     <th>Peserta</th>
-                                    <th>Instansi</th>
-                                    <th>Tipe &amp; minat</th>
+                                    {{-- Dua kolom ini MENYINGKIR saat layarnya menyempit,
+                                         persis seperti Pendaftaran Trip: .k-sedang hilang di
+                                         bawah 992px, .k-lebar di bawah 1200px, dan keduanya
+                                         kembali sebagai baris kartu di bawah 768px. Tujuh
+                                         kolom yang dipertahankan sampai 768px berarti tiap
+                                         kolom tinggal ±95px, dan di lebar itu tidak ada satu
+                                         pun yang terbaca. Keduanya dipilih karena isinya
+                                         ADA di layar rinci dan di CSV; destinasi dan rencana
+                                         tidak. --}}
+                                    <th class="k-sedang">Instansi</th>
+                                    <th class="k-lebar">Tipe &amp; minat</th>
                                     <th>Destinasi</th>
                                     <th>Rencana</th>
                                     <th>Mengisi</th>
@@ -196,7 +233,7 @@ Peserta Find Your Journey || lemon
                                         </td>
 
                                         {{-- ===== Instansi ===== --}}
-                                        <td data-judul="Instansi">
+                                        <td data-judul="Instansi" class="k-sedang">
                                             @if ($baris['instansi'])
                                                 <span class="dsb-tabel-teks">
                                                     <span class="dsb-tabel-judul">{{ $baris['instansi'] }}</span>
@@ -210,14 +247,41 @@ Peserta Find Your Journey || lemon
                                         </td>
 
                                         {{-- ===== Tipe & minat ===== --}}
-                                        <td data-judul="Tipe &amp; minat">
+                                        <td data-judul="Tipe &amp; minat" class="k-lebar">
                                             <span class="dsb-tabel-teks">
-                                                <span class="dsb-tabel-judul">{{ $baris['tipe'] ?: '—' }}</span>
+                                                {{-- Tanda hubung DIGANTI kalimat, seperti sel kosong
+                                                     lain di layar ini. "—" di kolom ini pernah
+                                                     terbaca sebagai sel yang gagal dimuat, dan di
+                                                     sini ia justru menempati baris paling tebal
+                                                     dalam selnya. --}}
+                                                @if ($baris['tipe'] ?? '')
+                                                    <span class="dsb-tabel-judul">{{ $baris['tipe'] }}</span>
+                                                @else
+                                                    <span class="fyj-sel-kosong">tipenya tidak tercatat</span>
+                                                @endif
                                                 @if ($baris['minat'] ?? [])
+                                                    {{-- DUA chip, sisanya dihitung.
+
+                                                         Lima chip dalam kolom selebar 130px
+                                                         tergambar lima baris, dan barisnya
+                                                         menaikkan tinggi SELURUH baris tabel
+                                                         jadi dua kali lipat — terukur 230px
+                                                         pada tangkapan `fyj` di 1280. Minat
+                                                         lengkapnya tetap ada di layar rinci
+                                                         dan di berkas CSV; yang dibaca di
+                                                         daftar cuma "kira-kira ke mana". --}}
+                                                    @php
+                                                        $minatTampil = array_slice($baris['minat'], 0, 2);
+                                                        $minatSisa = count($baris['minat']) - count($minatTampil);
+                                                    @endphp
                                                     <span class="dsb-chip-deret">
-                                                        @foreach ($baris['minat'] as $minat)
+                                                        @foreach ($minatTampil as $minat)
                                                             <span class="dsb-chip">{{ $minat }}</span>
                                                         @endforeach
+                                                        @if ($minatSisa > 0)
+                                                            <span class="dsb-chip fyj-chip-sisa"
+                                                                title="{{ implode(', ', $baris['minat']) }}">+{{ $minatSisa }} lagi</span>
+                                                        @endif
                                                     </span>
                                                 @else
                                                     <span class="fyj-sel-kosong">minatnya tidak diisi</span>
@@ -255,7 +319,7 @@ Peserta Find Your Journey || lemon
                                             @elseif ($baris['rencana'])
                                                 <span class="dsb-lencana is-abu">{{ $baris['rencana'] }}</span>
                                             @else
-                                                <span class="fyj-sel-kosong">belum diisi</span>
+                                                <span class="fyj-sel-kosong">rencananya belum diisi</span>
                                             @endif
                                         </td>
 
@@ -337,6 +401,21 @@ Peserta Find Your Journey || lemon
         .fyj-daftar .fyj-cip-deret { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
         .fyj-daftar .fyj-kaki { padding-top: 10px; }
 
+        /* Kartu tab ganjil yang terakhir mengisi sisa barisnya.
+
+           Tiga kartu di 390px dibagi dua kolom oleh gaya bersama, jadi kartu
+           ketiga duduk sendirian dengan petak kosong selebar kartu di
+           sebelahnya — lubang yang `wadahKosong` tidak menangkap karena
+           petak itu memang tidak ada, bukan kotak yang kosong. Dilebarkan,
+           bukan dipaksa tiga sebaris: "Prospek gathering kantor" di kolom
+           98px melipat tiga baris dan menaikkan tinggi ketiganya. */
+        @media (max-width: 767.98px) {
+            .fyj-daftar .pt-kartu-deret > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+        }
+        /* Chip penghitung dibedakan supaya tidak terbaca sebagai nama minat
+           bernama "+3 lagi" — judulnya memuat daftar lengkapnya. */
+        .fyj-daftar .fyj-chip-sisa { background: #fff; border: 1px dashed #cbd5e1; color: #64748b; }
+
         /* Teks pengganti sel kosong TIDAK boleh memakai .dsb-tabel-samar.
            Kelas itu sengaja `display:none` di ≥1200px — ia untuk keterangan
            TAMBAHAN (email, jabatan, jam) yang boleh hilang saat kolomnya
@@ -349,64 +428,181 @@ Peserta Find Your Journey || lemon
             font-size: .76rem; color: #94a3b8; font-style: italic;
         }
 
-        /* Lebar kolom DILEPAS, mengikuti Pendaftaran Trip yang tidak memakai
-           `table-layout: fixed` sama sekali.
+        /* Lebar kolom DIPATOK lagi, dan kali ini dari UKURAN.
 
-           Persennya dulu dipasang untuk satu sebab yang sudah hilang: tombol
-           "Buka" yang berlabel membungkus jadi "Bu / ka" kalau kolomnya
-           sempit, jadi kolomnya dipatok 9% dan enam kolom lain ikut dipatok
-           supaya jumlahnya 100%. Tombolnya kini ikon 34px yang tidak bisa
-           membungkus, jadi patokan itu tinggal menyisakan ruginya: kolom
-           Destinasi dipaksa 17% dan "Taman Nasional Bunaken" pecah dua baris
-           di layar yang sebenarnya lapang.
+           Sempat dilepas dengan alasan yang masuk akal: tombol "Buka" tidak
+           lagi berlabel, jadi patokan lama yang memerasnya jadi 9% tinggal
+           menyisakan ruginya. Yang keliru kesimpulannya — tanpa patokan,
+           tata letak otomatis membagi tujuh kolom menurut kata TERPANJANG
+           tiap kolom, bukan menurut yang perlu terbaca.
 
-           Yang TETAP dipatok cuma dua, dan keduanya punya sebab yang masih
-           berlaku. */
-        @media (min-width: 992px) {
+           Terukur pada tangkapan `fyj` di 1280 (tabelnya 878px): kolom
+           Instansi dapat ±70px dan "Dinas Pariwisata Kabupaten Banyuwangi"
+           tergambar enam baris dengan kata dipenggal di tengah —
+           "Pariwisat / a", "Kabupat / en". Kolom Destinasi dapat ±85px dan
+           "Nusa Tenggara Timur & sekitarnya" ikut pecah jadi "sekitarny /
+           a". Barisnya setinggi 230px demi dua kolom yang sebenarnya cuma
+           butuh 150px. Ketujuh angka melaporkan BERSIH — penggalan kata di
+           tengah bukan gulir, bukan tumpang tindih, dan bukan sel kosong.
+
+           Persennya dihitung dari lebar yang benar-benar dibutuhkan isinya,
+           bukan dibagi rata: tombol 34px + padding sel 20px = 54px (7%),
+           tanggal "28 Des 2026" yang tidak boleh pecah ±85px (12%), lencana
+           rencana terpanjang "3–6 bulan" ±78px (11%). Sisanya 70% untuk
+           empat kolom bertulisan. */
+        @media (min-width: 768px) {
+            .fyj-daftar .fyj-tabel { table-layout: fixed; }
+
             /* Tanggalnya tidak boleh pecah dua baris: "16 Des / 2026"
-               menaikkan tinggi SELURUH baris demi satu kata. */
-            .fyj-daftar .fyj-tabel td[data-judul="Mengisi"] { white-space: nowrap; }
-            /* Kolom tombol selebar isinya saja — tanpa ini ia ikut membesar
-               saat tabelnya melebar, dan tombol 34px melayang di tengah sel
-               selebar 150px. */
-            .fyj-daftar .fyj-tabel th:last-child,
-            .fyj-daftar .fyj-tabel td[data-judul="Buka"] { width: 1%; white-space: nowrap; }
-            /* Nama panjang tanpa spasi (surel, nama tempat bersambung) tetap
-               boleh dipecah supaya tidak melebarkan tabelnya. */
-            .fyj-daftar .fyj-tabel td { overflow-wrap: anywhere; }
-            .fyj-daftar .fyj-tabel td[data-judul="Buka"],
-            .fyj-daftar .fyj-tabel td[data-judul="Mengisi"] { overflow-wrap: normal; }
+               menaikkan tinggi SELURUH baris demi satu kata.
+
+               nowrap-nya di ISI selnya, BUKAN di selnya. Dipasang di sel, ia
+               ikut mengunci kalimat pengganti saat waktunya tidak tercatat —
+               dan kalimat itu lebih lebar daripada kolomnya. Terukur pada
+               tangkapan `fyj` di 1280: "waktunya tidak tercatat" terpotong
+               jadi "waktunya tidak ter" tepat di tepi kolom, menerus ke bawah
+               tombol. Ketujuh angka melaporkan BERSIH — teks terpotong bukan
+               gulir dan bukan tumpang tindih. */
+            .fyj-daftar .fyj-tabel td[data-judul="Buka"] { white-space: nowrap; }
+            .fyj-daftar .fyj-tabel td[data-judul="Mengisi"] .dsb-tabel-judul,
+            .fyj-daftar .fyj-tabel td[data-judul="Mengisi"] .dsb-tabel-samar { white-space: nowrap; }
+
+            /* break-word, BUKAN anywhere.
+
+               `anywhere` memenggal kata begitu baris pertama penuh, tanpa
+               menunggu kata itu memang lebih lebar daripada kolomnya — itu
+               yang membuat "Banyuwangi" jadi "Banyuwang / i" di kolom yang
+               sebenarnya cukup. `break-word` memenggal hanya sebagai jalan
+               terakhir. Surel dan kode voucher tetap boleh dipenggal di mana
+               saja: keduanya satu kata panjang tanpa spasi, dan tanpa itu
+               merekalah yang melebarkan tabelnya. */
+            .fyj-daftar .fyj-tabel td { overflow-wrap: break-word; }
+            .fyj-daftar .fyj-tabel td .dsb-tabel-samar,
+            .fyj-daftar .fyj-tabel td .orcha-kode { overflow-wrap: anywhere; }
         }
 
-        /* Di bawah lg tabelnya jadi kartu. Tabel tujuh kolom yang dipaksa ke
-           ponsel menuntut gulir mendatar, dan kolom yang harus digeser untuk
-           dilihat sama saja tidak ada. */
-        @media (max-width: 991.98px) {
-            .fyj-daftar .fyj-tabel thead { display: none; }
-            .fyj-daftar .fyj-tabel,
-            .fyj-daftar .fyj-tabel tbody { display: block; }
-            .fyj-daftar .fyj-tabel tbody tr {
-                display: grid; gap: 8px 12px;
-                grid-template-columns: 1fr auto;
-                padding: 12px 14px; border-bottom: 1px solid #e2e8f0;
-            }
-            .fyj-daftar .fyj-tabel tbody td { display: block; padding: 0; min-width: 0; }
-            .fyj-daftar .fyj-tabel tbody td[data-judul]::before {
-                content: attr(data-judul);
-                display: block; font-size: .68rem; letter-spacing: .04em;
-                text-transform: uppercase; color: #94a3b8; margin-bottom: 2px;
-            }
-            /* Nama tidak perlu diberi tahu bahwa ia nama. Judul kolomnya
-               dilepas HANYA di sel yang isinya menyebut dirinya sendiri. */
-            .fyj-daftar .fyj-tabel tbody td[data-judul="Peserta"] {
-                grid-column: 1 / -1;
-            }
-            .fyj-daftar .fyj-tabel tbody td[data-judul="Peserta"]::before { content: none; }
-            .fyj-daftar .fyj-tabel tbody td[data-judul="Buka"] {
-                grid-column: 2; align-self: center;
-            }
-            .fyj-daftar .fyj-tabel tbody td[data-judul="Buka"]::before { content: none; }
+        /* Lebar kolom DIPATOK lagi, dan kali ini dari UKURAN.
+
+           Sempat dilepas dengan alasan yang masuk akal: tombol "Buka" tidak
+           lagi berlabel, jadi patokan lama yang memerasnya jadi 9% tinggal
+           menyisakan ruginya. Yang keliru kesimpulannya — tanpa patokan, tata
+           letak otomatis membagi kolom menurut kata TERPANJANG tiap kolom,
+           bukan menurut yang perlu terbaca.
+
+           Terukur pada tangkapan `fyj` di 1280 (tabelnya 878px): kolom
+           Instansi dapat ±70px dan "Dinas Pariwisata Kabupaten Banyuwangi"
+           tergambar enam baris dengan kata dipenggal di tengah —
+           "Pariwisat / a", "Kabupat / en". Kolom Destinasi dapat ±85px dan
+           "Nusa Tenggara Timur & sekitarnya" ikut pecah jadi "sekitarny / a".
+           Barisnya setinggi 230px demi dua kolom yang sebenarnya cuma butuh
+           150px. Ketujuh angka melaporkan BERSIH — penggalan kata di tengah
+           bukan gulir, bukan tumpang tindih, dan bukan sel kosong.
+
+           SATU PITA SATU DAFTAR PERSEN, dan tiap daftar berjumlah 100 sendiri.
+           Kolom yang disembunyikan .k-lebar / .k-sedang tidak boleh ikut
+           dihitung: persen yang berjumlah 130 dibagi ulang oleh peramban
+           menurut perbandingannya, jadi angka yang ditulis berhenti berarti
+           apa pun. `PenjagaLebarKolomFyj` di OrchaFindYourJourneyTest
+           memeriksa penjumlahannya.
+
+           Angkanya dihitung dari lebar yang benar-benar dibutuhkan isinya,
+           bukan dibagi rata: tombol 34px + padding sel 20px = 54px, tanggal
+           "28 Des 2026" yang tidak boleh pecah ±85px, lencana rencana
+           terpanjang "3–6 bulan" ±78px. */
+        @media (min-width: 1200px) {
+            .fyj-daftar .fyj-tabel thead th:nth-child(1) { width: 22%; }  /* Peserta */
+            .fyj-daftar .fyj-tabel thead th:nth-child(2) { width: 17%; }  /* Instansi */
+            .fyj-daftar .fyj-tabel thead th:nth-child(3) { width: 15%; }  /* Tipe & minat */
+            .fyj-daftar .fyj-tabel thead th:nth-child(4) { width: 17%; }  /* Destinasi */
+            .fyj-daftar .fyj-tabel thead th:nth-child(5) { width: 10%; }  /* Rencana */
+            .fyj-daftar .fyj-tabel thead th:nth-child(6) { width: 12%; }  /* Mengisi */
+            .fyj-daftar .fyj-tabel thead th:nth-child(7) { width: 7%; }   /* Buka */
         }
+        /* Tipe & minat (.k-lebar) menyingkir: enam kolom membagi 100 sendiri. */
+        @media (min-width: 992px) and (max-width: 1199.98px) {
+            .fyj-daftar .fyj-tabel thead th:nth-child(1) { width: 26%; }
+            .fyj-daftar .fyj-tabel thead th:nth-child(2) { width: 20%; }
+            .fyj-daftar .fyj-tabel thead th:nth-child(4) { width: 20%; }
+            .fyj-daftar .fyj-tabel thead th:nth-child(5) { width: 12%; }
+            .fyj-daftar .fyj-tabel thead th:nth-child(6) { width: 14%; }
+            .fyj-daftar .fyj-tabel thead th:nth-child(7) { width: 8%; }
+        }
+        /* Instansi (.k-sedang) ikut menyingkir: tinggal lima kolom. */
+        @media (min-width: 768px) and (max-width: 991.98px) {
+            /* min-width 720px bawaan DILEPAS di pita ini.
+
+               Angka itu dipasang di gaya bersama untuk tabel delapan kolom;
+               di sini kolomnya tinggal lima dan 720px lebih lebar daripada
+               kartunya sendiri (±684px di layar 768). Akibatnya terukur pada
+               tangkapan `fyj` di 768: kolom "Buka" beserta tombolnya
+               terpotong di tepi kanan kartu, dan baru bisa dijangkau dengan
+               menggulir tabelnya ke samping — satu-satunya jalan keluar dari
+               baris itu disembunyikan di balik gulir yang tidak ada
+               tandanya. Ketujuh angka melaporkan BERSIH: gulirnya terjadi DI
+               DALAM .dsb-tabel-bungkus, yang memang dibolehkan. */
+            .fyj-daftar .fyj-tabel { min-width: 0; }
+            .fyj-daftar .fyj-tabel thead th:nth-child(1) { width: 34%; }
+            .fyj-daftar .fyj-tabel thead th:nth-child(4) { width: 26%; }
+            .fyj-daftar .fyj-tabel thead th:nth-child(5) { width: 14%; }
+            .fyj-daftar .fyj-tabel thead th:nth-child(6) { width: 17%; }
+            .fyj-daftar .fyj-tabel thead th:nth-child(7) { width: 9%; }
+        }
+
+        /* Di bawah 768px tabelnya jadi kartu — titik potong yang SAMA dengan
+           Pendaftaran Trip, dan bentuk yang sama pula.
+
+           Dua hal diperbaiki sekaligus di sini, dan keduanya cacat terukur:
+
+           1. Titik potongnya dulu 992px, jadi antara 768 dan 991 layar ini
+              sudah berbentuk kartu sementara setiap daftar Orcha lain masih
+              berbentuk tabel. Di tablet yang sama, dua daftar yang dibuka
+              bergantian tergambar dua rupa.
+
+           2. Bentuk kartunya dulu petak dua kolom `1fr auto`, dan kolom
+              `auto` itu yang merusaknya: lebarnya ditentukan isi TERLEBAR —
+              deret chip minat yang boleh melipat punya lebar maksimum
+              sebesar JUMLAH seluruh chip-nya. Terukur pada tangkapan `fyj`
+              di 390px: kolom kanan mengambil ±250px, kolom kiri tinggal
+              ±20px, dan "Sekolah Tinggi Ilmu Pariwisata Nusantara
+              Yogyakarta" tergambar SATU HURUF PER BARIS setinggi ±900px,
+              dengan judul kolom saling menimpa jadi "INSTANSITIPE & MINAT".
+              Ketujuh angka melaporkan BERSIH: tidak ada gulir mendatar
+              (petaknya memang muat), dan kotak judul yang bertindihan itu
+              anak dari sel yang berbeda, bukan saudara sebaris.
+
+           Bentuk penggantinya flex yang membungkus, sama seperti Pendaftaran
+           Trip: tiap sel `flex: 0 1 auto` dengan `min-width: 0`, jadi tidak
+           ada satu pun sel yang bisa memeras tetangganya. */
+        @media (max-width: 767.98px) {
+            .fyj-daftar .fyj-tabel tbody tr {
+                display: flex; flex-wrap: wrap; align-items: center; gap: 7px 10px;
+            }
+            .fyj-daftar .fyj-tabel tbody td {
+                display: block; padding: 0; flex: 0 1 auto; min-width: 0;
+            }
+            /* Judul kolom dilepas, seperti di Pendaftaran Trip: isinya sudah
+               menyebut dirinya sendiri, dan tujuh label huruf besar memakan
+               tujuh baris penuh untuk mengulang yang sudah jelas. Kalimat
+               pengganti sel kosong pun ditulis supaya berdiri sendiri —
+               "rencananya belum diisi", bukan "belum diisi". */
+            .fyj-daftar .fyj-tabel tbody td[data-judul]::before { content: none; }
+
+            /* Tiga sel bertulisan panjang selebar kartu; sisanya berderet di
+               baris terakhir bersama tombolnya. */
+            .fyj-daftar .fyj-tabel tbody td[data-judul="Peserta"],
+            .fyj-daftar .fyj-tabel tbody td[data-judul="Instansi"],
+            /* "&" APA ADANYA di dalam <style>, bukan &amp;.
+
+               Isi <style> adalah teks mentah: peramban tidak mengurai entitas
+               HTML di dalamnya, jadi `[data-judul="Tipe &amp; minat"]`
+               mencari atribut yang isinya benar-benar lima huruf "&amp;" —
+               dan tidak pernah cocok dengan apa pun. Aturannya diam saja,
+               tanpa galat, dan selnya kembali ke `flex: 0 1 auto`. */
+            .fyj-daftar .fyj-tabel tbody td[data-judul="Tipe & minat"] { flex: 1 1 100%; }
+            .fyj-daftar .fyj-tabel tbody td[data-judul="Destinasi"] { flex: 1 1 11rem; }
+            .fyj-daftar .fyj-tabel tbody td[data-judul="Buka"] { flex: 0 0 auto; margin-left: auto; }
+        }
+
     </style>
 
     @include('livewire.pages.admin.orcha.partials.skrip')

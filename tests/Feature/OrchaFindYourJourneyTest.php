@@ -367,38 +367,61 @@ test('tombol buka di daftar berbentuk sama dengan Pendaftaran Trip', function ()
     }
 });
 
-test('daftar tidak mematok lebar kolom dengan persen', function () {
+test('daftar mematok lebar kolomnya, dan patokannya dari ukuran', function () {
     /*
-     | Persennya dulu dipasang untuk satu sebab yang sudah hilang: tombol
-     | "Buka" yang BERLABEL membungkus jadi "Bu / ka" kalau kolomnya sempit,
-     | jadi kolomnya dipatok 9% dan enam kolom lain ikut dipatok supaya
-     | jumlahnya 100%. Tombolnya kini ikon 34px yang tidak bisa membungkus.
+     | PENJAGA INI DIBALIK pada 31 Des 2026. Sebelumnya ia menuntut yang
+     | SEBALIKNYA — "daftar tidak mematok lebar kolom dengan persen" — dan
+     | alasannya saat itu terukur: dengan `table-layout: fixed`, kolom
+     | Destinasi dipatok 17% dan "Taman Nasional Bunaken" pecah dua baris di
+     | layar 1440px yang sebenarnya lapang.
      |
-     | Yang tersisa dari patokan itu cuma ruginya, dan ruginya terukur: kolom
-     | Destinasi dipaksa 17%, dan "Taman Nasional Bunaken" pecah dua baris di
-     | layar 1440px yang sebenarnya lapang. Pendaftaran Trip tidak memakai
-     | `table-layout: fixed` sama sekali.
+     | Yang membalikkannya pengukuran yang lebih lengkap. Tanpa patokan, tata
+     | letak otomatis membagi kolom menurut kata TERPANJANG tiap kolom, bukan
+     | menurut yang perlu terbaca. Terukur pada tangkapan `fyj` di 1280
+     | (tabelnya 878px): kolom Instansi dapat ±70px dan "Dinas Pariwisata
+     | Kabupaten Banyuwangi" tergambar ENAM BARIS dengan kata dipenggal di
+     | TENGAH — "Pariwisat / a", "Kabupat / en" — dan satu barisnya setinggi
+     | 230px.
+     |
+     | Dua baris pada nama destinasi yang memang panjang jauh lebih murah
+     | daripada enam baris berisi penggalan kata. Keduanya nyata; yang
+     | dipilih yang ruginya lebih kecil, bukan yang ditemukan lebih dulu.
      */
     $isi = file_get_contents(resource_path('views/livewire/pages/admin/orcha/find-your-journey/index.blade.php'));
 
     /*
-     | Komentar DIBUANG lebih dulu. Tanpa itu penjaga ini merah karena
-     | komentar yang menjelaskan kenapa aturannya dilepas — ia memuat kata
-     | yang dicarinya sendiri. Penjaga yang merah oleh penjelasannya sendiri
-     | mengajari orang menghapus penjelasannya.
+     | Komentar DIBUANG lebih dulu. Tanpa itu penjaga ini bisa hijau oleh
+     | komentar yang kebetulan memuat kata yang dicarinya — penjaga yang
+     | lolos oleh penjelasannya sendiri tidak menjaga apa pun.
      */
     $gaya = preg_replace('/\/\*.*?\*\//s', '', $isi);
 
     expect(str_contains($gaya, 'table-layout: fixed'))
-        ->toBeFalse('daftar kembali mematok lebar kolomnya; kolom destinasi akan pecah dua baris');
-    expect(preg_match('/\.fyj-tabel th:nth-child\(\d+\) \{ width: \d+%/', $gaya))
-        ->toBe(0, 'lebar kolom daftar kembali dipatok persen');
+        ->toBeTrue('lebar kolom dilepas lagi; Instansi akan dipenggal di tengah kata');
 
-    // Dua patokan yang TETAP berlaku, dan masing-masing punya sebabnya.
-    expect(str_contains($isi, '.fyj-daftar .fyj-tabel td[data-judul="Mengisi"] { white-space: nowrap; }'))
-        ->toBeTrue('tanggal boleh pecah dua baris lagi \u2014 tinggi seluruh baris naik demi satu kata');
-    expect(str_contains($isi, 'td[data-judul="Buka"] { width: 1%; white-space: nowrap; }'))
-        ->toBeTrue('kolom tombol tidak lagi selebar isinya');
+    // Tujuh kolom benar-benar dipatok di pita terlebar.
+    preg_match_all('/\.fyj-tabel thead th:nth-child\(\d\) \{ width: \d+%/', $gaya, $cocok);
+    expect(count($cocok[0]))->toBeGreaterThanOrEqual(7);
+
+    /*
+     | Dua patokan lama yang sebabnya SUDAH TIDAK berlaku, dan keduanya
+     | memang harus pergi:
+     |
+     | - nowrap di SEL "Mengisi" ikut mengunci kalimat penggantinya, dan
+     |   "waktunya tidak tercatat" lalu terpotong di tepi kolom. Sekarang
+     |   nowrap-nya di ISI selnya.
+     | - `width: 1%` pada kolom tombol tidak berlaku lagi di bawah
+     |   `table-layout: fixed`; lebarnya dipatok 7–9% per pita.
+     */
+    expect(str_contains($gaya, '.fyj-daftar .fyj-tabel td[data-judul="Mengisi"] { white-space: nowrap; }'))
+        ->toBeFalse('nowrap dipasang di sel Mengisi lagi; kalimat penggantinya akan terpotong');
+    expect(str_contains($gaya, 'td[data-judul="Buka"] { width: 1%; white-space: nowrap; }'))
+        ->toBeFalse('width: 1% tidak berlaku di bawah table-layout: fixed');
+
+    // Tanggalnya tetap tidak boleh pecah dua baris — patokan itu masih sah,
+    // cuma pindah tempat.
+    expect(str_contains($gaya, '.fyj-daftar .fyj-tabel td[data-judul="Mengisi"] .dsb-tabel-judul,'))
+        ->toBeTrue('tanggal boleh pecah dua baris lagi — tinggi seluruh baris naik demi satu kata');
 });
 
 test('peserta lama tanpa destinasi tetap tampil utuh', function () {
@@ -1023,7 +1046,11 @@ test('teks pengganti sel kosong tidak memakai kelas yang disembunyikan di deskto
         'bukan dari instansi',
         'minatnya tidak diisi',
         'mengisi sebelum kuis punya destinasi',
-        'belum diisi',
+        // "rencananya belum diisi", bukan "belum diisi": di bawah 768px judul
+        // kolom dilepas (sama seperti Pendaftaran Trip), jadi tiap kalimat
+        // pengganti harus menyebut sendiri apa yang kosong.
+        'rencananya belum diisi',
+        'tipenya tidak tercatat',
         'waktunya tidak tercatat',
     ];
 
@@ -1037,4 +1064,215 @@ test('teks pengganti sel kosong tidak memakai kelas yang disembunyikan di deskto
 
     // Dan kelasnya memang punya gaya yang terlihat di layar ini.
     expect($isi)->toContain('.fyj-sel-kosong {');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Rupa daftar: sama seperti Pendaftaran Trip
+|--------------------------------------------------------------------------
+|
+| Ketujuh angka alat ukur melaporkan BERSIH untuk SETIAP cacat yang
+| diperbaiki 31 Des 2026 di bawah ini. Semuanya ketemu dengan membuka
+| tangkapan PNG-nya dan melihat. Penjaga di bagian ini merekam masing-masing
+| supaya tidak perlu ditemukan dua kali.
+*/
+
+function fyjBerkasDaftar(): string
+{
+    return file_get_contents(resource_path('views/livewire/pages/admin/orcha/find-your-journey/index.blade.php'));
+}
+
+test('angka ringkasannya kartu tab yang bisa ditekan, bukan kartu mati', function () {
+    /*
+     | Dulu tiga kartu .dsb-stat yang tidak bisa ditekan: layar menyebut ada
+     | 27 prospek gathering lalu membiarkan orangnya menebak sendiri bahwa
+     | untuk melihat ke-27 itu ia harus membuka pemilih "Gathering kantor"
+     | dan memilih jawaban yang bunyinya persis "Ya, sedang direncanakan".
+     | Setiap daftar Orcha yang lain menjawabnya dengan satu tekanan, dan
+     | memakai bentuk yang sama: .pt-kartu-tab dari partial bersama.
+     */
+    $isi = fyjBerkasDaftar();
+
+    expect($isi)->toContain("@include('livewire.pages.admin.partials.kartu-tab-gaya')")
+        ->toContain('pt-kartu-tab')
+        ->toContain("wire:click=\"setTab('{{ \$kunci }}')\"");
+
+    // Dan bentuk lamanya benar-benar pergi — dua rupa berdampingan lebih
+    // buruk daripada salah satunya saja.
+    expect($isi)->not->toContain('dsb-stat k-4');
+});
+
+test('menekan kartu tab menyaring daftarnya, dan tab menyala dari saringannya', function () {
+    Http::fake(['*' => Http::response([
+        'data' => pesertaFyj(1),
+        'meta' => ['halaman' => 1, 'per_halaman' => 10, 'total' => 1, 'halaman_terakhir' => 1],
+    ])]);
+
+    $layar = Livewire::actingAs(adminFyj())->test(OrchaFyjList::class);
+
+    expect($layar->instance()->tabAktif())->toBe('semua');
+
+    $layar->call('setTab', 'gathering');
+    expect($layar->get('filterStatus'))->toBe('Ya, sedang direncanakan');
+    expect($layar->get('filterRencana'))->toBe('');
+    expect($layar->instance()->tabAktif())->toBe('gathering');
+
+    $layar->call('setTab', 'dekat');
+    expect($layar->get('filterStatus'))->toBe('');
+    expect($layar->get('filterRencana'))->toBe('< 3 bulan');
+    expect($layar->instance()->tabAktif())->toBe('dekat');
+
+    /*
+     | Saringan yang bukan salah satu tab mematikan SEMUA tab — termasuk
+     | "Semua peserta". Dihitung dari saringannya, bukan disimpan sendiri:
+     | disimpan terpisah, memilih "Mungkin" akan meninggalkan satu tab
+     | menyala di atas daftar yang bukan isinya.
+     */
+    $layar->set('filterRencana', '')->set('filterStatus', 'Mungkin');
+    expect($layar->instance()->tabAktif())->toBe('');
+
+    $layar->call('setTab', 'semua');
+    expect($layar->get('filterStatus'))->toBe('');
+    expect($layar->instance()->tabAktif())->toBe('semua');
+});
+
+test('tiap pita lebar kolom berjumlah 100 sendiri', function () {
+    /*
+     | Cacat nyata: lebar kolom sempat DILEPAS seluruhnya, dan tata letak
+     | otomatis lalu membagi tujuh kolom menurut kata terpanjang tiap kolom.
+     | Terukur pada tangkapan `fyj` di 1280 — kolom Instansi dapat ±70px dan
+     | "Dinas Pariwisata Kabupaten Banyuwangi" tergambar enam baris dengan
+     | kata dipenggal di tengah: "Pariwisat / a", "Kabupat / en".
+     |
+     | Sesudah dipatok, jebakan berikutnya penjumlahan: kolom yang
+     | disembunyikan .k-lebar / .k-sedang tidak boleh ikut dihitung. Persen
+     | yang berjumlah 130 dibagi ulang peramban menurut perbandingannya, jadi
+     | angka yang ditulis berhenti berarti apa pun — dan tidak ada satu pun
+     | galat yang menyebutkannya.
+     */
+    $isi = fyjBerkasDaftar();
+
+    preg_match_all('/@media[^{]+\{(?:[^{}]|\{[^{}]*\})*\}/', $isi, $blok);
+
+    $diukur = 0;
+
+    foreach ($blok[0] as $satu) {
+        preg_match_all('/\.fyj-tabel thead th:nth-child\(\d\) \{ width: (\d+)%/', $satu, $cocok);
+
+        // Pita yang memang tidak mengatur lebar dilewati — tanpa ini penjaga
+        // ini merah setiap kali satu aturan lain ditambahkan.
+        if ($cocok[1] === []) {
+            continue;
+        }
+
+        expect(count($cocok[1]))->toBeGreaterThanOrEqual(5);
+        expect(array_sum(array_map('intval', $cocok[1])))->toBe(100);
+        $diukur++;
+    }
+
+    // Tiga pita: ≥1200 (tujuh kolom), 992–1199 (.k-lebar pergi), 768–991
+    // (.k-sedang ikut pergi).
+    expect($diukur)->toBe(3);
+});
+
+test('kartu ponsel memakai flex yang membungkus, bukan petak 1fr auto', function () {
+    /*
+     | Cacat nyata, dan yang paling parah dari seluruh putaran ini.
+     |
+     | Bentuk kartunya dulu petak dua kolom `1fr auto`. Lebar kolom `auto`
+     | ditentukan isi TERLEBAR-nya, dan deret chip minat yang boleh melipat
+     | punya lebar maksimum sebesar JUMLAH seluruh chip-nya. Terukur pada
+     | tangkapan `fyj` di 390px: kolom kanan mengambil ±250px, kolom kiri
+     | tinggal ±20px, dan "Sekolah Tinggi Ilmu Pariwisata Nusantara
+     | Yogyakarta" tergambar SATU HURUF PER BARIS setinggi ±900px — dengan
+     | judul kolomnya saling menimpa jadi "INSTANSITIPE & MINAT".
+     |
+     | Ketujuh angka melaporkan BERSIH: petaknya memang muat (tidak ada gulir
+     | mendatar), dan dua judul yang bertindihan itu anak dari sel yang
+     | berbeda — bukan saudara sebaris yang diperiksa `tumpangTindih`.
+     */
+    $isi = fyjBerkasDaftar();
+
+    expect($isi)->not->toContain('grid-template-columns: 1fr auto;');
+
+    // Titik potongnya SAMA dengan Pendaftaran Trip: 768px, bukan 992px. Di
+    // tablet yang sama, dua daftar yang dibuka bergantian tidak boleh
+    // tergambar dua rupa.
+    expect($isi)->toContain('@media (max-width: 767.98px) {')
+        ->toContain('display: flex; flex-wrap: wrap; align-items: center; gap: 7px 10px;');
+    expect($isi)->not->toContain('@media (max-width: 991.98px) {');
+});
+
+test('pemilih data-judul di dalam style memakai & apa adanya, bukan entitas', function () {
+    /*
+     | Cacat nyata, dan diam total: isi <style> adalah teks mentah — peramban
+     | tidak mengurai entitas HTML di dalamnya. `[data-judul="Tipe &amp;
+     | minat"]` mencari atribut yang isinya benar-benar lima huruf "&amp;"
+     | dan tidak pernah cocok dengan apa pun. Tidak ada galat, tidak ada
+     | angka yang bergerak; aturannya cuma tidak berlaku.
+     */
+    $isi = fyjBerkasDaftar();
+
+    /*
+     | Komentar CSS dibuang lebih dulu: komentar yang MENJELASKAN jebakan ini
+     | memuat bentuk salahnya sebagai contoh, dan tanpa dibuang penjaga ini
+     | merah oleh penjelasannya sendiri.
+     */
+    $gaya = preg_replace('/\/\*.*?\*\//s', '', substr($isi, strpos($isi, '<style>')));
+
+    expect(str_contains($gaya, 'td[data-judul="Tipe & minat"]'))
+        ->toBeTrue('pemilih kolom "Tipe & minat" hilang dari lembar gayanya');
+    expect(str_contains($gaya, 'data-judul="Tipe &amp; minat"'))
+        ->toBeFalse('pemilih di dalam <style> memakai &amp; — ia tidak akan pernah cocok');
+});
+
+test('minat di daftar dibatasi dua chip, sisanya dihitung', function () {
+    /*
+     | Lima chip dalam kolom selebar ±130px tergambar lima baris, dan
+     | barisnya menaikkan tinggi SELURUH baris tabel jadi dua kali lipat —
+     | terukur 230px pada tangkapan `fyj` di 1280. Minat lengkapnya tetap ada
+     | di layar rinci dan di berkas CSV.
+     */
+    Http::fake(['*' => Http::response([
+        'data' => [array_merge(pesertaFyj(1)[0], [
+            'minat' => ['Pantai & pulau', 'Gunung', 'Budaya', 'Kuliner', 'Satwa liar'],
+        ])],
+        'meta' => ['halaman' => 1, 'per_halaman' => 10, 'total' => 1, 'halaman_terakhir' => 1],
+    ])]);
+
+    $html = Livewire::actingAs(adminFyj())->test(OrchaFyjList::class)
+        ->assertSee('+3 lagi')
+        ->html();
+
+    /*
+     | Dihitung sebagai CHIP, bukan sebagai teks: nama minat yang ke-5 tetap
+     | ada di halaman — ia terbawa di atribut title "+3 lagi" supaya yang
+     | mengarahkan tetikus ke sana tidak perlu membuka layar rinci. Yang
+     | dilarang ia tergambar sebagai chip tersendiri.
+     */
+    $chip = substr_count($html, '<span class="dsb-chip">');
+
+    expect($chip)->toBe(2);
+    expect($html)->toContain('>Pantai &amp; pulau</span>')
+        ->toContain('>Gunung</span>')
+        ->toContain('<span class="dsb-chip">Gunung</span>')
+        ->not->toContain('<span class="dsb-chip">Satwa liar</span>');
+
+    // Judulnya memuat daftar lengkapnya.
+    expect($html)->toContain('Satwa liar');
+});
+
+test('sel Mengisi tidak dikunci nowrap seluruhnya', function () {
+    /*
+     | Cacat nyata: nowrap dipasang di SEL, bukan di isinya, jadi ia ikut
+     | mengunci kalimat pengganti saat waktunya tidak tercatat — dan kalimat
+     | itu lebih lebar daripada kolomnya. Terukur pada tangkapan `fyj` di
+     | 1280: "waktunya tidak tercatat" terpotong jadi "waktunya tidak ter"
+     | tepat di tepi kolom. Teks terpotong bukan gulir dan bukan tumpang
+     | tindih, jadi ketujuh angka melaporkan BERSIH.
+     */
+    $isi = fyjBerkasDaftar();
+
+    expect($isi)->not->toContain('.fyj-tabel td[data-judul="Mengisi"] { white-space: nowrap; }');
+    expect($isi)->toContain('.fyj-tabel td[data-judul="Mengisi"] .dsb-tabel-judul,');
 });

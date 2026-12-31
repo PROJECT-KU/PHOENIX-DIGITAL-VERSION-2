@@ -9001,3 +9001,67 @@ dijelaskan ke admin. Lagi pula pita perbuatan massal di layar Pesan Kontak
 SAMPAI SEKARANG belum pernah terukur di peramban (ia cuma terbit sesudah ada
 baris yang dicentang, dan GET tidak bisa mencentangnya) — membangun yang kedua
 sebelum yang pertama terukur berarti menyalin bentuk yang belum terbukti.
+
+## Find Your Journey: daftarnya diukur untuk PERTAMA KALINYA (31 Des 2026)
+
+Kedua layar ini sudah dipindah ke bahasa rupa `dsb-*` berbulan lalu dan
+berkali-kali dinyatakan "sebangun dengan Pendaftaran Trip" — tapi **tidak
+pernah ada berkas pratinjaunya**, jadi tidak satu pun klaim itu pernah diukur
+di peramban. `tests/Feature/PratinjauFindYourJourneyTest.php` sekarang menulis
+tiga tangkapan: `fyj`, `fyj-sepi`, `fyj-rinci`.
+
+**Ketujuh angka melaporkan BERSIH untuk SEMUA cacat di bawah**, di 390, 768,
+1024, 1280, dan 1440. Semuanya ketemu dengan membuka PNG-nya dan melihat.
+
+1. **[SEDANG] 390px: satu huruf per baris, setinggi ±900px.** Kartu ponselnya
+   petak `1fr auto`, dan kolom `auto` dilebarkan oleh isi TERLEBAR-nya — deret
+   chip minat yang boleh melipat punya lebar maksimum sebesar JUMLAH seluruh
+   chip-nya. Kolom kanan mengambil ±250px, kolom kiri tinggal ±20px, dan judul
+   kolomnya saling menimpa jadi "INSTANSITIPE & MINAT". `tumpangTindih` tidak
+   menangkapnya: kedua kotak judul itu anak dari sel yang berbeda.
+   → diganti flex yang membungkus, bentuk yang sama dengan Pendaftaran Trip.
+2. **[SEDANG] 1280px: kata dipenggal di tengah.** Lebar kolom dilepas, jadi
+   tata letak otomatis membaginya menurut kata terpanjang tiap kolom. Instansi
+   dapat ±70px: "Dinas Pariwisata Kabupaten Banyuwangi" jadi enam baris —
+   "Pariwisat / a", "Kabupat / en". → persen per pita, masing-masing berjumlah
+   100 sendiri; `overflow-wrap: anywhere` diganti `break-word`.
+3. **[SEDANG] 768px: tombol "Buka" terpotong di tepi kartu.** `min-width: 720px`
+   dari gaya bersama lebih lebar daripada kartunya (±684px), jadi satu-satunya
+   jalan keluar dari baris itu bersembunyi di balik gulir yang tak bertanda.
+   → `min-width: 0` di pita 768–991, yang kolomnya memang tinggal lima.
+4. **[RINGAN] 1280px: "waktunya tidak tercatat" terpotong jadi "waktunya tidak
+   ter".** `white-space: nowrap` dipasang di SEL, bukan di isinya, jadi ikut
+   mengunci kalimat penggantinya. → nowrap pindah ke `.dsb-tabel-judul`.
+5. **[RINGAN] Titik potong kartu 992px, bukan 768px.** Di tablet yang sama,
+   layar ini sudah berbentuk kartu sementara setiap daftar Orcha lain masih
+   tabel. → disamakan 768px, dengan `.k-sedang` (Instansi) dan `.k-lebar`
+   (Tipe & minat) menyingkir bertahap persis seperti Pendaftaran Trip.
+6. **[RINGAN] Angka ringkasan tidak bisa ditekan.** Layar menyebut ada 27
+   prospek gathering lalu membiarkan orangnya menebak sendiri bahwa untuk
+   melihat ke-27 itu ia harus membuka pemilih dan memilih jawaban yang bunyinya
+   persis "Ya, sedang direncanakan". → `pt-kartu-tab` dari partial bersama,
+   sama dengan sembilan daftar Orcha lainnya.
+7. **[RINGAN] Lima chip minat = baris setinggi 230px.** → dua chip + "+3 lagi"
+   yang judulnya memuat daftar lengkapnya; lengkapnya tetap di layar rinci & CSV.
+
+Satu penjaga **DIBALIK**: `daftar tidak mematok lebar kolom dengan persen`
+menjadi `daftar mematok lebar kolomnya, dan patokannya dari ukuran`. Alasan
+lamanya nyata (Destinasi 17% memecah "Taman Nasional Bunaken" dua baris di
+1440), tapi ruginya jauh lebih kecil daripada enam baris berisi penggalan kata.
+
+Jebakan baru, dan diam total: **`&` di dalam `<style>` ditulis apa adanya,
+bukan `&amp;`.** Isi `<style>` teks mentah — peramban tidak mengurai entitas di
+dalamnya, jadi `[data-judul="Tipe &amp; minat"]` mencari atribut berisi lima
+huruf "&amp;" dan tidak pernah cocok. Tidak ada galat, tidak ada angka yang
+bergerak; aturannya cuma tidak berlaku. Dijaga.
+
+### Yang SENGAJA tidak dikerjakan di putaran ini
+
+- **Layar rinci FYJ tidak disentuh.** Diukur di 1280 dan memang sudah rapi.
+  Satu nit tersisa: kalau singgahan terakhir di peta SAMA dengan wilayah
+  tujuannya, pil yang sama tergambar dua kali berturut-turut ("5 Labuan Bajo &
+  Komodo" lalu "Labuan Bajo & Komodo · destinasinya"). Tampilan saja.
+- **Tidak ada tindakan di layar ini.** FYJ tetap MEMBACA saja — tidak ada ubah,
+  hapus, atau "jadikan pendaftaran". Menambahkannya butuh endpoint Orcha yang
+  belum ada, dan data peserta datang dari pengunjung: mengubahnya di sini
+  berarti menghapus apa yang sungguh ia jawab.

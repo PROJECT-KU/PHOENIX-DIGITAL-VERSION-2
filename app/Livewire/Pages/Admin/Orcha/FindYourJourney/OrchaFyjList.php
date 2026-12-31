@@ -55,6 +55,52 @@ class OrchaFyjList extends Component
     }
 
     /**
+     * Tab berbentuk kartu angka — sama seperti Pendaftaran Trip dan seluruh
+     * daftar Orcha lainnya.
+     *
+     * Dulu ketiga angka ini kartu ringkasan yang TIDAK bisa ditekan. Angkanya
+     * benar, dan justru itu masalahnya: layar memberitahu ada 27 prospek
+     * gathering, lalu membiarkan orangnya mencari sendiri cara melihat ke-27
+     * itu — turun ke bilah saringan, membuka pemilih "Gathering kantor", dan
+     * menebak bahwa jawaban yang dimaksud "Ya, sedang direncanakan". Setiap
+     * daftar Orcha yang lain menjawabnya dengan satu tekanan.
+     *
+     * Dihitung DARI saringan yang sedang aktif, bukan disimpan sendiri:
+     * disimpan terpisah, memilih "Mungkin" di pemilih akan meninggalkan tab
+     * "Prospek gathering" tetap menyala atas daftar yang bukan isinya.
+     */
+    public function tabAktif(): string
+    {
+        if ($this->filterStatus === '' && $this->filterRencana === '') {
+            return 'semua';
+        }
+
+        if ($this->filterStatus === 'Ya, sedang direncanakan' && $this->filterRencana === '') {
+            return 'gathering';
+        }
+
+        if ($this->filterRencana === '< 3 bulan' && $this->filterStatus === '') {
+            return 'dekat';
+        }
+
+        // Saringan lain sedang dipakai: TIDAK ada tab yang menyala. Menyalakan
+        // "Semua" di sini akan menyebut daftar yang terpotong sebagai daftar
+        // yang utuh.
+        return '';
+    }
+
+    public function setTab(string $kunci): void
+    {
+        [$this->filterStatus, $this->filterRencana] = match ($kunci) {
+            'gathering' => ['Ya, sedang direncanakan', ''],
+            'dekat' => ['', '< 3 bulan'],
+            default => ['', ''],
+        };
+
+        $this->halaman = 1;
+    }
+
+    /**
      * Unduh SELURUH peserta sebagai CSV — bukan hanya halaman yang tampil.
      *
      * Inilah alasan utama data ini dikumpulkan: sesudah pameran, daftarnya
