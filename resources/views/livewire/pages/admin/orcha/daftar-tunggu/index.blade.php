@@ -587,9 +587,17 @@ Daftar Tunggu || lemon
 
                                         <td class="k-lebar" data-judul="Menunggu">
                                             <span class="dsb-tabel-teks">
+                                                {{-- "3 bulan", bukan "3 bulan yang lalu".
+
+                                                     Judul kolomnya SUDAH berbunyi "Menunggu", jadi
+                                                     "yang lalu" mengulang hal yang sama dengan harga
+                                                     yang nyata: ia membuat kalimatnya pecah dua baris
+                                                     di kolom 13%, dan barisnya jadi setinggi dua baris
+                                                     teks untuk satu angka. Terpotret 31 Des 2026. --}}
                                                 <span class="dsb-tabel-ket">
                                                     {{ $baris['menunggu_sejak']
-                                                        ? \Carbon\Carbon::parse($baris['menunggu_sejak'])->locale('id')->diffForHumans()
+                                                        ? \Carbon\Carbon::parse($baris['menunggu_sejak'])->locale('id')
+                                                            ->diffForHumans(['syntax' => \Carbon\CarbonInterface::DIFF_ABSOLUTE])
                                                         : '—' }}
                                                 </span>
                                                 {{-- Tanggal mutlaknya menyertai yang nisbi.
@@ -979,17 +987,47 @@ Daftar Tunggu || lemon
             .dt-tabel thead th,
             .dt-tabel tbody td { padding-left: 10px; padding-right: 10px; }
 
-            .dt-tabel thead th:nth-child(1) { width: 24%; }
-            .dt-tabel thead th:nth-child(2) { width: 16%; }
-            .dt-tabel thead th:nth-child(3) { width: 13%; }
-            .dt-tabel thead th:nth-child(4) { width: 22%; }
-            /* 25%: LIMA tombol ikon 36px dengan jarak 8px butuh 212px, dan di
-               1280 kolom 22% cuma 193px. Yang terpotong tombol TERAKHIR —
-               "Keluarkan" — terpangkas pembungkus tabel, yang menggulir
-               mendatar sendiri. Ketujuh angka melaporkan BERSIH: yang
-               menggulung pembungkusnya, bukan halamannya. Terlihat hanya
-               dengan membuka PNG-nya. */
+            /* Dibagi ulang 31 Des 2026 dari potret pemilik proyek.
+
+               Trip 16% = 166px pada kartu 1040px, dan "Open Trip Banyuwangi"
+               butuh ±190px — nama tripnya pecah dua baris sementara kolom
+               Aksi di ujung menyisakan 60px kosong di belakang tombol
+               terakhir. Barisnya jadi setinggi dua baris teks untuk satu
+               keterangan yang muat sebaris.
+
+               Yang dikurangi Aksi, bukan Kabar: lima tombol 36px berjarak
+               6px butuh 204px, dan 21% sudah 218px. */
+            .dt-tabel thead th:nth-child(1) { width: 20%; }
+            .dt-tabel thead th:nth-child(2) { width: 22%; }
+            .dt-tabel thead th:nth-child(3) { width: 12%; }
+            .dt-tabel thead th:nth-child(4) { width: 21%; }
+            /* Lima tombol ikon 36px berjarak 6px butuh 204px. Sempat 22% =
+               193px, dan yang terpotong tombol TERAKHIR — "Keluarkan" —
+               terpangkas pembungkus tabel yang menggulir mendatar sendiri.
+               Ketujuh angka melaporkan BERSIH: yang menggulung pembungkusnya,
+               bukan halamannya. Terlihat hanya dengan membuka PNG-nya. */
+            /* 25%, DIUKUR bukan dikira: tombolnya 34px dengan jarak 6px — lima
+               butir butuh 194px — dan selnya memakan 10px padding di tiap
+               sisi. Jadi kolomnya harus ≥214px, dan 24% pada tabel 878px di
+               1280 cuma 211px. Kurang 3px, dan yang turun ke baris kedua
+               sendirian tombol "Keluarkan". */
             .dt-tabel thead th:nth-child(5) { width: 25%; }
+        }
+
+        /* Di 992–1199px kolom Menunggu (.k-lebar) disembunyikan .dsb-tabel,
+           jadi yang tersisa empat — dan empat kolom harus berjumlah 100
+           sendiri. Persen yang sama meninggalkan Aksi 184px pada tabel 700px,
+           dan lima tombol 36px berjarak 6px butuh 204px: tombol kelima
+           ("Keluarkan") turun ke baris kedua SENDIRIAN, rata kanan di bawah
+           tombol keempat. Terpotret 31 Des 2026 — ketujuh angka tetap nol,
+           karena membungkus memang bukan cacat bagi alat ukurnya. */
+        @media (min-width: 992px) and (max-width: 1199.98px) {
+            .dt-tabel thead th:nth-child(1) { width: 26%; }
+            .dt-tabel thead th:nth-child(2) { width: 24%; }
+            .dt-tabel thead th:nth-child(4) { width: 24%; }
+            /* 26%: tabelnya ±897px di ujung sempit pita ini, dan kolom Aksi
+               tetap harus memuat 194px tombol + 20px padding sel = 214px. */
+            .dt-tabel thead th:nth-child(5) { width: 26%; }
         }
 
         /* Di 768–991px hanya TIGA kolom yang tergambar — .dsb-tabel
@@ -1192,7 +1230,29 @@ Daftar Tunggu || lemon
            Tanpa ini, tombol yang tidak muat tidak pindah baris melainkan
            terpangkas diam-diam oleh .dsb-tabel-bungkus — dan yang hilang
            selalu tombol terakhir, yang di sini "Keluarkan". */
-        .dt-tabel .dsb-tabel-aksi { flex-wrap: wrap; justify-content: flex-end; }
+        /* Sel aksi MENGISI kolomnya, bukan sekadar seukuran isinya.
+
+           .dsb-tabel-aksi bawaannya `inline-flex`, jadi justify-content tidak
+           berpengaruh apa pun: tombolnya menumpuk di tepi KIRI kolom dan
+           menyisakan 56px kosong di belakang tombol terakhir — terukur di
+           1440. Dibuat flex selebar penuh, tombolnya rapat ke tepi kanan dan
+           lubangnya hilang.
+
+           Membungkus juga: tombol yang tidak muat pindah baris, bukan
+           terpangkas diam-diam oleh .dsb-tabel-bungkus — dan yang hilang
+           selalu tombol terakhir, yang di sini "Keluarkan". */
+        .dt-tabel .dsb-tabel-aksi {
+            display: flex; width: 100%;
+            flex-wrap: wrap; justify-content: flex-end; gap: 6px;
+        }
+
+        /* Judul kolomnya ikut ke KANAN, mengikuti tombolnya — hanya di lebar
+           tempat tombolnya memang rata kanan. Di ≤991,98px tombolnya berlabel
+           dan rata KIRI; judul yang tetap di kanan di situ memberi dua tepi
+           berbeda pada kolom yang sama. */
+        @media (min-width: 992px) {
+            .dt-tabel thead th:nth-child(5) { text-align: right; }
+        }
 
         @media (max-width: 991.98px) {
             .dt-tabel .dsb-tabel-aksi { flex-wrap: wrap; justify-content: flex-start; gap: 6px; }

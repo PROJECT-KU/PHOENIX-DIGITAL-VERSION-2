@@ -269,6 +269,45 @@ test('tulis pratinjau borang tambah antrean yang terbuka', function () {
     pdtTulis('daftar-tunggu-borang', str_replace($dariRangka, $dariUji, $rangka));
 });
 
+test('tulis pratinjau daftar tunggu berisi SATU baris', function () {
+    /*
+     | Satu baris adalah keadaan yang paling sering ditemui di data nyata —
+     | dan keadaan yang tangkapan empat baris SEMBUNYIKAN: ruang kosong di
+     | bawah baris terakhir baru terlihat kalau barisnya cuma satu, dan
+     | kolom yang kesempitan baru terlihat kalau tidak ada baris lain yang
+     | kebetulan lebih pendek.
+     |
+     | Dilaporkan pemilik proyek 31 Des 2026 dari layar hidupnya, bukan dari
+     | tangkapan ini — justru karena tangkapan ini belum ada.
+     */
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    pdtPalsukan([
+        pdtBaris([
+            'id' => 60,
+            'nama' => 'tesss',
+            'whatsapp' => '0123456789',
+            'email' => null,
+            'jumlah_peserta' => 1,
+            'paket' => 'Open Trip Banyuwangi',
+            'dikabari_pada' => null,
+            'menunggu_sejak' => now()->subMonths(3)->toIso8601String(),
+            'antrean_ke' => 1,
+            'antrean_dari' => 1,
+        ]),
+    ], ['total' => 1, 'halaman_terakhir' => 1, 'perlu_dihubungi' => 0]);
+
+    $isi = $this->actingAs(pdtAdmin())
+        ->get('/admin/orcha/daftar-tunggu')->assertOk()->getContent();
+
+    expect($isi)->toContain('Menunggu kursi · tanpa email')
+        ->toContain('Open Trip Banyuwangi');
+
+    pdtTulis('daftar-tunggu-satu', $isi);
+});
+
 test('tulis pratinjau daftar tunggu yang kosong', function () {
     if (! env('PRATINJAU')) {
         $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');

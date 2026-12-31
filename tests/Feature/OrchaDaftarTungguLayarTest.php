@@ -174,11 +174,17 @@ test('lebar kolom tabelnya berjumlah 100 persen', function () {
     $diukur = 0;
 
     foreach ($blok[0] as $satu) {
-        if (! str_contains($satu, '.dt-tabel thead th:nth-child')) {
+        preg_match_all('/\.dt-tabel thead th:nth-child\(\d\) \{ width: (\d+)%/', $satu, $cocok);
+
+        /*
+         | Blok yang menyentuh kolom ini TANPA menyebut lebarnya dilewati —
+         | mis. yang cuma merapatkan judul kolom Aksi ke kanan. Diperiksa juga,
+         | ia menyumbang jumlah NOL dan penjaganya merah untuk blok yang tidak
+         | ada hubungannya dengan lebar kolom.
+         */
+        if ($cocok[1] === []) {
             continue;
         }
-
-        preg_match_all('/\.dt-tabel thead th:nth-child\(\d\) \{ width: (\d+)%/', $satu, $cocok);
 
         expect(count($cocok[1]))->toBeGreaterThanOrEqual(3);
         expect(array_sum(array_map('intval', $cocok[1])))->toBe(100);
