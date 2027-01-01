@@ -546,13 +546,21 @@ test('tulis pratinjau layar rinci tanpa jejak dan tanpa paket', function () {
         'rute' => ['Malang & Batu', 'Bali', 'Bandung & Lembang', 'Dataran Tinggi Dieng', 'Banyuwangi'],
         'alternatif' => ['Bromo Tengger Semeru', 'Labuan Bajo & Komodo'],
 
-        // Jawaban terbagi rata: satu tipe satu suara, jadi kartu
-        // "Condongnya ke mana" tergambar beserta kalimat peringatannya.
-        'jawaban' => 'EKTMA',
+        // LIMA jawaban, bukan tiga — kuisnya memang lima pertanyaan, dan
+        // itulah yang dibuka pemilik proyek. Dengan tiga, kartu jawaban
+        // kependekan ±150px dan tumpukan kirinya terukur lebih ringan
+        // daripada yang sebenarnya.
+        //
+        // Terbagi rata-ratanya 2-2-1: tidak ada tipe yang menonjol, jadi
+        // kartu "Condongnya ke mana" tergambar beserta peringatannya, dan
+        // tiga batangnya membuat kartu itu setinggi yang sungguhan.
+        'jawaban' => 'TMTMA',
         'jawaban_rinci' => [
-            ['nomor' => 1, 'pertanyaan' => 'Liburan idealmu itu seperti apa?', 'jawaban' => 'Pantai dan pulau eksotis', 'tipe' => 'E', 'tipe_nama' => 'Si Penjelajah'],
-            ['nomor' => 2, 'pertanyaan' => 'Biasanya kamu pergi bareng siapa?', 'jawaban' => 'Keluarga', 'tipe' => 'K', 'tipe_nama' => 'Si Penjaga Kenangan'],
-            ['nomor' => 3, 'pertanyaan' => 'Apa yang bikin sebuah trip berkesan?', 'jawaban' => 'Kebersamaannya', 'tipe' => 'T', 'tipe_nama' => 'Si Kapten Tim'],
+            ['nomor' => 1, 'pertanyaan' => 'Liburan idealmu itu seperti apa?', 'jawaban' => 'Mencoba kuliner khas daerahnya', 'tipe' => 'M', 'tipe_nama' => 'Si Pemburu Rasa'],
+            ['nomor' => 2, 'pertanyaan' => 'Biasanya kamu pergi bareng siapa?', 'jawaban' => 'Rombongan kantor', 'tipe' => 'T', 'tipe_nama' => 'Si Kapten Tim'],
+            ['nomor' => 3, 'pertanyaan' => 'Apa yang bikin sebuah trip berkesan?', 'jawaban' => 'Makanannya', 'tipe' => 'M', 'tipe_nama' => 'Si Pemburu Rasa'],
+            ['nomor' => 4, 'pertanyaan' => 'Kalau ada waktu luang di tengah trip, kamu pilih?', 'jawaban' => 'Mengatur jadwal rombongan supaya semua kebagian', 'tipe' => 'T', 'tipe_nama' => 'Si Kapten Tim'],
+            ['nomor' => 5, 'pertanyaan' => 'Satu hal yang wajib ada di trip?', 'jawaban' => 'Pemandangan yang belum pernah dilihat', 'tipe' => 'E', 'tipe_nama' => 'Si Penjelajah'],
         ],
 
         // Yang membuat kedua kartu itu HILANG.
@@ -566,10 +574,16 @@ test('tulis pratinjau layar rinci tanpa jejak dan tanpa paket', function () {
 
     expect($isi)->toContain('Bunaken &amp; Manado')
         ->toContain('Lewat mana saja di peta')
+        ->toContain('Si Pemburu Rasa')
         // Penegasan TERBALIK: tanpa ini tangkapannya diam-diam bisa berubah
         // jadi salinan `fyj-rinci`, dan yang diukur bukan keadaan ini lagi.
-        ->not->toContain('Paket yang cocok dengan jawabannya')
-        ->not->toContain('Jejak nomor ini');
+        //
+        // Yang dicari MARKAH judulnya, bukan frasanya. Komentar CSS IKUT
+        // terkirim ke peramban — tidak seperti komentar Blade — dan catatan
+        // keseimbangan di <style> menyebut kedua nama kartu itu. Mencari
+        // frasa telanjang membuat uji ini merah oleh prosa kodenya sendiri.
+        ->not->toContain('<h2 class="dsb-kartu-judul">Paket yang cocok dengan jawabannya</h2>')
+        ->not->toContain('<h2 class="dsb-kartu-judul">Jejak nomor ini</h2>');
 
     pfjTulis('fyj-rinci-biasa', $isi, 'fyj-rinci');
 });

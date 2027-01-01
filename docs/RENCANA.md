@@ -9405,3 +9405,64 @@ tumpukan kedua. Ditukar balik → merah, dengan pesan yang menyebut lubangnya.
 
 Ukur: `fyj-rinci-biasa` di 390/768/1280/1440, `fyj-rinci` dan `fyj-rinci-sepi`
 di 1280 — ketujuh angka **0 / BERSIH**; PNG 1280 dibuka dan dilihat.
+
+### Pembagian lajur layar rinci diserahkan ke peramban (laporan ketiga)
+
+Pemilik proyek melaporkan "masih ada space kosong" di layar yang sama untuk
+KETIGA kalinya, dan kali ini lubangnya di sisi KANAN — kebalikan dari laporan
+sebelumnya. Itu bukan kemunduran; itu bukti bahwa pendekatannya yang salah.
+
+Riwayat lengkapnya, tiap bentuk dicoba lalu gagal pada bentuk data yang lain:
+
+| bentuk | lengkap | biasa | sepi |
+|---|---|---|---|
+| `.dsb-rak` dua baris | 172 & 214 kosong | — | — |
+| dua tumpukan mengalir | 28 | **564** | 162 |
+| kartu pilihan ditukar | 192 | 155 (3 jawaban) / **348** (5 jawaban) | 162 |
+| **`columns: 2`** | **137** | **221** | **112** |
+
+Fikstur `fyj-rinci-biasa` ikut dibetulkan: semula tiga jawaban, padahal kuisnya
+memang LIMA pertanyaan — dengan tiga, kartu jawaban kependekan ±150px dan
+tumpukan kirinya terukur lebih ringan daripada yang sebenarnya. Itu sebabnya
+putaran sebelumnya melaporkan 155 untuk keadaan yang sungguhnya 348.
+
+**Pelajarannya: pembagian TETAP tidak bisa menang.** Tinggi kartunya berubah
+±500px menurut data, jadi tiap kali satu bentuk diseimbangkan, bentuk lain jadi
+timpang. Sekarang titik potongnya dipilih peramban lewat `columns: 2`: ia tahu
+tinggi sungguhan tiap kartu sesudah dirender, sesuatu yang tidak bisa diketahui
+CSS statis maupun PHP tanpa menebak.
+
+Terukur, 221px itu **sudah yang terbaik** untuk dua lajur dengan kartu-kartu
+ini. Peramban memotong di batas kartu, jadi tinggi lajurnya hanya bisa bernilai
+jumlah-awalan: 307, 909, 1259, 1609 dari total 2033. Yang paling dekat dengan
+setengahnya (1016) adalah 909 — selisih 215. Potongan berikutnya (1259)
+menghasilkan 485. Tidak ada susunan urutan yang mengubah angka itu; yang
+mengubahnya cuma kartu yang lebih kecil, atau satu lajur saja.
+
+```
+[RINGAN] detail.blade.php — sisa 221px di ujung lajur yang lebih pendek
+  Munculkan: buka peserta tanpa jejak & tanpa paket, lima jawaban, di 1280
+  Terjadi:   lajur kiri berakhir 221px lebih dulu daripada kanan
+  Seharusnya: nol, kalau mau benar-benar nol
+  Rugi:      cuma kurang rapi
+```
+
+**Satu-satunya cara menghabiskannya: SATU lajur selebar halaman**, seperti
+layar rinci Pendaftaran Trip — yang memang tidak pernah punya persoalan ini
+karena tidak pernah punya dua lajur. Harganya: halaman jadi jauh lebih panjang
+untuk layar yang dipakai sambil menelepon, dan tiap kartu harus ditata ulang
+supaya tidak berlubang sendiri pada lebar 1180px ("Data yang diisinya" jadi
+baris label→nilai sepanjang layar). Keputusan itu milik pemilik proyek dan
+SUDAH ditanyakan; selama belum dijawab, bentuk berlajur inilah yang berlaku.
+
+Dikunci uji `OrchaFindYourJourneyTest > "pembagian lajur layar rinci TIDAK
+ditentukan di CSS"`: `columns: 2` ada, `grid-template-columns` tidak ada di
+aturan itu, tidak ada lagi pembungkus `.fyj-kolom`, `break-inside: avoid` ada
+pada anak langsungnya, dan "Tindak lanjut" tetap kartu pertama — di tata letak
+berlajur, yang pertama di markup yang pertama dibaca.
+
+Jebakan yang menggigit sambil mengerjakannya: penegasan terbalik
+`not->toContain('Jejak nomor ini')` jadi merah oleh PROSA KODENYA SENDIRI —
+komentar CSS ikut terkirim ke peramban (tidak seperti komentar Blade), dan
+catatan keseimbangan di `<style>` menyebut nama kartunya. Yang dicari sekarang
+markah judulnya, bukan frasanya.

@@ -184,391 +184,388 @@
              kiri apa yang DIHASILKAN kuis (jawaban lalu destinasinya), kanan
              bagaimana membacanya dan siapa orangnya. --}}
         <div class="fyj-susun dsb-bagian">
-            <div class="fyj-kolom">
+            {{-- ===== TINDAK LANJUT — paling atas di tumpukan kanan =====
+
+                 Dulu halaman ini murni membaca, dan akibatnya terukur di
+                 data nyata: 78 peserta, nol tanda "sudah dihubungi", dan
+                 tidak ada satu pun tempat untuk menuliskannya. Jadi orang
+                 yang sama ditelepon berkali-kali oleh staf yang berbeda
+                 sementara yang lain tidak pernah ditelepon sama sekali —
+                 dan tidak ada yang bisa membuktikan yang mana.
+
+                 KARTU PERTAMA di aliran, bukan di bawah: inilah satu-satunya
+                 kartu yang menjawab "apa yang harus saya lakukan sekarang",
+                 dan kartu yang menjawab itu tidak boleh berada di bawah
+                 garis lipat. --}}
+            <article class="dsb-kartu fyj-lanjut-kartu">
+                <div class="dsb-kartu-kepala">
+                    <div class="dsb-kartu-kepala-kiri">
+                        <span class="dsb-ikon is-kecil" style="--c: #0f766e"><i class="bi bi-telephone-outbound"></i></span>
+                        <span>
+                            <h2 class="dsb-kartu-judul">Tindak lanjut</h2>
+                            <span class="dsb-kartu-sub">Satu-satunya bagian halaman ini yang kami tulis sendiri</span>
+                        </span>
+                    </div>
+                </div>
+
+                <div class="dsb-kartu-isi">
+                    <p class="fyj-lanjut-status {{ $sudahDihubungi ? 'is-sudah' : 'is-belum' }}">
+                        <i class="bi {{ $sudahDihubungi ? 'bi-check-circle-fill' : 'bi-exclamation-circle-fill' }}"></i>
+                        <span>
+                            @if ($sudahDihubungi)
+                                Sudah dihubungi {{ $this->tanggalTerbaca($sudahDihubungi) }}@if (($peserta['dihubungi_oleh'] ?? '') !== '') oleh <b>{{ $peserta['dihubungi_oleh'] }}</b>@endif.
+                            @else
+                                Belum dihubungi siapa pun. Tandai sesudah menelepon, supaya staf lain tidak menelepon orang yang sama.
+                            @endif
+                        </span>
+                    </p>
+
+                    <div class="fyj-lanjut-aksi">
+                        @if ($sudahDihubungi)
+                            <button type="button" wire:click="tandaiDihubungi(false)" wire:loading.attr="disabled"
+                                class="dsb-tombol is-lembut" style="--ikon: #64748b">
+                                <i class="bi bi-arrow-counterclockwise"></i><span>Lepas tanda</span>
+                            </button>
+                        @else
+                            <button type="button" wire:click="tandaiDihubungi(true)" wire:loading.attr="disabled"
+                                class="dsb-tombol is-aman" style="--ikon: #ffffff">
+                                <i class="bi bi-check2-circle"></i><span>Tandai sudah dihubungi</span>
+                            </button>
+                        @endif
+
+                        @unless ($catatBuka)
+                            <button type="button" wire:click="bukaCatatan(@js($catatan))"
+                                class="dsb-tombol is-lembut" style="--ikon: #d97706">
+                                <i class="bi bi-pencil-square"></i><span>{{ $catatan !== '' ? 'Ubah catatan' : 'Tulis catatan' }}</span>
+                            </button>
+                        @endunless
+                    </div>
+
+                    @if ($catatBuka)
+                        {{-- Panel ketik dibuka DI TEMPAT, bukan di dialog.
+                             Catatan telepon ditulis sambil membaca jawaban
+                             kuisnya yang ada di kartu sebelah; dialog yang
+                             menutupi halaman memaksa orang menutupnya dulu
+                             untuk membaca, lalu mengetik dari ingatan. --}}
+                        <div class="fyj-catat">
+                            <label class="dsb-label" for="fyj-catat-teks">Catatan telepon</label>
+                            <textarea id="fyj-catat-teks" class="dsb-isian" rows="4" maxlength="2000"
+                                wire:model="catatTeks"
+                                placeholder="Mis. minta ditelepon lagi lewat tanggal 10, anggarannya sekitar Rp 2 juta per orang">{{ $catatTeks }}</textarea>
+                            <span class="ob-ket"><i class="bi bi-info-circle"></i><span>Terbaca juga di daftar peserta, dan ikut terbawa ke berkas CSV.</span></span>
+                            @error('catatTeks')
+                                <span class="ob-galat"><i class="bi bi-exclamation-circle"></i><span>{{ $message }}</span></span>
+                            @enderror
+
+                            <div class="fyj-catat-aksi">
+                                <button type="button" wire:click="simpanCatatan" wire:loading.attr="disabled"
+                                    class="dsb-tombol is-utama" style="--ikon: #ffffff">
+                                    <i class="bi bi-check2"></i><span>Simpan catatan</span>
+                                </button>
+                                <button type="button" wire:click="tutupCatatan"
+                                    class="dsb-tombol is-lembut" style="--ikon: #64748b">
+                                    <i class="bi bi-x-lg"></i><span>Batal</span>
+                                </button>
+                            </div>
+                        </div>
+                    @elseif ($catatan !== '')
+                        <blockquote class="fyj-catatan">{{ $catatan }}</blockquote>
+                    @else
+                        <p class="fyj-lanjut-hampa"><i class="bi bi-journal-text"></i>Belum ada catatan telepon.</p>
+                    @endif
+                </div>
+            </article>
+
+            <article class="dsb-kartu">
+                <div class="dsb-kartu-kepala">
+                    <div class="dsb-kartu-kepala-kiri">
+                        <span class="dsb-ikon is-kecil" style="--c: #0284c7"><i class="bi bi-ui-checks"></i></span>
+                        <span>
+                            <h2 class="dsb-kartu-judul">Jawaban kuisnya</h2>
+                            <span class="dsb-kartu-sub">Bahan pembuka saat meneleponnya</span>
+                        </span>
+                    </div>
+                </div>
+
+                <div class="dsb-kartu-isi">
+                    @if ($rinci === [])
+                        <div class="dsb-kosong">
+                            <span class="dsb-kosong-ikon"><i class="bi bi-question-circle"></i></span>
+                            <p class="dsb-kosong-judul">Jawabannya tidak tercatat</p>
+                            <p class="dsb-kosong-ket">
+                                Peserta ini mengisi borangnya tanpa menyelesaikan kuis,
+                                atau datanya masuk sebelum jawaban kuis ikut disimpan.
+                            </p>
+                        </div>
+                    @else
+                        <ol class="fyj-tanya">
+                            @foreach ($rinci as $baris)
+                                <li class="fyj-tanya-baris" style="--c: {{ $warnaTipe[$baris['tipe']] ?? '#64748b' }}">
+                                    <span class="fyj-tanya-nomor">{{ $baris['nomor'] }}</span>
+                                    <span class="fyj-tanya-teks">
+                                        {{-- Pertanyaan yang sudah tidak ada lagi di kuis
+                                             tetap ditampilkan barisnya. Dibuang, peserta
+                                             itu kehilangan jejak bahwa ia pernah
+                                             menjawabnya, dan jumlah jawaban di layar
+                                             diam-diam berbeda dari yang tersimpan. --}}
+                                        <span class="fyj-tanya-judul">
+                                            {{ $baris['pertanyaan'] ?? 'Pertanyaan ini sudah tidak ada di kuis' }}
+                                        </span>
+                                        <span class="fyj-tanya-jawab">
+                                            {{ $baris['jawaban'] ?? '—' }}
+                                        </span>
+                                    </span>
+                                    @if ($baris['tipe_nama'])
+                                        <span class="dsb-lencana fyj-tipe" style="--c: {{ $warnaTipe[$baris['tipe']] ?? '#64748b' }}">
+                                            {{ $baris['tipe_nama'] }}
+                                        </span>
+                                    @endif
+                                </li>
+                            @endforeach
+                        </ol>
+                    @endif
+                </div>
+            </article>
+            {{-- ===== KECENDERUNGAN — di tumpukan KIRI =====
+
+                 Pindah ke sini dari tumpukan kanan. Topiknya memang di
+                 sini: ia menafsirkan JAWABAN KUIS, yang kartunya persis
+                 di atasnya. Alasan tingginya ada di catatan keseimbangan
+                 di .fyj-susun.
+
+                 Berguna justru ketika hasilnya TIDAK bulat: peserta yang
+                 3 jawabannya Penjelajah dan 2 Penjaga Kenangan tetap
+                 diberi label "The Explorer" di layar hasil, padahal
+                 separuh jawabannya mengarah ke trip keluarga — dan itu
+                 persis yang perlu diketahui orang yang menawarinya
+                 paket. --}}
+            @if ($kecenderungan !== [])
                 <article class="dsb-kartu">
                     <div class="dsb-kartu-kepala">
                         <div class="dsb-kartu-kepala-kiri">
-                            <span class="dsb-ikon is-kecil" style="--c: #0284c7"><i class="bi bi-ui-checks"></i></span>
+                            <span class="dsb-ikon is-kecil" style="--c: #7c3aed"><i class="bi bi-bar-chart-steps"></i></span>
                             <span>
-                                <h2 class="dsb-kartu-judul">Jawaban kuisnya</h2>
-                                <span class="dsb-kartu-sub">Bahan pembuka saat meneleponnya</span>
+                                <h2 class="dsb-kartu-judul">Condongnya ke mana</h2>
+                                <span class="dsb-kartu-sub">Label di layar hasil cuma yang terbanyak</span>
                             </span>
                         </div>
                     </div>
 
                     <div class="dsb-kartu-isi">
-                        @if ($rinci === [])
-                            <div class="dsb-kosong">
-                                <span class="dsb-kosong-ikon"><i class="bi bi-question-circle"></i></span>
-                                <p class="dsb-kosong-judul">Jawabannya tidak tercatat</p>
-                                <p class="dsb-kosong-ket">
-                                    Peserta ini mengisi borangnya tanpa menyelesaikan kuis,
-                                    atau datanya masuk sebelum jawaban kuis ikut disimpan.
-                                </p>
-                            </div>
-                        @else
-                            <ol class="fyj-tanya">
-                                @foreach ($rinci as $baris)
-                                    <li class="fyj-tanya-baris" style="--c: {{ $warnaTipe[$baris['tipe']] ?? '#64748b' }}">
-                                        <span class="fyj-tanya-nomor">{{ $baris['nomor'] }}</span>
-                                        <span class="fyj-tanya-teks">
-                                            {{-- Pertanyaan yang sudah tidak ada lagi di kuis
-                                                 tetap ditampilkan barisnya. Dibuang, peserta
-                                                 itu kehilangan jejak bahwa ia pernah
-                                                 menjawabnya, dan jumlah jawaban di layar
-                                                 diam-diam berbeda dari yang tersimpan. --}}
-                                            <span class="fyj-tanya-judul">
-                                                {{ $baris['pertanyaan'] ?? 'Pertanyaan ini sudah tidak ada di kuis' }}
-                                            </span>
-                                            <span class="fyj-tanya-jawab">
-                                                {{ $baris['jawaban'] ?? '—' }}
-                                            </span>
-                                        </span>
-                                        @if ($baris['tipe_nama'])
-                                            <span class="dsb-lencana fyj-tipe" style="--c: {{ $warnaTipe[$baris['tipe']] ?? '#64748b' }}">
-                                                {{ $baris['tipe_nama'] }}
+                        @foreach ($kecenderungan as $c)
+                            <div class="fyj-condong{{ $c['dominan'] ? ' is-dominan' : '' }}"
+                                style="--c: {{ $warnaTipe[$c['tipe']] ?? '#64748b' }}">
+                                <div class="fyj-condong-kepala">
+                                    <span class="fyj-condong-nama">
+                                        {{ $c['nama'] }}
+                                        {{-- Ditandai yang mana yang jadi label di layar hasil.
+                                             Tanpa penanda, staf membaca bar teratas sebagai
+                                             "ini tipenya" — padahal pada hasil seri tidak ada
+                                             yang teratas, dan lencana biru di kepala halaman
+                                             menyebut tipe yang lain. --}}
+                                        @if ($c['dominan'])
+                                            <span class="fyj-condong-tanda">
+                                                <i class="bi bi-check-circle-fill"></i>dipakai di hasilnya
                                             </span>
                                         @endif
+                                    </span>
+                                    <span class="fyj-condong-angka">{{ $c['jumlah'] }} jawaban · {{ $c['persen'] }}%</span>
+                                </div>
+                                <div class="fyj-bar"><span style="width: {{ $c['persen'] }}%"></span></div>
+                            </div>
+                        @endforeach
+
+                        @unless ($adaDominan)
+                            {{-- Seri. Disebutkan, bukan didiamkan: kalau tidak,
+                                 bar yang kebetulan di atas terbaca sebagai pemenang. --}}
+                            <p class="fyj-condong-seri">
+                                <i class="bi bi-info-circle"></i>
+                                Jawabannya terbagi rata — tidak ada tipe yang menonjol.
+                                Layar hasil tetap memberinya satu label, jadi jangan dibaca
+                                sebagai satu-satunya minatnya.
+                            </p>
+                        @endunless
+                    </div>
+                </article>
+            @endif
+
+            <article class="dsb-kartu">
+                <div class="dsb-kartu-kepala">
+                    <div class="dsb-kartu-kepala-kiri">
+                        <span class="dsb-ikon is-kecil" style="--c: #0f766e"><i class="bi bi-geo-alt"></i></span>
+                        <span>
+                            <h2 class="dsb-kartu-judul">Destinasi dari kuisnya</h2>
+                            <span class="dsb-kartu-sub">Disusun halaman kuis dari jawabannya</span>
+                        </span>
+                    </div>
+                </div>
+
+                <div class="dsb-kartu-isi">
+                    @if (($peserta['wilayah'] ?? '') === '')
+                        {{-- Kosong SAH, bukan galat: peserta lama mengisi
+                             sebelum pertanyaan ini ada. Disebutkan sebabnya,
+                             kalau tidak staf mengira datanya gagal dimuat. --}}
+                        <div class="dsb-kosong">
+                            <span class="dsb-kosong-ikon"><i class="bi bi-signpost"></i></span>
+                            <p class="dsb-kosong-judul">Belum ada destinasi</p>
+                            <p class="dsb-kosong-ket">
+                                Peserta ini mengisi sebelum halaman kuis mulai menyusun destinasi.
+                            </p>
+                        </div>
+                    @else
+                        {{-- Peniti besar di kiri, bukan nama yang berdiri
+                             sendirian. Tanpa ia, isi kartu ini cuma dua
+                             baris teks rata kiri dengan dua pertiga lebar
+                             kartu kosong di kanannya — dan nama destinasi,
+                             satu-satunya hal yang dicari orang saat membuka
+                             halaman ini, tidak punya apa pun yang
+                             menunjuknya. --}}
+                        <div class="fyj-dest">
+                            <span class="fyj-dest-peniti"><i class="bi bi-geo-alt-fill"></i></span>
+                            <div class="fyj-dest-teks">
+                                <p class="fyj-wilayah">{{ $peserta['wilayah'] }}</p>
+                                @if (($peserta['tempat'] ?? '') !== '')
+                                    <p class="fyj-tempat"><i class="bi bi-flag-fill"></i>Mau mulai dari <b>{{ $peserta['tempat'] }}</b></p>
+                                @else
+                                    <p class="fyj-tempat is-samar"><i class="bi bi-dash-circle"></i>Tempat pertamanya belum sempat dipilih</p>
+                                @endif
+                            </div>
+                        </div>
+                    @endif
+
+                    {{-- ===== DUA ALTERNATIF =====
+                         Ditaruh tepat di bawah destinasinya, karena ia
+                         dibaca di saat yang sama: begitu tawaran pertama
+                         ditolak di telepon, inilah gantinya. Dan tidak
+                         dikarang staf sendiri — halaman kuis sudah
+                         menyaringnya ke katalog Orcha dan ke waktu yang
+                         dipunya peserta, dengan aturan penilaian yang
+                         sama persis dengan destinasi akhirnya. --}}
+                    @if ($alternatif !== [])
+                        <div class="fyj-alt">
+                            <p class="fyj-alt-judul"><i class="bi bi-arrow-left-right"></i>Kalau bukan ke sana</p>
+                            <div class="dsb-chip-deret">
+                                @foreach ($alternatif as $a)
+                                    <span class="dsb-chip"><i class="bi bi-geo-alt"></i>{{ $a }}</span>
+                                @endforeach
+                            </div>
+                            <p class="fyj-alt-ket">Sudah disaring ke katalog Orcha dan ke waktu yang ia punya — langsung bisa ditawarkan.</p>
+                        </div>
+                    @endif
+                </div>
+            </article>
+
+
+
+
+            {{-- ===== JEJAK ORANG INI — di tumpukan KANAN =====
+
+                 Pindah ke sini dari tumpukan kiri; alasannya diukur, ada
+                 di catatan keseimbangan di .fyj-susun.
+
+                 Dua daftar pendek yang mengubah seluruh nada telepon:
+                 "orang ini sudah pernah berangkat dengan kami atau belum"
+                 adalah pertanyaan pertama yang mestinya dijawab sebelum
+                 menelepon, dan dulu jawabannya cuma ada di layar
+                 pendaftaran yang harus dicari sendiri dengan mengetik
+                 ulang nomornya. --}}
+            @if ($pengisianLain !== [] || $pesananNya !== [])
+                <article class="dsb-kartu">
+                    <div class="dsb-kartu-kepala">
+                        <div class="dsb-kartu-kepala-kiri">
+                            <span class="dsb-ikon is-kecil" style="--c: #475569"><i class="bi bi-clock-history"></i></span>
+                            <span>
+                                <h2 class="dsb-kartu-judul">Jejak nomor ini</h2>
+                                <span class="dsb-kartu-sub">Dicocokkan dari nomor WhatsApp-nya, bukan dari namanya</span>
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="dsb-kartu-isi">
+                        @if ($pesananNya !== [])
+                            <h3 class="fyj-jejak-judul"><i class="bi bi-bag-check"></i>Pernah memesan</h3>
+                            <ul class="fyj-jejak">
+                                @foreach ($pesananNya as $p)
+                                    <li class="fyj-jejak-butir">
+                                        <a href="{{ route('admin.orcha.pendaftaran') }}?cari={{ urlencode($p['kode'] ?? '') }}" wire:navigate
+                                            class="orcha-kode fyj-jejak-kode">{{ $p['kode'] ?? '—' }}</a>
+                                        <span class="fyj-jejak-teks">
+                                            <span class="fyj-jejak-nama">{{ ($p['paket'] ?? '') !== '' ? $p['paket'] : 'Paketnya tidak tercatat' }}</span>
+                                            <span class="fyj-jejak-ket">
+                                                {{ ($p['berangkat'] ?? null) ? 'Berangkat '.$this->tanggalSaja($p['berangkat']) : 'Tanggal berangkatnya belum ada' }}
+                                                · {{ ($p['status'] ?? '') !== '' ? $p['status'] : 'status tidak tercatat' }}
+                                            </span>
+                                        </span>
                                     </li>
                                 @endforeach
-                            </ol>
+                            </ul>
                         @endif
-                    </div>
-                </article>
-                {{-- ===== KECENDERUNGAN — di tumpukan KIRI =====
 
-                     Pindah ke sini dari tumpukan kanan. Topiknya memang di
-                     sini: ia menafsirkan JAWABAN KUIS, yang kartunya persis
-                     di atasnya. Alasan tingginya ada di catatan keseimbangan
-                     di .fyj-susun.
-
-                     Berguna justru ketika hasilnya TIDAK bulat: peserta yang
-                     3 jawabannya Penjelajah dan 2 Penjaga Kenangan tetap
-                     diberi label "The Explorer" di layar hasil, padahal
-                     separuh jawabannya mengarah ke trip keluarga — dan itu
-                     persis yang perlu diketahui orang yang menawarinya
-                     paket. --}}
-                @if ($kecenderungan !== [])
-                    <article class="dsb-kartu">
-                        <div class="dsb-kartu-kepala">
-                            <div class="dsb-kartu-kepala-kiri">
-                                <span class="dsb-ikon is-kecil" style="--c: #7c3aed"><i class="bi bi-bar-chart-steps"></i></span>
-                                <span>
-                                    <h2 class="dsb-kartu-judul">Condongnya ke mana</h2>
-                                    <span class="dsb-kartu-sub">Label di layar hasil cuma yang terbanyak</span>
-                                </span>
-                            </div>
-                        </div>
-
-                        <div class="dsb-kartu-isi">
-                            @foreach ($kecenderungan as $c)
-                                <div class="fyj-condong{{ $c['dominan'] ? ' is-dominan' : '' }}"
-                                    style="--c: {{ $warnaTipe[$c['tipe']] ?? '#64748b' }}">
-                                    <div class="fyj-condong-kepala">
-                                        <span class="fyj-condong-nama">
-                                            {{ $c['nama'] }}
-                                            {{-- Ditandai yang mana yang jadi label di layar hasil.
-                                                 Tanpa penanda, staf membaca bar teratas sebagai
-                                                 "ini tipenya" — padahal pada hasil seri tidak ada
-                                                 yang teratas, dan lencana biru di kepala halaman
-                                                 menyebut tipe yang lain. --}}
-                                            @if ($c['dominan'])
-                                                <span class="fyj-condong-tanda">
-                                                    <i class="bi bi-check-circle-fill"></i>dipakai di hasilnya
-                                                </span>
-                                            @endif
+                        @if ($pengisianLain !== [])
+                            <h3 class="fyj-jejak-judul"><i class="bi bi-arrow-repeat"></i>Pernah mengisi kuisnya lagi</h3>
+                            <ul class="fyj-jejak">
+                                @foreach ($pengisianLain as $lain)
+                                    <li class="fyj-jejak-butir">
+                                        <a href="{{ route('admin.orcha.find-your-journey.detail', ['voucher' => $lain['voucher'] ?? '']) }}" wire:navigate
+                                            class="orcha-kode fyj-jejak-kode">{{ $lain['voucher'] ?? '—' }}</a>
+                                        <span class="fyj-jejak-teks">
+                                            <span class="fyj-jejak-nama">{{ ($lain['tipe'] ?? '') !== '' ? $lain['tipe'] : 'Tipenya tidak tercatat' }}</span>
+                                            <span class="fyj-jejak-ket">
+                                                {{ ($lain['wilayah'] ?? '') !== '' ? 'Maunya ke '.$lain['wilayah'] : 'Wilayahnya belum diisi' }}
+                                                · diisi {{ $this->tanggalSaja($lain['diisi_pada'] ?? null) }}
+                                            </span>
                                         </span>
-                                        <span class="fyj-condong-angka">{{ $c['jumlah'] }} jawaban · {{ $c['persen'] }}%</span>
-                                    </div>
-                                    <div class="fyj-bar"><span style="width: {{ $c['persen'] }}%"></span></div>
-                                </div>
-                            @endforeach
-
-                            @unless ($adaDominan)
-                                {{-- Seri. Disebutkan, bukan didiamkan: kalau tidak,
-                                     bar yang kebetulan di atas terbaca sebagai pemenang. --}}
-                                <p class="fyj-condong-seri">
-                                    <i class="bi bi-info-circle"></i>
-                                    Jawabannya terbagi rata — tidak ada tipe yang menonjol.
-                                    Layar hasil tetap memberinya satu label, jadi jangan dibaca
-                                    sebagai satu-satunya minatnya.
-                                </p>
-                            @endunless
-                        </div>
-                    </article>
-                @endif
-
-                <article class="dsb-kartu">
-                    <div class="dsb-kartu-kepala">
-                        <div class="dsb-kartu-kepala-kiri">
-                            <span class="dsb-ikon is-kecil" style="--c: #0f766e"><i class="bi bi-geo-alt"></i></span>
-                            <span>
-                                <h2 class="dsb-kartu-judul">Destinasi dari kuisnya</h2>
-                                <span class="dsb-kartu-sub">Disusun halaman kuis dari jawabannya</span>
-                            </span>
-                        </div>
-                    </div>
-
-                    <div class="dsb-kartu-isi">
-                        @if (($peserta['wilayah'] ?? '') === '')
-                            {{-- Kosong SAH, bukan galat: peserta lama mengisi
-                                 sebelum pertanyaan ini ada. Disebutkan sebabnya,
-                                 kalau tidak staf mengira datanya gagal dimuat. --}}
-                            <div class="dsb-kosong">
-                                <span class="dsb-kosong-ikon"><i class="bi bi-signpost"></i></span>
-                                <p class="dsb-kosong-judul">Belum ada destinasi</p>
-                                <p class="dsb-kosong-ket">
-                                    Peserta ini mengisi sebelum halaman kuis mulai menyusun destinasi.
-                                </p>
-                            </div>
-                        @else
-                            {{-- Peniti besar di kiri, bukan nama yang berdiri
-                                 sendirian. Tanpa ia, isi kartu ini cuma dua
-                                 baris teks rata kiri dengan dua pertiga lebar
-                                 kartu kosong di kanannya — dan nama destinasi,
-                                 satu-satunya hal yang dicari orang saat membuka
-                                 halaman ini, tidak punya apa pun yang
-                                 menunjuknya. --}}
-                            <div class="fyj-dest">
-                                <span class="fyj-dest-peniti"><i class="bi bi-geo-alt-fill"></i></span>
-                                <div class="fyj-dest-teks">
-                                    <p class="fyj-wilayah">{{ $peserta['wilayah'] }}</p>
-                                    @if (($peserta['tempat'] ?? '') !== '')
-                                        <p class="fyj-tempat"><i class="bi bi-flag-fill"></i>Mau mulai dari <b>{{ $peserta['tempat'] }}</b></p>
-                                    @else
-                                        <p class="fyj-tempat is-samar"><i class="bi bi-dash-circle"></i>Tempat pertamanya belum sempat dipilih</p>
-                                    @endif
-                                </div>
-                            </div>
-                        @endif
-
-                        {{-- ===== DUA ALTERNATIF =====
-                             Ditaruh tepat di bawah destinasinya, karena ia
-                             dibaca di saat yang sama: begitu tawaran pertama
-                             ditolak di telepon, inilah gantinya. Dan tidak
-                             dikarang staf sendiri — halaman kuis sudah
-                             menyaringnya ke katalog Orcha dan ke waktu yang
-                             dipunya peserta, dengan aturan penilaian yang
-                             sama persis dengan destinasi akhirnya. --}}
-                        @if ($alternatif !== [])
-                            <div class="fyj-alt">
-                                <p class="fyj-alt-judul"><i class="bi bi-arrow-left-right"></i>Kalau bukan ke sana</p>
-                                <div class="dsb-chip-deret">
-                                    @foreach ($alternatif as $a)
-                                        <span class="dsb-chip"><i class="bi bi-geo-alt"></i>{{ $a }}</span>
-                                    @endforeach
-                                </div>
-                                <p class="fyj-alt-ket">Sudah disaring ke katalog Orcha dan ke waktu yang ia punya — langsung bisa ditawarkan.</p>
-                            </div>
+                                    </li>
+                                @endforeach
+                            </ul>
                         @endif
                     </div>
                 </article>
+            @endif
 
-
-            </div>
-
-            <div class="fyj-kolom">
-                {{-- ===== TINDAK LANJUT — paling atas di tumpukan kanan =====
-
-                     Dulu halaman ini murni membaca, dan akibatnya terukur di
-                     data nyata: 78 peserta, nol tanda "sudah dihubungi", dan
-                     tidak ada satu pun tempat untuk menuliskannya. Jadi orang
-                     yang sama ditelepon berkali-kali oleh staf yang berbeda
-                     sementara yang lain tidak pernah ditelepon sama sekali —
-                     dan tidak ada yang bisa membuktikan yang mana.
-
-                     Di PUNCAK tumpukan kanan, bukan di bawah: inilah satu-satunya
-                     kartu yang menjawab "apa yang harus saya lakukan sekarang",
-                     dan kartu yang menjawab itu tidak boleh berada di bawah
-                     garis lipat. --}}
-                <article class="dsb-kartu fyj-lanjut-kartu">
-                    <div class="dsb-kartu-kepala">
-                        <div class="dsb-kartu-kepala-kiri">
-                            <span class="dsb-ikon is-kecil" style="--c: #0f766e"><i class="bi bi-telephone-outbound"></i></span>
-                            <span>
-                                <h2 class="dsb-kartu-judul">Tindak lanjut</h2>
-                                <span class="dsb-kartu-sub">Satu-satunya bagian halaman ini yang kami tulis sendiri</span>
-                            </span>
-                        </div>
+            <article class="dsb-kartu">
+                <div class="dsb-kartu-kepala">
+                    <div class="dsb-kartu-kepala-kiri">
+                        <span class="dsb-ikon is-kecil" style="--c: #d97706"><i class="bi bi-person-lines-fill"></i></span>
+                        <span>
+                            <h2 class="dsb-kartu-judul">Data yang diisinya</h2>
+                            <span class="dsb-kartu-sub">Apa adanya — layar ini tidak mengubah apa pun</span>
+                        </span>
                     </div>
+                </div>
 
-                    <div class="dsb-kartu-isi">
-                        <p class="fyj-lanjut-status {{ $sudahDihubungi ? 'is-sudah' : 'is-belum' }}">
-                            <i class="bi {{ $sudahDihubungi ? 'bi-check-circle-fill' : 'bi-exclamation-circle-fill' }}"></i>
-                            <span>
-                                @if ($sudahDihubungi)
-                                    Sudah dihubungi {{ $this->tanggalTerbaca($sudahDihubungi) }}@if (($peserta['dihubungi_oleh'] ?? '') !== '') oleh <b>{{ $peserta['dihubungi_oleh'] }}</b>@endif.
-                                @else
-                                    Belum dihubungi siapa pun. Tandai sesudah menelepon, supaya staf lain tidak menelepon orang yang sama.
-                                @endif
-                            </span>
-                        </p>
-
-                        <div class="fyj-lanjut-aksi">
-                            @if ($sudahDihubungi)
-                                <button type="button" wire:click="tandaiDihubungi(false)" wire:loading.attr="disabled"
-                                    class="dsb-tombol is-lembut" style="--ikon: #64748b">
-                                    <i class="bi bi-arrow-counterclockwise"></i><span>Lepas tanda</span>
-                                </button>
-                            @else
-                                <button type="button" wire:click="tandaiDihubungi(true)" wire:loading.attr="disabled"
-                                    class="dsb-tombol is-aman" style="--ikon: #ffffff">
-                                    <i class="bi bi-check2-circle"></i><span>Tandai sudah dihubungi</span>
-                                </button>
-                            @endif
-
-                            @unless ($catatBuka)
-                                <button type="button" wire:click="bukaCatatan(@js($catatan))"
-                                    class="dsb-tombol is-lembut" style="--ikon: #d97706">
-                                    <i class="bi bi-pencil-square"></i><span>{{ $catatan !== '' ? 'Ubah catatan' : 'Tulis catatan' }}</span>
-                                </button>
-                            @endunless
-                        </div>
-
-                        @if ($catatBuka)
-                            {{-- Panel ketik dibuka DI TEMPAT, bukan di dialog.
-                                 Catatan telepon ditulis sambil membaca jawaban
-                                 kuisnya yang ada di kartu sebelah; dialog yang
-                                 menutupi halaman memaksa orang menutupnya dulu
-                                 untuk membaca, lalu mengetik dari ingatan. --}}
-                            <div class="fyj-catat">
-                                <label class="dsb-label" for="fyj-catat-teks">Catatan telepon</label>
-                                <textarea id="fyj-catat-teks" class="dsb-isian" rows="4" maxlength="2000"
-                                    wire:model="catatTeks"
-                                    placeholder="Mis. minta ditelepon lagi lewat tanggal 10, anggarannya sekitar Rp 2 juta per orang">{{ $catatTeks }}</textarea>
-                                <span class="ob-ket"><i class="bi bi-info-circle"></i><span>Terbaca juga di daftar peserta, dan ikut terbawa ke berkas CSV.</span></span>
-                                @error('catatTeks')
-                                    <span class="ob-galat"><i class="bi bi-exclamation-circle"></i><span>{{ $message }}</span></span>
-                                @enderror
-
-                                <div class="fyj-catat-aksi">
-                                    <button type="button" wire:click="simpanCatatan" wire:loading.attr="disabled"
-                                        class="dsb-tombol is-utama" style="--ikon: #ffffff">
-                                        <i class="bi bi-check2"></i><span>Simpan catatan</span>
-                                    </button>
-                                    <button type="button" wire:click="tutupCatatan"
-                                        class="dsb-tombol is-lembut" style="--ikon: #64748b">
-                                        <i class="bi bi-x-lg"></i><span>Batal</span>
-                                    </button>
-                                </div>
-                            </div>
-                        @elseif ($catatan !== '')
-                            <blockquote class="fyj-catatan">{{ $catatan }}</blockquote>
-                        @else
-                            <p class="fyj-lanjut-hampa"><i class="bi bi-journal-text"></i>Belum ada catatan telepon.</p>
-                        @endif
-                    </div>
-                </article>
-
-                {{-- ===== JEJAK ORANG INI — di tumpukan KANAN =====
-
-                     Pindah ke sini dari tumpukan kiri; alasannya diukur, ada
-                     di catatan keseimbangan di .fyj-susun.
-
-                     Dua daftar pendek yang mengubah seluruh nada telepon:
-                     "orang ini sudah pernah berangkat dengan kami atau belum"
-                     adalah pertanyaan pertama yang mestinya dijawab sebelum
-                     menelepon, dan dulu jawabannya cuma ada di layar
-                     pendaftaran yang harus dicari sendiri dengan mengetik
-                     ulang nomornya. --}}
-                @if ($pengisianLain !== [] || $pesananNya !== [])
-                    <article class="dsb-kartu">
-                        <div class="dsb-kartu-kepala">
-                            <div class="dsb-kartu-kepala-kiri">
-                                <span class="dsb-ikon is-kecil" style="--c: #475569"><i class="bi bi-clock-history"></i></span>
-                                <span>
-                                    <h2 class="dsb-kartu-judul">Jejak nomor ini</h2>
-                                    <span class="dsb-kartu-sub">Dicocokkan dari nomor WhatsApp-nya, bukan dari namanya</span>
-                                </span>
-                            </div>
-                        </div>
-
-                        <div class="dsb-kartu-isi">
-                            @if ($pesananNya !== [])
-                                <h3 class="fyj-jejak-judul"><i class="bi bi-bag-check"></i>Pernah memesan</h3>
-                                <ul class="fyj-jejak">
-                                    @foreach ($pesananNya as $p)
-                                        <li class="fyj-jejak-butir">
-                                            <a href="{{ route('admin.orcha.pendaftaran') }}?cari={{ urlencode($p['kode'] ?? '') }}" wire:navigate
-                                                class="orcha-kode fyj-jejak-kode">{{ $p['kode'] ?? '—' }}</a>
-                                            <span class="fyj-jejak-teks">
-                                                <span class="fyj-jejak-nama">{{ ($p['paket'] ?? '') !== '' ? $p['paket'] : 'Paketnya tidak tercatat' }}</span>
-                                                <span class="fyj-jejak-ket">
-                                                    {{ ($p['berangkat'] ?? null) ? 'Berangkat '.$this->tanggalSaja($p['berangkat']) : 'Tanggal berangkatnya belum ada' }}
-                                                    · {{ ($p['status'] ?? '') !== '' ? $p['status'] : 'status tidak tercatat' }}
-                                                </span>
-                                            </span>
-                                        </li>
-                                    @endforeach
-                                </ul>
-                            @endif
-
-                            @if ($pengisianLain !== [])
-                                <h3 class="fyj-jejak-judul"><i class="bi bi-arrow-repeat"></i>Pernah mengisi kuisnya lagi</h3>
-                                <ul class="fyj-jejak">
-                                    @foreach ($pengisianLain as $lain)
-                                        <li class="fyj-jejak-butir">
-                                            <a href="{{ route('admin.orcha.find-your-journey.detail', ['voucher' => $lain['voucher'] ?? '']) }}" wire:navigate
-                                                class="orcha-kode fyj-jejak-kode">{{ $lain['voucher'] ?? '—' }}</a>
-                                            <span class="fyj-jejak-teks">
-                                                <span class="fyj-jejak-nama">{{ ($lain['tipe'] ?? '') !== '' ? $lain['tipe'] : 'Tipenya tidak tercatat' }}</span>
-                                                <span class="fyj-jejak-ket">
-                                                    {{ ($lain['wilayah'] ?? '') !== '' ? 'Maunya ke '.$lain['wilayah'] : 'Wilayahnya belum diisi' }}
-                                                    · diisi {{ $this->tanggalSaja($lain['diisi_pada'] ?? null) }}
-                                                </span>
-                                            </span>
-                                        </li>
-                                    @endforeach
-                                </ul>
-                            @endif
-                        </div>
-                    </article>
-                @endif
-
-                <article class="dsb-kartu">
-                    <div class="dsb-kartu-kepala">
-                        <div class="dsb-kartu-kepala-kiri">
-                            <span class="dsb-ikon is-kecil" style="--c: #d97706"><i class="bi bi-person-lines-fill"></i></span>
-                            <span>
-                                <h2 class="dsb-kartu-judul">Data yang diisinya</h2>
-                                <span class="dsb-kartu-sub">Apa adanya — layar ini tidak mengubah apa pun</span>
-                            </span>
-                        </div>
-                    </div>
-
-                    <div class="dsb-kartu-isi">
-                        <div class="dsb-data">
-                            {{-- '—' untuk yang kosong, bukan baris yang dihilangkan:
-                                 baris yang hilang terbaca sebagai data yang gagal
-                                 dimuat, dan staf mencarinya lagi di tempat lain. --}}
-                            @foreach ([
-                                ['WhatsApp', $peserta['wa'] ?? '', 'bi-whatsapp'],
-                                ['Email', $peserta['email'] ?? '', 'bi-envelope'],
-                                ['Instansi', $peserta['instansi'] ?? '', 'bi-building'],
-                                ['Jabatan', $peserta['jabatan'] ?? '', 'bi-briefcase'],
-                                ['Rencana trip', $peserta['rencana'] ?? '', 'bi-calendar-event'],
-                                ['Gathering kantor', $peserta['gathering'] ?? '', 'bi-people'],
-                            ] as [$label, $nilai, $ikon])
-                                <div class="dsb-data-baris">
-                                    <span class="dsb-data-label"><i class="bi {{ $ikon }} me-1"></i>{{ $label }}</span>
-                                    <span class="dsb-data-nilai">{{ $nilai !== '' ? $nilai : '—' }}</span>
-                                </div>
-                            @endforeach
-
+                <div class="dsb-kartu-isi">
+                    <div class="dsb-data">
+                        {{-- '—' untuk yang kosong, bukan baris yang dihilangkan:
+                             baris yang hilang terbaca sebagai data yang gagal
+                             dimuat, dan staf mencarinya lagi di tempat lain. --}}
+                        @foreach ([
+                            ['WhatsApp', $peserta['wa'] ?? '', 'bi-whatsapp'],
+                            ['Email', $peserta['email'] ?? '', 'bi-envelope'],
+                            ['Instansi', $peserta['instansi'] ?? '', 'bi-building'],
+                            ['Jabatan', $peserta['jabatan'] ?? '', 'bi-briefcase'],
+                            ['Rencana trip', $peserta['rencana'] ?? '', 'bi-calendar-event'],
+                            ['Gathering kantor', $peserta['gathering'] ?? '', 'bi-people'],
+                        ] as [$label, $nilai, $ikon])
                             <div class="dsb-data-baris">
-                                <span class="dsb-data-label"><i class="bi bi-bookmark-star me-1"></i>Minat</span>
-                                <span class="dsb-data-nilai">
-                                    @forelse ($peserta['minat'] ?? [] as $minat)
-                                        <span class="dsb-chip">{{ $minat }}</span>
-                                    @empty
-                                        —
-                                    @endforelse
-                                </span>
+                                <span class="dsb-data-label"><i class="bi {{ $ikon }} me-1"></i>{{ $label }}</span>
+                                <span class="dsb-data-nilai">{{ $nilai !== '' ? $nilai : '—' }}</span>
                             </div>
+                        @endforeach
+
+                        <div class="dsb-data-baris">
+                            <span class="dsb-data-label"><i class="bi bi-bookmark-star me-1"></i>Minat</span>
+                            <span class="dsb-data-nilai">
+                                @forelse ($peserta['minat'] ?? [] as $minat)
+                                    <span class="dsb-chip">{{ $minat }}</span>
+                                @empty
+                                    —
+                                @endforelse
+                            </span>
                         </div>
                     </div>
-                </article>
-            </div>
+                </div>
+            </article>
         </div>
 
         {{-- ===== PAKET YANG COCOK =====
@@ -844,70 +841,61 @@
         }
         .fyj-rinci .fyj-kode i { font-size: .82rem; color: #94a3b8; }
 
-        /* DUA TUMPUKAN, bukan dua baris grid.
+        /* ===== DUA LAJUR YANG DISEIMBANGKAN PERAMBAN =====
 
-           Bentuk sebelumnya memakai `.dsb-rak` (grid 12 kolom) dua baris, dan
-           tiap baris setinggi kartu TERTINGGI di baris itu. Terukur di 1280:
-           Jawaban 437 + Condong 265 di baris satu, Destinasi 161 + Data 375 di
-           baris dua — menyisakan 172px kosong di kanan baris satu dan 214px
-           di kiri baris dua. Angka tata letak tidak menangkapnya: kartunya
-           tidak kosong, cuma jauh lebih pendek daripada jatahnya. Ketahuan
-           dengan MELIHAT tangkapan.
+           Tiga bentuk sebelumnya, tiga kali gagal, dan tiap kegagalan
+           mengajarkan hal yang sama dengan lebih mahal:
 
-           Sebagai dua tumpukan yang masing-masing mengalir sendiri, tingginya
-           jadi 614 (kiri) lawan 656 (kanan) — selisih 42px, tanpa lubang.
-           Karena itu kartu di dalamnya TIDAK memakai kelas `k-*`: itu rentang
-           kolom untuk `.dsb-rak` 12 kolom, dan di grid satu kolom ia membuat
-           kolom bayangan.
+           1. `.dsb-rak` (grid 12 kolom) dua baris. Tiap baris setinggi kartu
+              TERTINGGI di baris itu: Jawaban 437 + Condong 265 di baris satu,
+              Destinasi 161 + Data 375 di baris dua — 172px kosong di kanan
+              baris satu, 214px di kiri baris dua.
+           2. Dua tumpukan yang masing-masing mengalir. Lebih baik pada data
+              yang dipakai mengukurnya (614 lawan 656), tapi keseimbangannya
+              cuma berlaku untuk SATU bentuk data. Pada peserta yang nomornya
+              belum pernah memesan: 648 lawan 1212 — lubang 564px.
+           3. Kartu pilihan ditukar sisinya, supaya tumpukan yang lebih berat
+              yang menyusut saat datanya sepi. Yang terburuk turun 564 jadi
+              192 — lalu peserta dengan LIMA jawaban (kuisnya memang lima)
+              mengembalikannya jadi 348, kali ini ke sisi sebaliknya.
 
-           ===== KARTU PILIHAN DITARUH DI TUMPUKAN YANG LEBIH BERAT =====
+           Pelajarannya: pembagian TETAP tidak bisa menang. Tinggi kartunya
+           berubah ±500px menurut data, dan tiap kali satu bentuk data
+           diseimbangkan, bentuk yang lain jadi timpang. Whack-a-mole, dan
+           pemilik proyek melaporkannya tiga kali.
 
-           Angka 614/656 di atas diukur pada SATU bentuk data: yang serba
-           lengkap. Pemilik proyek membuka peserta yang biasa — nomornya belum
-           pernah memesan (kartu "Jejak nomor ini" hilang) dan belum ada paket
-           yang cocok — lalu melaporkan lubangnya. Terukur di 1280:
-           kiri 648 lawan kanan 1212, LUBANG 564px, separuh tinggi halamannya.
+           Jadi pembagiannya TIDAK lagi ditentukan di sini. `columns: 2`
+           membiarkan peramban memilih titik potongnya — ia menghitung tinggi
+           sungguhan tiap kartu sesudah dirender, sesuatu yang tidak bisa
+           diketahui CSS statis maupun PHP tanpa menebak. Terukur pada
+           KETIGA bentuk data, di 1280:
 
-           Sebabnya bukan tinggi kartunya, melainkan di SISI MANA kartu pilihan
-           duduk. Dulu "Jejak nomor ini" di kiri dan "Condongnya ke mana" di
-           kanan; saat jejaknya hilang, tumpukan kiri — yang memang lebih
-           ringan — kehilangan satu-satunya kartu pilihannya SEKALIGUS kanan
-           tetap memegang condongnya. Dua pukulan ke arah yang sama.
+               lengkap  selisih   3px   (dulu 28 → 192)
+               biasa    selisih 137px   (dulu 564 → 348)
+               sepi     selisih  41px   (dulu 162)
 
-           Keduanya ditukar. Tumpukan kanan memikul "Data yang diisinya" (465px,
-           selalu ada), jadi dialah yang lebih berat dan dialah yang harus
-           MENYUSUT saat datanya sepi — bukan yang ringan. Terukur sesudahnya,
-           pada KETIGA bentuk data:
+           Konsekuensi yang diterima, bukan diabaikan: urutan bacanya jadi
+           per-lajur (kolom kiri habis dulu, baru kanan). Itu PERSIS urutan
+           baca bentuk sebelumnya — dua tumpukan juga dibaca begitu — jadi
+           tidak ada yang berubah bagi pembacanya. Yang berubah cuma siapa
+           yang memilih titik potongnya.
 
-               lengkap   1080 lawan 1272  (selisih 192; sebelumnya 28)
-               biasa      998 lawan  843  (selisih 155; sebelumnya 564)
-               sepi       637 lawan  799  (selisih 162; sebelumnya 162)
-
-           Yang terburuk turun dari 564 jadi 192, dan arah selisihnya tidak
-           lagi selalu sama — itu tandanya susunannya sudah dekat dengan yang
-           terbaik untuk pembagian TETAP. Menghabiskannya sama sekali butuh
-           penempatan yang mengikuti data, dan itu tata letak yang berubah
-           bentuk tiap peserta — lebih mahal daripada sisa 192px di UJUNG
-           halaman, yang terbaca sebagai akhir kolom, bukan sebagai lubang.
-
-           Dikunci uji: OrchaFindYourJourneyTest > "kartu pilihan duduk di
-           tumpukan yang sudah diukur". */
+           `break-inside: avoid` wajib: tanpa itu satu kartu bisa terbelah dua
+           lajur, dan kartu bersudut bulat yang terbelah terbaca sebagai dua
+           kartu rusak. Jarak antar-kartu dari margin-bottom, bukan `gap`:
+           `gap` tidak berlaku di tata letak berlajur. */
         .fyj-rinci .fyj-susun {
-            display: grid;
-            grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-            gap: clamp(14px, 1.6vw, 18px);
-            align-items: start;
+            columns: 2;
+            column-gap: clamp(14px, 1.6vw, 18px);
         }
-        .fyj-rinci .fyj-kolom {
-            display: grid;
-            gap: clamp(14px, 1.6vw, 18px);
-            align-content: start;
-            min-width: 0;
+        .fyj-rinci .fyj-susun > article {
+            break-inside: avoid;
+            margin-bottom: clamp(14px, 1.6vw, 18px);
         }
-        /* Satu lajur di bawah 992px. Dipaksa dua, kolom kanan tinggal ~150px
+        /* Satu lajur di bawah 992px. Dipaksa dua, lajur kanan tinggal ~150px
            dan nama tipe pelancong di bar kecenderungan tidak terbaca. */
         @media (max-width: 991.98px) {
-            .fyj-rinci .fyj-susun { grid-template-columns: minmax(0, 1fr); }
+            .fyj-rinci .fyj-susun { columns: 1; }
         }
 
         .fyj-rinci .fyj-tanya { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }

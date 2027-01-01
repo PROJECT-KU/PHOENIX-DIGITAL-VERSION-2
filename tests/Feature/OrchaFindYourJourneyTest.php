@@ -1399,51 +1399,62 @@ test('kisi saringan tidak meninggalkan petak kosong di baris terakhir', function
     }
 });
 
-test('kartu pilihan duduk di tumpukan yang sudah diukur', function () {
+test('pembagian lajur layar rinci TIDAK ditentukan di CSS', function () {
     /*
-     | Cacat nyata yang dilaporkan pemilik proyek, dan yang paling mahal dari
-     | jenisnya karena hanya muncul pada SEBAGIAN data.
+     | Tiga kali dicoba dengan pembagian TETAP, tiga kali dilaporkan pemilik
+     | proyek, dan tiap kali dengan bentuk data yang berbeda:
      |
-     | Layar rinci punya dua tumpukan dan dua kartu PILIHAN: "Jejak nomor ini"
-     | (muncul kalau nomornya pernah dipakai) dan "Condongnya ke mana" (muncul
-     | kalau jawabannya tidak bulat). Dulu jejak di kiri, condong di kanan.
-     | Pada peserta biasa — belum pernah memesan, jawabannya terbagi — tumpukan
-     | KIRI kehilangan satu-satunya kartu pilihannya sementara kanan tetap
-     | memegang condongnya. Terukur di 1280: kiri 648 lawan kanan 1212, lubang
-     | 564px di bawah tumpukan kiri.
+     |   1. `.dsb-rak` dua baris      — 172px dan 214px kosong
+     |   2. dua tumpukan mengalir     — 648 lawan 1212, lubang 564px
+     |   3. kartu pilihan ditukar     — terburuk 192, lalu peserta dengan LIMA
+     |                                  jawaban mengembalikannya jadi 348
      |
-     | Keduanya ditukar, karena tumpukan kanan memikul "Data yang diisinya"
-     | yang selalu ada: yang lebih berat itulah yang harus menyusut saat
-     | datanya sepi. Sesudahnya selisih terburuk 192px, dari tiga bentuk data.
+     | Tinggi kartunya berubah ±500px menurut datanya, jadi tiap kali satu
+     | bentuk diseimbangkan, bentuk yang lain jadi timpang. Sekarang titik
+     | potongnya dipilih PERAMBAN lewat `columns: 2` — ia tahu tinggi
+     | sungguhan tiap kartu sesudah dirender, sesuatu yang tidak bisa
+     | diketahui CSS statis maupun PHP tanpa menebak.
      |
-     | Yang dikunci di sini keputusan itu, bukan tampilannya: ditukar balik,
-     | lubangnya kembali — dan tidak satu pun dari ketujuh angka melihatnya,
-     | karena tumpukan yang lebih pendek bukan kotak kosong.
+     | Yang dijaga di sini: jangan ada yang "merapikannya" kembali jadi grid
+     | dua jalur. Ketujuh angka tidak akan protes — lajur yang lebih pendek
+     | bukan kotak kosong, ia memang tidak ada.
      */
     $isi = file_get_contents(resource_path('views/livewire/pages/admin/orcha/find-your-journey/detail.blade.php'));
 
+    expect($isi)->toContain('.fyj-rinci .fyj-susun {');
+
+    // Pembagiannya berlajur, bukan grid dua jalur.
+    $aturan = substr($isi, strpos($isi, '.fyj-rinci .fyj-susun {'), 200);
+    expect($aturan)->toContain('columns: 2;');
+    expect($aturan)->not->toContain('grid-template-columns');
+
+    // Dan tidak ada lagi pembungkus tumpukan: kartunya harus jadi anak
+    // LANGSUNG wadahnya, kalau tidak pembagiannya kembali ditentukan markup.
+    expect($isi)->not->toContain('fyj-kolom');
+
+    /*
+     | break-inside: avoid WAJIB. Tanpa itu satu kartu bisa terbelah dua
+     | lajur — dan kartu bersudut bulat yang terbelah terbaca sebagai dua
+     | kartu rusak, bukan sebagai satu kartu yang panjang.
+     */
+    expect($isi)->toContain('.fyj-rinci .fyj-susun > article {');
+    $anak = substr($isi, strpos($isi, '.fyj-rinci .fyj-susun > article {'), 200);
+    expect($anak)->toContain('break-inside: avoid;');
+
+    /*
+     | Dan "Tindak lanjut" tetap kartu PERTAMA. Urutan baca jadi per-lajur,
+     | jadi yang pertama di markup yang pertama dilihat — dan itu harus kartu
+     | yang menjawab "apa yang harus saya lakukan sekarang", bukan kartu
+     | bacaan.
+     */
     $susun = strpos($isi, '<div class="fyj-susun');
-    expect($susun)->not->toBeFalse('wadah dua tumpukan tidak ketemu');
+    $urut = [];
+    foreach (['Tindak lanjut', 'Jawaban kuisnya', 'Data yang diisinya'] as $judul) {
+        $pos = strpos($isi, '<h2 class="dsb-kartu-judul">'.$judul.'</h2>', $susun);
+        expect($pos)->not->toBeFalse("kartu \"{$judul}\" tidak ketemu di wadah lajur");
+        $urut[$judul] = $pos;
+    }
 
-    $kiri = strpos($isi, '<div class="fyj-kolom">', $susun);
-    $kanan = strpos($isi, '<div class="fyj-kolom">', $kiri + 10);
-    expect($kiri)->not->toBeFalse();
-    expect($kanan)->not->toBeFalse('tumpukan kedua tidak ketemu');
-
-    $condong = strpos($isi, 'Condongnya ke mana');
-    $jejak = strpos($isi, 'Jejak nomor ini</h2>');
-    $data = strpos($isi, 'Data yang diisinya');
-
-    expect($condong)->not->toBeFalse();
-    expect($jejak)->not->toBeFalse();
-    expect($data)->not->toBeFalse();
-
-    expect($condong)->toBeLessThan($kanan,
-        '"Condongnya ke mana" pindah ke tumpukan kanan — lubang 564px di bawah tumpukan kiri kembali');
-    expect($jejak)->toBeGreaterThan($kanan,
-        '"Jejak nomor ini" pindah ke tumpukan kiri — lubang 564px di bawah tumpukan kiri kembali');
-
-    // Dan alasannya: yang memberati tumpukan kanan kartu yang SELALU ada.
-    expect($data)->toBeGreaterThan($kanan,
-        '"Data yang diisinya" tidak lagi di tumpukan kanan — seluruh hitungan keseimbangannya gugur');
+    expect($urut['Tindak lanjut'])->toBeLessThan($urut['Jawaban kuisnya'],
+        '"Tindak lanjut" bukan kartu pertama lagi — di tata letak berlajur, yang pertama di markup yang pertama dibaca');
 });
