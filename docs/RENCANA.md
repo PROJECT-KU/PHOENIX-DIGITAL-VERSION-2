@@ -9758,3 +9758,80 @@ keluarnya tombol tidak mengubah lebar blok teksnya sama sekali.
   apa adanya: 33% di 768–1399 dan 50% di bawahnya. Terukur tidak meluber,
   tapi baris terakhirnya satu tombol melebar. Belum cukup sering untuk
   menambah pita keempat.
+
+## Find Your Journey: tombol tindak lanjut berhenti meninggalkan separuh baris kosong (2 Jan 2027)
+
+Dipotret pemilik proyek: **"masih ada space kosong"** — kartu Tindak lanjut,
+"Catat panggilan" berdiri sendirian di baris pertama.
+
+```
+[SEDANG] find-your-journey/detail.blade.php — tiga tombol mengalir tidak
+         pernah rata di kartu selebar ini
+  Munculkan: scratchpad/probe-lanjut.js pada fyj-rinci-sepi di 1280
+  Terjadi:   kartu 359px, petak tombol 313px. "Catat panggilan" 169 +
+             "Tandai saja" 137 + "Tulis catatan" 148 = 470px, jadi tidak
+             pernah muat sebaris. Yang tergambar: baris 1 satu tombol,
+             LUBANG 145px di kanannya.
+  Seharusnya: tidak ada separuh baris yang kosong pada susunan mana pun
+  Rugi:      tampilan
+```
+
+Yang menentukan: **tiga tombol dengan lebar sewajarnya tidak punya susunan
+mengalir yang rata.** `flex-wrap` hanya bisa memilih di mana barisnya putus,
+tidak bisa membagi sisa lebarnya. Yang bisa rata cuma kisi.
+
+### Bentuknya menyatakan maksud, bukan cuma menutup lubang
+
+Tindakan **utama selebar kartu**, dua pendamping berbagi baris di bawahnya.
+"Catat panggilan" yang sebaris dengan dua tombol lembut terbaca seperti salah
+satu dari tiga pilihan setara — padahal ia satu-satunya yang mencatat hasil,
+janji menelepon lagi, DAN menandai "sudah dihubungi" sekaligus.
+
+### Empat susunan, dan semuanya diukur
+
+Anaknya berubah-ubah: tombol utama hilang saat panel catat panggilan terbuka,
+"Tulis catatan" hilang saat panel catatan terbuka. CSS tidak bisa menghitung
+baris sendiri — sesudah satu tombol melebar penuh, ganjil-genap tidak lagi
+menjawab "siapa yang sendirian". Jadi dua aturan `:has()` terpisah.
+
+Diuji di peramban dengan mencabut tombolnya satu per satu dari DOM yang sudah
+tergambar, bukan dengan menalar:
+
+| susunan | hasil | sisaKanan |
+|---|---|---|
+| utama + 2 pendamping | 313 / 153+153 | 0, 0 |
+| utama + 1 pendamping | 313 / 313 | 0, 0 |
+| 1 pendamping saja | 313 | 0 |
+| 2 pendamping | 153+153 | 0 |
+
+### Dua angka yang hampir lolos
+
+1. **Nama terpanjang bukan yang tergambar di tangkapan pertama.** Sel 152,5px
+   menyisakan 114,6px; "Tulis catatan" butuh 110,3 — lolos. Tapi labelnya
+   berganti jadi **"Ubah catatan" (113,8)** begitu catatannya ada: sisa
+   **0,8px**, yaitu batas yang jatuh pada huruf mana pun yang sedikit lebih
+   lebar. Padding mendatar tombolnya dipangkas 18→10px di dalam kisi ini
+   (di kisi, lebar SEL yang menentukan; padding bawaan cuma memotong tempat
+   tulisannya), jadi sisanya 130,5px.
+2. **Patokan ambangnya lebar KARTU, bukan lebar layar.** Kartu ini 315px pada
+   layar 390 tapi 359px pada layar 1280, dan 500–900px pada 576–991 yang
+   masih satu lajur. `@media` akan memberi jawaban yang sama untuk tiga
+   keadaan yang berbeda. Jadi `@container lanjut (max-width: 21rem)` → satu
+   kolom. Aturan lama "satu kolom di bawah 576px" dihapus: ia lahir saat
+   tombolnya masih dua dan yang terpanjang "Tandai sudah dihubungi" (196px).
+
+### Ikut dibetulkan karena terukur di petak yang sama
+
+Petak Simpan/Batal meninggalkan **27px** kosong di kanan "Batal". Kisi dua
+kolom sama lebar TIDAK bisa dipakai di sini — sel 152,5px tidak cukup untuk
+"Simpan panggilan" yang butuh 166,5. `minmax(0,1fr) auto` menjawab keduanya
+sekaligus, dan kebetulan juga menyatakan mana yang dimaksudkan.
+
+### Terbukti
+
+- `OrchaFyjRinciLengkapTest` **40 lulus** (112 penegasan); mutasi
+  "tombol utama tidak lagi selebar kartu" → **1 merah**, dipulihkan.
+- Probe lubang & luberan: **0** pada `fyj-rinci`, `fyj-rinci-sepi`,
+  `fyj-tl-borang` di 390 dan 1280, keempat susunan anak.
+- Ketujuh angka **0 / BERSIH**: `fyj-rinci` 390/1280, `fyj-rinci-sepi` 1280,
+  `fyj-tl-borang` 390/1280.

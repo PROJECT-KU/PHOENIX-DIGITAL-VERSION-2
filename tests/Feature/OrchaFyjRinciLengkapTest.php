@@ -750,6 +750,46 @@ test('tiap nama tombol punya bentuk pendeknya, dan ambangnya ditulis', function 
         ->and($isi)->toContain('@container bilah-aksi (max-width: 59.98rem)');
 });
 
+test('tombol tindak lanjut tersusun kisi, tidak meninggalkan separuh baris kosong', function () {
+    /*
+     | Dipotret pemilik proyek: "masih ada space kosong". Di kartu selebar
+     | 359px (lajur kanan pada layar 1280), ketiga tombolnya berjumlah 470px
+     | sehingga "Catat panggilan" berdiri sendirian di baris pertama dengan
+     | LUBANG 145px di kanannya.
+     |
+     | Tiga tombol berlebar sewajarnya tidak punya susunan MENGALIR yang
+     | rata — yang bisa rata cuma kisi. Bentuknya: tindakan utama selebar
+     | kartu, dua pendamping berbagi baris di bawahnya.
+     |
+     | Susunan anaknya berubah-ubah (tombol utama hilang saat panel catat
+     | panggilan terbuka; "Tulis catatan" hilang saat panel catatan
+     | terbuka), jadi dua aturan :has() menjaga anak terakhir yang akan
+     | tertinggal sendirian ikut melebar penuh. Keempat susunannya sudah
+     | diukur di peramban: tidak satu pun menyisakan separuh baris.
+     */
+    $isi = rlLayar()->html();
+
+    expect($isi)->toContain('.fyj-rinci .fyj-lanjut-aksi {')
+        ->and($isi)->toContain('grid-template-columns: repeat(2, minmax(0, 1fr))')
+        // Tindakan utama selebar kartu: ia bukan salah satu dari tiga
+        // pilihan setara.
+        ->and($isi)->toContain('.fyj-rinci .fyj-lanjut-aksi > .dsb-tombol.is-utama { grid-column: 1 / -1; }');
+
+    // Dua penjaga "jangan sendirian di separuh baris".
+    expect($isi)->toContain(':has(> .dsb-tombol.is-utama):has(> :nth-child(2):last-child)')
+        ->and($isi)->toContain(':not(:has(> .dsb-tombol.is-utama)):has(> :nth-child(1):last-child)');
+
+    // Satu kolom di kartu sempit — ambangnya DIUKUR, dan patokannya lebar
+    // KARTU, bukan lebar layar: kartu ini 315px pada layar 390 tapi 359px
+    // pada layar 1280.
+    expect($isi)->toContain('container-name: lanjut')
+        ->and($isi)->toContain('@container lanjut (max-width: 21rem)');
+
+    // Simpan melar, Batal seukuran katanya: kisi sama lebar tidak cukup
+    // untuk "Simpan panggilan" (butuh 166,5px di sel 152,5px).
+    expect($isi)->toContain('grid-template-columns: minmax(0, 1fr) auto');
+});
+
 test('pil rute tidak kembar saat singgahan terakhir = wilayah tujuan', function () {
     /*
      | Nit lama yang akhirnya ditutup. Dua pil kembar bersebelahan terbaca

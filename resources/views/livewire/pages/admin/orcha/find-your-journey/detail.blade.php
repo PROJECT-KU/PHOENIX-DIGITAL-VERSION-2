@@ -1695,18 +1695,106 @@
         .fyj-rinci .fyj-lanjut-status.is-belum { background: rgba(217, 119, 6, .1); color: #92400e; }
         .fyj-rinci .fyj-lanjut-status.is-belum > i.bi { color: #d97706; }
 
-        .fyj-rinci .fyj-lanjut-aksi { display: flex; flex-wrap: wrap; gap: 8px; }
-        /* Tombolnya MEMENUHI lebar di ponsel, dua-duanya. Terukur di 390:
-           "Tandai sudah dihubungi" 196px + "Tulis catatan" 134px = 330px
-           dalam kartu selebar 326px — jadi yang kedua turun sendiri dan
-           menyisakan lubang 130px di sebelah kanan yang pertama. */
-        @media (max-width: 575.98px) {
-            .fyj-rinci .fyj-lanjut-aksi { display: grid; grid-template-columns: 1fr; }
+        /* ===== Tombol tindak lanjut: KISI dua kolom, bukan deret mengalir =====
+
+           Deret mengalir (flex-wrap) tidak punya cara menghindari baris
+           terakhir yang isinya satu tombol, dan di kartu selebar ini itu
+           BUKAN kasus tepi melainkan keadaan biasanya. Terukur di 1280,
+           lebar kartunya 359px dan petak tombolnya 313px:
+
+               "Catat panggilan"  169   "Tandai saja"  137   "Tulis catatan" 148
+
+           Ketiganya berjumlah 470px, jadi tidak pernah muat sebaris. Yang
+           tergambar: "Catat panggilan" sendirian di baris pertama dengan
+           LUBANG 145px di kanannya — persis yang dipotret pemilik proyek.
+           Tiga tombol dengan lebar sewajarnya tidak punya susunan mengalir
+           yang rata; yang bisa rata cuma kisi.
+
+           Bentuknya: tindakan UTAMA selebar kartu, dua tindakan pendamping
+           berbagi baris di bawahnya. Itu bukan sekadar menutup lubang — ia
+           menyatakan mana yang dimaksudkan. "Catat panggilan" yang sebaris
+           dengan dua tombol lembut terbaca seperti salah satu dari tiga
+           pilihan setara.
+
+           Nama terpanjang yang bisa muncul di sel itu "Ubah catatan" (113,8),
+           bukan "Tulis catatan" (110,3): labelnya berganti begitu catatannya
+           sudah ada. Yang diukur harus yang terpanjang yang MUNGKIN, bukan
+           yang kebetulan tergambar di tangkapan pertama.
+
+           Aturan lama "satu kolom di bawah 576px" DIHAPUS, bukan terlupa:
+           ia lahir saat tombolnya masih dua dan yang terpanjang "Tandai
+           sudah dihubungi" (196px). Nama itu sudah dipendekkan jadi "Tandai
+           saja", dan dua kolom sekarang muat di 390px. */
+        /* Kartunya jadi patokan ukur (@container), BUKAN lebar layar.
+
+           Lebar kartu ini tidak bisa diturunkan dari lebar layar: di 390px
+           ia 315px (satu lajur), di 1280px justru 359px (lajur kanan dari
+           dua tumpukan), dan di antara keduanya — layar 576–991 yang masih
+           satu lajur — ia 500–900px. Aturan bersandar @media akan memberi
+           jawaban yang sama untuk tiga keadaan yang berbeda. */
+        .fyj-rinci .fyj-lanjut-kartu { container-type: inline-size; container-name: lanjut; }
+
+        .fyj-rinci .fyj-lanjut-aksi {
+            display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+        }
+
+        /* Di bawah 22rem: satu kolom.
+
+           Terukur di 390px — kartunya 315px, petaknya 281px, jadi separuh
+           baris menyisakan 98,5px di dalam tombol sementara "Tulis catatan"
+           butuh 110,3. Dua kolom butuh 2 x 148,3 + 8 = 304,6px petak, yaitu
+           kartu selebar 350,6px; 22rem (352px) ambang terdekat di atasnya. */
+        /* Padding mendatar tombolnya DIPANGKAS di dalam kedua petak kisi ini.
+
+           Di kisi, lebar selnya yang menentukan — padding 18px bawaan tidak
+           lagi "jarak supaya tombolnya tidak sempit", melainkan 36px yang
+           dipotong dari tempat tulisannya. Terukur di 1280: sel 152,5px
+           menyisakan 114,6px untuk "Ubah catatan" yang butuh 113,8 — lolos
+           0,8px, yaitu batas yang akan jatuh pada huruf mana pun yang sedikit
+           lebih lebar. Dengan 10px sisanya 130,5px. */
+        .fyj-rinci .fyj-lanjut-aksi > .dsb-tombol,
+        .fyj-rinci .fyj-catat-aksi > .dsb-tombol { padding-left: 10px; padding-right: 10px; }
+
+        /* Di bawah 21rem: satu kolom.
+
+           Dua kolom butuh 2 x (113,8 + 22) + 8 = 279,6px petak, yaitu kartu
+           selebar 325,6px; 21rem (336px) ambang terdekat di atasnya. Di 390px
+           kartunya 315px — di bawah ambang, jadi satu kolom, dan terukur
+           tidak ada satu pun nama yang meluber. */
+        @container lanjut (max-width: 21rem) {
+            .fyj-rinci .fyj-lanjut-aksi { grid-template-columns: minmax(0, 1fr); }
+        }
+        .fyj-rinci .fyj-lanjut-aksi > .dsb-tombol.is-utama { grid-column: 1 / -1; }
+
+        /* Tombol terakhir yang akan tertinggal SENDIRIAN di barisnya ikut
+           melebar penuh. Dua bentuknya dipisah karena CSS tidak bisa
+           menghitung baris sendiri: sesudah satu tombol melebar penuh,
+           ganjil-genapnya tidak lagi menjawab "siapa yang sendirian".
+
+             - ada tombol utama + tepat dua anak  -> yang kedua sendirian
+             - tanpa tombol utama + satu anak     -> ia sendirian
+
+           Susunan anaknya berubah-ubah: tombol utama hilang saat panel catat
+           panggilan terbuka, dan "Tulis catatan" hilang saat panel catatan
+           terbuka. Jadi empat susunan yang mungkin, dan tidak satu pun boleh
+           meninggalkan separuh baris kosong. */
+        .fyj-rinci .fyj-lanjut-aksi:has(> .dsb-tombol.is-utama):has(> :nth-child(2):last-child) > :last-child,
+        .fyj-rinci .fyj-lanjut-aksi:not(:has(> .dsb-tombol.is-utama)):has(> :nth-child(1):last-child) > :last-child {
+            grid-column: 1 / -1;
         }
 
         .fyj-rinci .fyj-catat { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
         .fyj-rinci .fyj-catat textarea.dsb-isian { min-height: 92px; resize: vertical; }
-        .fyj-rinci .fyj-catat-aksi { display: flex; flex-wrap: wrap; gap: 8px; }
+        /* Simpan MELAR, Batal seukuran katanya.
+
+           Deret mengalir meninggalkan 27px kosong di kanan "Batal" (terukur
+           di 1280), dan kisi dua kolom sama lebar tidak bisa dipakai: sel
+           152,5px tidak cukup untuk "Simpan panggilan" yang butuh 166,5.
+           `1fr auto` menjawab keduanya sekaligus — dan kebetulan juga
+           menyatakan mana yang dimaksudkan. */
+        .fyj-rinci .fyj-catat-aksi {
+            display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px;
+        }
 
         /* Catatan telepon digambar sebagai KUTIPAN, bukan paragraf biasa:
            isinya ditulis orang lain pada waktu lain, dan garis di kiri itulah
