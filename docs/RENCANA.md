@@ -9065,3 +9065,121 @@ bergerak; aturannya cuma tidak berlaku. Dijaga.
   hapus, atau "jadikan pendaftaran". Menambahkannya butuh endpoint Orcha yang
   belum ada, dan data peserta datang dari pengunjung: mengubahnya di sini
   berarti menghapus apa yang sungguh ia jawab.
+
+---
+
+## Find Your Journey berhenti jadi daftar baca: prospek jadi pekerjaan (1 Jan 2027)
+
+Putaran sebelumnya menutup dengan kalimat "FYJ tetap MEMBACA saja — menambah
+tindakan butuh endpoint Orcha yang belum ada". Endpointnya sekarang ada, dan
+yang menyuruh membuatnya bukan selera melainkan satu angka: **78 peserta
+terkumpul, nol ditandai sudah dihubungi, karena tidak ada satu pun tempat untuk
+menuliskannya.** Akibatnya tidak bergejala — tak ada galat, tak ada angka yang
+salah — orang yang sama ditelepon berkali-kali oleh staf berbeda sementara yang
+lain tidak pernah ditelepon, dan tidak ada yang bisa membuktikan yang mana.
+
+### Sisi Orcha (komit `2deed43` + susulan)
+
+- Tiga migrasi: kolom tindak lanjut & voucher di `tbl_peserta_fyj`, `voucher_fyj`
+  + `potongan_voucher` di `tbl_pendaftaran_open_trip`, dan perapian nomor WA lama
+  lewat `NomorTelepon::angka()`.
+- `VoucherFyj` (sekali pakai + masa berlaku), `TandaiProspekFyj`,
+  `PaketUntukProspek`, `KirimVoucherFyj` (dibatasi satu surel per alamat per jam —
+  tanpa itu endpoint publiknya jadi relay spam).
+- **Saringan `rencana` yang dulu DIAM.** Dibuktikan dengan memanggil API lokal
+  berisi 78 baris: `?gathering=Tidak` memulangkan 0 baris (jalan),
+  `?rencana=< 3 bulan` memulangkan **78** — sama persis dengan tanpa saringan.
+  Pemilih "Rencana trip" di lemon memang tidak pernah melakukan apa pun.
+- **API pendaftaran menerima `voucher_fyj`.** Ini yang membuat sisanya berguna:
+  mesin vouchernya sudah benar di model sejak awal, tetapi satu-satunya jalan
+  masuk rombongan/private trip/study tour adalah API ini — dan validasi Laravel
+  membuang kunci yang tidak disebut **tanpa satu pun galat**. Kodenya hilang di
+  perjalanan, gejalanya nol.
+- `GET /pendaftaran/perkiraan` ikut menghitung potongannya. Kalau hanya dihitung
+  saat menyimpan, angka yang dibaca admin di layar berbeda dari tagihan yang
+  tersimpan — dan angka itu yang baru saja disebutkannya lewat telepon.
+- `orcha:bersihkan-fyj` mengosongkan IP yang lebih tua dari 90 hari, lewat
+  `->toBase()` supaya `updated_at` tidak ikut bergerak.
+
+### Sisi lemon
+
+Daftar: lima tab (semua · belum dihubungi · gathering · < 3 bulan · jadi
+pesanan), saringan tipe pelancong + rentang tanggal pengisian, kolom tindak
+lanjut, tandai-dihubungi dan catatan langsung dari baris, lima kolom baru di CSV.
+Rinci: kartu **Tindak lanjut**, kartu **Paket yang cocok** (dengan keberangkatan
+terdekat), kartu **Jejak nomor ini** (pesanan lama + pengisian ulang), dan tombol
+**Daftarkan jadi pesanan** yang menitipkan nama/nomor/voucher ke borang
+pendaftaran. Borang pendaftaran: medan `voucher_fyj` sendiri — BUKAN digabung ke
+kode rujukan, karena keduanya bisa dipakai bersamaan dan satu medan untuk dua
+kode berarti salah satunya diam-diam hilang.
+
+### Yang tujuh angka TIDAK lihat, lagi — sembilan cacat, semuanya dari PNG
+
+Keempat tangkapan melaporkan **tujuh angka nol di 390/768/1024/1280/1440** baik
+sebelum maupun sesudah diperbaiki. Semua di bawah ini ketemu dengan membuka
+gambarnya dan dengan probe yang ditulis khusus:
+
+1. **Chip minat menindih kolom sebelahnya 19px.** "Pantai & pulau" 106px di kolom
+   beriisi 60px; `.dsb-chip` bawaan `white-space: nowrap` jadi ia LUBER, bukan
+   membungkus. `tumpangTindih` menangkapnya hanya sesudah probe kolom dipakai —
+   di mata ia terbaca seperti dua kolom yang kebetulan rapat.
+2. **Delapan kolom tidak muat di 1280.** Diukur: minimum isi kedelapannya
+   berjumlah **1083px** di tabel selebar **878px**. Melebarkan satu kolom cuma
+   memindahkan lubangnya. Ditutup dengan empat hal sekaligus: padding mendatar
+   14→10px (64px), lencana & chip boleh membungkus, dua lencana terpanjang
+   dipendekkan ("Pesanan OT-…" → kodenya saja, "Sudah dihubungi" → "Dihubungi"),
+   dan **kolom Instansi dihapus** — jadi baris kedua di kolom Peserta.
+3. **Penggalan di TENGAH kata.** "Dinas Pariwisat/a Kabupate/n Banyuwangi",
+   "Nusantar/a Yogyakar/ta", "sekitarny/a". Probe barunya membandingkan lebar tiap
+   KATA (lewat `Range`, jadi fontnya persis) dengan ruang induknya. Sekarang nol
+   di kelima lebar.
+4. **Judul kolom meluber.** `.dsb-tabel th` nowrap + overflow visible: "Destinasi"
+   70px di kolom 54px tergambar bersambung jadi "Tipe & minatDestinasi" di 768.
+5. **Surel peserta tidak pernah terlihat di ≥1200px.** `.dsb-tabel-samar` berarti
+   "salinan kolom yang hilang di layar sempit" — gaya bersamanya
+   `display:none` di ≥1200 DAN di <768, jadi ia cuma ada di pita tengah. Benar
+   untuk salinan, salah untuk surel yang tidak punya kolom di mana pun. Diganti
+   `.fyj-sub`. (Cacat LAMA, baru ketahuan sekarang.)
+6. **Tabel 331px di dalam kartu 313px pada ponsel.** `flex: 1 1 100%` membuat
+   sumbangan lebar-maksimum sel = 100% wadahnya, yang saat lebarnya sedang
+   dihitung belum punya nilai — jadi tabelnya tumbuh. 18px kanan tiap kartu cuma
+   bisa dicapai dengan menggulir. Tujuh angka diam: gulirnya DI DALAM
+   `.dsb-tabel-bungkus`, satu-satunya tempat yang memang dibolehkan.
+7. **`open_trip` dan `private_trip` tercetak apa adanya** di kartu paket — nama
+   kolom basis data, di layar yang dibaca sambil menelepon pelanggan.
+8. **Kaki kartu paket pecah tiga kolom.** `<b>` di tengah kalimat jadi item flex
+   sendiri karena kalimatnya tidak dibungkus `<span>`.
+9. **"sisa 0 kursi" berwarna sama dengan yang masih bisa dijual.** Staf
+   menyebutkan tanggalnya ke pelanggan, lalu tahu rombongannya penuh sesudah
+   menjanjikannya.
+
+### Jebakan baru yang layak diingat
+
+- **`.dsb-tabel-samar` BUKAN "teks kecil abu-abu".** Ia punya arti: salinan kolom
+  yang menghilang. Memakainya untuk keterangan yang tidak punya kolom berarti
+  keterangan itu lenyap di dua dari tiga pita lebar, tanpa gejala.
+- **`flex: 1 1 100%` ≠ `flex: 1 1 auto; width: 100%`.** Terlihat sama, dan yang
+  pertama ikut menentukan lebar wadahnya.
+- **`Livewire::test($k, ['fyj' => …])` tidak menyetel properti `#[Url]`.** Ia
+  parameter mount, dan tidak adanya parameter itu bukan galat — ujinya merah
+  dengan pesan yang menyalahkan pengisiannya, bukan alamatnya.
+  Yang benar `Livewire::withQueryParams([...])`.
+- **Berkas rangkap " 2.php" muncul LAGI di Orcha** (dua perintah Console, tiga
+  migrasi). `.gitignore` menyembunyikannya dari `git status`, dan `php artisan
+  test` mati dengan "Duplicate column name". Dipindah ke scratchpad, bukan
+  dihapus.
+
+### Yang SENGAJA tidak dikerjakan
+
+- **Panel catatan yang TERBUKA belum pernah diukur.** Membukanya butuh
+  interaksi, sementara tangkapan pratinjau lahir dari satu GET. Bentuknya
+  sederhana (textarea + dua tombol dalam kolom flex), tapi itu dugaan, bukan
+  ukuran.
+- **Nominal potongan voucher masih Rp 0** (`ORCHA_VOUCHER_FYJ_POTONGAN`).
+  Disengaja: berapa rupiahnya keputusan pemilik. Layar daftar memasang pita
+  kuning selama nominalnya nol, dan borang pendaftaran membedakan "kodenya sah
+  tapi potongannya belum disetel" dari "kodenya tidak berlaku".
+- **Nit pil rute kembar** (singgahan terakhir = wilayah tujuan) masih ada.
+- **Voucher tidak dicocokkan dengan nomor WhatsApp.** Ia voucher pembawa: kodenya
+  difoto di booth lalu sering dipakai oleh yang mendaftarkan rombongan, bukan
+  oleh yang mengisi kuisnya. Yang menjaganya sekali pakai + masa berlaku.

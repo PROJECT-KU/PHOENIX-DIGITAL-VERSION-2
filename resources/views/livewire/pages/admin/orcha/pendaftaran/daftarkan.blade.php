@@ -1415,6 +1415,24 @@ Daftarkan Rombongan || lemon
             color: #065f46;
             font-weight: 600;
         }
+        /* Kuning "sah tapi belum berbuat apa-apa" — dipakai voucher yang
+           kodenya benar sementara nominal potongannya belum disetel.
+
+           Bukan hijau: hijau terbaca "potongannya sudah masuk", dan itulah
+           kalimat yang dibacakan admin lewat telepon. Bukan merah juga:
+           kodenya memang sah dan memang akan tercatat di pesanan.
+
+           Tintanya #92400e di atas #fffbeb, bukan #d97706: terukur, #d97706
+           di atas latar itu cuma 3,07:1 sementara #92400e mencapai 6,84:1 —
+           dan ini keterangan yang harus dibaca SEBELUM seseorang menjanjikan
+           potongan kepada pelanggan. */
+        .dsb-label-ket.dk-ket.is-awas {
+            background: #fffbeb;
+            color: #92400e;
+            font-weight: 600;
+        }
+        .dk-ket.is-awas > i.bi { color: #d97706; }
+
         .dsb-label-ket.dk-ket.is-aksi {
             background: color-mix(in srgb, var(--dsb-utama) 9%, transparent);
             color: var(--dsb-utama);
@@ -1573,6 +1591,39 @@ Daftarkan Rombongan || lemon
                                     {{ $dariAntreanNama }}. Periksa dulu jumlah pesertanya dan
                                     tanggalnya sebelum menyimpan; keduanya bisa berubah sejak ia
                                     masuk antrean.
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        @endif
+
+        {{-- Isian yang datang dari Find Your Journey.
+
+             Disebut dengan alasan yang sama dengan pita antrean di atas, dan
+             satu alasan tambahan yang khusus di sini: yang dibawa jalur ini
+             bukan paket dan tanggal, melainkan VOUCHER. Admin yang tidak
+             diberitahu akan mengetik ulang kode vouchernya dari ingatan — dan
+             kode yang salah satu huruf tidak ditolak dengan galat merah,
+             melainkan diam-diam dibuang Orcha beserta potongannya. --}}
+        @if ($dariFyjNama !== '' && ! $hasil)
+            <div class="dsb-bagian">
+                <div class="dsb-rak">
+                    <div class="dsb-kartu k-12 dk-kartu">
+                        <div class="dsb-kartu-isi">
+                            <div class="ob-ket" style="width: 100%;">
+                                <i class="bi bi-compass"></i>
+                                <span>
+                                    Isian ini diambil dari <strong>Find Your Journey</strong> —
+                                    {{ $dariFyjNama }}.
+                                    @if ($voucherFyj !== '')
+                                        Voucher <strong>{{ $voucherFyj }}</strong> ikut terisi di bawah;
+                                        potongannya baru dihitung Orcha saat disimpan.
+                                    @else
+                                        Vouchernya TIDAK ikut terisi — sudah dipakai atau sudah hangus.
+                                        Periksa di layar peserta kalau pelanggan menanyakannya.
+                                    @endif
                                 </span>
                             </div>
                         </div>
@@ -3915,6 +3966,62 @@ Daftarkan Rombongan || lemon
                             @endif
 
                             @error('kodeRujukan')
+                                <div class="dsb-galat">{{ $message }}</div>
+                            @enderror
+                        </div>
+
+                        {{-- Voucher Find Your Journey.
+
+                             Medan SENDIRI, bukan digabung ke kode rujukan, walaupun
+                             keduanya "kode yang memotong harga". Keduanya bisa dipakai
+                             BERSAMAAN — mitra yang membawa rombongan dari pameran
+                             membawa keduanya — dan satu medan untuk dua kode berarti
+                             salah satunya diam-diam hilang.
+
+                             Hurufnya dibesarkan di layar seperti kode rujukan: kodenya
+                             dibacakan lewat telepon, dan 'orcha-k7qm' yang diketik kecil
+                             terbaca berbeda dari yang difoto peserta. --}}
+                        <div class="col-12 col-lg-6" data-isian="voucherFyj">
+                            <label class="dsb-label" for="dk-voucher-fyj">Voucher Find Your Journey</label>
+                            <input type="text" id="dk-voucher-fyj" wire:model.blur="voucherFyj" maxlength="24"
+                                value="{{ $voucherFyj }}" style="text-transform: uppercase"
+                                class="dsb-isian @error('voucherFyj') is-galat @enderror"
+                                placeholder="ORCHA-K7QM">
+
+                            @php $voucherSah = $perkiraan['voucher_sah'] ?? null; @endphp
+
+                            @if ($voucherFyj !== '' && $voucherSah === true && (int) ($perkiraan['voucher_potongan'] ?? 0) > 0)
+                                <div class="dsb-label-ket dk-ket is-bagus">
+                                    <i class="bi bi-check-circle-fill"></i>
+                                    <span>
+                                        Voucher milik <strong>{{ $perkiraan['voucher_nama'] }}</strong>.
+                                        Pelanggan dapat potongan
+                                        Rp {{ number_format((int) ($perkiraan['voucher_potongan'] ?? 0), 0, ',', '.') }}.
+                                    </span>
+                                </div>
+                            @elseif ($voucherFyj !== '' && $voucherSah === true)
+                                {{-- Sah, tapi potongannya NOL. Keadaan yang nyata, bukan
+                                     galat: nominalnya sengaja dimulai dari nol sampai
+                                     pemilik menetapkannya. Dibiarkan terbaca sebagai
+                                     "berhasil", admin menyebutkan potongan yang tidak
+                                     pernah dipotong. --}}
+                                <div class="dsb-label-ket dk-ket is-awas">
+                                    <i class="bi bi-exclamation-circle-fill"></i>
+                                    <span>
+                                        Kodenya sah dan akan tercatat, tapi nominal potongannya
+                                        <strong>belum disetel</strong> — jadi tagihannya tidak berkurang.
+                                        Jangan menjanjikan potongan sebelum nominalnya diisi.
+                                    </span>
+                                </div>
+                            @elseif ($voucherFyj !== '' && ! empty($perkiraan['voucher_sebab']))
+                                {{-- Sebabnya DISEBUT, sama seperti kode rujukan. Kode yang
+                                     ditolak tanpa keterangan membuat admin mengetiknya ulang
+                                     tiga kali lalu menyerah — dan yang menyerah di sini
+                                     adalah potongan yang sudah dijanjikan di booth. --}}
+                                <div class="dsb-galat">{{ $perkiraan['voucher_sebab'] }}</div>
+                            @endif
+
+                            @error('voucherFyj')
                                 <div class="dsb-galat">{{ $message }}</div>
                             @enderror
                         </div>

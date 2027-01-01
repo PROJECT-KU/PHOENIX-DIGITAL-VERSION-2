@@ -20,13 +20,80 @@ class OrchaFyjList extends Component
     use MemanggilOrcha;
 
     /**
+     * EMPAT tipe pelancong yang bisa dihasilkan kuisnya.
+     *
+     * Disalin apa adanya dari halaman kuisnya —
+     * orcha-journey-web/public/find-your-journey/index.html, objek persona:
+     * E = The Explorer, F = The Taste Hunter, K = The Memory Keeper,
+     * T = The Team Captain. Empat huruf itu pula yang tersimpan di kolom
+     * `jawaban`.
+     *
+     * DITULIS DI SINI, bukan dirakit dari daftar yang sedang tampil: saringan
+     * yang pilihannya diambil dari halaman yang sedang dilihat akan
+     * kehilangan tipe yang kebetulan tidak ada di sepuluh baris itu — dan
+     * yang hilang justru tipe yang paling jarang, yang paling berguna dicari.
+     *
+     * Nama yang DIKARANG di sini berbahaya dan sudah hampir lolos sekali:
+     * "The Dreamer" dan "The Culture Seeker" sempat masuk daftar ini karena
+     * terdengar masuk akal. Keduanya tidak pernah ada, dan pemilihnya akan
+     * menyaring daftarnya jadi kosong — yang terbaca sebagai "tidak ada
+     * pesertanya", bukan sebagai "pilihannya salah".
+     */
+    public const TIPE_PELANCONG = [
+        'The Explorer',
+        'The Taste Hunter',
+        'The Memory Keeper',
+        'The Team Captain',
+    ];
+
+    /**
      * Saringan rencana trip, terpisah dari $filterStatus yang sudah dipakai
      * saringan gathering.
      */
     #[\Livewire\Attributes\Url(as: 'rencana', except: '')]
     public string $filterRencana = '';
 
+    /** Tipe pelancong — saringannya sudah lama ada di API, tidak pernah dipakai layar. */
+    #[\Livewire\Attributes\Url(as: 'tipe', except: '')]
+    public string $filterTipe = '';
+
+    /*
+     | Rentang tanggal = SATU PAMERAN.
+     |
+     | Itulah satuan kerjanya: satu booth, satu daftar untuk ditelepon. Tanpa
+     | ini ketiga angka ringkasan menghitung sepanjang masa, dan sesudah
+     | pameran kedua ia berhenti berarti apa pun tentang salah satunya.
+     */
+    #[\Livewire\Attributes\Url(as: 'dari', except: '')]
+    public string $dari = '';
+
+    #[\Livewire\Attributes\Url(as: 'sampai', except: '')]
+    public string $sampai = '';
+
+    /** Hanya yang belum ditelepon siapa pun. */
+    #[\Livewire\Attributes\Url(as: 'belum', except: false)]
+    public bool $belumSaja = false;
+
+    /** Hanya yang akhirnya memesan. */
+    #[\Livewire\Attributes\Url(as: 'pesanan', except: false)]
+    public bool $pesananSaja = false;
+
     public function updatedFilterRencana(): void
+    {
+        $this->halaman = 1;
+    }
+
+    public function updatedFilterTipe(): void
+    {
+        $this->halaman = 1;
+    }
+
+    public function updatedDari(): void
+    {
+        $this->halaman = 1;
+    }
+
+    public function updatedSampai(): void
     {
         $this->halaman = 1;
     }
@@ -45,13 +112,31 @@ class OrchaFyjList extends Component
         $this->cari = '';
         $this->filterStatus = '';
         $this->filterRencana = '';
+        $this->filterTipe = '';
+        $this->dari = '';
+        $this->sampai = '';
+        $this->belumSaja = false;
+        $this->pesananSaja = false;
         $this->halaman = 1;
     }
 
-    /** Tombol bersihkan harus muncul juga saat HANYA rencana yang tersaring. */
+    /**
+     * Tombol bersihkan muncul kalau SATU saja dari tujuh saringannya hidup.
+     *
+     * Versi trait hanya tahu dua. Yang rugi kalau salah satu terlewat:
+     * "bersihkan saringan" ditekan, daftarnya tetap terpotong, dan tidak ada
+     * apa pun di layar yang memberi tahu mengapa.
+     */
     public function adaSaringan(): bool
     {
-        return $this->cari !== '' || $this->filterStatus !== '' || $this->filterRencana !== '';
+        return $this->cari !== ''
+            || $this->filterStatus !== ''
+            || $this->filterRencana !== ''
+            || $this->filterTipe !== ''
+            || $this->dari !== ''
+            || $this->sampai !== ''
+            || $this->belumSaja
+            || $this->pesananSaja;
     }
 
     /**
@@ -71,33 +156,152 @@ class OrchaFyjList extends Component
      */
     public function tabAktif(): string
     {
-        if ($this->filterStatus === '' && $this->filterRencana === '') {
-            return 'semua';
-        }
+        $keadaan = [$this->filterStatus, $this->filterRencana, $this->belumSaja, $this->pesananSaja];
 
-        if ($this->filterStatus === 'Ya, sedang direncanakan' && $this->filterRencana === '') {
-            return 'gathering';
-        }
+        /*
+         | Rentang tanggal SENGAJA tidak ikut dihitung di sini.
+         |
+         | Ia sumbu yang berbeda: tab menjawab "irisan mana", tanggal menjawab
+         | "pameran mana". "Peserta pameran 12–14 Des yang belum ditelepon"
+         | adalah pekerjaan sehari-hari, dan mematikan tabnya begitu
+         | tanggalnya diisi berarti bentuk pemakaian yang paling sering justru
+         | tidak pernah punya tab yang menyala.
+         */
+        return match (true) {
+            $keadaan === ['', '', false, false] => 'semua',
+            $keadaan === ['', '', true, false] => 'belum',
+            $keadaan === ['Ya, sedang direncanakan', '', false, false] => 'gathering',
+            $keadaan === ['', '< 3 bulan', false, false] => 'dekat',
+            $keadaan === ['', '', false, true] => 'pesanan',
 
-        if ($this->filterRencana === '< 3 bulan' && $this->filterStatus === '') {
-            return 'dekat';
-        }
-
-        // Saringan lain sedang dipakai: TIDAK ada tab yang menyala. Menyalakan
-        // "Semua" di sini akan menyebut daftar yang terpotong sebagai daftar
-        // yang utuh.
-        return '';
+            // Gabungan lain sedang dipakai: TIDAK ada tab yang menyala.
+            // Menyalakan "Semua" di sini akan menyebut daftar yang terpotong
+            // sebagai daftar yang utuh.
+            default => '',
+        };
     }
 
     public function setTab(string $kunci): void
     {
-        [$this->filterStatus, $this->filterRencana] = match ($kunci) {
-            'gathering' => ['Ya, sedang direncanakan', ''],
-            'dekat' => ['', '< 3 bulan'],
-            default => ['', ''],
+        [$this->filterStatus, $this->filterRencana, $this->belumSaja, $this->pesananSaja] = match ($kunci) {
+            'belum' => ['', '', true, false],
+            'gathering' => ['Ya, sedang direncanakan', '', false, false],
+            'dekat' => ['', '< 3 bulan', false, false],
+            'pesanan' => ['', '', false, true],
+            default => ['', '', false, false],
         };
 
+        // Tipe dan rentang tanggal TIDAK direset: keduanya sumbu lain, dan
+        // menghapusnya saat tab ditekan berarti orang kehilangan pamerannya
+        // tiap kali berpindah irisan.
         $this->halaman = 1;
+    }
+
+    /**
+     * Menandai peserta sudah ditelepon — atau membatalkannya.
+     *
+     * Nama penelepon TIDAK dikirim dari sini: Orcha mengambilnya dari kepala
+     * X-Orcha-Admin yang sudah disertakan di setiap permintaan berkunci. Nama
+     * yang dikirim badan permintaan adalah nama yang bisa dikarang.
+     */
+    public function tandaiDihubungi(string $voucher, bool $nyala = true): void
+    {
+        $this->kirimPerubahan(
+            "/find-your-journey/peserta/{$voucher}/dihubungi",
+            ['nyala' => $nyala],
+            $nyala ? 'Ditandai sudah dihubungi.' : 'Tanda dihubungi dilepas.',
+            'post',
+        );
+    }
+
+    /** Voucher baris yang catatannya sedang dibuka; null = tidak ada. */
+    public ?string $catatVoucher = null;
+
+    public string $catatTeks = '';
+
+    public function bukaCatatan(string $voucher, ?string $teks = null): void
+    {
+        $this->catatVoucher = $voucher;
+        $this->catatTeks = (string) $teks;
+        $this->resetValidation();
+    }
+
+    public function tutupCatatan(): void
+    {
+        $this->catatVoucher = null;
+        $this->catatTeks = '';
+    }
+
+    public function simpanCatatan(): void
+    {
+        if ($this->catatVoucher === null) {
+            return;
+        }
+
+        $this->validate(['catatTeks' => 'nullable|string|max:2000']);
+
+        /*
+         | Teksnya DISALIN sebelum panelnya ditutup.
+         |
+         | Cacat yang sama pernah lolos di Daftar Tunggu dan baru tertangkap
+         | uji: tutupCatatan() mengosongkan $catatTeks, jadi membaca properti
+         | itu sesudahnya mengirimkan catatan KOSONG — tiap penyimpanan
+         | menghapus catatan yang baru saja diketik, tanpa satu pun galat.
+         */
+        $voucher = $this->catatVoucher;
+        $teks = $this->catatTeks;
+
+        $this->tutupCatatan();
+
+        $this->kirimPerubahan(
+            "/find-your-journey/peserta/{$voucher}/catatan",
+            ['catatan' => $teks],
+            'Catatan tersimpan.',
+        );
+    }
+
+    /**
+     * Menyerahkan prospek ini ke borang pendaftaran, isian sudah terisi.
+     *
+     * Pola yang sama dengan Daftar Tunggu, dan dengan alasan yang sama: yang
+     * mengetik ulang nama dan nomor di depan pelanggan yang menunggu akan
+     * salah ketik, dan nomor yang salah ketik berarti pesanan yang tidak bisa
+     * dihubungi lagi.
+     *
+     * Vouchernya ikut dititipkan — inilah satu-satunya saat kodenya diketahui
+     * tanpa perlu ditanyakan kepada orangnya.
+     */
+    public function daftarkanOrang(string $voucher)
+    {
+        $hasil = $this->muat('/find-your-journey/peserta/'.$voucher);
+        $baris = $hasil['data'] ?? [];
+
+        if (! isset($baris['voucher'])) {
+            $this->dispatch('toast-error', message: 'Pesertanya sudah tidak ada.');
+
+            return null;
+        }
+
+        cache()->put(self::kunciSerahTerima($voucher), [
+            'nama' => $baris['nama'] ?? '',
+            'whatsapp' => $baris['wa'] ?? '',
+            'email' => $baris['email'] ?? '',
+            // Vouchernya hanya dititipkan kalau MASIH BISA dipakai: mengisi
+            // borang dengan kode yang sudah hangus berarti potongan yang
+            // sudah terlihat di layar lalu hilang saat disimpan.
+            'voucher_fyj' => ($baris['voucher_berlaku'] ?? false) ? $baris['voucher'] : '',
+        ], now()->addMinutes(15));
+
+        return $this->redirect(
+            route('admin.orcha.pendaftaran.daftarkan', ['fyj' => $voucher]),
+            navigate: true,
+        );
+    }
+
+    /** Kunci titipan per admin: dua admin di satu kantor tidak saling menimpa. */
+    public static function kunciSerahTerima(string $voucher): string
+    {
+        return 'orcha.fyj-serah-terima.'.(auth()->id() ?? 'tamu').'.'.$voucher;
     }
 
     /**
@@ -150,6 +354,18 @@ class OrchaFyjList extends Component
             'Rencana trip' => fn ($r) => $r['rencana'] ?? '',
             'Gathering kantor' => fn ($r) => $r['gathering'] ?? '',
             'Voucher' => fn ($r) => $r['voucher'] ?? '',
+
+            /*
+             | Tindak lanjut ikut terbawa. Berkas ini dipakai membagi daftar
+             | telepon ke beberapa orang; tanpa kolom "sudah dihubungi"
+             | pembagiannya dimulai dari nol tiap kali, dan orang yang sama
+             | ditelepon tiga kali oleh tiga staf.
+             */
+            'Sudah dihubungi' => fn ($r) => $this->waktu($r['dihubungi_pada'] ?? null),
+            'Dihubungi oleh' => fn ($r) => $r['dihubungi_oleh'] ?? '',
+            'Catatan' => fn ($r) => $r['catatan'] ?? '',
+            'Voucher dipakai' => fn ($r) => $this->waktu($r['voucher_dipakai_pada'] ?? null),
+            'Jadi pesanan' => fn ($r) => $r['pesanan_kode'] ?? '',
         ];
 
         $nama = 'peserta-find-your-journey-'.now()->format('Ymd-Hi').'.csv';
@@ -186,13 +402,28 @@ class OrchaFyjList extends Component
         $semua = [];
 
         for ($halaman = 1; $halaman <= 50; $halaman++) {
-            $hasil = $this->muat('/find-your-journey/peserta', array_filter([
-                'cari' => $this->cari,
-                'gathering' => $this->filterStatus,
-                'rencana' => $this->filterRencana,
-                'page' => $halaman,
-                'per_halaman' => 200,
-            ], fn ($n) => $n !== '' && $n !== null));
+            /*
+             | Saringan yang SAMA dengan yang sedang tampil di layar.
+             |
+             | Dulu dirakit sendiri di sini, dan daftarnya sudah bercabang:
+             | saringan tipe dan rentang tanggal yang baru ditambahkan tidak
+             | ikut, jadi berkas yang terunduh memuat peserta dari pameran
+             | lain daripada yang sedang dilihat orang yang menekan tombolnya.
+             */
+            /*
+             | array_merge, BUKAN operator `+`.
+             |
+             | saringan() SUDAH memuat 'page' dan 'per_halaman' milik layar.
+             | Operator `+` mempertahankan sisi KIRI, jadi keduanya tidak
+             | akan pernah tertimpa: unduhannya berhenti di halaman yang
+             | sedang dilihat dengan sepuluh baris per halaman — persis cacat
+             | "mengunduh halaman ini saja" yang justru dihindari metode ini.
+             | Tidak ada galat; berkasnya cuma pendek.
+             */
+            $hasil = $this->muat('/find-your-journey/peserta', array_merge(
+                $this->saringan(),
+                ['page' => $halaman, 'per_halaman' => 200],
+            ));
 
             // Orcha tidak terjangkau: $this->galat sudah terisi oleh muat().
             if ($this->galat !== '') {
@@ -222,11 +453,24 @@ class OrchaFyjList extends Component
         }
     }
 
-    public function render()
+    /**
+     * Saringan yang dikirim ke Orcha — SATU tempat.
+     *
+     * Dipakai render() maupun unduhCsv(). Dua salinan akan bercabang, dan
+     * bercabangnya tidak menimbulkan galat apa pun: berkas CSV-nya terunduh
+     * dengan isi yang berbeda dari daftar yang sedang dilihat orang yang
+     * menekan tombolnya, dan daftar itulah yang dikiranya ia bawa.
+     *
+     * @return array<string, mixed>
+     */
+    private function saringan(): array
     {
         $parameter = $this->parameterDaftar([
             'gathering' => $this->filterStatus,
             'rencana' => $this->filterRencana,
+            'tipe' => $this->filterTipe,
+            'dari' => $this->dari,
+            'sampai' => $this->sampai,
         ]);
 
         // Halaman ini menyaring per gathering, bukan status. Dikirim apa
@@ -234,11 +478,27 @@ class OrchaFyjList extends Component
         // dan menyesatkan siapa pun yang membaca lalu lintasnya.
         unset($parameter['status']);
 
+        if ($this->belumSaja) {
+            $parameter['belum_dihubungi'] = 1;
+        }
+
+        if ($this->pesananSaja) {
+            $parameter['jadi_pesanan'] = 1;
+        }
+
+        return $parameter;
+    }
+
+    public function render()
+    {
+        $parameter = $this->saringan();
+
         $hasil = $this->muat('/find-your-journey/peserta', $parameter);
 
         return view('livewire.pages.admin.orcha.find-your-journey.index', [
             'daftar' => $hasil['data'] ?? [],
             'meta' => $hasil['meta'] ?? [],
+            'tipePilihan' => self::TIPE_PELANCONG,
         ])->layout('livewire.layout.templateindex');
     }
 }

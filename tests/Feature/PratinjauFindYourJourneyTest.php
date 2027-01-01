@@ -6,7 +6,7 @@
  | biasa tidak menyentuhnya.
  |
  |   PRATINJAU=1 php artisan test tests/Feature/PratinjauFindYourJourneyTest.php
- |   tests/browser/ukur-pratinjau.sh fyj fyj-sepi fyj-rinci
+ |   tests/browser/ukur-pratinjau.sh fyj fyj-sepi fyj-rinci fyj-rinci-sepi
  |
  | Kenapa baru sekarang: kedua layar ini sudah dipindah ke bahasa rupa dsb-*
  | berbulan lalu, tapi TIDAK PERNAH diukur di peramban — tidak ada berkas
@@ -14,7 +14,7 @@
  | layar ini selama ini dinilai mata, dan di repo ini mata sudah beberapa kali
  | melewatkan tombol terpotong, kolom terjepit, dan teks yang melipat.
  |
- | TIGA tangkapan:
+ | EMPAT tangkapan:
  |
  |   fyj        — empat peserta yang keadaannya sengaja BERBEDA-BEDA: lengkap,
  |                tanpa instansi, nama & instansi panjang dengan banyak chip
@@ -23,7 +23,11 @@
  |                itulah yang menentukan tinggi barisnya.
  |   fyj-sepi   — belum ada yang mengisi; keadaan kosongnya berbeda sendiri,
  |                dan di layar ini kaki paginasi sengaja tidak digambar.
- |   fyj-rinci  — satu peserta beserta jawaban kuisnya.
+ |   fyj-rinci  — satu peserta beserta jawaban kuisnya, SUDAH ditindaklanjuti:
+ |                ada catatan telepon, ada paket yang cocok (termasuk satu yang
+ |                tanggalnya belum dibuka), dan ada jejak pesanan lamanya.
+ |   fyj-rinci-sepi — peserta yang belum disentuh siapa pun. Cabang kosong tiap
+ |                kartu barunya BERBEDA bentuk, bukan sekadar lebih pendek.
  |
  | Alamat aset ditulis ulang DI SINI, ke porta server: @vite dan Livewire
  | menulis URL absolut dari APP_URL (http://localhost, tanpa porta), dan tanpa
@@ -96,7 +100,77 @@ function pfjPeserta(array $ganti = []): array
         'alternatif' => ['Kepulauan Derawan', 'Wakatobi'],
         'diisi_pada' => now()->subDays(3)->setTime(9, 14)->toIso8601String(),
         'dibuat_pada' => now()->subDays(3)->setTime(9, 14)->toIso8601String(),
+
+        /*
+         | Kunci tindak lanjut & voucher IKUT di bawaan, semuanya kosong.
+         |
+         | Bukan kelengkapan sopan santun: lemon membaca tiap kunci Orcha
+         | dengan ?? persis supaya kunci yang tidak terkirim tidak merobohkan
+         | halaman, dan bawaan yang memuat semuanya membuat tangkapan ini
+         | menguji jalur "sudah terkirim" — sementara baris yang menimpanya
+         | dengan nilai yang mengujinya satu per satu.
+         */
+        'dihubungi_pada' => null,
+        'dihubungi_oleh' => null,
+        'catatan' => null,
+        'voucher_dipakai_pada' => null,
+        'voucher_kode_pendaftaran' => null,
+        'voucher_berlaku' => true,
+        'voucher_sebab' => null,
+        'pesanan_pada' => null,
+        'pesanan_kode' => null,
     ], $ganti);
+}
+
+/**
+ * Isian tambahan layar rinci: paket yang cocok, jejak nomor, tindak lanjut.
+ *
+ * Dipisah dari pfjPeserta() karena ketiganya HANYA dikirim Orcha di jalur
+ * satu peserta — memasukkannya ke bawaan membuat tangkapan daftar memuat
+ * kunci yang di dunia nyata tidak pernah sampai ke sana, dan tangkapan yang
+ * lebih murah hati daripada kenyataan menyembunyikan tepat cacat yang dicari.
+ */
+function pfjRinciTambahan(): array
+{
+    return [
+        'dihubungi_pada' => now()->subHours(6)->toIso8601String(),
+        'dihubungi_oleh' => 'Rina Puspitasari',
+        'catatan' => "Sudah ditelepon, berminat ke Labuan Bajo bulan depan.\nMinta dikirimi itinerary lewat WhatsApp, anggarannya sekitar Rp 4,5 juta per orang untuk 6 orang dari kantornya.",
+
+        'paket_cocok' => [
+            [
+                'uuid' => 'uuid-1', 'nama' => 'Open Trip Labuan Bajo 3H2M Kapal Phinisi',
+                'kategori' => 'open_trip', 'durasi' => '3 Hari 2 Malam', 'harga' => 4250000,
+                'foto' => null, 'cocok' => ['Pulau Padar', 'Taman Nasional Komodo'],
+                'berangkat' => ['tanggal' => now()->addDays(21)->toDateString(), 'sisa_kursi' => 6],
+            ],
+            [
+                'uuid' => 'uuid-2', 'nama' => 'Private Trip Komodo',
+                'kategori' => 'private_trip', 'durasi' => '4 Hari 3 Malam', 'harga' => 7800000,
+                'foto' => null, 'cocok' => ['Pulau Padar'],
+                // Tayang tapi tanggalnya belum dibuka: bentuk yang WAJIB
+                // tergambar, karena kalimatnya berbeda dan warnanya berbeda.
+                'berangkat' => null,
+            ],
+            [
+                'uuid' => 'uuid-3', 'nama' => 'Open Trip Sumba Timur & Bukit Warinding Hemat',
+                'kategori' => 'open_trip', 'durasi' => '3 Hari 2 Malam', 'harga' => 3150000,
+                'foto' => null, 'cocok' => ['Sumba'],
+                'berangkat' => ['tanggal' => now()->addDays(40)->toDateString(), 'sisa_kursi' => 0],
+            ],
+        ],
+
+        'pengisian_lain' => [
+            ['voucher' => 'ORCHA-5JJ18Z', 'tipe' => 'The Team Captain',
+                'wilayah' => 'Bromo & Malang', 'diisi_pada' => now()->subMonths(7)->toIso8601String()],
+        ],
+
+        'pesanan' => [
+            ['kode' => 'OT-2508-PP31AB', 'paket' => 'Open Trip Bromo Midnight 2H1M',
+                'berangkat' => now()->subMonths(5)->toDateString(), 'status' => 'selesai',
+                'dibuat_pada' => now()->subMonths(6)->toIso8601String()],
+        ],
+    ];
 }
 
 function pfjPalsukan(array $baris, array $meta = []): void
@@ -116,6 +190,11 @@ function pfjPalsukan(array $baris, array $meta = []): void
                 'total_peserta' => 142,
                 'prospek_gathering' => 27,
                 'trip_dekat' => 38,
+                'belum_dihubungi' => 94,
+                'jadi_pesanan' => 11,
+                'voucher_dipakai' => 9,
+                'voucher_potongan' => 150000,
+                'voucher_aktif' => true,
             ], $meta),
         ]),
     ]);
@@ -146,10 +225,17 @@ test('tulis pratinjau daftar peserta dengan empat keadaan berbeda', function () 
             'minat_teks' => '',
             'rencana' => null,
             'gathering' => 'Tidak',
-            'tipe' => 'The Dreamer',
+            'tipe' => 'The Taste Hunter',
             'wilayah' => '',
             'tempat' => '',
             'diisi_pada' => now()->subDay()->setTime(20, 3)->toIso8601String(),
+
+            // Sudah ditelepon, dan catatannya PANJANG: sel catatan yang
+            // memanjang mendorong lebar tabel kalau tidak dipotong, dan
+            // itulah satu-satunya sel yang panjangnya diketik orang.
+            'dihubungi_pada' => now()->subHours(5)->toIso8601String(),
+            'dihubungi_oleh' => 'Rina Puspitasari',
+            'catatan' => 'Minta ditelepon lagi lewat tanggal 10, anggarannya sekitar Rp 2 juta per orang untuk 4 orang, maunya yang tidak menginap di kapal.',
         ]),
 
         // Nama DAN instansi panjang, lima chip minat: baris paling tinggi, dan
@@ -167,10 +253,23 @@ test('tulis pratinjau daftar peserta dengan empat keadaan berbeda', function () 
             'minat_teks' => 'Pantai & pulau, Gunung, Budaya, Kuliner, Satwa liar',
             'rencana' => '3–6 bulan',
             'gathering' => 'Mungkin',
-            'tipe' => 'The Culture Seeker',
+            'tipe' => 'The Memory Keeper',
             'wilayah' => 'Nusa Tenggara Timur & sekitarnya',
             'tempat' => 'Taman Nasional Komodo',
             'diisi_pada' => now()->subDays(9)->setTime(11, 47)->toIso8601String(),
+
+            // Sudah jadi pesanan DAN vouchernya terpakai: baris dengan paling
+            // banyak lencana sekaligus, dan satu-satunya yang menguji apakah
+            // tiga lencana di satu sel melipat atau mendorong lebar kolomnya.
+            'dihubungi_pada' => now()->subDays(7)->toIso8601String(),
+            'dihubungi_oleh' => 'Agus Setiawan',
+            'catatan' => 'Sudah fix 32 orang.',
+            'voucher_dipakai_pada' => now()->subDays(6)->toIso8601String(),
+            'voucher_kode_pendaftaran' => 'OT-2601-K7QM9P',
+            'voucher_berlaku' => false,
+            'voucher_sebab' => 'Sudah dipakai di OT-2601-K7QM9P',
+            'pesanan_pada' => now()->subDays(6)->toIso8601String(),
+            'pesanan_kode' => 'OT-2601-K7QM9P',
         ]),
 
         // Peserta lama: mengisi sebelum kuis punya pertanyaan destinasi, dan
@@ -192,6 +291,11 @@ test('tulis pratinjau daftar peserta dengan empat keadaan berbeda', function () 
             'tempat' => '',
             'diisi_pada' => null,
             'dibuat_pada' => null,
+
+            // Vouchernya HANGUS tanpa pernah dipakai — kalimat sebabnya
+            // berbeda dari yang sudah dipakai, dan panjangnya berbeda pula.
+            'voucher_berlaku' => false,
+            'voucher_sebab' => 'Sudah kedaluwarsa',
         ]),
     ]);
 
@@ -216,7 +320,15 @@ test('tulis pratinjau daftar peserta yang masih kosong', function () {
     }
 
     pfjPalsukan([], ['total' => 0, 'halaman_terakhir' => 1,
-        'total_peserta' => 0, 'prospek_gathering' => 0, 'trip_dekat' => 0]);
+        'total_peserta' => 0, 'prospek_gathering' => 0, 'trip_dekat' => 0,
+        // Nol pada KELIMA pilnya: pil yang angkanya nol digambar is-nol, dan
+        // bentuk itu tidak pernah tergambar kalau hanya tiga yang nol.
+        'belum_dihubungi' => 0, 'jadi_pesanan' => 0, 'voucher_dipakai' => 0,
+        // Dan nominal potongan NOL, supaya pita peringatan "potongannya belum
+        // disetel" ikut terukur. Tangkapan kaya memajang pita hijau yang
+        // sudah berjalan; keduanya bentuk yang berbeda, dan yang kuning
+        // justru yang akan dilihat orang pada hari pertama fiturnya hidup.
+        'voucher_potongan' => 0]);
 
     $isi = $this->actingAs(pfjAdmin())
         ->get('/admin/orcha/find-your-journey')->assertOk()->getContent();
@@ -235,7 +347,7 @@ test('tulis pratinjau layar rinci satu peserta', function () {
     app()->forgetInstance(Illuminate\Http\Client\Factory::class);
     cache()->flush();
 
-    Http::fake(['*' => Http::response(['data' => pfjPeserta([
+    Http::fake(['*' => Http::response(['data' => pfjPeserta(array_merge(pfjRinciTambahan(), [
         'rute' => ['Malang & Batu', 'Banyuwangi', 'Lombok & Rinjani', 'Sumba', 'Labuan Bajo & Komodo'],
         'jawaban_rinci' => [
             ['nomor' => 1, 'pertanyaan' => 'Liburan idealmu itu seperti apa?', 'jawaban' => 'Pantai dan pulau eksotis', 'tipe' => 'E', 'tipe_nama' => 'Si Penjelajah'],
@@ -244,14 +356,76 @@ test('tulis pratinjau layar rinci satu peserta', function () {
             ['nomor' => 4, 'pertanyaan' => 'Kalau ada waktu luang di tengah trip, kamu pilih?', 'jawaban' => 'Mencoba makanan khas yang belum pernah dicoba', 'tipe' => 'T', 'tipe_nama' => 'Si Kapten Tim'],
             ['nomor' => 5, 'pertanyaan' => 'Satu hal yang wajib ada di trip?', 'jawaban' => 'Foto yang bagus', 'tipe' => 'E', 'tipe_nama' => 'Si Penjelajah'],
         ],
-    ])])]);
+    ]))])]);
 
     $isi = $this->actingAs(pfjAdmin())
         ->get('/admin/orcha/find-your-journey/ORCHA-7KQ4MP')->assertOk()->getContent();
 
     expect($isi)->toContain('Bu Yanti Kusumawardani')
         ->toContain('Si Penjaga Kenangan')
-        ->toContain('Pulau Padar');
+        ->toContain('Pulau Padar')
+        // Ketiga kartu yang baru benar-benar tergambar. Tanpa penegasan ini
+        // tangkapan tanpa salah satunya tetap melaporkan angka nol — bersih
+        // karena tidak ada apa pun untuk diukur.
+        ->toContain('Paket yang cocok dengan jawabannya')
+        ->toContain('Jejak nomor ini')
+        ->toContain('Tindak lanjut')
+        ->toContain('Open Trip Labuan Bajo');
 
     pfjTulis('fyj-rinci', $isi, 'fyj-rinci');
+});
+
+/*
+ | Tangkapan KEDUA layar rinci: peserta yang belum disentuh siapa pun.
+ |
+ | Cabang kosong tiap kartu barunya BERBEDA bentuk, bukan sekadar lebih
+ | pendek: tombolnya "Tandai sudah dihubungi" (hijau, lebih panjang) bukan
+ | "Lepas tanda", catatannya kalimat hampa bukan kutipan, kartu paket dan
+ | kartu jejak HILANG seluruhnya, dan vouchernya memakai lencana abu. Diukur
+ | dengan tangkapan yang kaya saja, tidak satu pun dari bentuk itu pernah
+ | tergambar — dan dua di antaranya justru yang paling sering terlihat admin.
+ */
+test('tulis pratinjau layar rinci peserta yang belum ditindaklanjuti', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    Http::clearResolvedInstances();
+    app()->forgetInstance(Illuminate\Http\Client\Factory::class);
+    cache()->flush();
+
+    Http::fake(['*' => Http::response(['data' => pfjPeserta([
+        'id' => 88,
+        'voucher' => 'ORCHA-2BZ9XC',
+        'nama' => 'Dimas',
+        'email' => null,
+        'instansi' => null,
+        'jabatan' => null,
+        'minat' => [],
+        'minat_teks' => '',
+        'rencana' => null,
+        'gathering' => 'Tidak',
+        'wilayah' => '',
+        'tempat' => '',
+        'rute' => [],
+        'alternatif' => [],
+        'voucher_berlaku' => false,
+        'voucher_sebab' => 'Sudah kedaluwarsa',
+        'jawaban_rinci' => [],
+        'paket_cocok' => [],
+        'pengisian_lain' => [],
+        'pesanan' => [],
+    ])])]);
+
+    $isi = $this->actingAs(pfjAdmin())
+        ->get('/admin/orcha/find-your-journey/ORCHA-2BZ9XC')->assertOk()->getContent();
+
+    expect($isi)->toContain('Belum dihubungi siapa pun')
+        ->toContain('Belum ada catatan telepon')
+        ->toContain('Sudah kedaluwarsa')
+        // Kartu yang memang TIDAK digambar — penegasan terbalik, supaya
+        // tangkapan ini tidak diam-diam berubah jadi salinan yang kaya.
+        ->not->toContain('Paket yang cocok dengan jawabannya');
+
+    pfjTulis('fyj-rinci-sepi', $isi, 'fyj-rinci');
 });

@@ -8,6 +8,13 @@
          dipelajari dua kali. --}}
     @include('livewire.pages.admin.partials.dasbor-gaya')
     @include('livewire.pages.admin.orcha.partials.gaya')
+    {{-- Gaya pil keterangan/galat di bawah isian. DISERTAKAN di sini,
+         dan itu bukan kelengkapan sopan santun: kelas .ob-galat sudah
+         dipakai panel catatan, dan tanpa partial ini ia tidak punya
+         gaya sama sekali — pesan validasinya tergambar sebagai teks
+         hitam kecil yang terbaca seperti keterangan biasa, bukan
+         sebagai galat. @once menjaganya tidak tertulis dua kali. --}}
+    @include('livewire.pages.admin.orcha.partials.borang-gaya')
 
     @php
         $rinci = $peserta['jawaban_rinci'] ?? [];
@@ -18,6 +25,13 @@
         $adaDominan = $kecenderungan[0]['dominan'] ?? false;
         $rute = $peserta['rute'] ?? [];
         $alternatif = $peserta['alternatif'] ?? [];
+        $sudahDihubungi = $peserta['dihubungi_pada'] ?? null;
+        $catatan = trim((string) ($peserta['catatan'] ?? ''));
+        $voucherSebab = $peserta['voucher_sebab'] ?? null;
+        $voucherBerlaku = (bool) ($peserta['voucher_berlaku'] ?? false);
+        $paketCocok = $peserta['paket_cocok'] ?? [];
+        $pengisianLain = $peserta['pengisian_lain'] ?? [];
+        $pesananNya = $peserta['pesanan'] ?? [];
     @endphp
 
     <div class="dsb fyj-rinci">
@@ -75,6 +89,27 @@
                              telepon. --}}
                         <span class="orcha-kode fyj-kode"><i class="bi bi-ticket-perforated"></i>{{ $peserta['voucher'] }}</span>
 
+                        {{-- Keadaan vouchernya, tepat di sebelah kodenya.
+
+                             Kodenya sendiri tidak memberitahu apa pun; yang
+                             menentukan percakapan telepon adalah apakah ia
+                             MASIH bisa dipakai. Staf yang menyebut "ada
+                             potongan untuk Bapak" lalu mendapati kodenya sudah
+                             terpakai di pesanan lain sudah menjanjikan sesuatu
+                             yang tidak bisa ditepati. --}}
+                        @if ($voucherBerlaku)
+                            <span class="dsb-lencana is-hijau"><i class="bi bi-patch-check"></i>Vouchernya masih bisa dipakai</span>
+                        @elseif ($voucherSebab)
+                            <span class="dsb-lencana is-abu"><i class="bi bi-patch-exclamation"></i>{{ $voucherSebab }}</span>
+                        @endif
+
+                        {{-- Sudah jadi pesanan: satu-satunya kabar di halaman
+                             ini yang membuat telepon penawaran TIDAK perlu
+                             dilakukan sama sekali. --}}
+                        @if (($peserta['pesanan_kode'] ?? '') !== '')
+                            <span class="dsb-lencana is-ungu"><i class="bi bi-bag-check"></i>Jadi pesanan {{ $peserta['pesanan_kode'] }}</span>
+                        @endif
+
                         @if ($peserta['tipe'] ?? '')
                             <span class="dsb-lencana is-biru"><i class="bi bi-person-badge"></i>{{ $peserta['tipe'] }}</span>
                         @endif
@@ -115,6 +150,20 @@
                         <i class="bi bi-whatsapp"></i><span>Chat WhatsApp</span>
                     </a>
                 @endif
+
+                {{-- Satu tindakan utama di layar ini, dan inilah dia:
+                     mendaftarkan orangnya. Letaknya di sini, bukan di baris
+                     daftar peserta — terukur: empat tombol ikon 34px berjarak
+                     6px butuh 174px dengan padding sel, sementara kolom aksi
+                     cuma kebagian +-140px pada layar 1280 bersidebar. Dan
+                     tempatnya memang di sini: mendaftarkan orang dilakukan
+                     SESUDAH melihat paket mana yang cocok dengan jawabannya,
+                     dan paket itu cuma ada di halaman ini. --}}
+                <button type="button" wire:click="daftarkanOrang" wire:loading.attr="disabled"
+                    class="dsb-tombol is-utama" style="--ikon: #ffffff"
+                    title="Buka borang pendaftaran dengan nama, nomor, dan vouchernya sudah terisi">
+                    <i class="bi bi-person-plus"></i><span>Daftarkan jadi pesanan</span>
+                </button>
             </div>
         </header>
 
@@ -252,9 +301,175 @@
                     </div>
                 </article>
 
+                {{-- ===== JEJAK ORANG INI =====
+
+                     Dua daftar pendek yang mengubah seluruh nada telepon, dan
+                     keduanya tidak pernah ada di layar mana pun sebelum ini.
+
+                     Pengisian lain: satu orang yang mengisi kuisnya dua kali
+                     menghasilkan DUA voucher dan terbaca sebagai dua prospek.
+                     Di data nyata ini bukan kemungkinan teoretis — booth yang
+                     sama didatangi lagi, dan jawabannya bisa berbeda.
+
+                     Pesanan: "orang ini sudah pernah berangkat dengan kami
+                     atau belum" adalah pertanyaan pertama yang mestinya
+                     dijawab sebelum menelepon, dan dulu jawabannya cuma ada
+                     di layar pendaftaran yang harus dicari sendiri dengan
+                     mengetik ulang nomornya.
+
+                     Ditaruh di tumpukan KIRI, dan itu dari tinggi yang diukur:
+                     tumpukan kanan sudah menanggung kartu tindak lanjut yang
+                     baru, jadi menumpuk kartu ini di sana meninggalkan lubang
+                     panjang di bawah kartu destinasi. --}}
+                @if ($pengisianLain !== [] || $pesananNya !== [])
+                    <article class="dsb-kartu">
+                        <div class="dsb-kartu-kepala">
+                            <div class="dsb-kartu-kepala-kiri">
+                                <span class="dsb-ikon is-kecil" style="--c: #475569"><i class="bi bi-clock-history"></i></span>
+                                <span>
+                                    <h2 class="dsb-kartu-judul">Jejak nomor ini</h2>
+                                    <span class="dsb-kartu-sub">Dicocokkan dari nomor WhatsApp-nya, bukan dari namanya</span>
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="dsb-kartu-isi">
+                            @if ($pesananNya !== [])
+                                <h3 class="fyj-jejak-judul"><i class="bi bi-bag-check"></i>Pernah memesan</h3>
+                                <ul class="fyj-jejak">
+                                    @foreach ($pesananNya as $p)
+                                        <li class="fyj-jejak-butir">
+                                            <a href="{{ route('admin.orcha.pendaftaran') }}?cari={{ urlencode($p['kode'] ?? '') }}" wire:navigate
+                                                class="orcha-kode fyj-jejak-kode">{{ $p['kode'] ?? '—' }}</a>
+                                            <span class="fyj-jejak-teks">
+                                                <span class="fyj-jejak-nama">{{ ($p['paket'] ?? '') !== '' ? $p['paket'] : 'Paketnya tidak tercatat' }}</span>
+                                                <span class="fyj-jejak-ket">
+                                                    {{ ($p['berangkat'] ?? null) ? 'Berangkat '.$this->tanggalSaja($p['berangkat']) : 'Tanggal berangkatnya belum ada' }}
+                                                    · {{ ($p['status'] ?? '') !== '' ? $p['status'] : 'status tidak tercatat' }}
+                                                </span>
+                                            </span>
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            @endif
+
+                            @if ($pengisianLain !== [])
+                                <h3 class="fyj-jejak-judul"><i class="bi bi-arrow-repeat"></i>Pernah mengisi kuisnya lagi</h3>
+                                <ul class="fyj-jejak">
+                                    @foreach ($pengisianLain as $lain)
+                                        <li class="fyj-jejak-butir">
+                                            <a href="{{ route('admin.orcha.find-your-journey.detail', ['voucher' => $lain['voucher'] ?? '']) }}" wire:navigate
+                                                class="orcha-kode fyj-jejak-kode">{{ $lain['voucher'] ?? '—' }}</a>
+                                            <span class="fyj-jejak-teks">
+                                                <span class="fyj-jejak-nama">{{ ($lain['tipe'] ?? '') !== '' ? $lain['tipe'] : 'Tipenya tidak tercatat' }}</span>
+                                                <span class="fyj-jejak-ket">
+                                                    {{ ($lain['wilayah'] ?? '') !== '' ? 'Maunya ke '.$lain['wilayah'] : 'Wilayahnya belum diisi' }}
+                                                    · diisi {{ $this->tanggalSaja($lain['diisi_pada'] ?? null) }}
+                                                </span>
+                                            </span>
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            @endif
+                        </div>
+                    </article>
+                @endif
+
             </div>
 
             <div class="fyj-kolom">
+                {{-- ===== TINDAK LANJUT — paling atas di tumpukan kanan =====
+
+                     Dulu halaman ini murni membaca, dan akibatnya terukur di
+                     data nyata: 78 peserta, nol tanda "sudah dihubungi", dan
+                     tidak ada satu pun tempat untuk menuliskannya. Jadi orang
+                     yang sama ditelepon berkali-kali oleh staf yang berbeda
+                     sementara yang lain tidak pernah ditelepon sama sekali —
+                     dan tidak ada yang bisa membuktikan yang mana.
+
+                     Di PUNCAK tumpukan kanan, bukan di bawah: inilah satu-satunya
+                     kartu yang menjawab "apa yang harus saya lakukan sekarang",
+                     dan kartu yang menjawab itu tidak boleh berada di bawah
+                     garis lipat. --}}
+                <article class="dsb-kartu fyj-lanjut-kartu">
+                    <div class="dsb-kartu-kepala">
+                        <div class="dsb-kartu-kepala-kiri">
+                            <span class="dsb-ikon is-kecil" style="--c: #0f766e"><i class="bi bi-telephone-outbound"></i></span>
+                            <span>
+                                <h2 class="dsb-kartu-judul">Tindak lanjut</h2>
+                                <span class="dsb-kartu-sub">Satu-satunya bagian halaman ini yang kami tulis sendiri</span>
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="dsb-kartu-isi">
+                        <p class="fyj-lanjut-status {{ $sudahDihubungi ? 'is-sudah' : 'is-belum' }}">
+                            <i class="bi {{ $sudahDihubungi ? 'bi-check-circle-fill' : 'bi-exclamation-circle-fill' }}"></i>
+                            <span>
+                                @if ($sudahDihubungi)
+                                    Sudah dihubungi {{ $this->tanggalTerbaca($sudahDihubungi) }}@if (($peserta['dihubungi_oleh'] ?? '') !== '') oleh <b>{{ $peserta['dihubungi_oleh'] }}</b>@endif.
+                                @else
+                                    Belum dihubungi siapa pun. Tandai sesudah menelepon, supaya staf lain tidak menelepon orang yang sama.
+                                @endif
+                            </span>
+                        </p>
+
+                        <div class="fyj-lanjut-aksi">
+                            @if ($sudahDihubungi)
+                                <button type="button" wire:click="tandaiDihubungi(false)" wire:loading.attr="disabled"
+                                    class="dsb-tombol is-lembut" style="--ikon: #64748b">
+                                    <i class="bi bi-arrow-counterclockwise"></i><span>Lepas tanda</span>
+                                </button>
+                            @else
+                                <button type="button" wire:click="tandaiDihubungi(true)" wire:loading.attr="disabled"
+                                    class="dsb-tombol is-aman" style="--ikon: #ffffff">
+                                    <i class="bi bi-check2-circle"></i><span>Tandai sudah dihubungi</span>
+                                </button>
+                            @endif
+
+                            @unless ($catatBuka)
+                                <button type="button" wire:click="bukaCatatan(@js($catatan))"
+                                    class="dsb-tombol is-lembut" style="--ikon: #d97706">
+                                    <i class="bi bi-pencil-square"></i><span>{{ $catatan !== '' ? 'Ubah catatan' : 'Tulis catatan' }}</span>
+                                </button>
+                            @endunless
+                        </div>
+
+                        @if ($catatBuka)
+                            {{-- Panel ketik dibuka DI TEMPAT, bukan di dialog.
+                                 Catatan telepon ditulis sambil membaca jawaban
+                                 kuisnya yang ada di kartu sebelah; dialog yang
+                                 menutupi halaman memaksa orang menutupnya dulu
+                                 untuk membaca, lalu mengetik dari ingatan. --}}
+                            <div class="fyj-catat">
+                                <label class="dsb-label" for="fyj-catat-teks">Catatan telepon</label>
+                                <textarea id="fyj-catat-teks" class="dsb-isian" rows="4" maxlength="2000"
+                                    wire:model="catatTeks"
+                                    placeholder="Mis. minta ditelepon lagi lewat tanggal 10, anggarannya sekitar Rp 2 juta per orang">{{ $catatTeks }}</textarea>
+                                <span class="ob-ket"><i class="bi bi-info-circle"></i><span>Terbaca juga di daftar peserta, dan ikut terbawa ke berkas CSV.</span></span>
+                                @error('catatTeks')
+                                    <span class="ob-galat"><i class="bi bi-exclamation-circle"></i><span>{{ $message }}</span></span>
+                                @enderror
+
+                                <div class="fyj-catat-aksi">
+                                    <button type="button" wire:click="simpanCatatan" wire:loading.attr="disabled"
+                                        class="dsb-tombol is-utama" style="--ikon: #ffffff">
+                                        <i class="bi bi-check2"></i><span>Simpan catatan</span>
+                                    </button>
+                                    <button type="button" wire:click="tutupCatatan"
+                                        class="dsb-tombol is-lembut" style="--ikon: #64748b">
+                                        <i class="bi bi-x-lg"></i><span>Batal</span>
+                                    </button>
+                                </div>
+                            </div>
+                        @elseif ($catatan !== '')
+                            <blockquote class="fyj-catatan">{{ $catatan }}</blockquote>
+                        @else
+                            <p class="fyj-lanjut-hampa"><i class="bi bi-journal-text"></i>Belum ada catatan telepon.</p>
+                        @endif
+                    </div>
+                </article>
+
                 {{-- ===== KECENDERUNGAN =====
                      Berguna justru ketika hasilnya TIDAK bulat: peserta yang
                      3 jawabannya Penjelajah dan 2 Penjaga Kenangan tetap diberi
@@ -356,6 +571,129 @@
                 </article>
             </div>
         </div>
+
+        {{-- ===== PAKET YANG COCOK =====
+
+             Cacat terbesar yang ditemukan saat mengaudit fitur ini, dan yang
+             paling mahal: halaman ini tahu persis ke mana orangnya ingin pergi
+             — "Labuan Bajo", plus dua alternatif yang SUDAH disaring ke
+             katalog Orcha oleh halaman kuisnya — lalu berhenti di situ. Staf
+             yang menelepon memegang destinasi impian prospeknya dan tidak
+             punya satu pun tawaran di tangan, jadi ia membuka layar paket di
+             tab lain dan mencari sendiri sambil teleponnya berdering.
+
+             Dicocokkan di sisi Orcha (PaketUntukProspek): tempat pilihan,
+             kedua alternatif, dan destinasi populer di wilayah yang sama,
+             diadu dengan destination_list tiap paket yang TAYANG. Diurutkan
+             dari yang paling banyak cocok, baru dari yang termurah.
+
+             Keberangkatan terdekat ikut, dan tanpa itu tawarannya setengah:
+             "ada paketnya" dijawab pelanggan dengan "kapan berangkat?".
+             Paket yang tayang tapi belum punya tanggal DISEBUT apa adanya —
+             menawarkan tanggal yang tidak ada lebih buruk daripada mengatakan
+             tanggalnya belum dibuka.
+
+             SELEBAR HALAMAN, di bawah kedua tumpukan, dengan alasan yang sama
+             dengan kartu rute: ditaruh di salah satu kolom ia memaksa kolom
+             satunya memanjang, dan deret kartu paket memang butuh lebar. --}}
+        @if ($paketCocok !== [])
+            <article class="dsb-kartu dsb-bagian fyj-paket-kartu">
+                <div class="dsb-kartu-kepala">
+                    <div class="dsb-kartu-kepala-kiri">
+                        <span class="dsb-ikon is-kecil" style="--c: #16a34a"><i class="bi bi-box-seam"></i></span>
+                        <span>
+                            <h2 class="dsb-kartu-judul">Paket yang cocok dengan jawabannya</h2>
+                            <span class="dsb-kartu-sub">Dicocokkan dari destinasi pilihan dan alternatifnya — siap dibacakan lewat telepon</span>
+                        </span>
+                    </div>
+                </div>
+
+                <div class="dsb-kartu-isi">
+                    <div class="fyj-paket-deret">
+                        @foreach ($paketCocok as $paket)
+                            <article class="fyj-paket">
+                                <h3 class="fyj-paket-nama">{{ $paket['nama'] ?? 'Paket tanpa nama' }}</h3>
+
+                                {{-- Kategorinya lewat jenisPaket(), bukan dicetak apa
+                                     adanya. Potret 1280 memajang "open_trip" dan
+                                     "private_trip" — nama kolom basis data, di layar
+                                     yang dibaca sambil menelepon pelanggan. Pembantu
+                                     ini sudah dipakai Pendaftaran Trip dan Pembatalan,
+                                     jadi satu kategori tampil dengan satu nama di
+                                     seluruh lemon. --}}
+                                @php $jenis = $this->jenisPaket($paket); @endphp
+                                <p class="fyj-paket-meta">
+                                    <span><i class="bi {{ $jenis['ikon'] ?? 'bi-tag' }}"></i>{{ $jenis['label'] ?? 'Tanpa kategori' }}</span>
+                                    <span><i class="bi bi-clock"></i>{{ ($paket['durasi'] ?? '') !== '' ? $paket['durasi'] : 'durasi tidak tercatat' }}</span>
+                                </p>
+
+                                {{-- Tempat yang KENA disebutkan satu per satu.
+                                     "Cocok" tanpa menyebut cocoknya di mana
+                                     memaksa staf menebak alasan paket ini
+                                     muncul, dan tebakan itu dibacakan ke
+                                     pelanggan sebagai alasan. --}}
+                                @if (($paket['cocok'] ?? []) !== [])
+                                    <p class="fyj-paket-cocok">
+                                        <i class="bi bi-check2-circle"></i>
+                                        <span>Lewat
+                                            @foreach ($paket['cocok'] as $kena)
+                                                <b>{{ $kena }}</b>@if (! $loop->last), @endif
+                                            @endforeach
+                                        </span>
+                                    </p>
+                                @endif
+
+                                <p class="fyj-paket-harga">{{ $this->rupiah($paket['harga'] ?? 0) }}<span>/orang</span></p>
+
+                                @if ($paket['berangkat'] ?? null)
+                                    @php $sisaKursi = $paket['berangkat']['sisa_kursi'] ?? null; @endphp
+                                    {{-- "sisa 0 kursi" BUKAN tawaran, dan warnanya tidak
+                                         boleh sama dengan yang masih bisa dijual. Potret
+                                         1280 memajangnya dengan biru yang sama persis —
+                                         staf yang membaca sambil menelepon menyebutkan
+                                         tanggal 10 Februari kepada pelanggan, dan baru
+                                         tahu rombongannya penuh sesudah menjanjikannya. --}}
+                                    <p class="fyj-paket-berangkat {{ $sisaKursi === 0 ? 'is-penuh' : 'is-ada' }}">
+                                        <i class="bi {{ $sisaKursi === 0 ? 'bi-calendar-x' : 'bi-calendar-check' }}"></i>
+                                        <span>
+                                            @if ($sisaKursi === 0)
+                                                Tanggal terdekatnya ({{ $this->tanggalSaja($paket['berangkat']['tanggal'] ?? null) }}) sudah penuh
+                                            @else
+                                                Berangkat {{ $this->tanggalSaja($paket['berangkat']['tanggal'] ?? null) }}
+                                                @if ($sisaKursi !== null)
+                                                    · sisa {{ $sisaKursi }} kursi
+                                                @endif
+                                            @endif
+                                        </span>
+                                    </p>
+                                @else
+                                    <p class="fyj-paket-berangkat">
+                                        <i class="bi bi-calendar-x"></i>
+                                        <span>Tanggal berangkatnya belum dibuka</span>
+                                    </p>
+                                @endif
+                            </article>
+                        @endforeach
+                    </div>
+
+                    {{-- Kalimatnya DIBUNGKUS satu <span>. Tanpa itu tiap anak
+                         elemen — termasuk <b> di tengah kalimat — jadi item flex
+                         sendiri, dan potret 1280 memajangnya sebagai tiga kolom
+                         yang memecah satu kalimat jadi tiga potongan yang tidak
+                         bisa dibaca berurutan. Ketujuh angka melaporkan BERSIH:
+                         tidak ada yang tertimpa, tidak ada yang kosong. --}}
+                    <p class="fyj-paket-kaki">
+                        <i class="bi bi-info-circle"></i>
+                        <span>
+                            Hanya paket yang sedang tayang. Kalau tidak ada yang pas, pakai
+                            <b>Lewat mana saja di peta</b> di bawah sebagai bahan obrolan —
+                            singgahan di situ boleh memuat wilayah yang tidak dilayani Orcha,
+                            jadi jangan dibacakan sebagai tawaran.
+                        </span>
+                    </p>
+                </div>
+            </article>
+        @endif
 
         {{-- ===== SINGGAHAN DI PETA =====
 
@@ -739,6 +1077,146 @@
             .fyj-rinci .fyj-tanya-teks { grid-column: 2; }
             .fyj-rinci .fyj-tipe { grid-column: 2; justify-self: start; align-self: start; }
         }
+
+        /* ===== TINDAK LANJUT =====
+           Pita keadaan, deret tombol, lalu catatan. Urutannya disengaja:
+           yang pertama dibaca adalah APAKAH orang ini sudah ditelepon. */
+        .fyj-rinci .fyj-lanjut-status {
+            display: flex; align-items: flex-start; gap: 9px; margin: 0 0 12px;
+            padding: 10px 13px; border-radius: 12px;
+            font-size: .86rem; line-height: 1.5; font-weight: 600;
+        }
+        .fyj-rinci .fyj-lanjut-status > i.bi { flex: 0 0 auto; margin-top: .14em; font-size: 1rem; }
+        .fyj-rinci .fyj-lanjut-status > span { min-width: 0; }
+        .fyj-rinci .fyj-lanjut-status.is-sudah { background: rgba(22, 163, 74, .1); color: #166534; }
+        .fyj-rinci .fyj-lanjut-status.is-sudah > i.bi { color: #16a34a; }
+        /* Belum dihubungi BUKAN galat — jadi bukan merah. Merah di sini
+           membuat seluruh daftar peserta baru terbaca sebagai kesalahan, dan
+           sesudah dua kali begitu merahnya berhenti berarti di tempat yang
+           sungguh merah (voucher hangus, pesanan batal). */
+        .fyj-rinci .fyj-lanjut-status.is-belum { background: rgba(217, 119, 6, .1); color: #92400e; }
+        .fyj-rinci .fyj-lanjut-status.is-belum > i.bi { color: #d97706; }
+
+        .fyj-rinci .fyj-lanjut-aksi { display: flex; flex-wrap: wrap; gap: 8px; }
+        /* Tombolnya MEMENUHI lebar di ponsel, dua-duanya. Terukur di 390:
+           "Tandai sudah dihubungi" 196px + "Tulis catatan" 134px = 330px
+           dalam kartu selebar 326px — jadi yang kedua turun sendiri dan
+           menyisakan lubang 130px di sebelah kanan yang pertama. */
+        @media (max-width: 575.98px) {
+            .fyj-rinci .fyj-lanjut-aksi { display: grid; grid-template-columns: 1fr; }
+        }
+
+        .fyj-rinci .fyj-catat { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+        .fyj-rinci .fyj-catat textarea.dsb-isian { min-height: 92px; resize: vertical; }
+        .fyj-rinci .fyj-catat-aksi { display: flex; flex-wrap: wrap; gap: 8px; }
+
+        /* Catatan telepon digambar sebagai KUTIPAN, bukan paragraf biasa:
+           isinya ditulis orang lain pada waktu lain, dan garis di kiri itulah
+           yang memisahkannya dari kalimat aplikasi di sekitarnya. */
+        .fyj-rinci .fyj-catatan {
+            margin: 12px 0 0; padding: 10px 13px;
+            border-left: 3px solid #d97706; border-radius: 0 10px 10px 0;
+            background: rgba(217, 119, 6, .07);
+            color: #78350f; font-size: .86rem; line-height: 1.55;
+            white-space: pre-line; word-break: break-word;
+        }
+        .fyj-rinci .fyj-lanjut-hampa {
+            display: flex; align-items: center; gap: 7px;
+            margin: 12px 0 0; color: var(--dsb-redup); font-size: .82rem; font-weight: 600;
+        }
+
+        /* ===== JEJAK NOMOR INI ===== */
+        .fyj-rinci .fyj-jejak-judul {
+            display: flex; align-items: center; gap: 7px;
+            margin: 0 0 9px; font-size: .78rem; font-weight: 800;
+            text-transform: uppercase; letter-spacing: .04em; color: var(--dsb-redup);
+        }
+        .fyj-rinci .fyj-jejak-judul + .fyj-jejak { margin-bottom: 16px; }
+        .fyj-rinci .fyj-jejak:last-child { margin-bottom: 0; }
+        .fyj-rinci .fyj-jejak { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+        .fyj-rinci .fyj-jejak-butir {
+            display: flex; align-items: flex-start; gap: 10px;
+            padding: 9px 11px; border-radius: 11px;
+            box-shadow: inset 0 0 0 1px rgba(15, 23, 42, .07);
+            background: rgba(255, 255, 255, .55);
+        }
+        .fyj-rinci .fyj-jejak-kode { flex: 0 0 auto; text-decoration: none; }
+        .fyj-rinci .fyj-jejak-teks { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+        .fyj-rinci .fyj-jejak-nama {
+            font-size: .85rem; font-weight: 700; color: var(--dsb-teks);
+            overflow-wrap: break-word;
+        }
+        .fyj-rinci .fyj-jejak-ket { font-size: .76rem; color: var(--dsb-redup); font-weight: 600; }
+        @media (max-width: 479.98px) {
+            /* Kode 108px + nama di sampingnya menyisakan 160px untuk nama
+               paket sepanjang "Open Trip Labuan Bajo 3H2M" — pecah empat
+               baris. Ditumpuk, keduanya dapat lebar penuh. */
+            .fyj-rinci .fyj-jejak-butir { flex-direction: column; gap: 6px; }
+        }
+
+        /* ===== PAKET YANG COCOK =====
+           Deret kartu, bukan tabel. Tiap paket punya lima baris keterangan
+           yang panjangnya berbeda-beda; tabel memaksa kolom harga selebar
+           kolom nama paket, dan nama paket yang panjang memecah semuanya. */
+        .fyj-rinci .fyj-paket-deret {
+            display: grid; gap: 12px;
+            grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
+        }
+        .fyj-rinci .fyj-paket {
+            display: flex; flex-direction: column; gap: 7px;
+            padding: 13px 14px; border-radius: 14px;
+            background: rgba(255, 255, 255, .62);
+            box-shadow: inset 0 0 0 1px rgba(15, 23, 42, .08);
+        }
+        .fyj-rinci .fyj-paket-nama {
+            margin: 0; font-size: .92rem; font-weight: 800; line-height: 1.35;
+            color: var(--dsb-teks); overflow-wrap: break-word;
+        }
+        .fyj-rinci .fyj-paket-meta {
+            display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0;
+            font-size: .76rem; font-weight: 600; color: var(--dsb-redup);
+        }
+        .fyj-rinci .fyj-paket-meta span { display: inline-flex; align-items: center; gap: 5px; }
+        .fyj-rinci .fyj-paket-cocok {
+            display: flex; align-items: flex-start; gap: 7px; margin: 0;
+            font-size: .79rem; line-height: 1.45; color: #166534;
+        }
+        .fyj-rinci .fyj-paket-cocok > i.bi { flex: 0 0 auto; margin-top: .14em; color: #16a34a; }
+        .fyj-rinci .fyj-paket-cocok > span { min-width: 0; overflow-wrap: break-word; }
+        /* Harga didorong ke BAWAH kartu, dan kartunya setinggi yang tertinggi
+           di barisnya — jadi harga semua paket berbaris pada garis yang sama.
+           Tanpa margin-top: auto ia melayang di tengah dan mata harus
+           mencarinya ulang di tiap kartu. */
+        .fyj-rinci .fyj-paket-harga {
+            margin: auto 0 0; padding-top: 4px;
+            font-family: 'Plus Jakarta Sans', 'Poppins', sans-serif;
+            font-size: 1.02rem; font-weight: 800; color: var(--dsb-teks);
+            white-space: nowrap;
+        }
+        .fyj-rinci .fyj-paket-harga span { font-size: .74rem; font-weight: 600; color: var(--dsb-redup); }
+        .fyj-rinci .fyj-paket-berangkat {
+            display: flex; align-items: flex-start; gap: 7px; margin: 0;
+            padding: 7px 10px; border-radius: 10px;
+            background: rgba(100, 116, 139, .1);
+            font-size: .77rem; font-weight: 600; line-height: 1.4; color: #475569;
+        }
+        .fyj-rinci .fyj-paket-berangkat > i.bi { flex: 0 0 auto; margin-top: .14em; }
+        .fyj-rinci .fyj-paket-berangkat > span { min-width: 0; }
+        .fyj-rinci .fyj-paket-berangkat.is-ada { background: rgba(2, 132, 199, .1); color: #075985; }
+        /* Penuh: merah bertint. Bukan abu seperti "tanggalnya belum dibuka" —
+           keduanya sama-sama "tidak bisa dijual hari ini", tetapi yang satu
+           menunggu dibuka dan yang satu sudah habis, dan staf yang menelepon
+           mengatakan dua kalimat yang berbeda. #991b1b di atas tint merah 10%
+           terukur 7,20:1. */
+        .fyj-rinci .fyj-paket-berangkat.is-penuh { background: rgba(220, 38, 38, .1); color: #991b1b; }
+        .fyj-rinci .fyj-paket-kaki {
+            display: flex; align-items: flex-start; gap: 8px;
+            margin: 14px 0 0; padding-top: 12px;
+            border-top: 1px dashed rgba(15, 23, 42, .12);
+            font-size: .79rem; line-height: 1.5; color: var(--dsb-redup);
+        }
+        .fyj-rinci .fyj-paket-kaki > i.bi { flex: 0 0 auto; margin-top: .14em; }
+        .fyj-rinci .fyj-paket-kaki > span { min-width: 0; }
     </style>
 
     @include('livewire.pages.admin.orcha.partials.skrip')

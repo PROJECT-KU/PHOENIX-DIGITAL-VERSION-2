@@ -237,6 +237,37 @@ class OrchaDaftarkanRombongan extends Component
     public string $kodeRujukan = '';
 
     /**
+     * Voucher Find Your Journey — kode dari kuis di pameran.
+     *
+     * Kodenya difoto peserta di booth, lalu dibacakan lewat telepon. Tanpa
+     * medan ini satu-satunya cara memakainya adalah mendaftar lewat formulir
+     * publik — yang justru tidak dipakai untuk rombongan, private trip, dan
+     * study tour. Jadi voucher yang dibagikan di pameran tidak pernah bisa
+     * ditukar pada jenis pesanan yang paling mungkin lahir dari pameran.
+     */
+    public string $voucherFyj = '';
+
+    /**
+     * Peserta Find Your Journey yang diserahkan ke borang ini, lewat ?fyj=<kode>.
+     *
+     | Yang lewat alamat cuma KODE vouchernya. Nama dan nomornya dititipkan
+     | lewat simpanan oleh layar Find Your Journey — keduanya di query string
+     | ikut tercatat di log peladen, dan data pelanggan tidak boleh masuk log.
+     */
+    #[\Livewire\Attributes\Url(as: 'fyj', except: '')]
+    public string $dariFyj = '';
+
+    /**
+     * Nama orang yang isiannya datang dari Find Your Journey.
+     *
+     * Disebut di layar dengan alasan yang sama dengan jalur antrean: borang
+     * yang tiba-tiba sudah terisi tanpa menyebut dari mana membuat admin
+     * mengira ia salah membuka draf orang lain, lalu mengosonginya satu per
+     * satu.
+     */
+    public string $dariFyjNama = '';
+
+    /**
      * Cara mengisi peserta yang sedang dipakai: ketik | tempel | berkas.
      *
      * Ketiganya dulu tergelar sekaligus, dan kartunya jadi sangat panjang —
@@ -364,6 +395,7 @@ class OrchaDaftarkanRombongan extends Component
 
         $this->pilihkanDariTanggal();
         $this->isikanDariAntrean();
+        $this->isikanDariFyj();
 
         /*
          | Draf TIDAK dipulihkan sendiri — keberadaannya cuma diberitahukan.
@@ -451,6 +483,61 @@ class OrchaDaftarkanRombongan extends Component
         }
     }
 
+    /**
+     * Mengisi borang dari peserta Find Your Journey yang diserahkan.
+     *
+     * Bedanya dengan jalur antrean: yang dititipkan bukan paket dan tanggal,
+     * melainkan VOUCHER. Peserta kuis belum memilih trip — itulah yang
+     * sedang dirundingkan lewat telepon; yang sudah pasti cuma siapa dia dan
+     * potongan apa yang berhak dipakainya.
+     *
+     * Titipannya DIHAPUS sesudah dipakai, sama seperti jalur antrean: admin
+     * yang membuka layar ini lagi dari menu untuk rombongan yang sama sekali
+     * lain tidak boleh mendapati nama orang tadi sudah terisi.
+     */
+    private function isikanDariFyj(): void
+    {
+        if ($this->dariFyj === '') {
+            return;
+        }
+
+        $titipan = cache()->pull(
+            \App\Livewire\Pages\Admin\Orcha\FindYourJourney\OrchaFyjList::kunciSerahTerima($this->dariFyj)
+        );
+
+        if (! is_array($titipan)) {
+            /*
+             | Titipannya hangus (15 menit) atau admin membuka alamatnya
+             | langsung. Kode vouchernya TETAP dipakai: ia ada di alamat, bukan
+             | di simpanan, dan itulah satu-satunya bagian yang tidak bisa
+             | diketik ulang dengan benar dari ingatan. Nama dan nomornya
+             | diketik admin seperti biasa.
+             */
+            $this->voucherFyj = $this->dariFyj;
+            $this->segarkanPerkiraan();
+
+            return;
+        }
+
+        $this->dariFyjNama = (string) ($titipan['nama'] ?? '');
+
+        $this->nama = (string) ($titipan['nama'] ?? '');
+        $this->whatsapp = (string) ($titipan['whatsapp'] ?? '');
+        $this->email = (string) ($titipan['email'] ?? '');
+
+        // Kosong kalau vouchernya sudah hangus atau sudah dipakai — layar
+        // Find Your Journey yang memutuskannya, dan ia yang tahu sebabnya.
+        $this->voucherFyj = (string) ($titipan['voucher_fyj'] ?? '');
+
+        if (($this->peserta[0]['nama'] ?? '') === '') {
+            $this->peserta[0]['nama'] = $this->nama;
+        }
+
+        // Perkiraan tagihannya diminta SEKARANG: potongan vouchernya harus
+        // sudah terlihat sebelum admin menyebutkan angka lewat telepon.
+        $this->segarkanPerkiraan();
+    }
+
     /** Kunci draf per pengguna: dua admin di satu kantor tidak saling menimpa. */
     private function kunciDraf(): string
     {
@@ -496,7 +583,7 @@ class OrchaDaftarkanRombongan extends Component
 
         $penentuTagihan = [
             'paketId', 'keberangkatanId', 'jumlahPeserta', 'pendampingGratis',
-            'hargaJual', 'kodeRujukan', 'whatsapp', 'rabId', 'tanpaRab',
+            'hargaJual', 'kodeRujukan', 'voucherFyj', 'whatsapp', 'rabId', 'tanpaRab',
         ];
 
         if (in_array($nama, $penentuTagihan, true)) {
@@ -534,6 +621,7 @@ class OrchaDaftarkanRombongan extends Component
             'pendamping_gratis' => (int) ($this->pendampingGratis ?: 0),
             'harga_jual' => $this->angkaDari($this->hargaJual) ?: null,
             'kode_rujukan' => $this->kodeRujukan ?: null,
+            'voucher_fyj' => $this->voucherFyj ?: null,
             'whatsapp' => $this->whatsapp ?: null,
         ], fn ($nilai) => $nilai !== null);
 
@@ -705,6 +793,7 @@ class OrchaDaftarkanRombongan extends Component
             'hargaModal' => $this->hargaModal,
             'biayaTetap' => $this->biayaTetap,
             'kodeRujukan' => $this->kodeRujukan,
+            'voucherFyj' => $this->voucherFyj,
             'catatan' => $this->catatan,
             'catatanInternal' => $this->catatanInternal,
             'peserta' => $this->peserta,
@@ -2475,6 +2564,7 @@ class OrchaDaftarkanRombongan extends Component
                 'hargaModal' => 'nullable|string|max:20',
                 'biayaTetap' => 'nullable|string|max:20',
                 'kodeRujukan' => 'nullable|string|max:32',
+                'voucherFyj' => 'nullable|string|max:24',
                 'catatanInternal' => 'nullable|string|max:2000',
                 'peserta.*.nama' => 'nullable|string|max:120',
             ], [], [
@@ -2488,6 +2578,7 @@ class OrchaDaftarkanRombongan extends Component
                 'hargaModal' => 'modal per orang',
                 'biayaTetap' => 'biaya tetap rombongan',
                 'kodeRujukan' => 'kode rujukan',
+                'voucherFyj' => 'voucher Find Your Journey',
                 'catatanInternal' => 'catatan internal',
             ]);
         } catch (ValidationException $e) {
@@ -2562,6 +2653,11 @@ class OrchaDaftarkanRombongan extends Component
                 // nomor pemesannya diketahui, jadi di sanalah "kode milik
                 // sendiri" bisa benar-benar berlaku.
                 'kode_rujukan' => $this->kodeRujukan ?: null,
+                // Idem: diperiksa Orcha saat menyimpan, dan yang hangus
+                // dibuang di sana beserta potongannya. Dikirim apa adanya —
+                // memeriksanya di sini berarti dua hitungan untuk satu
+                // keputusan, dan yang kedua akan menyimpang suatu hari.
+                'voucher_fyj' => $this->voucherFyj ?: null,
                 'harga_jual' => $this->hargaJual !== '' ? $this->angkaDari($this->hargaJual) : null,
                 'harga_modal' => $this->hargaModal !== '' ? $this->angkaDari($this->hargaModal) : null,
                 'biaya_tetap' => $this->angkaDari($this->biayaTetap),
@@ -3318,11 +3414,17 @@ class OrchaDaftarkanRombongan extends Component
         // muncul di rombongan berikutnya.
         $this->reset(['paketId', 'keberangkatanId', 'nama', 'whatsapp', 'email', 'jumlahPeserta',
             'pendampingGratis', 'hargaJual', 'hargaModal', 'biayaTetap', 'titikJemput', 'jemputKetik', 'catatan',
-            'catatanInternal', 'kodeRujukan', 'perkiraan', 'perkiraanUntuk', 'caraPeserta',
+            'catatanInternal', 'kodeRujukan', 'voucherFyj', 'perkiraan', 'perkiraanUntuk', 'caraPeserta',
             'pemesanCari', 'hasilPemesan', 'pemesanDicari', 'pemesanGagal', 'kategoriTab',
             'pendampingTampil', 'jemputDaftar', 'caraDipilih',
             'berkasPeserta', 'hasil', 'rabId', 'rabTerpilih', 'tanpaRab',
             'kembaran', 'kembaranPesan',
+            // Asal Find Your Journey ikut dilupakan. Dibiarkan, pita "isian
+            // ini datang dari peserta X" tetap terpampang di atas rombongan
+            // BERIKUTNYA yang tidak ada hubungannya dengan orang itu — dan
+            // vouchernya sudah dikosongkan di baris atas, jadi pitanya
+            // menjanjikan potongan yang tidak lagi terkirim.
+            'dariFyj', 'dariFyjNama',
             // Panel bantu bayar ikut dikosongkan: tagihan DOKU rombongan
             // sebelumnya yang tertinggal di layar adalah tautan hidup milik
             // orang lain, dan yang mengirimkannya tidak punya cara tahu.

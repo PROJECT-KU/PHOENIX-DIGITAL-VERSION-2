@@ -18,10 +18,15 @@ use Livewire\Component;
  * melihat nama dan nomor, lalu menelepon tanpa bahan apa pun untuk memulai
  * pembicaraan.
  *
- * Layar ini MEMBACA saja. Tidak ada tombol ubah maupun hapus — sama seperti
- * daftarnya, dan dengan alasan yang sama: tidak ada keadaan yang perlu diurus
- * admin di sini. Data peserta datang dari pengunjung, bukan dari kami, dan
- * mengubahnya di sini berarti menghapus apa yang sungguh ia jawab.
+ * Jawaban pesertanya TIDAK BISA diubah di sini, dan itu tetap disengaja: data
+ * itu datang dari pengunjung, bukan dari kami, dan mengubahnya berarti
+ * menghapus apa yang sungguh ia jawab.
+ *
+ * Yang BOLEH ditulis di sini hanya pekerjaan kami sendiri atas prospek ini —
+ * tanda sudah dihubungi dan catatan telepon. Dulu halaman ini murni membaca,
+ * dan akibatnya terukur: tidak ada satu pun tempat untuk mencatat bahwa orang
+ * ini sudah ditelepon, jadi orang yang sama ditelepon berkali-kali oleh staf
+ * yang berbeda sementara yang lain tidak pernah ditelepon sama sekali.
  */
 class OrchaFyjDetail extends Component
 {
@@ -119,6 +124,114 @@ class OrchaFyjDetail extends Component
         }
 
         return $keluar;
+    }
+
+    /**
+     * Catatan yang sedang diketik; null = panelnya tertutup.
+     *
+     * Satu properti, bukan satu per peserta: layar ini cuma punya satu orang.
+     */
+    public bool $catatBuka = false;
+
+    public string $catatTeks = '';
+
+    public function bukaCatatan(?string $teks = null): void
+    {
+        $this->catatBuka = true;
+        $this->catatTeks = (string) $teks;
+        $this->resetValidation();
+    }
+
+    public function tutupCatatan(): void
+    {
+        $this->catatBuka = false;
+        $this->catatTeks = '';
+    }
+
+    public function simpanCatatan(): void
+    {
+        $this->validate(['catatTeks' => 'nullable|string|max:2000']);
+
+        /*
+         | Teksnya DISALIN sebelum panelnya ditutup — cacat yang sudah pernah
+         | lolos di Daftar Tunggu: tutupCatatan() mengosongkan $catatTeks,
+         | jadi membacanya sesudah itu mengirimkan catatan KOSONG. Tiap
+         | penyimpanan menghapus apa yang baru saja diketik, tanpa galat.
+         */
+        $teks = $this->catatTeks;
+
+        $this->tutupCatatan();
+
+        $this->kirimPerubahan(
+            "/find-your-journey/peserta/{$this->voucher}/catatan",
+            ['catatan' => $teks],
+            'Catatan tersimpan.',
+        );
+    }
+
+    /**
+     * Menandai pesertanya sudah/belum dihubungi.
+     *
+     * Namanya diambil Orcha dari kepala X-Orcha-Admin, bukan dikirim dari
+     * sini: yang dikirim dari layar bisa dikarang, dan kolom "dihubungi oleh"
+     * yang bisa dikarang tidak dipercaya siapa pun lalu berhenti diisi.
+     */
+    public function tandaiDihubungi(bool $nyala = true): void
+    {
+        $this->kirimPerubahan(
+            "/find-your-journey/peserta/{$this->voucher}/dihubungi",
+            ['nyala' => $nyala],
+            $nyala ? 'Ditandai sudah dihubungi.' : 'Tanda dihubungi dilepas.',
+            'post',
+        );
+    }
+
+    /**
+     * Menyerahkan prospek ini ke borang pendaftaran, isian sudah terisi.
+     *
+     * Letaknya di SINI, bukan di baris daftar, dan itu bukan sekadar soal
+     * lebar kolom: mendaftarkan orang dilakukan sesudah melihat paket mana
+     * yang cocok dengan jawabannya — dan paket itu cuma ada di halaman ini.
+     *
+     * Vouchernya ikut dititipkan. Inilah satu-satunya saat kodenya diketahui
+     * tanpa perlu ditanyakan kepada orangnya lewat telepon.
+     */
+    public function daftarkanOrang(array $peserta = [])
+    {
+        $baris = $peserta;
+
+        if (! isset($baris['voucher'])) {
+            $hasil = $this->muat('/find-your-journey/peserta/'.$this->voucher);
+            $baris = $hasil['data'] ?? [];
+        }
+
+        if (! isset($baris['voucher'])) {
+            $this->dispatch('toast-error', message: 'Pesertanya sudah tidak ada.');
+
+            return null;
+        }
+
+        cache()->put(OrchaFyjList::kunciSerahTerima($this->voucher), [
+            'nama' => $baris['nama'] ?? '',
+            'whatsapp' => $baris['wa'] ?? '',
+            'email' => $baris['email'] ?? '',
+            // Hanya dititipkan kalau MASIH BISA dipakai: borang yang terisi
+            // kode hangus menampilkan potongan yang lalu hilang saat disimpan.
+            'voucher_fyj' => ($baris['voucher_berlaku'] ?? false) ? $baris['voucher'] : '',
+        ], now()->addMinutes(15));
+
+        return $this->redirect(
+            route('admin.orcha.pendaftaran.daftarkan', ['fyj' => $this->voucher]),
+            navigate: true,
+        );
+    }
+
+    /**
+     * Rupiah tanpa desimal, untuk harga paket yang cocok.
+     */
+    public function rupiah(int|float|string|null $angka): string
+    {
+        return 'Rp '.number_format((float) $angka, 0, ',', '.');
     }
 
     public function render()

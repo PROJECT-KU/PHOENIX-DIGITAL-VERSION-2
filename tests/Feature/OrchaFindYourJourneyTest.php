@@ -350,9 +350,18 @@ test('tombol buka di daftar berbentuk sama dengan Pendaftaran Trip', function ()
     $pendaftaran = file_get_contents(resource_path('views/livewire/pages/admin/orcha/pendaftaran/index.blade.php'));
     $fyj = file_get_contents(resource_path('views/livewire/pages/admin/orcha/find-your-journey/index.blade.php'));
 
+    /*
+     | Judul kolomnya BERBEDA di kedua layar sejak 1 Jan 2027, dan itu
+     | disengaja: di Find Your Journey kolom itu memuat tiga tombol — tandai
+     | dihubungi, catatan, buka — jadi menamainya "Buka" menyebut salah satu
+     | dari tiga. Yang dituntut seragam bentuk TOMBOLNYA, bukan nama kolomnya;
+     | itulah yang dilihat dan ditekan orang.
+     */
+    $kolom = ['pendaftaran' => 'data-judul="Buka"', 'find-your-journey' => 'data-judul="Aksi"'];
+
     foreach (['pendaftaran' => $pendaftaran, 'find-your-journey' => $fyj] as $nama => $isi) {
-        $i = strpos($isi, 'data-judul="Buka"');
-        expect($i)->not->toBeFalse("$nama tidak punya kolom Buka");
+        $i = strpos($isi, $kolom[$nama]);
+        expect($i)->not->toBeFalse("$nama tidak punya kolom aksi ({$kolom[$nama]})");
 
         $sel = substr($isi, $i, strpos($isi, '</td>', $i) - $i);
 
@@ -472,7 +481,19 @@ test('jumlah sel baris sama dengan jumlah judul kolom', function () {
     $jumlahTh = preg_match_all('/<th[ >]/', $isi);
     expect($jumlahTh)->toBeGreaterThan(5);
 
-    $jumlahTd = preg_match_all('/<td[ >]/', $isi);
+    /*
+     | Baris editor catatan DIKELUARKAN dari hitungan, bukan dibiarkan ikut.
+     |
+     | Ia memang satu <tr> berisi satu <td colspan> — menumpang di bawah baris
+     | yang sedang diubah catatannya — jadi menghitungnya bersama baris data
+     | membuat penjaga ini menuntut 8 sel untuk 7 kolom, dan satu-satunya cara
+     | menghijaukannya lagi adalah MENAMBAH kolom yang tidak ada. Yang dijaga
+     | tetap sama: baris DATA harus punya sel sebanyak judul kolomnya.
+     */
+    $tanpaEditor = preg_replace('/<tr[^>]*class="fyj-baris-catat".*?<\/tr>/s', '', $isi);
+    expect($tanpaEditor)->not->toBe($isi, 'baris editor catatan tidak ketemu — polanya sudah berubah');
+
+    $jumlahTd = preg_match_all('/<td[ >]/', $tanpaEditor);
     expect($jumlahTd)->toBe($jumlahTh,
         'jumlah sel baris data tidak sama dengan jumlah judul kolom'
     );
@@ -482,8 +503,13 @@ test('jumlah sel baris sama dengan jumlah judul kolom', function () {
      | <tr><td colspan> ia mewarisi lagi persoalan yang baru saja hilang, dan
      | di lebar ponsel — tempat tabelnya berubah jadi kartu — ia ikut
      | tergambar sebagai kartu bergrid dua kolom.
+     |
+     | colspan cuma boleh ada di baris editor catatan, dan angkanya wajib
+     | SAMA dengan jumlah kolom: editor yang colspan-nya tertinggal di 8
+     | menambah satu kolom hantu pada seluruh tabel.
      */
-    expect($isi)->not->toContain('colspan=');
+    expect($tanpaEditor)->not->toContain('colspan=');
+    expect($isi)->toContain('colspan="'.$jumlahTh.'"');
     expect($isi)->toContain('dsb-kosong');
 });
 
@@ -1052,14 +1078,34 @@ test('teks pengganti sel kosong tidak memakai kelas yang disembunyikan di deskto
         'rencananya belum diisi',
         'tipenya tidak tercatat',
         'waktunya tidak tercatat',
+        // Lahir 1 Jan 2027 bersama kolom tindak lanjut.
+        'belum ditelepon siapa pun',
     ];
 
     foreach ($pengganti as $frasa) {
-        // toContain menerima BANYAK jarum, bukan pesan — pesannya ditaruh di
-        // ->and(...)->toBeTrue() supaya kegagalannya menyebut frasanya.
-        expect(str_contains($isi, '<span class="fyj-sel-kosong">'.$frasa.'</span>'))
+        /*
+         | Yang diperiksa DAFTAR KELAS span yang membungkus frasanya, bukan
+         | satu bentuk atribut persis.
+         |
+         | Bentuk lama penjaga ini mencocokkan `<span class="fyj-sel-kosong">`
+         | huruf demi huruf, jadi ia merah begitu span yang sama diberi kelas
+         | KEDUA yang benar — dan hijau lagi hanya kalau kelas keduanya
+         | dilepas. Ia menjaga ejaan atributnya, bukan hal yang membuat
+         | kalimatnya tergambar.
+         */
+        $cocok = preg_match('/<span class="([^"]*)"[^>]*>(?:<i class="bi [^"]*"><\/i>)?'.preg_quote($frasa, '/').'</', $isi, $m);
+
+        expect($cocok)->toBe(1, "teks pengganti \"$frasa\" tidak dibungkus span berkelas");
+
+        $kelas = preg_split('/\s+/', trim($m[1]));
+
+        expect(in_array('fyj-sel-kosong', $kelas, true))
             ->toBeTrue("teks pengganti \"$frasa\" tidak memakai .fyj-sel-kosong");
-        expect($isi)->not->toContain('<span class="dsb-tabel-samar">'.$frasa.'</span>');
+
+        // Inti penjaganya: kelas yang display:none di >=1200px tidak boleh
+        // ikut, berapa pun kelas lain yang menyertainya.
+        expect(in_array('dsb-tabel-samar', $kelas, true))
+            ->toBeFalse("teks pengganti \"$frasa\" memakai .dsb-tabel-samar — hilang di layar >=1200px");
     }
 
     // Dan kelasnya memang punya gaya yang terlihat di layar ini.
