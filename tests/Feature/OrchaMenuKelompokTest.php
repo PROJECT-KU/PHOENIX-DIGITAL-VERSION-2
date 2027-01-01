@@ -72,6 +72,22 @@ class OrchaMenuKelompokTest extends TestCase
         // bukan baris menu — kelima halaman itu masih bisa dicapai, empat di
         // antaranya lewat unsur keempat butirnya, dan itulah yang harus
         // dijaga jangan sampai hilang diam-diam.
+        //
+        // Tetap 31 sesudah kelompok Layanan & Armada menyusut dari enam belas
+        // baris jadi delapan (2 Jan 2027): RAB + Tunggakan Rekap jadi "RAB &
+        // Itinerary"; Keuntungan Paket + Keuntungan Sewa + Keuangan Trip jadi
+        // "Laporan Untung"; Master Harga + Hari Libur + Musim Harga jadi
+        // "Harga & Kalender"; Promo + Rujukan jadi "Potongan Harga"; Armada +
+        // Vendor Sewa + Bagian Pemeriksaan jadi "Armada". Keenam belas
+        // halamannya masih bisa dicapai, delapan di antaranya lewat unsur
+        // keempat butirnya.
+        //
+        // Yang berubah bentuknya di sini, bukan jumlahnya: Keuangan Trip dulu
+        // DISISIPKAN sebagai butir tersendiri di bawah Tunggakan Rekap, dan
+        // sekarang ditambahkan ke unsur keempat Laporan Untung. Nama rutenya
+        // tetap tertulis sekali di blok ini, jadi angka ini tidak bergeser —
+        // kalau suatu saat ia bergeser, itu tandanya penyisipannya ikut
+        // menyebut nama rute yang sudah ada di atas.
         $this->assertCount(31, $rute, 'Jumlah menu Orcha berubah: '.implode(', ', $rute));
         $this->assertSame(array_unique($rute), $rute, 'Ada menu Orcha yang tercantum dua kali.');
     }

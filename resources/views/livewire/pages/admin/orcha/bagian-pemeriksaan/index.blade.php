@@ -6,6 +6,8 @@ Bagian Pemeriksaan Kendaraan || lemon
     @include('livewire.pages.admin.orcha.partials.gaya')
 
     <div class="container-fluid">
+        @include('livewire.pages.admin.orcha.partials.tab-armada')
+
         @include('livewire.pages.admin.orcha.partials.kepala', [
             'judul' => 'Bagian Pemeriksaan',
             'keterangan' => 'Yang dicek saat unit diserahkan dan saat kembali, berikut perkiraan biaya perbaikannya.',

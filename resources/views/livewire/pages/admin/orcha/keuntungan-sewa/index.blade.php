@@ -21,6 +21,8 @@ Keuntungan Sewa || lemon
     @endphp
 
     <div class="dsb ks-laporan">
+        @include('livewire.pages.admin.orcha.partials.tab-untung')
+
 
         @if ($galat)
             <div class="dsb-galat">{{ $galat }}</div>

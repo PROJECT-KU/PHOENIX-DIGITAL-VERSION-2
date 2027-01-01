@@ -45,6 +45,8 @@ Keuangan Trip || lemon
     @endphp
 
     <div class="dsb">
+        @include('livewire.pages.admin.orcha.partials.tab-untung')
+
         {{-- ================== KEPALA ================== --}}
         <header class="dsb-hero">
             <div class="dsb-hero-teks">

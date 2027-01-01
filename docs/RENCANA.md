@@ -9926,3 +9926,97 @@ BLOK aturannya lewat regex, bukan seluruh halaman.
   → **1 merah**. Keduanya dipulihkan.
 - Ketujuh angka **0 / BERSIH**: `fyj-rinci` 390/768/1280/1440,
   `fyj-rinci-biasa` 390, `fyj-rinci-sepi` 1280, `fyj-tl-borang` 390.
+
+## Layanan & Armada: enam belas pintu jadi delapan (2 Jan 2027)
+
+Permintaan pemilik proyek: "kalau di jadikan seperti pesanan masuk lebih
+bagus nya fitur apa saja ?" lalu "kerjakan semua nya".
+
+Kelompok **Layanan & Armada** di bilah samping berisi enam belas baris, dan
+mencari satu halaman di situ berarti membaca seluruhnya dari atas. Lima
+peleburan, semuanya memakai uji yang sama dengan kelompok Pemesanan: bukan
+"mirip topiknya", melainkan orang yang mengerjakan SATU tugas BERPINDAH di
+antara layar-layar itu — dan selama pintunya terpisah, tiap perpindahan
+kembali dulu ke bilah samping.
+
+| Pintu baru | Isinya | Kenapa satu |
+|---|---|---|
+| **Harga & Kalender** | Master Harga · Hari Libur · Musim Harga | Hari Libur cuma memilih antara dua tarif yang diisi di Master Harga. Dan Hari Libur lawan Musim Harga adalah dua layar yang PALING MUDAH TERTUKAR di seluruh Orcha — Nataru yang diisi sebagai tanggal merah dibayar tarif hari Sabtu, tanpa satu pun tanda. |
+| **Laporan Untung** | Keuntungan Paket · Keuntungan Sewa · Keuangan Trip | Ketiganya hanya DIBACA dan menjawab satu pertanyaan yang sama pada akhir bulan. |
+| **RAB & Itinerary** | RAB · Tunggakan Rekap | Yang menagih vendor membuka Tunggakan untuk mencari TRIP MANA, lalu membuka RAB trip itu. |
+| **Potongan Harga** | Promo Rombongan · Kode Rujukan | Keduanya menurunkan harga; yang membuka salah satunya hampir selalu sedang menimbang keduanya. |
+| **Armada** | Daftar Unit · Vendor Sewa · Bagian Pemeriksaan | Satu unit dari tiga sisi: harga yang kita JUAL, harga yang kita BAYAR, dan apa yang diperiksa saat diserahkan dan kembali. |
+
+Yang SENGAJA tetap berdiri sendiri, dan alasannya:
+
+- **Paket Wisata** — pintu masuk ke hampir semua pekerjaan lain.
+- **Vendor** (katering, tiket, asuransi) — dibuka dari dua arah: baris harga
+  DAN rincian biaya RAB. Tidak ikut Armada: orangnya berbeda dan tabelnya
+  berbeda di Orcha, peringatan yang sudah tertulis sejak Vendor Sewa lahir.
+- **Pelanggan** — data ORANG, dibuka dari pembatalan, pendaftaran, dan
+  rujukan sama seringnya. Menumpangkannya pada salah satunya
+  menyembunyikannya dari dua lainnya.
+
+### Satu cacat nyata yang lahir saat mengerjakannya
+
+```
+[SEDANG] partials/tab-fitur.blade.php:90 — dua tab menyala sekaligus di Tunggakan Rekap
+  Munculkan: buka /admin/orcha/rab/tunggakan
+  Terjadi:   kartu RAB & Itinerary DAN kartu Tunggakan Rekap keduanya is-aktif
+  Seharusnya: satu saja
+  Rugi:      cuma tampilan — tapi penandanya berhenti menjawab "saya di mana"
+```
+
+Sebabnya aturan awalan yang memang diinginkan: halaman anak menyalakan tab
+induknya. `/admin/orcha/rab` adalah AWALAN dari `/admin/orcha/rab/tunggakan`,
+jadi keduanya cocok. Yang memperbaikinya **pencocokan terpanjang yang
+menang** — jalur persis selalu lebih panjang daripada awalan mana pun yang
+cocok, jadi satu aturan menyelesaikan keduanya tanpa membuang cabang halaman
+anak. Direkam di `TabFiturAktifTest`; mutasi (kembali ke "setiap yang cocok
+menyala") membuat **tepat penjaga itu** merah dan tidak satu pun yang lain.
+
+### Cacat kedua: keterangan bilah tab terpotong di ponsel, dan tujuh angka diam
+
+`.pt-grup-ket` dipakai bersama sembilan belas layar dan aturannya
+`white-space: nowrap; text-overflow: ellipsis` — kalimat kepanjangan tidak
+melipat, ia TERPOTONG, dan yang hilang bagian belakangnya: justru bagian yang
+membedakan kedua tab. Terukur di 390px:
+
+| Bilah | scrollWidth | tersedia | |
+|---|---|---|---|
+| tab-potongan | 346 | 280 | terpotong |
+| tab-armada | 317 | 280 | terpotong |
+| tab-rab | 300 | 281 | terpotong |
+| tab-harga | 272 | 272 | pas |
+| tab-untung | 251 | 251 | pas |
+
+Ketujuh angka `periksa-rapi` melaporkan **BERSIH** untuk ketiganya. Ketiganya
+dipendekkan sampai `scrollWidth == clientWidth`; batas 46 huruf dijaga
+`OrchaTabLayananTest`, dan angkanya dari pengukuran itu, bukan selera.
+
+### Terbukti
+
+- `OrchaTabLayananTest` **6 lulus** (101 penegasan) — penjaga baru:
+  tiap layar memanggil bilah tabnya, rute bilah tab == rute bilah samping,
+  tiap rute ada, izin Keuangan Trip sama di kedua tempat, Keuangan Trip
+  menumpang butir Laporan Untung, keterangan muat di 390px.
+- Mutasi: satu `@include` dicabut + satu rute saudara dibuang →
+  **2 merah**; keduanya dipulihkan.
+- `TabFiturAktifTest` **5 lulus**, `OrchaMenuKelompokTest` **3 lulus**
+  (tetap 31 tujuan — yang dihitung TUJUAN, bukan baris menu).
+- Ketujuh angka **0 / BERSIH**: `tab-harga` 390/768/1280, `tab-rab`
+  390/768/1280, `tab-untung` 390/768/1280, `tab-potongan` 390/768/1280,
+  `tab-armada` 390/768/1280.
+
+### Sengaja TIDAK dikerjakan sekarang
+
+- **Penanda angka di kartu Tunggakan Rekap.** Layak ditandai, tetapi angkanya
+  butuh satu panggilan ke Orcha pada SETIAP layar yang menggambar bilah ini —
+  termasuk RAB yang sudah berat. Penanda yang dibayar satu permintaan
+  jaringan per halaman bukan penghematan. Berikutnya: satu endpoint
+  `rab/perhatian` yang dibaca sekali dan disimpan sebentar, seperti
+  `PerhatianBertab` di kelompok Pemesanan.
+- **Lima layar di bawah bilah baru ini masih kartu Bootstrap** lewat
+  `partials/kepala` (Keuntungan Paket, Promo, Rujukan, Armada, Bagian
+  Pemeriksaan). Bilahnya membawa lembar gayanya sendiri, jadi ia rapi di
+  sana — tapi kepala halamannya belum sebahasa dengan yang lain.

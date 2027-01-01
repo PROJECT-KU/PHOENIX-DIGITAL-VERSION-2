@@ -49,6 +49,8 @@ Vendor Sewa || lemon
     @endphp
 
     <div class="dsb">
+        @include('livewire.pages.admin.orcha.partials.tab-armada')
+
         {{-- ================== KEPALA ================== --}}
         <header class="dsb-hero">
             <div class="dsb-hero-teks">

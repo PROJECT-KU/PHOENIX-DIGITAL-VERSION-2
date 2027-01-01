@@ -6,6 +6,8 @@ Keuntungan Paket || lemon
     @include('livewire.pages.admin.orcha.partials.gaya')
 
     <div class="container-fluid">
+        @include('livewire.pages.admin.orcha.partials.tab-untung')
+
         @include('livewire.pages.admin.orcha.partials.kepala', [
             'judul' => 'Keuntungan Paket Wisata',
             'keterangan' => 'Selisih harga jual dan modal, dikalikan jumlah peserta. Yang dihitung hanya pendaftaran yang sudah lunas.',

@@ -14,6 +14,8 @@ Armada Orcha || lemon
     @include('livewire.pages.admin.orcha.partials.gaya')
 
     <div class="container-fluid">
+        @include('livewire.pages.admin.orcha.partials.tab-armada')
+
         @include('livewire.pages.admin.orcha.partials.kepala', [
             'judul' => 'Armada Orcha',
             'keterangan' => 'Unit beserta tarif, kondisi terakhir, dan jadwal pakainya.',

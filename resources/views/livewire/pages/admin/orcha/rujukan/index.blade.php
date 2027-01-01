@@ -6,6 +6,8 @@ Kode Rujukan || lemon
     @include('livewire.pages.admin.orcha.partials.gaya')
 
     <div class="container-fluid">
+        @include('livewire.pages.admin.orcha.partials.tab-potongan')
+
         @include('livewire.pages.admin.orcha.partials.kepala', [
             'judul' => 'Kode Rujukan',
             'keterangan' => 'Alumni dan mitra yang membawa pendaftaran baru.',

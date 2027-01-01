@@ -657,75 +657,133 @@ new class extends Component
                                 ],
                             ],
 
+                            /*
+                             | DELAPAN pintu untuk enam belas layar.
+                             |
+                             | Sebelumnya enam belas baris berderet di sini, dan
+                             | mencari satu halaman berarti membaca seluruhnya
+                             | dari atas. Yang dilebur dipilih dengan uji yang
+                             | sama dengan kelompok Pemesanan: bukan "mirip
+                             | topiknya", melainkan orang yang mengerjakan SATU
+                             | tugas BERPINDAH di antara layar-layar itu — dan
+                             | selama pintunya terpisah, tiap perpindahan kembali
+                             | dulu ke bilah ini.
+                             |
+                             | Tiap peleburan di bawah memakai alasan yang SUDAH
+                             | tercatat sebagai komentar ketetanggaan di sini
+                             | sebelum dikelompokkan. Itu memang petunjuknya:
+                             | dua layar yang perlu dijelaskan mengapa harus
+                             | bertetangga sebenarnya sedang meminta satu pintu.
+                             |
+                             | Unsur keempat = rute lain yang ikut menyalakan
+                             | menu ini. Tanpa itu menu padam begitu admin
+                             | membuka tab kedua, dan bilah samping berhenti
+                             | memberi tahu ia sedang berada di mana.
+                             */
                             'Layanan & Armada' => [
                                 ['admin.orcha.paket', 'bi-map', 'Paket Wisata'],
-                                ['admin.orcha.keuntungan', 'bi-graph-up-arrow', 'Keuntungan Paket'],
-                                ['admin.orcha.keuntungan-sewa', 'bi-cash-stack', 'Keuntungan Sewa'],
-                                // RAB menyusun harga private trip dari master
-                                // harga; keduanya bertetangga dengan Keuntungan
-                                // karena sama-sama mengurus angka jualan.
-                                ['admin.orcha.rab', 'bi-calculator', 'RAB & Itinerary'],
-                                // Tepat di bawah RAB: daftar trip yang uangnya
-                                // masih menggantung. Di menu, bukan di dalam
-                                // layar rekap — yang menagih vendor membuka
-                                // panel ini untuk mencari trip mana, dan yang
-                                // harus tahu nomor tripnya lebih dulu tidak
-                                // pernah membukanya.
-                                ['admin.orcha.rab.tunggakan', 'bi-hourglass-split', 'Tunggakan Rekap'],
-                                ['admin.orcha.master-harga', 'bi-tags', 'Master Harga'],
-                                // Tepat di bawah Master Harga karena tidak
-                                // berguna tanpanya: daftar tanggal merah ini
-                                // hanya memilih antara dua harga yang diisi
-                                // di sana. Dipasang di menu, bukan disembunyikan
-                                // di dalam formulir harga — yang diisi sekali
-                                // setahun tidak akan pernah ditemukan lagi.
-                                ['admin.orcha.hari-libur', 'bi-calendar3', 'Hari Libur'],
-                                // Tepat di bawah Hari Libur, dan itu disengaja:
-                                // keduanya paling mudah TERTUKAR. Hari libur
-                                // memakai tarif akhir pekan yang sudah diisi;
-                                // musim punya angkanya sendiri per harga.
-                                // Nataru yang diisi sebagai tanggal merah akan
-                                // dibayar tarif hari Sabtu, dan tidak ada apa
-                                // pun yang berbunyi. Bertetangga supaya bedanya
-                                // terbaca saat memilih, bukan sesudah salah.
-                                ['admin.orcha.musim-harga', 'bi-graph-up-arrow', 'Musim Harga'],
-                                // Vendor tepat di bawah Master Harga: nomor
-                                // yang disimpan di sana yang muncul di tiap
-                                // baris harga dan di rincian biaya RAB.
-                                ['admin.orcha.vendor', 'bi-shop', 'Vendor'],
-                                // Bertetangga dengan Keuntungan Paket: keduanya
-                                // mengurus ANGKA jualannya, bukan isi paketnya.
-                                ['admin.orcha.promo', 'bi-gift', 'Promo Rombongan'],
-                                // Bertetangga dengan Promo Rombongan, dan itu
-                                // disengaja: keduanya menurunkan harga, dan yang
-                                // membuka salah satunya hampir selalu sedang
-                                // menimbang keduanya. Bedanya promo berlaku dalam
-                                // satu pendaftaran, rujukan berlaku lintas
-                                // pendaftaran.
-                                ['admin.orcha.rujukan', 'bi-share', 'Kode Rujukan'],
-                                // Pelanggan menyusul Kode Rujukan, bukan mendahului:
-                                // yang paling sering dikerjakan di sana justru
-                                // membagikan kode lewat WhatsApp, dan urutan ini
-                                // membacanya sebagai satu rangkaian.
-                                ['admin.orcha.pelanggan', 'bi-people', 'Pelanggan'],
-                                ['admin.orcha.armada', 'bi-bus-front', 'Armada'],
+
                                 /*
-                                 | Vendor Sewa tepat di bawah Armada, bukan di
-                                 | bawah Vendor.
+                                 | SATU menu untuk dua layar: RAB & Itinerary dan
+                                 | Tunggakan Rekap.
                                  |
-                                 | Keduanya mengurus UNIT: Armada menyimpan
-                                 | harga yang kita JUAL, Vendor Sewa menyimpan
-                                 | harga yang kita BAYAR untuk unit yang sama.
-                                 | Dipasang di bawah "Vendor", ia akan terbaca
-                                 | sebagai penyaringan dari daftar itu —
-                                 | padahal isinya orang yang berbeda sama
-                                 | sekali, dan tabel yang berbeda di Orcha.
+                                 | Keduanya membaca rekap yang sama. Alurnya sudah
+                                 | tertulis sebelum dikelompokkan: yang menagih
+                                 | vendor membuka Tunggakan untuk mencari TRIP
+                                 | MANA, lalu membuka RAB trip itu.
+                                 |
+                                 | Jalur /admin/orcha/rab adalah AWALAN dari
+                                 | /admin/orcha/rab/tunggakan, dan itu sempat
+                                 | menyalakan dua kartu tab sekaligus — lihat
+                                 | pencocokan terpanjang di partials/tab-fitur.
                                  */
-                                ['admin.orcha.vendor-sewa', 'bi-truck', 'Vendor Sewa'],
-                                // Bertetangga dengan Armada karena keduanya mengurus
-                                // unitnya, bukan penyewaannya: yang satu daftar unit,
-                                // yang satu daftar apa yang diperiksa pada unit itu.
-                                ['admin.orcha.bagian', 'bi-list-check', 'Bagian Pemeriksaan'],
+                                [
+                                    'admin.orcha.rab', 'bi-calculator', 'RAB & Itinerary',
+                                    ['admin.orcha.rab.tunggakan'],
+                                ],
+
+                                /*
+                                 | SATU menu untuk tiga laporan: Keuntungan Paket,
+                                 | Keuntungan Sewa, Keuangan Trip.
+                                 |
+                                 | Ketiganya hanya DIBACA — tidak ada yang diisi
+                                 | di sana — dan menjawab satu pertanyaan yang
+                                 | sama pada akhir bulan.
+                                 |
+                                 | Keuangan Trip disisipkan di bawah, hanya untuk
+                                 | pemegang izinnya; di bilah tabnya disaring
+                                 | dengan izin yang sama.
+                                 */
+                                [
+                                    'admin.orcha.keuntungan', 'bi-graph-up-arrow', 'Laporan Untung',
+                                    ['admin.orcha.keuntungan-sewa'],
+                                ],
+
+                                /*
+                                 | SATU menu untuk tiga layar: Master Harga, Hari
+                                 | Libur, Musim Harga.
+                                 |
+                                 | Hari Libur tidak berguna tanpa Master Harga: ia
+                                 | hanya memilih antara dua tarif yang diisi di
+                                 | sana. Dan Hari Libur vs Musim Harga adalah dua
+                                 | layar yang PALING MUDAH TERTUKAR di seluruh
+                                 | Orcha — Nataru yang diisi sebagai tanggal merah
+                                 | dibayar tarif hari Sabtu, dan tidak ada apa pun
+                                 | yang berbunyi. Sebagai tiga menu, bedanya cuma
+                                 | terbaca kalau orangnya kebetulan menggulir
+                                 | bilah ini; sebagai bilah tab, ketiganya
+                                 | berdampingan tepat pada saat memilih.
+                                 */
+                                [
+                                    'admin.orcha.master-harga', 'bi-tags', 'Harga & Kalender',
+                                    ['admin.orcha.hari-libur', 'admin.orcha.musim-harga'],
+                                ],
+
+                                // Vendor tetap pintunya sendiri, dan tidak ikut
+                                // Harga & Kalender: nomor yang disimpan di sini
+                                // muncul di tiap baris harga DAN di rincian biaya
+                                // RAB, jadi ia dibuka dari dua arah yang berbeda.
+                                ['admin.orcha.vendor', 'bi-shop', 'Vendor'],
+
+                                /*
+                                 | SATU menu untuk dua layar: Promo Rombongan dan
+                                 | Kode Rujukan.
+                                 |
+                                 | Sudah tercatat sebelum dikelompokkan: keduanya
+                                 | menurunkan harga, dan yang membuka salah
+                                 | satunya hampir selalu sedang menimbang
+                                 | keduanya. Bedanya promo berlaku dalam satu
+                                 | pendaftaran, rujukan lintas pendaftaran.
+                                 */
+                                [
+                                    'admin.orcha.promo', 'bi-gift', 'Potongan Harga',
+                                    ['admin.orcha.rujukan'],
+                                ],
+
+                                // Pelanggan berdiri sendiri: ia data ORANG, dan
+                                // dibuka dari pembatalan, pendaftaran, dan rujukan
+                                // sama seringnya. Menumpangkannya pada salah satu
+                                // dari ketiganya menyembunyikannya dari dua lainnya.
+                                ['admin.orcha.pelanggan', 'bi-people', 'Pelanggan'],
+
+                                /*
+                                 | SATU menu untuk tiga layar: Daftar Unit, Vendor
+                                 | Sewa, Bagian Pemeriksaan.
+                                 |
+                                 | Ketiganya mengurus unit yang sama dari tiga
+                                 | sisi: harga yang kita JUAL, harga yang kita
+                                 | BAYAR untuk unit itu, dan apa yang diperiksa
+                                 | saat ia diserahkan dan kembali.
+                                 |
+                                 | Vendor (katering, tiket, asuransi) SENGAJA
+                                 | tidak ikut: orangnya berbeda dan tabelnya
+                                 | berbeda di Orcha — peringatan yang sudah
+                                 | tertulis sejak Vendor Sewa lahir.
+                                 */
+                                [
+                                    'admin.orcha.armada', 'bi-bus-front', 'Armada',
+                                    ['admin.orcha.vendor-sewa', 'admin.orcha.bagian'],
+                                ],
                             ],
 
                             // Yang mengisi halaman publik orchajourney.com.
@@ -754,24 +812,36 @@ new class extends Component
                          | sebenarnya tetap di routes/web.php — yang ini
                          | supaya tidak ada yang menekan pintu terkunci.
                          |
-                         | Letaknya tepat di bawah Tunggakan Rekap: keduanya
-                         | menjawab pertanyaan uang sesudah trip jalan, yang
-                         | satu "siapa yang belum dibayar", yang satu "jadinya
-                         | untung berapa".
+                         | Dulu ia menu TERSENDIRI yang disisipkan di bawah
+                         | Tunggakan Rekap. Sesudah Layanan & Armada dilebur
+                         | jadi delapan pintu, Tunggakan bukan lagi menu puncak
+                         | dan patokan lama itu hilang. Sekarang ia menjadi rute
+                         | SAUDARA dari Laporan Untung — tempat tabnya memang
+                         | berada — supaya membuka Keuangan Trip tetap
+                         | menyalakan menunya, bukan memadamkan bilah ini.
+                         |
+                         | Tab Keuangan Trip di partials/tab-untung disaring
+                         | dengan izin yang SAMA. Kalau yang satu diubah dan
+                         | yang lain tidak, gejalanya: tab terlihat lalu
+                         | halamannya menolak, atau menunya padam saat tabnya
+                         | dibuka.
                          */
                         if (auth()->user()?->hasPermission('view_orcha_keuangan_trip')) {
                             $armada = $menuOrcha['Layanan & Armada'];
                             // Dicari lewat JUDULNYA, bukan nama rutenya:
                             // OrchaMenuKelompokTest menghitung menu dengan
                             // memindai nama rute di blok ini, jadi menyebut
-                            // menyebut nama rute Tunggakan Rekap sekali lagi
-                            // di sini terbaca olehnya sebagai menu kembar.
-                            $sesudah = array_search('Tunggakan Rekap', array_column($armada, 2), true);
-                            $butir = ['admin.orcha.keuangan-trip', 'bi-clipboard-data', 'Keuangan Trip'];
+                            // nama rute Laporan Untung sekali lagi di sini
+                            // terbaca olehnya sebagai menu kembar.
+                            $induk = array_search('Laporan Untung', array_column($armada, 2), true);
 
-                            $menuOrcha['Layanan & Armada'] = $sesudah === false
-                                ? [...$armada, $butir]
-                                : [...array_slice($armada, 0, $sesudah + 1), $butir, ...array_slice($armada, $sesudah + 1)];
+                            if ($induk !== false) {
+                                $armada[$induk][3] = [
+                                    ...($armada[$induk][3] ?? []),
+                                    'admin.orcha.keuangan-trip',
+                                ];
+                                $menuOrcha['Layanan & Armada'] = $armada;
+                            }
                         }
                     @endphp
 

@@ -6,6 +6,8 @@ Promo Rombongan || lemon
     @include('livewire.pages.admin.orcha.partials.gaya')
 
     <div class="container-fluid">
+        @include('livewire.pages.admin.orcha.partials.tab-potongan')
+
         @include('livewire.pages.admin.orcha.partials.kepala', [
             'judul' => 'Promo Rombongan',
             'keterangan' => 'Potongan yang berlaku menurut jumlah peserta dalam satu pendaftaran.',

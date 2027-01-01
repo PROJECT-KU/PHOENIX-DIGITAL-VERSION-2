@@ -203,3 +203,42 @@ test('halaman anak menyalakan tab induknya, dan jalur bertanda hubung TIDAK', fu
     $unduhan = $gambar('/admin/orcha/pendaftaran-manifes');
     expect(substr_count($unduhan, 'ft-tab-butir is-aktif'))->toBe(0);
 });
+
+test('dua tab yang jalurnya berawalan sama: hanya yang terpanjang menyala', function () {
+    /*
+     | Cacat nyata, ditemukan saat Layanan & Armada dilebur (2 Jan 2027).
+     |
+     | /admin/orcha/rab adalah AWALAN dari /admin/orcha/rab/tunggakan. Aturan
+     | awalan yang menyalakan tab induk pada halaman anak — yang memang
+     | diinginkan dan dijaga oleh penjaga di atas — membuat KEDUA tab menyala
+     | begitu Tunggakan Rekap dibuka: satu karena jalurnya persis, satu karena
+     | jalurnya awalan.
+     |
+     | Gejalanya bukan galat. Bilahnya tergambar dengan dua kartu bertanda
+     | aktif, dan penandanya berhenti menjawab "saya sedang di mana".
+     |
+     | Yang memperbaikinya: pencocokan TERPANJANG yang menang. Jalur persis
+     | selalu lebih panjang daripada awalan mana pun yang cocok, jadi satu
+     | aturan menyelesaikan keduanya sekaligus — tanpa membuang cabang
+     | halaman anak.
+     */
+    $isi = test()->actingAs(tfaAdmin())
+        ->get(route('admin.orcha.rab.tunggakan'))
+        ->assertOk()
+        ->getContent();
+
+    expect(substr_count($isi, 'ft-tab-butir is-aktif'))->toBe(1);
+
+    $potong = substr($isi, strpos($isi, 'ft-tab-butir is-aktif'), 900);
+    expect($potong)->toContain('Tunggakan Rekap');
+
+    // Dan pasangannya: di RAB sendiri, yang menyala RAB — bukan Tunggakan,
+    // yang jalurnya bukan awalan dari jalur RAB.
+    $induk = test()->actingAs(tfaAdmin())
+        ->get(route('admin.orcha.rab'))
+        ->assertOk()
+        ->getContent();
+
+    expect(substr_count($induk, 'ft-tab-butir is-aktif'))->toBe(1);
+    expect(substr($induk, strpos($induk, 'ft-tab-butir is-aktif'), 900))->toContain('RAB');
+});

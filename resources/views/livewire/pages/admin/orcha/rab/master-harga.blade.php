@@ -66,6 +66,8 @@ Master Harga || lemon
     @endphp
 
     <div class="dsb">
+        @include('livewire.pages.admin.orcha.partials.tab-harga')
+
         {{-- ================== KEPALA ==================
              Bentuknya mengikuti Pesanan Toko: sapaan besar, lalu tanggal
              hari ini, lalu satu kalimat yang menjelaskan layarnya.

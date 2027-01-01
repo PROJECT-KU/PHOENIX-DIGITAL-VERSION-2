@@ -63,11 +63,48 @@
      | dan tidak pernah menggambar halaman, jadi bilah ini tidak pernah
      | tergambar di sana. Dijaga TabFiturAktifTest.
      */
-    $ftIniAktif = function (string $rute) use ($ftJalurKini): bool {
-        $jalur = '/'.trim((string) parse_url(route($rute), PHP_URL_PATH), '/');
+    /*
+     | Yang menyala tab dengan jalur TERPANJANG yang cocok, bukan setiap tab
+     | yang cocok.
+     |
+     | Sebelumnya tiap tab menjawab sendiri "apakah saya aktif", dan itu benar
+     | selama tidak ada jalur tab yang jadi awalan jalur tab lain. Begitu
+     | menu RAB & Itinerary lahir, syarat itu patah: /admin/orcha/rab adalah
+     | awalan dari /admin/orcha/rab/tunggakan, jadi membuka Tunggakan
+     | menyalakan DUA kartu sekaligus. Penanda "Anda di sini" yang menunjuk
+     | dua tempat tidak menunjuk satu pun.
+     |
+     | Awalan tetap dipakai — halaman anak memang harus menyalakan tab
+     | induknya (/admin/orcha/pembatalan/6 menyalakan Pembatalan) — yang
+     | berubah cuma: kalau ada beberapa yang cocok, yang paling khusus
+     | menang.
+     */
+    $ftAktif = null;
+    $ftPanjang = -1;
 
-        return $ftJalurKini === $jalur || str_starts_with($ftJalurKini, $jalur.'/');
-    };
+    foreach ($tfButir as $ftSatu) {
+        $ftJalur = '/'.trim((string) parse_url(route($ftSatu[0]), PHP_URL_PATH), '/');
+
+        $ftCocok = $ftJalurKini === $ftJalur || str_starts_with($ftJalurKini, $ftJalur.'/');
+
+        if ($ftCocok && strlen($ftJalur) > $ftPanjang) {
+            $ftAktif = $ftSatu[0];
+            $ftPanjang = strlen($ftJalur);
+        }
+    }
+
+    /*
+     | Deret tanpa angka sama sekali, untuk menu DATA MASTER.
+     |
+     | Tiga menu pertama yang memakai bilah ini antrean pekerjaan: angkanya
+     | menjawab "berapa yang menunggu saya". Lima menu berikutnya data master
+     | — harga, promo, unit — dan di sana tidak ada yang menunggu dikerjakan
+     | sama sekali. Tanpa saklar ini tiap kartunya menggambar "—", dan satu
+     | deret berisi lima tanda hubung terbaca sebagai lima kartu yang gagal
+     | memuat angkanya, bukan sebagai "di sini memang tidak ada angka".
+     */
+    $ftTanpaAngka = $tfTanpaAngka ?? false;
+    $ftTab = $tfTab ?? [];
 @endphp
 
 <div class="ft-tab">
@@ -80,9 +117,9 @@
         <div class="pt-kartu-deret" style="--n: {{ count($tfButir) }}">
             @foreach ($tfButir as [$tfRute, $tfIkon, $tfLabel, $tfWarna])
                 @php
-                    $tfAktif = $ftIniAktif($tfRute);
-                    $tfAngka = $tfTab[$tfRute]['jumlah'] ?? 0;
-                    $tfTempel = $tfTab[$tfRute]['judul'] ?? '';
+                    $tfAktif = $tfRute === $ftAktif;
+                    $tfAngka = $ftTab[$tfRute]['jumlah'] ?? 0;
+                    $tfTempel = $ftTab[$tfRute]['judul'] ?? '';
 
                     /*
                      | NULL bukan nol.
@@ -96,7 +133,7 @@
                      | pegang. Jadi tanpa hitungan digambar "—", penanda yang
                      | sama dengan sel tabel yang memang tidak berisi.
                      */
-                    $tfTanpaHitungan = ! isset($tfTab[$tfRute]['jumlah']);
+                    $tfTanpaHitungan = ! $ftTanpaAngka && ! isset($ftTab[$tfRute]['jumlah']);
                 @endphp
 
                 {{-- ft-tab-butir dipertahankan di samping pt-kartu-tab:
@@ -105,16 +142,17 @@
                      cara membedakan tab fitur dari saringan status — baik
                      oleh gaya maupun oleh uji. --}}
                 <a href="{{ route($tfRute) }}" wire:navigate
-                    class="pt-kartu-tab ft-tab-butir{{ $tfAktif ? ' is-aktif' : '' }}{{ $tfAngka ? '' : ' is-nol' }}{{ $tfTanpaHitungan ? ' is-tanpa-angka' : '' }}"
+                    class="pt-kartu-tab ft-tab-butir{{ $tfAktif ? ' is-aktif' : '' }}{{ $ftTanpaAngka ? ' ft-tab-polos' : ($tfAngka ? '' : ' is-nol') }}{{ $tfTanpaHitungan ? ' is-tanpa-angka' : '' }}"
                     style="--c: {{ $tfWarna }}"
                     @if ($tfAktif) aria-current="page" @endif
                     @if ($tfTanpaHitungan)
                         title="Daftar ini tidak punya angka yang menunggu dikerjakan"
-                    @elseif ($tfTempel !== '')
+                    @elseif (! $ftTanpaAngka && $tfTempel !== '')
                         title="{{ $tfTempel }}"
                     @endif>
                     <span class="pt-kartu-ikon"><i class="bi {{ $tfIkon }}"></i></span>
                     <span class="pt-kartu-teks">
+                        @unless ($ftTanpaAngka)
                         <span class="pt-kartu-angka">
                             @if ($tfTanpaHitungan)
                                 —
@@ -122,6 +160,7 @@
                                 {{ 999 < $tfAngka ? '999+' : number_format($tfAngka, 0, ',', '.') }}
                             @endif
                         </span>
+                        @endunless
                         <span class="pt-kartu-label ft-tab-teks">{{ $tfLabel }}</span>
                     </span>
                 </a>
@@ -157,6 +196,16 @@
        #94a3b8 ≈ 3,1:1: tetap jelas sekunder, tetapi terbaca sebagai sesuatu
        yang memang ditulis di situ. */
     .ft-tab .is-tanpa-angka .pt-kartu-angka { color: #94a3b8; }
+
+    /* Deret POLOS: data master, tidak ada yang menunggu dikerjakan.
+
+       Angkanya tidak dipucatkan melainkan TIDAK ADA, jadi kartunya kehilangan
+       baris pertamanya dan tingginya tinggal separuh. Tanpa penyetelan ini
+       ikon dan labelnya terdampar di tepi atas kartu, dengan lubang setinggi
+       satu baris angka di bawahnya — lubang yang lahir justru dari
+       menghilangkan angka yang tidak berarti apa-apa. */
+    .ft-tab .ft-tab-polos { justify-content: center; }
+    .ft-tab .ft-tab-polos .pt-kartu-teks { justify-content: center; }
 
     /* Dua sampai tiga kartu, bukan tujuh: di ponsel semuanya muat berjajar
        tanpa perlu digulir, jadi lebar tetap 104px milik bahasa rupa itu
