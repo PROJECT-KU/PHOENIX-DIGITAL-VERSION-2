@@ -6,7 +6,7 @@
  | biasa tidak menyentuhnya.
  |
  |   PRATINJAU=1 php artisan test tests/Feature/PratinjauFindYourJourneyTest.php
- |   tests/browser/ukur-pratinjau.sh fyj fyj-saring fyj-sepi fyj-rinci fyj-rinci-sepi
+ |   tests/browser/ukur-pratinjau.sh fyj fyj-saring fyj-catat fyj-sepi fyj-rinci fyj-rinci-sepi
  |
  | Kenapa baru sekarang: kedua layar ini sudah dipindah ke bahasa rupa dsb-*
  | berbulan lalu, tapi TIDAK PERNAH diukur di peramban — tidak ada berkas
@@ -14,7 +14,7 @@
  | layar ini selama ini dinilai mata, dan di repo ini mata sudah beberapa kali
  | melewatkan tombol terpotong, kolom terjepit, dan teks yang melipat.
  |
- | LIMA tangkapan:
+ | ENAM tangkapan:
  |
  |   fyj        — empat peserta yang keadaannya sengaja BERBEDA-BEDA: lengkap,
  |                tanpa instansi, nama & instansi panjang dengan banyak chip
@@ -23,6 +23,10 @@
  |                itulah yang menentukan tinggi barisnya.
  |   fyj-saring — kartu saringan dengan tombol "Bersihkan saringan" hidup;
  |                cabang tata letak yang muncul tiap kali saringannya dipakai.
+ |   fyj-catat  — jendela catatan TERBUKA di atas daftarnya. Jendela tidak
+ |                pernah lahir dari satu GET, jadi bloknya diambil dari muatan
+ |                Livewire lalu disisipkan ke halaman utuh — teknik yang sudah
+ |                dipakai PratinjauTitipanSaldoTest, beserta alasannya.
  |   fyj-sepi   — belum ada yang mengisi; keadaan kosongnya berbeda sendiri,
  |                dan di layar ini kaki paginasi sengaja tidak digambar.
  |   fyj-rinci  — satu peserta beserta jawaban kuisnya, SUDAH ditindaklanjuti:
@@ -37,11 +41,13 @@
  | melaporkan angka nol — lolos sebagai "bersih" tanpa pernah terukur.
  */
 
+use App\Livewire\Pages\Admin\Orcha\FindYourJourney\OrchaFyjList;
 use App\Models\EmployeeDetail;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
+use Livewire\Livewire;
 
 function pfjAdmin(): User
 {
@@ -365,6 +371,106 @@ test('tulis pratinjau kartu saringan dengan tombol bersihkan', function () {
     expect($isi)->toContain('Bersihkan saringan');
 
     pfjTulis('fyj-saring', $isi, 'dsb fyj-daftar');
+});
+
+/**
+ * Menyisipkan blok jendela dari muatan Livewire ke halaman utuh.
+ *
+ * Jendela hanya lahir setelah sebuah tombol ditekan, sementara tangkapan
+ * pratinjau lahir dari satu GET — jadi selama ini jendela di layar ini TIDAK
+ * PERNAH diukur, dan itu tercatat sebagai utang di docs/RENCANA.md.
+ *
+ * Yang disisipkan HANYA blok jendelanya, bukan seluruh komponen. Menukar
+ * seluruh elemen akar komponen membuat lembar gaya dan skrip di dalamnya
+ * tergambar DUA KALI; peramban melempar "has already been declared", Livewire
+ * gagal memasang komponennya, Alpine mati — dan ketujuh angka tetap NOL.
+ * Salah-lulus, bukan salah-gagal. Alasan lengkapnya ada di
+ * PratinjauTitipanSaldoTest, tempat teknik ini lahir.
+ *
+ * Blok .ts-modal-back + .ts-modal markah murni tanpa skrip, dan keduanya
+ * position: fixed — tempat duduknya di dokumen tidak mengubah yang diukur.
+ */
+function pfjSisipkanJendela(string $halaman, string $muatan): string
+{
+    $mulai = strpos($muatan, '<div class="ts-modal-back"');
+    expect($mulai)->not->toBeFalse('blok jendela tidak ditemukan di muatan komponen');
+
+    // Pemotong <div> BERIMBANG: tirai dan jendelanya dua elemen bersaudara,
+    // jadi yang diambil sampai penutup yang KEDUA.
+    $dalam = 0;
+    $habis = null;
+
+    for ($i = $mulai; $i < strlen($muatan); $i++) {
+        if (substr($muatan, $i, 4) === '<div') {
+            $dalam++;
+        } elseif (substr($muatan, $i, 6) === '</div>') {
+            $dalam--;
+
+            if ($dalam === 0 && str_starts_with(ltrim(substr($muatan, $i + 6)), '<div class="ts-modal"')) {
+                continue;
+            }
+
+            if ($dalam === 0) {
+                $habis = $i + 6;
+
+                break;
+            }
+        }
+    }
+
+    expect($habis)->not->toBeNull('penutup blok jendela tidak ketemu');
+
+    $baru = str_replace(
+        '</body>',
+        substr($muatan, $mulai, $habis - $mulai)."\n</body>",
+        $halaman,
+    );
+
+    // Dan TIDAK tergandakan. Yang dihitung bentuk MARKAHNYA: nama kelas
+    // telanjang juga ada di aturan gayanya, jadi menghitung nama kelas selalu
+    // satu lebih banyak dan penjaga ini akan menuding penggandaan yang tidak
+    // pernah terjadi.
+    expect(substr_count($baru, '<div class="ts-modal-back"'))->toBe(1);
+    expect(substr_count($baru, '<div class="ts-modal">'))->toBe(1);
+
+    return $baru;
+}
+
+/*
+ | Tangkapan KEENAM: jendela catatan yang TERBUKA.
+ |
+ | Sampai sekarang bentuk terbukanya tidak pernah terukur sekalipun — ia cuma
+ | "sederhana, pasti aman", dan di repo ini dugaan seperti itu sudah beberapa
+ | kali salah. Sejak catatan pindah dari baris editor ke jendela, yang perlu
+ | diperiksa justru bertambah: tinggi jendela terhadap layar (844px di ponsel),
+ | kaki yang melipat, dan tombol simpan yang harus tetap terjangkau.
+ */
+test('tulis pratinjau jendela catatan yang terbuka', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    pfjPalsukan([pfjPeserta()], ['total' => 1]);
+
+    $halaman = $this->actingAs(pfjAdmin())
+        ->get('/admin/orcha/find-your-journey')->assertOk()->getContent();
+
+    // Catatan yang PANJANG, bukan kotak kosong: yang menentukan tinggi badan
+    // jendela isinya, dan kotak kosong tidak pernah menunjukkan batasnya.
+    $muatan = Livewire::actingAs(pfjAdmin())->test(OrchaFyjList::class)
+        ->call('bukaCatatan', 'ORCHA-7KQ4MP',
+            'Minta ditelepon sesudah jam 4 sore, sedang rapat anggaran sampai Februari. '
+            .'Rombongan kantornya 30 orang, dua di antaranya vegetarian.',
+            'Bu Yanti Kusumawardani')
+        ->html();
+
+    expect($muatan)->toContain('Catatan untuk Bu Yanti Kusumawardani');
+
+    $isi = pfjSisipkanJendela($halaman, $muatan);
+
+    expect($isi)->toContain('Simpan catatan')->toContain('ORCHA-7KQ4MP');
+
+    pfjTulis('fyj-catat', $isi, 'dsb fyj-daftar');
 });
 
 test('tulis pratinjau layar rinci satu peserta', function () {

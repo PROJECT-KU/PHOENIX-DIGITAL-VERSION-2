@@ -9280,3 +9280,69 @@ contohnya masih begitu — kalau zlib di mesin ini berubah, ujinya berteriak
 minta contoh baru alih-alih diam-diam berhenti menguji apa pun. Dibuktikan:
 dengan `TeksPdf` versi lama, dua dari tiga **merah**; dengan versi baru, hijau,
 dan `KopPdfBerulangTest` + `KolomManifesSegarisTest` hijau dua putaran berturut.
+
+### Catatan pindah dari baris tabel ke JENDELA (1 Jan 2027)
+
+Permintaan pemilik proyek, singkat: *"di buat dengan popup modal saja"*.
+
+Bentuk lama satu `<tr class="fyj-baris-catat">` berisi `<td colspan="7">` yang
+menumpang di bawah barisnya. Alasan bentuk itu dicatat waktu dibuat — "catatan
+ditulis sambil membaca barisnya" — dan alasan itu sah; yang memutuskan tetap
+pemiliknya. Yang ikut hilang bersamanya justru menguntungkan: **tidak ada
+`colspan` lagi di layar ini**, jadi penjaga "jumlah sel = jumlah judul kolom"
+boleh kembali ketat (`not->toContain('colspan=')`) alih-alih membuang barisnya
+dulu dari hitungan.
+
+Kerangkanya `.ts-modal` milik dasbor-gaya — sama persis dengan jendela di
+Titipan Saldo, supaya dua layar yang dibuka orang yang sama tidak menuntut
+dipelajari dua kali.
+
+Tiga hal yang menentukan, semuanya lahir dari cacat yang sudah pernah terjadi:
+
+1. **Jendelanya di AKAR komponen, bukan di dalam `.dsb-kartu`.** Kartunya
+   `overflow: hidden`; jendela yang lahir di dalamnya terpotong begitu ada
+   leluhur yang membuat blok penampung. Dijaga `OrchaFyjTindakLanjutTest >
+   "jendela catatan lahir DI LUAR kartu"`, dengan pemotong `<div>` berimbang.
+   Dibuktikan: dipindahkan ke dalam → **merah**.
+2. **Namanya dibawa properti `$catatNama`.** Di akar komponen `$baris` sudah
+   tidak ada, dan judul "Catatan untuk" tanpa nama membuat orang menulis
+   catatan untuk baris yang salah. Ia ikut dibersihkan di `tutupCatatan()` —
+   nama yang tertinggal akan menyebut orang SEBELUMNYA di jendela berikutnya.
+   Dibuktikan: pembersihnya dihapus → **merah**.
+3. **Esc menutup** lewat `x-on:keydown.escape.window`, bukan `data-tutup`:
+   penangan bersama di dasbor-gaya memanggil `set(prop, false)`, sedangkan
+   penutup di sini `catatVoucher = null`. Dengan `data-tutup` jendelanya justru
+   **tetap terbuka** (`false !== null`).
+
+**Tangkapan keenam `fyj-catat`** — dan dengan itu utang lama "panel catatan yang
+TERBUKA belum pernah diukur" lunas. Jendela tidak pernah lahir dari satu GET,
+jadi bloknya diambil dari muatan Livewire lalu disisipkan ke halaman utuh;
+teknik beserta alasannya sudah ada di `PratinjauTitipanSaldoTest` (menukar
+seluruh elemen akar komponen menggambar gaya & skripnya dua kali, Alpine mati,
+dan ketujuh angka tetap NOL — salah-lulus).
+
+Dua lubang yang cuma terlihat di PNG, keduanya tidak tersentuh ketujuh angka
+karena **sisa ruang di baris flex bukan kotak kosong**:
+
+- Kaki jendelanya MELIPAT di 1280: keterangan 281px + tombol 243px tidak muat
+  di ruang dalam 516px, jadi tombolnya turun ke baris sendiri dan menyisakan
+  ±230px kosong. Kalimatnya dipendekkan jadi ±210px.
+- Di 390px kakinya menumpuk (aturan bersama) tapi tombolnya TIDAK melebar:
+  ±100px kosong di kanan "Simpan catatan". Diberi `flex: 1 1 0`.
+
+```
+[RINGAN] dasbor-gaya.blade.php:1167 — .dsb-jendela-aksi selebar penuh, tombolnya tidak
+  Munculkan: buka jendela mana pun di <=575.98px
+  Terjadi:   kedua tombol selebar isinya, menempel kiri, sisa ruang kosong di kanan
+  Seharusnya: keduanya berbagi baris
+  Rugi:      cuma kurang rapi — tapi ada di SETIAP jendela lemon
+```
+
+Sengaja belum dikerjakan di lembar bersama: 24 tempat memakai
+`.dsb-jendela-aksi`, sebagian di luar jendela (`cuti-approval`) dan sebagian
+sudah punya aturannya sendiri (`rab/rekap`, `rab/susun`). Menyentuh semuanya
+berarti mengubah layar yang tidak diukur putaran ini. Di FYJ dipasang berlingkup
+`.fyj-jendela`.
+
+Ukur: `fyj-catat` di 390/768/1280/1440 dan `fyj` di 390/768/1280 — ketujuh angka
+**0 / BERSIH**, PNG 390 dan 1280 dibuka dan dilihat.

@@ -219,10 +219,23 @@ class OrchaFyjList extends Component
 
     public string $catatTeks = '';
 
-    public function bukaCatatan(string $voucher, ?string $teks = null): void
+    /**
+     * Nama orangnya, untuk JUDUL jendela catatan.
+     *
+     * Dibawa sebagai properti, bukan dibaca dari baris yang sedang digambar:
+     * jendelanya hidup di AKAR komponen, di luar perulangan tabel, karena
+     * jendela yang lahir di dalam .dsb-kartu ikut terpotong oleh
+     * overflow-nya. Di luar perulangan, $baris tidak ada lagi — dan judul
+     * "Catatan untuk" tanpa nama membuat orang menulis catatan untuk baris
+     * yang salah tanpa pernah tahu.
+     */
+    public string $catatNama = '';
+
+    public function bukaCatatan(string $voucher, ?string $teks = null, string $nama = ''): void
     {
         $this->catatVoucher = $voucher;
         $this->catatTeks = (string) $teks;
+        $this->catatNama = $nama;
         $this->resetValidation();
     }
 
@@ -230,6 +243,7 @@ class OrchaFyjList extends Component
     {
         $this->catatVoucher = null;
         $this->catatTeks = '';
+        $this->catatNama = '';
     }
 
     public function simpanCatatan(): void

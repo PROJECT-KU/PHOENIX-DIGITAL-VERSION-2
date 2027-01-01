@@ -481,35 +481,26 @@ test('jumlah sel baris sama dengan jumlah judul kolom', function () {
     $jumlahTh = preg_match_all('/<th[ >]/', $isi);
     expect($jumlahTh)->toBeGreaterThan(5);
 
-    /*
-     | Baris editor catatan DIKELUARKAN dari hitungan, bukan dibiarkan ikut.
-     |
-     | Ia memang satu <tr> berisi satu <td colspan> — menumpang di bawah baris
-     | yang sedang diubah catatannya — jadi menghitungnya bersama baris data
-     | membuat penjaga ini menuntut 8 sel untuk 7 kolom, dan satu-satunya cara
-     | menghijaukannya lagi adalah MENAMBAH kolom yang tidak ada. Yang dijaga
-     | tetap sama: baris DATA harus punya sel sebanyak judul kolomnya.
-     */
-    $tanpaEditor = preg_replace('/<tr[^>]*class="fyj-baris-catat".*?<\/tr>/s', '', $isi);
-    expect($tanpaEditor)->not->toBe($isi, 'baris editor catatan tidak ketemu — polanya sudah berubah');
-
-    $jumlahTd = preg_match_all('/<td[ >]/', $tanpaEditor);
+    $jumlahTd = preg_match_all('/<td[ >]/', $isi);
     expect($jumlahTd)->toBe($jumlahTh,
         'jumlah sel baris data tidak sama dengan jumlah judul kolom'
     );
 
     /*
-     | Dan keadaan kosong TIDAK boleh kembali jadi baris tabel. Sebagai
-     | <tr><td colspan> ia mewarisi lagi persoalan yang baru saja hilang, dan
-     | di lebar ponsel — tempat tabelnya berubah jadi kartu — ia ikut
-     | tergambar sebagai kartu bergrid dua kolom.
+     | Dan TIDAK ADA colspan sama sekali di layar ini.
      |
-     | colspan cuma boleh ada di baris editor catatan, dan angkanya wajib
-     | SAMA dengan jumlah kolom: editor yang colspan-nya tertinggal di 8
-     | menambah satu kolom hantu pada seluruh tabel.
+     | Dulu ada satu yang sah: baris editor catatan, satu <tr> berisi satu
+     | <td colspan> yang menumpang di bawah baris yang sedang diubah. Atas
+     | permintaan pemilik proyek catatan kini ditulis di JENDELA, jadi
+     | tabelnya kembali lurus — dan tuntutannya boleh kembali ketat.
+     |
+     | Yang dijaga tetap cacat yang sama: keadaan kosong tidak boleh kembali
+     | jadi <tr><td colspan>. Sebagai baris tabel ia mewarisi lagi persoalan
+     | yang sudah hilang — colspan yang tertinggal di angka lama saat sebuah
+     | kolom ditambah — dan di lebar ponsel, tempat tabelnya berubah jadi
+     | kartu, ia ikut tergambar sebagai kartu bergrid dua kolom.
      */
-    expect($tanpaEditor)->not->toContain('colspan=');
-    expect($isi)->toContain('colspan="'.$jumlahTh.'"');
+    expect($isi)->not->toContain('colspan=');
     expect($isi)->toContain('dsb-kosong');
 });
 

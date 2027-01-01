@@ -563,3 +563,94 @@ test('tanpa izin akses_orcha, tindak lanjut tidak bisa dipanggil sama sekali', f
         ->get(route('admin.orcha.find-your-journey.detail', 'ORCHA-TL0007'))
         ->assertForbidden();
 });
+
+/* ======================= JENDELA CATATAN ======================= */
+
+test('catatan ditulis di jendela, bukan di baris yang menumpang di tabel', function () {
+    /*
+     | Permintaan pemilik proyek: "di buat dengan popup modal saja".
+     |
+     | Yang dijaga bukan seleranya, melainkan apa yang ikut berubah. Bentuk
+     | lama satu <tr class="fyj-baris-catat"> berisi <td colspan="7"> — dan
+     | colspan itulah yang dulu menggeser seluruh tabel saat sebuah kolom
+     | ditambah. Kalau suatu saat ada yang mengembalikannya "supaya catatan
+     | terbaca di samping barisnya", persoalan itu kembali bersamanya.
+     */
+    tlPalsukan();
+
+    $html = Livewire::actingAs(tlAdmin())->test(OrchaFyjList::class)
+        ->call('bukaCatatan', 'ORCHA-TL0007', 'Sudah dikabari', 'Pak Bambang')
+        ->html();
+
+    expect($html)->toContain('ts-modal-card')
+        ->toContain('role="dialog"')
+        ->not->toContain('fyj-baris-catat');
+
+    // Judulnya menyebut ORANGNYA, bukan "Catatan" saja: jendelanya menutupi
+    // barisnya, jadi nama itu satu-satunya yang tersisa untuk memastikan
+    // catatannya ditulis untuk orang yang benar.
+    expect($html)->toContain('Catatan untuk Pak Bambang');
+});
+
+test('jendela catatan lahir DI LUAR kartu, bukan di dalamnya', function () {
+    /*
+     | Jebakan yang sudah menggigit di layar Titipan Saldo: .dsb-kartu
+     | ber-overflow hidden, jadi jendela yang lahir di dalamnya ikut terpotong
+     | begitu ada leluhur yang membuat blok penampung. Gejalanya jendela yang
+     | "separuh hilang" dan tombol simpannya tidak bisa diklik sama sekali.
+     |
+     | Diperiksa di SUMBERNYA dengan pemotong <div> berimbang: tempat duduk
+     | sebuah elemen tidak tergambar di HTML hasil render dengan cara yang
+     | bisa ditanyakan lebih sederhana daripada ini.
+     */
+    $isi = file_get_contents(resource_path('views/livewire/pages/admin/orcha/find-your-journey/index.blade.php'));
+
+    $akar = strpos($isi, '<div class="dsb fyj-daftar">');
+    expect($akar)->not->toBeFalse('pembungkus .dsb fyj-daftar tidak ketemu');
+
+    // Tutup berimbang milik pembungkus itu.
+    $dalam = 0;
+    $tutup = null;
+
+    for ($i = $akar; $i < strlen($isi); $i++) {
+        if (substr($isi, $i, 4) === '<div') {
+            $dalam++;
+        } elseif (substr($isi, $i, 6) === '</div>') {
+            $dalam--;
+
+            if ($dalam === 0) {
+                $tutup = $i;
+
+                break;
+            }
+        }
+    }
+
+    expect($tutup)->not->toBeNull('penutup pembungkus tidak ketemu');
+
+    $jendela = strpos($isi, '<div class="ts-modal-back"');
+    expect($jendela)->not->toBeFalse('blok jendela tidak ketemu');
+    expect($jendela)->toBeGreaterThan($tutup,
+        'jendela catatan ada DI DALAM .dsb fyj-daftar — ia akan terpotong oleh overflow kartunya');
+});
+
+test('nama di jendela ikut bersih saat jendelanya ditutup', function () {
+    /*
+     | Kalau namanya tertinggal, jendela berikutnya yang dibuka dari baris
+     | yang belum sempat mengirim namanya akan menyebut nama orang SEBELUMNYA
+     | — dan yang membacanya menulis catatan untuk orang yang salah sambil
+     | yakin sudah memeriksa. Sebangun dengan cacat $catatTeks yang sudah
+     | pernah lolos di Daftar Tunggu.
+     */
+    tlPalsukan();
+
+    $layar = Livewire::actingAs(tlAdmin())->test(OrchaFyjList::class)
+        ->call('bukaCatatan', 'ORCHA-TL0007', 'isi', 'Pak Bambang');
+
+    expect($layar->get('catatNama'))->toBe('Pak Bambang');
+
+    $layar->call('tutupCatatan');
+
+    expect($layar->get('catatNama'))->toBe('');
+    expect($layar->get('catatVoucher'))->toBeNull();
+});

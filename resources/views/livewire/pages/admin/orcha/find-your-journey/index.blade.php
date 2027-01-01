@@ -545,7 +545,7 @@ Peserta Find Your Journey || lemon
                                                 </button>
 
                                                 <button type="button" class="dsb-tabel-btn" style="--c: #b45309"
-                                                    wire:click="bukaCatatan('{{ $baris['voucher'] }}', @js($baris['catatan'] ?? ''))"
+                                                    wire:click="bukaCatatan('{{ $baris['voucher'] }}', @js($baris['catatan'] ?? ''), @js($baris['nama'] ?? ''))"
                                                     title="Catatan untuk {{ $baris['nama'] }}">
                                                     <i class="bi bi-pencil-square"></i>
                                                 </button>
@@ -573,44 +573,6 @@ Peserta Find Your Journey || lemon
                                         </td>
                                     </tr>
 
-                                    @if ($catatVoucher === $baris['voucher'])
-                                        {{-- Baris editor, bukan dialog melayang: catatan
-                                             ditulis sambil membaca baris yang bersangkutan,
-                                             dan dialog yang menutupinya memaksa orang
-                                             mengingat apa yang baru saja dibacanya. --}}
-                                        <tr wire:key="fyj-catat-{{ $baris['id'] }}" class="fyj-baris-catat">
-                                            <td colspan="7">
-                                                <div class="fyj-catat">
-                                                    <label class="dsb-label" for="fyj-catat-{{ $baris['id'] }}">
-                                                        Catatan untuk {{ $baris['nama'] }}
-                                                    </label>
-                                                    {{-- Isinya ditulis sebagai ANAK textarea, bukan
-                                                         hanya wire:model. Cacat yang sama pernah lolos
-                                                         di Daftar Tunggu: kotaknya tergambar kosong,
-                                                         dan menyimpan lalu MENGHAPUS catatan yang
-                                                         sudah ada tanpa satu pun galat. --}}
-                                                    <textarea id="fyj-catat-{{ $baris['id'] }}" rows="2"
-                                                        wire:model="catatTeks"
-                                                        class="dsb-isian @error('catatTeks') is-galat @enderror"
-                                                        placeholder="Mis. minta ditelepon sesudah Lebaran, rombongan kantor 30 orang">{{ $catatTeks }}</textarea>
-                                                    @error('catatTeks')
-                                                        <span class="ob-galat"><i class="bi bi-exclamation-circle"></i><span>{{ $message }}</span></span>
-                                                    @enderror
-                                                    <div class="fyj-catat-aksi">
-                                                        <button type="button" class="dsb-tombol is-utama"
-                                                            wire:click="simpanCatatan" wire:loading.attr="disabled"
-                                                            wire:target="simpanCatatan">
-                                                            <i class="bi bi-check2"></i><span>Simpan catatan</span>
-                                                        </button>
-                                                        <button type="button" class="dsb-tombol is-lembut" style="--ikon: #64748b"
-                                                            wire:click="tutupCatatan">
-                                                            <i class="bi bi-x"></i><span>Batal</span>
-                                                        </button>
-                                                    </div>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    @endif
                                 @endforeach
                             </tbody>
                         </table>
@@ -632,6 +594,96 @@ Peserta Find Your Journey || lemon
             </div>
         </div>
     </div>
+
+    {{-- ================== JENDELA CATATAN ==================
+
+         Permintaan pemilik proyek: catatan ditulis di jendela, bukan di baris
+         yang menumpang di bawah barisnya.
+
+         DI AKAR KOMPONEN, bukan di dalam .dsb-kartu. Kartunya ber-overflow
+         hidden — jendela yang lahir di dalamnya ikut terpotong begitu ada
+         leluhur yang membuat blok penampung. Alasan yang sama sudah ditulis
+         di layar Titipan Saldo, dan kerangkanya pun kerangka yang sama
+         (.ts-modal milik dasbor-gaya), supaya dua layar yang dibuka orang
+         yang sama dalam satu sesi tidak menuntut dipelajari dua kali.
+
+         Namanya dibawa sebagai properti $catatNama: di sini $baris sudah
+         tidak ada, dan judul "Catatan untuk" tanpa nama membuat orang
+         menulis catatan untuk baris yang salah tanpa pernah tahu. --}}
+    @if ($catatVoucher !== null)
+        <div class="ts-modal-back" wire:click="tutupCatatan"></div>
+        <div class="ts-modal">
+            <div class="ts-modal-card dsb fyj-jendela" role="dialog" aria-modal="true"
+                aria-label="Catatan untuk {{ $catatNama !== '' ? $catatNama : 'peserta' }}"
+                x-on:keydown.escape.window="$wire.tutupCatatan()">
+                <div class="dsb-jendela-kepala">
+                    <span class="dsb-ikon is-kecil" style="--c: #b45309"><i class="bi bi-sticky"></i></span>
+                    <span class="dsb-jendela-teks">
+                        <h5 class="dsb-jendela-judul">
+                            Catatan untuk {{ $catatNama !== '' ? $catatNama : 'peserta ini' }}
+                        </h5>
+                        <span class="dsb-kartu-sub">{{ $catatVoucher }}</span>
+                    </span>
+
+                    <button type="button" class="dsb-jendela-tutup" wire:click="tutupCatatan"
+                        title="Tutup" aria-label="Tutup">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+
+                <div class="dsb-jendela-isi">
+                    <div class="dsb-medan">
+                        <label class="dsb-label" for="fyj-catat">Catatan</label>
+                        {{-- Isinya ditulis sebagai ANAK textarea, bukan hanya
+                             wire:model. Cacat yang sama pernah lolos di Daftar
+                             Tunggu: kotaknya tergambar kosong, dan menyimpan lalu
+                             MENGHAPUS catatan yang sudah ada tanpa satu pun galat. --}}
+                        <textarea id="fyj-catat" rows="4" wire:model="catatTeks"
+                            class="dsb-isian @error('catatTeks') is-galat @enderror"
+                            placeholder="Mis. minta ditelepon sesudah Lebaran, rombongan kantor 30 orang"
+                            x-init="$nextTick(() => $el.focus())">{{ $catatTeks }}</textarea>
+                        @error('catatTeks')
+                            <span class="ob-galat"><i class="bi bi-exclamation-circle"></i><span>{{ $message }}</span></span>
+                        @enderror
+                        <div class="ob-ket">
+                            <i class="bi bi-eye"></i>
+                            <span>Terbaca di daftar dan di layar rinci. Kosongkan untuk menghapusnya.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dsb-jendela-kaki">
+                    {{-- Pendek, dan itu DIUKUR bukan selera: kaki jendelanya
+                         flex-wrap, dan pada kartu selebar 560px tombolnya butuh
+                         243px dari 516px ruang dalam. Kalimat 281px membuat
+                         kakinya melipat — keterangan di baris sendiri, tombol di
+                         baris berikutnya, dan lubang selebar 230px di kanan
+                         kalimatnya. Ketujuh angka tidak melihatnya: petak yang
+                         kosong di baris flex bukan kotak kosong. --}}
+                    <div class="ob-ket fyj-kaki-ket">
+                        <i class="bi bi-people"></i>
+                        <span>Dibaca rekan yang menelepon.</span>
+                    </div>
+
+                    <span class="dsb-jendela-aksi">
+                        <button type="button" wire:click="tutupCatatan" class="dsb-tombol is-lembut">
+                            Batal
+                        </button>
+
+                        <button type="button" wire:click="simpanCatatan" wire:loading.attr="disabled"
+                            wire:target="simpanCatatan" class="dsb-tombol is-utama">
+                            <span wire:loading.remove wire:target="simpanCatatan">
+                                <i class="bi bi-check-lg"></i> Simpan catatan
+                            </span>
+                            <span wire:loading wire:target="simpanCatatan">
+                                <span class="dsb-putar is-kecil" role="status" aria-hidden="true"></span>Menyimpan…
+                            </span>
+                        </button>
+                    </span>
+                </div>
+            </div>
+        </div>
+    @endif
 
     <style>
         /* Saringan: pencarian mengambil sisa lebar, dua pemilih berdampingan.
@@ -728,19 +780,26 @@ Peserta Find Your Journey || lemon
         }
         .fyj-daftar .fyj-catatan i.bi { color: #b45309; margin-top: 1px; flex: 0 0 auto; }
 
-        /* Baris editor catatan — menumpang di bawah barisnya sendiri, bukan
-           dialog melayang: catatan ditulis sambil membaca baris yang
-           bersangkutan, dan dialog yang menutupinya memaksa orang mengingat
-           apa yang baru saja dibacanya. */
-        .fyj-daftar .fyj-baris-catat > td { background: #f8fafc; }
-        .fyj-daftar .fyj-catat { display: flex; flex-direction: column; gap: 8px; }
-        .fyj-daftar .fyj-catat-aksi { display: flex; flex-wrap: wrap; gap: 8px; }
-        @media (max-width: 767.98px) {
-            /* Di bentuk kartu, baris editornya BUKAN bagian dari deret flex
-               baris di atasnya — ia barisnya sendiri dan harus selebar penuh.
-               Tanpa ini ia ikut terjepit jadi satu petak sempit di kanan. */
-            .fyj-daftar .fyj-tabel tbody tr.fyj-baris-catat { display: block; padding: 12px 15px; }
-            .fyj-daftar .fyj-tabel tbody tr.fyj-baris-catat > td { display: block; width: 100%; background: transparent; }
+        /* Kaki jendela catatan: keterangan di kiri, tombol di kanan — bentuk
+           yang sama dengan jendela di Titipan Saldo. Keterangannya boleh
+           menyusut, tombolnya TIDAK: yang tergencet lebih dulu harus kalimat
+           yang bisa dibaca sebagian, bukan tombol simpan yang terpotong. */
+        .ts-modal-card .fyj-kaki-ket { min-width: 0; }
+
+        /* Di ponsel kakinya menumpuk (aturan bersama), dan tombolnya TIDAK
+           ikut melebar: keduanya selebar isinya, menempel kiri, menyisakan
+           ±100px kosong di kanan "Simpan catatan". Terukur pada tangkapan
+           `fyj-catat` di 390px — dan ketujuh angka melaporkan BERSIH, karena
+           sisa ruang di baris flex bukan kotak kosong.
+
+           `flex: 1 1 0`, bukan `width: 100%` pada wadahnya: wadahnya SUDAH
+           selebar penuh dari aturan bersama, yang tidak melebar anak-anaknya.
+           Dipasang hanya di jendela ini, bukan di lembar bersama: 24 tempat
+           memakai .dsb-jendela-aksi, sebagian di luar jendela dan sebagian
+           sudah punya aturannya sendiri — menyentuh semuanya berarti mengubah
+           layar yang tidak diukur putaran ini. Dicatat di RENCANA. */
+        @media (max-width: 575.98px) {
+            .fyj-jendela .dsb-jendela-aksi > .dsb-tombol { flex: 1 1 0; }
         }
 
         /* Teks pengganti sel kosong TIDAK boleh memakai .dsb-tabel-samar.
