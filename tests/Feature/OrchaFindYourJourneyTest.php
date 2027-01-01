@@ -1398,3 +1398,52 @@ test('kisi saringan tidak meninggalkan petak kosong di baris terakhir', function
         expect($tanpa % $kolom)->toBe(0, "petak kosong di {$penanda} saat tombol bersihkan TIDAK ADA: {$tanpa} petak di kisi {$kolom} kolom");
     }
 });
+
+test('kartu pilihan duduk di tumpukan yang sudah diukur', function () {
+    /*
+     | Cacat nyata yang dilaporkan pemilik proyek, dan yang paling mahal dari
+     | jenisnya karena hanya muncul pada SEBAGIAN data.
+     |
+     | Layar rinci punya dua tumpukan dan dua kartu PILIHAN: "Jejak nomor ini"
+     | (muncul kalau nomornya pernah dipakai) dan "Condongnya ke mana" (muncul
+     | kalau jawabannya tidak bulat). Dulu jejak di kiri, condong di kanan.
+     | Pada peserta biasa — belum pernah memesan, jawabannya terbagi — tumpukan
+     | KIRI kehilangan satu-satunya kartu pilihannya sementara kanan tetap
+     | memegang condongnya. Terukur di 1280: kiri 648 lawan kanan 1212, lubang
+     | 564px di bawah tumpukan kiri.
+     |
+     | Keduanya ditukar, karena tumpukan kanan memikul "Data yang diisinya"
+     | yang selalu ada: yang lebih berat itulah yang harus menyusut saat
+     | datanya sepi. Sesudahnya selisih terburuk 192px, dari tiga bentuk data.
+     |
+     | Yang dikunci di sini keputusan itu, bukan tampilannya: ditukar balik,
+     | lubangnya kembali — dan tidak satu pun dari ketujuh angka melihatnya,
+     | karena tumpukan yang lebih pendek bukan kotak kosong.
+     */
+    $isi = file_get_contents(resource_path('views/livewire/pages/admin/orcha/find-your-journey/detail.blade.php'));
+
+    $susun = strpos($isi, '<div class="fyj-susun');
+    expect($susun)->not->toBeFalse('wadah dua tumpukan tidak ketemu');
+
+    $kiri = strpos($isi, '<div class="fyj-kolom">', $susun);
+    $kanan = strpos($isi, '<div class="fyj-kolom">', $kiri + 10);
+    expect($kiri)->not->toBeFalse();
+    expect($kanan)->not->toBeFalse('tumpukan kedua tidak ketemu');
+
+    $condong = strpos($isi, 'Condongnya ke mana');
+    $jejak = strpos($isi, 'Jejak nomor ini</h2>');
+    $data = strpos($isi, 'Data yang diisinya');
+
+    expect($condong)->not->toBeFalse();
+    expect($jejak)->not->toBeFalse();
+    expect($data)->not->toBeFalse();
+
+    expect($condong)->toBeLessThan($kanan,
+        '"Condongnya ke mana" pindah ke tumpukan kanan — lubang 564px di bawah tumpukan kiri kembali');
+    expect($jejak)->toBeGreaterThan($kanan,
+        '"Jejak nomor ini" pindah ke tumpukan kiri — lubang 564px di bawah tumpukan kiri kembali');
+
+    // Dan alasannya: yang memberati tumpukan kanan kartu yang SELALU ada.
+    expect($data)->toBeGreaterThan($kanan,
+        '"Data yang diisinya" tidak lagi di tumpukan kanan — seluruh hitungan keseimbangannya gugur');
+});

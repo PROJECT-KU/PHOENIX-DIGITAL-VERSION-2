@@ -6,7 +6,8 @@
  | biasa tidak menyentuhnya.
  |
  |   PRATINJAU=1 php artisan test tests/Feature/PratinjauFindYourJourneyTest.php
- |   tests/browser/ukur-pratinjau.sh fyj fyj-saring fyj-catat fyj-sepi fyj-rinci fyj-rinci-sepi
+ |   tests/browser/ukur-pratinjau.sh fyj fyj-saring fyj-catat fyj-sepi fyj-rinci \
+ |       fyj-rinci-biasa fyj-rinci-sepi
  |
  | Kenapa baru sekarang: kedua layar ini sudah dipindah ke bahasa rupa dsb-*
  | berbulan lalu, tapi TIDAK PERNAH diukur di peramban — tidak ada berkas
@@ -14,7 +15,7 @@
  | layar ini selama ini dinilai mata, dan di repo ini mata sudah beberapa kali
  | melewatkan tombol terpotong, kolom terjepit, dan teks yang melipat.
  |
- | ENAM tangkapan:
+ | TUJUH tangkapan:
  |
  |   fyj        — empat peserta yang keadaannya sengaja BERBEDA-BEDA: lengkap,
  |                tanpa instansi, nama & instansi panjang dengan banyak chip
@@ -32,6 +33,9 @@
  |   fyj-rinci  — satu peserta beserta jawaban kuisnya, SUDAH ditindaklanjuti:
  |                ada catatan telepon, ada paket yang cocok (termasuk satu yang
  |                tanggalnya belum dibuka), dan ada jejak pesanan lamanya.
+ |   fyj-rinci-biasa — yang ada DI ANTARA keduanya, dan yang paling sering
+ |                terjadi: tanpa jejak nomor, tanpa paket yang cocok, tapi
+ |                rutenya ada. Dua kartu di tumpukan kiri lawan tiga di kanan.
  |   fyj-rinci-sepi — peserta yang belum disentuh siapa pun. Cabang kosong tiap
  |                kartu barunya BERBEDA bentuk, bukan sekadar lebih pendek.
  |
@@ -508,6 +512,66 @@ test('tulis pratinjau layar rinci satu peserta', function () {
         ->toContain('Open Trip Labuan Bajo');
 
     pfjTulis('fyj-rinci', $isi, 'fyj-rinci');
+});
+
+/*
+ | Tangkapan KETIGA layar rinci: keadaan yang PALING SERING terjadi.
+ |
+ | Dua tangkapan sebelumnya memotret ujung-ujungnya: yang serba lengkap dan
+ | yang serba kosong. Yang ada di antaranya tidak pernah terpotret — dan
+ | justru itu yang dibuka pemilik proyek: nomornya belum pernah dipakai
+ | memesan (kartu "Jejak nomor ini" HILANG), belum ada paket yang cocok
+ | (kartu paket HILANG), tapi rutenya ada dan jawabannya terbagi rata
+ | sehingga kartu "Condongnya ke mana" TETAP tergambar.
+ |
+ | Akibatnya tumpukan kirinya tinggal dua kartu sementara kanannya tiga —
+ | dan lubang di bawah tumpukan kiri itulah yang ia laporkan. Keseimbangan
+ | kedua tumpukan selama ini hanya pernah diukur pada tangkapan yang kaya.
+ */
+test('tulis pratinjau layar rinci tanpa jejak dan tanpa paket', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    Http::clearResolvedInstances();
+    app()->forgetInstance(Illuminate\Http\Client\Factory::class);
+    cache()->flush();
+
+    Http::fake(['*' => Http::response(['data' => pfjPeserta([
+        'id' => 77,
+        'voucher' => 'ORCHA-EKSVC',
+        'nama' => 'Pak Hendra',
+        'wilayah' => 'Bunaken & Manado',
+        'tempat' => 'Cagar Alam Tangkoko',
+        'rute' => ['Malang & Batu', 'Bali', 'Bandung & Lembang', 'Dataran Tinggi Dieng', 'Banyuwangi'],
+        'alternatif' => ['Bromo Tengger Semeru', 'Labuan Bajo & Komodo'],
+
+        // Jawaban terbagi rata: satu tipe satu suara, jadi kartu
+        // "Condongnya ke mana" tergambar beserta kalimat peringatannya.
+        'jawaban' => 'EKTMA',
+        'jawaban_rinci' => [
+            ['nomor' => 1, 'pertanyaan' => 'Liburan idealmu itu seperti apa?', 'jawaban' => 'Pantai dan pulau eksotis', 'tipe' => 'E', 'tipe_nama' => 'Si Penjelajah'],
+            ['nomor' => 2, 'pertanyaan' => 'Biasanya kamu pergi bareng siapa?', 'jawaban' => 'Keluarga', 'tipe' => 'K', 'tipe_nama' => 'Si Penjaga Kenangan'],
+            ['nomor' => 3, 'pertanyaan' => 'Apa yang bikin sebuah trip berkesan?', 'jawaban' => 'Kebersamaannya', 'tipe' => 'T', 'tipe_nama' => 'Si Kapten Tim'],
+        ],
+
+        // Yang membuat kedua kartu itu HILANG.
+        'paket_cocok' => [],
+        'pengisian_lain' => [],
+        'pesanan' => [],
+    ])])]);
+
+    $isi = $this->actingAs(pfjAdmin())
+        ->get('/admin/orcha/find-your-journey/ORCHA-EKSVC')->assertOk()->getContent();
+
+    expect($isi)->toContain('Bunaken &amp; Manado')
+        ->toContain('Lewat mana saja di peta')
+        // Penegasan TERBALIK: tanpa ini tangkapannya diam-diam bisa berubah
+        // jadi salinan `fyj-rinci`, dan yang diukur bukan keadaan ini lagi.
+        ->not->toContain('Paket yang cocok dengan jawabannya')
+        ->not->toContain('Jejak nomor ini');
+
+    pfjTulis('fyj-rinci-biasa', $isi, 'fyj-rinci');
 });
 
 /*

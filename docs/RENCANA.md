@@ -9346,3 +9346,62 @@ berarti mengubah layar yang tidak diukur putaran ini. Di FYJ dipasang berlingkup
 
 Ukur: `fyj-catat` di 390/768/1280/1440 dan `fyj` di 390/768/1280 — ketujuh angka
 **0 / BERSIH**, PNG 390 dan 1280 dibuka dan dilihat.
+
+### Lubang 564px di layar rinci — sebabnya SISI, bukan tinggi kartunya
+
+Pemilik proyek membuka satu peserta dan melaporkan "masih ada space kosong".
+Yang ia buka bukan bentuk data yang pernah diukur.
+
+```
+[RINGAN] detail.blade.php:863 — tumpukan kiri kosong separuh halaman pada data yang biasa
+  Munculkan: buka peserta yang nomornya belum pernah memesan dan belum ada paket cocok
+  Terjadi:   kiri 648 lawan kanan 1212 di 1280 — lubang 564px di bawah tumpukan kiri
+  Seharusnya: kedua tumpukan berakhir berdekatan
+  Rugi:      cuma kurang rapi — tapi separuh halaman, dan ini laporan ketiga soal space kosong
+```
+
+**Keseimbangannya selama ini cuma pernah diukur pada SATU bentuk data**: yang
+serba lengkap (`fyj-rinci`, selisih 28px). Yang serba kosong juga terpotret
+(`fyj-rinci-sepi`, 162px). Yang ADA DI ANTARANYA — dan yang paling sering
+dibuka — tidak pernah: nomornya belum pernah memesan (kartu "Jejak nomor ini"
+hilang), belum ada paket yang cocok, tapi rutenya ada dan jawabannya terbagi
+rata sehingga "Condongnya ke mana" tetap tergambar.
+
+**Sebabnya bukan tinggi kartunya, melainkan di SISI MANA kartu pilihan duduk.**
+Dulu "Jejak nomor ini" di kiri dan "Condongnya ke mana" di kanan. Saat jejaknya
+hilang, tumpukan kiri — yang memang lebih ringan — kehilangan satu-satunya
+kartu pilihannya SEKALIGUS kanan tetap memegang condongnya: dua pukulan ke arah
+yang sama.
+
+Keduanya ditukar. Tumpukan kanan memikul "Data yang diisinya" (465px, selalu
+ada), jadi dialah yang lebih berat dan dialah yang harus menyusut saat datanya
+sepi. "Condongnya ke mana" juga jadi duduk tepat di bawah "Jawaban kuisnya"
+yang ditafsirkannya — letak yang memang lebih benar dibaca.
+
+Terukur di 1280, ketiga bentuk data:
+
+| bentuk | sebelum | sesudah |
+|---|---|---|
+| lengkap | 28 | 192 |
+| biasa | **564** | **155** |
+| sepi | 162 | 162 |
+
+Yang terburuk turun 564 → 192, dan arah selisihnya tidak lagi selalu sama —
+tandanya susunannya sudah dekat dengan yang terbaik untuk pembagian TETAP.
+Menghabiskannya sama sekali butuh penempatan yang mengikuti data, dan itu tata
+letak yang berubah bentuk tiap peserta: lebih mahal daripada sisa 192px di
+UJUNG kolom, yang terbaca sebagai akhir kolom dan bukan sebagai lubang.
+
+**Tangkapan ketujuh `fyj-rinci-biasa`** memotret bentuk yang di antara itu,
+dengan penegasan TERBALIK (`not->toContain('Paket yang cocok')` dan
+`not->toContain('Jejak nomor ini')`) supaya ia tidak diam-diam jadi salinan
+`fyj-rinci`. Probe tinggi tumpukan ada di scratchpad (`probe-lajur.js`):
+ketujuh angka TIDAK bisa melihat cacat ini — tumpukan yang lebih pendek bukan
+kotak kosong, ia memang tidak ada.
+
+**Dikunci uji**: `OrchaFindYourJourneyTest > "kartu pilihan duduk di tumpukan
+yang sudah diukur"` — membandingkan letak ketiga kartu terhadap pembuka
+tumpukan kedua. Ditukar balik → merah, dengan pesan yang menyebut lubangnya.
+
+Ukur: `fyj-rinci-biasa` di 390/768/1280/1440, `fyj-rinci` dan `fyj-rinci-sepi`
+di 1280 — ketujuh angka **0 / BERSIH**; PNG 1280 dibuka dan dilihat.
