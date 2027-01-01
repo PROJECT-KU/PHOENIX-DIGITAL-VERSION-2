@@ -10020,3 +10020,86 @@ dipendekkan sampai `scrollWidth == clientWidth`; batas 46 huruf dijaga
   `partials/kepala` (Keuntungan Paket, Promo, Rujukan, Armada, Bagian
   Pemeriksaan). Bilahnya membawa lembar gayanya sendiri, jadi ia rapi di
   sana — tapi kepala halamannya belum sebahasa dengan yang lain.
+
+## Modal paket dari RAB kehilangan seluruh biaya tetapnya (2 Jan 2027)
+
+Dilaporkan pemilik proyek dengan tangkapan layar: "ketika itinerary di fitur
+RAB & Itinerary di klik button jadikan penawaran lalu masuk ke paket wisata,
+modal per orang, minimal peserta, dan keuntungannya tidak sesuai".
+
+```
+[BERAT] orcha-journey-web app/Support/Rab/PaketDariRab.php:160 — modal paket
+        hanya modal variabel; seluruh biaya tetapnya lenyap
+  Munculkan: RAB open trip berisi carter + hotel + tiket, tekan "Jadikan paket"
+  Terjadi:   RAB-2612-HVD6 — RAB: modal Rp 1.828.692, untung Rp 81.308 (4,4%)
+             paket yang lahir: modal Rp 671.000, untung Rp 1.239.000 (64,9%)
+  Seharusnya: keduanya angka yang sama
+  Rugi:      UANG. harga_modal paket membekukan modal tiap pendaftar baru
+             (PendaftaranOpenTrip::240), dibaca Keuntungan Paket, dan dipakai
+             SaranPromoRombongan memutuskan potongan yang masih sehat
+```
+
+Sebabnya `untuk_pendaftaran.harga_modal` adalah modal **variabel** saja. Ia
+sengaja dipisah karena PENDAFTARAN menyimpan `biaya_tetap` di kolomnya
+sendiri lalu menjumlahkannya kembali. Paket tidak punya kolom itu dan memang
+tidak boleh punya — satu paket private trip yang sama bisa berangkat dengan
+carter berbeda dua kali lipat (migrasi `2026_09_06_120000`). Jadi begitu
+angka variabel disalin ke paket, carter, hotel, dan guide-nya lenyap tanpa
+satu pun galat, dan tidak ada kolom lain yang menampungnya.
+
+**Bentuk paling tajamnya sudah terekam di uji yang ada dan hijau.** Pada
+perlengkapan `PaketDariRabTest` nilai itu NOL — Hiace dan homestay dibayar
+per rombongan, jadi seluruh modalnya biaya tetap — dan barisnya berbunyi
+`expect($paket->harga_modal)->toBe($r['untuk_pendaftaran']['harga_modal'])`.
+Ujinya menjaga paket open trip bermodal Rp 0: untung 100% di setiap laporan.
+
+Cacat kedua, keluarga yang sama: `minimal_peserta` diambil dari
+`peserta_minimum ?: jumlah_peserta` (10), sementara harganya dihitung atas
+`pesertaDasar()` (13). Berangkat dengan 10 berarti tiga bagian biaya tetap
+tidak ada pembayarnya — **sesuai aturan paketnya sendiri**, jadi tidak ada
+apa pun yang berbunyi.
+
+### Yang diperbaiki
+
+| | Sebelum | Sesudah |
+|---|---|---|
+| `harga_modal` | `untuk_pendaftaran.harga_modal` | `per_orang.modal` |
+| `minimal_peserta` | `peserta_minimum ?: jumlah_peserta` | `pesertaDasar()` |
+
+`per_orang.modal`, bukan `modal_per_kepala`: keduanya sama saat harga
+dihitung atas peserta target, tetapi berbeda saat RAB berdasar peserta
+minimum — dan yang harus sepadan dengan harga jual adalah modal atas dasar
+**yang sama** dengan harga itu dihitung. `modal_per_kepala` selalu membagi ke
+`jumlah_peserta`.
+
+Terukur sesudahnya (perlengkapan uji, 13 peserta): modal paket Rp 1.471.000
+= modal RAB per kepala, untung Rp 59.000 = untung RAB, minimal peserta 13.
+
+### Pemulihan untuk paket yang sudah terlanjur salah
+
+`php artisan paket:selaraskan-modal-rab --kering` lalu tanpa `--kering`.
+Penyelarasan otomatis sudah ada, tetapi hanya menyentuh RAB yang DISUNTING
+lagi (`Rab::booted` dijaga `wasChanged()`) — paket yang RAB-nya sudah selesai
+memegang angka lamanya selamanya. **Belum dijalankan di produksi**;
+menunggu keputusan pemilik proyek.
+
+Minimal peserta cuma **DILAPORKAN** perintah itu, tidak diubah: kolom itu
+milik borang paket, dan admin boleh menurunkannya dengan sadar.
+
+### Terbukti
+
+- `PaketDariRabTest` **29 lulus** (113 penegasan), tujuh uji baru.
+- Mutasi: kedua baris dikembalikan ke bentuk lama → **6 merah**, termasuk uji
+  lama yang penegasannya dibalik. Dipulihkan, 29 hijau lagi.
+- Suite Orcha **2890 lulus** (11.322 penegasan), `pint` PASS.
+- Didorong `need → dev → main` (`a53d457`).
+
+### Ditemukan, sengaja TIDAK dikerjakan sekarang
+
+- `PendaftaranController:1590` membuat `Keberangkatan` dengan
+  `harga_modal = untuk_pendaftaran.harga_modal` (variabel saja). Diperiksa:
+  **bukan cacat** — pendaftaran pertama menyimpan `biaya_tetap` sendiri, dan
+  biaya tetap memang hanya boleh ditagihkan sekali. Dicatat supaya tidak
+  "diperbaiki" jadi ganda oleh orang berikutnya.
+- Paket 15 di produksi masih memegang modal lama sampai perintah pemulihan
+  dijalankan, dan minimal pesertanya (10) perlu diubah tangan jadi 13.
