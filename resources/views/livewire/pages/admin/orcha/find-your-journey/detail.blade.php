@@ -32,6 +32,29 @@
         $paketCocok = $peserta['paket_cocok'] ?? [];
         $pengisianLain = $peserta['pengisian_lain'] ?? [];
         $pesananNya = $peserta['pesanan'] ?? [];
+
+        // ===== Voucher: nilainya dan tenggatnya =====
+        // Nol potongan berarti PEMILIK BELUM MENETAPKAN nilainya, bukan
+        // potongan nol rupiah — dan kalimat di layar membedakan keduanya.
+        $voucherBernilai = (bool) ($peserta['voucher_bernilai'] ?? false);
+        $voucherPotongan = (int) ($peserta['voucher_potongan'] ?? 0);
+        $voucherSampai = $peserta['voucher_berlaku_sampai'] ?? null;
+        $voucherSisa = $peserta['voucher_sisa_hari'] ?? null;
+
+        // ===== Tindak lanjut =====
+        $riwayatTl = $peserta['tindak_lanjut'] ?? [];
+        $hasilPilihan = $this->hasilPilihan($peserta);
+        $hasilKini = $peserta['hasil'] ?? null;
+        $hasilLabel = $peserta['hasil_label'] ?? null;
+        $hubungiLagi = $peserta['hubungi_lagi_pada'] ?? null;
+        $telatHubungi = $hubungiLagi !== null
+            && \Carbon\Carbon::parse($hubungiLagi)->startOfDay()->lte(now()->startOfDay());
+
+        // Tautan WhatsApp yang pesannya SUDAH tertulis.
+        $waPesan = $this->tautanWaBerpesan($peserta);
+
+        // Rute tanpa pil kembar di ujungnya — lihat ruteRapi().
+        $ruteRapi = $this->ruteRapi($rute, $peserta['wilayah'] ?? null);
     @endphp
 
     <div class="dsb fyj-rinci">
@@ -87,7 +110,33 @@
                              yang lupa diberi warna — padahal ia bukan status,
                              melainkan nomor yang dibacakan peserta lewat
                              telepon. --}}
-                        <span class="orcha-kode fyj-kode"><i class="bi bi-ticket-perforated"></i>{{ $peserta['voucher'] }}</span>
+                        {{-- Kodenya DISALIN satu ketuk, bukan diketik ulang.
+
+                             Ia dibacakan lewat telepon lalu harus masuk ke
+                             borang pendaftaran: satu huruf salah dan
+                             potongannya gagal di langkah terakhir, di depan
+                             pelanggan yang menunggu. Tombolnya memakai
+                             clipboard peramban dengan jalan mundur ke
+                             execCommand — halaman admin dibuka juga lewat
+                             alamat LAN (http, bukan https), dan di konteks
+                             tak aman navigator.clipboard TIDAK ADA. --}}
+                        <button type="button" class="orcha-kode fyj-kode fyj-salin"
+                            x-data="{ tersalin: false }"
+                            x-on:click="
+                                const teks = @js($peserta['voucher']);
+                                const pulih = () => { tersalin = true; setTimeout(() => tersalin = false, 1600) };
+                                if (navigator.clipboard && window.isSecureContext) {
+                                    navigator.clipboard.writeText(teks).then(pulih);
+                                } else {
+                                    const k = document.createElement('textarea');
+                                    k.value = teks; k.style.position = 'fixed'; k.style.opacity = '0';
+                                    document.body.appendChild(k); k.select();
+                                    try { document.execCommand('copy'); pulih(); } finally { k.remove() }
+                                }
+                            "
+                            x-bind:title="tersalin ? 'Tersalin' : 'Salin kode voucher'">
+                            <i class="bi" x-bind:class="tersalin ? 'bi-check2' : 'bi-ticket-perforated'"></i>{{ $peserta['voucher'] }}
+                        </button>
 
                         {{-- Keadaan vouchernya, tepat di sebelah kodenya.
 
@@ -98,9 +147,63 @@
                              terpakai di pesanan lain sudah menjanjikan sesuatu
                              yang tidak bisa ditepati. --}}
                         @if ($voucherBerlaku)
-                            <span class="dsb-lencana is-hijau"><i class="bi bi-patch-check"></i>Vouchernya masih bisa dipakai</span>
+                            {{-- BERAPA dan SAMPAI KAPAN, bukan cuma "masih bisa
+                                 dipakai".
+
+                                 Cacat nyata, dan soal uang: lencana lama tidak
+                                 menyebut satu pun dari keduanya, padahal Orcha
+                                 sudah menghitung keduanya dan sudah
+                                 mengirimkannya ke borang pendaftaran. Staf
+                                 menjanjikan "ada potongan untuk Bapak" tanpa
+                                 tahu nominalnya belum ditetapkan pemilik
+                                 (masih Rp 0), dan tanpa bisa menyebut tenggat
+                                 kepada orang yang vouchernya tinggal tiga hari.
+
+                                 Nol DIBEDAKAN dari nol rupiah: selama pemilik
+                                 belum menetapkannya, yang disebut kodenya saja
+                                 — menjanjikan "potongan Rp 0" lebih buruk
+                                 daripada tidak menyebut potongan sama sekali. --}}
+                            @if ($voucherBernilai)
+                                <span class="dsb-lencana is-hijau">
+                                    <i class="bi bi-patch-check"></i>Potongan {{ $this->rupiah($voucherPotongan) }}
+                                </span>
+                            @else
+                                <span class="dsb-lencana is-kuning">
+                                    <i class="bi bi-patch-exclamation"></i>Nominal potongannya belum disetel
+                                </span>
+                            @endif
+
+                            @if ($voucherSampai)
+                                {{-- Merah di tujuh hari terakhir. Angkanya
+                                     dihitung dari AWAL HARI di sisi Orcha, jadi
+                                     voucher yang hari ini masih sah memulangkan
+                                     0 — bukan bilangan negatif. --}}
+                                <span class="dsb-lencana {{ $voucherSisa !== null && $voucherSisa <= 7 ? 'is-merah' : 'is-abu' }}">
+                                    <i class="bi bi-hourglass-split"></i>Berlaku sampai {{ $this->tanggalSaja($voucherSampai) }}@if ($voucherSisa !== null) · {{ $voucherSisa }} hari lagi @endif
+                                </span>
+                            @endif
                         @elseif ($voucherSebab)
                             <span class="dsb-lencana is-abu"><i class="bi bi-patch-exclamation"></i>{{ $voucherSebab }}</span>
+                        @endif
+
+                        {{-- Hasil telepon TERAKHIR, di kepala halaman.
+
+                             Di sini, bukan cuma di kartu tindak lanjut: yang
+                             menentukan apakah orang ini pantas ditelepon sama
+                             sekali adalah hasil panggilan terakhir, dan itu
+                             harus terbaca sebelum tangan bergerak ke tombol
+                             WhatsApp yang letaknya persis di sebelahnya. --}}
+                        @if ($hasilLabel)
+                            @php $rupaHasil = $this->rupaHasil($hasilKini); @endphp
+                            <span class="dsb-lencana {{ $rupaHasil['warna'] }}">
+                                <i class="bi {{ $rupaHasil['ikon'] }}"></i>{{ $hasilLabel }}
+                            </span>
+                        @endif
+
+                        @if ($hubungiLagi)
+                            <span class="dsb-lencana {{ $telatHubungi ? 'is-merah' : 'is-kuning' }}">
+                                <i class="bi bi-calendar-check"></i>{{ $telatHubungi ? 'Mestinya dihubungi' : 'Dihubungi lagi' }} {{ $this->tanggalSaja($hubungiLagi) }}
+                            </span>
                         @endif
 
                         {{-- Sudah jadi pesanan: satu-satunya kabar di halaman
@@ -143,13 +246,36 @@
                      orang sesudah membuka halaman ini. Hilang kalau nomornya
                      kosong — tombol yang membuka percakapan ke nomor hampa
                      membuat staf mengira pesannya terkirim. --}}
-                @if ($wa !== '')
-                    <a href="{{ $wa }}" target="_blank" rel="noopener"
+                {{-- Pesannya SUDAH tertulis.
+
+                     Tombol ini dulu membuka percakapan kosong, dan layar ini
+                     tahu nama orangnya, kode vouchernya, destinasi impiannya,
+                     dan nominal potongannya — lalu staf mengetik ulang
+                     semuanya, tiap kali, pada perbuatan yang PALING SERING
+                     dilakukan sesudah membuka halaman ini.
+
+                     Tetap bisa disunting sebelum dikirim: wa.me menaruh teksnya
+                     di kotak ketik, bukan mengirimkannya. --}}
+                @if ($waPesan !== '')
+                    <a href="{{ $waPesan }}" target="_blank" rel="noopener"
                         class="dsb-tombol is-lembut" style="--ikon: #16a34a"
-                        title="Buka percakapan WhatsApp dengan {{ $peserta['nama'] }}">
+                        title="Buka WhatsApp ke {{ $peserta['nama'] }} dengan pesan pembuka yang sudah tertulis">
                         <i class="bi bi-whatsapp"></i><span>Chat WhatsApp</span>
                     </a>
                 @endif
+
+                {{-- Lembar telepon yang bisa dicetak.
+
+                     Untuk pameran dengan puluhan prospek, staf yang menelepon
+                     bergantian memegang layar — dan layar yang dipegang
+                     bergantian berarti satu orang menelepon dan yang lain
+                     menunggu. Gaya cetaknya menyembunyikan bilah samping,
+                     tombol, dan panel ketik; yang tersisa bahan bicaranya. --}}
+                <button type="button" class="dsb-tombol is-lembut fyj-cetak" style="--ikon: #475569"
+                    x-on:click="window.print()"
+                    title="Cetak lembar telepon: jawaban kuis, destinasi, dan paket yang cocok">
+                    <i class="bi bi-printer"></i><span class="d-none d-md-inline">Cetak lembar telepon</span><span class="d-md-none">Cetak</span>
+                </button>
 
                 {{-- Satu tindakan utama di layar ini, dan inilah dia:
                      mendaftarkan orangnya. Letaknya di sini, bukan di baris
@@ -405,6 +531,24 @@
                         </p>
 
                         <div class="fyj-lanjut-aksi">
+                            {{-- Tindakan utama kartu ini BERGANTI.
+
+                                 "Tandai sudah dihubungi" dulu tombol utamanya,
+                                 dan itu benar selama yang bisa dicatat cuma
+                                 sudah/belum. Sekarang yang dicatat PANGGILAN:
+                                 hasilnya, janji menelepon lagi, dan catatan
+                                 panggilan itu sendiri — dan mencatat panggilan
+                                 ikut menandai "sudah dihubungi" sekaligus.
+                                 Saklar lamanya tetap ada untuk yang sekadar
+                                 ingin menandai tanpa bercerita, tapi ia bukan
+                                 lagi tindakan utamanya. --}}
+                            @unless ($tlBuka)
+                                <button type="button" wire:click="bukaTindakLanjut" wire:loading.attr="disabled"
+                                    class="dsb-tombol is-utama" style="--ikon: #ffffff">
+                                    <i class="bi bi-telephone-plus"></i><span>Catat panggilan</span>
+                                </button>
+                            @endunless
+
                             @if ($sudahDihubungi)
                                 <button type="button" wire:click="tandaiDihubungi(false)" wire:loading.attr="disabled"
                                     class="dsb-tombol is-lembut" style="--ikon: #64748b">
@@ -412,8 +556,8 @@
                                 </button>
                             @else
                                 <button type="button" wire:click="tandaiDihubungi(true)" wire:loading.attr="disabled"
-                                    class="dsb-tombol is-aman" style="--ikon: #ffffff">
-                                    <i class="bi bi-check2-circle"></i><span>Tandai sudah dihubungi</span>
+                                    class="dsb-tombol is-lembut" style="--ikon: #16a34a">
+                                    <i class="bi bi-check2-circle"></i><span>Tandai saja</span>
                                 </button>
                             @endif
 
@@ -456,6 +600,183 @@
                             <blockquote class="fyj-catatan">{{ $catatan }}</blockquote>
                         @else
                             <p class="fyj-lanjut-hampa"><i class="bi bi-journal-text"></i>Belum ada catatan telepon.</p>
+                        @endif
+
+                        {{-- ===== CATAT SATU PANGGILAN =====
+
+                             Di TEMPAT, bukan di dialog, dengan alasan yang sama
+                             seperti panel catatan di atasnya: hasil telepon
+                             ditulis sambil membaca jawaban kuisnya yang ada di
+                             kartu sebelah.
+
+                             Bedanya dengan panel catatan — dan keduanya memang
+                             tetap ada: catatan peserta adalah apa yang perlu
+                             diketahui siapa pun yang membuka layar ini nanti,
+                             sedangkan ini adalah apa yang terjadi pada SATU
+                             panggilan. Menggabungkannya berarti panggilan kedua
+                             menimpa yang pertama — persis cacat yang putaran
+                             ini hentikan. --}}
+                        @if ($tlBuka)
+                            {{-- TANPA Alpine, dan itu bukan kesederhanaan yang
+                                 dicari-cari: pemilihnya sudah wire:model.live,
+                                 jadi servernya memang menggambar ulang kartu ini
+                                 tiap pilihan berganti — menambah salinan keadaan
+                                 di Alpine berarti dua sumber kebenaran untuk
+                                 satu kotak pilih.
+
+                                 @entangle sempat dipakai di sini dan DITARIK
+                                 kembali: ia menuliskan id komponennya ke dalam
+                                 markah, jadi kartu yang dipotong ke tangkapan
+                                 pratinjau memanggil Livewire.find() atas id yang
+                                 tidak ada di halaman itu — tiga kekecualian tak
+                                 tertangkap, dan alat ukurnya menandai seluruh
+                                 tangkapannya TIDAK SAH. --}}
+                            <div class="fyj-catat fyj-tl-borang">
+                                <label class="dsb-label" for="fyj-tl-hasil">
+                                    Hasil teleponnya <span class="dsb-wajib">*</span>
+                                </label>
+                                <select id="fyj-tl-hasil" class="dsb-isian" wire:model.live="tlHasil">
+                                    {{-- Penampungnya ikut ber-@selected, bukan
+                                         karena kerapian: SelectCariOrchaTest
+                                         menuntut TIAP pilihan membawa
+                                         penandanya sendiri, dan tuntutan itu
+                                         lahir dari cacat nyata — kategori
+                                         transportasi yang tergambar
+                                         "Tiket & Retribusi" lalu berubah
+                                         diam-diam begitu Simpan ditekan.
+
+                                         Kata kunci markahnya sengaja TIDAK
+                                         ditulis utuh di komentar ini: penjaga
+                                         itu menghitung kemunculannya dengan
+                                         substr_count, jadi prosa yang
+                                         menyebutnya ikut terhitung dan
+                                         ujinya merah oleh penjelasannya
+                                         sendiri. Sudah terjadi, di sini. --}}
+                                    <option value="" @selected($tlHasil === '')>Pilih hasilnya…</option>
+                                    {{-- @selected WAJIB, dan ketahuannya dari
+                                         potret.
+
+                                         Livewire TIDAK menuliskan atribut
+                                         selected dari propertinya saat menggambar
+                                         di server; ia menyetel nilainya lewat JS
+                                         sesudah halaman hidup. Jadi tiap
+                                         penggambaran ulang dari server
+                                         mengirimkan kotak pilih yang kembali ke
+                                         pilihan pertama — dan pilihan pertama di
+                                         sini "Pilih hasilnya…". Gejalanya
+                                         menyesatkan: medan tanggal MUNCUL (server
+                                         tahu hasilnya) sementara kotak pilihnya
+                                         tampak kosong, jadi yang terbaca "borang
+                                         ini rusak". --}}
+                                    @foreach ($hasilPilihan as $kunci => $pilih)
+                                        <option value="{{ $kunci }}" @selected($tlHasil === $kunci)>{{ $pilih['label'] }}</option>
+                                    @endforeach
+                                </select>
+                                <span class="ob-ket"><i class="bi bi-info-circle"></i><span>Yang sudah menolak atau nomornya salah dikeluarkan dari daftar telepon — tidak akan ditelepon lagi oleh staf lain.</span></span>
+                                @error('tlHasil')
+                                    <span class="ob-galat"><i class="bi bi-exclamation-circle"></i><span>{{ $message }}</span></span>
+                                @enderror
+
+                                {{-- Tanggalnya MUNCUL saat syaratnya aktif, dan
+                                     yang tahu syaratnya servernya, bukan Alpine. --}}
+                                {{-- Bintangnya ikut muncul bersamanya, dan
+                                     bintangnya ikut muncul bersamanya. Bintang
+                                     pada medan yang sebenarnya boleh kosong
+                                     membuat orang berhenti memercayai bintang
+                                     berikutnya — dan yang berikutnya itu medan
+                                     hasil di atas. --}}
+                                @if ($tlHasil === 'minta_dihubungi_lagi')
+                                    <div class="fyj-tl-tanggal">
+                                        <label class="dsb-label" for="fyj-tl-lagi">
+                                            Hubungi lagi tanggal <span class="dsb-wajib">*</span>
+                                        </label>
+                                        {{-- value= ikut, alasannya sama dengan
+                                             @selected di atas: tanpa itu saran
+                                             tanggal yang disetel bukaTindakLanjut()
+                                             tidak pernah terlihat, dan kotak
+                                             tanggal kosong di layar yang dipakai
+                                             sambil menelepon adalah kotak yang
+                                             dilewati. --}}
+                                        <input id="fyj-tl-lagi" type="date" class="dsb-isian"
+                                            wire:model="tlTanggal" value="{{ $tlTanggal }}">
+                                        <span class="ob-ket"><i class="bi bi-calendar-event"></i><span>Muncul di daftar peserta pada harinya. Tanpa tanggal, janji "telepon saya lagi" tidak pernah muncul lagi di mana pun.</span></span>
+                                        @error('tlTanggal')
+                                            <span class="ob-galat"><i class="bi bi-exclamation-circle"></i><span>{{ $message }}</span></span>
+                                        @enderror
+                                    </div>
+                                @endif
+
+                                <label class="dsb-label" for="fyj-tl-catatan">Catatan panggilan ini</label>
+                                <textarea id="fyj-tl-catatan" class="dsb-isian" rows="3" maxlength="2000"
+                                    wire:model="tlCatatan"
+                                    placeholder="Mis. anggarannya sekitar Rp 2 juta/orang, berangkat ber-4 sesudah lebaran">{{ $tlCatatan }}</textarea>
+                                <span class="ob-ket"><i class="bi bi-clock-history"></i><span>Disimpan sebagai riwayat — tidak menimpa catatan panggilan sebelumnya.</span></span>
+                                @error('tlCatatan')
+                                    <span class="ob-galat"><i class="bi bi-exclamation-circle"></i><span>{{ $message }}</span></span>
+                                @enderror
+
+                                <div class="fyj-catat-aksi">
+                                    <button type="button" wire:click="simpanTindakLanjut" wire:loading.attr="disabled"
+                                        class="dsb-tombol is-utama" style="--ikon: #ffffff">
+                                        <i class="bi bi-check2"></i><span>Simpan panggilan</span>
+                                    </button>
+                                    <button type="button" wire:click="tutupTindakLanjut"
+                                        class="dsb-tombol is-lembut" style="--ikon: #64748b">
+                                        <i class="bi bi-x-lg"></i><span>Batal</span>
+                                    </button>
+                                </div>
+                            </div>
+                        @endif
+
+                        {{-- ===== RIWAYAT PANGGILAN =====
+
+                             "Sudah tiga kali tidak diangkat" adalah keterangan
+                             yang MENGUBAH KEPUTUSAN — berhenti menelepon, ganti
+                             nomor, kirim WhatsApp saja — dan keterangan itu
+                             hanya ada kalau ketiganya masih tersimpan.
+
+                             Terbaru lebih dulu; urutannya ditetapkan di relasi
+                             sisi Orcha, bukan di sini. --}}
+                        @if ($riwayatTl !== [])
+                            <h3 class="fyj-jejak-judul"><i class="bi bi-telephone-outbound"></i>Riwayat panggilan ({{ count($riwayatTl) }})</h3>
+                            <ul class="fyj-tl-riwayat">
+                                @foreach ($riwayatTl as $tl)
+                                    @php $rupa = $this->rupaHasil($tl['hasil'] ?? null); @endphp
+                                    {{-- Lencana DI ATAS catatannya, bukan di
+                                         sebelahnya.
+
+                                         Bentuk pertama menaruh keduanya
+                                         berdampingan, dan ketujuh angka
+                                         melaporkan BERSIH — tidak ada yang
+                                         tertimpa, tidak ada yang kosong. PNG-nya
+                                         yang menunjukkan cacatnya: lencana
+                                         "Minta dihubungi lagi" 175px di kartu
+                                         selebar 310px menyisakan 135px untuk
+                                         catatannya, dan satu kalimat pecah jadi
+                                         sebelas baris selebar tiga kata.
+
+                                         Kartu ini memang SELALU di lajur sempit
+                                         (5 dari 12 petak), jadi tidak ada lebar
+                                         di mana bentuk berdampingan itu muat. --}}
+                                    <li class="fyj-tl-baris">
+                                        <span class="fyj-tl-kepala">
+                                            <span class="dsb-lencana {{ $rupa['warna'] }}">
+                                                <i class="bi {{ $rupa['ikon'] }}"></i>{{ $tl['hasil_label'] ?? 'Tidak tercatat' }}
+                                            </span>
+                                            <span class="fyj-tl-waktu">
+                                                {{ $this->tanggalTerbaca($tl['pada'] ?? null) }}@if (($tl['oleh'] ?? '') !== '') · {{ $tl['oleh'] }}@endif
+                                            </span>
+                                        </span>
+
+                                        @if (($tl['hubungi_lagi_pada'] ?? null))
+                                            <span class="fyj-tl-janji"><i class="bi bi-calendar-check"></i>Dijanjikan dihubungi lagi {{ $this->tanggalSaja($tl['hubungi_lagi_pada']) }}</span>
+                                        @endif
+                                        @if (trim((string) ($tl['catatan'] ?? '')) !== '')
+                                            <span class="fyj-tl-catatan">{{ $tl['catatan'] }}</span>
+                                        @endif
+                                    </li>
+                                @endforeach
+                            </ul>
                         @endif
                     </div>
                 </article>
@@ -541,8 +862,40 @@
                             {{-- '—' untuk yang kosong, bukan baris yang dihilangkan:
                                  baris yang hilang terbaca sebagai data yang gagal
                                  dimuat, dan staf mencarinya lagi di tempat lain. --}}
+
+                            {{-- Nomornya punya barisnya sendiri karena ia satu-satunya
+                                 yang BISA DISALIN. Ia diketik ulang ke borang
+                                 pendaftaran dan ke WhatsApp di ponsel yang lain;
+                                 satu angka salah berarti menelepon orang asing. --}}
+                            <div class="dsb-data-baris">
+                                <span class="dsb-data-label"><i class="bi bi-whatsapp me-1"></i>WhatsApp</span>
+                                <span class="dsb-data-nilai">
+                                    @if (($peserta['wa'] ?? '') !== '')
+                                        <button type="button" class="fyj-salin-teks"
+                                            x-data="{ tersalin: false }"
+                                            x-on:click="
+                                                const teks = @js($peserta['wa']);
+                                                const pulih = () => { tersalin = true; setTimeout(() => tersalin = false, 1600) };
+                                                if (navigator.clipboard && window.isSecureContext) {
+                                                    navigator.clipboard.writeText(teks).then(pulih);
+                                                } else {
+                                                    const k = document.createElement('textarea');
+                                                    k.value = teks; k.style.position = 'fixed'; k.style.opacity = '0';
+                                                    document.body.appendChild(k); k.select();
+                                                    try { document.execCommand('copy'); pulih(); } finally { k.remove() }
+                                                }
+                                            "
+                                            x-bind:title="tersalin ? 'Tersalin' : 'Salin nomor'">
+                                            <span>{{ $peserta['wa'] }}</span>
+                                            <i class="bi" x-bind:class="tersalin ? 'bi-check2' : 'bi-clipboard'"></i>
+                                        </button>
+                                    @else
+                                        —
+                                    @endif
+                                </span>
+                            </div>
+
                             @foreach ([
-                                ['WhatsApp', $peserta['wa'] ?? '', 'bi-whatsapp'],
                                 ['Email', $peserta['email'] ?? '', 'bi-envelope'],
                                 ['Instansi', $peserta['instansi'] ?? '', 'bi-building'],
                                 ['Jabatan', $peserta['jabatan'] ?? '', 'bi-briefcase'],
@@ -671,6 +1024,93 @@
                                         <span>Tanggal berangkatnya belum dibuka</span>
                                     </p>
                                 @endif
+
+                                {{-- ===== KARTUNYA BISA DITEKAN =====
+
+                                     Cacat terbesar yang ditemukan di audit 1 Jan
+                                     2027, dan yang paling mahal: keenam kartu ini
+                                     dulu TEKS MURNI — tidak ada tautan, tidak ada
+                                     tombol, tidak ada satu pun wire:click. Staf
+                                     membaca "Open Trip Komodo, Rp 2.500.000,
+                                     berangkat 22 Januari", menekan "Daftarkan jadi
+                                     pesanan" di kepala halaman, lalu mendapati
+                                     borang dengan kotak paket KOSONG — jadi ia
+                                     mencari paketnya lagi dengan mengetik namanya,
+                                     sambil teleponnya berdering. Tiap pengetikan
+                                     ulang itu peluang memilih paket yang harganya
+                                     lain.
+
+                                     Borangnya SUDAH menerima paket_id dan
+                                     keberangkatan_id sejak jalur Daftar Tunggu
+                                     dibangun; yang kurang cuma titipannya. --}}
+                                @php
+                                    $paketId = (int) ($paket['id'] ?? 0);
+                                    $berangkatId = (int) ($paket['berangkat']['id'] ?? 0);
+                                    // Dibaca ULANG dari muatannya, bukan menumpang
+                                    // $sisaKursi yang disetel di dalam cabang di
+                                    // atas: yang menumpang akan memakai nilai
+                                    // iterasi SEBELUMNYA pada paket yang tanggalnya
+                                    // belum dibuka — dan yang salah di situ adalah
+                                    // tombol mana yang muncul.
+                                    $adaKursi = ($paket['berangkat'] ?? null)
+                                        && ($paket['berangkat']['sisa_kursi'] ?? null) !== 0;
+                                @endphp
+
+                                {{-- BUKAN .is-utama, walau inilah tindakan yang
+                                     paling diinginkan di kartu ini.
+
+                                     Deretnya memuat sampai enam kartu, jadi
+                                     .is-utama di tiap kartu berarti enam tombol
+                                     berwarna penuh — plus satu lagi di kepala
+                                     halaman. "Satu tindakan utama per layar"
+                                     bukan selera: tujuh tombol ungu membuat
+                                     ketujuhnya berhenti berarti, dan yang
+                                     dicari mata jadi tombol yang paling dekat,
+                                     bukan yang paling benar.
+
+                                     .is-lembut, bukan .is-pilih: yang kedua
+                                     menambahkan centang lewat ::after dan
+                                     artinya "sedang TERPILIH" — enam kartu
+                                     bercentang terbaca seperti enam paket yang
+                                     sudah dipilih, padahal belum satu pun. --}}
+                                @if ($paketId > 0)
+                                    <div class="fyj-paket-aksi">
+                                        {{-- Tanggalnya hanya dititipkan kalau masih
+                                             ada kursinya. Paket tetap boleh dipilih
+                                             walau tanggal terdekatnya penuh —
+                                             rombongan lain mungkin dibuka — tapi
+                                             tanggal yang penuh tidak boleh terisi
+                                             sendiri di borang. --}}
+                                        <button type="button"
+                                            wire:click="daftarkanOrang({{ $paketId }}{{ $adaKursi && $berangkatId > 0 ? ', '.$berangkatId : '' }})"
+                                            wire:loading.attr="disabled"
+                                            wire:target="daftarkanOrang({{ $paketId }}{{ $adaKursi && $berangkatId > 0 ? ', '.$berangkatId : '' }})"
+                                            class="dsb-tombol is-lembut" style="--ikon: #7c3aed"
+                                            title="Buka borang pendaftaran dengan paket ini, nama, nomor, dan vouchernya sudah terisi">
+                                            <i class="bi bi-person-plus"></i><span>Daftarkan dengan paket ini</span>
+                                        </button>
+
+                                        {{-- Jalan keluar dari satu-satunya jalan
+                                             buntu di layar ini: paket yang COCOK
+                                             tetapi tanggalnya belum dibuka atau
+                                             sudah penuh. Kartunya dulu menyebutkannya
+                                             dengan jujur lalu berhenti — dan prospek
+                                             yang destinasinya belum punya
+                                             keberangkatan hilang begitu saja,
+                                             padahal ia justru yang paling pantas
+                                             dikabari saat tanggalnya dibuka. --}}
+                                        @unless ($adaKursi)
+                                            <button type="button"
+                                                wire:click="masukkanDaftarTunggu({{ $paketId }}{{ $berangkatId > 0 ? ', '.$berangkatId : '' }})"
+                                                wire:loading.attr="disabled"
+                                                wire:target="masukkanDaftarTunggu({{ $paketId }}{{ $berangkatId > 0 ? ', '.$berangkatId : '' }})"
+                                                class="dsb-tombol is-lembut" style="--ikon: #d97706"
+                                                title="Masuk antrean paket ini — dikabari otomatis saat tanggalnya dibuka atau kursinya bertambah">
+                                                <i class="bi bi-hourglass-split"></i><span>Masukkan ke daftar tunggu</span>
+                                            </button>
+                                        @endunless
+                                    </div>
+                                @endif
                             </article>
                         @endforeach
                     </div>
@@ -690,6 +1130,55 @@
                             jadi jangan dibacakan sebagai tawaran.
                         </span>
                     </p>
+                </div>
+            </article>
+        @else
+            {{-- ===== TIDAK ADA SATU PUN PAKET YANG COCOK =====
+
+                 Kartunya dulu HILANG seluruhnya di keadaan ini, dan hilangnya
+                 menyesatkan dua arah: staf tidak bisa membedakan "belum
+                 dicocokkan" dari "sudah dicocokkan, memang tidak ada", dan
+                 prospek yang destinasinya belum dilayani tidak punya langkah
+                 berikutnya sama sekali.
+
+                 Keduanya dijawab di sini, dan yang kedua dengan tindakan:
+                 destinasi yang diminta dicatat sebagai permintaan lewat Daftar
+                 Tunggu paket terdekat nanti, atau — kalau memang belum ada
+                 paketnya — dicatat di catatan panggilan supaya muncul saat
+                 pemilik menyusun katalog berikutnya. --}}
+            <article class="dsb-kartu dsb-bagian fyj-paket-kartu">
+                <div class="dsb-kartu-kepala">
+                    <div class="dsb-kartu-kepala-kiri">
+                        <span class="dsb-ikon is-kecil" style="--c: #b45309"><i class="bi bi-box-seam"></i></span>
+                        <span>
+                            <h2 class="dsb-kartu-judul">Belum ada paket yang cocok</h2>
+                            <span class="dsb-kartu-sub">Sudah dicocokkan — bukan belum diperiksa</span>
+                        </span>
+                    </div>
+                </div>
+
+                <div class="dsb-kartu-isi">
+                    <div class="dsb-kosong">
+                        <span class="dsb-kosong-ikon"><i class="bi bi-compass"></i></span>
+                        <p class="dsb-kosong-judul">
+                            @if (($peserta['tempat'] ?? '') !== '')
+                                Tidak ada paket tayang yang menyinggahi {{ $peserta['tempat'] }}
+                            @else
+                                Destinasinya belum diisi, jadi tidak ada yang bisa dicocokkan
+                            @endif
+                        </p>
+                        <p class="dsb-kosong-ket">
+                            Yang dicocokkan: destinasi pilihannya, kedua alternatifnya, dan destinasi
+                            populer di wilayah yang sama — diadu dengan daftar tempat tiap paket yang
+                            sedang <b>tayang</b>. Paket yang masih draf tidak ikut.
+                            Catat permintaannya lewat <b>Catat panggilan</b> supaya destinasi ini
+                            terbaca saat katalog berikutnya disusun.
+                        </p>
+                        <a href="{{ route('admin.orcha.paket') }}" wire:navigate
+                            class="dsb-tombol is-lembut mt-3" style="--ikon: #0284c7">
+                            <i class="bi bi-box-seam"></i><span>Lihat katalog paket</span>
+                        </a>
+                    </div>
                 </div>
             </article>
         @endif
@@ -745,7 +1234,16 @@
                              kiri-ke-kanan lalu turun, jadi singgahan di ujung
                              kanan terbaca sesudah singgahan di awal baris
                              berikutnya. Nomornya yang menahan urutannya. --}}
-                        @foreach ($rute as $singgah)
+                        {{-- $ruteRapi, bukan $rute mentah.
+
+                             Nit lama yang akhirnya ditutup: kalau singgahan
+                             TERAKHIR sama dengan wilayah tujuan, pil yang sama
+                             digambar dua kali bersebelahan — dan dua pil kembar
+                             terbaca sebagai "datanya rusak", bukan sebagai
+                             "memang berhenti di situ". Yang dibuang cuma
+                             pengulangan BERURUTAN; rute yang sungguh kembali ke
+                             kota yang sama di tengah perjalanan tetap utuh. --}}
+                        @foreach ($ruteRapi as $singgah)
                             <li class="fyj-rute-butir">
                                 <span class="fyj-rute-titik">{{ $loop->iteration }}</span>
                                 <span class="fyj-rute-nama">{{ $singgah }}</span>
@@ -1197,6 +1695,131 @@
         .fyj-rinci .fyj-lanjut-hampa {
             display: flex; align-items: center; gap: 7px;
             margin: 12px 0 0; color: var(--dsb-redup); font-size: .82rem; font-weight: 600;
+        }
+
+        /* ===== RIWAYAT PANGGILAN =====
+
+           Deret baris, bukan tabel: isinya dua sampai lima baris dan panjang
+           catatannya berbeda-beda, sementara tabel menuntut tiap kolom selebar
+           isi terpanjangnya di seluruh baris — lencana hasil yang 180px
+           memaksa kolom waktu menyempit di kartu selebar 430px. */
+        .fyj-rinci .fyj-tl-riwayat {
+            list-style: none; margin: 0; padding: 0;
+            display: grid; gap: 8px;
+        }
+        .fyj-rinci .fyj-tl-baris {
+            display: flex; flex-direction: column; gap: 5px;
+            padding: 9px 11px; border-radius: 11px;
+            box-shadow: inset 0 0 0 1px rgba(15, 23, 42, .07);
+            background: rgba(255, 255, 255, .55);
+        }
+        /* Lencana dan waktunya sebaris SELAMA MUAT, lalu membungkus. Keduanya
+           menjawab pertanyaan yang sama ("panggilan yang mana ini"), jadi
+           memisahkannya ke dua baris tetap sesudah ada ruang membuat tiap
+           riwayat setinggi empat baris tanpa sebab. */
+        .fyj-rinci .fyj-tl-kepala {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px;
+            min-width: 0;
+        }
+        /* .dsb-lencana memakai white-space: nowrap, dan "Nomornya salah atau
+           tidak aktif" selebar 214px. Di kartu 310px ia mendorong barisnya
+           melewati tepi — gulir mendatar yang tidak akan terbaca sebagai cacat
+           kartunya, melainkan sebagai cacat halamannya. */
+        .fyj-rinci .fyj-tl-kepala > .dsb-lencana {
+            white-space: normal; text-align: left; max-width: 100%;
+        }
+        .fyj-rinci .fyj-tl-waktu { font-size: .78rem; font-weight: 700; color: var(--dsb-redup); }
+        .fyj-rinci .fyj-tl-janji {
+            display: inline-flex; align-items: center; gap: 6px;
+            font-size: .78rem; font-weight: 700; color: #92400e;
+        }
+        .fyj-rinci .fyj-tl-catatan {
+            font-size: .84rem; line-height: 1.5; color: var(--dsb-teks);
+            white-space: pre-line; word-break: break-word;
+        }
+
+        /* Medan tanggal yang MUNCUL hanya saat hasilnya menuntutnya. Jaraknya
+           ikut di sini, bukan di .fyj-catat: ia anak <template>, jadi gap
+           induknya tidak berlaku sampai Alpine menanamnya. */
+        .fyj-rinci .fyj-tl-tanggal { display: flex; flex-direction: column; gap: 8px; }
+        .fyj-rinci .fyj-tl-borang select.dsb-isian { cursor: pointer; }
+
+        /* ===== TOMBOL SALIN =====
+
+           Kode voucher dan nomor WhatsApp: keduanya diketik ulang di tempat
+           lain, dan satu huruf salah pada yang pertama berarti potongannya
+           gagal di langkah terakhir. Bentuknya MENIRU yang digantikannya —
+           .orcha-kode tetap terbaca sebagai nomor, bukan sebagai tombol
+           berwarna — dan yang menandainya bisa ditekan cuma kursornya dan
+           ikonnya yang berganti centang sesudah tersalin. */
+        .fyj-rinci .fyj-salin { border: 0; cursor: pointer; font: inherit; }
+        .fyj-rinci .fyj-salin:hover { filter: brightness(.97); }
+        .fyj-rinci .fyj-salin-teks {
+            display: inline-flex; align-items: center; gap: 7px;
+            padding: 0; border: 0; background: none; cursor: pointer;
+            font: inherit; color: inherit; text-align: inherit;
+        }
+        .fyj-rinci .fyj-salin-teks > i.bi { font-size: .82rem; color: var(--dsb-redup); }
+        .fyj-rinci .fyj-salin-teks:hover > i.bi { color: #0284c7; }
+
+        /* ===== AKSI DI KARTU PAKET =====
+
+           Di DALAM kartunya, di kaki, dan memenuhi lebarnya. Kartu paket
+           selebar 318px di ponsel: dua tombol berdampingan tinggal 151px
+           masing-masing, dan "Daftarkan dengan paket ini" terpotong jadi
+           "Daftarkan dengan paket…" — tepat bagian yang memberi tahu paket
+           MANA yang akan terisi. */
+        .fyj-rinci .fyj-paket-aksi {
+            display: grid; gap: 8px; margin-top: 12px;
+            padding-top: 11px; border-top: 1px solid rgba(15, 23, 42, .08);
+        }
+        .fyj-rinci .fyj-paket-aksi .dsb-tombol { width: 100%; }
+
+        /* ===== LEMBAR CETAK =====
+
+           Yang dicetak BAHAN BICARANYA, bukan tangkapan layar aplikasi.
+           Dibuang: bilah samping, bilah atas, semua tombol, panel ketik, dan
+           kartu yang isinya tindakan. Yang tinggal: siapa orangnya, jawaban
+           kuisnya, destinasinya, paket yang cocok, dan riwayat panggilannya.
+
+           Kartunya dipaksa tampil SATU LAJUR dan tanpa bayangan — tata letak
+           dua tumpukan lahir dari lebar layar, dan di kertas A4 ia memotong
+           kartu di tengah halaman. */
+        @media print {
+            body { background: #fff !important; }
+
+            .dsb-sidebar, .dsb-topbar, #sidebar, .sidebar, .topbar,
+            .fyj-rinci .dsb-hero-aksi,
+            .fyj-rinci .fyj-lanjut-aksi,
+            .fyj-rinci .fyj-catat,
+            .fyj-rinci .fyj-paket-aksi,
+            .fyj-rinci .dsb-kosong .dsb-tombol,
+            .ts-modal-back, .ts-modal { display: none !important; }
+
+            .fyj-rinci .fyj-susun { display: block !important; }
+            .fyj-rinci .dsb-kartu {
+                box-shadow: none !important;
+                border: 1px solid #cbd5e1 !important;
+                break-inside: avoid;
+                margin-bottom: 10px !important;
+            }
+
+            /* Deret kartu paket jadi daftar menurun: tiga kartu 78% di satu
+               jalur geser mendatar tidak punya arti di kertas — yang kedua
+               dan ketiga tercetak di luar halaman. */
+            .fyj-rinci .fyj-paket-deret {
+                display: block !important;
+                overflow: visible !important;
+            }
+            .fyj-rinci .fyj-paket {
+                width: auto !important;
+                break-inside: avoid;
+                margin-bottom: 8px;
+            }
+
+            /* Tombol salin tercetak sebagai teks biasa: kodenya yang penting,
+               bukan bahwa ia bisa ditekan. */
+            .fyj-rinci .fyj-salin-teks > i.bi { display: none !important; }
         }
 
         /* ===== JEJAK NOMOR INI ===== */

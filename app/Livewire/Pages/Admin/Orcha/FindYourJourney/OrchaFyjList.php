@@ -117,11 +117,12 @@ class OrchaFyjList extends Component
         $this->sampai = '';
         $this->belumSaja = false;
         $this->pesananSaja = false;
+        $this->janjiSaja = false;
         $this->halaman = 1;
     }
 
     /**
-     * Tombol bersihkan muncul kalau SATU saja dari tujuh saringannya hidup.
+     * Tombol bersihkan muncul kalau SATU saja dari sembilan saringannya hidup.
      *
      * Versi trait hanya tahu dua. Yang rugi kalau salah satu terlewat:
      * "bersihkan saringan" ditekan, daftarnya tetap terpotong, dan tidak ada
@@ -136,8 +137,21 @@ class OrchaFyjList extends Component
             || $this->dari !== ''
             || $this->sampai !== ''
             || $this->belumSaja
-            || $this->pesananSaja;
+            || $this->pesananSaja
+            || $this->janjiSaja;
     }
+
+    /**
+     * Hanya yang dijanjikan ditelepon lagi, dan harinya sudah tiba.
+     *
+     * Satu-satunya saringan di layar ini yang menjawab "apa pekerjaan HARI
+     * INI". Lima tab lainnya menjawab "irisan mana" — berguna sesudah pameran,
+     * dan tidak berubah dari hari ke hari. Tanpa tab ini, janji "telepon saya
+     * lagi tanggal 10" tersimpan rapi di riwayat dan tidak pernah muncul lagi
+     * di depan siapa pun pada tanggal 10.
+     */
+    #[\Livewire\Attributes\Url(as: 'janji', except: false)]
+    public bool $janjiSaja = false;
 
     /**
      * Tab berbentuk kartu angka — sama seperti Pendaftaran Trip dan seluruh
@@ -156,7 +170,7 @@ class OrchaFyjList extends Component
      */
     public function tabAktif(): string
     {
-        $keadaan = [$this->filterStatus, $this->filterRencana, $this->belumSaja, $this->pesananSaja];
+        $keadaan = [$this->filterStatus, $this->filterRencana, $this->belumSaja, $this->pesananSaja, $this->janjiSaja];
 
         /*
          | Rentang tanggal SENGAJA tidak ikut dihitung di sini.
@@ -168,11 +182,12 @@ class OrchaFyjList extends Component
          | tidak pernah punya tab yang menyala.
          */
         return match (true) {
-            $keadaan === ['', '', false, false] => 'semua',
-            $keadaan === ['', '', true, false] => 'belum',
-            $keadaan === ['Ya, sedang direncanakan', '', false, false] => 'gathering',
-            $keadaan === ['', '< 3 bulan', false, false] => 'dekat',
-            $keadaan === ['', '', false, true] => 'pesanan',
+            $keadaan === ['', '', false, false, false] => 'semua',
+            $keadaan === ['', '', false, false, true] => 'janji',
+            $keadaan === ['', '', true, false, false] => 'belum',
+            $keadaan === ['Ya, sedang direncanakan', '', false, false, false] => 'gathering',
+            $keadaan === ['', '< 3 bulan', false, false, false] => 'dekat',
+            $keadaan === ['', '', false, true, false] => 'pesanan',
 
             // Gabungan lain sedang dipakai: TIDAK ada tab yang menyala.
             // Menyalakan "Semua" di sini akan menyebut daftar yang terpotong
@@ -183,12 +198,13 @@ class OrchaFyjList extends Component
 
     public function setTab(string $kunci): void
     {
-        [$this->filterStatus, $this->filterRencana, $this->belumSaja, $this->pesananSaja] = match ($kunci) {
-            'belum' => ['', '', true, false],
-            'gathering' => ['Ya, sedang direncanakan', '', false, false],
-            'dekat' => ['', '< 3 bulan', false, false],
-            'pesanan' => ['', '', false, true],
-            default => ['', '', false, false],
+        [$this->filterStatus, $this->filterRencana, $this->belumSaja, $this->pesananSaja, $this->janjiSaja] = match ($kunci) {
+            'janji' => ['', '', false, false, true],
+            'belum' => ['', '', true, false, false],
+            'gathering' => ['Ya, sedang direncanakan', '', false, false, false],
+            'dekat' => ['', '< 3 bulan', false, false, false],
+            'pesanan' => ['', '', false, true, false],
+            default => ['', '', false, false, false],
         };
 
         // Tipe dan rentang tanggal TIDAK direset: keduanya sumbu lain, dan
@@ -498,6 +514,10 @@ class OrchaFyjList extends Component
 
         if ($this->pesananSaja) {
             $parameter['jadi_pesanan'] = 1;
+        }
+
+        if ($this->janjiSaja) {
+            $parameter['perlu_dihubungi_lagi'] = 1;
         }
 
         return $parameter;

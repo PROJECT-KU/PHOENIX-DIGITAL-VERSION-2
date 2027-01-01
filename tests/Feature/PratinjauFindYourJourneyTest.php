@@ -7,7 +7,7 @@
  |
  |   PRATINJAU=1 php artisan test tests/Feature/PratinjauFindYourJourneyTest.php
  |   tests/browser/ukur-pratinjau.sh fyj fyj-saring fyj-catat fyj-sepi fyj-rinci \
- |       fyj-rinci-biasa fyj-rinci-sepi
+ |       fyj-rinci-biasa fyj-rinci-sepi fyj-tl-borang
  |
  | Kenapa baru sekarang: kedua layar ini sudah dipindah ke bahasa rupa dsb-*
  | berbulan lalu, tapi TIDAK PERNAH diukur di peramban — tidak ada berkas
@@ -125,10 +125,33 @@ function pfjPeserta(array $ganti = []): array
         'dihubungi_pada' => null,
         'dihubungi_oleh' => null,
         'catatan' => null,
+        'hasil' => null,
+        'hasil_label' => null,
+        'hubungi_lagi_pada' => null,
+        'tindak_lanjut' => [],
+        'tindak_lanjut_jumlah' => 0,
+        'hasil_pilihan' => [],
         'voucher_dipakai_pada' => null,
         'voucher_kode_pendaftaran' => null,
         'voucher_berlaku' => true,
         'voucher_sebab' => null,
+
+        /*
+         | Nilai dan tenggat vouchernya — dipasang 2 Jan 2027.
+         |
+         | Nominalnya DISETEL di tangkapan ini, berbeda dari produksi yang
+         | masih Rp 0. Keduanya memang harus terpotret: yang kosong digambar
+         | di fyj-rinci-sepi lewat penimpaan, dan yang terisi di sini. Kalau
+         | keduanya nol, lencana "Potongan Rp …" tidak pernah terukur
+         | lebarnya sama sekali — dan lencana terpanjang di kepala halaman
+         | justru yang paling mungkin mendorong pita kepala melewati tepi.
+         */
+        'voucher_potongan' => 150000,
+        'voucher_bernilai' => true,
+        'voucher_aktif' => true,
+        'voucher_berlaku_sampai' => now()->subDays(3)->addDays(90)->toDateString(),
+        'voucher_sisa_hari' => 87,
+
         'pesanan_pada' => null,
         'pesanan_kode' => null,
     ], $ganti);
@@ -142,6 +165,27 @@ function pfjPeserta(array $ganti = []): array
  * kunci yang di dunia nyata tidak pernah sampai ke sana, dan tangkapan yang
  * lebih murah hati daripada kenyataan menyembunyikan tepat cacat yang dicari.
  */
+/**
+ * Daftar hasil telepon, seperti yang dikirim Orcha.
+ *
+ * Ditulis penuh, bukan disingkat: pemilihnya menggambar tiap label, dan label
+ * terpanjang di dalamnya ("Nomornya salah atau tidak aktif") adalah yang
+ * menentukan lebar minimum kotak pilihnya.
+ *
+ * @return array<int, array<string, mixed>>
+ */
+function pfjHasilPilihan(): array
+{
+    return [
+        ['kunci' => 'diangkat', 'label' => 'Diangkat, masih dipikirkan', 'warna' => 'is-biru', 'ikon' => 'bi-telephone-inbound', 'butuh_tanggal' => false],
+        ['kunci' => 'minta_dihubungi_lagi', 'label' => 'Minta dihubungi lagi', 'warna' => 'is-kuning', 'ikon' => 'bi-calendar-check', 'butuh_tanggal' => true],
+        ['kunci' => 'tidak_diangkat', 'label' => 'Tidak diangkat', 'warna' => 'is-abu', 'ikon' => 'bi-telephone-x', 'butuh_tanggal' => false],
+        ['kunci' => 'nomor_salah', 'label' => 'Nomornya salah atau tidak aktif', 'warna' => 'is-merah', 'ikon' => 'bi-telephone-minus', 'butuh_tanggal' => false],
+        ['kunci' => 'tidak_berminat', 'label' => 'Tidak berminat', 'warna' => 'is-merah', 'ikon' => 'bi-hand-thumbs-down', 'butuh_tanggal' => false],
+        ['kunci' => 'jadi_pesanan', 'label' => 'Jadi pesanan', 'warna' => 'is-hijau', 'ikon' => 'bi-bag-check', 'butuh_tanggal' => false],
+    ];
+}
+
 function pfjRinciTambahan(): array
 {
     return [
@@ -149,15 +193,54 @@ function pfjRinciTambahan(): array
         'dihubungi_oleh' => 'Rina Puspitasari',
         'catatan' => "Sudah ditelepon, berminat ke Labuan Bajo bulan depan.\nMinta dikirimi itinerary lewat WhatsApp, anggarannya sekitar Rp 4,5 juta per orang untuk 6 orang dari kantornya.",
 
-        'paket_cocok' => [
+        /*
+         | RIWAYAT PANGGILAN — tiga baris, sengaja tidak seragam.
+         |
+         | Tiga bentuk badan yang berbeda, karena ketiganya tergambar berbeda
+         | dan ketiganya harus terukur: satu dengan janji tanggal DAN catatan
+         | panjang, satu tanpa catatan sama sekali (lencana berdiri sendiri di
+         | barisnya — bentuk yang paling mudah meninggalkan petak kosong), dan
+         | satu dengan catatan pendek.
+         |
+         | Label hasil terpanjang ("Nomornya salah atau tidak aktif", 214px)
+         | TIDAK dipakai di sini dan itu disengaja: ia dipotret di
+         | fyj-rinci-biasa, supaya kedua lebar lencana terukur di tangkapan
+         | yang berbeda dan bukan cuma yang terpanjang.
+         */
+        'hasil' => 'minta_dihubungi_lagi',
+        'hasil_label' => 'Minta dihubungi lagi',
+        'hubungi_lagi_pada' => now()->addDays(9)->toDateString(),
+        'tindak_lanjut_jumlah' => 3,
+        'tindak_lanjut' => [
             [
-                'uuid' => 'uuid-1', 'nama' => 'Open Trip Labuan Bajo 3H2M Kapal Phinisi',
-                'kategori' => 'open_trip', 'durasi' => '3 Hari 2 Malam', 'harga' => 4250000,
-                'foto' => null, 'cocok' => ['Pulau Padar', 'Taman Nasional Komodo'],
-                'berangkat' => ['tanggal' => now()->addDays(21)->toDateString(), 'sisa_kursi' => 6],
+                'id' => 3, 'hasil' => 'minta_dihubungi_lagi', 'hasil_label' => 'Minta dihubungi lagi',
+                'catatan' => 'Masih menunggu persetujuan anggaran kantornya. Minta ditelepon lagi sesudah rapat pimpinan tanggal 10, dan minta itinerary dikirim lewat WhatsApp dulu.',
+                'hubungi_lagi_pada' => now()->addDays(9)->toDateString(),
+                'oleh' => 'Rina Puspitasari', 'pada' => now()->subHours(6)->toIso8601String(),
             ],
             [
-                'uuid' => 'uuid-2', 'nama' => 'Private Trip Komodo',
+                'id' => 2, 'hasil' => 'tidak_diangkat', 'hasil_label' => 'Tidak diangkat',
+                'catatan' => null, 'hubungi_lagi_pada' => null,
+                'oleh' => 'Budi Santoso', 'pada' => now()->subDays(1)->setTime(16, 40)->toIso8601String(),
+            ],
+            [
+                'id' => 1, 'hasil' => 'diangkat', 'hasil_label' => 'Diangkat, masih dipikirkan',
+                'catatan' => 'Tertarik Labuan Bajo, rombongan 6 orang.',
+                'hubungi_lagi_pada' => null,
+                'oleh' => 'Rina Puspitasari', 'pada' => now()->subDays(2)->setTime(10, 5)->toIso8601String(),
+            ],
+        ],
+        'hasil_pilihan' => pfjHasilPilihan(),
+
+        'paket_cocok' => [
+            [
+                'id' => 31, 'uuid' => 'uuid-1', 'nama' => 'Open Trip Labuan Bajo 3H2M Kapal Phinisi',
+                'kategori' => 'open_trip', 'durasi' => '3 Hari 2 Malam', 'harga' => 4250000,
+                'foto' => null, 'cocok' => ['Pulau Padar', 'Taman Nasional Komodo'],
+                'berangkat' => ['id' => 77, 'tanggal' => now()->addDays(21)->toDateString(), 'sisa_kursi' => 6],
+            ],
+            [
+                'id' => 32, 'uuid' => 'uuid-2', 'nama' => 'Private Trip Komodo',
                 'kategori' => 'private_trip', 'durasi' => '4 Hari 3 Malam', 'harga' => 7800000,
                 'foto' => null, 'cocok' => ['Pulau Padar'],
                 // Tayang tapi tanggalnya belum dibuka: bentuk yang WAJIB
@@ -165,10 +248,10 @@ function pfjRinciTambahan(): array
                 'berangkat' => null,
             ],
             [
-                'uuid' => 'uuid-3', 'nama' => 'Open Trip Sumba Timur & Bukit Warinding Hemat',
+                'id' => 33, 'uuid' => 'uuid-3', 'nama' => 'Open Trip Sumba Timur & Bukit Warinding Hemat',
                 'kategori' => 'open_trip', 'durasi' => '3 Hari 2 Malam', 'harga' => 3150000,
                 'foto' => null, 'cocok' => ['Sumba'],
-                'berangkat' => ['tanggal' => now()->addDays(40)->toDateString(), 'sisa_kursi' => 0],
+                'berangkat' => ['id' => 79, 'tanggal' => now()->addDays(40)->toDateString(), 'sisa_kursi' => 0],
             ],
         ],
 
@@ -207,6 +290,13 @@ function pfjPalsukan(array $baris, array $meta = []): void
                 'voucher_dipakai' => 9,
                 'voucher_potongan' => 150000,
                 'voucher_aktif' => true,
+
+                // Tab keenam, dipasang 2 Jan 2027. Angkanya BUKAN nol: pil
+                // bernilai nol digambar is-nol — bentuk yang sudah terpotret
+                // di fyj-sepi — sementara bentuk bernilai yang menentukan
+                // lebar deret enam pil di 1280 belum pernah terukur.
+                'perlu_dihubungi_lagi' => 17,
+                'sudah_selesai' => 23,
             ], $meta),
         ]),
     ]);
@@ -248,6 +338,14 @@ test('tulis pratinjau daftar peserta dengan empat keadaan berbeda', function () 
             'dihubungi_pada' => now()->subHours(5)->toIso8601String(),
             'dihubungi_oleh' => 'Rina Puspitasari',
             'catatan' => 'Minta ditelepon lagi lewat tanggal 10, anggarannya sekitar Rp 2 juta per orang untuk 4 orang, maunya yang tidak menginap di kapal.',
+
+            // Hasil telepon + janji, dipasang 2 Jan 2027. Sel tindak lanjut
+            // jadi selnya yang PALING TINGGI di tabel ini — lencana
+            // "Dihubungi", lencana hasil, baris janji, dan catatan panjang —
+            // dan sel tertinggi yang menentukan tinggi barisnya.
+            'hasil' => 'minta_dihubungi_lagi',
+            'hasil_label' => 'Minta dihubungi lagi',
+            'hubungi_lagi_pada' => now()->addDays(8)->toDateString(),
         ]),
 
         // Nama DAN instansi panjang, lima chip minat: baris paling tinggi, dan
@@ -321,7 +419,12 @@ test('tulis pratinjau daftar peserta dengan empat keadaan berbeda', function () 
         ->toContain('bukan dari instansi')
         ->toContain('minatnya tidak diisi')
         ->toContain('waktunya tidak tercatat')
-        ->toContain('Satwa liar');
+        ->toContain('Satwa liar')
+
+        // Yang dipasang 2 Jan 2027: tab keenam dan lencana hasil di barisnya.
+        ->toContain('Dijanjikan ditelepon lagi')
+        ->toContain('fyj-hasil-lencana')
+        ->toContain('Telepon lagi');
 
     pfjTulis('fyj', $isi, 'dsb fyj-daftar');
 });
@@ -336,6 +439,7 @@ test('tulis pratinjau daftar peserta yang masih kosong', function () {
         // Nol pada KELIMA pilnya: pil yang angkanya nol digambar is-nol, dan
         // bentuk itu tidak pernah tergambar kalau hanya tiga yang nol.
         'belum_dihubungi' => 0, 'jadi_pesanan' => 0, 'voucher_dipakai' => 0,
+        'perlu_dihubungi_lagi' => 0, 'sudah_selesai' => 0,
         // Dan nominal potongan NOL, supaya pita peringatan "potongannya belum
         // disetel" ikut terukur. Tangkapan kaya memajang pita hijau yang
         // sudah berjalan; keduanya bentuk yang berbeda, dan yang kuning
@@ -394,6 +498,87 @@ test('tulis pratinjau kartu saringan dengan tombol bersihkan', function () {
  * Blok .ts-modal-back + .ts-modal markah murni tanpa skrip, dan keduanya
  * position: fixed — tempat duduknya di dokumen tidak mengubah yang diukur.
  */
+/**
+ * Menukar SELURUH komponen Livewire di halaman dengan muatan komponen lain.
+ *
+ * Dipakai untuk memotret panel yang hanya ada sesudah ditekan. Jendela bisa
+ * ditempel di ujung <body> (pfjSisipkanJendela) karena ia memang melayang di
+ * atas halaman — panel yang terbuka DI TEMPAT tidak bisa: ia hidup di dalam
+ * tumpukan kanan, dan tingginya yang berubah itulah yang menentukan apakah
+ * lajurnya masih seimbang.
+ *
+ * SELURUH komponennya yang ditukar, bukan kartunya saja, dan itu pelajaran
+ * yang dibayar dengan satu potret yang berbohong. Menukar kartunya saja
+ * meninggalkan `wire:snapshot` milik penggambaran LAMA di akar komponen —
+ * panel tertutup, tlHasil kosong — dan begitu Livewire hidup di peramban ia
+ * menghidrasi dari cuplikan itu lalu MEMBATALKAN markah yang baru ditempel:
+ * <select> kembali ke "Pilih hasilnya…" dan tanggalnya kosong. Ketujuh angka
+ * tetap nol, potretnya tetap rapi, dan yang terpotret bukan keadaan yang
+ * dimaksud. Ketahuannya dari membuka PNG-nya, bukan dari angkanya.
+ *
+ * Karena itu muatannya diambil dari penggambaran PERTAMA komponen (keadaan
+ * dititipkan ke test(), bukan lewat ->call()): hanya penggambaran pertama yang
+ * menuliskan cuplikannya, dan cuplikan yang ikut tertukar itulah yang membuat
+ * hidrasi di peramban setuju dengan markah yang terpasang. Jalan yang sempat
+ * dicoba — menempel akar ber-`wire:id` tanpa cuplikan — ditolak Livewire saat
+ * halaman hidup: satu kekecualian tak tertangkap, dan tangkapannya TIDAK SAH.
+ *
+ * @param  string  $penanda  kelas di dalam komponen yang dicari — halaman ini
+ *                           memuat empat komponen Livewire (pengutip kabar,
+ *                           lonceng, …), dan yang pertama bukan yang ini.
+ */
+function pfjGantiKomponen(string $halaman, string $muatan, string $penanda): string
+{
+    $potong = function (string $teks, string $awal) use ($penanda): array {
+        $dari = 0;
+
+        while (($mulai = strpos($teks, $awal, $dari)) !== false) {
+            $dalam = 0;
+
+            for ($i = $mulai; $i < strlen($teks); $i++) {
+                if (substr($teks, $i, 4) === '<div') {
+                    $dalam++;
+                } elseif (substr($teks, $i, 6) === '</div>') {
+                    $dalam--;
+
+                    if ($dalam === 0) {
+                        $habis = $i + 6;
+
+                        if (str_contains(substr($teks, $mulai, $habis - $mulai), $penanda)) {
+                            return [$mulai, $habis];
+                        }
+
+                        $dari = $mulai + 1;
+
+                        continue 2;
+                    }
+                }
+            }
+
+            break;
+        }
+
+        expect(false)->toBeTrue("komponen yang memuat .$penanda tidak ditemukan");
+
+        return [0, 0];
+    };
+
+    [$aMulai, $aHabis] = $potong($halaman, '<div wire:snapshot=');
+    [$bMulai, $bHabis] = $potong($muatan, '<div wire:snapshot=');
+
+    $baru = substr($halaman, 0, $aMulai)
+        .substr($muatan, $bMulai, $bHabis - $bMulai)
+        .substr($halaman, $aHabis);
+
+    // Tertukar, dan TIDAK tergandakan. Penjaga ini pernah dibutuhkan:
+    // pemotong yang meleset satu karakter meninggalkan komponen lama UTUH di
+    // bawah yang baru, dan tangkapannya terbaca seperti cacat tata letak.
+    expect(substr_count($baru, $penanda))->toBeGreaterThan(0);
+    expect(substr_count($baru, 'class="dsb fyj-rinci"'))->toBe(1);
+
+    return $baru;
+}
+
 function pfjSisipkanJendela(string $halaman, string $muatan): string
 {
     $mulai = strpos($muatan, '<div class="ts-modal-back"');
@@ -509,7 +694,15 @@ test('tulis pratinjau layar rinci satu peserta', function () {
         ->toContain('Paket yang cocok dengan jawabannya')
         ->toContain('Jejak nomor ini')
         ->toContain('Tindak lanjut')
-        ->toContain('Open Trip Labuan Bajo');
+        ->toContain('Open Trip Labuan Bajo')
+
+        // Yang dipasang 2 Jan 2027 ikut tergambar. Tanpa penegasan ini,
+        // tangkapan tanpa salah satunya tetap melaporkan tujuh angka NOL —
+        // bersih karena tidak ada apa pun untuk diukur.
+        ->toContain('Riwayat panggilan (3)')
+        ->toContain('Potongan Rp 150.000')
+        ->toContain('Daftarkan dengan paket ini')
+        ->toContain('Masukkan ke daftar tunggu');
 
     pfjTulis('fyj-rinci', $isi, 'fyj-rinci');
 });
@@ -563,6 +756,32 @@ test('tulis pratinjau layar rinci tanpa jejak dan tanpa paket', function () {
             ['nomor' => 5, 'pertanyaan' => 'Satu hal yang wajib ada di trip?', 'jawaban' => 'Pemandangan yang belum pernah dilihat', 'tipe' => 'E', 'tipe_nama' => 'Si Penjelajah'],
         ],
 
+        /*
+         | Label hasil TERPANJANG dipotret di sini, bukan di fyj-rinci.
+         |
+         | "Nomornya salah atau tidak aktif" selebar 214px, dan .dsb-lencana
+         | memakai white-space: nowrap — jadi ia yang paling mungkin mendorong
+         | barisnya melewati tepi kartu di lajur kanan yang sempit. Diukur
+         | hanya di tangkapan yang kaya, lencana itu tidak pernah tergambar
+         | sama sekali.
+         |
+         | Satu riwayat saja, dan catatannya kosong: bentuk paling telanjang
+         | dari baris riwayat — lencana berdiri sendiri tanpa badan di
+         | sebelahnya — dan bentuk yang paling mudah meninggalkan petak kosong.
+         */
+        'hasil' => 'nomor_salah',
+        'hasil_label' => 'Nomornya salah atau tidak aktif',
+        'hubungi_lagi_pada' => null,
+        'tindak_lanjut_jumlah' => 1,
+        'tindak_lanjut' => [
+            ['id' => 1, 'hasil' => 'nomor_salah', 'hasil_label' => 'Nomornya salah atau tidak aktif',
+                'catatan' => null, 'hubungi_lagi_pada' => null,
+                'oleh' => 'Budi Santoso', 'pada' => now()->subDays(1)->setTime(11, 20)->toIso8601String()],
+        ],
+        'hasil_pilihan' => pfjHasilPilihan(),
+        'dihubungi_pada' => now()->subDays(1)->setTime(11, 20)->toIso8601String(),
+        'dihubungi_oleh' => 'Budi Santoso',
+
         // Yang membuat kedua kartu itu HILANG.
         'paket_cocok' => [],
         'pengisian_lain' => [],
@@ -583,7 +802,13 @@ test('tulis pratinjau layar rinci tanpa jejak dan tanpa paket', function () {
         // keseimbangan di <style> menyebut kedua nama kartu itu. Mencari
         // frasa telanjang membuat uji ini merah oleh prosa kodenya sendiri.
         ->not->toContain('<h2 class="dsb-kartu-judul">Paket yang cocok dengan jawabannya</h2>')
-        ->not->toContain('<h2 class="dsb-kartu-judul">Jejak nomor ini</h2>');
+        ->not->toContain('<h2 class="dsb-kartu-judul">Jejak nomor ini</h2>')
+
+        // Kartu paket HILANG, tapi penggantinya muncul: keadaan "sudah
+        // dicocokkan, memang tidak ada" punya bentuknya sendiri sejak
+        // 2 Jan 2027, dan bentuk itu wajib ikut terukur.
+        ->toContain('Belum ada paket yang cocok')
+        ->toContain('Nomornya salah atau tidak aktif');
 
     pfjTulis('fyj-rinci-biasa', $isi, 'fyj-rinci');
 });
@@ -641,4 +866,86 @@ test('tulis pratinjau layar rinci peserta yang belum ditindaklanjuti', function 
         ->not->toContain('Paket yang cocok dengan jawabannya');
 
     pfjTulis('fyj-rinci-sepi', $isi, 'fyj-rinci');
+});
+
+/*
+ | Tangkapan KEDELAPAN: panel "catat panggilan" yang TERBUKA.
+ |
+ | Utang lama yang ikut lunas di sini. Sampai putaran lalu, RENCANA mencatat
+ | "panel catatan yang TERBUKA belum pernah diukur" — membukanya butuh
+ | interaksi, sementara tangkapan pratinjau lahir dari satu GET. Bentuknya
+ | disebut "sederhana (textarea + dua tombol)", dan itu DUGAAN, bukan ukuran.
+ |
+ | Panel yang baru lebih jauh dari sederhana: pemilih enam pilihan, medan
+ | tanggal yang muncul hanya saat syaratnya aktif, satu textarea, dua pita
+ | keterangan, dan dua tombol — di dalam lajur kanan yang sempit, di kartu
+ | yang tinggi aslinya menentukan keseimbangan kedua tumpukan. Justru karena
+ | ia tumbuh di TEMPAT, akibatnya pada halaman yang harus diukur, bukan
+ | panelnya sendiri.
+ |
+ | Hasilnya disetel 'minta_dihubungi_lagi' supaya medan tanggalnya IKUT
+ | tergambar: itu cabang terpanjang panel ini, dan satu-satunya yang membawa
+ | bintang wajib kedua.
+ */
+test('tulis pratinjau panel catat panggilan yang terbuka', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    Http::clearResolvedInstances();
+    app()->forgetInstance(Illuminate\Http\Client\Factory::class);
+    cache()->flush();
+
+    $baris = pfjPeserta(array_merge(pfjRinciTambahan(), [
+        'rute' => ['Malang & Batu', 'Banyuwangi', 'Lombok & Rinjani', 'Sumba', 'Labuan Bajo & Komodo'],
+        'jawaban_rinci' => [
+            ['nomor' => 1, 'pertanyaan' => 'Liburan idealmu itu seperti apa?', 'jawaban' => 'Pantai dan pulau eksotis', 'tipe' => 'E', 'tipe_nama' => 'Si Penjelajah'],
+            ['nomor' => 2, 'pertanyaan' => 'Biasanya kamu pergi bareng siapa?', 'jawaban' => 'Keluarga', 'tipe' => 'K', 'tipe_nama' => 'Si Penjaga Kenangan'],
+            ['nomor' => 3, 'pertanyaan' => 'Apa yang bikin sebuah trip berkesan?', 'jawaban' => 'Pemandangan dan petualangannya', 'tipe' => 'E', 'tipe_nama' => 'Si Penjelajah'],
+            ['nomor' => 4, 'pertanyaan' => 'Kalau ada waktu luang di tengah trip, kamu pilih?', 'jawaban' => 'Mencoba makanan khas yang belum pernah dicoba', 'tipe' => 'T', 'tipe_nama' => 'Si Kapten Tim'],
+            ['nomor' => 5, 'pertanyaan' => 'Satu hal yang wajib ada di trip?', 'jawaban' => 'Foto yang bagus', 'tipe' => 'E', 'tipe_nama' => 'Si Penjelajah'],
+        ],
+    ]));
+
+    Http::fake(['*' => Http::response(['data' => $baris])]);
+
+    $halaman = $this->actingAs(pfjAdmin())
+        ->get('/admin/orcha/find-your-journey/ORCHA-7KQ4MP')->assertOk()->getContent();
+
+    /*
+     | Keadaannya dititipkan ke test(), BUKAN lewat ->call() lalu ->set().
+     |
+     | Keduanya menghasilkan markah yang sama, tapi hanya penggambaran PERTAMA
+     | yang menuliskan `wire:snapshot` di akarnya — sesudah ->call(), akarnya
+     | cuma `wire:id`. Dan akar tanpa cuplikan bukan sekadar kurang rapi:
+     | Livewire melempar saat menemukannya di halaman hidup, dan alat ukurnya
+     | menandai seluruh tangkapannya TIDAK SAH. Diukur tanpa memperhatikan
+     | tanda itu, angka nolnya berarti "tidak ada apa-apa untuk diukur".
+     |
+     | Yang dititipkan hanya properti biasa — `voucher` tetap lewat mount.
+     */
+    $muatan = Livewire::actingAs(pfjAdmin())
+        ->test(\App\Livewire\Pages\Admin\Orcha\FindYourJourney\OrchaFyjDetail::class, [
+            'voucher' => 'ORCHA-7KQ4MP',
+            'tlBuka' => true,
+            'tlHasil' => 'minta_dihubungi_lagi',
+            'tlTanggal' => now()->addWeek()->toDateString(),
+        ])
+        ->html();
+
+    $isi = pfjGantiKomponen($halaman, $muatan, 'fyj-lanjut-kartu');
+
+    expect($isi)->toContain('Hasil teleponnya')
+        ->toContain('Simpan panggilan')
+        ->toContain('Nomornya salah atau tidak aktif')
+        // Riwayatnya TETAP tergambar di bawah panelnya: panel yang menutupi
+        // riwayat memaksa orang menutupnya dulu untuk membaca panggilan
+        // sebelumnya, lalu mengetik dari ingatan.
+        ->toContain('Riwayat panggilan (3)')
+        // Dan tombol "Catat panggilan" HILANG selama panelnya terbuka: dua
+        // pintu ke panel yang sama membuat yang kedua terbaca sebagai panel
+        // kedua yang gagal terbuka.
+        ->not->toContain('>Catat panggilan<');
+
+    pfjTulis('fyj-tl-borang', $isi, 'fyj-rinci');
 });

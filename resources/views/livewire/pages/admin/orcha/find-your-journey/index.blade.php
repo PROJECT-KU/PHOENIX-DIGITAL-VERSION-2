@@ -87,9 +87,28 @@ Peserta Find Your Journey || lemon
                             <span class="pt-grup-judul">Cara melihat daftar</span>
                             <span class="pt-grup-ket">Menghitung seluruh peserta, bukan halaman ini</span>
                         </div>
-                        <div class="pt-kartu-deret" style="--n: 5">
+                        <div class="pt-kartu-deret" style="--n: 6">
                             @foreach ([
                                 ['semua', 'Semua peserta', $meta['total_peserta'] ?? null, 'bi-people-fill', '#7c3aed'],
+
+                                /*
+                                 | Satu-satunya tab yang menjawab "apa pekerjaan
+                                 | HARI INI".
+                                 |
+                                 | Lima lainnya menjawab "irisan mana" — berguna
+                                 | sesudah pameran, dan tidak berubah dari hari ke
+                                 | hari. Tanpa tab ini, janji "telepon saya lagi
+                                 | tanggal 10" tersimpan rapi di riwayat panggilan
+                                 | dan tidak pernah muncul lagi di depan siapa pun
+                                 | pada tanggal 10 — prospek yang terang-terangan
+                                 | minta dihubungi justru yang paling mudah hilang.
+                                 |
+                                 | Yang TERLEWAT ikut terhitung, bukan cuma yang
+                                 | jatuh tempo hari ini: janji kemarin yang
+                                 | terlewat tidak menjadi tidak perlu ditelepon,
+                                 | ia menjadi terlambat.
+                                 */
+                                ['janji', 'Dijanjikan ditelepon lagi', $meta['perlu_dihubungi_lagi'] ?? null, 'bi-calendar-check', '#d97706'],
                                 // Yang paling sering dituju sesudah pameran, dan
                                 // sampai 1 Jan 2027 tidak bisa ditanyakan sama sekali.
                                 ['belum', 'Belum dihubungi', $meta['belum_dihubungi'] ?? null, 'bi-telephone-outbound', '#b45309'],
@@ -516,6 +535,35 @@ Peserta Find Your Journey || lemon
                                                 <span class="fyj-sel-kosong">belum ditelepon siapa pun</span>
                                             @endif
 
+                                            {{-- HASIL teleponnya, dan bukan hiasan:
+                                                 orang yang sudah bilang tidak berminat
+                                                 terbaca persis sama dengan yang tertarik
+                                                 selama yang tercatat cuma "dihubungi" —
+                                                 lalu ia ditelepon lagi oleh staf
+                                                 berikutnya, dan panggilan kedua itu
+                                                 merugikan dua-duanya. --}}
+                                            @if ($baris['hasil_label'] ?? null)
+                                                @php
+                                                    $warnaHasil = match ($baris['hasil'] ?? null) {
+                                                        'diangkat' => 'is-biru',
+                                                        'minta_dihubungi_lagi' => 'is-kuning',
+                                                        'nomor_salah', 'tidak_berminat' => 'is-merah',
+                                                        'jadi_pesanan' => 'is-hijau',
+                                                        default => 'is-abu',
+                                                    };
+                                                @endphp
+                                                <span class="dsb-lencana {{ $warnaHasil }} fyj-hasil-lencana">
+                                                    {{ $baris['hasil_label'] }}
+                                                </span>
+                                            @endif
+
+                                            @if ($baris['hubungi_lagi_pada'] ?? null)
+                                                <span class="fyj-catatan">
+                                                    <i class="bi bi-calendar-check"></i>Telepon lagi
+                                                    {{ \Carbon\Carbon::parse($baris['hubungi_lagi_pada'])->locale('id')->translatedFormat('d M Y') }}
+                                                </span>
+                                            @endif
+
                                             @if ($baris['catatan'] ?? null)
                                                 <span class="fyj-catatan" title="{{ $baris['catatan'] }}">
                                                     <i class="bi bi-sticky"></i>{{ \Illuminate\Support\Str::limit($baris['catatan'], 60) }}
@@ -774,6 +822,15 @@ Peserta Find Your Journey || lemon
         /* Catatan di dalam sel: dipotong, dan judulnya memuat lengkapnya.
            Catatan panjang yang digambar utuh menaikkan tinggi seluruh baris
            demi tulisan yang dibaca sekali setahun. */
+        /* Lencana hasil telepon di sel tindak lanjut. Blok sendiri, bukan
+           sebaris dengan lencana "Dihubungi": kolomnya kebagian ±104px di 1280,
+           dan dua lencana berdampingan di situ mendorong yang kedua keluar
+           tanpa pernah terbaca. */
+        .fyj-daftar .fyj-hasil-lencana {
+            display: inline-flex; margin-top: 4px;
+            white-space: normal; text-align: left; max-width: 100%;
+        }
+
         .fyj-daftar .fyj-catatan {
             display: flex; align-items: flex-start; gap: 5px; margin-top: 6px;
             font-size: .76rem; color: #64748b; line-height: 1.35;

@@ -9406,6 +9406,179 @@ tumpukan kedua. Ditukar balik → merah, dengan pesan yang menyebut lubangnya.
 Ukur: `fyj-rinci-biasa` di 390/768/1280/1440, `fyj-rinci` dan `fyj-rinci-sepi`
 di 1280 — ketujuh angka **0 / BERSIH**; PNG 1280 dibuka dan dilihat.
 
+## Find Your Journey: sembilan yang kurang di layar rinci (2 Jan 2027)
+
+Pemilik proyek bertanya "apa yang kurang dari find my journey pada halaman
+detail?", lalu "kerjakan semua". Sembilan temuan, masing-masing dibuktikan di
+kode yang berjalan lebih dulu — bukan didugakan — dan semuanya dikerjakan.
+
+### 1. Kartu "Paket yang cocok" tidak bisa diklik sama sekali
+
+Yang paling mahal. Keenam kartu itu **teks murni**: tidak ada tautan, tidak ada
+tombol, tidak ada satu pun `wire:click`. Staf membaca "Open Trip Komodo,
+Rp 2.500.000, berangkat 22 Januari", menekan "Daftarkan jadi pesanan" di kepala
+halaman, lalu mendapati borang dengan kotak paket KOSONG — jadi ia mencari
+paketnya lagi dengan mengetik namanya, sambil teleponnya berdering. Tiap
+pengetikan ulang itu peluang memilih paket yang harganya lain.
+
+Dan borangnya **SUDAH** menerima `paket_id` (numerik) serta `keberangkatan_id`
+sejak jalur Daftar Tunggu dibangun — `OrchaDaftarkanRombongan:452`. Yang kurang
+cuma titipannya, plus `id` di muatan `PaketUntukProspek` yang selama ini hanya
+mengirim `uuid`. Setengah pekerjaan yang "perlu dibangun" ternyata sudah ada
+dan cuma belum tersambung, lagi.
+
+Dicocokkan ULANG sebelum dititipkan, bukan dipercaya dari tekanan tombol:
+muatan Livewire bisa dikirim tanpa pernah melewati layar mana pun. Tidak
+digagalkan kalau tidak cocok — borangnya tetap terbuka dengan nama dan nomor —
+karena paketnya bisa saja baru ditarik dari tayangan sedetik sebelum tombolnya
+ditekan. Tanggal yang PENUH tidak ikut: borang yang terbuka dengan tanggal
+penuh memajang pilihan yang akan ditolak sesudah seluruh borang diisi.
+
+### 2. Nilai dan tenggat voucher tidak pernah disebut — soal UANG
+
+Lencananya cuma "Vouchernya masih bisa dipakai": tanpa berapa rupiah dan tanpa
+sampai kapan. Keduanya sudah dihitung Orcha (`VoucherFyj::potongan()`,
+`kedaluwarsa()`, 90 hari dari `diisi_pada`) dan sudah dikirim ke dua tempat
+lain — daftar peserta dan pemeriksa voucher di borang. Cuma `tampil()` yang
+tidak mengirimkannya.
+
+Akibatnya: staf menjanjikan "ada potongan untuk Bapak" padahal nominalnya belum
+ditetapkan pemilik (masih Rp 0, dan nol di sini berarti BELUM DISETEL, bukan
+nol rupiah), dan tidak bisa menyebut tenggat kepada orang yang vouchernya
+tinggal tiga hari. Sekarang: lencana nominal, lencana tenggat yang MERAH di
+tujuh hari terakhir, dan kalimat "Nominal potongannya belum disetel" yang
+membedakan nol-belum-disetel dari nol rupiah.
+
+### 3 & 4. Satu kotak catatan jadi RIWAYAT, plus hasil telepon
+
+`catatan` satu kolom, `dihubungi_pada` satu kolom. Panggilan kedua menimpa
+yang pertama: yang mengetik "tidak diangkat, coba sore" lalu sorenya mengetik
+"diangkat, minta ditelepon minggu depan" sudah menghapus bukti bahwa panggilan
+pertama pernah ada. Tidak ada cara menjawab "sudah ditelepon berapa kali".
+
+Dan "sudah dihubungi" tidak memberi tahu apa pun tentang HASILNYA — yang
+menolak terbaca persis sama dengan yang tertarik, lalu ditelepon lagi.
+
+Migrasi `2027_01_02_090000_riwayat_tindak_lanjut_fyj`: tabel
+`tbl_fyj_tindak_lanjut` + kolom cermin `hasil` dan `hubungi_lagi_pada`. Kolom
+lama TIDAK dipensiunkan dan tetap diisi — daftar peserta, `scopeBelumDihubungi`
+dan saringan "belum dihubungi" membacanya, dan menggantinya dengan subkueri
+berarti mengubah layar yang putaran ini tidak ukur.
+
+Tiga keputusan yang masing-masing punya sebab:
+
+- `dihubungi_pada` hanya diisi kalau MASIH KOSONG. Ia menjawab "kapan pertama
+  kali dihubungi", dan menimpanya tiap panggilan menghapus jawaban itu —
+  persis cacat yang fitur ini dibuat untuk menghentikan.
+- Daftar hasil TERTUTUP (`HasilTelepon`), bukan teks bebas. Yang dipakai
+  menyaring harus bisa dibandingkan; "tidak berminat"/"ga minat"/"tidak
+  tertarik" adalah tiga baris untuk satu keadaan, dan saringannya akan
+  melewatkan dua dari tiganya tanpa satu pun galat.
+- Hasil yang menutup urusan MEMBUANG tanggal hubungi-lagi. Tanggal menelepon
+  ulang pada orang yang sudah menolak memanggilnya kembali ke daftar telepon —
+  tepat yang dihindari dengan mencatat hasilnya. Diabaikan, bukan ditolak:
+  admin yang terlanjur mengetiknya tidak perlu menghapusnya dulu.
+
+Akibatnya di DAFTAR ikut dipasang, karena mencatat hasil tidak menolong siapa
+pun kalau daftarnya tetap menampilkan semua orang dengan bentuk yang sama:
+tab keenam **"Dijanjikan ditelepon lagi"** (yang TERLEWAT ikut — janji kemarin
+yang terlewat tidak menjadi tidak perlu ditelepon, ia menjadi terlambat) dan
+lencana hasil di tiap baris.
+
+### 5. Jalan buntu saat tanggalnya belum dibuka
+
+Kartunya menyebut "tanggal berangkatnya belum dibuka" dengan jujur lalu
+BERHENTI — prospek yang destinasinya belum punya keberangkatan hilang begitu
+saja, padahal ia justru yang paling pantas dikabari saat tanggalnya dibuka.
+Sekarang: tombol "Masukkan ke daftar tunggu" (jalur `/daftar-tunggu` yang sudah
+ada), muncul HANYA kalau tidak ada kursi — mendaftar langsung lebih baik
+daripada mengantre untuk kursi yang tersedia. Ditolak lebih dulu kalau nomornya
+kosong, dengan kalimat yang menyebut sebabnya: daftar tunggu tanpa nomor adalah
+janji yang tidak akan pernah ditepati.
+
+Dan keadaan "tidak ada paket sama sekali" tidak lagi menghilangkan kartunya:
+hilangnya menyesatkan dua arah — "belum dicocokkan" tidak bisa dibedakan dari
+"sudah dicocokkan, memang tidak ada".
+
+### 6–9. WhatsApp berpesan, salin, cetak, pil rute kembar
+
+- Tombol WhatsApp membuka percakapan KOSONG, padahal layar ini tahu nama, kode
+  voucher, destinasi impian, dan nominal potongannya. Sekarang `?text=` berisi
+  pesan pembuka — yang TIDAK menyebut potongan selama nominalnya belum disetel,
+  dan tidak menyebut voucher yang sudah hangus.
+- Kode voucher dan nomor bisa disalin satu ketuk, dengan jalan mundur
+  `execCommand`: halaman admin dibuka juga lewat alamat LAN (http), dan di
+  konteks tak aman `navigator.clipboard` TIDAK ADA.
+- Lembar cetak (`@media print`) yang membuang bilah samping, semua tombol, dan
+  panel ketik; deret kartu paket jadi daftar menurun — tiga kartu 78% di jalur
+  geser mendatar tercetak di luar halaman.
+- Nit pil rute kembar ditutup. Yang dibuang hanya pengulangan BERURUTAN: rute
+  yang sungguh kembali ke kota yang sama di tengah perjalanan tetap utuh.
+
+### Yang ketahuan dari POTRET, bukan dari angka
+
+Ketujuh angka melaporkan **0 / BERSIH** untuk semuanya. Tiga cacat nyata tetap
+lolos dari mereka, dan ketiganya ketemu dengan membuka PNG-nya:
+
+1. **Riwayat panggilan pecah jadi pita selebar tiga kata.** Lencana "Minta
+   dihubungi lagi" 175px berdampingan dengan catatannya di kartu selebar
+   310px menyisakan 135px — satu kalimat jadi sebelas baris. Kartu ini SELALU
+   di lajur sempit (5 dari 12 petak), jadi tidak ada lebar di mana bentuk
+   berdampingan itu muat. Lencananya naik ke barisnya sendiri.
+2. **Empat tombol berwarna penuh di satu layar.** Tiap kartu paket memakai
+   `.is-utama`, plus satu di kepala halaman — deretnya bisa enam kartu, jadi
+   tujuh tombol ungu. "Satu tindakan utama per layar" bukan selera: tujuh
+   tombol ungu membuat ketujuhnya berhenti berarti. Diturunkan ke `.is-lembut`
+   — BUKAN `.is-pilih`, yang menambahkan centang lewat `::after` dan artinya
+   "sedang TERPILIH".
+3. **Kotak pilih dan tanggal tergambar KOSONG dari server.** Livewire tidak
+   menuliskan `selected` maupun `value` dari propertinya saat menggambar di
+   server. Gejalanya menipu: medan tanggal MUNCUL (server tahu hasilnya)
+   sementara kotak pilihnya "Pilih hasilnya…" — yang terbaca "borang ini
+   rusak".
+
+### Jebakan alat uji yang menggigit LAGI di putaran ini
+
+- **`Http::fake()` yang dipanggil dua kali MENUMPUK, yang pertama menang.**
+  Uji yang memanggil pembantu layar dua kali dengan muatan berbeda diam-diam
+  menerima muatan PERTAMA pada pemanggilan kedua, dan merahnya menunjuk blade
+  yang sebenarnya benar. Obatnya `Http::clearResolvedInstances()` +
+  `forgetInstance(Factory::class)` di dalam pembantunya.
+- **Komentar yang menyebut kata kunci yang dihitung penjaga.**
+  `SelectCariOrchaTest` menghitung `<option` dengan `substr_count`, dan
+  komentar Blade yang menjelaskan penjaganya ikut terhitung — ujinya merah
+  oleh penjelasannya sendiri. Varian ketiga dari pelajaran yang sama.
+- **`->html()` sesudah `->call()` TIDAK memuat `wire:snapshot`.** Livewire
+  hanya menuliskan cuplikannya pada penggambaran pertama. Kartu yang dipotong
+  dari muatan semacam itu lalu ditempel ke halaman membuat Livewire
+  menghidrasi dari cuplikan LAMA dan membatalkan markah yang baru ditempel —
+  potretnya berbohong sambil melaporkan tujuh angka nol. Keadaan dititipkan ke
+  `Livewire::test($k, [...])` supaya yang diambil penggambaran pertama.
+
+### Tangkapan & ukuran
+
+Tangkapan KEDELAPAN `fyj-tl-borang`: panel "catat panggilan" yang TERBUKA —
+sekaligus melunasi utang lama "panel yang terbuka belum pernah diukur", yang
+selama ini disebut "bentuknya sederhana" berdasarkan DUGAAN. Panel barunya jauh
+dari sederhana: pemilih enam pilihan, medan tanggal bersyarat, textarea, dua
+pita keterangan, dua tombol — di lajur sempit, di kartu yang tingginya
+menentukan keseimbangan kedua tumpukan.
+
+Ketujuh angka **0 / BERSIH**: `fyj-rinci` 390/768/1280/1440, `fyj-tl-borang`
+390/768/1280/1440, `fyj-rinci-biasa` 390/1280, `fyj-rinci-sepi` 1280, `fyj`
+390/768/1280, `fyj-sepi` 1280. PNG 1280 kelimanya dibuka dan dilihat.
+
+### Yang SENGAJA tidak dikerjakan putaran ini
+
+- **Saringan hasil telepon di bilah saringan daftar.** API-nya sudah menerima
+  `hasil=` dan `belum_selesai=1`; layarnya baru memakai `perlu_dihubungi_lagi`
+  lewat tab. Menambah kontrol keenam ke kisi saringan berarti membongkar
+  keseimbangan yang baru diukur putaran lalu.
+- **Tautan ke halaman publik paketnya** dari kartu paket. `uuid` sudah dikirim.
+- **Nominal potongan masih Rp 0** di produksi (`ORCHA_VOUCHER_FYJ_POTONGAN`) —
+  keputusan pemilik, bukan cacat.
+- **Migrasi belum dijalankan di produksi.**
+
 ### Keseimbangan layar rinci: selesai dengan MEMANJANGKAN kartu terakhir
 
 Pemilik proyek melaporkan "space kosong" di layar rinci **empat kali**, tiap
