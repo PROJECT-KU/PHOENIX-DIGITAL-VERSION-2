@@ -104,7 +104,7 @@
                             ? \Carbon\Carbon::parse($waktu)->locale('id')->translatedFormat('l, d F Y · H:i').' WIB'
                             : 'pada waktu yang tidak tercatat' }}
                     </span>
-                    <span class="d-block fyj-lencana-kepala">
+                    <span class="fyj-lencana-kepala">
                         {{-- Kode voucher diberi wadahnya sendiri. Telanjang di
                              antara lencana berwarna, ia terbaca seperti lencana
                              yang lupa diberi warna — padahal ia bukan status,
@@ -1345,6 +1345,36 @@
            begitu pil-pilnya tidak lagi berdempetan, tepi atas-bawahnya yang
            tidak lurus mulai terbaca. */
         .fyj-rinci .fyj-lencana-kepala > * { min-height: 26px; }
+
+        /* Di lebar ponsel: lencana boleh PECAH DUA BARIS, dan jarak barisnya
+           kembali 10px.
+
+           Dua hal, satu sebab — di 390px petak lencananya cuma 254px, jadi
+           tiap pil berdiri sendiri di barisnya.
+
+           1. `.dsb-lencana` memakai white-space: nowrap, dan sebagai anak
+              flex ia MENYUSUT sampai selebar petaknya lalu hurufnya
+              terpotong: "Berlaku sampai 29 Mar 2027 · 87 hari lag" —
+              terukur 254px pas, tanpa elipsis, tanpa gulir mendatar, dan
+              tanpa satu pun dari ketujuh angka bergerak. Yang terpotong
+              TANGGAL KEDALUWARSA voucher, yaitu angka yang dibacakan staf
+              lewat telepon.
+           2. Jarak baris 18px dipilih untuk memisahkan dua pil yang
+              BERTUMPUK di dalam baris yang berisi beberapa pil — di situ
+              lengkung kiri-kanannya tidak menolong. Saat tiap baris cuma
+              berisi satu pil, yang terbaca bukan lagi dua baris yang perlu
+              dipisahkan melainkan sebuah daftar menurun, dan 18px x 7
+              menambah 56px kosong ke layar pertama. Delapan pil jadi 334px
+              sebelum satu pun isi halaman terlihat.
+
+           Kode voucher TIDAK ikut boleh pecah: ia dibacakan lewat telepon,
+           dan nomor yang patah di tengah dibacakan salah. */
+        @media (max-width: 575.98px) {
+            .fyj-rinci .fyj-lencana-kepala { gap: 10px 8px; }
+            .fyj-rinci .fyj-lencana-kepala > .dsb-lencana {
+                white-space: normal; text-align: left;
+            }
+        }
         /* Baris tanggal dan baris lencana dipisah lebih lebar daripada 2px
            bawaan: keduanya jenis keterangan yang berbeda — yang satu kalimat,
            yang satu deretan penanda — dan berdempetan keduanya terbaca
@@ -1866,12 +1896,39 @@
            .orcha-kode tetap terbaca sebagai nomor, bukan sebagai tombol
            berwarna — dan yang menandainya bisa ditekan cuma kursornya dan
            ikonnya yang berganti centang sesudah tersalin. */
-        .fyj-rinci .fyj-salin { border: 0; cursor: pointer; font: inherit; }
+        /* Tombol salin TIDAK mewarisi hurufnya sama sekali.
+
+           Bentuk lamanya `font: inherit`, dimaksudkan untuk "membuang huruf
+           bawaan tombol". Shorthand itu menulis ulang EMPAT hal sekaligus,
+           dan ketiganya yang tidak dimaksudkan semuanya terukur salah:
+
+             font-size   -> menimpa `.fyj-kode { font-size: .8rem }` yang
+                            tertulis di atasnya (kekhususan sama, yang
+                            belakangan menang). Kodenya tergambar 14,4px di
+                            antara lencana 10,88px, dan pilnya 28,3px di
+                            antara pil-pil 26px — satu pil yang menjulang
+                            2px di tengah barisnya.
+             font-family -> menimpa monospace punya `.orcha-kode`. Kode yang
+                            dibacakan lewat telepon justru yang paling butuh
+                            monospace: di sana 0 dan O, 1 dan l harus beda.
+             font-weight -> menimpa 700 punya `.orcha-kode`. Satu-satunya
+                            pil tidak tebal di barisan pil tebal.
+
+           Tidak ada yang perlu diwarisi: `.orcha-kode` sudah menentukan
+           keluarga dan ketebalan, `.fyj-kode` sudah menentukan ukuran, dan
+           gaya pembuat peramban kalah dari keduanya tanpa dibantu. Yang
+           benar-benar perlu dibuang dari tombolnya cuma garis tepinya. */
+        .fyj-rinci .fyj-salin { border: 0; cursor: pointer; }
         .fyj-rinci .fyj-salin:hover { filter: brightness(.97); }
         .fyj-rinci .fyj-salin-teks {
             display: inline-flex; align-items: center; gap: 7px;
             padding: 0; border: 0; background: none; cursor: pointer;
-            font: inherit; color: inherit; text-align: inherit;
+            /* font-size IKUT diwarisi di sini — beda dengan .fyj-salin di
+               atas. Tombol ini memang harus segelap dan sebesar teks di
+               sekitarnya (nomor WhatsApp di dalam daftar data), jadi yang
+               dilarang cuma shorthand-nya, bukan pewarisannya. */
+            font-family: inherit; font-size: inherit; font-weight: inherit;
+            line-height: inherit; color: inherit; text-align: inherit;
         }
         .fyj-rinci .fyj-salin-teks > i.bi { font-size: .82rem; color: var(--dsb-redup); }
         .fyj-rinci .fyj-salin-teks:hover > i.bi { color: #0284c7; }

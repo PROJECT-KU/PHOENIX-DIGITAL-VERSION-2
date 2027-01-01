@@ -790,6 +790,102 @@ test('tombol tindak lanjut tersusun kisi, tidak meninggalkan separuh baris koson
     expect($isi)->toContain('grid-template-columns: minmax(0, 1fr) auto');
 });
 
+test('baris lencana kepala benar-benar memakai flex, bukan d-block Bootstrap', function () {
+    /*
+     | Dipotret pemilik proyek: "masih kurang rapi". Sebabnya bukan jaraknya
+     | melainkan bahwa aturan tata letaknya TIDAK PERNAH JALAN.
+     |
+     | Wadahnya ditulis <span class="d-block fyj-lencana-kepala">, dan
+     | Bootstrap menulis .d-block { display: block !important }. Tanda seru
+     | itu mengalahkan display: flex milik .fyj-lencana-kepala, jadi seluruh
+     | blok aturannya — termasuk gap 18px/10px yang komentarnya menjelaskan
+     | panjang lebar — mati tanpa bersuara. Terukur sebelum diperbaiki:
+     | display=block, jarak antar pil 4px (itu spasi teks, bukan gap), dan
+     | jarak antar baris 0.
+     |
+     | Penjaganya memeriksa KELAS di markup, bukan display: display cuma
+     | bisa dijawab peramban, sedangkan yang merusaknya satu kata di kelas.
+     */
+    $dom = new DOMDocument;
+    @$dom->loadHTML('<?xml encoding="utf-8" ?>'.rlLayar()->html());
+    $x = new DOMXPath($dom);
+
+    $baris = $x->query('//span[contains(concat(" ", normalize-space(@class), " "), " fyj-lencana-kepala ")]');
+    expect($baris->length)->toBe(1);
+
+    $kelas = ' '.preg_replace('/\s+/', ' ', trim($baris->item(0)->getAttribute('class'))).' ';
+    // TANPA argumen kedua. `toContain` variadik: argumen kedua dibaca
+    // sebagai jarum KEDUA, bukan pesan — dan `not` atas dua jarum lolos
+    // begitu salah satunya tidak ada, jadi penjaganya hijau selamanya.
+    // Terbukti putaran ini: mutasi d-block sempat LOLOS.
+    expect($kelas)->not->toContain(' d-block ');
+
+    // Jarak barisnya baru berarti kalau wadahnya memang flex.
+    $isi = rlLayar()->html();
+    expect($isi)->toContain('.fyj-rinci .fyj-lencana-kepala { display: flex;');
+});
+
+test('tombol salin kode tidak menimpa hurufnya sendiri', function () {
+    /*
+     | Pil kode voucher tergambar 28,3px di antara pil-pil 26px dan
+     | menjulang 2px di tengah barisnya — bagian kedua dari "kurang rapi".
+     |
+     | Sebabnya satu shorthand. `font: inherit` menulis ulang EMPAT hal,
+     | dan ketiga yang tidak dimaksudkan semuanya terukur salah:
+     |   font-size   -> 14,4px, menimpa .fyj-kode (.8rem = 12,8px)
+     |   font-family -> huruf badan, menimpa monospace punya .orcha-kode
+     |   font-weight -> 400, menimpa 700 punya .orcha-kode
+     |
+     | Monospace bukan selera di sini: kode ini DIBACAKAN lewat telepon,
+     | dan di huruf badan 0 dan O sulit dibedakan.
+     */
+    $isi = rlLayar()->html();
+
+    // Yang diperiksa BLOK aturannya, bukan seluruh halaman: `font: inherit`
+    // sah dan dipakai di tempat lain (lembar gaya bersama, dan tombol salin
+    // nomor yang memang harus sebesar teks di sekitarnya). Larangan
+    // sehalaman akan merah karena aturan orang lain — dan sempat begitu
+    // dalam putaran ini.
+    preg_match('/\.fyj-rinci \.fyj-salin \{(.*?)\}/s', $isi, $blok);
+
+    expect($blok)->not->toBeEmpty();
+
+    // Tidak ada satu pun pewarisan huruf di blok ini — tanpa argumen kedua,
+    // lihat catatan di penjaga d-block. .orcha-kode sudah menentukan
+    // keluarga dan ketebalan, .fyj-kode sudah menentukan ukuran.
+    expect($blok[1])->not->toContain('font: inherit;');
+    expect($blok[1])->not->toContain('font-size: inherit;');
+    expect($blok[1])->not->toContain('font-family: inherit;');
+    expect($blok[1])->not->toContain('font-weight: inherit;');
+
+    // Tombol salin NOMOR sebaliknya memang harus sebesar teks di sekitarnya,
+    // jadi di sana pewarisannya disebut satu per satu — bukan lewat
+    // shorthand yang ikut membawa tiga hal lain.
+    preg_match('/\.fyj-rinci \.fyj-salin-teks \{(.*?)\}/s', $isi, $teks);
+    expect($teks)->not->toBeEmpty();
+    expect($teks[1])->toContain('font-size: inherit;');
+    expect($teks[1])->not->toContain('font: inherit;');
+});
+
+test('lencana panjang boleh pecah dua baris di lebar ponsel', function () {
+    /*
+     | Cacat yang sebelumnya cuma tercatat di RENCANA, dan ikut ditutup di
+     | sini karena aturannya berada di blok yang sama: .dsb-lencana memakai
+     | white-space: nowrap, dan sebagai anak flex ia MENYUSUT sampai selebar
+     | petaknya lalu hurufnya terpotong — "Berlaku sampai 29 Mar 2027 · 87
+     | hari lag" di 390px. Yang terpotong tanggal kedaluwarsa voucher, yaitu
+     | angka yang dibacakan staf lewat telepon.
+     |
+     | Kode vouchernya SENGAJA tidak ikut: nomor yang patah di tengah
+     | dibacakan salah. Karena itu pemilihnya menyebut .dsb-lencana, bukan
+     | semua anak.
+     */
+    $isi = rlLayar()->html();
+
+    expect($isi)->toContain('.fyj-rinci .fyj-lencana-kepala > .dsb-lencana {')
+        ->and($isi)->toContain('white-space: normal;');
+});
+
 test('pil rute tidak kembar saat singgahan terakhir = wilayah tujuan', function () {
     /*
      | Nit lama yang akhirnya ditutup. Dua pil kembar bersebelahan terbaca

@@ -9835,3 +9835,94 @@ sekaligus, dan kebetulan juga menyatakan mana yang dimaksudkan.
   `fyj-tl-borang` di 390 dan 1280, keempat susunan anak.
 - Ketujuh angka **0 / BERSIH**: `fyj-rinci` 390/1280, `fyj-rinci-sepi` 1280,
   `fyj-tl-borang` 390/1280.
+
+## Find Your Journey: baris lencana kepala — aturannya TIDAK PERNAH JALAN (2 Jan 2027)
+
+Dipotret pemilik proyek: **"masih kurang rapi"** — baris lencana di kepala
+layar rinci. Sebabnya bukan jaraknya yang kurang pas, melainkan bahwa seluruh
+blok aturannya mati.
+
+```
+[SEDANG] find-your-journey/detail.blade.php — .fyj-lencana-kepala tergambar
+         display:block, bukan flex
+  Munculkan: scratchpad/probe-lencana.js pada fyj-rinci di 1440
+  Terjadi:   display=block. Wadahnya ditulis
+             <span class="d-block fyj-lencana-kepala">, dan Bootstrap
+             menulis .d-block { display: block !important } — tanda seru itu
+             mengalahkan display:flex. Akibatnya: gap 18px/10px inert (jarak
+             antar pil yang terukur 4px itu SPASI TEKS, jarak antar baris 0),
+             align-items:center inert, dan pil-pilnya diratakan garis dasar
+             inline sehingga tingginya tidak sama.
+  Seharusnya: flex, gap 18/10, semua pil setinggi 26px dan setara
+  Rugi:      tampilan
+```
+
+Yang membuatnya bertahan lama: **komentar di atas aturannya panjang dan
+meyakinkan** — ada perhitungan mengapa jarak barisnya 18px dan bukan 14px,
+"sudah dinaikkan dua kali", "terbaca rapat oleh pemilik proyek". Semua itu
+ditulis untuk aturan yang tidak pernah berlaku satu piksel pun. Komentar yang
+rapi membuat orang berikutnya membaca niatnya, bukan hasilnya.
+
+### Cacat kedua di baris yang sama: satu shorthand, tiga akibat
+
+```
+[SEDANG] find-your-journey/detail.blade.php — pil kode voucher 28,3px di
+         antara pil-pil 26px, dan bukan monospace
+  Munculkan: scratchpad/probe-salin.js pada fyj-rinci di 1440
+  Terjadi:   .fyj-salin memakai `font: inherit`. Shorthand itu menulis ulang
+             EMPAT hal sekaligus:
+               font-size   -> 14,4px, menimpa .fyj-kode (.8rem = 12,8px)
+               font-family -> huruf badan, menimpa monospace .orcha-kode
+               font-weight -> 400, menimpa 700 .orcha-kode
+  Seharusnya: tidak ada pewarisan huruf sama sekali di situ — .orcha-kode
+             sudah menentukan keluarga & ketebalan, .fyj-kode ukurannya,
+             dan gaya pembuat peramban kalah dari keduanya tanpa dibantu
+  Rugi:      tampilan, dan SATU lagi: monospace bukan selera di sini —
+             kode ini dibacakan lewat telepon, dan di huruf badan 0 dan O
+             sulit dibedakan
+```
+
+Sesudah keduanya dibetulkan, terukur di 1440: delapan pil **semuanya 26,0px**,
+satu garis y per baris, jarak kolom 10px, jarak baris 18px. Sisa kanan baris 1
+157px dan baris 2 151px — selisih 6px, jadi tepi kanannya tidak lagi bergerigi.
+
+### Ikut tertutup: dua cacat yang sebelumnya cuma dicatat
+
+Cacat `[RINGAN] lencana panjang terpotong di 390px` dari catatan sebelumnya
+**selesai di sini**, dan sekaligus satu yang belum sempat dicatat:
+
+- `.dsb-lencana` memakai `white-space: nowrap`, dan sebagai anak flex ia
+  MENYUSUT sampai selebar petaknya lalu hurufnya terpotong — "Berlaku sampai
+  29 Mar 2027 · 87 hari lag" di 390px. Sekarang `white-space: normal` untuk
+  lencana (bukan untuk kode vouchernya: nomor yang patah di tengah dibacakan
+  salah) di bawah 576px. Terukur: **terpotong=0**, dua lencana pecah dua baris.
+- Begitu lencananya tidak lagi memaksa lebar, blok teks kepalanya menyusut ke
+  ukuran yang benar (254 → 224px) dan **nama peserta berhenti terpotong**:
+  "Bu Yanti Kusumawardani" sekarang membungkus dua baris. Kepala yang tadinya
+  menggulir diam-diam (scrollWidth 383 lawan clientWidth 313) sekarang tidak.
+
+Jarak barisnya juga turun ke 10px di bawah 576px. Alasan 18px tertulis untuk
+dua pil yang BERTUMPUK di dalam baris berisi beberapa pil; saat tiap baris
+cuma berisi satu pil, yang terbaca sebuah daftar menurun, dan 18px x 7
+menambah 56px kosong ke layar pertama. Delapan pil: 334px → 300px.
+
+### Satu penjaga HAMPA yang ketahuan karena mutasinya lolos
+
+Penjaga d-block pertama ditulis
+`expect($kelas)->not->toContain(' d-block ', 'pesan…')`. Mutasinya **LOLOS**:
+`toContain` variadik, jadi argumen kedua dibaca sebagai jarum KEDUA, dan
+`not` atas dua jarum lolos begitu salah satunya tidak ada — pesannya memang
+tidak pernah ada di dalam kelas. Varian keempat dari pelajaran yang sama di
+repo ini, dan yang pertama dalam bentuk `not`.
+
+Larangan `font: inherit` sehalaman juga merah pada percobaan pertama: bentuk
+itu sah dan dipakai lembar gaya bersama. Penjaganya sekarang memeriksa ISI
+BLOK aturannya lewat regex, bukan seluruh halaman.
+
+### Terbukti
+
+- `OrchaFyjRinciLengkapTest` **43 lulus** (125 penegasan), tiga uji baru.
+- Mutasi: `d-block` dikembalikan → **1 merah**; `font: inherit` dikembalikan
+  → **1 merah**. Keduanya dipulihkan.
+- Ketujuh angka **0 / BERSIH**: `fyj-rinci` 390/768/1280/1440,
+  `fyj-rinci-biasa` 390, `fyj-rinci-sepi` 1280, `fyj-tl-borang` 390.
