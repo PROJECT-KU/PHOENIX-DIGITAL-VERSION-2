@@ -9641,3 +9641,120 @@ Ukur: `fyj-rinci-biasa` di 390/768/1280/1440, `fyj-rinci` di 1280/1440,
 `fyj-rinci-sepi` di 1280 — ketujuh angka **0 / BERSIH**; PNG 1280 ketiganya
 dibuka dan dilihat.
 
+
+## Find Your Journey: bilah perbuatan jadi kartunya sendiri (2 Jan 2027)
+
+Permintaan pemilik proyek sesudah memotret kepala layar rinci: **"di buat card
+sendiri saja seperti pendaftaran trip"**.
+
+Yang dikerjakan: keempat tombol (Daftar peserta · Chat WhatsApp · Cetak lembar
+telepon · Daftarkan jadi pesanan) keluar dari `<header class="dsb-hero">` dan
+masuk ke `<div class="dsb-kartu orcha-bilah fyj-bilah">` tepat di bawahnya.
+
+**Kelasnya BERSAMA, bukan bentuk baru.** `.orcha-bilah` sudah dipakai Detail
+Pendaftaran Trip, Detail Sewa, Pembagian, dan Detail Pesan. Ikut terbawa tanpa
+satu baris pun ditulis ulang: aturan "empat tombol dua-dua, tidak pernah tiga
+lalu satu" yang sudah diukur di Detail Sewa.
+
+Keberatan lama ("separuh kanan kepala jadi menganga kalau tombolnya pindah")
+TIDAK berlaku di layar ini, dan itu terukur: yang mengisi kanan kepala di sini
+deret lencana — voucher, nominal potongan, tenggat, hasil telepon terakhir,
+janji menelepon, tipe, minat — dan deret itu justru SELAMA INI terdesak ke
+lajur sempit oleh tombol-tombolnya.
+
+### Cacat yang ditemukan karena dipindah, dan LOLOS dari ketujuh angka
+
+`[SEDANG] find-your-journey/detail.blade.php — nama tombol meluber keluar
+tombolnya di layar 1280, dan tidak ada satu pun penanda yang menyebutnya`
+
+```
+Munculkan: probe baru (jumlah lebar ANAK tombol vs lebar dalamnya),
+           scratchpad/probe-bilah.js, di 900/1024/1280
+Terjadi:   "Daftarkan jadi pesanan" butuh 217px, tombolnya 206px di 1280
+           bersidebar; "Cetak lembar telepon" butuh 207px. Hurufnya keluar.
+Seharusnya: nama yang tidak muat DIPENDEKKAN, bukan meluber
+Rugi:      tampilan — tapi di tombol yang paling sering ditekan di layar ini
+```
+
+**Dua alat ukur sekaligus buta di sini**, dan itu yang membuatnya bertahan:
+
+1. Ketujuh angka melaporkan **BERSIH** di semua lebar. `.dsb-tombol` memakai
+   `white-space: nowrap`, jadi nama yang kepanjangan TIDAK menaikkan tinggi
+   tombolnya dan TIDAK memunculkan elipsis — tidak ada tumpang tindih, tidak
+   ada gulir mendatar, tidak ada wadah kosong.
+2. **`scrollWidth > clientWidth` juga buta.** Tombolnya `overflow: visible`,
+   dan di situ scrollWidth sama persis dengan clientWidth walaupun hurufnya
+   meluber. Catatan lama di repo ini menyebut probe itu sebagai penangkapnya
+   — untuk kasus ini TIDAK. Yang menangkapnya membandingkan jumlah lebar
+   anak-anak tombol (ikon + jarak + span) dengan lebar dalam tombolnya.
+
+### Tiga pita nama, ambangnya hasil pembagian
+
+Lebar tombol minimum tiap nama, terukur (.86rem/700, isi + padding 36 + garis 2):
+
+| pendek | | sedang | | penuh | |
+|---|---|---|---|---|---|
+| Kembali | 72 | Cetak lembar | 150 | Cetak lembar telepon | 207 |
+| WhatsApp | 80 | Jadikan pesanan | 168 | Daftarkan jadi pesanan | 217 |
+| Cetak | 101 | Daftar peserta | 160 | Chat WhatsApp | 168 |
+| Daftarkan | 125 | | | | |
+
+| pita | bentuk | sebab |
+|---|---|---|
+| `>=60rem` | nama PENUH, empat sebaris | 4x217 + 3x8 + 32 = 926px; 960 memberi sisa 8px/tombol |
+| `48–60rem` | dua nama terpanjang dipendekkan | di 48rem tombolnya 178px: cukup untuk 168, tidak untuk 217 |
+| `38–48rem` | nama PENDEK, masih empat sebaris | tombol 138px cukup untuk "Daftarkan" (125) |
+| `<38rem` | nama PENDEK, dua-dua | berempat di 390px menyisakan 65px/tombol |
+
+Ambang 38rem adalah **override** atas 48rem bersama, dan alasannya terukur:
+dengan 48rem bersama, tablet 768px (bilahnya 683px) menggambar DUA tombol
+selebar 323px untuk kata "Cetak" yang cuma butuh 101 — dua baris perkakas, dan
+222px kosong di dalam satu tombol.
+
+Lebar bilah terukur per lebar layar: 390→315 · 768→683 · 900→811 · 1024→931 ·
+1280→880 (sidebar 300px) · 1440→1040 · 1920→1520.
+
+### Terbukti
+
+- `OrchaFyjRinciLengkapTest` **39 lulus** (104 penegasan), tiga uji baru:
+  letak bilahnya lewat DOM (bukan pencarian teks — `dsb-hero-aksi` tetap ADA
+  di halaman lewat lembar gaya dasbor, jadi penjaga "tidak memuat string"
+  merah selamanya tanpa ada yang salah), keempat tombolnya masih ada, dan
+  tiap nama panjang punya bentuk pendeknya.
+- Mutasi: bilah dikembalikan ke dalam kepala → **1 merah**; satu bentuk
+  pendek dihapus → **1 merah**. Keduanya dipulihkan.
+- Ketujuh angka **0 / BERSIH**: `fyj-rinci` 390/768/1280/1440, `fyj-rinci-biasa`
+  1280, `fyj-rinci-sepi` 1280, `fyj-tl-borang` 1280.
+- Probe luberan **0** di 390/768/900/1024/1280/1440/1920, `sisaKanan=0` di
+  semuanya (bilahnya selalu mengisi kartunya).
+
+### Cacat LAMA yang ikut terukur tapi TIDAK dikerjakan sekarang
+
+`[RINGAN] find-your-journey/detail.blade.php — lencana panjang terpotong di 390px`
+
+```
+Munculkan: scratchpad/probe-kepala.js di 390 — dan MATA pada PNG-nya
+Terjadi:   kepala menggulir diam-diam (scrollWidth 383 vs clientWidth 313).
+           Lencana "Berlaku sampai 29 Mar 2027 · 87 hari lagi" menyusut ke
+           254px lalu hurufnya terpotong: terbaca "87 hari lag".
+           .dsb-hero memakai overflow:hidden, jadi tidak ada gulir mendatar
+           dan ketujuh angka tetap 0.
+Seharusnya: .dsb-lencana di baris kepala boleh white-space: normal di lebar
+           ponsel — sudah jadi kebiasaan repo ini di kolom sempit
+Rugi:      tampilan. TANGGAL kedaluwarsa voucher yang terpotong, jadi bukan
+           hal sepele: itu yang dibacakan lewat telepon.
+```
+
+BUKAN kemunduran dari putaran ini: di `<768px` kepala sudah satu lajur, jadi
+keluarnya tombol tidak mengubah lebar blok teksnya sama sekali.
+
+### Yang SENGAJA tidak dikerjakan
+
+- **Pemilih keadaan di kanan kepala**, seperti Detail Pendaftaran Trip dan
+  Detail Sewa. Layar ini tidak punya keadaan yang bisa diubah dari kepala —
+  hasil telepon diubah lewat panel "Catat panggilan", dan memindahkannya ke
+  kepala memisahkannya dari catatan yang wajib menyertainya.
+- **Bilah tiga tombol** (peserta tanpa nomor WhatsApp) memakai aturan bersama
+  apa adanya: 33% di 768–1399 dan 50% di bawahnya. Terukur tidak meluber,
+  tapi baris terakhirnya satu tombol melebar. Belum cukup sering untuk
+  menambah pita keempat.

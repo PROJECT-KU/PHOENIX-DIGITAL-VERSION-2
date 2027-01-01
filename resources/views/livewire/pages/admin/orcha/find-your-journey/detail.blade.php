@@ -234,11 +234,37 @@
                 </p>
                 </div>
             </div>
+        </header>
 
-            <div class="dsb-hero-aksi">
+        {{-- ================== BILAH PERBUATAN ==================
+
+             Kartunya SENDIRI, di bawah kepala. Permintaan pemilik proyek
+             sesudah memotret kepalanya: "di buat card sendiri saja seperti
+             pendaftaran trip".
+
+             Kelasnya BERSAMA (.orcha-bilah), bukan bentuk yang dikarang di
+             berkas ini: Detail Pendaftaran Trip, Detail Sewa, Pembagian, dan
+             Detail Pesan sudah memakainya. Empat layar yang menggambar kotak
+             yang sama dengan empat salinan CSS pasti berbeda rupa pada hari
+             salah satunya disentuh — dan aturan "empat tombol: dua-dua,
+             tidak pernah tiga lalu satu" yang sudah diukur di Detail Sewa
+             berlaku di sini tanpa satu baris pun ditulis ulang.
+
+             Bentuknya BILAH, bukan kartu berjudul: padding rendah, tanpa
+             kepala, isinya perbuatan saja. Kartu berjudul memberi sederet
+             tombol bobot yang sama dengan kartu yang berisi angka.
+
+             Keberatan yang dulu dipakai untuk menaruhnya di kepala —
+             "separuh kanan kepala jadi menganga" — tidak berlaku di layar
+             ini: yang mengisi sisi kanan kepala di sini deret lencana
+             (voucher, nominal, tenggat, hasil telepon terakhir, janji
+             menelepon, tipe), dan deret itu justru SELAMA INI terdesak ke
+             lajur sempit oleh tombol-tombol ini. --}}
+        <div class="dsb-kartu orcha-bilah fyj-bilah">
+            <div class="orcha-bilah-isi">
                 <a href="{{ route('admin.orcha.find-your-journey') }}" wire:navigate
                     class="dsb-tombol is-lembut" style="--ikon: #64748b">
-                    <i class="bi bi-arrow-left"></i><span>Daftar peserta</span>
+                    <i class="bi bi-arrow-left"></i><span class="fyj-kata-lebar">Daftar peserta</span><span class="fyj-kata-sempit">Kembali</span>
                 </a>
 
                 {{-- Tautan WhatsApp, bukan nomor yang harus disalin sendiri.
@@ -260,7 +286,7 @@
                     <a href="{{ $waPesan }}" target="_blank" rel="noopener"
                         class="dsb-tombol is-lembut" style="--ikon: #16a34a"
                         title="Buka WhatsApp ke {{ $peserta['nama'] }} dengan pesan pembuka yang sudah tertulis">
-                        <i class="bi bi-whatsapp"></i><span>Chat WhatsApp</span>
+                        <i class="bi bi-whatsapp"></i><span class="fyj-kata-lebar">Chat WhatsApp</span><span class="fyj-kata-sempit">WhatsApp</span>
                     </a>
                 @endif
 
@@ -274,7 +300,7 @@
                 <button type="button" class="dsb-tombol is-lembut fyj-cetak" style="--ikon: #475569"
                     x-on:click="window.print()"
                     title="Cetak lembar telepon: jawaban kuis, destinasi, dan paket yang cocok">
-                    <i class="bi bi-printer"></i><span class="d-none d-md-inline">Cetak lembar telepon</span><span class="d-md-none">Cetak</span>
+                    <i class="bi bi-printer"></i><span class="fyj-kata-penuh">Cetak lembar telepon</span><span class="fyj-kata-potong">Cetak lembar</span><span class="fyj-kata-sempit">Cetak</span>
                 </button>
 
                 {{-- Satu tindakan utama di layar ini, dan inilah dia:
@@ -288,10 +314,10 @@
                 <button type="button" wire:click="daftarkanOrang" wire:loading.attr="disabled"
                     class="dsb-tombol is-utama" style="--ikon: #ffffff"
                     title="Buka borang pendaftaran dengan nama, nomor, dan vouchernya sudah terisi">
-                    <i class="bi bi-person-plus"></i><span>Daftarkan jadi pesanan</span>
+                    <i class="bi bi-person-plus"></i><span class="fyj-kata-penuh">Daftarkan jadi pesanan</span><span class="fyj-kata-potong">Jadikan pesanan</span><span class="fyj-kata-sempit">Daftarkan</span>
                 </button>
             </div>
-        </header>
+        </div>
 
         {{-- ================== DUA TUMPUKAN, BUKAN DUA BARIS ==================
 
@@ -1775,6 +1801,80 @@
         }
         .fyj-rinci .fyj-paket-aksi .dsb-tombol { width: 100%; }
 
+        /* ===== Nama tombol bilah: TIGA bentuk, ambangnya DIUKUR =====
+
+           Tidak satu pun dari angka di bawah ini bisa dilihat. `.dsb-tombol`
+           memakai white-space: nowrap, jadi nama yang kepanjangan TIDAK
+           membuat tombolnya lebih tinggi dan TIDAK memunculkan elipsis — ia
+           cuma keluar dari tepinya, sementara ketujuh angka penjaga tetap
+           melaporkan BERSIH. Dan `scrollWidth > clientWidth` pun BUTA di
+           sini: tombolnya overflow: visible, sehingga scrollWidth sama
+           persis dengan clientWidth walaupun hurufnya meluber. Yang
+           menangkapnya membandingkan jumlah lebar ANAK-anaknya dengan lebar
+           dalam tombolnya — probe yang ditulis khusus putaran ini.
+
+           Terukur (huruf .86rem/700; isi = ikon + jarak 8px, lebar tombol =
+           isi + padding 36px + garis 2px):
+
+               Kembali           72    Cetak lembar        150
+               WhatsApp          80    Jadikan pesanan     168
+               Cetak            101    Cetak lembar telepon    207
+               Daftarkan        125    Daftarkan jadi pesanan  217
+               Daftar peserta   160    Chat WhatsApp           168
+
+           Dari situ tiga pita, dan tiap ambangnya hasil pembagian, bukan
+           pilihan dari daftar breakpoint bawaan:
+
+             >=60rem  nama PENUH. Empat tombol 217px + tiga jarak 8px +
+                      padding bilah 32px = 926px, jadi 960px memberi sisa
+                      8px per tombol.
+             48-60rem dua nama terpanjang DIPENDEKKAN. Di 48rem tombolnya
+                      (768-56)/4 = 178px, cukup untuk 168 tapi tidak untuk
+                      217 — dan pita inilah layar yang paling sering
+                      dipakai: 1280 bersidebar menyisakan bilah 880px.
+                      Tanpa pita ini, di situ tergambar "Daftarkan jadi
+                      pesana" dengan huruf terakhir di luar tombolnya.
+                      Benar-benar terukur putaran ini, dan lolos dari
+                      ketujuh angka.
+             <48rem   nama PENDEK. Di 390px separuh baris cuma menyisakan
+                      113px di dalam tombol; "Daftar peserta" butuh 122.
+
+           Dipendekkan, bukan dipotong: "Daftarkan jadi pesana" terbaca
+           sebagai layar rusak, sedangkan "Jadikan pesanan" dan "Kembali"
+           tetap kalimat utuh — dan ikon di kirinya (panah, printer, orang
+           bertambah) sudah menyatakan sisanya. */
+        @container bilah-aksi (max-width: 59.98rem) {
+            .fyj-rinci .fyj-bilah .fyj-kata-penuh { display: none; }
+        }
+        @container bilah-aksi (min-width: 60rem) {
+            .fyj-rinci .fyj-bilah .fyj-kata-potong { display: none; }
+        }
+        @container bilah-aksi (max-width: 47.98rem) {
+            .fyj-rinci .fyj-bilah .fyj-kata-potong,
+            .fyj-rinci .fyj-bilah .fyj-kata-lebar { display: none; }
+        }
+        @container bilah-aksi (min-width: 48rem) {
+            .fyj-rinci .fyj-bilah .fyj-kata-sempit { display: none; }
+        }
+
+        /* Berempat sebaris sudah mulai 38rem, bukan 48rem bersama.
+
+           Ambang bersama diukur untuk nama Detail Sewa. Di sini, pada pita
+           nama PENDEK, tombol 138px sudah cukup untuk yang terpanjang
+           ("Daftarkan", butuh 125): 4 x 138 + 3 x 8 + 32 = 608px = 38rem.
+           Mewarisi 48rem berarti tablet 768px (bilahnya 683px) menggambar
+           DUA tombol selebar 323px untuk kata "Cetak" yang cuma butuh 101 —
+           dua baris perkakas, dan 222px kosong di dalam satu tombol.
+           Terukur dalam putaran ini.
+
+           Di bawah 38rem tetap dua-dua: berempat di 390px menyisakan 65px
+           per tombol, tidak cukup untuk satu kata pun. */
+        @container bilah-aksi (min-width: 38rem) and (max-width: 47.98rem) {
+            .fyj-rinci .fyj-bilah .orcha-bilah-isi:has(> :nth-child(4):last-child) > .dsb-tombol {
+                flex: 1 1 calc(25% - 6px); min-width: 0; justify-content: center;
+            }
+        }
+
         /* ===== LEMBAR CETAK =====
 
            Yang dicetak BAHAN BICARANYA, bukan tangkapan layar aplikasi.
@@ -1789,7 +1889,7 @@
             body { background: #fff !important; }
 
             .dsb-sidebar, .dsb-topbar, #sidebar, .sidebar, .topbar,
-            .fyj-rinci .dsb-hero-aksi,
+            .fyj-rinci .fyj-bilah,
             .fyj-rinci .fyj-lanjut-aksi,
             .fyj-rinci .fyj-catat,
             .fyj-rinci .fyj-paket-aksi,

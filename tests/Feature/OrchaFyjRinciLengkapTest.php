@@ -649,8 +649,105 @@ test('ada lembar cetak, dan cetakannya membuang tombol', function () {
     // Yang dicetak bahan bicaranya, bukan tangkapan layar aplikasi.
     $cetak = substr($isi, strpos($isi, '@media print'));
 
-    expect($cetak)->toContain('.fyj-rinci .dsb-hero-aksi')
+    expect($cetak)->toContain('.fyj-rinci .fyj-bilah')
         ->and($cetak)->toContain('.fyj-rinci .fyj-paket-aksi');
+});
+
+test('bilah perbuatan berdiri sebagai kartunya sendiri, bukan di dalam kepala', function () {
+    /*
+     | Permintaan pemilik proyek sesudah memotret kepalanya: "di buat card
+     | sendiri saja seperti pendaftaran trip".
+     |
+     | Diperiksa lewat DOM, bukan lewat pencarian teks: kelas dsb-hero-aksi
+     | tetap ADA di halaman ini — lembar gaya dasbor yang disertakan memuat
+     | aturannya — jadi penjaga berbentuk "tidak memuat string" akan merah
+     | selamanya tanpa ada yang salah. Yang ditanyakan di sini LETAK
+     | tombolnya, dan letak cuma bisa dijawab oleh pohonnya.
+     */
+    $dom = new DOMDocument;
+    @$dom->loadHTML('<?xml encoding="utf-8" ?>'.rlLayar()->html());
+    $x = new DOMXPath($dom);
+
+    $diBilah = $x->query(
+        '//div[contains(concat(" ", normalize-space(@class), " "), " orcha-bilah-isi ")]'
+        .'//*[contains(normalize-space(.), "Daftarkan jadi pesanan")]'
+    );
+    expect($diBilah->length)->toBeGreaterThan(0,
+        'Tombol utamanya harus ada di dalam bilah perbuatan.');
+
+    $diKepala = $x->query('//header//*[contains(normalize-space(.), "Daftarkan jadi pesanan")]');
+    expect($diKepala->length)->toBe(0,
+        'Tombol perbuatan tidak boleh tinggal di dalam kepala lagi.');
+
+    // Kartunya memakai kelas BERSAMA, bukan bentuk yang dikarang di berkas
+    // ini: Detail Pendaftaran, Detail Sewa, Pembagian, dan Detail Pesan
+    // sudah memakai .orcha-bilah, dan aturan "empat tombol dua-dua" yang
+    // sudah diukur di sana baru berlaku kalau namanya sama.
+    $kartu = $x->query('//div[contains(concat(" ", normalize-space(@class), " "), " orcha-bilah ")]');
+    expect($kartu->length)->toBe(1);
+    expect($kartu->item(0)->getAttribute('class'))->toContain('dsb-kartu');
+});
+
+test('keempat perbuatan tetap ada sesudah pindah kartu', function () {
+    /*
+     | Memindahkan blok markup adalah tempat tombol hilang tanpa bersuara —
+     | satu penutup div yang meleset dan satu tombol ikut terpotong. Penjaga
+     | ini menghitungnya di dalam bilahnya.
+     */
+    $dom = new DOMDocument;
+    @$dom->loadHTML('<?xml encoding="utf-8" ?>'.rlLayar()->html());
+    $x = new DOMXPath($dom);
+
+    $anak = $x->query(
+        '//div[contains(concat(" ", normalize-space(@class), " "), " orcha-bilah-isi ")]'
+        .'/*[self::a or self::button]'
+    );
+    expect($anak->length)->toBe(4);
+
+    $teks = [];
+    foreach ($anak as $n) {
+        $teks[] = preg_replace('/\s+/', ' ', trim($n->textContent));
+    }
+
+    expect($teks[0])->toContain('Daftar peserta')
+        ->and($teks[1])->toContain('Chat WhatsApp')
+        ->and($teks[2])->toContain('Cetak lembar telepon')
+        ->and($teks[3])->toContain('Daftarkan jadi pesanan');
+});
+
+test('tiap nama tombol punya bentuk pendeknya, dan ambangnya ditulis', function () {
+    /*
+     | Cacat nyata yang ditemukan putaran ini dan TIDAK tertangkap ketujuh
+     | angka: .dsb-tombol memakai white-space: nowrap, jadi nama yang
+     | kepanjangan cuma keluar dari tepi tombolnya — tingginya tetap 44px,
+     | tidak ada elipsis, dan scrollWidth pun sama dengan clientWidth karena
+     | tombolnya overflow: visible. Di layar 1280 bersidebar (bilahnya
+     | 880px, tiap tombol 206px) "Daftarkan jadi pesanan" butuh 217px.
+     |
+     | Penjaga ini mengunci BENTUK PENDEKNYA ada, bukan lebarnya — lebar
+     | cuma bisa dijawab peramban. Yang dijaga: nama panjang tidak pernah
+     | berdiri sendiri tanpa penggantinya.
+     */
+    $isi = rlLayar()->html();
+
+    // Tiga pita nama, dan ambangnya DIUKUR (lihat komentar di blade).
+    expect($isi)->toContain('fyj-kata-penuh')
+        ->and($isi)->toContain('fyj-kata-potong')
+        ->and($isi)->toContain('fyj-kata-lebar')
+        ->and($isi)->toContain('fyj-kata-sempit');
+
+    // Bentuk pendek tiap tombol, supaya tidak ada yang dihapus diam-diam.
+    expect($isi)->toContain('>Kembali<')
+        ->and($isi)->toContain('>WhatsApp<')
+        ->and($isi)->toContain('>Cetak lembar<')
+        ->and($isi)->toContain('>Jadikan pesanan<')
+        ->and($isi)->toContain('>Daftarkan<');
+
+    // Ambangnya memakai @container, bukan lebar LAYAR: bilah pada layar
+    // 1200px lebih sempit daripada bilah pada layar 1100px, sebab sidebar
+    // 300px baru muncul mulai 1200.
+    expect($isi)->toContain('@container bilah-aksi (min-width: 60rem)')
+        ->and($isi)->toContain('@container bilah-aksi (max-width: 59.98rem)');
 });
 
 test('pil rute tidak kembar saat singgahan terakhir = wilayah tujuan', function () {
