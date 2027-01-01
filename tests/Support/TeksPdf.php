@@ -18,6 +18,98 @@ namespace Tests\Support;
  */
 class TeksPdf
 {
+    /**
+     * Isi SETIAP stream PDF, sudah diurai, urut seperti di berkasnya.
+     *
+     * ===== Kenapa panjangnya dibaca dari /Length, bukan dicari penutupnya
+     *
+     * Bentuk lama menyapu `stream\r?\n(.*?)\r?\nendstream`. `\r?` pada
+     * PENUTUPNYA itulah cacatnya: dompdf menulis datanya lalu SATU `\n`
+     * sebelum `endstream`, jadi kalau byte TERAKHIR data terkompresinya
+     * kebetulan 0x0D — satu dari 256 kemungkinan, karena byte itu bagian
+     * dari checksum Adler-32 — `\r?` ikut memakannya. Datanya terpotong
+     * satu byte, gzuncompress gagal, halamannya DIBUANG tanpa suara.
+     *
+     * Akibatnya di uji penjaga kop: halaman 1 hilang dari hasil ukur,
+     * sehingga halaman 2 dibaca sebagai halaman 1 dan ujinya merah dengan
+     * "halaman 1 tidak menyebut Halaman 1 dari N" untuk PDF yang sebenarnya
+     * benar. Terbukti nyata pada `exports/ulasan-produk-pdf.blade.php`
+     * bertanggal 1 Jan 2027 11:56 — jam cetak ikut masuk ke kopnya, jadi
+     * byte terakhirnya berganti tiap menit dan merahnya terlihat seperti
+     * uji yang "kadang-kadang gagal". Ia tidak acak sama sekali.
+     *
+     * Bonus yang ikut tertutup: data terkompresi yang kebetulan memuat
+     * bytes "\nendstream" tidak lagi memotong streamnya di tengah.
+     *
+     * @return array<int, string>
+     */
+    private static function aliran(string $pdf): array
+    {
+        $hasil = [];
+        $dari = 0;
+
+        while (($pos = strpos($pdf, 'stream', $dari)) !== false) {
+            // "endstream" juga memuat "stream"; lewati.
+            if ($pos >= 3 && substr($pdf, $pos - 3, 3) === 'end') {
+                $dari = $pos + 6;
+
+                continue;
+            }
+
+            $kepala = substr($pdf, max(0, $pos - 1000), min(1000, $pos));
+            $mulai = $pos + 6;
+
+            if (substr($pdf, $mulai, 2) === "\r\n") {
+                $mulai += 2;
+            } elseif (substr($pdf, $mulai, 1) === "\n") {
+                $mulai += 1;
+            }
+
+            // /Length1 pada objek font TIDAK ikut tercocok: sesudah "Length"
+            // harus ada spasi, dan "Length1" tidak punya.
+            if (preg_match_all('/\/Length\s+(\d+)/', $kepala, $m) !== 0) {
+                $panjang = (int) end($m[1]);
+                $mentah = substr($pdf, $mulai, $panjang);
+                $dari = $mulai + $panjang;
+            } else {
+                // Panjangnya rujukan tak langsung (/Length 7 0 R). Jatuh
+                // kembali ke mencari penutupnya — tanpa `\r?` kali ini.
+                $tutup = strpos($pdf, "\nendstream", $mulai);
+
+                if ($tutup === false) {
+                    break;
+                }
+
+                $mentah = substr($pdf, $mulai, $tutup - $mulai);
+                $dari = $tutup + 10;
+            }
+
+            // Diurai HANYA kalau kamusnya memang menyebut FlateDecode.
+            // Menebaknya dengan "coba saja gzuncompress" membuat setiap
+            // stream polos memancing peringatan "data error" — dan PHPUnit
+            // mengubah peringatan jadi WARN, jadi ujinya kuning tanpa ada
+            // yang salah.
+            $padat = stripos($kepala, 'FlateDecode') !== false;
+            $isi = $mentah;
+
+            if ($padat) {
+                $urai = @gzuncompress($mentah);
+
+                if ($urai === false) {
+                    $urai = @gzinflate($mentah);
+                }
+
+                if (is_string($urai)) {
+                    $isi = $urai;
+                }
+            }
+
+            $hasil[] = $isi;
+        }
+
+        return $hasil;
+    }
+
     /** @return array<int, string> teks per halaman, indeks 0 = halaman 1 */
     public static function perHalaman(string $pdf): array
     {
@@ -26,25 +118,7 @@ class TeksPdf
         // Tiap halaman dompdf punya satu stream /Contents, ditulis berurutan.
         // Stream lain (font, gambar) tidak memuat operator teks dan tersaring
         // sendiri oleh pemeriksaan TJ/Tj di bawah.
-        if (! preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', $pdf, $cocok)) {
-            return [];
-        }
-
-        foreach ($cocok[1] as $mentah) {
-            $isi = @gzuncompress($mentah);
-
-            if ($isi === false) {
-                $isi = @gzinflate($mentah);
-            }
-
-            if ($isi === false) {
-                $isi = $mentah;
-            }
-
-            if (! is_string($isi)) {
-                continue;
-            }
-
+        foreach (self::aliran($pdf) as $isi) {
             if (! self::aliranHalaman($isi)) {
                 continue;
             }
@@ -85,21 +159,7 @@ class TeksPdf
 
         $hasil = [];
 
-        if (! preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', $pdf, $cocok)) {
-            return [];
-        }
-
-        foreach ($cocok[1] as $mentah) {
-            $isi = @gzuncompress($mentah);
-
-            if ($isi === false) {
-                $isi = @gzinflate($mentah);
-            }
-
-            if ($isi === false || ! is_string($isi)) {
-                continue;
-            }
-
+        foreach (self::aliran($pdf) as $isi) {
             if (! self::aliranHalaman($isi)) {
                 continue;
             }
@@ -164,18 +224,8 @@ class TeksPdf
      */
     public static function teksBerposisi(string $pdf): array
     {
-        if (! preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', $pdf, $cocok)) {
-            return [];
-        }
-
-        foreach ($cocok[1] as $mentah) {
-            $isi = @gzuncompress($mentah);
-
-            if ($isi === false) {
-                $isi = @gzinflate($mentah);
-            }
-
-            if (! is_string($isi) || ! self::aliranHalaman($isi)) {
+        foreach (self::aliran($pdf) as $isi) {
+            if (! self::aliranHalaman($isi)) {
                 continue;
             }
 

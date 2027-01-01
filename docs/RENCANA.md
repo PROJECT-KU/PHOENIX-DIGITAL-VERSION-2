@@ -9183,3 +9183,100 @@ gambarnya dan dengan probe yang ditulis khusus:
 - **Voucher tidak dicocokkan dengan nomor WhatsApp.** Ia voucher pembawa: kodenya
   difoto di booth lalu sering dipakai oleh yang mendaftarkan rombongan, bukan
   oleh yang mengisi kuisnya. Yang menjaganya sekali pakai + masa berlaku.
+
+### Susulan: "masih ada space kosong" di kartu saringan (1 Jan 2027)
+
+Pemilik proyek menyebutnya DUA KALI di layar ini. Bentuk lama `2fr 1fr 1fr auto`
+memuat empat saringan di baris pertama lalu meninggalkan rentang tanggal
+**sendirian di baris kedua**, menempel kiri, dengan tiga petak kosong di
+kanannya — terukur di 1280: lubang selebar **500px, separuh lebar kartunya**.
+
+```
+[RINGAN] index.blade.php:641 — kisi saringan meninggalkan petak kosong di baris terakhir
+  Munculkan: buka tangkapan `fyj` di 1280, lihat kartu saringan
+  Terjadi:   rentang tanggal sendirian di baris 2, 500px kosong di kanannya
+  Seharusnya: tiap petak di tiap baris terisi
+  Rugi:      cuma kurang rapi — tapi disebut dua kali, jadi ia terbaca sebagai belum selesai
+```
+
+Jumlah saringannya **ganjil** (lima, enam kalau tombol bersihkan muncul), jadi
+kisi yang dibagi rata selalu menyisakan petak. Obatnya bukan memaksa lima
+sebaris — di 1280 itu memberi tiap kotak tanggal 86px sementara `01/01/2027`
+beserta ikon pemilihnya butuh ±120px — melainkan membiarkan dua medan MELEBAR:
+
+- **768–991**: dua kolom. Pencarian dan tombol bersihkan selebar penuh;
+  `Gathering|Rencana` dan `Tipe|Tanggal` berpasangan.
+- **≥992**: `repeat(4, 1fr)`. Baris 1 = cari (2 petak) · gathering · rencana;
+  baris 2 = tipe · rentang tanggal (2 petak) · bersihkan. Dan
+  `:last-child { grid-column: 2 / -1 }` supaya saat tombolnya TIDAK ADA —
+  keadaan bawaan — rentang tanggal mengambil sisa barisnya sendiri. Tanpa
+  aturan itu lubangnya cuma menyusut dari tiga petak jadi satu.
+
+`max-width: 15rem` pada kotak tanggalnya sempat dicoba lalu dibuang: ia cuma
+memindahkan lubangnya dari kisi ke dalam medannya.
+
+**Yang menjaganya**: `OrchaFindYourJourneyTest > "kisi saringan tidak
+meninggalkan petak kosong di baris terakhir"`. Ia MENGHITUNG, bukan mencocokkan
+satu baris CSS: jumlah kolom dan lebar tiap medan dibaca dari CSS-nya, jumlah
+petak seluruh medan harus habis dibagi jumlah kolom, pada kedua cabang (tombol
+ada / tidak ada) di kedua pita lebar. Menambah saringan keenam nanti akan
+membuatnya merah walaupun tidak satu pun aturan yang sekarang diubah — dan itu
+memang saat yang tepat untuk memikirkan barisnya lagi. Dibuktikan: membuang
+aturan `:last-child` → **merah** (7 petak di kisi 4 kolom); dipulihkan → hijau.
+
+**Kenapa ketujuh angka tidak menangkapnya, dan tidak akan pernah**: petak kisi
+yang kosong BUKAN kotak kosong — ia memang tidak ada, jadi `wadahKosong` tidak
+punya elemen untuk diperiksa. Ini jebakan alat ukur yang ketiga kali muncul di
+repo ini (sebelumnya: kartu tab ganjil, kolom tabel yang terjepit).
+
+**Tangkapan kelima**: `fyj-saring` (`?cari=…&tipe=…&dari=…`), karena cabang
+dengan tombol bersihkan adalah tata letak yang berbeda dan belum pernah diukur
+sekalipun. Ia menegaskan `Bersihkan saringan` ada di halamannya, supaya
+tangkapannya tidak diam-diam jadi salinan `fyj`.
+
+Ukuran sesudahnya, ketujuh angka **0 / BERSIH**: `fyj` di 768/1024/1280/1440;
+`fyj-saring` di 390/768/1280/1440. PNG kedua cabang dibuka dan dilihat — tidak
+ada petak kosong di 768, 1280, maupun 1440.
+
+### Alat ukur PDF membuang halaman diam-diam — dan merahnya menyamar jadi "uji yang kadang gagal"
+
+Ditemukan saat menjalankan suite penuh sebelum mendorong perbaikan di atas.
+`KopPdfBerulangTest` merah dengan `halaman 1 tidak menyebut "Halaman 1 dari 6"`,
+dan lembar yang disalahkannya BERGANTI tiap putaran — gaji-report, lalu
+pinjaman-report, lalu ulasan-produk. Sekilas seperti uji goyah. Ia tidak goyah
+sama sekali.
+
+```
+[SEDANG] tests/Support/TeksPdf.php:29 — penyapu stream memakan satu byte data
+  Munculkan: cetak exports/ulasan-produk-pdf.blade.php dengan jam 1 Jan 2027 11:56
+  Terjadi:   halaman 1 hilang dari hasil ukur; halaman 2 terbaca sebagai halaman 1
+  Seharusnya: keempat halaman terbaca
+  Rugi:      uji penjaga merah untuk PDF yang BENAR — yang membacanya akan
+             membetulkan lembar cetak yang sebenarnya tidak apa-apa
+```
+
+Penyapunya `stream\r?\n(.*?)\r?\nendstream`. Cacatnya `\r?` di PENUTUP: dompdf
+menulis datanya lalu SATU `\n` sebelum `endstream`, jadi kalau byte terakhir
+data terkompresinya kebetulan **0x0D** — satu dari 256, karena byte itu bagian
+dari checksum Adler-32 — `\r?` ikut memakannya. `gzuncompress` gagal, jatuh ke
+`gzinflate`, gagal juga, lalu dipakai mentah; `aliranHalaman()` tidak menemukan
+`BT … Td` di byte acak, dan halamannya dibuang **tanpa pesan apa pun**.
+
+Kenapa terlihat acak: jam cetak ikut ke dalam kop (`Dicetak … 11:56`), jadi byte
+terakhir tiap stream berganti tiap menit. Dibuktikan dengan `Carbon::setTestNow`:
+pada `2026-11-03 09:05` dan `2026-12-31 23:59` lembar yang sama terbaca 4
+halaman; pada `2027-01-01 11:56` hanya 3, padahal `/Type /Page` tetap 4.
+
+**Perbaikannya**: panjang stream DIBACA dari `/Length` di kamusnya, bukan dicari
+penutupnya — satu pembaca bersama `TeksPdf::aliran()` dipakai ketiga metodenya.
+Ikut tertutup: data terkompresi yang kebetulan memuat bytes `\nendstream` tidak
+lagi memotong streamnya di tengah. Penguraian juga hanya dijalankan kalau
+kamusnya menyebut `FlateDecode` — "coba saja gzuncompress" membuat tiap stream
+polos memancing peringatan `data error` yang PHPUnit ubah jadi WARN.
+
+**Yang menjaganya**: `tests/Unit/TeksPdfTest.php`, tiga uji. Yang pertama
+memakai contoh yang byte terakhirnya memang 0x0D dan **memeriksa dulu** bahwa
+contohnya masih begitu — kalau zlib di mesin ini berubah, ujinya berteriak
+minta contoh baru alih-alih diam-diam berhenti menguji apa pun. Dibuktikan:
+dengan `TeksPdf` versi lama, dua dari tiga **merah**; dengan versi baru, hijau,
+dan `KopPdfBerulangTest` + `KolomManifesSegarisTest` hijau dua putaran berturut.
