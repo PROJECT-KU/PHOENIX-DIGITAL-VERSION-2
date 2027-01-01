@@ -174,7 +174,7 @@ Peserta Find Your Journey || lemon
             <div class="dsb-kartu k-12">
                 <div class="dsb-kartu-isi">
                     <div class="fyj-saring">
-                        <div class="dsb-medan">
+                        <div class="dsb-medan fyj-medan-cari">
                             <label class="dsb-label">Cari orangnya</label>
                             @include('livewire.pages.admin.orcha.partials.cari', [
                                 'petunjuk' => 'Nama, WhatsApp, email, instansi, atau kode voucher',
@@ -642,13 +642,44 @@ Peserta Find Your Journey || lemon
             display: grid; gap: 12px;
             grid-template-columns: 1fr;
         }
-        @media (min-width: 768px) {
-            .fyj-daftar .fyj-saring { grid-template-columns: 2fr 1fr 1fr; }
-            .fyj-daftar .fyj-medan-bersih { grid-column: 1 / -1; justify-self: start; min-width: 220px; }
+        /* ===== TIAP PETAK DI TIAP BARIS TERISI =====
+
+           Bentuk lama `2fr 1fr 1fr auto` memuat empat saringan di baris
+           pertama lalu meninggalkan rentang tanggal SENDIRIAN di baris kedua,
+           menempel kiri, dengan tiga petak kosong di kanannya — terukur di
+           1280: lubang selebar 500px, separuh lebar kartunya.
+
+           `wadahKosong` tidak menangkapnya, dan tidak bisa: petak yang kosong
+           di kisi BUKAN kotak kosong, ia memang tidak ada. Yang terlihat cuma
+           oleh mata, dan pemilik proyek menyebutnya dua kali.
+
+           Jumlah saringan di sini GANJIL (lima, enam kalau tombol bersihkan
+           muncul), jadi kisi yang dibagi rata selalu menyisakan petak di baris
+           terakhir. Obatnya bukan memaksa lima sebaris — di 1280 itu memberi
+           tiap kotak tanggal 86px sementara "01/01/2027" beserta ikon
+           pemilihnya butuh ±120px — melainkan membiarkan dua medan MELEBAR
+           mengisi sisanya: pencarian dan rentang tanggal, dua medan yang
+           memang paling butuh lebar. */
+        @media (min-width: 768px) and (max-width: 991.98px) {
+            .fyj-daftar .fyj-saring { grid-template-columns: 1fr 1fr; }
+            .fyj-daftar .fyj-medan-cari,
+            .fyj-daftar .fyj-medan-bersih { grid-column: 1 / -1; }
         }
-        @media (min-width: 1200px) {
-            .fyj-daftar .fyj-saring { grid-template-columns: 2fr 1fr 1fr auto; }
-            .fyj-daftar .fyj-medan-bersih { grid-column: auto; min-width: 200px; }
+        @media (min-width: 992px) {
+            .fyj-daftar .fyj-saring { grid-template-columns: repeat(4, 1fr); }
+
+            /* Baris 1: cari (2 petak) · gathering · rencana.
+               Baris 2: tipe · rentang tanggal (2 petak) · bersihkan. */
+            .fyj-daftar .fyj-medan-cari { grid-column: span 2; }
+            .fyj-daftar .fyj-medan-tanggal { grid-column: span 2; }
+
+            /* Tanpa tombol bersihkan — keadaan bawaan, dan yang paling sering
+               terlihat — rentang tanggal mengambil sisa barisnya sendiri.
+               Tanpa aturan ini lubangnya cuma menyusut dari tiga petak jadi
+               satu. :last-child yang menentukannya, bukan kelas tambahan:
+               tombol bersihkan memang hanya dirender saat ada saringan aktif,
+               jadi "terakhir" persis berarti "tombolnya tidak ada". */
+            .fyj-daftar .fyj-medan-tanggal:last-child { grid-column: 2 / -1; }
         }
 
         /* Sama persis dengan .pd-tautan di Pendaftaran Trip, termasuk warna
@@ -679,10 +710,14 @@ Peserta Find Your Journey || lemon
            saringan yang berdiri sendiri — dan yang mengisi salah satunya saja
            lalu heran kenapa daftarnya tidak berubah seperti dugaannya. */
         .fyj-daftar .fyj-rentang { display: flex; align-items: center; gap: 8px; min-width: 0; }
-        .fyj-daftar .fyj-rentang > .dsb-isian { flex: 1 1 0; min-width: 0; }
         .fyj-daftar .fyj-rentang-sambung { flex: 0 0 auto; color: #94a3b8; font-weight: 700; }
-        @media (min-width: 768px) { .fyj-daftar .fyj-medan-tanggal { grid-column: 1 / -1; } }
-        @media (min-width: 1200px) { .fyj-daftar .fyj-medan-tanggal { grid-column: auto; min-width: 17rem; } }
+        /* Kedua kotaknya MENGISI lebar medannya, tanpa batas atas.
+           Dibatasi (sempat dicoba max-width: 15rem), sisa lebarnya jadi ruang
+           kosong di kanan medan — lubang yang sama, cuma pindah dari kisi ke
+           dalam medannya. Kotak yang melebar memakai bahasa rupa yang sama
+           dengan kotak pencarian di atasnya, dan itu yang membuatnya terbaca
+           sebagai sengaja. */
+        .fyj-daftar .fyj-rentang > .dsb-isian { flex: 1 1 0; min-width: 0; }
 
         /* Catatan di dalam sel: dipotong, dan judulnya memuat lengkapnya.
            Catatan panjang yang digambar utuh menaikkan tinggi seluruh baris

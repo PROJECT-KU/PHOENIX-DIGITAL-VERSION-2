@@ -1322,3 +1322,88 @@ test('sel Mengisi tidak dikunci nowrap seluruhnya', function () {
     expect($isi)->not->toContain('.fyj-tabel td[data-judul="Mengisi"] { white-space: nowrap; }');
     expect($isi)->toContain('.fyj-tabel td[data-judul="Mengisi"] .dsb-tabel-judul,');
 });
+
+test('kisi saringan tidak meninggalkan petak kosong di baris terakhir', function () {
+    /*
+     | Cacat nyata, disebut pemilik proyek DUA KALI ("masih ada space
+     | kosong"): bentuk lama menaruh empat saringan di baris pertama lalu
+     | meninggalkan rentang tanggal sendirian di baris kedua — terukur di
+     | 1280: lubang 500px, separuh lebar kartunya.
+     |
+     | Ketujuh angka tidak bisa menangkapnya dan tidak akan pernah bisa:
+     | petak kisi yang kosong BUKAN kotak kosong, ia memang tidak ada. Jadi
+     | yang dijaga di sini aritmetikanya, bukan tampilannya — jumlah petak
+     | yang ditempati seluruh medan harus habis dibagi jumlah kolom, pada
+     | KEDUA cabang (tombol bersihkan ada dan tidak ada) di KEDUA pita lebar.
+     |
+     | Ujinya menghitung, bukan mencocokkan satu baris CSS: menambah saringan
+     | keenam nanti akan membuatnya merah walaupun tidak satu pun aturan yang
+     | sekarang diubah — dan itu memang saat yang tepat untuk memikirkan
+     | barisnya lagi.
+     */
+    $isi = fyjBerkasDaftar();
+
+    // Isi wadah saringan, persis urutan markupnya.
+    $awal = strpos($isi, '<div class="fyj-saring">');
+    expect($awal)->not->toBeFalse('wadah saringan tidak ketemu — kelasnya berubah');
+    $akhir = strpos($isi, '@endif', $awal);
+    $wilayah = substr($isi, $awal, $akhir - $awal);
+    expect($wilayah)->toContain('Bersihkan saringan');
+
+    preg_match_all('/<div class="dsb-medan([^"]*)"/', $wilayah, $m);
+    $medan = array_map(fn ($sisa) => trim($sisa), $m[1]);
+    expect(count($medan))->toBe(6, 'jumlah medan saringan berubah — hitung ulang barisnya');
+    expect(end($medan))->toBe('fyj-medan-bersih', 'tombol bersihkan bukan medan terakhir lagi');
+
+    // Satu pita lebar: kolomnya dan lebar tiap medan DIBACA dari CSS-nya.
+    $pita = function (string $penanda) use ($isi, $medan) {
+        $a = strpos($isi, $penanda);
+        expect($a)->not->toBeFalse("pita {$penanda} tidak ketemu");
+        $blok = substr($isi, $a, strpos($isi, "\n        }", $a) - $a);
+
+        if (preg_match('/\.fyj-saring \{ grid-template-columns: repeat\((\d+), 1fr\); \}/', $blok, $k)) {
+            $kolom = (int) $k[1];
+        } else {
+            preg_match('/\.fyj-saring \{ grid-template-columns: ([^;]+); \}/', $blok, $k);
+            expect($k)->not->toBeEmpty("jumlah kolom pita {$penanda} tidak terbaca");
+            $kolom = count(preg_split('/\s+/', trim($k[1])));
+        }
+
+        // Lebar satu medan: bawaannya satu petak, kecuali CSS menyatakan lain.
+        $lebar = function (string $kelas, bool $terakhir) use ($blok, $kolom) {
+            $pilih = $terakhir ? preg_quote($kelas, '/').':last-child' : preg_quote($kelas, '/');
+            if (preg_match('/\.'.$pilih.'[^{]*\{ grid-column: span (\d+); \}/', $blok, $s)) {
+                return (int) $s[1];
+            }
+            if (preg_match('/\.'.$pilih.'[^{]*\{ grid-column: (\d+) \/ -1; \}/', $blok, $s)) {
+                return $kolom - (int) $s[1] + 1;
+            }
+
+            return $terakhir ? 0 : 1;
+        };
+
+        $hitung = function (array $daftar) use ($lebar) {
+            $jumlah = 0;
+            foreach ($daftar as $i => $kelas) {
+                $akhir = $i === count($daftar) - 1;
+                $petak = $kelas === '' ? 1 : ($akhir ? ($lebar($kelas, true) ?: $lebar($kelas, false)) : $lebar($kelas, false));
+                $jumlah += $petak;
+            }
+
+            return $jumlah;
+        };
+
+        return [
+            'kolom' => $kolom,
+            'dengan' => $hitung($medan),
+            'tanpa' => $hitung(array_slice($medan, 0, -1)),
+        ];
+    };
+
+    foreach (['@media (min-width: 768px) and (max-width: 991.98px) {', '@media (min-width: 992px) {'] as $penanda) {
+        ['kolom' => $kolom, 'dengan' => $dengan, 'tanpa' => $tanpa] = $pita($penanda);
+
+        expect($dengan % $kolom)->toBe(0, "petak kosong di {$penanda} saat tombol bersihkan ADA: {$dengan} petak di kisi {$kolom} kolom");
+        expect($tanpa % $kolom)->toBe(0, "petak kosong di {$penanda} saat tombol bersihkan TIDAK ADA: {$tanpa} petak di kisi {$kolom} kolom");
+    }
+});

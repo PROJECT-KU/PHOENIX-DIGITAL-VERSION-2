@@ -6,7 +6,7 @@
  | biasa tidak menyentuhnya.
  |
  |   PRATINJAU=1 php artisan test tests/Feature/PratinjauFindYourJourneyTest.php
- |   tests/browser/ukur-pratinjau.sh fyj fyj-sepi fyj-rinci fyj-rinci-sepi
+ |   tests/browser/ukur-pratinjau.sh fyj fyj-saring fyj-sepi fyj-rinci fyj-rinci-sepi
  |
  | Kenapa baru sekarang: kedua layar ini sudah dipindah ke bahasa rupa dsb-*
  | berbulan lalu, tapi TIDAK PERNAH diukur di peramban — tidak ada berkas
@@ -14,13 +14,15 @@
  | layar ini selama ini dinilai mata, dan di repo ini mata sudah beberapa kali
  | melewatkan tombol terpotong, kolom terjepit, dan teks yang melipat.
  |
- | EMPAT tangkapan:
+ | LIMA tangkapan:
  |
  |   fyj        — empat peserta yang keadaannya sengaja BERBEDA-BEDA: lengkap,
  |                tanpa instansi, nama & instansi panjang dengan banyak chip
  |                minat, dan yang mengisi sebelum kuis punya destinasi. Tanpa
  |                itu sel paling tinggi tidak pernah tergambar — padahal sel
  |                itulah yang menentukan tinggi barisnya.
+ |   fyj-saring — kartu saringan dengan tombol "Bersihkan saringan" hidup;
+ |                cabang tata letak yang muncul tiap kali saringannya dipakai.
  |   fyj-sepi   — belum ada yang mengisi; keadaan kosongnya berbeda sendiri,
  |                dan di layar ini kaki paginasi sengaja tidak digambar.
  |   fyj-rinci  — satu peserta beserta jawaban kuisnya, SUDAH ditindaklanjuti:
@@ -336,6 +338,33 @@ test('tulis pratinjau daftar peserta yang masih kosong', function () {
     expect($isi)->toContain('Belum ada yang mengisi kuis');
 
     pfjTulis('fyj-sepi', $isi, 'dsb fyj-daftar');
+});
+
+/*
+ | Tangkapan KELIMA: kartu saringan dengan tombol "Bersihkan saringan" HIDUP.
+ |
+ | Cabang tata letaknya benar-benar berbeda, bukan sekadar satu tombol lebih
+ | banyak: tombolnya menempati petak terakhir baris kedua, jadi rentang tanggal
+ | menyusut dari tiga petak jadi dua. Diukur tanpa tombol saja, susunan yang
+ | justru muncul setiap kali orang MEMAKAI saringannya tidak pernah terlihat —
+ | dan lubang di kartu ini sudah dua kali disebut pemilik proyek.
+ */
+test('tulis pratinjau kartu saringan dengan tombol bersihkan', function () {
+    if (! env('PRATINJAU')) {
+        $this->markTestSkipped('PRATINJAU=1 untuk menulis berkasnya.');
+    }
+
+    pfjPalsukan([pfjPeserta()], ['total' => 1]);
+
+    $isi = $this->actingAs(pfjAdmin())
+        ->get('/admin/orcha/find-your-journey?cari=yanti&tipe=The+Explorer&dari=2026-12-01')
+        ->assertOk()->getContent();
+
+    // Tombolnya memang tergambar: tanpa penegasan ini tangkapannya sama persis
+    // dengan `fyj` dan mengukurnya tidak membuktikan apa pun.
+    expect($isi)->toContain('Bersihkan saringan');
+
+    pfjTulis('fyj-saring', $isi, 'dsb fyj-daftar');
 });
 
 test('tulis pratinjau layar rinci satu peserta', function () {
