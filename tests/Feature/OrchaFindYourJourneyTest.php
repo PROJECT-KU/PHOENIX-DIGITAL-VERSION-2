@@ -1399,62 +1399,69 @@ test('kisi saringan tidak meninggalkan petak kosong di baris terakhir', function
     }
 });
 
-test('pembagian lajur layar rinci TIDAK ditentukan di CSS', function () {
+test('kartu terakhir tiap tumpukan memanjang mengisi sisa lajurnya', function () {
     /*
-     | Tiga kali dicoba dengan pembagian TETAP, tiga kali dilaporkan pemilik
-     | proyek, dan tiap kali dengan bentuk data yang berbeda:
+     | Empat bentuk dicoba, empat kali dilaporkan pemilik proyek, dan tiap
+     | kali dengan bentuk data yang berbeda:
      |
-     |   1. `.dsb-rak` dua baris      — 172px dan 214px kosong
-     |   2. dua tumpukan mengalir     — 648 lawan 1212, lubang 564px
-     |   3. kartu pilihan ditukar     — terburuk 192, lalu peserta dengan LIMA
-     |                                  jawaban mengembalikannya jadi 348
+     |   1. `.dsb-rak` dua baris       172px dan 214px kosong
+     |   2. dua tumpukan mengalir      28 / 564 / 162   (lengkap/biasa/sepi)
+     |   3. kartu pilihan ditukar      192 / 348 / 162
+     |   4. `columns: 2`               137 / 221 / 112
      |
-     | Tinggi kartunya berubah ±500px menurut datanya, jadi tiap kali satu
-     | bentuk diseimbangkan, bentuk yang lain jadi timpang. Sekarang titik
-     | potongnya dipilih PERAMBAN lewat `columns: 2` — ia tahu tinggi
-     | sungguhan tiap kartu sesudah dirender, sesuatu yang tidak bisa
-     | diketahui CSS statis maupun PHP tanpa menebak.
+     | Yang keempat sudah LANTAI untuk dua lajur: peramban memotong di batas
+     | kartu, jadi tinggi lajurnya cuma bisa bernilai jumlah-awalan
+     | 307/909/1259/1609 dari total 2033, dan yang terdekat ke setengahnya
+     | (1016) adalah 909. Memindah kartu tidak akan menghabiskannya.
      |
-     | Yang dijaga di sini: jangan ada yang "merapikannya" kembali jadi grid
-     | dua jalur. Ketujuh angka tidak akan protes — lajur yang lebih pendek
-     | bukan kotak kosong, ia memang tidak ada.
+     | Keputusan pemilik proyek: dua lajur tetap, dan kartu TERAKHIR di lajur
+     | yang lebih pendek dipanjangkan mengisi sisanya. Terukur sesudahnya:
+     | selisih 0 pada KETIGA bentuk data.
+     |
+     | Yang dijaga di sini rantai sebabnya, bukan tampilannya — tiap mata
+     | rantai yang hilang mengembalikan lubangnya, dan tidak satu pun dari
+     | ketujuh angka akan protes: lajur yang lebih pendek bukan kotak kosong.
      */
     $isi = file_get_contents(resource_path('views/livewire/pages/admin/orcha/find-your-journey/detail.blade.php'));
 
-    expect($isi)->toContain('.fyj-rinci .fyj-susun {');
+    $awal = strpos($isi, '.fyj-rinci .fyj-susun {');
+    expect($awal)->not->toBeFalse('aturan wadah dua tumpukan tidak ketemu');
+    $wadah = substr($isi, $awal, 260);
 
-    // Pembagiannya berlajur, bukan grid dua jalur.
-    $aturan = substr($isi, strpos($isi, '.fyj-rinci .fyj-susun {'), 200);
-    expect($aturan)->toContain('columns: 2;');
-    expect($aturan)->not->toContain('grid-template-columns');
+    // 1. Kedua tumpukan diregangkan setinggi yang tertinggi. Dengan `start`
+    //    — bentuk lamanya — tumpukan pendek berhenti di tinggi isinya dan
+    //    tidak ada sisa untuk diisi siapa pun.
+    expect($wadah)->toContain('align-items: stretch;');
+    expect($wadah)->not->toContain('align-items: start;');
 
-    // Dan tidak ada lagi pembungkus tumpukan: kartunya harus jadi anak
-    // LANGSUNG wadahnya, kalau tidak pembagiannya kembali ditentukan markup.
-    expect($isi)->not->toContain('fyj-kolom');
+    // 2. Tumpukannya flex-column: `flex: 1` pada anak terakhir tidak berarti
+    //    apa-apa di grid.
+    $kolom = substr($isi, strpos($isi, '.fyj-rinci .fyj-kolom {'), 220);
+    expect($kolom)->toContain('display: flex;')->toContain('flex-direction: column;');
+
+    // 3. Anak terakhirnya yang memakan sisanya.
+    expect($isi)->toContain('.fyj-rinci .fyj-kolom > :last-child {');
+    $akhir = substr($isi, strpos($isi, '.fyj-rinci .fyj-kolom > :last-child {'), 200);
+    expect($akhir)->toContain('flex: 1 1 auto;');
 
     /*
-     | break-inside: avoid WAJIB. Tanpa itu satu kartu bisa terbelah dua
-     | lajur — dan kartu bersudut bulat yang terbelah terbaca sebagai dua
-     | kartu rusak, bukan sebagai satu kartu yang panjang.
+     | 4. Dan ISINYA ikut memanjang. Tanpa ini lubangnya cuma pindah dari luar
+     |    kartu ke DALAM kartu — terukur: "Data yang diisinya" memanjang 465
+     |    jadi 813px dengan 330px putih di bawah barisnya. Dua jalur, karena
+     |    dua bentuk badan kartu yang berbeda: daftar baris (sisanya dibagi
+     |    rata ke tiap baris) dan beberapa blok (sisanya diserap blok pertama
+     |    lewat margin auto).
      */
-    expect($isi)->toContain('.fyj-rinci .fyj-susun > article {');
-    $anak = substr($isi, strpos($isi, '.fyj-rinci .fyj-susun > article {'), 200);
-    expect($anak)->toContain('break-inside: avoid;');
+    expect($isi)->toContain('.fyj-rinci .fyj-kolom > :last-child > .dsb-kartu-isi > :only-child {');
+    expect($isi)->toContain('.fyj-rinci .fyj-kolom > :last-child .dsb-data-baris {');
+    expect($isi)->toContain('.fyj-rinci .fyj-kolom > :last-child > .dsb-kartu-isi > :first-child:not(:only-child) {');
 
     /*
-     | Dan "Tindak lanjut" tetap kartu PERTAMA. Urutan baca jadi per-lajur,
-     | jadi yang pertama di markup yang pertama dilihat — dan itu harus kartu
-     | yang menjawab "apa yang harus saya lakukan sekarang", bukan kartu
-     | bacaan.
+     | 5. Hanya di >=992px. Di bawah itu tumpukannya satu lajur: tidak ada
+     |    lajur kedua yang menentukan tinggi, dan memanjangkan kartu terakhir
+     |    di sana berarti kartu tinggi tanpa alasan di layar ponsel.
      */
-    $susun = strpos($isi, '<div class="fyj-susun');
-    $urut = [];
-    foreach (['Tindak lanjut', 'Jawaban kuisnya', 'Data yang diisinya'] as $judul) {
-        $pos = strpos($isi, '<h2 class="dsb-kartu-judul">'.$judul.'</h2>', $susun);
-        expect($pos)->not->toBeFalse("kartu \"{$judul}\" tidak ketemu di wadah lajur");
-        $urut[$judul] = $pos;
-    }
-
-    expect($urut['Tindak lanjut'])->toBeLessThan($urut['Jawaban kuisnya'],
-        '"Tindak lanjut" bukan kartu pertama lagi — di tata letak berlajur, yang pertama di markup yang pertama dibaca');
+    $pita = strpos($isi, '@media (min-width: 992px) {');
+    expect($pita)->not->toBeFalse('aturan peregangan tidak dibatasi pita lebar');
+    expect($pita)->toBeLessThan(strpos($isi, '.fyj-rinci .fyj-kolom > :last-child {'));
 });
